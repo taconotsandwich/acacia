@@ -240,7 +240,8 @@ pub(super) fn score(outcomes: &MutationOutcomes) -> Result<f64, String> {
     let denominator = u128::from(outcomes.caught) + u128::from(outcomes.missed) + u128::from(outcomes.timeout);
     if denominator == 0 {
         return Err(
-            "mutation report has no caught, missed, or timed-out mutants; an empty score denominator means the gate is inert"
+            "mutation report has no caught, missed, or timed-out mutants; an empty score \
+             denominator means the gate is inert"
                 .to_string(),
         );
     }
