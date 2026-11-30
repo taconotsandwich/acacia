@@ -1,6 +1,6 @@
 ---
 name: acacia-integrate
-description: Brings finished lanes onto main in the Acacia repository - diff and trailer audit, a no-fast-forward merge, lockfile refresh, covering CI runs on the merged result, worktree cleanup, and the push gate. Use only as the integrator when merging lane branches, preparing main for a push, or cleaning up branches and worktrees.
+description: Brings finished lanes onto main in the Acacia repository - diff and trailer audit, a no-fast-forward merge, lockfile refresh, covering CI runs on the merged result, worktree cleanup, the CI health routine, and the push gate. Use only as the integrator when merging lane branches, preparing main for a push, or cleaning up branches and worktrees.
 ---
 
 # Integrating lanes
@@ -54,7 +54,7 @@ When a lane reports done:
 
 4. **Lockfiles:** if the lane touched any manifest or lockfile, run
    `just deps lockfiles` on the merge.
-5. **Covering run:** run the acacia-verify skill's `covering.sh` on the
+5. **Covering run:** run the acacia-check skill's `covering.sh` on the
    merge. It must pass before `main` moves.
 6. **Move `main`** to the merge: `git merge --ff-only <merge>` on `main`.
 
@@ -74,15 +74,25 @@ When a lane reports done:
 - Delete a lane branch only once it's merged (`git branch --merged main`).
   Never delete an unmerged branch without the user.
 
-## 5. Push gate
+## 5. CI health
+
+At integration time, or when asked for CI status:
+
+1. List the latest run per tier and its outcome (the acacia-ci skill,
+   `.agents/skills/acacia-ci/SKILL.md`).
+2. Classify every red with the acacia-red skill.
+3. Open one lane per real red. A red with no lane is a red nobody owns.
+
+## 6. Push gate
 
 `main` is pushed only when all of these hold on the exact commit:
 
-- an unscoped run of the default Linux tiers is green
-  (`just ci submit --source commit --revision <commit>`);
-- the `windows` tier is green bare metal on a Windows machine
-  (`just check windows` there);
-- the `android` tier is green (`just ci submit --source commit --revision <commit> --tier android`);
+- the default Linux tiers are green in one unscoped CI run of that commit
+  (the acacia-ci skill);
+- the `windows` tier is green bare metal on a Windows machine (the
+  acacia-check skill);
+- the `android` tier is green in its own CI run of that commit (the
+  acacia-ci skill);
 - the user says push.
 
 Report the run ids and outcomes, and wait for the user.

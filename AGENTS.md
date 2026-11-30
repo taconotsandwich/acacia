@@ -18,7 +18,7 @@ hold the detail; the index at the end says when to read each one.
   agents work in parallel in theirs.
 - Build and check by platform, only through the repo's entry points:
   - **Light runs build bare metal on every platform:** single-crate
-    builds, lint, format and the repo checks in the acacia-verify skill.
+    builds, lint, format and the repo checks in the acacia-check skill.
   - **The covering check** runs on the shared CI on Linux
     (`just ci submit`), and bare metal on macOS and Windows, through
     `just check` and `just plan`.
@@ -59,7 +59,10 @@ hold the detail; the index at the end says when to read each one.
 
 ## Skills index
 
-Read the skill before acting in that situation.
+Read the skill before acting in that situation. Workflow skills say when
+and why; tool skills say how to run a tool and read its result.
+
+### Workflow
 
 - Before editing code, planning a refactor or crate split, touching Cargo
   manifests, or committing: read `.agents/skills/acacia-change/SKILL.md`.
@@ -69,8 +72,22 @@ Read the skill before acting in that situation.
   read `.agents/skills/acacia-verify/SKILL.md`.
 - When a check, CI run or row is red, flaky or timing out: read
   `.agents/skills/acacia-red/SKILL.md`.
-- When submitting, watching or reading CI runs, or asked for CI status:
-  read `.agents/skills/acacia-ci/SKILL.md`.
 - Only as the integrator, when merging lane branches, preparing `main` for
-  a push, or cleaning up branches and worktrees: read
+  a push, cleaning up branches and worktrees, or asked for CI health: read
   `.agents/skills/acacia-integrate/SKILL.md`.
+
+### Tools
+
+- When running `just check`, `just plan`, `just lint`, `just deps
+  lockfiles` or `just packages sync`, or reading their output: read
+  `.agents/skills/acacia-check/SKILL.md`.
+- When submitting, watching or reading CI runs: read
+  `.agents/skills/acacia-ci/SKILL.md`.
+- When running, adding or reading acceptance scenarios: read
+  `.agents/skills/acacia-acceptance/SKILL.md`.
+- When running `just coverage` or reading a coverage report: read
+  `.agents/skills/acacia-coverage/SKILL.md`.
+- When running `just prove` (mutants, miri, kani) or reading its outcomes:
+  read `.agents/skills/acacia-prove/SKILL.md`.
+- When running `just bench` or adding a benchmark: read
+  `.agents/skills/acacia-bench/SKILL.md`.

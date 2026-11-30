@@ -1,6 +1,6 @@
 ---
 name: acacia-ci
-description: Uses Acacia's shared local CI - submitting scoped runs from a worktree or commit, choosing tiers, iterations and resources, watching, reading logs and evidence, cancelling your own runs, and, for the integrator only, the cluster lifecycle and health routine. Use when submitting or checking CI runs, reading CI evidence, or asked for CI status.
+description: Uses Acacia's shared local CI - submitting scoped runs from a worktree or commit, choosing tiers, iterations and resources, watching, reading logs and evidence, cancelling your own runs, and, for the integrator only, the cluster lifecycle. Use when submitting or checking CI runs, reading CI evidence, or asked for CI status.
 ---
 
 # The shared local CI
@@ -18,7 +18,7 @@ otherwise.
 
 The workers are Linux containers, so the CI covers the Linux tiers. The
 `macos` and `windows` tiers run bare metal on those machines through
-`just check`, as the acacia-verify skill describes.
+`just check`, as the acacia-check skill describes.
 
 ## For every agent
 
@@ -43,7 +43,7 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
   the tier.
 - **`--command`** runs your own step list in one worker, for example
   `--command just check <tiers> --only <filter> --keep-going --log-dir /output/steps-0`.
-  The acacia-verify skill's `covering.sh` submits this form. A run's
+  The acacia-check skill's `covering.sh` submits this form. A run's
   outcome is the command's exit status. When you chain commands in
   `sh -c`, exit non-zero if any of them failed, or a failed command shows
   as a passed run.
@@ -64,7 +64,7 @@ Every session on this machine shares one queue and one run list. Take
 only your share of it:
 
 - **Not for light runs:** single-crate builds, lints, format, tests and
-  the repo checks run bare metal (the acacia-verify skill), never on the
+  the repo checks run bare metal (the acacia-check skill), never on the
   CI.
 - **No polling:** wait once with `just ci wait <id>` and read the result
   when it ends. Don't loop over `status` or `logs`, and don't stream
@@ -120,10 +120,3 @@ running; `just ci drain` waits for all of them.
 | `just ci image <local-image>` | Publishes the worker, KDE and Android images by digest. |
 | `just ci drain` | Moves every submitted run forward until it is retained and cleaned. |
 | `just ci stage ...` | Staging deployments. |
-
-- **Health routine**, at integration time or when asked for CI status:
-  1. List the latest run per tier and its outcome.
-  2. Classify every red with the acacia-red skill.
-  3. Open one lane per real red. A red with no lane is a red nobody owns.
-- Before removing any worktree, copy the evidence its runs or checks left
-  in its `target/`. `git worktree remove` deletes ignored files.

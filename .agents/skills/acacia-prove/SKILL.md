@@ -1,0 +1,142 @@
+---
+name: acacia-prove
+description: Runs Acacia's proof tools with just prove - Kani and Miri as their verifier steps, and cargo-mutants mutation testing in the diff, package, render and sweep scopes, with the host package gate, the files left out, baselines, timeouts, output folders and reading outcomes. Use when running Kani, Miri or mutants, or reading their results.
+---
+
+# Proof tools
+
+```bash
+just prove kani
+just prove miri
+just prove mutants [diff|package|render|sweep] [OPTIONS]
+just prove mutants --help
+```
+
+`--profile` records the run's CPU, memory and disk use, as for
+`just check`. The tool versions are pinned in `.config/dev-tools.toml`
+(`kani-verifier`, `miri-toolchain`, `cargo-mutants`).
+
+## Kani and Miri
+
+Each runs its verifier step through `just check`, with the justfile's
+`host-tiers` and every cross tier skipped, so the step's host gate,
+timeout and log apply (`.agents/skills/acacia-check/SKILL.md`). Both take
+no arguments; anything else prints the usage and exits 2.
+
+| Command | Step | Host tier | Timeout |
+|---|---|---|---|
+| `just prove kani` | `kani.classification` | `dev-only-host` | 14400 s |
+| `just prove miri` | `soundness.miri` | `dev-only-host` | 3600 s |
+
+`dev-only-host` is macOS on Apple silicon and Linux x86_64. On any other
+host the step is left out, and run-steps ends the run with its error. The
+step log is in the log dir run-steps names.
+
+### Kani
+
+- The harnesses are listed by package in
+  `crates/acacia-dev-formal/src/kani/registry.rs`, each with the scope it
+  proves. The step runs only the harnesses listed there.
+- The step deletes `target/verification/kani/classification.json`, then
+  runs one `cargo kani -p <package> --lib --exact` per package, with
+  `--default-unwind 1`, the CaDiCaL solver, two harnesses at a time and
+  1800 s per harness. A group marked so adds `--no-default-features`.
+- Each package's export is `target/verification/kani/<package>.json`, and
+  every listed harness must appear in it.
+- The evidence is `target/verification/kani/classification.json`: the
+  source identity of the whole tree, the contract and each package's
+  export. The run ends with
+  `Classification proof evidence: target/verification/kani/classification.json`.
+
+### Miri
+
+- The packages and the libtest filters it interprets are in
+  `crates/acacia-dev-formal/src/miri.rs` (`PACKAGES`): `acacia-ffi-abi`,
+  `acacia-script-rs`, `acacia-scripting-core` (feature `managed`) and
+  `acacia-scripting-ffi`.
+- It runs one `cargo +<miri-toolchain> miri test -p <package> --lib` per
+  package, one test thread at a time, with
+  `MIRIFLAGS=-Zmiri-disable-isolation -Zmiri-ignore-leaks`. A missing
+  toolchain is reported, never installed.
+- It passes with
+  `miri: <n> tests passed across <n> packages; no undefined behavior reported`.
+  It fails on any `error: Undefined Behavior`, on an unsupported operation
+  (validation incomplete), and on a package whose run failed or ran no
+  test.
+- Outside its selection: linker-generated distributed slices and
+  real-thread rendezvous.
+
+## Mutants
+
+```bash
+just prove mutants                           # diff against main
+just prove mutants diff --base <rev>
+just prove mutants package <name> [--test-package <name>]... [--shard k/N]
+just prove mutants render
+just prove mutants sweep
+```
+
+| Scope | Mutates | Output |
+|---|---|---|
+| `diff` (default) | the Rust lines changed since the merge base with `--base` (default `main`), uncommitted edits included, in the packages that own them | `target/mutants` |
+| `package <name>` | one package; `--test-package` adds a package whose tests also run, `--shard k/N` takes one of N parts | `target/mutants/<name>`, or `target/mutants/<name>-<k>-of-<N>` |
+| `render` | `crates/acacia-render/src/config/merge.rs` and `config/registry.rs`, against a score floor | `target/mutants` |
+| `sweep` | every workspace member; manual or overnight only | `target/mutants` |
+
+`--base` is only for `diff`; a package name, `--test-package` and
+`--shard` are only for `package`.
+
+### What a run does
+
+1. **Package gate.** One `just plan <host-tiers> --skip-tier <each cross
+   tier> --only breadth. --json`. A package is in when its
+   `breadth.<name>` step is planned on this host. Otherwise:
+   - `==> Not run on this host, left out: <name> (needs hosts: ...)`, or
+   - `==> No breadth verifier step, left out: <name>`.
+
+   `diff` and `sweep` drop those packages. `package` and `render` stop
+   instead, naming the hosts, and so does a left-out test package.
+2. **Snapshot.** The source is copied to a disposable snapshot with its
+   own target, and cargo-mutants runs there with `--in-place --config
+   mutants.toml --output <output>`.
+3. **Host files**, every scope but `render`, which mutates its two fixed
+   files. A `cargo check --locked --all-targets` of the scoped
+   packages in the snapshot lists every source file this host compiles.
+   Each other `.rs` file under those packages is excluded and printed:
+   `==> Not compiled on this host, left out: <path>`. A `#[cfg]` item
+   inside a compiled file is still mutated.
+4. **Baseline**, `package` only. `just check <host-tiers> --skip-tier ...
+   --step breadth.<name> [--step breadth.<test package>]... --log-dir
+   <output>/baseline` runs the steps with their producers, timed. A red
+   baseline stops the run. cargo-mutants then gets those steps'
+   environment from the plan (not `CARGO_TARGET_DIR`), `--baseline skip`
+   and `--timeout` of five times the baseline, at least 120 s. The other
+   scopes use cargo-mutants' own baseline and `mutants.toml`'s timeout
+   (multiplier 5, at least 120 s).
+
+`mutants.toml` never mutates generated bindings, bindgen, the derive and
+macro crates, the bench and dev tools, the LTC table, shaders, or `tests/`
+directories, nor `Debug` formatting.
+
+### Reading outcomes
+
+Every scope ends with:
+
+```
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, score <x>%; <output>/mutants.out/missed.txt
+```
+
+- The score is caught over caught plus missed plus timeout. Unviable
+  mutants (they don't build) don't count. A run with no mutants, or none
+  that built, is an error.
+- **Missed:** no test noticed that change. `missed.txt` lists each with
+  its file, line and replacement.
+- **Timeout:** the tests ran over the timeout; it counts against the
+  score.
+- `<output>/mutants.out/` also holds cargo-mutants' `outcomes.json`,
+  `mutants.json` and a log per mutant.
+- In `diff`, `package` and `sweep`, a missed mutant fails the run: the
+  summary still prints (cargo-mutants exits 2), then the run fails.
+- `render` fails only below its floor, 76 %, and then lists the surviving
+  mutants. Above it, it prints `==> Mutation score floor OK: ...`. The
+  floor is a ratchet: raise it as the score rises, never lower it.
