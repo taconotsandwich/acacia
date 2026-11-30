@@ -530,7 +530,6 @@ crates/acacia-editor/src/tests/project/assets_descriptors.rs	-	5
 crates/acacia-editor/src/tests/project/components.rs	-	1
 crates/acacia-editor/src/tests/project/data_references.rs	-	1
 crates/acacia-editor/src/tests/project/document_edit.rs	-	1
-crates/acacia-editor/src/tests/project/facade_structure.rs	-	1
 crates/acacia-editor/src/tests/project/native_plugin_freshness/mod.rs	-	5
 crates/acacia-editor/src/tests/project/package_data.rs	-	1
 crates/acacia-editor/src/tests/project/rendering.rs	-	2

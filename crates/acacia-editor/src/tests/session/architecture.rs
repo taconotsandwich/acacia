@@ -8,6 +8,12 @@ fn animation_and_timeline_session_modules_are_package_split() {
     );
 }
 
+/// Source text with every whitespace character removed, so a scan matches
+/// the code whatever line breaks rustfmt chose.
+fn without_whitespace(source: &str) -> String {
+    source.chars().filter(|character| !character.is_whitespace()).collect()
+}
+
 fn rust_sources(root: &std::path::Path) -> Vec<(std::path::PathBuf, String)> {
     fn visit(root: &std::path::Path, sources: &mut Vec<(std::path::PathBuf, String)>) {
         for entry in std::fs::read_dir(root).unwrap() {
@@ -64,11 +70,12 @@ fn editor_host_is_a_stateless_route_adapter() {
     assert!(!source.contains("LauncherService"));
     assert!(!source.contains("inspector_editor_registry"));
     assert!(!dispatch.contains("&mut self"));
-    assert!(dispatch.contains("pub fn dispatch(\n        &self,"));
-    assert!(dispatch.contains("pub fn dispatch_spec(\n        &self,"));
-    assert!(dispatch.contains("pub(crate) fn dispatch_json_response(\n        &self,"));
-    assert!(dispatch.contains("pub fn dispatch_json(&self,"));
-    assert!(routes.contains("pub(super) fn dispatch(\n    session: &mut EditorSession,"));
+    let dispatch = without_whitespace(dispatch);
+    assert!(dispatch.contains("pubfndispatch(&self,"));
+    assert!(dispatch.contains("pubfndispatch_spec(&self,"));
+    assert!(dispatch.contains("pub(crate)fndispatch_json_response(&self,"));
+    assert!(dispatch.contains("pubfndispatch_json(&self,"));
+    assert!(without_whitespace(routes).contains("pub(super)fndispatch(session:&mutEditorSession,"));
     assert!(!routes.contains("host: &"));
 }
 
@@ -167,7 +174,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
     }
 
     for (path, source) in &sources {
-        let compact: String = source.chars().filter(|character| !character.is_whitespace()).collect();
+        let compact = without_whitespace(source);
         for private_member in [
             ".jobs.snapshots",
             ".jobs.operations",
@@ -196,6 +203,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
         if path.ends_with("architecture.rs") {
             continue;
         }
+        let compact = without_whitespace(&source);
         for private_domain in [
             "session.workspace.",
             "session.extensions.",
@@ -204,7 +212,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
             "session.play.",
         ] {
             assert!(
-                !source.contains(private_domain),
+                !compact.contains(private_domain),
                 "{} bypasses the aggregate through `{private_domain}`",
                 path.display()
             );

@@ -43,9 +43,14 @@ fn project_asset_import_uses_core_results_and_stays_split_from_facade() {
         "project facade must keep high-level import/reimport orchestration in asset_import"
     );
     assert!(
-        project_src.contains(
-            "pub use asset_import::{\n    ProjectImportOptions, apply_background_import_outcome, import_project_asset,\n    import_project_asset_with_options,"
-        ),
+        project_src
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect::<String>()
+            .contains(concat!(
+                "pubuseasset_import::{ProjectImportOptions,apply_background_import_outcome,",
+                "import_project_asset,import_project_asset_with_options,",
+            )),
         "project facade must re-export asset import API without owning its implementation"
     );
     for token in [
