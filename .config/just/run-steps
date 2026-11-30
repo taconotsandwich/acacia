@@ -2,7 +2,8 @@
 # Runs the verifier steps a justfile declares:
 #
 #   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...
-#       [--kind <libtest|nextest|dotnet>]... [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
+#       [--kind <libtest|nextest|dotnet>]... [--env <name>=<value>]... [--keep-going] [--jobs <n>]
+#       [--log-dir <dir>] [--timeout <seconds>]
 #   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...
 #       [--kind <libtest|nextest|dotnet>]... [--jobs <n>] [--json]
 #   run-steps <justfile> tiers
@@ -21,9 +22,13 @@
 # steps waiting for cargo's file lock leave room for others, up to twice the
 # width in total.
 # plan accepts --jobs too, so it describes the same concurrency as check.
-# --timeout gives every selected step that timeout instead of its own. A check
-# removes the test executables of each build group, and each build folder,
-# once all its steps have ended, see run-steps-exec.
+# --timeout gives every selected step that timeout instead of its own. --env
+# sets a variable for the chosen steps only, the last value of a name winning:
+# they run as if it were in run-steps' environment, under their own env and
+# unset. Producers, catalog generators, probes and run-steps itself do not see
+# it. A check removes the test executables of each build group, and each build
+# folder, once all its steps have ended, see run-steps-exec; the test
+# executables of a step given --env are the caller's and stay.
 #
 # A step is a marked recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
@@ -334,7 +339,7 @@ def selection($steps; $tiers; $skip; $only; $exact; $selected_kinds; $holds; $he
             as $chosen
           | if $chosen == [] then {error: "step filters selected no steps"}
             else order($steps; [$chosen[].id]) | host_split($holds; [$chosen[].id])
-              | if .steps != [] then .
+              | if .steps != [] then .chosen = [$chosen[].id]
                 else [.left_out[].missing_hosts[]] | unique
                   | {error: "no selected step runs on \($here); they need host\(if length == 1 then "" else "s" end) \(join(", "))"}
                 end
@@ -372,8 +377,9 @@ def feature_check:
   .recipe == null and .command[:4] == ["cargo", "run", "-p", "acacia-dev-check"]
   and .command[(.command | index("--")) + 1] == "feature-check";
 
-def script($justfile; $root; $dev_check):
-  [["cd", $root], (.unset | select(. != []) | ["unset", "-v"] + .),
+def script($justfile; $root; $dev_check; $env):
+  [["cd", $root], ($env | to_entries[] | ["export", "\(.key)=\(.value)"]),
+   (.unset | select(. != []) | ["unset", "-v"] + .),
    (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
    (if .recipe != null then ["exec", "just", "--no-deps", "--justfile", $justfile, .recipe]
     else ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[(.command | index("--")) + 1:] else .command end) end)]
@@ -381,7 +387,9 @@ def script($justfile; $root; $dev_check):
 
 def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" && ");
 
-def bash_arrays($justfile; $root; $dev_check):
+# $env goes to the steps in $chosen, an object of their ids. Their lists stay
+# empty when it is set, so their test executables stay.
+def bash_arrays($justfile; $root; $dev_check; $env; $chosen):
   ([.[].id] | to_entries | map({key: .value, value: .key}) | from_entries) as $index
   | ([.[] | units] | unique) as $groups
   | ($groups | to_entries | map({key: .value, value: .key}) | from_entries) as $group_index
@@ -389,9 +397,9 @@ def bash_arrays($justfile; $root; $dev_check):
     array("ids"; .id), array("timeouts"; .timeout), array("probes"; .probe | join(" ")),
     array("resources"; .resource | join(" ")), array("kinds"; .kind // ""),
     array("optionals"; .optional),
-    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root; $dev_check)),
+    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root; $dev_check; if $chosen[.id] then $env else {} end)),
     array("groups"; [units | $group_index[.] | tostring] | join(" ")),
-    array("lists"; if .list == null then "" else list_script($root) end),
+    array("lists"; if .list == null or ($chosen[.id] and $env != {}) then "" else list_script($root) end),
     "group_keys=(\($groups | map(@sh) | join(" ")))",
     "group_folders=(\($groups | map(if startswith("folder ") and (.[7:] | absolute_path) then .[7:] else "" end | @sh) | join(" ")))";
 JQ
@@ -399,8 +407,8 @@ JQ
 usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...' \
-        '                                 [--kind <libtest|nextest|dotnet>]... [--keep-going]' \
-        '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
+        '                                 [--kind <libtest|nextest|dotnet>]... [--env <name>=<value>]...' \
+        '                                 [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
         '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...' \
         '                                [--kind <libtest|nextest|dotnet>]... [--jobs <n>] [--json]' \
         '       run-steps <justfile> tiers' >&2
@@ -454,6 +462,7 @@ esac
 only='[]'
 step_filters='[]'
 kind_filters='[]'
+step_env='{}'
 skip='[]'
 keep_going=0
 width=${ACACIA_CHECK_JOBS-1}
@@ -469,6 +478,12 @@ add_step() {
 }
 add_kind() {
     kind_filters=$(jq --binary -c --arg kind "$1" '. + [$kind]' <<<"$kind_filters") || die "cannot read the kinds"
+}
+add_env() {
+    local name=${1%%=*}
+    [[ $1 == *=* && $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || die "--env takes <name>=<value>, not \`$1\`"
+    step_env=$(jq --binary -c --arg name "$name" --arg value "${1#*=}" '.[$name] = $value' <<<"$step_env") ||
+        die "cannot read the step environment"
 }
 add_skip() {
     skip=$(jq --binary -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$skip") ||
@@ -494,6 +509,12 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     "check --kind="* | "plan --kind="*) add_kind "${1#--kind=}" ;;
+    "check --env")
+        [ $# -ge 2 ] || usage
+        add_env "$2"
+        shift
+        ;;
+    "check --env="*) add_env "${1#--env=}" ;;
     "check --skip-tier" | "plan --skip-tier")
         [ $# -ge 2 ] || usage
         add_skip "$2"
@@ -702,8 +723,10 @@ fi
 . "${BASH_SOURCE%/*}/run-steps-environment"
 
 jq --binary -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" --arg dev_check "$dev_check_bin" \
-    "$jq_defs"' .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)
-      | bash_arrays($justfile; $root; $dev_check)' \
+    --argjson env "$step_env" \
+    "$jq_defs"' (.chosen // [] | map({key: ., value: true}) | from_entries) as $chosen
+      | .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)
+      | bash_arrays($justfile; $root; $dev_check; $env; $chosen)' \
     "$tmp/selection.json" >"$tmp/steps.sh" || die "cannot read the selected steps"
 . "$tmp/steps.sh"
 left_out=$(jq --binary '.left_out | length' "$tmp/selection.json") || die "cannot read the selected steps"

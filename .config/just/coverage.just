@@ -39,37 +39,51 @@ coverage *args: (local-ready "jq")
             .. | objects
             | select(.attributes? and (.attributes | tostring | contains("CARGO_TARGET_DIR")))
             | .namepath
-        ')
+        ') || return
         ids=$(just plan "$@" --kind libtest --kind nextest --json | jq -r --arg pinned "$pinned" '
             ($pinned | split("\n") | map(select(. != ""))) as $recipes
             | [.steps[]
                | select(.recipe as $recipe | $recipes | index($recipe))
                | .id]
             | join(", ")
-        ')
+        ') || return
         [ -z "$ids" ] || printf 'not in the coverage report: %s\n' "$ids"
     }
 
     if [ "$action" = dotnet ]; then
-        export VSTestCollect='XPlat Code Coverage'
-        export VSTestSetting="$PWD/dotnet/coverlet.runsettings"
-        export VSTestResultsDirectory="$PWD/coverage/dotnet"
         mkdir -p coverage/dotnet
-        exec just check "${tiers[@]}" "${cross_skips[@]}" --kind dotnet "${filters[@]}" --keep-going --log-dir target/coverage/logs/dotnet
+        exec just check "${tiers[@]}" "${cross_skips[@]}" --kind dotnet "${filters[@]}" \
+            --env "VSTestCollect=XPlat Code Coverage" --env "VSTestSetting=$PWD/dotnet/coverlet.runsettings" \
+            --env "VSTestResultsDirectory=$PWD/coverage/dotnet" --keep-going --log-dir target/coverage/logs/dotnet
     fi
 
     not_covered=$(not_in_report "${tiers[@]}" "${cross_skips[@]}" "${filters[@]}")
-    export CARGO_TARGET_DIR="$PWD/target/coverage"
-    source <(cargo llvm-cov show-env --export-prefix)
-    export CARGO_TARGET_DIR="$CARGO_LLVM_COV_TARGET_DIR"
-    export CARGO_PROFILE_DEV_DEBUG=0
-    cargo llvm-cov clean --workspace
+    # Only the chosen test steps build instrumented, through --env: the check
+    # itself, its generators, probes and producers build as they always do.
+    coverage_env=$(
+        set -e
+        export CARGO_TARGET_DIR="$PWD/target/coverage"
+        show_env=$(cargo llvm-cov show-env --sh)
+        eval "$show_env"
+        export CARGO_TARGET_DIR="$CARGO_LLVM_COV_TARGET_DIR"
+        export CARGO_PROFILE_DEV_DEBUG=0
+        cargo llvm-cov clean --workspace >&2
+        for name in CARGO_TARGET_DIR CARGO_PROFILE_DEV_DEBUG \
+            $(sed -n 's/^export \([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' <<<"$show_env"); do
+            printf '%s=%s\n' "$name" "${!name}"
+        done
+    )
+    step_env=()
+    while IFS= read -r pair; do step_env+=(--env "$pair"); done <<<"$coverage_env"
     mkdir -p coverage/rust
     set +e
-    just check "${tiers[@]}" "${cross_skips[@]}" --kind libtest --kind nextest "${filters[@]}" --keep-going --log-dir target/coverage/logs/rust
+    just check "${tiers[@]}" "${cross_skips[@]}" --kind libtest --kind nextest "${filters[@]}" "${step_env[@]}" \
+        --keep-going --log-dir target/coverage/logs/rust
     run_status=$?
     set -e
     [ -z "$not_covered" ] || printf '%s\n' "$not_covered"
+    # The report finds the profiles and objects through the same variables.
+    while IFS= read -r pair; do export "$pair"; done <<<"$coverage_env"
     set +e
     just _coverage-report --lcov --output-path coverage/rust/lcov.info
     lcov_status=$?

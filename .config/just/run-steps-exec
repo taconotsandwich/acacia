@@ -21,8 +21,10 @@
 # executable's exact path and compiles nothing. No step of another group
 # builds those paths, so no step still waiting or running needs them. A list
 # that starts compiling, because a step stopped before its build was done, is
-# stopped there, and only what it reported is removed. The worker logs to
-# build-groups/<n>.log in the log folder and prints what it freed.
+# stopped there, and only what it reported is removed. A step given --env has
+# no list command: its build follows the caller's variables, and its test
+# executables stay for the caller. The worker logs to build-groups/<n>.log in
+# the log folder and prints what it freed.
 
 # Under --profile the workers and step CPU times go to this folder. The
 # steps themselves do not see it: a test that runs a check of its own would
