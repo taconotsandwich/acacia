@@ -33,24 +33,33 @@ when you can't tell which steps cover it.
 Don't run unscoped tiers unless asked. On Linux they hold CI workers the
 other agents need. Unscoped runs happen at the push gate.
 
-## 3. Repo checks
+## 3. What the change also needs
 
-Run these bare metal, as they apply:
+The covering check is always needed. Each row below applies only when the
+change is of that kind; the last column names the skill that says how to
+run it.
 
-- **Lint:** the lint scope you touched, and fmt.
-- **Lockfiles:** after any change to a `Cargo.toml` or lockfile. A merge
-  can leave the standalone fixture and sample locks stale.
-- **Source caps:** when you add or grow a `.rs`, `.cs`, `.slint`, `.wgsl`,
-  `.h` or `.sh` file.
-- **Package contracts:** when you change a package's features or its place
-  in the editor plan.
+| The change | Also needs | How |
+|---|---|---|
+| Any source | lint of the scope you touched, and fmt | acacia-check |
+| A `Cargo.toml` or lockfile | the lockfile check; a merge can leave the standalone fixture and sample locks stale | acacia-check |
+| A package's features, or its place in the editor plan | the package contracts | acacia-check |
+| A new or grown `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` or `.sh` file | source caps | acacia-check |
+| A public Rust, C# or C ABI name | the bindings check: the generated C# must match | acacia-check; acacia-api for the name |
+| A `.feature` file, step definition or scenario fixture | the feature contract, then the step of the scenario's environment | acacia-acceptance |
+| New or changed tests | mutants of the diff, to show they catch faults; each missed mutant is a test gap to report | acacia-prove |
+| `unsafe` code in a crate Miri interprets (`PACKAGES` in `crates/acacia-dev-formal/src/miri.rs`) | miri | acacia-prove |
+| Code a Kani harness proves (`#[kani::proof]`) | kani | acacia-prove |
+| A hot path, or a claim that something got faster | a benchmark baseline at the base, then a compare at the change | acacia-bench |
+| Tests added for coverage, or when asked for coverage | coverage and its line floor | acacia-coverage |
 
 ## Done means
 
 - The covering check passed. On Linux, its CI run id is in your report; on
   macOS and Windows, the platform and the run-steps summary line are.
-- Lint, fmt and the checks above that apply are clean, with zero warnings.
-- Nothing beyond the covering set ran unless someone asked for it.
+- Every row above that applies is clean, with zero warnings.
+- Nothing beyond the covering set and the rows that apply ran unless
+  someone asked for it.
 
 If anything is red, classify it with the acacia-red skill
 (`.agents/skills/acacia-red/SKILL.md`) before changing code.

@@ -87,11 +87,12 @@ At integration time, or when asked for CI status:
 
 `main` is pushed only when all of these hold on the exact commit:
 
-- an unscoped run of the default Linux tiers is green
-  (`just ci submit --source commit --revision <commit>`);
-- the `windows` tier is green bare metal on a Windows machine
-  (`just check windows` there);
-- the `android` tier is green (`just ci submit --source commit --revision <commit> --tier android`);
+- the default Linux tiers are green in one unscoped CI run of that commit
+  (the acacia-ci skill);
+- the `windows` tier is green bare metal on a Windows machine (the
+  acacia-check skill);
+- the `android` tier is green in its own CI run of that commit (the
+  acacia-ci skill);
 - the user says push.
 
 Report the run ids and outcomes, and wait for the user.

@@ -10,11 +10,11 @@ report names it.
 
 ## Read the evidence first
 
-- The step's own log: `~/.local/state/acacia-ci/runs/<id>/results/<attempt>/steps-<n>/<step id>.log`,
-  where `<n>` is the iteration.
-- The workload log beside it, `workload-<n>.log`, and `result.json` for
-  the outcome, peak memory and sampled disk.
-- `just ci logs <id>` prints the retained logs.
+Read the failing step's own log, then the run's outcome, peak memory and
+disk. For a CI run they are under the run's evidence folder (the acacia-ci
+skill, `.agents/skills/acacia-ci/SKILL.md`); for a bare-metal run, in the
+log dir the run was given (the acacia-check skill,
+`.agents/skills/acacia-check/SKILL.md`).
 
 ## Classes
 
@@ -22,11 +22,8 @@ report names it.
 
 The step passed before a change and fails after it.
 
-- Find the change: rerun only that step at the suspect revisions.
-
-  ```bash
-  just ci submit --source commit --revision <rev> --tier <tier> --only <step id>
-  ```
+- Find the change: rerun only that step at each suspect revision, as a
+  scoped run of that commit (acacia-ci on Linux, acacia-check bare metal).
 
 - Fix the cause in code. If the cause is in another agent's lane, report
   it rather than editing their branch.
@@ -36,14 +33,10 @@ The step passed before a change and fails after it.
 The same revision both passes and fails.
 
 1. Reproduce it: run the step at least 20 times on one revision, and
-   record the failure rate.
-
-   ```bash
-   just ci submit --source commit --revision <rev> --tier <tier> --only <step id> --iterations 20
-   ```
+   record the failure rate (the acacia-ci skill's iterations).
 2. Find the root cause: an ordering race, an unsettled first use, a
    shared resource, or a timing assumption.
-3. Fix the cause, then show 30 passes in a row (`--iterations 30`).
+3. Fix the cause, then show 30 passes in a row.
 
 A flake is never fixed by a retry, a sleep, a wider tolerance or a relaxed
 assert.
@@ -57,8 +50,9 @@ The code is fine; the run's environment isn't.
   valid evidence. Rerun it on the CI. Light runs bare metal are fine.
 - The step outgrows the machine's saved worker size. The evidence is an
   OOM kill, an eviction or a full disk in `result.json` or the workload log.
-  Resubmit that step with a larger `--memory-mib` or `--disk-mib` and say
-  so in the report. Never change the machine's saved CI settings.
+  Resubmit that step with more memory or disk (the acacia-ci skill's
+  resources) and say so in the report. Never change the machine's saved CI
+  settings.
 - On macOS and Windows, an OOM under the machine's `local/check.env`
   ratio is reported to the integrator. Don't change the ratio.
 - The cluster itself is broken (image missing, nodes not ready): report it
