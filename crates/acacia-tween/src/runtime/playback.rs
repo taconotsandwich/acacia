@@ -69,6 +69,16 @@ impl Node {
         };
         restore_target.as_deref().unwrap_or(target)
     }
+
+    pub(super) fn restoration_mut(&mut self) -> &mut ResolvedTarget {
+        let NodeContent::Leaf {
+            target, restore_target, ..
+        } = &mut self.content
+        else {
+            unreachable!("only leaves are restored");
+        };
+        restore_target.as_deref_mut().unwrap_or(target)
+    }
 }
 
 /// A node's direct children. Nodes sit depth first, so its first child follows it
