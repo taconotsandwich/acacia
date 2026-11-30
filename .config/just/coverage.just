@@ -2,87 +2,106 @@
 # checkout under a test/ directory would otherwise ignore every file.
 coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$]', '\$0') + '(/.*)?(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)'
 
-# Collect rust or dotnet coverage; check enforces the floor, html and open render reports; --package selects Rust scope.
+# Collect Rust or dotnet coverage; check enforces the floor, html and open render reports.
 [group("quality")]
-coverage *args: (local-ready "dotnet" "chrome-for-testing" "node" "jq" "pkgconf" "ffmpeg")
-    #!/bin/sh
-    set -eu
+coverage *args: (local-ready "jq")
+    #!/usr/bin/env bash
+    set -euo pipefail
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} coverage "$0" "$@"; done
-    . {{ quote(justfile_directory() / ".config/just/local-env") }}
-    acacia_local_env {{ quote(justfile_directory()) }}
-    action=all
+    usage() {
+        echo 'usage: just coverage [rust|dotnet|check|html|open] [<tier>...] [--only <text>]... [--step <id>]...' >&2
+        exit 2
+    }
+    action=rust
     case "${1-}" in rust|dotnet|check|html|open) action=$1; shift ;; esac
-    package=
+    tiers=()
+    filters=()
     while [ "$#" -gt 0 ]; do
         case "$1" in
-        --package) package=${2:?--package requires a package}; shift 2 ;;
-        *) echo 'usage: just coverage [rust|dotnet|check|html|open] [--package NAME]' >&2; exit 2 ;;
+        --only|--step)
+            [ "$#" -ge 2 ] || usage
+            filters+=("$1" "$2")
+            shift 2
+            ;;
+        --only=*|--step=*) filters+=("$1"); shift ;;
+        --*) usage ;;
+        *) tiers+=("$1"); shift ;;
         esac
     done
-    case "$action" in
-    dotnet|check) [ -z "$package" ] || { echo "--package does not apply to $action" >&2; exit 2; } ;;
-    esac
-    case "$action" in
-    all|html|open) just verify::import-fixture-worker ;;
-    esac
-    case "$action" in
-    dotnet) exec just _coverage-dotnet ;;
-    esac
-    just _coverage-rust "$package"
-    case "$action" in
-    all) just _coverage-dotnet ;;
-    check) just _coverage-report --summary-only --fail-under-lines 66 ;;
-    html|open) just _coverage-report --html --output-dir coverage/rust/html ;;
-    esac
-    if [ "$action" = open ]; then
-        case "$(uname -s)" in Darwin) open coverage/rust/html/index.html ;; *) xdg-open coverage/rust/html/index.html ;; esac
+    [ "${#tiers[@]}" -ne 0 ] || tiers=({{host-tiers}})
+    cross_tiers=({{cross-tiers}})
+    cross_skips=()
+    for tier in "${cross_tiers[@]}"; do cross_skips+=(--skip-tier "$tier"); done
+
+    not_in_report() {
+        local pinned ids
+        pinned=$(just --dump --dump-format json | jq -r '
+            .. | objects
+            | select(.attributes? and (.attributes | tostring | contains("CARGO_TARGET_DIR")))
+            | .namepath
+        ')
+        ids=$(just plan "$@" --kind libtest --kind nextest --json | jq -r --arg pinned "$pinned" '
+            ($pinned | split("\n") | map(select(. != ""))) as $recipes
+            | [.steps[]
+               | select(.recipe as $recipe | $recipes | index($recipe))
+               | .id]
+            | join(", ")
+        ')
+        [ -z "$ids" ] || printf 'not in the coverage report: %s\n' "$ids"
+    }
+
+    if [ "$action" = dotnet ]; then
+        export VSTestCollect='XPlat Code Coverage'
+        export VSTestSetting="$PWD/dotnet/coverlet.runsettings"
+        export VSTestResultsDirectory="$PWD/coverage/dotnet"
+        mkdir -p coverage/dotnet
+        exec just check "${tiers[@]}" "${cross_skips[@]}" --kind dotnet "${filters[@]}" --keep-going --log-dir target/coverage/logs/dotnet
     fi
 
-[private]
-_coverage-rust package:
-    #!/bin/sh
-    set -eu
+    not_covered=$(not_in_report "${tiers[@]}" "${cross_skips[@]}" "${filters[@]}")
     export CARGO_TARGET_DIR="$PWD/target/coverage"
-    # Coverage reads no debuginfo.
+    source <(cargo llvm-cov show-env --export-prefix)
+    export CARGO_TARGET_DIR="$CARGO_LLVM_COV_TARGET_DIR"
     export CARGO_PROFILE_DEV_DEBUG=0
+    cargo llvm-cov clean --workspace
     mkdir -p coverage/rust
-    cargo llvm-cov clean --workspace --locked
-    # The acacia-build tests run the import worker beside their own executable,
-    # as an install lays it out, so the built worker waits in the instrumented
-    # tests' folder. Building it here could replace it under the steps that run
-    # it, so the callers build it first.
-    deps="$CARGO_TARGET_DIR/llvm-cov-target/debug/deps"
-    mkdir -p "$deps"
-    cp target/acacia-dev/import-fixture-worker/debug/acacia-import-worker "$deps/"
-    if [ -n "$1" ]; then
-        cargo llvm-cov --no-report --package "$1" --locked
-    else
-        cargo llvm-cov --no-report --workspace --locked
-    fi
+    set +e
+    just check "${tiers[@]}" "${cross_skips[@]}" --kind libtest --kind nextest "${filters[@]}" --keep-going --log-dir target/coverage/logs/rust
+    run_status=$?
+    set -e
+    [ -z "$not_covered" ] || printf '%s\n' "$not_covered"
+    set +e
     just _coverage-report --lcov --output-path coverage/rust/lcov.info
+    lcov_status=$?
     just _coverage-report --summary-only > coverage/rust/summary.txt
-    cat coverage/rust/summary.txt
-
-[private]
-_coverage-dotnet:
-    #!/bin/sh
-    set -eu
-    mkdir -p coverage/dotnet
-    cargo build -p acacia-net --features script-bridge --locked
-    for project in \
-        dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj \
-        dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj \
-        dotnet/Acacia/Weaver/Tests/WeaverTests.csproj \
-        dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj
-    do
-        set -- test "$project" '--collect:XPlat Code Coverage' \
-            --settings "$PWD/dotnet/coverlet.runsettings" \
-            --results-directory "$PWD/coverage/dotnet"
-        case "$project" in
-            */Engine/Tests/*|*/Testing/Tests/*) set -- "$@" -p:AcaciaEditor=true ;;
-        esac
-        dotnet "$@"
-    done
+    summary_status=$?
+    set -e
+    if [ "$summary_status" -eq 0 ]; then cat coverage/rust/summary.txt; fi
+    report_status=0
+    case "$action" in
+    check)
+        set +e
+        just _coverage-report --summary-only --fail-under-lines 66
+        report_status=$?
+        set -e
+        ;;
+    html|open)
+        set +e
+        just _coverage-report --html --output-dir coverage/rust/html
+        report_status=$?
+        set -e
+        ;;
+    esac
+    if [ "$action" = open ] && [ "$report_status" -eq 0 ]; then
+        set +e
+        case "$(uname -s)" in Darwin) open coverage/rust/html/index.html ;; *) xdg-open coverage/rust/html/index.html ;; esac
+        report_status=$?
+        set -e
+    fi
+    [ "$run_status" -eq 0 ] || exit "$run_status"
+    [ "$lcov_status" -eq 0 ] || exit "$lcov_status"
+    [ "$summary_status" -eq 0 ] || exit "$summary_status"
+    exit "$report_status"
 
 [private]
 _coverage-report *args:
