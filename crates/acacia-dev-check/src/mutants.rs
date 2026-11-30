@@ -1,4 +1,8 @@
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use serde::Deserialize;
 
@@ -6,6 +10,8 @@ use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 use acacia_dev_support::{
     cargo_subcommand_command, process_helpers::exit_status_label, require_tool_in_path, workspace_root,
 };
+
+mod host_files;
 
 // Committed whole-percent floor for the pinned mutation-testing scope. This is a
 // ratchet: raise it as the score rises, and never lower it. A run below the floor
@@ -45,7 +51,7 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
             run_mutants(&root)?;
             enforce_mutation_score(&root)
         }
-        MutationScope::Sweep => run_scope(&root, &[]),
+        MutationScope::Sweep => run_scope(&root, &[], None),
     }
 }
 
@@ -106,15 +112,43 @@ fn run_diff(root: &Path, base: &str) -> Result<(), String> {
         println!("No changes to test.");
         return Ok(());
     }
-    run_scope(root, &["--in-diff".as_ref(), diff.path().as_os_str()])
+    let changed = Command::new("git")
+        .current_dir(root)
+        .args(["diff", revision.trim(), "--name-only", "-z", "--", "*.rs"])
+        .output()
+        .map_err(|err| format!("list changed mutation sources: {err}"))?;
+    if !changed.status.success() {
+        return Err(format!("list changed mutation sources failed with {}", changed.status));
+    }
+    let changed = String::from_utf8(changed.stdout).map_err(|err| format!("read changed source paths: {err}"))?;
+    let changed: Vec<PathBuf> = changed
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    run_scope(root, &["--in-diff".as_ref(), diff.path().as_os_str()], Some(&changed))
 }
 
-fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
+fn run_scope(root: &Path, scope: &[&std::ffi::OsStr], changed: Option<&[PathBuf]>) -> Result<(), String> {
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
     let snapshot = configure_mutants(&mut command, root)?;
+    let metadata = host_files::metadata(&command)?;
+    let packages = host_files::packages(&metadata, changed);
+    if packages.is_empty() {
+        println!("No Rust source changes to test.");
+        return snapshot.finish(true);
+    }
+    let excluded = host_files::exclude(&command, &packages)?;
+    command.args(scope);
+    for package in packages {
+        command.args(["--package", package.name.as_str()]);
+    }
+    for path in excluded {
+        println!("==> Not compiled on this host, left out: {path}");
+        command.args(["--exclude", &path]);
+    }
     let status = command
-        .args(scope)
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
     snapshot.finish(status.success() || status.code() == Some(2))?;

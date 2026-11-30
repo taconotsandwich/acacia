@@ -17,6 +17,7 @@ fn repository() -> tempfile::TempDir {
     .unwrap();
     fs::write(root.path().join("mutants.toml"), "gitignore = true\n").unwrap();
     fs::write(root.path().join("source file.rs"), "fn original() {}\n").unwrap();
+    fs::write(root.path().join("unused.rs"), "pub fn unused() {}\n").unwrap();
     let output = Command::new(env!("CARGO"))
         .args(["generate-lockfile", "--offline"])
         .current_dir(root.path())
@@ -67,6 +68,47 @@ fn run(root: &Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
+fn fake_cargo_run(root: &Path, args: &[&str]) -> Output {
+    let bin = root.join("tools");
+    fs::create_dir(&bin).unwrap();
+    fs::write(bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n").unwrap();
+    fs::write(
+        bin.join("cargo"),
+        r#"#!/bin/sh
+case "$1" in
+metadata|check|test) exec "$REAL_CARGO" "$@" --offline ;;
+mutants) shift ;;
+*) exit 90 ;;
+esac
+printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
+pwd -P > "$MUTATION_CALLER/source-path"
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = --in-diff ]; then
+        printf '%s' "$2" > "$MUTATION_CALLER/diff-path"
+        /bin/cat "$2" > "$MUTATION_CALLER/received.diff"
+    fi
+    shift
+done
+exit 7
+"#,
+    )
+    .unwrap();
+    for name in ["cargo", "cargo-mutants"] {
+        fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let mut paths = vec![bin];
+    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
+        .current_dir(root)
+        .env("PATH", std::env::join_paths(paths).unwrap())
+        .env("REAL_CARGO", env!("CARGO"))
+        .env("MUTATION_CALLER", root.canonicalize().unwrap())
+        .arg("mutants")
+        .args(args)
+        .output()
+        .unwrap()
+}
+
 #[track_caller]
 fn assert_failed_with(context: &str, output: &Output, message: &str) {
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -89,46 +131,28 @@ fn default_diff_skips_a_clean_tree_and_rejects_an_unknown_base() {
 fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     let root = repository();
     fs::write(root.path().join("source file.rs"), "fn changed() {}\n").unwrap();
-    let bin = root.path().join("tools");
-    fs::create_dir(&bin).unwrap();
-    fs::write(bin.join("cargo-mutants"), "#!/bin/sh\nexit 0\n").unwrap();
-    fs::write(
-        bin.join("cargo"),
-        r#"#!/bin/sh
-case "$1" in
-metadata) exec "$REAL_CARGO" "$@" --locked --offline ;;
-mutants) shift ;;
-*) exit 90 ;;
-esac
-[ "$1" = --in-place ] || exit 91
-shift
-[ "$1" = --config ] && [ "$2" = mutants.toml ] && [ -f "$2" ] || exit 92
-shift 2
-[ "$1" = --output ] && [ "$2" = "$MUTATION_CALLER/target/mutants" ] || exit 93
-shift 2
-[ "$1" = --in-diff ] && [ "$#" = 2 ] || exit 94
-[ "$PWD" != "$MUTATION_CALLER" ] || exit 95
-printf '%s' "$2" > "$MUTATION_CALLER/diff-path"
-/bin/cat "$2" > "$MUTATION_CALLER/received.diff"
-pwd -P > "$MUTATION_CALLER/source-path"
-exit 7
-"#,
-    )
-    .unwrap();
-    for name in ["cargo", "cargo-mutants"] {
-        fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    let mut paths = vec![bin];
-    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
-    let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
-        .current_dir(root.path())
-        .env("PATH", std::env::join_paths(paths).unwrap())
-        .env("REAL_CARGO", env!("CARGO"))
-        .env("MUTATION_CALLER", root.path().canonicalize().unwrap())
-        .args(["mutants", "--base", "HEAD"])
-        .output()
-        .unwrap();
+    let output = fake_cargo_run(root.path(), &["--base", "HEAD"]);
     assert_failed_with("failing cargo mutants", &output, "cargo mutants failed");
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    let diff_path = fs::read_to_string(root.path().join("diff-path")).unwrap();
+    let out = root.path().canonicalize().unwrap().join("target/mutants");
+    assert_eq!(
+        args.lines().collect::<Vec<_>>(),
+        [
+            "--in-place",
+            "--config",
+            "mutants.toml",
+            "--output",
+            out.to_str().unwrap(),
+            "--in-diff",
+            &diff_path,
+            "--package",
+            "mutation-diff-fixture",
+            "--exclude",
+            "unused.rs",
+        ]
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("==> Not compiled on this host, left out: unused.rs"));
     let copied = fs::read_to_string(root.path().join("source-path")).unwrap();
     assert_ne!(Path::new(copied.trim()), root.path());
     assert!(
@@ -144,6 +168,41 @@ exit 7
         fs::read_to_string(root.path().join("source file.rs")).unwrap(),
         "fn changed() {}\n"
     );
+}
+
+#[test]
+fn host_compilation_excludes_the_other_platform_module_but_keeps_the_host_module() {
+    let root = repository();
+    let other_os = if cfg!(target_os = "windows") {
+        "macos"
+    } else {
+        "windows"
+    };
+    fs::write(
+        root.path().join("source file.rs"),
+        format!(
+            "#[cfg(target_os = \"{other_os}\")] mod other;\n\
+             #[cfg(not(target_os = \"{other_os}\"))] mod host;\n"
+        ),
+    )
+    .unwrap();
+    fs::write(root.path().join("other.rs"), "pub fn other() {}\n").unwrap();
+    fs::write(root.path().join("host.rs"), "pub fn host() {}\n").unwrap();
+    git(root.path(), &["add", "."]);
+    let output = fake_cargo_run(root.path(), &["sweep"]);
+    assert_failed_with("recorded host scope", &output, "cargo mutants failed");
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    let excluded: Vec<_> = args
+        .lines()
+        .collect::<Vec<_>>()
+        .windows(2)
+        .filter(|pair| pair[0] == "--exclude")
+        .map(|pair| pair[1])
+        .collect();
+    assert_eq!(excluded, ["other.rs", "unused.rs"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("==> Not compiled on this host, left out: other.rs"));
+    assert!(!stdout.contains("left out: host.rs"));
 }
 
 #[test]
