@@ -128,6 +128,29 @@ fn a_check_removes_the_test_executables_each_group_listed() {
     );
 }
 
+/// A step given --env builds under the caller's variables, so the check keeps
+/// its test executables and runs no list for it; its build folder still goes.
+#[test]
+fn a_check_keeps_the_test_executables_of_steps_given_variables() {
+    let catalog = Catalog::new();
+    let output = catalog.run(&["check", "free", "--step", "free.first", "--env", "STEP_VALUE=x"]);
+    assert_exit(&output, 0);
+    assert_eq!(ran(&output), ["free.first"]);
+    let text = stdout(&output);
+    let state = catalog.dir.path().join("state");
+    assert!(!text.contains("of build group F"), "{text}");
+    assert!(
+        text.contains(&format!(
+            "run-steps: freed build folder {}/target/folder, 0 MiB\n",
+            state.display()
+        )),
+        "{text}"
+    );
+    assert!(!state.join("target/folder").exists());
+    assert!(state.join("target/debug/deps/first-0123").exists());
+    assert_eq!(catalog.state("order"), None);
+}
+
 #[test]
 fn a_signal_stops_the_list_of_a_group_being_freed_and_then_the_runner() {
     let catalog = Catalog::new();

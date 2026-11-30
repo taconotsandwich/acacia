@@ -197,3 +197,64 @@ read:
             .unwrap()
     );
 }
+
+#[test]
+fn step_variables_reach_the_chosen_steps_and_not_their_producers() {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"[group("setup")]
+[metadata("id=setup.made", "timeout=30", "host=any")]
+made:
+    @printf '%s\n' "${STEP_VALUE-unset}" > "$RUN_STEPS_STATE/made"
+
+[group("env")]
+[metadata("id=env.test", "timeout=30", "host=any")]
+test: made
+    @printf '%s\n' "${STEP_VALUE-unset}" > "$RUN_STEPS_STATE/test"
+"#,
+    )
+    .unwrap();
+    let output = catalog.run(&["check", "env", "--env", "STEP_VALUE=first", "--env=STEP_VALUE=a=b c"]);
+    assert_exit(&output, 0);
+    assert_eq!(ran(&output), ["setup.made", "env.test"]);
+    assert_eq!(catalog.state("made").as_deref(), Some("unset\n"));
+    assert_eq!(catalog.state("test").as_deref(), Some("a=b c\n"));
+}
+
+#[test]
+fn a_steps_own_environment_and_unset_outrank_step_variables() {
+    let catalog = Catalog::new();
+    let output = catalog.run(&[
+        "check",
+        "rows",
+        "--step",
+        "rows.env",
+        "--env",
+        "ROW_VALUE=other",
+        "--env",
+        "RUN_STEPS_GONE=present",
+    ]);
+    assert_exit(&output, 0);
+    assert_eq!(ran(&output), ["rows.env"]);
+    assert_eq!(
+        catalog.state("row"),
+        Some(format!("two words|unset|{}\n", catalog.root().display()))
+    );
+}
+
+#[test]
+fn step_variables_need_a_name_and_a_check() {
+    let catalog = Catalog::new();
+    for variable in ["NO_VALUE", "1BAD=x", "=x", "BAD-NAME=x"] {
+        let output = catalog.run(&["check", "basic", "--env", variable]);
+        assert_exit(&output, 2);
+        assert_eq!(
+            stderr(&output),
+            format!("run-steps: --env takes <name>=<value>, not `{variable}`\n")
+        );
+    }
+    let plan = catalog.run(&["plan", "basic", "--env", "STEP_VALUE=x"]);
+    assert_exit(&plan, 2);
+    assert!(stderr(&plan).starts_with("usage: run-steps"), "{}", stderr(&plan));
+}
