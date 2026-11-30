@@ -36,17 +36,23 @@ same way (`.agents/skills/acacia-check/SKILL.md`):
 | `open` | `html`, then opens its `index.html` |
 | `dotnet` | runs the selected C# test steps with the `XPlat Code Coverage` collector |
 
-`rust` sets `CARGO_TARGET_DIR` to `target/coverage`, takes the instrumented
-build's environment from `cargo llvm-cov show-env`, turns off dev-profile
-debug info, and clears earlier coverage data with
-`cargo llvm-cov clean --workspace` before the run. The reports are written
-even when steps fail. The exit status is the run's first, then the reports'.
+`rust` takes the instrumented build's environment from
+`cargo llvm-cov show-env`, with `CARGO_TARGET_DIR` at `target/coverage` and
+dev-profile debug info off, and clears earlier coverage data with
+`cargo llvm-cov clean --workspace`. It hands that environment to the
+selected test steps alone, through `just check --env`: their producers,
+the probes and the check itself build and run as in a plain `just check`,
+so they are neither measured nor rebuilt instrumented. The selected steps'
+test executables stay after the run, for the report. The reports are
+written even when steps fail. The exit status is the run's first, then the
+reports'. A selection `just plan` refuses ends the recipe before it cleans
+anything.
 
-`dotnet` passes the collector to every `dotnet test` through MSBuild
-environment properties: `VSTestCollect`, `VSTestSetting` (pointing at
-`dotnet/coverlet.runsettings`, Cobertura output without test assemblies or
-generated code) and `VSTestResultsDirectory`. It has no floor and no
-summary.
+`dotnet` passes the collector to the selected `dotnet test` steps the same
+way, as MSBuild environment properties: `VSTestCollect`, `VSTestSetting`
+(pointing at `dotnet/coverlet.runsettings`, Cobertura output without test
+assemblies or generated code) and `VSTestResultsDirectory`. It has no floor
+and no summary.
 
 `check` applies the floor to whatever was selected. Its verdict is the
 floor's only on the default selection; for a scoped run use `rust`.
@@ -76,3 +82,8 @@ floor's only on the default selection; for a scoped run use `rust`.
 
 Read the run-steps summary line of the inner `just check` before the
 report: a failed step's tests count as uncovered.
+
+The collector rewrites the assemblies it measures, so a C# test that reads
+their IL or constants can fail only under `dotnet`; `fast.dotnet-weaver-tests`
+does. Re-run a failed step with a plain `just check --step <id>` before
+calling it red.

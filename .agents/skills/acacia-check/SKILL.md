@@ -12,7 +12,8 @@ acacia-verify skill's job (`.agents/skills/acacia-verify/SKILL.md`).
 
 ```bash
 just check [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--kind <kind>]...
-           [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>] [--profile]
+           [--env <name>=<value>]... [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
+           [--profile]
 just plan  [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--kind <kind>]...
            [--jobs <n>] [--json]
 just check tiers
@@ -39,6 +40,13 @@ gate.
   the union.
 - `--kind libtest|nextest|dotnet` keeps the steps of that test runner,
   after the tier and id filters.
+- `--env <name>=<value>` (`check` only) sets a variable for the steps the
+  tiers and filters keep, as if it were in the environment: a step's own
+  env and unset still win, and the last value of a name wins. The
+  producers added to them, the probes and the check itself don't see it.
+  The check frees each build group's test executables once its steps end;
+  those of a step given `--env` stay for the caller, as `just coverage`
+  needs them.
 - A step's producers (the steps it depends on) are added and run first,
   once. A step runs only when its producers passed.
 
