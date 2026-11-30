@@ -104,12 +104,18 @@ lock_waits() {
 # doing its own work. Once it has fired the watchdog ignores TERM, so unwatch
 # waits until the group is stopped. A negative duration monitors lock waits
 # without a deadline; zero stops the group immediately after an interrupt.
+# Until its subshell has dropped the worker's traps, a TERM the watchdog gets
+# runs the worker's handler and is lost, so it also stops at the file unwatch
+# leaves before each look at its deadline.
 watch() {
+    rm -f "$unwatched"
     set -m
     (
         end=$((SECONDS + $1))
         last=$SECONDS
-        while [ "$1" -lt 0 ] || [ "$SECONDS" -lt "$end" ]; do
+        while :; do
+            [ ! -e "$unwatched" ] || exit 0
+            [ "$1" -lt 0 ] || [ "$SECONDS" -lt "$end" ] || break
             sleep 1
             now=$SECONDS
             if cargo_blocked; then
@@ -132,6 +138,7 @@ watch() {
 # Stops the watchdog, or waits for it to finish stopping the group.
 unwatch() {
     [ -n "$dog" ] || return 0
+    : >"$unwatched"
     kill -TERM -- -"$dog" 2>/dev/null
     while kill -0 "$dog" 2>/dev/null; do
         wait "$dog" 2>/dev/null
@@ -300,6 +307,7 @@ start() {
         marker=$tmp/timed-out-$1
         blocked=$tmp/blocked-$1
         waits=$tmp/lock-waits-$1
+        unwatched=$tmp/unwatched-$1
         : >"$waits"
         # SECONDS counts whole seconds, and its next tick may come a moment
         # after the step starts, so the step's time counts from that tick: it
