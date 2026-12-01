@@ -63,6 +63,7 @@ pub mod surfaces;
 pub mod thumbnails;
 mod tree_drag;
 mod tree_input;
+pub mod ui_designer;
 mod viewport;
 pub mod wheel;
 pub mod workflow;
@@ -99,6 +100,7 @@ pub struct EditorShell {
     /// The session revision, viewport view and Game View camera status last
     /// presented.
     revision: u64,
+    ui_designer_generation: u64,
     viewport_view: ((i32, bool), String),
     viewport_follows_game_camera_effects: bool,
     last_action: u64,
@@ -408,11 +410,12 @@ impl Update for EditorShell {
                 continue;
             }
             let bounds = self.asset_preview.bounds();
-            if let Some(result) = self
-                .panels
-                .iter_mut()
-                .find_map(|panel| panel.handle_preview(event, bounds, &session))
-            {
+            let preview_result = cx.resource_mut::<EditorSurfaces>().and_then(|mut surfaces| {
+                self.panels
+                    .iter_mut()
+                    .find_map(|panel| panel.handle_preview_with_surfaces(event, bounds, &mut surfaces, &session))
+            });
+            if let Some(result) = preview_result {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;

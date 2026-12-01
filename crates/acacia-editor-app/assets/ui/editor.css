@@ -187,6 +187,23 @@ input::selection { background-color: #0078d4; }
 .preview-info label { height: 18px; flex-shrink: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
 .preview-info .preview-message { height: 16px; margin-top: 1px; color: #9a9a9a; font-size: 10px; }
 .asset-preview { overflow: hidden; background-color: #000000; }
+#asset-preview-surface.hidden, #asset-preview-overlay.hidden { visibility: hidden; }
+.ui-designer-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.ui-designer-canvas-frame { position: absolute; left: 0; top: 0; width: 960px; height: 448px; background-color: #16181d; border-width: 1px; border-color: #343434; pointer-events: none; }
+.ui-designer-canvas { position: absolute; left: 0; top: 0; width: 960px; height: 448px; transform-origin: 0% 0%; pointer-events: none; }
+.ui-designer-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.ui-designer-hover { position: absolute; box-sizing: border-box; border-width: 1px; border-color: #6eb5ff; background-color: #4aa3ff18; pointer-events: none; }
+.ui-designer-drop { position: absolute; box-sizing: border-box; border-width: 1px; border-color: #ffb454; background-color: #ffb45433; pointer-events: none; }
+.ui-designer-selection { position: absolute; box-sizing: border-box; border-width: 1px; border-color: #4aa3ff; background-color: transparent; pointer-events: none; }
+.ui-designer-handle { position: absolute; width: 7px; height: 7px; box-sizing: border-box; border-width: 1px; border-color: #4aa3ff; background-color: #ffffff; pointer-events: none; }
+.ui-designer-handle.nw { left: -4px; top: -4px; }
+.ui-designer-handle.n { left: 50%; top: -4px; margin-left: -3.5px; }
+.ui-designer-handle.ne { right: -4px; top: -4px; }
+.ui-designer-handle.e { right: -4px; top: 50%; margin-top: -3.5px; }
+.ui-designer-handle.se { right: -4px; bottom: -4px; }
+.ui-designer-handle.s { left: 50%; bottom: -4px; margin-left: -3.5px; }
+.ui-designer-handle.sw { left: -4px; bottom: -4px; }
+.ui-designer-handle.w { left: -4px; top: 50%; margin-top: -3.5px; }
 .preview-controls { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: row; height: 30px; padding: 3px; gap: 2px; border-width: 1px; border-color: #202020; border-radius: 2px; background-color: #111111d8; }
 #preview-source { flex-grow: 1; min-height: 0; padding: 8px; background-color: #0a0a0a; color: #eeeeee; white-space: pre; overflow: auto; font-size: 11px; }
 .preview-empty { display: flex; flex-grow: 1; min-height: 0; padding: 0 8px; background-color: #111111; }

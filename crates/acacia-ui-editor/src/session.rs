@@ -26,6 +26,13 @@ pub trait UiEditing {
         property: &str,
         value: &str,
     ) -> EditorCommandResult;
+    fn set_ui_document_style_properties(
+        &mut self,
+        asset_id: &str,
+        element_id: &str,
+        properties: &[(&str, &str)],
+        action_label: &str,
+    ) -> EditorCommandResult;
     fn insert_ui_document_template(
         &mut self,
         asset_id: &str,

@@ -75,6 +75,90 @@ fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
     }
 }
 
+pub(crate) const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
+pub(crate) const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct UiDocumentCanvasPreviewSettings {
+    pub reference_resolution: [f32; 2],
+    pub match_width_or_height: f32,
+    pub pixels_per_unit: f32,
+    pub world_size: [f32; 2],
+    pub depth_test: bool,
+    pub face_camera: bool,
+}
+
+impl Default for UiDocumentCanvasPreviewSettings {
+    fn default() -> Self {
+        Self {
+            reference_resolution: [UI_PREVIEW_REFERENCE_WIDTH as f32, UI_PREVIEW_REFERENCE_HEIGHT as f32],
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+        }
+    }
+}
+
+pub(crate) fn ui_document_canvas_preview_settings(
+    snapshot: &EditorPanelSnapshot,
+    asset_id: &str,
+) -> UiDocumentCanvasPreviewSettings {
+    snapshot
+        .nodes
+        .iter()
+        .filter_map(|node| node.components.get("UICanvas").and_then(acacia_binary::Value::as_table))
+        .find_map(|canvas| {
+            (canvas.get("Document").and_then(acacia_binary::Value::as_str) == Some(asset_id))
+                .then(|| ui_document_canvas_preview_settings_from_table(canvas))
+        })
+        .unwrap_or_default()
+}
+
+fn ui_document_canvas_preview_settings_from_table(canvas: &acacia_binary::Table) -> UiDocumentCanvasPreviewSettings {
+    let mut settings = UiDocumentCanvasPreviewSettings::default();
+    if let Some(resolution) = canvas
+        .get("ReferenceResolution")
+        .and_then(acacia_binary::Value::as_array)
+        && let (Some(width), Some(height)) = (
+            resolution.first().and_then(toml_value_as_f32),
+            resolution.get(1).and_then(toml_value_as_f32),
+        )
+    {
+        settings.reference_resolution = [width.max(1.0), height.max(1.0)];
+    }
+    if let Some(value) = canvas.get("MatchWidthOrHeight").and_then(toml_value_as_f32) {
+        settings.match_width_or_height = value.clamp(0.0, 1.0);
+    }
+    if let Some(value) = canvas.get("PixelsPerUnit").and_then(toml_value_as_f32) {
+        settings.pixels_per_unit = value.max(0.0001);
+    }
+    if let Some(world_size) = canvas.get("WorldSize").and_then(acacia_binary::Value::as_array)
+        && let (Some(width), Some(height)) = (
+            world_size.first().and_then(toml_value_as_f32),
+            world_size.get(1).and_then(toml_value_as_f32),
+        )
+    {
+        settings.world_size = [width.max(0.0001), height.max(0.0001)];
+    }
+    if let Some(value) = canvas.get("DepthTest").and_then(acacia_binary::Value::as_bool) {
+        settings.depth_test = value;
+    }
+    if let Some(value) = canvas.get("FaceCamera").and_then(acacia_binary::Value::as_bool) {
+        settings.face_camera = value;
+    }
+    settings
+}
+
+fn toml_value_as_f32(value: &acacia_binary::Value) -> Option<f32> {
+    match value {
+        acacia_binary::Value::Float(value) => Some(*value as f32),
+        acacia_binary::Value::Integer(value) => Some(*value as f32),
+        _ => None,
+    }
+}
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(PREVIEW);
     registry.add(SOURCE);

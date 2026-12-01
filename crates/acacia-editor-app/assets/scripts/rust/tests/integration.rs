@@ -220,6 +220,9 @@ mod viewport_overlays;
 #[path = "editor/asset_preview.rs"]
 mod asset_preview;
 
+#[path = "editor/ui_designer.rs"]
+mod ui_designer;
+
 #[path = "editor/ui_documents.rs"]
 mod ui_documents;
 

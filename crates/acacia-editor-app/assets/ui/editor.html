@@ -321,8 +321,26 @@
             <button class="flat-button" data-action="preview-skeleton-overlay" focusable="false">Overlay</button>
           </div>
           <div id="asset-preview-input" class="viewport asset-preview" focusable="false" accessibility-label="Asset Preview" data-bind-visible="preview-image">
-            <img id="asset-preview-surface">
-            <img id="asset-preview-overlay">
+            <img id="asset-preview-surface" data-bind-class="preview-surface-class">
+            <img id="asset-preview-overlay" data-bind-class="preview-surface-class">
+            <div id="ui-designer-stage" class="ui-designer-stage" data-bind-visible="ui-designer-active">
+              <div id="ui-designer-canvas-frame" class="ui-designer-canvas-frame"></div>
+              <div id="ui-designer-canvas" class="ui-designer-canvas"></div>
+            </div>
+            <div id="ui-designer-overlay" class="ui-designer-overlay" data-bind-visible="ui-designer-active">
+              <div id="ui-designer-hover" class="ui-designer-hover" data-bind-visible="ui-designer-hover-visible"></div>
+              <div id="ui-designer-drop" class="ui-designer-drop" data-bind-visible="ui-designer-drop-visible"></div>
+              <div id="ui-designer-selection" class="ui-designer-selection" data-bind-visible="ui-designer-selection-visible">
+                <div id="ui-designer-handle-nw" class="ui-designer-handle nw"></div>
+                <div id="ui-designer-handle-n" class="ui-designer-handle n"></div>
+                <div id="ui-designer-handle-ne" class="ui-designer-handle ne"></div>
+                <div id="ui-designer-handle-e" class="ui-designer-handle e"></div>
+                <div id="ui-designer-handle-se" class="ui-designer-handle se"></div>
+                <div id="ui-designer-handle-s" class="ui-designer-handle s"></div>
+                <div id="ui-designer-handle-sw" class="ui-designer-handle sw"></div>
+                <div id="ui-designer-handle-w" class="ui-designer-handle w"></div>
+              </div>
+            </div>
             <div class="preview-controls">
               <button id="preview-zoom-out" class="flat-button" data-action="preview-zoom-out" data-bind-enabled="preview-zoom-out" focusable="false"><img src="project://assets/ui/icons/minus.png"><ui-use component="tooltip" text="Zoom Out"></ui-use></button>
               <button id="preview-reset" class="flat-button" data-action="preview-reset" focusable="false"><label id="preview-scale" data-bind-text="preview-scale"></label><ui-use component="tooltip" text="Reset Zoom"></ui-use></button>

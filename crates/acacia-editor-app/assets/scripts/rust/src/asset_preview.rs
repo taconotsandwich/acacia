@@ -48,6 +48,14 @@ impl AssetPreview {
         self.bounds
     }
 
+    pub fn scale(&self) -> f32 {
+        self.control.scale
+    }
+
+    pub fn pan(&self) -> [f32; 2] {
+        self.control.pan
+    }
+
     pub fn cancel(&mut self) {
         self.control.last = None;
         self.control.dragged = false;

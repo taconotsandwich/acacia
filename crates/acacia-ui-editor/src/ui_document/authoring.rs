@@ -42,18 +42,25 @@ pub fn describe(path: Option<&Path>, markup: &str) -> Result<UiDocumentDescripti
     ))
 }
 
-/// Accept `markup` only if the importer would compile it.
-///
-/// Every rewrite the editor performs is checked this way, so no edit can leave
-/// a document the project cannot import.
-pub fn check(path: Option<&Path>, markup: &str) -> Result<(), UiDocumentError> {
+/// Compile `markup` the way the importer will.
+pub(crate) fn compile(
+    path: Option<&Path>,
+    markup: &str,
+) -> Result<acacia_ui_compiler::CompiledUiDocument, UiDocumentError> {
     compile_ui_source(
         &document_name(path),
         &resolved_source(path, markup)?,
         authoring_manifest()?,
     )
-    .map(|_| ())
     .map_err(UiDocumentError::Compile)
+}
+
+/// Accept `markup` only if the importer would compile it.
+///
+/// Every rewrite the editor performs is checked this way, so no edit can leave
+/// a document the project cannot import.
+pub fn check(path: Option<&Path>, markup: &str) -> Result<(), UiDocumentError> {
+    compile(path, markup).map(|_| ())
 }
 
 fn document_name(path: Option<&Path>) -> std::borrow::Cow<'_, str> {

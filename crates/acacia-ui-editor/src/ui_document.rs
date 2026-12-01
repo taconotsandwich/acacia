@@ -37,6 +37,8 @@ mod rewrite;
 mod style;
 mod templates;
 
+#[cfg(feature = "shell")]
+pub(crate) use authoring::compile;
 pub use authoring::{authoring_manifest, check, describe, ui_source};
 pub use authoring_ids::add_missing_authoring_ids;
 pub use controls::{

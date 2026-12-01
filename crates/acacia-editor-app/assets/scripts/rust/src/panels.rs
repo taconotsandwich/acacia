@@ -83,6 +83,49 @@ pub trait ShellPanel: Send + Sync {
         None
     }
 
+    /// Variant of [`ShellPanel::handle_preview`] with access to shared editor
+    /// surfaces (such as the embedded visual UI designer bridge).
+    fn handle_preview_with_surfaces(
+        &mut self,
+        event: &UiActionEvent,
+        bounds: [f32; 4],
+        _surfaces: &mut crate::surfaces::EditorSurfaces,
+        session: &SessionHandle,
+    ) -> Option<Result<(), String>> {
+        self.handle_preview(event, bounds, session)
+    }
+
+    /// Updates shared editor surfaces (such as the visual UI designer bridge)
+    /// ahead of publishing presentation commands.
+    #[allow(clippy::too_many_arguments)]
+    fn sync_preview_surfaces(
+        &mut self,
+        _canvas: acacia_core::Entity,
+        _visible: bool,
+        _bounds: [f32; 4],
+        _scale: f32,
+        _pan: [f32; 2],
+        _snapshot: &EditorPanelSnapshot,
+        _surfaces: &mut crate::surfaces::EditorSurfaces,
+    ) {
+    }
+
+    /// Writes preview-specific overlay presentation commands from `bridge`.
+    #[allow(clippy::too_many_arguments)]
+    fn publish_preview(
+        &mut self,
+        _commands: &mut UiPresentationCommands,
+        _document: UiDocumentInstanceId,
+        _visible: bool,
+        _bounds: [f32; 4],
+        _scale: f32,
+        _pan: [f32; 2],
+        _snapshot: &EditorPanelSnapshot,
+        _elements: &Elements,
+        _bridge: &crate::ui_designer::UiDesignerBridge,
+    ) {
+    }
+
     /// Takes `event` once the shell's own panels have passed on it.
     fn handle(&mut self, _event: &UiActionEvent, _session: &SessionHandle) -> Option<Result<(), String>> {
         None

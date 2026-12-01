@@ -6,7 +6,7 @@ pub use ui_authoring::{
     edit_ui_document_element_field_journaled, edit_ui_document_stylesheet_field_journaled,
     insert_ui_document_element_template_journaled, move_ui_document_element_journaled,
     prepare_ui_document_authoring_ids_journaled, rename_ui_document_element_id_journaled,
-    set_ui_document_style_property_journaled,
+    set_ui_document_style_properties_journaled, set_ui_document_style_property_journaled,
 };
 
 #[derive(Debug, thiserror::Error)]
