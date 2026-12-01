@@ -361,7 +361,7 @@ fn losing_focus_closes_the_composition_for_gameplay_too() {
     assert_eq!(adapted.last(), Some(&TextInputEvent::CompositionDisabled));
 }
 
-const CARET: WindowCandidateArea = WindowCandidateArea {
+const CARET: Rect = Rect {
     x: 120.0,
     y: 48.0,
     width: 2.0,

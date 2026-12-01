@@ -1,9 +1,9 @@
 use acacia_core::AssetId;
+use acacia_core::RectInt;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{IVec2, UVec2};
 
-use crate::rect_int::RectInt;
 use crate::tile_data::TileCell;
 use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset;

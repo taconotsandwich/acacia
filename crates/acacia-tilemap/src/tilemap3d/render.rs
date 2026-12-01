@@ -11,12 +11,11 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
 use acacia_loader::{AssetServer, HandleState};
-use acacia_mesh::BoundingBox;
 use acacia_render3d::{
     InstanceData, InstanceRange, MaterialId, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
 };
@@ -259,11 +258,7 @@ fn build_chunk(
         let first = instances.len() as u32;
         let mut bounds: Option<(Vec3, Vec3)> = None;
         for transform in transforms {
-            let (min, max) = transformed_box(
-                Vec3::from_array(mesh.bounds.min),
-                Vec3::from_array(mesh.bounds.max),
-                transform,
-            );
+            let (min, max) = transformed_box(mesh.bounds.min, mesh.bounds.max, transform);
             bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             let center = (min + max) * 0.5;
             instances.push(InstanceData {
@@ -283,10 +278,7 @@ fn build_chunk(
                 first,
                 count: instances.len() as u32 - first,
             },
-            bounds: BoundingBox {
-                min: min.to_array(),
-                max: max.to_array(),
-            },
+            bounds: Aabb3D::new(min, max),
             casts_shadows: placement.cast_shadows && tile.cast_shadows,
         });
     }

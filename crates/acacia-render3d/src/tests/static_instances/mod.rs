@@ -1,7 +1,8 @@
-use acacia_core::{AssetId, Entity};
+use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_loader::Handle;
-use acacia_mesh::{BoundingBox, Mesh};
+use acacia_mesh::Mesh;
 use bytemuck::Zeroable;
+use glam::Vec3;
 
 use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
@@ -22,10 +23,7 @@ fn batch(first: u32, count: u32) -> StaticInstanceBatch {
         mesh: Handle::<Mesh>::new(AssetId::new()),
         material: MaterialId(AssetId::new()),
         range: InstanceRange { first, count },
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [1.0; 3],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
         casts_shadows: true,
     }
 }

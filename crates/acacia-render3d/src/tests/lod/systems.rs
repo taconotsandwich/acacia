@@ -24,9 +24,9 @@ fn make_mesh_handle_with_bounds(
     min: [f32; 3],
     max: [f32; 3],
 ) -> acacia_loader::Handle<acacia_mesh::Mesh> {
-    use acacia_core::AssetId;
+    use acacia_core::{Aabb3D, AssetId};
     use acacia_loader::Handle;
-    use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+    use acacia_mesh::{Mesh, VertexFormat};
 
     let mesh = Mesh {
         positions: Vec::new(),
@@ -37,7 +37,7 @@ fn make_mesh_handle_with_bounds(
         tangents: Vec::new(),
         indices: Vec::new(),
         vertex_format: VertexFormat::Position,
-        bounds: BoundingBox { min, max },
+        bounds: Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max)),
         lods: Vec::new(),
     };
     let handle = Handle::new(AssetId::new());
@@ -289,10 +289,10 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     // handles whose ids match the deterministic subasset derivation the
     // importer used.
     use crate::components::MeshFilter3D;
-    use acacia_core::AssetId;
+    use acacia_core::{Aabb3D, AssetId};
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{BoundingBox, LodLevel, Mesh, VertexFormat};
+    use acacia_mesh::{LodLevel, Mesh, VertexFormat};
 
     fn empty_level(threshold: f32) -> LodLevel {
         LodLevel {
@@ -304,10 +304,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
                 colors: Vec::new(),
                 tangents: Vec::new(),
                 indices: Vec::new(),
-                bounds: BoundingBox {
-                    min: [0.0; 3],
-                    max: [0.0; 3],
-                },
+                bounds: Aabb3D::ZERO,
                 vertex_format: VertexFormat::Position,
                 lods: Vec::new(),
             },
@@ -325,10 +322,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [-1.0, -1.0, -1.0],
-            max: [1.0, 1.0, 1.0],
-        },
+        bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
         vertex_format: VertexFormat::Position,
         lods: vec![empty_level(0.4), empty_level(0.15), empty_level(0.05)],
     };
@@ -392,9 +386,10 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     // loaded yet, and when a loaded base mesh carries no LOD references.
     use crate::components::MeshFilter3D;
     use acacia_core::AssetId;
+    use acacia_core::Aabb3D;
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+    use acacia_mesh::{Mesh, VertexFormat};
 
     let mut world = World::new();
     world.register_component::<MeshFilter3D>("MeshFilter3D");
@@ -420,10 +415,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };

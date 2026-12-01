@@ -166,9 +166,9 @@ internal static partial class NativeEditorHostWire
             return SessionValue(value);
         }
 
-        if (nonNullableExpectedType == typeof(EditorTransform3D))
+        if (nonNullableExpectedType == typeof(NodePose3D))
         {
-            return EditorTransformValue3D(value);
+            return NodePose3DValue(value);
         }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
@@ -187,9 +187,9 @@ internal static partial class NativeEditorHostWire
                 (float)fields["scaleStep"].AsF64());
         }
 
-        if (nonNullableExpectedType == typeof(EditorTransform2D))
+        if (nonNullableExpectedType == typeof(NodePose2D))
         {
-            return EditorTransformValue2D(value);
+            return NodePose2DValue(value);
         }
 
         if (nonNullableExpectedType == typeof(ComponentTypeRef))

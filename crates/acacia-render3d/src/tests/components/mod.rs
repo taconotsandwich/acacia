@@ -1,5 +1,5 @@
 use super::*;
-use acacia_mesh::BoundingBox;
+use acacia_core::Aabb3D;
 
 fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
     let mesh = Mesh {
@@ -10,10 +10,7 @@ fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0; index_count],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [0.0, 0.0, 0.0],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };

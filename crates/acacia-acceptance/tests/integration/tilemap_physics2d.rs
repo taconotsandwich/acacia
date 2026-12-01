@@ -12,15 +12,17 @@
 //! tick.
 
 use acacia_app::App;
+use acacia_core::Aabb2D;
+use acacia_core::RectInt;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
-use acacia_render2d::{Rect2, TextureAtlas};
+use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    TilemapPlugin, Tileset, generate_tilemap_colliders_system,
+    TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapPlugin,
+    Tileset, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -58,7 +60,7 @@ fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell>) -> Handle<TileData> {
 
 fn def_full() -> TileDef {
     TileDef {
-        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
         navigation: None,

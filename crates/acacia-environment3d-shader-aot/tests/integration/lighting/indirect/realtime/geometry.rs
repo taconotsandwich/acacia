@@ -1,9 +1,9 @@
 use super::*;
+use acacia_core::{Aabb3D, SkinInfluence};
 use acacia_ecs::Active;
-use acacia_mesh::BoundingBox;
 use acacia_render::FrameTarget;
 use acacia_render3d::{
-    InstanceData, InstanceRange, SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer3D, StaticInstanceBatch,
+    InstanceData, InstanceRange, SkinnedMeshGpuStore, SkinnedMeshRenderer3D, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner,
 };
 use bytemuck::Zeroable;
@@ -51,10 +51,7 @@ fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, posit
             mesh: loaded(cube_mesh()),
             material,
             range: InstanceRange { first: 1, count: 1 },
-            bounds: BoundingBox {
-                min: (position - scale * 0.5).to_array(),
-                max: (position + scale * 0.5).to_array(),
-            },
+            bounds: Aabb3D::new(position - scale * 0.5, position + scale * 0.5),
             casts_shadows: false,
         }],
     );
@@ -85,13 +82,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             let mut skin = SkinnedMeshRenderer3D::default();
             skin.set_skinning(
                 vec![Mat4::IDENTITY],
-                vec![
-                    SkinInfluence {
-                        joints: [0; 4],
-                        weights: [1.0, 0.0, 0.0, 0.0],
-                    };
-                    count
-                ],
+                vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
             );
             scene.world_mut().add_component(entity, skin);
         } else {

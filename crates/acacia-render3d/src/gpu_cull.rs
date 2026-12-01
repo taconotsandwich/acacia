@@ -408,7 +408,7 @@ impl RenderFeature for GpuCullFeature {
                 let (frustum, view_proj) = active_camera_frustum(world);
                 let mut frustum_planes = [[0.0f32; 4]; 6];
                 for (i, plane) in frustum.planes.iter().enumerate() {
-                    frustum_planes[i] = plane.to_array();
+                    frustum_planes[i] = [plane.normal.x, plane.normal.y, plane.normal.z, -plane.d];
                 }
                 // viewport_size must be the base dims the pyramid was built
                 // from (sample_hiz derives its per-mip offsets from these), and

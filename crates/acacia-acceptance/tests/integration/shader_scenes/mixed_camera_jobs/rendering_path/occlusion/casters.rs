@@ -80,10 +80,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
                 mesh: loaded(cube_mesh()),
                 material: id,
                 range: InstanceRange { first: 1, count: 1 },
-                bounds: acacia_mesh::BoundingBox {
-                    min: (position - Vec3::splat(2.0)).to_array(),
-                    max: (position + Vec3::splat(2.0)).to_array(),
-                },
+                bounds: acacia_core::Aabb3D::new(position - Vec3::splat(2.0), position + Vec3::splat(2.0)),
                 casts_shadows: true,
             }],
         );

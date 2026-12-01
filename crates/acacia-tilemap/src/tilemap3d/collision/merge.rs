@@ -239,11 +239,7 @@ fn tile_shape(
                 let Some(mesh) = loaded_mesh(server, part.mesh)? else {
                     continue;
                 };
-                let (min, max) = transformed_box(
-                    Vec3::from_array(mesh.bounds.min),
-                    Vec3::from_array(mesh.bounds.max),
-                    part.transform,
-                );
+                let (min, max) = transformed_box(mesh.bounds.min, mesh.bounds.max, part.transform);
                 bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
             }
             bounds.map_or(TileShape::None, |(min, max)| TileShape::Box(min, max))

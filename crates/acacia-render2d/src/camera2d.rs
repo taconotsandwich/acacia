@@ -3,6 +3,7 @@
 //! `Camera2D` is a camera of its own; it does not require or mirror a
 //! `Camera3D` component.
 
+use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{Handle, RenderTexture, RenderTextureRegistry};
@@ -12,7 +13,6 @@ use glam::Vec2;
 
 use crate::camera_selection::active_camera2d;
 use crate::pipeline::SpriteTargetSpace;
-use crate::rect2::Rect2;
 pub use crate::units::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 
 /// Default ortho near plane (matches pinned 2D convention).
@@ -196,9 +196,9 @@ pub(crate) fn ortho_half_extents(cam2d: &Camera2D, screen: &ScreenSize, ppu: &Pi
 /// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
 /// where `p` is the camera world position, `z` is the effective zoom, and
 /// `w/h` are the screen dimensions in world units (i.e., divided by `ppu`).
-pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Rect2 {
+pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Aabb2D {
     let (half_w, half_h) = ortho_half_extents(cam2d, screen, ppu);
-    Rect2::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
+    Aabb2D::from_center_size(cam_position, Vec2::new(2.0 * half_w, 2.0 * half_h))
 }
 
 /// Convert a screen-space point (pixels, origin top-left, +Y down) into a
@@ -250,7 +250,7 @@ pub fn viewport_rect_from_transform(
     transform: &GlobalTransform2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
-) -> Rect2 {
+) -> Aabb2D {
     viewport_rect(cam2d, transform.position, screen, ppu)
 }
 

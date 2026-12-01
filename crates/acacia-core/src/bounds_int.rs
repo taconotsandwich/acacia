@@ -1,6 +1,6 @@
-//! Integer cell box, the 3D twin of [`RectInt`](crate::RectInt).
-
+use core::fmt;
 use glam::IVec3;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A box of integer cells: `position` is its min cell and `size` its cell
 /// count on each axis, so the max corner is exclusive.
@@ -12,6 +12,32 @@ use glam::IVec3;
 pub struct BoundsInt {
     position: IVec3,
     size: IVec3,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoundsIntRepr {
+    position: IVec3,
+    size: IVec3,
+}
+
+impl Serialize for BoundsInt {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        BoundsIntRepr {
+            position: self.position,
+            size: self.size,
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for BoundsInt {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let repr = BoundsIntRepr::deserialize(deserializer)?;
+        Self::try_new(repr.position, repr.size).ok_or_else(|| {
+            serde::de::Error::custom("BoundsInt size must be non-negative and position + size must fit in i32")
+        })
+    }
 }
 
 impl BoundsInt {
@@ -53,10 +79,12 @@ impl BoundsInt {
         Self::try_new(min, size)
     }
 
+    /// The min cell, the same as [`Self::min`].
     pub fn position(self) -> IVec3 {
         self.position
     }
 
+    /// The cell count on each axis.
     pub fn size(self) -> IVec3 {
         self.size
     }
@@ -71,6 +99,7 @@ impl BoundsInt {
         self.position + self.size
     }
 
+    /// Returns `true` when any axis has zero extent.
     pub fn is_empty(self) -> bool {
         self.size.cmpeq(IVec3::ZERO).any()
     }
@@ -83,6 +112,7 @@ impl BoundsInt {
             .saturating_mul(self.size.z as usize)
     }
 
+    /// Returns `true` when `cell` lies within `[min, max)`.
     pub fn contains(self, cell: IVec3) -> bool {
         cell.cmpge(self.min()).all() && cell.cmplt(self.max()).all()
     }
@@ -93,7 +123,7 @@ impl BoundsInt {
         if !self.contains(cell) {
             return None;
         }
-        let local = (cell - self.position).as_uvec3();
+        let local = cell - self.position;
         let (width, height) = (self.size.x as usize, self.size.y as usize);
         Some((local.z as usize * height + local.y as usize) * width + local.x as usize)
     }
@@ -131,8 +161,8 @@ impl BoundsInt {
     }
 }
 
-impl std::fmt::Display for BoundsInt {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for BoundsInt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
             "BoundsInt({}, {}, {}, {}, {}, {})",

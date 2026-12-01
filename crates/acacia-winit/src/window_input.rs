@@ -12,14 +12,13 @@
 //! request, and the candidate rectangle it last asked for, and when in a frame
 //! the platform is told it.
 
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, Rect};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_window::{
-    PointerButton, PointerId, WindowCandidateArea, WindowEvent, WindowEventKind, WindowInputFrame, WindowTextEvent,
-    Windows,
+    PointerButton, PointerId, WindowEvent, WindowEventKind, WindowInputFrame, WindowTextEvent, Windows,
 };
 use std::borrow::Cow;
 
@@ -130,7 +129,7 @@ pub(crate) fn adapt_gameplay_text(
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub(crate) struct WindowTextCapture {
     pub(crate) ime_allowed: bool,
-    pub(crate) candidate_area: Option<WindowCandidateArea>,
+    pub(crate) candidate_area: Option<Rect>,
 }
 
 /// Resolve one window's text capture.
@@ -142,7 +141,7 @@ pub(crate) struct WindowTextCapture {
 pub(crate) fn text_capture_for(
     focused: bool,
     text_input_enabled: bool,
-    candidate_area: Option<WindowCandidateArea>,
+    candidate_area: Option<Rect>,
 ) -> WindowTextCapture {
     if !focused || !text_input_enabled {
         return WindowTextCapture::default();

@@ -1,4 +1,4 @@
-use super::{BoundingBox, Mesh, ModelMesh, VertexFormat, generate_tangents};
+use super::{Aabb3D, Mesh, ModelMesh, VertexFormat, generate_tangents};
 
 pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
     let uvs = mesh.uv_sets.first().cloned().unwrap_or_default();
@@ -31,12 +31,9 @@ pub(crate) fn tangents(mesh: &ModelMesh) -> Vec<[f32; 4]> {
     generate_tangents(&mesh.positions, &mesh.normals, uvs, &mesh.indices)
 }
 
-fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
+fn compute_bounds(positions: &[[f32; 3]]) -> Aabb3D {
     if positions.is_empty() {
-        return BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        };
+        return Aabb3D::ZERO;
     }
     let mut min = [f32::INFINITY; 3];
     let mut max = [f32::NEG_INFINITY; 3];
@@ -46,5 +43,5 @@ fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
             max[axis] = max[axis].max(position[axis]);
         }
     }
-    BoundingBox { min, max }
+    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
 }

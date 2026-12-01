@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Acacia.Engine.Collections;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

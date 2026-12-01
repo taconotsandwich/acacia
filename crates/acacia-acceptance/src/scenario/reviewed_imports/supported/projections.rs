@@ -194,8 +194,8 @@ pub(super) fn validate_mesh_projection(
         || mesh.indices != [0, 1, 2]
         || mesh.uvs != [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
         || mesh.uv_sets.as_slice() != std::slice::from_ref(&mesh.uvs)
-        || mesh.bounds.min != [0.0, 0.0, 0.0]
-        || mesh.bounds.max != [1.0, 1.0, 0.0]
+        || mesh.bounds.min != glam::Vec3::new(0.0, 0.0, 0.0)
+        || mesh.bounds.max != glam::Vec3::new(1.0, 1.0, 0.0)
         || !mesh.lods.is_empty()
     {
         return Err(format!(

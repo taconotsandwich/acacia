@@ -6,11 +6,11 @@
 //!
 //! Pure-CPU test: the LOD selection system runs on the `World` without any GPU.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_gpu::TextureHandle;
 use acacia_loader::Handle;
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+use acacia_mesh::{Mesh, VertexFormat};
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::visibility::VisibilityBitset3D;
@@ -34,10 +34,7 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         tangents: Vec::new(),
         indices: Vec::new(),
         vertex_format: VertexFormat::Position,
-        bounds: BoundingBox {
-            min: [-1.0, -1.0, -1.0],
-            max: [1.0, 1.0, 1.0],
-        },
+        bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
         lods: Vec::new(),
     };
     let handle = Handle::new(AssetId::new());

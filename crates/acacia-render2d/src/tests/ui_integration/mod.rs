@@ -31,7 +31,7 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
     let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap();
     let sprite = Sprite::from_atlas(
         Handle::new(atlas_id),
-        crate::Rect2::new(Vec2::new(1.0, 0.0), Vec2::new(2.0, 1.0)),
+        acacia_core::Aabb2D::new(Vec2::new(1.0, 0.0), Vec2::new(2.0, 1.0)),
         Vec2::ZERO,
         1.0,
     );

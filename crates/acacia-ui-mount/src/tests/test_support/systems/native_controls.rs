@@ -16,7 +16,7 @@ pub fn node_layout(
     world: &World,
     entity: acacia_core::Entity,
     idx: u32,
-) -> acacia_ui_layout::LayoutResult {
+) -> acacia_core::Rect {
     let state = canvas(world, entity);
     let taffy_id = state.nodes[idx as usize].taffy_node.unwrap();
     state.layout_tree.layout(taffy_id)

@@ -1,9 +1,9 @@
 use acacia_app::Time;
+use acacia_core::RectInt;
 
 use super::animation::TileAnimations;
 use super::*;
 use crate::camera_viewport::camera_viewport;
-use crate::rect_int::RectInt;
 use acacia_ecs::{Active, RenderLayers, With};
 use acacia_render2d::{RenderCamera2D, active_render_camera2d};
 

@@ -15,8 +15,8 @@ impl<'a> Builder<'a> {
             let name = node_name(&node);
             let mut transform = transform_of(&node);
             if is_root && scale != 1.0 {
-                transform.position = mul3(transform.position, scale);
-                transform.scale = mul3(transform.scale, scale);
+                transform.position *= scale;
+                transform.scale *= scale;
             }
 
             let attachment = if let Some(mesh) = node.mesh() {
@@ -38,7 +38,7 @@ impl<'a> Builder<'a> {
                         self.doc.push_node(
                             format!("{name} Primitive {p}"),
                             format!("node/{node_idx}/primitive/{p}"),
-                            ModelTransform::default(),
+                            NodePose3D::IDENTITY,
                             Some(parent_idx),
                             NodeAttachment::Mesh { mesh: mesh_index },
                         );

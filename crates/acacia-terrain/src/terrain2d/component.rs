@@ -1,7 +1,7 @@
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
-use acacia_render2d::Rect2;
 use glam::Vec2;
 
 use super::{ShapeMeshSettings, ShapePoint, ShapePointError, ShapeProfile, ShapeTangentMode, outline};
@@ -45,7 +45,7 @@ pub struct Terrain2D {
     #[node_component(skip)]
     revision: u64,
     #[node_component(skip)]
-    pub(super) bounds: Rect2,
+    pub(super) bounds: Aabb2D,
 }
 
 impl Default for Terrain2D {
@@ -66,7 +66,7 @@ impl Default for Terrain2D {
             collider_offset: 0.0,
             points: Vec::new(),
             revision: 0,
-            bounds: Rect2::ZERO,
+            bounds: Aabb2D::ZERO,
         }
     }
 }
@@ -148,7 +148,7 @@ impl Terrain2D {
         outline::compute(&self.points, self.is_open_ended, self.spline_detail, results);
     }
 
-    pub fn local_bounds(&self) -> Rect2 {
+    pub fn local_bounds(&self) -> Aabb2D {
         self.bounds
     }
 

@@ -1,6 +1,7 @@
+use acacia_core::Rect;
 use std::collections::BTreeSet;
 
-use crate::graph_projection::{GraphRect, minimap_fit_region};
+use crate::graph_projection::minimap_fit_region;
 use acacia_editor::state::AssetEntry;
 use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
@@ -27,7 +28,7 @@ const BORDER_RADII: [&str; 4] = [
 struct Paint {
     key: String,
     local: &'static str,
-    rect: Option<GraphRect>,
+    rect: Option<Rect>,
     colors: Vec<(&'static str, [u8; 4])>,
     selected: bool,
     /// The node a drag moves, which `node.slint` strokes as if selected.
@@ -428,7 +429,7 @@ impl Graph {
                 // `node.slint` lays the label out in screen pixels beside
                 // the zoomed port cell, so the surface scale is undone here.
                 let mut label = Paint::new(&item.key, "graph-port-label");
-                label.rect = Some(GraphRect {
+                label.rect = Some(Rect {
                     x: if item.output { -102.0 } else { 14.0 } / panel.zoom,
                     y: -4.0 / panel.zoom,
                     width: 98.0 / panel.zoom,
@@ -458,7 +459,7 @@ impl Graph {
             );
         }
 
-        let viewport = GraphRect {
+        let viewport = Rect {
             x: -pan[0] / panel.zoom,
             y: -pan[1] / panel.zoom,
             width: self.bounds[2] / panel.zoom,

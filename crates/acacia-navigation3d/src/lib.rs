@@ -26,9 +26,8 @@ pub mod node_descriptors;
 pub mod plugin;
 
 pub use bake::{
-    Aabb3D, AreaModifierShape, BakeAreaModifier, BakeError3D, BakeHandle, BakeObstacle, BakeProgress,
-    BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput,
-    rebake_region,
+    AreaModifierShape, BakeAreaModifier, BakeError3D, BakeHandle, BakeObstacle, BakeProgress, BakeProgressCallback,
+    BakeStage, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, TiledBakeOutput, rebake_region,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use events::OffMeshLinkTraversal;

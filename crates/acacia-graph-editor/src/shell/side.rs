@@ -3,10 +3,12 @@
 //! on the plane adds an element there; a dragged point commits where it lands, as
 //! one edit, and Escape or a document that moved on drops the drag.
 
+use acacia_core::Rect;
+
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use crate::{
-    graph_projection::{GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection, GraphRect},
+    graph_projection::{GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection},
     graph_surface::GraphPanel,
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
@@ -181,7 +183,7 @@ impl Plane {
         &self,
         plane: Option<&GraphPointPlane>,
         assets: &[AssetEntry],
-    ) -> (Vec<UiCollectionRow>, Vec<(String, GraphRect)>) {
+    ) -> (Vec<UiCollectionRow>, Vec<(String, Rect)>) {
         let [width, height] = [self.bounds[2], self.bounds[3]];
         let points = plane.map_or(&[][..], |plane| &plane.points);
         let held = self.drag.as_ref().map(|drag| drag.index);
@@ -198,7 +200,7 @@ impl Plane {
                 .preview
                 .filter(|_| held == Some(point.index))
                 .unwrap_or(point.normalized);
-            let rect = GraphRect {
+            let rect = Rect {
                 x: x * width - POINT_RADIUS,
                 y: (1.0 - y) * height - POINT_RADIUS,
                 width: POINT_RADIUS * 2.0,

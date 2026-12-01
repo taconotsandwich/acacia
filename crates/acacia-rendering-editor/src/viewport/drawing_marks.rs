@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_editor_host::world_view::view_2d::ViewBounds;
+use acacia_core::Aabb2D;
 use super::grid2d::draw_editor_2d_grid;
 use super::pixels::{clear_rgba_rect, draw_line, fill_triangle, restore_rgba_rect};
 
@@ -27,7 +27,7 @@ $test_visibility enum Mark {
         points: [[f32; 2]; 3],
         color: [u8; 4],
     },
-    Grid2d(ViewBounds),
+    Grid2d(Aabb2D),
     /// Show the frame beneath through this rect, removing what was drawn
     /// there before.
     Uncover([u32; 4]),
@@ -96,7 +96,7 @@ impl OverlayMarks {
     }
 
     #[doc(hidden)]
-    $test_visibility fn grid_2d(&mut self, rect: ViewBounds) {
+    $test_visibility fn grid_2d(&mut self, rect: Aabb2D) {
         self.marks.push(Mark::Grid2d(rect));
     }
 

@@ -6,7 +6,7 @@ pub mod tree;
 pub use convert::computed_to_taffy;
 pub use dirty::DirtyFlags;
 pub use order::{VisualOrder, orders_children};
-pub use tree::{LayoutError, LayoutResult, LayoutTree, UiNodeData};
+pub use tree::{LayoutError, LayoutTree, UiNodeData};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

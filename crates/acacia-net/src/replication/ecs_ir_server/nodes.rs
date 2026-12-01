@@ -103,11 +103,11 @@ pub(super) fn snapshot(
                 .or_else(|| world.get_component::<LocalTransform2D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
-        node.local_pose = Some(SpawnPlacement::D2 {
-            position: pose.position.to_array(),
-            rotation: pose.rotation,
-            scale: pose.scale.to_array(),
-        });
+        node.local_pose = Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
+            pose.position,
+            pose.rotation,
+            pose.scale,
+        )));
     }
     #[cfg(feature = "dimension-3d")]
     if dimension == acacia_node::NodeDimension::D3 {
@@ -125,11 +125,11 @@ pub(super) fn snapshot(
                 .or_else(|| world.get_component::<LocalTransform3D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
-        node.local_pose = Some(SpawnPlacement::D3 {
-            position: pose.position.to_array(),
-            rotation: pose.rotation.to_array(),
-            scale: pose.scale.to_array(),
-        });
+        node.local_pose = Some(SpawnPlacement::D3(acacia_core::NodePose3D::new(
+            pose.position,
+            pose.rotation,
+            pose.scale,
+        )));
     }
     Ok(Some(node))
 }

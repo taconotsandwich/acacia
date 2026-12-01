@@ -169,11 +169,11 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     assert_eq!(node.parent, None);
     assert_eq!(
         node.local_pose,
-        Some(SpawnPlacement::D2 {
-            position: pose.position.to_array(),
-            rotation: pose.rotation,
-            scale: pose.scale.to_array(),
-        })
+        Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
+            pose.position,
+            pose.rotation,
+            pose.scale,
+        )))
     );
 }
 

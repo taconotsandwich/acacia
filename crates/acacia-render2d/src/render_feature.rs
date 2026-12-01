@@ -20,6 +20,7 @@
 //! foundation focuses on the deterministic CPU collect path that's
 //! independently testable.
 
+use acacia_core::Aabb2D;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetId, Entity};
@@ -42,7 +43,6 @@ use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_spri
 use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
 use crate::pipeline::SpriteTargetSpace;
-use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
 use crate::sort::sprite_sort_key;
 use crate::sort_key::MAX_ATLAS_INDEX;
@@ -259,7 +259,7 @@ pub(crate) fn collect_sprites_into(
                 transform.scale,
                 sprite_size_world(&sprite),
             );
-            if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects(&viewport) {
+            if !quad_bounds(affine, effective_pivot(renderer, &sprite)).intersects_open(&viewport) {
                 return;
             }
         }
@@ -426,7 +426,7 @@ fn sprite_size_world(sprite: &Sprite) -> Vec2 {
 
 /// The world-space box around the quad the shader draws: each corner of
 /// `[0, 1]²` placed at `affine * (corner - pivot)`.
-fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Rect2 {
+fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Aabb2D {
     let corners = [Vec2::ZERO, Vec2::X, Vec2::Y, Vec2::ONE].map(|corner| {
         let local = corner - pivot;
         Vec2::new(
@@ -434,7 +434,7 @@ fn quad_bounds((row0, row1): ([f32; 3], [f32; 3]), pivot: Vec2) -> Rect2 {
             row1[0] * local.x + row1[1] * local.y + row1[2],
         )
     });
-    Rect2::new(
+    Aabb2D::new(
         corners.into_iter().fold(Vec2::INFINITY, Vec2::min),
         corners.into_iter().fold(Vec2::NEG_INFINITY, Vec2::max),
     )

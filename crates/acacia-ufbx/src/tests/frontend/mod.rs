@@ -425,10 +425,10 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
         .expect("Tip bone");
     assert!(
         skeleton.rest_pose[tip]
-            .translation
+            .position
             .abs_diff_eq(glam::Vec3::new(0.0, 1.0, 0.0), 1.0e-4),
         "Tip missed the bind pose: {:?}",
-        skeleton.rest_pose[tip].translation
+        skeleton.rest_pose[tip].position
     );
     assert!(
         skeleton.rest_pose[tip]
@@ -443,7 +443,7 @@ fn the_rest_pose_comes_from_the_bind_pose_not_the_scene_pose() {
     // animation playing at all.
     let mut model_space: Vec<glam::Mat4> = Vec::new();
     for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
-        let local = glam::Mat4::from_scale_rotation_translation(rest.scale, rest.rotation, rest.translation);
+        let local = rest.to_mat4();
         let parent = skeleton.parent_indices[bone];
         model_space.push(if parent < 0 {
             local
@@ -524,7 +524,7 @@ fn a_skinned_mesh_node_transform_stays_out_of_the_rest_palette() {
     // Mirror `acacia_animation3d::skinning::compute_skinning_matrices`.
     let mut model_space: Vec<Mat4> = Vec::new();
     for (bone, rest) in skeleton.rest_pose.iter().enumerate() {
-        let local = Mat4::from_scale_rotation_translation(rest.scale, rest.rotation, rest.translation);
+        let local = rest.to_mat4();
         let parent = skeleton.parent_indices[bone];
         model_space.push(if parent < 0 {
             local

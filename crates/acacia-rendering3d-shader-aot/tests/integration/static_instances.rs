@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::{AssetId, Entity};
+use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
-use acacia_mesh::{BoundingBox, Mesh};
+use acacia_mesh::Mesh;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{
     Camera3D, InstanceData, InstanceRange, MaterialId, Projection, StaticInstanceBatch, StaticInstanceBatches,
@@ -186,10 +186,7 @@ fn growing_a_static_buffer_rebinds_the_new_instance_records() {
             mesh: scene.mesh.clone(),
             material: scene.material,
             range: InstanceRange { first: 1, count: 3 },
-            bounds: BoundingBox {
-                min: [-1.5, -0.5, -0.5],
-                max: [1.5, 0.5, 0.5],
-            },
+            bounds: Aabb3D::new(Vec3::new(-1.5, -0.5, -0.5), Vec3::new(1.5, 0.5, 0.5)),
             casts_shadows: true,
         }],
     );
@@ -463,10 +460,7 @@ fn static_batch_casts_a_shadow() {
                 mesh: scene.mesh.clone(),
                 material: scene.material,
                 range: InstanceRange { first: 1, count: 1 },
-                bounds: BoundingBox {
-                    min: [-2.5, -0.5, -0.5],
-                    max: [-1.5, 0.5, 0.5],
-                },
+                bounds: Aabb3D::new(Vec3::new(-2.5, -0.5, -0.5), Vec3::new(-1.5, 0.5, 0.5)),
                 casts_shadows,
             }],
         );

@@ -1,5 +1,6 @@
 use super::*;
-use acacia_mesh::{BoundingBox, VertexFormat};
+use acacia_core::Aabb3D;
+use acacia_mesh::VertexFormat;
 
 fn quad_mesh() -> Mesh {
     // Two triangles forming a unit quad in the XZ plane, normal +Y.
@@ -11,10 +12,7 @@ fn quad_mesh() -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 0, 2, 3],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 0.0, 1.0],
-        },
+        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
     }
@@ -30,10 +28,7 @@ fn mesh_sample_data_from_empty_mesh_is_none() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: Vec::new(),
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };
@@ -115,10 +110,7 @@ fn gpu_triangles_without_normals_use_face_normal() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [2.0, 0.0, 2.0],
-        },
+        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(2.0, 0.0, 2.0)),
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };

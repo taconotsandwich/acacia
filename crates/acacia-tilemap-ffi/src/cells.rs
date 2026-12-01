@@ -1,10 +1,11 @@
 use crate::overlays::overlay_record_tilemap_tile;
+use acacia_core::RectInt;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Projection, RectInt, TileCell, Tilemap2D, TilemapBoundsError};
+use acacia_tilemap::{Projection, TileCell, Tilemap2D, TilemapBoundsError};
 use glam::IVec2;
 
 use crate::common::{

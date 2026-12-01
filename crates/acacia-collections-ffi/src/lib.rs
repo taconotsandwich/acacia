@@ -15,7 +15,7 @@ use std::mem::MaybeUninit;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::ffi_types::FfiAabb3D;
-use acacia_collections::Aabb3D;
+use acacia_core::Aabb3D;
 use acacia_scripting_core::abi::HandleTable;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;

@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
+use acacia_core::SkinInfluence;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache, SamplerCache, TexturePool,
     TextureStore, api::*,
 };
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::{
-    SKINNED_DEFORMATION_READY, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
+    SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
     SkinnedMeshRenderer3D,
 };
 use acacia_shader_groups::ShaderRegistry;
@@ -35,13 +36,7 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
     let mut renderer = SkinnedMeshRenderer3D::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(glam::Vec3::new(2.0, 0.0, 0.0))],
-        vec![
-            SkinInfluence {
-                joints: [0; 4],
-                weights: [1.0, 0.0, 0.0, 0.0]
-            };
-            count
-        ],
+        vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
     );
     let mut store = SkinnedMeshGpuStore::new();
     store.install_deformer(SkinnedMeshDeformerGpu::from_library(gpu, &library).unwrap());

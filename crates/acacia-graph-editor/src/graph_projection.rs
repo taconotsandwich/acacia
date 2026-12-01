@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
+use acacia_core::Rect;
 #[cfg(test)]
 use acacia_graph::GraphValue;
 use acacia_graph::{
@@ -52,14 +53,6 @@ const MIN_SURFACE_WIDTH: f32 = 1024.0;
 const MIN_SURFACE_HEIGHT: f32 = 720.0;
 const MAX_SURFACE_EXTENT: f32 = 4096.0;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GraphRect {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
-
 /// Geometry and labels the editor's graph surface paints one node from, and
 /// the hit target behind it. These rows never become an alternate authoring
 /// model: their stable ids and coordinates are derived from the `GraphDocument`
@@ -69,7 +62,7 @@ pub struct GraphNodeProjection {
     pub id: NodeId,
     pub title: String,
     pub kind: String,
-    pub rect: GraphRect,
+    pub rect: Rect,
     pub selected: bool,
     /// Half-open range `[port_start, port_start + port_count)` of this node's rows
     /// in the flat `ports` vector. The projection fills `ports` grouped per node in
@@ -90,7 +83,7 @@ pub struct GraphPortProjection {
     pub node: NodeId,
     pub label: String,
     pub direction: PortDirection,
-    pub rect: GraphRect,
+    pub rect: Rect,
     pub anchor: [f32; 2],
     pub selected: bool,
     /// Muted per-data-type color (the only chroma on the surface). Derived from
@@ -123,7 +116,7 @@ pub struct GraphEdgePanelProjection {
     pub id: EdgeId,
     pub title: String,
     pub kind: String,
-    pub rect: GraphRect,
+    pub rect: Rect,
     /// Half-open range of this card's rows in the flat `properties` vector.
     pub prop_start: usize,
     pub prop_count: usize,
@@ -133,7 +126,7 @@ pub struct GraphEdgePanelProjection {
 pub struct GraphGroupProjection {
     pub id: GroupId,
     pub title: String,
-    pub rect: GraphRect,
+    pub rect: Rect,
     pub selected: bool,
 }
 
@@ -142,7 +135,7 @@ pub struct GraphNoteProjection {
     pub id: NoteId,
     pub title: String,
     pub text: String,
-    pub rect: GraphRect,
+    pub rect: Rect,
     pub selected: bool,
 }
 
@@ -200,7 +193,7 @@ impl GraphPropertyProjection {
 pub struct GraphProjection {
     pub surface_size: [u32; 2],
     pub origin: [f32; 2],
-    pub element_rects: BTreeMap<GraphElementId, GraphRect>,
+    pub element_rects: BTreeMap<GraphElementId, Rect>,
     #[cfg(test)]
     pub(crate) port_anchors: BTreeMap<PortId, [f32; 2]>,
     pub nodes: Vec<GraphNodeProjection>,
@@ -318,7 +311,7 @@ impl<'a> GraphProjector<'a> {
             let y = group.bounds[1] + origin[1];
             let width = group.bounds[2];
             let height = group.bounds[3];
-            let rect = GraphRect { x, y, width, height };
+            let rect = Rect { x, y, width, height };
             let group_selected = selected.contains(&GraphElementId::Group(group.id));
             element_rects.insert(GraphElementId::Group(group.id), rect);
             group_views.push(GraphGroupProjection {
@@ -334,7 +327,7 @@ impl<'a> GraphProjector<'a> {
         for note in notes {
             let x = note.position[0] + origin[0];
             let y = note.position[1] + origin[1];
-            let rect = GraphRect {
+            let rect = Rect {
                 x,
                 y,
                 width: note.size[0],
@@ -399,11 +392,11 @@ fn node_title(graph: &GraphDocument, node: &GraphNode) -> String {
     }
 }
 
-fn node_layout(node: &GraphNode, origin: [f32; 2], schema: Option<&GraphSchema>) -> GraphRect {
+fn node_layout(node: &GraphNode, origin: [f32; 2], schema: Option<&GraphSchema>) -> Rect {
     let height = node.authored_size.map(|size| size[1]).unwrap_or_else(|| {
         properties::property_panel_top(node) + property_row_count(node, schema) as f32 * PROPERTY_ROW_HEIGHT + 8.0
     });
-    GraphRect {
+    Rect {
         x: node.position[0] + origin[0],
         y: node.position[1] + origin[1],
         width: node.authored_size.map(|size| size[0]).unwrap_or(NODE_WIDTH),
@@ -414,10 +407,10 @@ fn node_layout(node: &GraphNode, origin: [f32; 2], schema: Option<&GraphSchema>)
 #[allow(clippy::too_many_arguments)]
 fn collect_port_geometry(
     node: &GraphNode,
-    layout: GraphRect,
+    layout: Rect,
     selected: &HashSet<GraphElementId>,
     connected_ports: &HashSet<PortId>,
-    element_rects: &mut BTreeMap<GraphElementId, GraphRect>,
+    element_rects: &mut BTreeMap<GraphElementId, Rect>,
     anchors: &mut BTreeMap<PortId, [f32; 2]>,
     port_views: &mut Vec<GraphPortProjection>,
 ) {
@@ -440,7 +433,7 @@ fn collect_port_geometry(
         };
         let y = layout.y + NODE_HEADER_HEIGHT + 20.0 + row as f32 * PORT_ROW_HEIGHT;
         let anchor = [x, y];
-        let rect = GraphRect {
+        let rect = Rect {
             x: x - 6.0,
             y: y - 6.0,
             width: 12.0,

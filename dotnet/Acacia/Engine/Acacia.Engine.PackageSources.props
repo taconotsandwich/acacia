@@ -109,11 +109,14 @@
     <Compile Include="ManagedComponentKinds.g.cs" />
     <Compile Include="ManagedSha256.cs" />
     <Compile Include="MarshalHelper.cs" />
+    <Compile Include="Mathematics/Aabb2D.cs" />
+    <Compile Include="Mathematics/Aabb3D.cs" />
     <Compile Include="Mathematics/AcaciaMath.cs" />
-    <Compile Include="Mathematics/Bounds3D.cs" />
     <Compile Include="Mathematics/BoundsInt.cs" />
     <Compile Include="Mathematics/Color.cs" />
     <Compile Include="Mathematics/Color32.cs" />
+    <Compile Include="Mathematics/Frustum.cs" />
+    <Compile Include="Mathematics/Plane.cs" />
     <Compile Include="Mathematics/RangeInt.cs" />
     <Compile Include="Mathematics/Ray3D.cs" />
     <Compile Include="Mathematics/Rect.cs" />
@@ -224,6 +227,7 @@
     <Compile Include="Serialization/TreeWriter.cs" />
     <Compile Include="Serialization/UuidConvert.cs" />
     <Compile Include="SerializeFieldAttribute.cs" />
+    <Compile Include="SkinInfluence.cs" />
     <Compile Include="SpawnOptions.cs" />
     <Compile Include="StoredFields.cs" />
     <Compile Include="TagQuery.cs" />
@@ -483,8 +487,8 @@
     <Compile Include="ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
-    <Compile Include="Collections/Aabb3D.cs" />
     <Compile Include="Collections/BvhTree.cs" />
+    <Compile Include="Collections/CollectionsFfiExtensions.cs" />
     <Compile Include="Collections/Handles.cs" />
     <Compile Include="Collections/KdTree.cs" />
     <Compile Include="Collections/NearestResult.cs" />

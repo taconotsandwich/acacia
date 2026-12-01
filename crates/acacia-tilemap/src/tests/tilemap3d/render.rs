@@ -118,7 +118,7 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
         let batches = world.resource::<StaticInstanceBatches>();
         let wall = batches.batches().find(|batch| batch.mesh.id() == wall_mesh).unwrap();
         let centre = Vec3::new(16.5, 0.5, 0.5);
-        let bounds_centre = (Vec3::from(wall.bounds.min) + Vec3::from(wall.bounds.max)) * 0.5;
+        let bounds_centre = wall.bounds.center();
         assert!(bounds_centre.abs_diff_eq(centre, 1e-5), "{bounds_centre}");
     }
 

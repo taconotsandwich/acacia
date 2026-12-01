@@ -15,9 +15,7 @@ use acacia_loader::{AssetEvent, AssetServer, HandleState};
 #[cfg(feature = "runtime-render")]
 use acacia_mesh::Mesh;
 #[cfg(feature = "runtime-render")]
-use acacia_render3d::{
-    MeshFilter3D, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer3D,
-};
+use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore, SkinnedMeshRenderer3D};
 use glam::{Mat4, Vec3};
 
 use crate::clip::{AnimationClip3D, LoopMode};

@@ -1,8 +1,9 @@
 use super::*;
 use crate::morph::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
+use acacia_core::Aabb3D;
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+use acacia_mesh::{Mesh, VertexFormat};
 use acacia_render3d::{Camera3D, MeshFilter3D, SkinnedMeshRenderer3D, VisibilityBitset3D};
 
 fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
@@ -32,10 +33,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
         lods: Vec::new(),
-        bounds: BoundingBox {
-            min: [-1.0; 3],
-            max: [1.0; 3],
-        },
+        bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
     });
     let morphs = loaded(MorphTargetData {
         vertex_count: 3,

@@ -227,7 +227,7 @@ path = "ui/*.png"
     for (i, a) in stored.sprites.iter().enumerate() {
         for b in stored.sprites.iter().skip(i + 1) {
             assert!(
-                !a.rect.intersects(&b.rect),
+                !a.rect.intersects_open(&b.rect),
                 "atlas sprite rects overlap: {:?} vs {:?}",
                 a.rect,
                 b.rect

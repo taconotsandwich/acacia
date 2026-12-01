@@ -1,13 +1,14 @@
 use super::*;
 use crate::scene_fixture::atlas;
+use acacia_core::Aabb2D;
 use acacia_ecs::GlobalTransform2D;
-use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
+use acacia_render2d::{Sprite, SpriteRenderer};
 
 fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
     let atlas = atlas(app, gpu, [alpha; 4]);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         Vec2::splat(0.5),
         1.0,
     ));

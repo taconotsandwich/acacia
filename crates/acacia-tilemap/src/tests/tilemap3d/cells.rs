@@ -1,6 +1,6 @@
+use acacia_core::BoundsInt;
 use glam::IVec3;
 
-use crate::bounds_int::BoundsInt;
 use crate::tilemap3d::{
     CellOrientation, TileCell3D, TileData3D, TilemapBoundsError3D, chunk_cell, chunk_key, local_index,
 };

@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_editor_host::world_view::view_2d::ViewBounds;
+use acacia_core::Aabb2D;
 use glam::Vec2;
 
 use super::super::ViewportRenderer;
@@ -71,7 +71,7 @@ impl ViewportRenderer {
     }
 
     #[doc(hidden)]
-    $test_visibility fn editor_2d_view_rect(&self) -> Option<ViewBounds> {
+    $test_visibility fn editor_2d_view_rect(&self) -> Option<Aabb2D> {
         self.view_2d
             .as_ref()?
             .bounds(&self.app.world, self.view_size())

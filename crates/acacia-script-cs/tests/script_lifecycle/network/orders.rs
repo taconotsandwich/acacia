@@ -2,8 +2,9 @@
 //! actor's `Order` and the Rust mirror's `NetWire` `Order` name the same
 //! signature, and each peer reads exactly what the other sent.
 use super::*;
+use acacia_core::{Rect, RectInt};
 use acacia_net::rpc::generated::method_id;
-use acacia_net::rpc::wire::{Color, Color32, Flags, Matrix4x4, NetWire, Rect, RectInt};
+use acacia_net::rpc::wire::{Color, Color32, Flags, Matrix4x4, NetWire};
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use std::sync::Mutex;
 use uuid::Uuid;
@@ -73,8 +74,8 @@ fn sample() -> Order {
         shade: Color32([0; 4]),
         cell: IVec2::ZERO,
         voxel: IVec3::ZERO,
-        area: Rect([0.0; 4]),
-        tiles: RectInt([0; 4]),
+        area: Rect::ZERO,
+        tiles: RectInt::default(),
         transform: Matrix4x4([0.0; 16]),
         offset: Vec2::ZERO,
         position: Vec3::ZERO,
@@ -97,8 +98,8 @@ fn sample() -> Order {
         shade: Color32([1, 2, 3, 200]),
         cell: IVec2::new(-1, 70000),
         voxel: IVec3::new(0, -2, i32::MAX),
-        area: Rect([0.5, -1.5, 3.0, 4.0]),
-        tiles: RectInt([-5, 6, 7, 8]),
+        area: Rect::new(0.5, -1.5, 3.0, 4.0),
+        tiles: RectInt::new(IVec2::new(-5, 6), IVec2::new(7, 8)),
         transform: Matrix4x4(std::array::from_fn(|index| (index + 1) as f32)),
         offset: Vec2::new(1.0, -1.0),
         position: Vec3::new(1.0, 2.0, 3.0),

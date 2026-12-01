@@ -2,12 +2,12 @@
 //! them, and [`TileData3D`], the sparse grid of chunks with cell bounds that
 //! grow.
 
+use acacia_core::BoundsInt;
 use std::collections::HashMap;
 
 use glam::IVec3;
 
 use super::orientation::CellOrientation;
-use crate::bounds_int::BoundsInt;
 
 /// Cells per chunk edge.
 pub const CHUNK_SIZE: i32 = 16;

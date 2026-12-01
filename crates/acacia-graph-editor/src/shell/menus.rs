@@ -475,7 +475,7 @@ impl Menus {
             geometry::rect(
                 commands,
                 anchor,
-                crate::graph_projection::GraphRect {
+                acacia_core::Rect {
                     x,
                     y,
                     width: 1.0,

@@ -18,7 +18,7 @@ pub(super) fn sync_window_text_input(
     world: &mut acacia_ecs::World,
     window: acacia_window::WindowId,
     any_focused_input: bool,
-    candidate_area: Option<acacia_window::WindowCandidateArea>,
+    candidate_area: Option<acacia_core::Rect>,
 ) {
     let claim = any_focused_input.then_some(acacia_window::TextInputClaim { candidate_area });
     acacia_window::claim_text_input(world, window, acacia_window::TextInputOwner::Ui, claim);
@@ -38,12 +38,12 @@ pub(super) fn candidate_area(
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
-) -> Option<acacia_window::WindowCandidateArea> {
+) -> Option<acacia_core::Rect> {
     let caret = controls::text_input_caret_rect(state, control)?;
     let corner = |x: f32, y: f32| window_position_from_canvas(state, [x, y], sizes, preview, runtime_viewport);
     let top_left = corner(caret.x, caret.y)?;
     let bottom_right = corner(caret.x + caret.width, caret.y + caret.height)?;
-    Some(acacia_window::WindowCandidateArea {
+    Some(acacia_core::Rect {
         x: top_left[0] * scale,
         y: top_left[1] * scale,
         width: (bottom_right[0] - top_left[0]) * scale,

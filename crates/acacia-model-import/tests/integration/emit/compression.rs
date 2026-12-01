@@ -121,7 +121,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
         doc.skeleton = Some(ModelSkeleton {
             bone_names: bone_names.iter().map(|name| name.to_string()).collect(),
             parent_indices: (0..bones).map(|bone| bone as i16 - 1).collect(),
-            rest_pose: vec![ModelBoneTransform::default(); bones],
+            rest_pose: vec![acacia_core::NodePose3D::IDENTITY; bones],
             inverse_bind_matrices: vec![Mat4::IDENTITY; bones],
             model_node_indices: (0..bones).map(|bone| (bone == 0).then_some(0)).collect(),
             model_node_import_scales: vec![1.0; bones],

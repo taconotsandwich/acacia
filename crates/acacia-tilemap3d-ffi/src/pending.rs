@@ -5,9 +5,9 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use acacia_core::BoundsInt;
 use acacia_core::Entity;
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value};
-use acacia_tilemap::BoundsInt;
 use acacia_tilemap::tilemap3d::TileCell3D;
 use glam::IVec3;
 

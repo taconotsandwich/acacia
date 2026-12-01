@@ -4,10 +4,10 @@
 //! entities and packs their `InstanceData` into the `InstanceBuffer` resource
 //! consumed by GPU culling and PBR/Lit/Stylized binding work.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_loader::Handle;
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+use acacia_mesh::{Mesh, VertexFormat};
 use acacia_render3d::{
     InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshFilter3D, MeshRenderer3D, VisibilityBitset3D,
     extract_instance_buffer_system,
@@ -24,10 +24,7 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         tangents: Vec::new(),
         indices: Vec::new(),
         vertex_format: VertexFormat::Position,
-        bounds: BoundingBox {
-            min: [-1.0, -1.0, -1.0],
-            max: [1.0, 1.0, 1.0],
-        },
+        bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
         lods: Vec::new(),
     };
     let handle = Handle::new(AssetId::new());

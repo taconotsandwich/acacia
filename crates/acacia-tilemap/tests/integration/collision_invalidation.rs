@@ -1,3 +1,5 @@
+use acacia_core::Aabb2D;
+use acacia_core::RectInt;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{AssetId, Entity};
@@ -6,10 +8,10 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
-use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
+use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
-    TilemapColliderState, TilemapCollisionChunk, Tileset, generate_tilemap_colliders_system,
+    Projection, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    TilemapCollisionChunk, Tileset, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -28,7 +30,7 @@ fn setup_world() -> World {
 
 fn tile_def(collision: TileCollision) -> TileDef {
     TileDef {
-        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(collision),
         navigation: None,
@@ -145,7 +147,7 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision::Full),
-        TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
     ]);
     let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell::new(0); 128]);
     generate_tilemap_colliders_system(&mut world);
@@ -179,7 +181,7 @@ fn edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision::Full),
-        TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
     ]);
     let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell::new(0); 128]);
     generate_tilemap_colliders_system(&mut world);

@@ -85,11 +85,7 @@ impl<'a> Builder<'a> {
                     let (scale, rotation, translation) =
                         (parent_world.inverse() * world).to_scale_rotation_translation();
                     (
-                        ModelBoneTransform {
-                            translation,
-                            rotation,
-                            scale,
-                        },
+                        NodePose3D::new(translation, rotation, scale),
                         world,
                     )
                 }
@@ -104,14 +100,7 @@ impl<'a> Builder<'a> {
             rest_world.push(world);
             // `build_nodes` re-emits this so the node tree agrees with the
             // skeleton about where a bone rests.
-            self.bone_rest_transform.insert(
-                id,
-                ModelTransform {
-                    position: rest.translation.to_array(),
-                    rotation: rest.rotation.to_array(),
-                    scale: rest.scale.to_array(),
-                },
-            );
+            self.bone_rest_transform.insert(id, rest);
             skeleton.parent_indices.push(parent);
             skeleton.rest_pose.push(rest);
             skeleton
@@ -123,7 +112,7 @@ impl<'a> Builder<'a> {
         if skeleton.bone_names.is_empty() && has_morph_animation {
             skeleton.bone_names.push("ModelRoot".to_string());
             skeleton.parent_indices.push(-1);
-            skeleton.rest_pose.push(ModelBoneTransform::default());
+            skeleton.rest_pose.push(NodePose3D::IDENTITY);
             skeleton.inverse_bind_matrices.push(Mat4::IDENTITY);
             skeleton.model_node_indices.push(None);
             skeleton.model_node_import_scales.push(1.0);

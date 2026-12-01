@@ -2,6 +2,7 @@ use crate::{
     EditorGui, UiAction,
     gui::{GuiOwner, GuiState, Surface},
 };
+use acacia_core::Aabb3D;
 use serde_json::{Value, json};
 use std::{cell::Cell, rc::Rc};
 
@@ -17,12 +18,6 @@ pub use gui::InspectorGui;
 pub use property_value::PropertyValue;
 pub(crate) use registry::Inspectors;
 pub use target::{InspectorTarget, ValidationResult};
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct FrameBounds {
-    pub center: [f32; 3],
-    pub extents: [f32; 3],
-}
 
 pub trait ComponentEditor: Sized + 'static {
     fn on_enable(&self) -> Result<(), String> {
@@ -43,11 +38,8 @@ pub trait ComponentEditor: Sized + 'static {
     fn on_changed(&self, _target: &mut InspectorTarget, _changed: &str) -> Result<(), String> {
         Ok(())
     }
-    fn has_frame_bounds(&self) -> bool {
-        false
-    }
-    fn get_frame_bounds(&self, _target: &InspectorTarget) -> Result<FrameBounds, String> {
-        Ok(FrameBounds::default())
+    fn frame_bounds(&self, _target: &InspectorTarget) -> Result<Option<Aabb3D>, String> {
+        Ok(None)
     }
 }
 
@@ -153,9 +145,7 @@ impl<T: ComponentEditor> ComponentInstance for T {
                 }
             }
             "frameBounds" => {
-                if self.has_frame_bounds() {
-                    bounds = Some(self.get_frame_bounds(&target)?);
-                }
+                bounds = self.frame_bounds(&target)?;
             }
             _ => return Err("Unknown component editor hook".into()),
         }

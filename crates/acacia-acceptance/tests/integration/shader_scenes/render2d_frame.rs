@@ -1,3 +1,5 @@
+use acacia_core::Aabb2D;
+use acacia_core::RectInt;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
@@ -10,15 +12,15 @@ use acacia_render::{
     ScreenSize, feature::RenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SpritePlugin, SpriteRenderResources, SpritesFeature, TextureAtlas,
+    Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderResources, SpritesFeature, TextureAtlas,
 };
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{
-    RectInt, TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin,
-    TilemapRenderResources, Tileset,
+    TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin, TilemapRenderResources,
+    Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -81,7 +83,7 @@ pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     let tileset = loaded(Tileset {
         atlas,
         tile_size: UVec2::splat(SIZE),
-        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
     });
     let mut tilemap = Tilemap2D::empty(
         tileset,

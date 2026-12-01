@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
+use glam::Vec3;
 
 fn sample_mesh() -> Mesh {
     let uvs = vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]];
@@ -12,10 +13,7 @@ fn sample_mesh() -> Mesh {
         colors: vec![[1.0, 0.0, 0.0, 1.0]; 3],
         tangents: vec![[1.0, 0.0, 0.0, 1.0]; 3],
         indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 1.0, 0.0],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
         vertex_format: VertexFormat::PositionNormalUv,
         lods: Vec::new(),
     }
@@ -53,10 +51,7 @@ fn mesh_loader_lods_round_trip() {
             colors: Vec::new(),
             tangents: Vec::new(),
             indices: vec![0, 1, 2],
-            bounds: BoundingBox {
-                min: [0.0, 0.0, 0.0],
-                max: [1.0, 1.0, 0.0],
-            },
+            bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
             vertex_format: VertexFormat::PositionNormalUv,
             lods: Vec::new(),
         },
@@ -71,10 +66,7 @@ fn mesh_loader_lods_round_trip() {
             colors: Vec::new(),
             tangents: Vec::new(),
             indices: vec![0, 1, 0],
-            bounds: BoundingBox {
-                min: [0.0, 0.0, 0.0],
-                max: [1.0, 0.0, 0.0],
-            },
+            bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)),
             vertex_format: VertexFormat::Position,
             lods: Vec::new(),
         },
@@ -198,10 +190,7 @@ fn mesh_loader_position_only() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [1.0, 2.0, 3.0],
-            max: [1.0, 2.0, 3.0],
-        },
+        bounds: Aabb3D::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 2.0, 3.0)),
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };
@@ -248,10 +237,7 @@ fn interleaved_data_position_only() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 0.0, 1.0],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };
@@ -274,10 +260,7 @@ fn interleaved_data_position_normal() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1],
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [2.0, 0.0, 0.0],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(2.0, 0.0, 0.0)),
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
     };

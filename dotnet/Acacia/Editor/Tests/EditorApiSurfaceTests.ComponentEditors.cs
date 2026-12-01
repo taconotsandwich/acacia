@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
 using Acacia.Engine;
@@ -73,8 +74,13 @@ public sealed partial class EditorApiSurfaceTests
 
             var framed = Frame(typeof(FramedTestEditor), new JsonObject { ["Size"] = new JsonArray(2f, 4f, 0f) });
             Assert.NotNull(framed.FrameBounds);
-            Assert.Equal(new[] { 0f, 2f, 0f }, framed.FrameBounds.Center);
-            Assert.Equal(new[] { 1f, 2f, 0f }, framed.FrameBounds.Extents);
+            Assert.Equal(new Vector3(0f, 2f, 0f), framed.FrameBounds.Value.Center);
+            Assert.Equal(new Vector3(2f, 4f, 0f), framed.FrameBounds.Value.Size);
+            Assert.Equal(new Vector3(-1f, 0f, 0f), framed.FrameBounds.Value.Min);
+            Assert.Equal(new Vector3(1f, 4f, 0f), framed.FrameBounds.Value.Max);
+            var wireJson = JsonNode.Parse(JsonSerializer.Serialize(framed, EditorPluginBootstrap.JsonOptions))!;
+            Assert.Equal(-1f, wireJson["frameBounds"]!["min"]![0]!.GetValue<float>());
+            Assert.Equal(4f, wireJson["frameBounds"]!["max"]![1]!.GetValue<float>());
             Assert.Empty(framed.Edits);
             Assert.Null(framed.Refusal);
 
@@ -192,9 +198,7 @@ public abstract class FramedTestScript : AcaciaScript
 /// </summary>
 public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
 {
-    protected override bool HasFrameBounds => true;
-
-    protected override Bounds3D GetFrameBounds(InspectorTarget<FramedTestScript> target)
+    protected override Aabb3D? GetFrameBounds(InspectorTarget<FramedTestScript> target)
     {
         var size = target.Get(s => s.Size);
         if (size == Vector3.Zero)
@@ -202,6 +206,6 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
             target.Set(s => s.Size, Vector3.One);
         }
 
-        return new Bounds3D(new Vector3(0, size.Y / 2, 0), size);
+        return Aabb3D.FromCenterSize(new Vector3(0, size.Y / 2, 0), size);
     }
 }

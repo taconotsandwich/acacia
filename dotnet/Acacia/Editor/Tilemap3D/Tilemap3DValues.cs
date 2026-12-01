@@ -23,7 +23,7 @@ internal static class Tilemap3DValues
 
     internal static Matrix4x4 WorldMatrix(NodeRef node)
     {
-        var transform = EditorApi.Invoke<EditorTransform3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D,
+        var transform = EditorApi.Invoke<NodePose3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D,
             EditorApi.Arg("node", node), EditorApi.Arg("worldSpace", true));
         return Matrix4x4.CreateScale(transform.Scale) * Matrix4x4.CreateFromQuaternion(transform.Rotation) *
             Matrix4x4.CreateTranslation(transform.Position);

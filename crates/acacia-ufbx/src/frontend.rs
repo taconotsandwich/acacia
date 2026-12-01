@@ -16,13 +16,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 use acacia_model_import::{
     CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
-    ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation,
-    ModelKeyframe, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin,
-    ModelTexture, ModelTransform, NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding,
-    TextureColorSpacePolicy, TextureSampler, TextureSource,
+    ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe,
+    ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin, ModelTexture,
+    NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding, TextureColorSpacePolicy, TextureSampler,
+    TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ufbx::{
@@ -118,7 +118,7 @@ struct Builder<'a> {
     bone_index: HashMap<u32, u16>,
     /// Bone node `element_id` -> the rest transform `build_skeleton` derived from
     /// the bind pose, so `build_nodes` emits the same one for that node.
-    bone_rest_transform: HashMap<u32, ModelTransform>,
+    bone_rest_transform: HashMap<u32, NodePose3D>,
     /// ufbx node `element_id` -> primary `doc.nodes` index.
     node_index: HashMap<u32, usize>,
     /// ufbx mesh `element_id` -> its per-material split `doc.meshes` indices.

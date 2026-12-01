@@ -16,6 +16,7 @@
 //! no size; a field outside this set, such as the old `SizeX`/`SizeY`, is
 //! refused. `Projection` is a required string enum.
 
+use acacia_core::RectInt;
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
@@ -24,7 +25,6 @@ use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render2d::serde_helpers::{int_field, parse_asset_id_field};
 
-use crate::rect_int::RectInt;
 use crate::tile_data::TileData;
 use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;

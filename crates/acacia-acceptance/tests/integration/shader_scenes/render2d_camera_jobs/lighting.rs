@@ -3,11 +3,12 @@
 //! window.
 
 use acacia_app::App;
+use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureFormat, TextureHandle};
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
-use acacia_render2d::{Rect2, Sprite, SpriteRenderer};
+use acacia_render2d::{Sprite, SpriteRenderer};
 use acacia_shader_groups::CrateRegistry;
 use glam::{Vec2, Vec3};
 
@@ -52,7 +53,7 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, Textu
     let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));
@@ -248,7 +249,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
         let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
         let sprite = loaded(Sprite::from_atlas(
             atlas,
-            Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+            Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
             Vec2::splat(0.5),
             1.0,
         ));
@@ -400,7 +401,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
             let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
             let sprite = loaded(Sprite::from_atlas(
                 image,
-                Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+                Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
                 Vec2::splat(0.5),
                 1.0,
             ));

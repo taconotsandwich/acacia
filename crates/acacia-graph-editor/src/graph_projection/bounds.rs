@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> GraphRect {
+pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Rect {
     let mut min_x = 0.0f32;
     let mut min_y = 0.0f32;
     let mut max_x = 0.0f32;
@@ -17,7 +17,7 @@ pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Grap
             &mut max_x,
             &mut max_y,
             &mut initialized,
-            GraphRect {
+            Rect {
                 x: group.bounds[0],
                 y: group.bounds[1],
                 width: group.bounds[2],
@@ -32,7 +32,7 @@ pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Grap
             &mut max_x,
             &mut max_y,
             &mut initialized,
-            GraphRect {
+            Rect {
                 x: note.position[0],
                 y: note.position[1],
                 width: note.size[0],
@@ -40,7 +40,7 @@ pub fn graph_bounds(graph: &GraphDocument, schema: Option<&GraphSchema>) -> Grap
             },
         );
     }
-    GraphRect {
+    Rect {
         x: min_x,
         y: min_y,
         width: (max_x - min_x).max(1.0),
@@ -55,7 +55,7 @@ fn include_rect(
     max_x: &mut f32,
     max_y: &mut f32,
     initialized: &mut bool,
-    rect: GraphRect,
+    rect: Rect,
 ) {
     if !*initialized {
         *min_x = rect.x;
@@ -85,7 +85,7 @@ fn include_rect(
 /// wire overlay.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MinimapTransform {
-    pub region: GraphRect,
+    pub region: Rect,
     pub scale: f32,
     pub offset: [f32; 2],
 }
@@ -94,7 +94,7 @@ pub struct MinimapTransform {
 /// bounds and the current viewport rect, so both the whole graph and where the
 /// user is currently looking stay visible. A zero-size `content` rect is the
 /// empty-graph sentinel and drops out, leaving the viewport rect to fill the box.
-pub fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> GraphRect {
+pub fn minimap_fit_region(content: Rect, viewport: Rect) -> Rect {
     if content.width <= 0.0 || content.height <= 0.0 {
         return viewport;
     }
@@ -102,7 +102,7 @@ pub fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> GraphRect 
     let min_y = content.y.min(viewport.y);
     let max_x = (content.x + content.width).max(viewport.x + viewport.width);
     let max_y = (content.y + content.height).max(viewport.y + viewport.height);
-    GraphRect {
+    Rect {
         x: min_x,
         y: min_y,
         width: max_x - min_x,
@@ -113,7 +113,7 @@ pub fn minimap_fit_region(content: GraphRect, viewport: GraphRect) -> GraphRect 
 /// Fit `region` into a `box_size` (`[width, height]`) minimap. See
 /// [`MinimapTransform`]. A degenerate region yields a zero scale (the caller draws
 /// nothing meaningful) rather than a division by zero.
-pub fn minimap_transform(region: GraphRect, box_size: [f32; 2]) -> MinimapTransform {
+pub fn minimap_transform(region: Rect, box_size: [f32; 2]) -> MinimapTransform {
     let scale = if region.width <= 0.0 || region.height <= 0.0 {
         0.0
     } else {

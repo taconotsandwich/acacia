@@ -38,7 +38,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-use acacia_render2d::rect2::Rect2;
+use acacia_core::Aabb2D;
 use glam::Vec2;
 
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
@@ -218,7 +218,7 @@ impl Importer for TilesetImporter {
                 SpriteEmission {
                     id_basis: tile.name.clone(),
                     name: tile.name.clone(),
-                    rect: Rect2::new(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32)),
+                    rect: Aabb2D::new(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32)),
                     trim_rect: None,
                     pivot: Vec2::new(0.5, 0.5),
                     border: None,

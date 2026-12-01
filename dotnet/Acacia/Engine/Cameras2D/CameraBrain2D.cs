@@ -142,7 +142,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     {
         if (TryGet<Camera2D>(out var camera) && camera is not null)
         {
-            Transform2D.SetWorldTransform(state.Position, state.Rotation, Vector2.One);
+            Transform2D.SetWorldPose(new NodePose2D(state.Position, state.Rotation, Vector2.One));
             camera.Zoom = state.Zoom;
             camera.Background = state.Background;
         }

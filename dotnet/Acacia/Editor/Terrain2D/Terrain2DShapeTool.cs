@@ -3,6 +3,7 @@ using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
+using Acacia.Engine;
 using Acacia.Engine.Terrain2D;
 
 namespace Acacia.Editor;
@@ -86,7 +87,7 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         points = ShapePointValues.Read(target);
         open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
         detail = checked((int)ShapePointValues.Get(target, "SplineDetail").Int64Value);
-        var transform = EditorApi.Invoke<EditorTransform2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D,
+        var transform = EditorApi.Invoke<NodePose2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D,
             EditorApi.Arg("node", target), EditorApi.Arg("worldSpace", true));
         localToWorld = Matrix3x2.CreateScale(transform.Scale) *
             Matrix3x2.CreateRotation(transform.Rotation) * Matrix3x2.CreateTranslation(transform.Position);

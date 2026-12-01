@@ -28,8 +28,8 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
+use acacia_core::Rect;
 use acacia_ui_api::UiFocusDirection;
-use acacia_ui_layout::LayoutResult;
 
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::systems::controls::{self, ControlKind, control_kind};
@@ -307,7 +307,7 @@ fn spatial(state: &MountedUiInstance, scope: u32, from: u32, step: UiFocusDirect
 
 /// What `there` costs to reach from `here` going `step`'s way, or `None` where
 /// it is not that way at all.
-fn score(step: UiFocusDirection, here: &LayoutResult, there: &LayoutResult) -> Option<f32> {
+fn score(step: UiFocusDirection, here: &Rect, there: &Rect) -> Option<f32> {
     let here_middle = [here.x + here.width / 2.0, here.y + here.height / 2.0];
     let there_middle = [there.x + there.width / 2.0, there.y + there.height / 2.0];
     let sideways = (there_middle[0] - here_middle[0]).abs();

@@ -16,7 +16,8 @@ use acacia_light3d::luminous_power;
 use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
 
-use crate::document::{ModelCamera, ModelDocument, ModelLight, ModelTransform, NodeAttachment};
+use crate::document::{ModelCamera, ModelDocument, ModelLight, NodeAttachment};
+use acacia_core::NodePose3D;
 
 mod names;
 
@@ -480,11 +481,11 @@ fn stable_component_payload(
     Ok((key.descriptor_id().to_string(), acacia_binary::Value::Table(payload)))
 }
 
-fn transform_data(transform: ModelTransform) -> TransformData3D {
+fn transform_data(transform: NodePose3D) -> TransformData3D {
     TransformData3D {
-        position: transform.position,
-        rotation: transform.rotation,
-        scale: transform.scale,
+        position: transform.position.to_array(),
+        rotation: transform.rotation.to_array(),
+        scale: transform.scale.to_array(),
     }
 }
 

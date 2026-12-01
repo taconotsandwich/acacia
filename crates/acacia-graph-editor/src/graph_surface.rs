@@ -1,4 +1,5 @@
 use crate::session::GraphEditing;
+use acacia_core::Rect;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
@@ -7,16 +8,16 @@ use acacia_core::AssetId;
 use acacia_graph::{EdgeId, GraphElementId, NodeId};
 
 use crate::graph_projection::{
-    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphHit, GraphProjection, GraphRect, GraphSnap,
+    GRAPH_ALIGN_THRESHOLD, GRAPH_SNAP_GRID, GraphCreateCandidate, GraphHit, GraphProjection, GraphSnap,
     GraphWireProjection, graph_drag_snap, graph_edge_panel_at, graph_elements_in_rect, graph_hit_at, graph_node_at,
     rank_graph_create_options,
 };
 
 struct GraphHitProjection {
-    element_rects: BTreeMap<GraphElementId, GraphRect>,
+    element_rects: BTreeMap<GraphElementId, Rect>,
     wires: Vec<GraphWireProjection>,
     ports: Vec<crate::graph_projection::GraphPortProjection>,
-    edge_panels: Vec<(EdgeId, GraphRect)>,
+    edge_panels: Vec<(EdgeId, Rect)>,
 }
 
 pub struct GraphSurfaceState {
@@ -122,7 +123,7 @@ impl GraphSurfaceState {
             .map(|port| port.id.to_string())
     }
 
-    pub fn elements_in_rect(&self, band: GraphRect) -> Vec<GraphElementId> {
+    pub fn elements_in_rect(&self, band: Rect) -> Vec<GraphElementId> {
         self.hit_projection
             .borrow()
             .as_ref()

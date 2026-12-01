@@ -165,7 +165,7 @@ pub(super) fn edge_property_row_count(edge: &GraphEdge, schema: Option<&GraphSch
 /// onto `GraphPropertyRow`.
 pub(super) fn node_property_rows(
     node: &GraphNode,
-    layout: GraphRect,
+    layout: Rect,
     schema: Option<&GraphSchema>,
     variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
@@ -182,7 +182,7 @@ pub(super) fn node_property_rows(
 /// Flat property rows for one edge's card, below its header.
 pub(super) fn edge_property_rows(
     edge: &GraphEdge,
-    card: GraphRect,
+    card: Rect,
     schema: Option<&GraphSchema>,
     variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
@@ -280,7 +280,7 @@ pub(super) fn field_rows(
     owner: Uuid,
     fields: Vec<PropertyField<'_>>,
     properties: &PropertyMap,
-    layout: GraphRect,
+    layout: Rect,
     top: f32,
     variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {

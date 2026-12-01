@@ -69,8 +69,8 @@ fn floating_drag_to_a_valid_leaf_requests_window_close_after_redocking() {
         .iter()
         .enumerate()
         .find_map(|(index, leaf)| {
-            let x = leaf.rect.x + leaf.rect.w / 2.0;
-            let y = leaf.rect.y + leaf.rect.h / 2.0;
+            let x = leaf.rect.x + leaf.rect.width / 2.0;
+            let y = leaf.rect.y + leaf.rect.height / 2.0;
             dock.hover_zone_for_panel(index, ASSETS, x, y).map(|_| [x, y])
         })
         .expect("compatible asset drop target");

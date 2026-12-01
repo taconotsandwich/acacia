@@ -12,7 +12,7 @@ pub const VARIABLE_NAME: &str = "name";
 /// The property a variable's default row commits to.
 const VARIABLE_DEFAULT: &str = "default";
 
-const NO_RECT: GraphRect = GraphRect {
+const NO_RECT: Rect = Rect {
     x: 0.0,
     y: 0.0,
     width: 0.0,

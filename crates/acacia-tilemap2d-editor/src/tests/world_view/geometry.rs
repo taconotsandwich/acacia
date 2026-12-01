@@ -13,8 +13,8 @@ fn iso_center(origin: Vec2, tw: f32, th: f32, gx: i32, gy: i32) -> Vec2 {
 }
 
 /// Cell bounds of a `size` grid whose min cell is cell `(0, 0)`.
-fn grid(size: glam::UVec2) -> acacia_tilemap::RectInt {
-    acacia_tilemap::RectInt::new(glam::IVec2::ZERO, size.as_ivec2())
+fn grid(size: glam::UVec2) -> acacia_core::RectInt {
+    acacia_core::RectInt::new(glam::IVec2::ZERO, size.as_ivec2())
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn world_to_cell_degenerate_inputs_return_none() {
             world_to_cell(
                 Vec2::ZERO,
                 origin,
-                acacia_tilemap::RectInt::default(),
+                acacia_core::RectInt::default(),
                 tile_px,
                 100.0,
                 proj,
@@ -266,7 +266,7 @@ fn world_to_cell_resolves_signed_cells_of_bounds_below_cell_zero() {
     // Bounds whose min cell lies below cell (0, 0): every cell maps back to
     // its signed coordinate, and the cells just past either edge are outside.
     let origin = Vec2::new(0.4, -0.3);
-    let bounds = acacia_tilemap::RectInt::new(glam::IVec2::new(-3, -2), glam::IVec2::new(4, 3));
+    let bounds = acacia_core::RectInt::new(glam::IVec2::new(-3, -2), glam::IVec2::new(4, 3));
     let tile_px = glam::UVec2::splat(16);
     let ppu = 16.0; // tw = th = 1.0
     let tile = Vec2::ONE;

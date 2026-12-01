@@ -130,19 +130,19 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "message"));
     }
 
-    private static EditorTransform3D EditorTransformValue3D(EditorHostWireValue value)
+    private static NodePose3D NodePose3DValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new EditorTransform3D(
+        return new NodePose3D(
             Vector3Value(fields["position"], "position"),
             QuaternionValue(fields["rotation"], "rotation"),
             Vector3Value(fields["scale"], "scale"));
     }
 
-    private static EditorTransform2D EditorTransformValue2D(EditorHostWireValue value)
+    private static NodePose2D NodePose2DValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new EditorTransform2D(
+        return new NodePose2D(
             Vector2Value(fields["position"], "position"),
             FiniteF32(fields["rotation"], "rotation"),
             Vector2Value(fields["scale"], "scale"));

@@ -88,7 +88,7 @@ pub fn counter_sprite(renderer: &mut ViewportRenderer) -> acacia_render2d::Sprit
     sprite.set_loading();
     sprite.set_loaded(acacia_render2d::Sprite::from_atlas(
         counter_atlas(renderer),
-        acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     ));

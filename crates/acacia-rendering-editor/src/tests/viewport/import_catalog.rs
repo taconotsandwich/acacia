@@ -13,7 +13,7 @@ pub fn publish<T: Asset>(root: &Path, id: AssetId, bytes: &[u8]) {
 pub fn sprite_bytes(atlas: AssetId, pixels_per_unit: f32) -> Vec<u8> {
     let stored = StoredSprite {
         atlas,
-        rect: acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::ONE),
+        rect: acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::ONE),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit,

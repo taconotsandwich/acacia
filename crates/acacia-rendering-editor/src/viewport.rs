@@ -149,6 +149,8 @@ use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 use acacia_editor_host::world_view::view_2d::WorldView2d;
 use acacia_editor_host::world_view::view_3d::WorldView3d;
 use acacia_core::Entity;
+#[cfg(any(test, feature = "test-support"))]
+use acacia_core::NodePose3D;
 use acacia_gizmos::GizmoTool;
 #[cfg(any(test, feature = "test-support"))]
 use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
@@ -161,8 +163,6 @@ use readback::PendingViewportReadback;
 use screen_camera_preview::ScreenCameraPreviewTarget;
 pub use texture_presentation::PublishedFrames;
 
-#[cfg(any(test, feature = "test-support"))]
-use acacia_editor_host::viewport_contract::TransformValues;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 
 #[cfg(any(test, feature = "test-support"))]

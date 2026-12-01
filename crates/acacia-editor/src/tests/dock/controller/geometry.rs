@@ -46,7 +46,7 @@ fn drag_splitter_resolves_index_and_moves_the_boundary() {
         .find(|l| l.tabs.iter().any(|tab| tab == WORLD_HIERARCHY))
         .unwrap();
     // The hierarchy leaf should now occupy roughly 40% of the usable width.
-    let ratio = hierarchy_leaf.rect.w / sp.axis_available;
+    let ratio = hierarchy_leaf.rect.width / sp.axis_available;
     assert!((ratio - 0.40).abs() < 0.02, "hierarchy width ratio was {ratio}");
 }
 
@@ -71,9 +71,9 @@ fn drag_splitter_clamps_bottom_tool_stack_to_role_minimum() {
         .find(|leaf| leaf.tabs.iter().any(|tab| tab == TIMELINE))
         .expect("timeline remains in the tool stack");
     assert!(
-        tool_leaf.rect.h + 0.5 >= registry::role_min_height(PanelRole::Tool),
+        tool_leaf.rect.height + 0.5 >= registry::role_min_height(PanelRole::Tool),
         "tool stack height {} fell below role minimum",
-        tool_leaf.rect.h
+        tool_leaf.rect.height
     );
 }
 
@@ -125,8 +125,8 @@ fn leaf_at_maps_a_pixel_to_its_leaf_and_none_outside() {
     let state = solved(Size { w: 1280.0, h: 720.0 });
     // Every leaf's own center must hit-test back to itself.
     for (index, leaf) in state.layout.leaves.iter().enumerate() {
-        let cx = leaf.rect.x + leaf.rect.w / 2.0;
-        let cy = leaf.rect.y + leaf.rect.h / 2.0;
+        let cx = leaf.rect.x + leaf.rect.width / 2.0;
+        let cy = leaf.rect.y + leaf.rect.height / 2.0;
         assert_eq!(
             state.leaf_at(cx, cy),
             Some(index),
@@ -149,8 +149,8 @@ fn leaf_at_returns_none_in_a_splitter_gutter() {
         .iter()
         .find(|s| s.vertical)
         .expect("a vertical gutter exists");
-    let gx = gutter.rect.x + gutter.rect.w / 2.0;
-    let gy = gutter.rect.y + gutter.rect.h / 2.0;
+    let gx = gutter.rect.x + gutter.rect.width / 2.0;
+    let gy = gutter.rect.y + gutter.rect.height / 2.0;
     assert_eq!(
         state.leaf_at(gx, gy),
         None,
@@ -165,20 +165,20 @@ fn hover_zone_is_non_mutating_and_agrees_with_drop_zone() {
     let leaf_index = 0;
     let r = state.layout.leaves[leaf_index].rect;
     // Body center -> Center.
-    let bx = r.x + r.w / 2.0;
-    let by = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
+    let bx = r.x + r.width / 2.0;
+    let by = r.y + TAB_STRIP_PX + (r.height - TAB_STRIP_PX) / 2.0;
     assert_eq!(
         state.hover_zone(leaf_index, bx, by),
         Some(crate::dock::model::DropPosition::Center)
     );
     // Far-left of the body -> Left edge.
-    let lx = r.x + 0.02 * r.w;
+    let lx = r.x + 0.02 * r.width;
     assert_eq!(
         state.hover_zone(leaf_index, lx, by),
         Some(crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Left))
     );
     // Top of the body -> Top edge.
-    let ty = r.y + TAB_STRIP_PX + 0.02 * (r.h - TAB_STRIP_PX);
+    let ty = r.y + TAB_STRIP_PX + 0.02 * (r.height - TAB_STRIP_PX);
     assert_eq!(
         state.hover_zone(leaf_index, bx, ty),
         Some(crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Top))
@@ -197,8 +197,8 @@ fn hover_zone_for_panel_hides_incompatible_role_targets() {
         .position(|leaf| leaf.tabs == [INSPECTOR])
         .expect("inspector leaf exists");
     let rect = state.layout.leaves[inspector_leaf].rect;
-    let x = rect.x + rect.w / 2.0;
-    let y = rect.y + TAB_STRIP_PX + (rect.h - TAB_STRIP_PX) / 2.0;
+    let x = rect.x + rect.width / 2.0;
+    let y = rect.y + TAB_STRIP_PX + (rect.height - TAB_STRIP_PX) / 2.0;
     assert_eq!(
         state.hover_zone_for_panel(inspector_leaf, TIMELINE, x, y),
         None,
@@ -221,13 +221,13 @@ fn hover_zone_matches_drop_panel_for_the_same_cursor() {
         .unwrap();
     let r = a.layout.leaves[target].rect;
     // A left-edge cursor in the body.
-    let cx = r.x + 0.05 * r.w;
-    let cy = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
+    let cx = r.x + 0.05 * r.width;
+    let cy = r.y + TAB_STRIP_PX + (r.height - TAB_STRIP_PX) / 2.0;
     let zone = a.hover_zone(target, cx, cy).expect("a zone");
     a.drop_panel_zone(target, GAME_VIEW, zone);
     // drop_panel takes normalized BODY coords; the same cursor normalized.
-    let nx = (cx - r.x) / r.w;
-    let ny = (cy - (r.y + TAB_STRIP_PX)) / (r.h - TAB_STRIP_PX);
+    let nx = (cx - r.x) / r.width;
+    let ny = (cy - (r.y + TAB_STRIP_PX)) / (r.height - TAB_STRIP_PX);
     b.drop_panel(target, GAME_VIEW, nx, ny);
     assert_eq!(
         a.tree, b.tree,

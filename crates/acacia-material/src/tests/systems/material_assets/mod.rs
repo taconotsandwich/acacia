@@ -329,10 +329,7 @@ fn static_batch_material_hydrates_without_a_mesh_renderer() {
             mesh: acacia_loader::Handle::<acacia_mesh::Mesh>::new(AssetId::new()),
             material: MaterialId(material_id),
             range: InstanceRange { first: 0, count: 1 },
-            bounds: acacia_mesh::BoundingBox {
-                min: [-0.5; 3],
-                max: [0.5; 3],
-            },
+            bounds: acacia_core::Aabb3D::new(glam::Vec3::splat(-0.5), glam::Vec3::splat(0.5)),
             casts_shadows: true,
         }],
     );

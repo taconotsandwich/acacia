@@ -112,7 +112,7 @@ public sealed class Tilemap3DToolTests
         private readonly NativeEditorHost host;
         private readonly IDisposable scope;
         internal readonly Tilemap3DPaintTool Tool = new();
-        internal EditorTransform3D Transform = EditorTransform3D.Identity;
+        internal NodePose3D Transform = NodePose3D.Identity;
         internal int Activations;
         internal Fixture()
         {

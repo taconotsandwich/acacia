@@ -2,8 +2,10 @@ mod oracle;
 
 use std::collections::BTreeSet;
 
+use acacia_core::Rect;
+
 use crate::{AcceptanceWorld, ObservationId, ObservationUnit, ObservationValue, ObservedObservation};
-pub(in crate::scenario) use oracle::{Rect, SemanticNode, activation_recipient, focus_recipient, physical_recipient};
+pub(in crate::scenario) use oracle::{SemanticNode, activation_recipient, focus_recipient, physical_recipient};
 
 pub(in crate::scenario) const Z_ORDER_DOCUMENT: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
@@ -437,8 +439,8 @@ fn require_oracle(actual: Option<&str>, expected: Option<&str>, case: SemanticUi
 
 pub(in crate::scenario) const fn rect(left: f32, top: f32, width: f32, height: f32) -> Rect {
     Rect {
-        left,
-        top,
+        x: left,
+        y: top,
         width,
         height,
     }

@@ -1,14 +1,16 @@
 use acacia_app::App;
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::RectInt;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2D};
 use acacia_physics2d::{BodyType2D, Rigidbody2D};
-use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
+use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
+    TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
     generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
@@ -23,7 +25,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
         radius: 0.0,
         ..Default::default()
     }];
-    let mut full = TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(100.0)));
+    let mut full = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)));
     full.collision = Some(TileCollision::Full);
     let mut polygon = full.clone();
     polygon.collision = Some(TileCollision::Shape(vec![

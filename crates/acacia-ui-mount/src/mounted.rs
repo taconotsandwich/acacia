@@ -37,11 +37,12 @@ pub mod virtual_list;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+use acacia_core::Rect;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_ui_api::{UiEventKey, UiPropertyId};
-use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
+use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
 use acacia_ui_text::ShapedText;
@@ -535,7 +536,7 @@ impl MountedUiInstance {
         Some([layout.width, layout.height])
     }
 
-    pub fn layout_rect(&self, node: u32) -> Option<LayoutResult> {
+    pub fn layout_rect(&self, node: u32) -> Option<Rect> {
         crate::systems::coordinates::absolute_layout_rect(self.view(), &self.layout_tree, &self.inline_layout, node)
     }
 

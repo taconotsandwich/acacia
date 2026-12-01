@@ -1,10 +1,11 @@
+use acacia_core::Aabb2D;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
 use acacia_render2d::{
-    AlphaMode, ColorSpace, FilterMode, Rect2, Sprite, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite,
+    AlphaMode, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite,
     StoredTextureAtlas, TextureAtlas,
 };
 use acacia_terrain::terrain2d::{
@@ -64,7 +65,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         sprites: vec![StoredAtlasEntry {
             name: "top".to_string(),
             sprite_id,
-            rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
@@ -72,7 +73,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
     });
     let sprite_bytes = encode_fixture(&StoredSprite {
         atlas: atlas_id,
-        rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 16.0,

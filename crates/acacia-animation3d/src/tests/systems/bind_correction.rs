@@ -4,7 +4,7 @@ fn loaded_skin(skeleton_id: AssetId, bind_correction: Vec<Mat4>) -> Handle<Skin>
     assert!(handle.set_loading());
     assert!(handle.set_loaded(Skin {
         skeleton_id,
-        influences: vec![crate::skinning::SkinInfluence::default()],
+        influences: vec![acacia_core::SkinInfluence::default()],
         bind_correction,
     }));
     handle

@@ -1,10 +1,11 @@
 use std::path::Path;
 
+use acacia_core::Aabb3D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, LightmapData, ProbeVolumeSample};
 use acacia_material::{AlphaMode, PbrMaterial};
-use acacia_mesh::{BoundingBox, primitives::cube_mesh};
+use acacia_mesh::primitives::cube_mesh;
 use acacia_node::NodeInstanceSource;
 use acacia_render::RenderingPath;
 use acacia_render3d::{
@@ -331,10 +332,7 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
                 mesh: static_mesh,
                 material: renderer.material,
                 range: InstanceRange { first: 1, count: 2 },
-                bounds: BoundingBox {
-                    min: [-1.35, -2.0, -1.0],
-                    max: [1.35, 2.0, 0.0],
-                },
+                bounds: Aabb3D::new(Vec3::new(-1.35, -2.0, -1.0), Vec3::new(1.35, 2.0, 0.0)),
                 casts_shadows: false,
             }],
         );

@@ -15,12 +15,12 @@ use std::collections::HashMap;
 use acacia_animation3d::Skin;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 use acacia_model_import::{
-    CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera,
-    ModelDocument, ModelImportSettings, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh,
-    ModelMorph, ModelNode, ModelSkeleton, ModelSkin, ModelTexture, ModelTransform, NodeAttachment, PassthroughEncoder,
-    TextureBinding, TextureSource, emit_model,
+    CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument,
+    ModelImportSettings, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh, ModelMorph,
+    ModelNode, ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, PassthroughEncoder, TextureBinding,
+    TextureSource, emit_model,
 };
 use acacia_node::binary::read_binary;
 use glam::{Mat4, Quat, Vec3};
@@ -103,7 +103,7 @@ fn rigged_document() -> ModelDocument {
     let skeleton = ModelSkeleton {
         bone_names: vec!["root".to_string(), "spine".to_string()],
         parent_indices: vec![-1, 0],
-        rest_pose: vec![ModelBoneTransform::default(); 2],
+        rest_pose: vec![NodePose3D::IDENTITY; 2],
         inverse_bind_matrices: vec![Mat4::IDENTITY; 2],
         model_node_indices: vec![Some(0), None],
         model_node_import_scales: vec![1.0; 2],
@@ -130,14 +130,14 @@ fn rigged_document() -> ModelDocument {
         ModelNode {
             name: "MeshA".to_string(),
             stable_key: "node/a".to_string(),
-            transform: ModelTransform::default(),
+            transform: NodePose3D::IDENTITY,
             parent: None,
             attachment: NodeAttachment::Mesh { mesh: 0 },
         },
         ModelNode {
             name: "MeshB".to_string(),
             stable_key: "node/b".to_string(),
-            transform: ModelTransform::default(),
+            transform: NodePose3D::IDENTITY,
             parent: None,
             attachment: NodeAttachment::Mesh { mesh: 1 },
         },
@@ -215,7 +215,7 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
         nodes: vec![ModelNode {
             name: "Camera".to_string(),
             stable_key: "camera".to_string(),
-            transform: ModelTransform::default(),
+            transform: NodePose3D::IDENTITY,
             parent: None,
             attachment: NodeAttachment::Camera(ModelCamera {
                 projection: CameraProjection::Orthographic,
@@ -348,14 +348,14 @@ fn lod_ids_derive_from_source_id_and_canonical_registry_fragment() {
             ModelNode {
                 name: "A".to_string(),
                 stable_key: "a".to_string(),
-                transform: ModelTransform::default(),
+                transform: NodePose3D::IDENTITY,
                 parent: None,
                 attachment: NodeAttachment::Mesh { mesh: 0 },
             },
             ModelNode {
                 name: "B".to_string(),
                 stable_key: "b".to_string(),
-                transform: ModelTransform::default(),
+                transform: NodePose3D::IDENTITY,
                 parent: None,
                 attachment: NodeAttachment::Mesh { mesh: 1 },
             },
@@ -437,9 +437,9 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
     let influence = &skin.influences[0];
     // Top four weights by magnitude: 0.30, 0.25, 0.20, 0.10 (from joints
     // 1, 2, 4, 3), renormalized against their 0.85 sum.
-    assert_eq!(influence.joints, [1, 2, 4, 3]);
-    let sum: f32 = influence.weights.iter().sum();
+    assert_eq!(influence.joints(), [1, 2, 4, 3]);
+    let sum: f32 = influence.weights().iter().sum();
     assert!((sum - 1.0).abs() < 1e-5, "weights must renormalize to 1: {sum}");
-    assert!((influence.weights[0] - 0.30 / 0.85).abs() < 1e-5);
-    assert!((influence.weights[3] - 0.10 / 0.85).abs() < 1e-5);
+    assert!((influence.weights()[0] - 0.30 / 0.85).abs() < 1e-5);
+    assert!((influence.weights()[3] - 0.10 / 0.85).abs() < 1e-5);
 }

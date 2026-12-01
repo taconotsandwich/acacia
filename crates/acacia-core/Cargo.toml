@@ -19,7 +19,7 @@ std = [
 
 [dependencies]
 acacia-reflect = { path = "../acacia-reflect", default-features = false }
-glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm", "serde"] }
 libm = { version = "=0.2.16", default-features = false }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }

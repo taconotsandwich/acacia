@@ -1,4 +1,5 @@
-use acacia_mesh::{BoundingBox, Mesh, MeshLoader, VertexFormat, encode_mesh};
+use acacia_core::Aabb3D;
+use acacia_mesh::{Mesh, MeshLoader, VertexFormat, encode_mesh};
 use acacia_vfx::unstable::component_kit::MeshSampleDataCache;
 use acacia_vfx::{EmitterShapeDesc, MeshRef};
 
@@ -18,10 +19,7 @@ fn quad_mesh() -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 0, 2, 3],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 0.0, 1.0],
-        },
+        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
     }

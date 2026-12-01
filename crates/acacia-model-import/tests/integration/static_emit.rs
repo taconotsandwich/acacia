@@ -1,10 +1,10 @@
 use acacia_api_desc::DescriptorKey;
 #[path = "lightmap_uv.rs"]
 mod lightmap_uv;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 use acacia_model_import::{
     ModelAnimation, ModelDocument, ModelImportSettings, ModelInfluence, ModelMesh, ModelMorph, ModelNode,
-    ModelSkeleton, ModelSkin, ModelTransform, NodeAttachment, PassthroughEncoder, emit_model,
+    ModelSkeleton, ModelSkin, NodeAttachment, PassthroughEncoder, emit_model,
 };
 
 #[path = "support/mod.rs"]
@@ -24,7 +24,7 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
             stable_key: "mesh".to_string(),
             name: "Mesh".to_string(),
             parent: None,
-            transform: ModelTransform::default(),
+            transform: NodePose3D::IDENTITY,
             attachment: NodeAttachment::Mesh { mesh: 0 },
         }],
         meshes: vec![mesh],

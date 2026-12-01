@@ -1,4 +1,6 @@
 use super::*;
+use alloc::string::ToString;
+use alloc::vec::Vec;
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
     RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
@@ -85,4 +87,18 @@ fn empty_rectangles_hold_no_cell() {
 #[test]
 fn display_matches_the_managed_to_string() {
     assert_eq!(rect(-1, 2, 3, 4).to_string(), "RectInt(-1, 2, 3, 4)");
+}
+
+#[test]
+fn serde_round_trips_and_rejects_unrepresentable_values() {
+    let r = rect(-2, 5, 10, 20);
+    let encoded = toml::to_string(&r).expect("serialize RectInt");
+    let decoded: RectInt = toml::from_str(&encoded).expect("deserialize RectInt");
+    assert_eq!(decoded, r);
+
+    let negative = toml::from_str::<RectInt>("position = [0, 0]\nsize = [-1, 2]");
+    assert!(negative.is_err());
+
+    let overflow = toml::from_str::<RectInt>(&alloc::format!("position = [{}, 0]\nsize = [1, 1]", i32::MAX));
+    assert!(overflow.is_err());
 }

@@ -1,5 +1,6 @@
 use super::*;
-use acacia_mesh::{BoundingBox, Mesh, SURFACE_VERTEX_STRIDE, VertexFormat};
+use acacia_core::Aabb3D;
+use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE, VertexFormat};
 use glam::{Mat4, Vec3};
 
 mod bounds;
@@ -12,13 +13,7 @@ fn renderer() -> SkinnedMeshRenderer3D {
     let mut renderer = SkinnedMeshRenderer3D::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![
-            SkinInfluence {
-                joints: [0, 0, 0, 0],
-                weights: [1.0, 0.0, 0.0, 0.0],
-            };
-            2
-        ],
+        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 2],
     );
     renderer
 }
@@ -48,10 +43,7 @@ fn triangle_mesh(vertex_format: VertexFormat) -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 0.0, 1.0],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
         vertex_format,
         lods: Vec::new(),
     }
@@ -61,13 +53,7 @@ fn triangle_renderer() -> SkinnedMeshRenderer3D {
     let mut renderer = SkinnedMeshRenderer3D::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![
-            SkinInfluence {
-                joints: [0, 0, 0, 0],
-                weights: [1.0, 0.0, 0.0, 0.0],
-            };
-            3
-        ],
+        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
     );
     renderer
 }

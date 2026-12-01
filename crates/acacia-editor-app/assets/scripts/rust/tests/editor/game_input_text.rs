@@ -4,8 +4,9 @@
 //! composes and commits there reaches the game.
 
 use super::*;
+use acacia_core::Rect;
 use acacia_editor::play::{PlayComposition, PlayTextInput};
-use acacia_window::{TextInputClaims, TextInputOwner, WindowCandidateArea, WindowTextEvent};
+use acacia_window::{TextInputClaims, TextInputOwner, WindowTextEvent};
 
 /// The platform reports `events` for the editor's window in one frame.
 fn compose(play: &mut Play, events: &[WindowTextEvent]) {
@@ -20,7 +21,7 @@ fn compose(play: &mut Play, events: &[WindowTextEvent]) {
 }
 
 /// Whether the editor's window takes text, and where it composes.
-fn window_text(play: &Play) -> (bool, Option<WindowCandidateArea>) {
+fn window_text(play: &Play) -> (bool, Option<Rect>) {
     let windows = play.app.world.resource::<Windows>();
     let state = windows.get(PRIMARY_WINDOW_ID).unwrap();
     (state.text_input_enabled, state.ime_candidate_area)
@@ -55,7 +56,7 @@ fn preedit_in_the_game_view_reaches_the_game_session() {
         window_text(&play),
         (
             true,
-            Some(WindowCandidateArea {
+            Some(Rect {
                 x: (x + 0.25 * width) * 2.0,
                 y: (y + 0.5 * height) * 2.0,
                 width: 0.0,

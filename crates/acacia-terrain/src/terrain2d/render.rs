@@ -1,11 +1,11 @@
 use acacia_app::{App, Plugin};
+use acacia_core::Aabb2D;
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform2D, Phase, RenderLayers, Resource, World};
 use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render2d::{
-    PixelsPerUnit, Rect2, RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
-    RenderPassTarget2D, SpriteViewBuffer, active_render_camera2d, camera2d_target_size, sort_key,
-    viewport_rect_from_transform,
+    PixelsPerUnit, RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D,
+    SpriteViewBuffer, active_render_camera2d, camera2d_target_size, sort_key, viewport_rect_from_transform,
 };
 use acacia_shader::ShaderVariantCache;
 use glam::Vec2;
@@ -73,7 +73,7 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
             return;
         }
         let transform = transform.copied().unwrap_or_default();
-        if world_bounds(cache.mesh.bounds, &transform).intersects(&viewport) {
+        if world_bounds(cache.mesh.bounds, &transform).intersects_open(&viewport) {
             draws.push((
                 entity,
                 sort_key::encode(terrain.sort_layer, true, terrain.sort_order, 0.0, 0, 0),
@@ -84,7 +84,7 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
     prepare_gpu_shapes(world);
 }
 
-fn world_bounds(bounds: Rect2, transform: &GlobalTransform2D) -> Rect2 {
+fn world_bounds(bounds: Aabb2D, transform: &GlobalTransform2D) -> Aabb2D {
     let affine = transform.affine();
     let corners = [
         bounds.min,
@@ -93,7 +93,7 @@ fn world_bounds(bounds: Rect2, transform: &GlobalTransform2D) -> Rect2 {
         Vec2::new(bounds.min.x, bounds.max.y),
     ]
     .map(|point| affine.transform_point2(point));
-    Rect2::new(
+    Aabb2D::new(
         corners.into_iter().fold(Vec2::splat(f32::INFINITY), Vec2::min),
         corners.into_iter().fold(Vec2::splat(f32::NEG_INFINITY), Vec2::max),
     )

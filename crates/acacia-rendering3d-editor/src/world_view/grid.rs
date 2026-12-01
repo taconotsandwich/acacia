@@ -1,9 +1,10 @@
 //! The ground grid the 3D view draws under the world.
 
+use acacia_core::Aabb3D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat, cube_mesh};
+use acacia_mesh::{Mesh, VertexFormat, cube_mesh};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
@@ -119,10 +120,10 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
         colors,
         tangents,
         indices,
-        bounds: BoundingBox {
-            min: [-half, -axis_thickness, -half],
-            max: [half, axis_thickness, half],
-        },
+        bounds: Aabb3D::new(
+            Vec3::new(-half, -axis_thickness, -half),
+            Vec3::new(half, axis_thickness, half),
+        ),
         vertex_format: VertexFormat::PositionNormalUv,
         lods: Vec::new(),
     }

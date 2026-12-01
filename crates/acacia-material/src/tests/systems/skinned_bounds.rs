@@ -35,10 +35,7 @@ fn per_camera_visibility_uses_current_skin_and_morph_bounds() {
     let mut renderer = SkinnedMeshRenderer3D::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))],
-        vec![acacia_render3d::SkinInfluence {
-            joints: [0; 4],
-            weights: [1.0, 0.0, 0.0, 0.0],
-        }],
+        vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
     );
     world.insert(entity, renderer);
     rebuild_visibility_for_camera(&mut world, &job);

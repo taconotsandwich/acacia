@@ -1,10 +1,9 @@
 use acacia_app::FullscreenMode;
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
 use crate::{
-    CursorIcon, PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
-    WindowId,
+    CursorIcon, PRIMARY_WINDOW_ID, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor, WindowId,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -77,7 +76,7 @@ pub enum WindowCommand {
     /// forget the last position.
     SetImeCandidateArea {
         id: WindowId,
-        area: Option<WindowCandidateArea>,
+        area: Option<Rect>,
     },
     /// Read this window's clipboard as text. Queued by
     /// [`WindowInputFrames::read_clipboard_text`], which also retains the
@@ -202,11 +201,11 @@ impl WindowCommands {
         self.queue.push(WindowCommand::SetTextInputEnabled { id, enabled });
     }
 
-    pub fn set_ime_candidate_area(&mut self, area: Option<WindowCandidateArea>) {
+    pub fn set_ime_candidate_area(&mut self, area: Option<Rect>) {
         self.set_ime_candidate_area_for(PRIMARY_WINDOW_ID, area);
     }
 
-    pub fn set_ime_candidate_area_for(&mut self, id: WindowId, area: Option<WindowCandidateArea>) {
+    pub fn set_ime_candidate_area_for(&mut self, id: WindowId, area: Option<Rect>) {
         self.queue.push(WindowCommand::SetImeCandidateArea { id, area });
     }
 

@@ -52,7 +52,12 @@ impl ViewportInput {
             render.end_gizmo_drag();
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
             start.map(|(id, transform)| {
-                session.commit_node_transform(&id, transform.position, transform.rotation, transform.scale)
+                session.commit_node_transform(
+                    &id,
+                    transform.position.to_array(),
+                    transform.rotation.to_array(),
+                    transform.scale.to_array(),
+                )
             })
         }
     }
@@ -66,7 +71,12 @@ impl ViewportInput {
         render.end_gizmo_drag();
         render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         start.map(|(id, transform)| {
-            session.set_node_transform_preview(&id, transform.position, transform.rotation, transform.scale)
+            session.set_node_transform_preview(
+                &id,
+                transform.position.to_array(),
+                transform.rotation.to_array(),
+                transform.scale.to_array(),
+            )
         })
     }
 
@@ -81,7 +91,12 @@ impl ViewportInput {
         if self.drag_mode() == Some(DragMode::Gizmo) {
             let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
             return transform.zip(id).map(|(transform, id)| {
-                session.set_node_transform_preview(&id, transform.position, transform.rotation, transform.scale)
+                session.set_node_transform_preview(
+                    &id,
+                    transform.position.to_array(),
+                    transform.rotation.to_array(),
+                    transform.scale.to_array(),
+                )
             });
         }
         if let Some((mode, dx, dy)) = self.camera_motion(position[0], position[1]) {

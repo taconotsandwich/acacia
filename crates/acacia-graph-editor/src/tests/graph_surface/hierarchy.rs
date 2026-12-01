@@ -1,6 +1,8 @@
 //! States and nested regions on the surface: the presses, drags and menus the
 //! panel script forwards, driven against a live session in a declared domain.
 
+use acacia_core::Rect;
+
 use crate::session::GraphEditing;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::session::{AssetCreation, EditorSession};
@@ -14,7 +16,6 @@ use acacia_graph::{
 use super::super::commands;
 use super::super::gesture::{GraphGesture, GraphPress};
 use super::super::{ContextAction, GraphPanel, GraphSurfaceState};
-use crate::graph_projection::GraphRect;
 
 const DOMAIN: &str = "test.editor.authored";
 const TEMPLATE: &str = "test.editor.authored.template.states";
@@ -179,7 +180,7 @@ fn node_center(panel: &GraphPanel, node: NodeId) -> [f32; 2] {
     center(rect)
 }
 
-fn center(rect: GraphRect) -> [f32; 2] {
+fn center(rect: Rect) -> [f32; 2] {
     [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0]
 }
 

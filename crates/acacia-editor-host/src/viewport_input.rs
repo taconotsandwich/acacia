@@ -1,6 +1,6 @@
-use crate::viewport_contract::TransformValues;
+use acacia_core::NodePose3D;
 use acacia_editor::state::BuiltinTool;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use std::collections::HashSet;
 mod actions;
 mod interaction;
@@ -28,7 +28,7 @@ pub struct ViewportInput {
     active: Option<DragMode>,
     right_down: bool,
     last: Option<(f32, f32)>,
-    gizmo_start: Option<(String, TransformValues)>,
+    gizmo_start: Option<(String, NodePose3D)>,
     held_keys: HashSet<String>,
     /// Mouse buttons currently held over the viewport while playing, forwarded to
     /// the running game each pointer event as `Mouse/<name>` control names.
@@ -94,13 +94,13 @@ impl ViewportInput {
         self.last = None;
     }
 
-    pub fn begin_gizmo_drag(&mut self, start: Option<(String, TransformValues)>, point: (f32, f32)) {
+    pub fn begin_gizmo_drag(&mut self, start: Option<(String, NodePose3D)>, point: (f32, f32)) {
         self.active = Some(DragMode::Gizmo);
         self.gizmo_start = start;
         self.last = Some(point);
     }
 
-    pub fn end_drag(&mut self) -> Option<(String, TransformValues)> {
+    pub fn end_drag(&mut self) -> Option<(String, NodePose3D)> {
         let transform = if self.active == Some(DragMode::Gizmo) {
             self.gizmo_start.take()
         } else {
@@ -112,7 +112,7 @@ impl ViewportInput {
         transform
     }
 
-    pub fn cancel_drag(&mut self) -> Option<(String, TransformValues)> {
+    pub fn cancel_drag(&mut self) -> Option<(String, NodePose3D)> {
         self.held_keys.clear();
         self.end_drag()
     }
@@ -191,7 +191,7 @@ impl ViewportInput {
 
 /// The selected node's local transform (for seeding a gizmo drag), read from the
 /// session snapshot. `None` when nothing is selected.
-pub fn selected_transform(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Option<(String, TransformValues)> {
+pub fn selected_transform(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Option<(String, NodePose3D)> {
     let id = snapshot.selected_node_id.clone();
     if id.is_empty() {
         return None;
@@ -200,11 +200,11 @@ pub fn selected_transform(snapshot: &acacia_editor::state::EditorPanelSnapshot) 
         node.transform_3d_shape().map(|(position, rotation, scale)| {
             (
                 id,
-                TransformValues {
-                    position,
-                    rotation,
-                    scale,
-                },
+                NodePose3D::new(
+                    Vec3::from_array(position),
+                    Quat::from_array(rotation),
+                    Vec3::from_array(scale),
+                ),
             )
         })
     })

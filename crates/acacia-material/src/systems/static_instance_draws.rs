@@ -1,5 +1,6 @@
 use super::*;
-use acacia_render3d::{Frustum, StaticInstanceBatches};
+use acacia_core::Frustum;
+use acacia_render3d::StaticInstanceBatches;
 
 pub(super) struct ShadowCollection<'a> {
     pub owners: &'a HashSet<Entity>,
@@ -39,10 +40,8 @@ pub(super) fn collect_static_instance_draws(
         if batch.range.count == 0 || (!owners.contains(&draw.owner.entity) && !shadow_owner) {
             continue;
         }
-        let min = Vec3::from_array(batch.bounds.min);
-        let max = Vec3::from_array(batch.bounds.max);
-        let center = (min + max) * 0.5;
-        let radius = (max - min).length() * 0.5;
+        let center = batch.bounds.center();
+        let radius = batch.bounds.half_extents().length();
         let visible = owners.contains(&draw.owner.entity)
             && frustum.is_some_and(|frustum| frustum.contains_sphere(center, radius));
         if !visible && !shadow_owner {

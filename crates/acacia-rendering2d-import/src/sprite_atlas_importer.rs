@@ -31,8 +31,8 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
     Importer, ImporterMetadata,
 };
+use acacia_core::Aabb2D;
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
-use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 use image::RgbaImage;
 use serde::Deserialize;
@@ -227,12 +227,12 @@ impl Importer for SpriteAtlasImporter {
                 .pivot
                 .map(|p| Vec2::new(p[0], p[1]))
                 .unwrap_or(Vec2::new(0.5, 0.5));
-            let rect = Rect2::new(
+            let rect = Aabb2D::new(
                 Vec2::new(dst_x as f32, dst_y as f32),
                 Vec2::new((dst_x + src_w) as f32, (dst_y + src_h) as f32),
             );
             let trim_rect = if trim_each {
-                Some(Rect2::new(
+                Some(Aabb2D::new(
                     Vec2::new(trim.0[0] as f32, trim.0[1] as f32),
                     Vec2::new((trim.1[0] + 1) as f32, (trim.1[1] + 1) as f32),
                 ))

@@ -1,6 +1,6 @@
+use acacia_core::Aabb2D;
 use acacia_ecs::GlobalTransform2D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
-use acacia_editor_host::world_view::view_2d::ViewBounds;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::node_2d;
 use acacia_editor_test_support::world_view::test_world;
@@ -117,7 +117,7 @@ fn editor_2d_grid_draws_world_axes() {
         &mut frame,
         width as u32,
         height as u32,
-        ViewBounds::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        Aabb2D::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
     );
 
     let axis_intersection = (3 * width + 3) * 4;

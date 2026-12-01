@@ -5,10 +5,12 @@
 //! from `GetFrameBounds`, the bounds. The Inspector's sections for component
 //! editors and field drawers are shown the same way.
 
+use acacia_core::Aabb3D;
 use acacia_editor::session::{
     ComponentEditorGui, ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
-    ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit, ComponentFrameBounds, DefaultFields,
+    ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit, DefaultFields,
 };
+use glam::Vec3;
 
 use super::{
     ManagedEditorInvokeError, bootstrap, invoke_startup_json, live_host::DetachedHostScope, paths::resolve_dotnet_dir,
@@ -88,7 +90,7 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
     let frame_bounds = match &reply["frameBounds"] {
         serde_json::Value::Null => None,
         bounds => {
-            let vector = |field: &str| -> Result<[f32; 3], String> {
+            let vector = |field: &str| -> Result<Vec3, String> {
                 let values = bounds[field]
                     .as_array()
                     .filter(|values| values.len() == 3)
@@ -101,16 +103,14 @@ pub(super) fn parse_reply(reply: &str) -> Result<ComponentEditorOutcome, String>
                         .filter(|value| value.is_finite())
                         .ok_or_else(|| invalid(&format!("'{field}' is not three finite numbers")))?;
                 }
-                Ok(vector)
+                Ok(Vec3::from_array(vector))
             };
-            let extents = vector("extents")?;
-            if extents.iter().any(|extent| *extent < 0.0) {
-                return Err(invalid("'extents' is negative"));
+            let min = vector("min")?;
+            let max = vector("max")?;
+            if min.cmpgt(max).any() {
+                return Err(invalid("'min' exceeds 'max'"));
             }
-            Some(ComponentFrameBounds {
-                center: vector("center")?,
-                extents,
-            })
+            Some(Aabb3D::new(min, max))
         }
     };
     Ok(ComponentEditorOutcome {

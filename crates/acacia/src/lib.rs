@@ -23,8 +23,9 @@ pub use acacia_ecs as ecs;
 pub use acacia_loader as loader;
 pub use acacia_node as node;
 
-/// Math primitives: glam's linear-algebra types plus the engine's [`Uuid`].
+/// Math primitives: glam's linear-algebra types, canonical geometry bounds, and [`Uuid`].
 pub mod mathematics {
+    pub use acacia_core::{Aabb2D, Aabb3D, BoundsInt, Frustum, Plane, Rect, RectInt};
     pub use glam::*;
     pub use uuid::Uuid;
 }

@@ -61,7 +61,7 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
         let h = Handle::<acacia_render2d::Sprite>::new(AssetId::new());
         let s = acacia_render2d::Sprite::from_atlas(
             loaded_atlas_2d(),
-            acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::new(16.0, 128.0)),
+            acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 128.0)),
             Vec2::splat(0.5),
             100.0,
         );

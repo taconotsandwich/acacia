@@ -59,11 +59,7 @@ fn camera_motion_seeds_each_drag_and_gizmo_commit_retains_its_original_target() 
     input.end_drag();
     input.begin_camera_drag("middle", false);
     assert_eq!(input.camera_motion(900.0, 700.0), None);
-    let transform = TransformValues {
-        position: [1.0, 2.0, 3.0],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-        scale: [1.0; 3],
-    };
+    let transform = NodePose3D::new(Vec3::new(1.0, 2.0, 3.0), glam::Quat::IDENTITY, Vec3::ONE);
     input.begin_gizmo_drag(Some(("original-node".into(), transform)), (2.0, 3.0));
     assert_eq!(input.camera_motion(20.0, 30.0), None);
     assert_eq!(input.end_drag(), Some(("original-node".into(), transform)));

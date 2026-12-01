@@ -69,8 +69,8 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
         assert_eq!(count(&session, "Count"), Some(10));
         assert_eq!(count(&session, "Doubled"), Some(20));
         let bounds = session.component_editor_frame_bounds("a").unwrap();
-        assert_eq!(bounds.center, [0.0, 10.0, 0.0]);
-        assert_eq!(bounds.extents, [1.0; 3]);
+        assert_eq!(bounds.center(), glam::Vec3::new(0.0, 10.0, 0.0));
+        assert_eq!(bounds.half_extents(), glam::Vec3::ONE);
         assert!(session.undo().is_success());
         assert_eq!(count(&session, "Count"), Some(5));
         assert_eq!(count(&session, "Doubled"), Some(2));

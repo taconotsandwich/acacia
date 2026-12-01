@@ -22,7 +22,7 @@ pub use asset_browser::AssetCreation;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
 pub use component_editors::{
     ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal, ComponentEditorTarget,
-    ComponentFieldEdit, ComponentFrameBounds,
+    ComponentFieldEdit,
 };
 #[path = "session/build.rs"]
 mod build;

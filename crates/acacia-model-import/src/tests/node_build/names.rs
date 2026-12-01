@@ -17,7 +17,7 @@ fn imported_names_load_with_stable_ids_and_unambiguous_siblings() {
         doc.push_node(
             name.clone(),
             format!("model/{index}"),
-            ModelTransform::default(),
+            acacia_core::NodePose3D::IDENTITY,
             None,
             NodeAttachment::None,
         );
@@ -25,7 +25,7 @@ fn imported_names_load_with_stable_ids_and_unambiguous_siblings() {
     doc.push_node(
         names[0].clone(),
         "child".to_owned(),
-        ModelTransform::default(),
+        acacia_core::NodePose3D::IDENTITY,
         Some(0),
         NodeAttachment::None,
     );

@@ -1,5 +1,5 @@
 use super::*;
-use crate::rect2::Rect2;
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 
 #[test]
@@ -14,7 +14,7 @@ fn loader_preserves_atlas_metadata_and_texture_dependency() {
         sprites: vec![crate::sprite_asset::StoredAtlasEntry {
             name: "ground".to_string(),
             sprite_id,
-            rect: Rect2::new(Vec2::ZERO, Vec2::new(32.0, 32.0)),
+            rect: Aabb2D::new(Vec2::ZERO, Vec2::new(32.0, 32.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: crate::sprite_asset::FilterMode::default(),

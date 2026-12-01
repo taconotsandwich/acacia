@@ -85,11 +85,7 @@ pub fn step_number(state: &mut MountedUiInstance, control: u32, up: bool) -> Opt
     super::set_control_value(state, control, next)
 }
 
-pub fn search_clear_rect(
-    view: MountedDom<'_>,
-    control: u32,
-    layout: &acacia_ui_layout::LayoutResult,
-) -> Option<acacia_ui_layout::LayoutResult> {
+pub fn search_clear_rect(view: MountedDom<'_>, control: u32, layout: &acacia_core::Rect) -> Option<acacia_core::Rect> {
     if !is_search(view, control)
         || view.style(control).appearance == acacia_ui_style::Appearance::None
         || view.is_disabled(control)
@@ -99,7 +95,7 @@ pub fn search_clear_rect(
         return None;
     }
     let size = layout.height.min(24.0).min(layout.width).max(0.0);
-    Some(acacia_ui_layout::LayoutResult {
+    Some(acacia_core::Rect {
         x: layout.x + layout.width - size,
         y: layout.y + (layout.height - size) * 0.5,
         width: size,

@@ -198,6 +198,7 @@ fn materialization_panic_retires_components_and_restores_the_registry() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn two_dimensional_world_placement_survives_parenting() {
+    use acacia_core::NodePose2D;
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     let mut world = world();
@@ -220,11 +221,11 @@ fn two_dimensional_world_placement_survives_parenting() {
         file,
         SpawnOptions {
             parent: Some(parent),
-            placement: Some(SpawnPlacement::D2 {
-                position: [120.0, 70.0],
-                rotation: 0.0,
-                scale: [1.0, 1.0],
-            }),
+            placement: Some(SpawnPlacement::D2(NodePose2D::new(
+                glam::Vec2::new(120.0, 70.0),
+                0.0,
+                glam::Vec2::ONE,
+            ))),
             ..Default::default()
         },
     );
@@ -244,6 +245,7 @@ fn two_dimensional_world_placement_survives_parenting() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
+    use acacia_core::NodePose2D;
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     use glam::Vec2;
@@ -252,11 +254,11 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
         rotation: 0.3,
         scale: [1.0, 1.0],
     };
-    let placed = SpawnPlacement::D2 {
-        position: pose.position,
-        rotation: pose.rotation,
-        scale: pose.scale,
-    };
+    let placed = SpawnPlacement::D2(NodePose2D::new(
+        Vec2::from_array(pose.position),
+        pose.rotation,
+        Vec2::from_array(pose.scale),
+    ));
     for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
         let mut world = world();
         let parent = acacia_node::create_node(&mut world, NodeDimension::D2);
@@ -306,6 +308,7 @@ fn two_dimensional_world_pose_survives_a_parent_flipped_on_y() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
+    use acacia_core::NodePose2D;
     use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     let pose = acacia_node::TransformData2D {
@@ -313,11 +316,11 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
         rotation: 0.0,
         scale: [1.0, 1.0],
     };
-    let placed = SpawnPlacement::D2 {
-        position: pose.position,
-        rotation: pose.rotation,
-        scale: pose.scale,
-    };
+    let placed = SpawnPlacement::D2(NodePose2D::new(
+        glam::Vec2::from_array(pose.position),
+        pose.rotation,
+        glam::Vec2::from_array(pose.scale),
+    ));
     for (placement, keep_world_pose) in [(Some(placed), false), (None, true)] {
         let mut world = world();
         let parent = acacia_node::create_node(&mut world, NodeDimension::General);
@@ -347,6 +350,7 @@ fn two_dimensional_spawn_under_a_general_parent_is_a_transform_root() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn invalid_3d_placement_is_rejected_before_reserving_entities() {
+    use acacia_core::NodePose3D;
     use acacia_scripting_core::spawn::SpawnPlacement;
     for rotation in [[0.0; 4], [f32::MAX; 4], [f32::NAN; 4]] {
         let mut world = world();
@@ -361,11 +365,11 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
             AssetId::new(),
             file,
             SpawnOptions {
-                placement: Some(SpawnPlacement::D3 {
-                    position: [0.0; 3],
-                    rotation,
-                    scale: [1.0; 3],
-                }),
+                placement: Some(SpawnPlacement::D3(NodePose3D::new(
+                    glam::Vec3::ZERO,
+                    glam::Quat::from_array(rotation),
+                    glam::Vec3::ONE,
+                ))),
                 ..Default::default()
             },
         );
@@ -377,6 +381,7 @@ fn invalid_3d_placement_is_rejected_before_reserving_entities() {
 #[cfg(not(feature = "dimension-3d"))]
 #[test]
 fn three_dimensional_placement_requires_the_3d_package() {
+    use acacia_core::NodePose3D;
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_scripting_core::spawn::SpawnPlacement;
     let mut world = world();
@@ -386,11 +391,7 @@ fn three_dimensional_placement_requires_the_3d_package() {
         AssetId::new(),
         file(),
         SpawnOptions {
-            placement: Some(SpawnPlacement::D3 {
-                position: [0.0; 3],
-                rotation: [0.0, 0.0, 0.0, 1.0],
-                scale: [1.0; 3],
-            }),
+            placement: Some(SpawnPlacement::D3(NodePose3D::IDENTITY)),
             ..Default::default()
         },
     );
@@ -406,6 +407,7 @@ fn three_dimensional_placement_requires_the_3d_package() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn three_dimensional_world_placement_survives_parenting() {
+    use acacia_core::NodePose3D;
     use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     let mut world = world();
@@ -428,11 +430,11 @@ fn three_dimensional_world_placement_survives_parenting() {
         file,
         SpawnOptions {
             parent: Some(parent),
-            placement: Some(SpawnPlacement::D3 {
-                position: [20.0; 3],
-                rotation: [0.0, 0.0, 0.0, 1.0],
-                scale: [1.0; 3],
-            }),
+            placement: Some(SpawnPlacement::D3(NodePose3D::new(
+                glam::Vec3::splat(20.0),
+                glam::Quat::IDENTITY,
+                glam::Vec3::ONE,
+            ))),
             ..Default::default()
         },
     );

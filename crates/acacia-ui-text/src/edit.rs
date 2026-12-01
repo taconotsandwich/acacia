@@ -9,6 +9,8 @@
 
 use std::ops::Range;
 
+use acacia_core::Rect;
+
 use crate::shaped_text::{ShapedLine, ShapedText, cluster_edge_x, cluster_edges};
 
 /// Which side of a soft-wrap boundary a caret at that boundary belongs to.
@@ -40,15 +42,6 @@ pub struct TextHit {
 pub struct CaretRect {
     pub x: f32,
     pub top: f32,
-    pub height: f32,
-}
-
-/// One visual run of a selected source range, in shape coordinates.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SelectionRect {
-    pub x: f32,
-    pub top: f32,
-    pub width: f32,
     pub height: f32,
 }
 
@@ -131,7 +124,7 @@ impl ShapedText {
     /// and a range that crosses a direction change produces one per visual run
     /// of the line it changes on. Runs that meet are merged, so continuous text
     /// paints as one rectangle rather than one per cluster.
-    pub fn selection_rects(&self, source: &str, range: Range<usize>) -> Vec<SelectionRect> {
+    pub fn selection_rects(&self, source: &str, range: Range<usize>) -> Vec<Rect> {
         let mut rects = Vec::new();
         if range.start >= range.end {
             return rects;
@@ -243,14 +236,14 @@ impl ShapedText {
     }
 }
 
-fn push_selection_rect(rects: &mut Vec<SelectionRect>, line: &ShapedLine, run: (f32, f32)) {
+fn push_selection_rect(rects: &mut Vec<Rect>, line: &ShapedLine, run: (f32, f32)) {
     let width = run.1 - run.0;
     if width <= 0.0 {
         return;
     }
-    rects.push(SelectionRect {
+    rects.push(Rect {
         x: run.0,
-        top: line.top,
+        y: line.top,
         width,
         height: line.line_height,
     });

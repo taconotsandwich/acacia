@@ -1,7 +1,8 @@
+use acacia_core::Aabb2D;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, RenderLayers};
 use acacia_loader::Handle;
-use acacia_render2d::{Camera2D, PixelsPerUnit, Rect2, RenderCamera2D, ScreenSize, TextureAtlas};
+use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, TextureAtlas};
 use glam::{IVec2, UVec2, Vec2};
 
 use super::*;
@@ -44,12 +45,12 @@ fn world_with_tilemap() -> (World, Entity) {
     tileset.set_loaded(Tileset {
         atlas,
         tile_size: UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
     let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::new(AssetId::new()),
-        crate::RectInt::new(IVec2::ZERO, IVec2::ONE),
+        acacia_core::RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
         vec![TileCell::new(0)],

@@ -1,30 +1,22 @@
-use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
+use crate::ffi_types::FfiSkinInfluence;
+use acacia_core::SkinInfluence;
+use acacia_render3d::SkinnedMeshRenderer3D;
 use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-/// FFI-safe four-bone influence data for one skinned vertex.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiSkinInfluence {
-    pub joint0: u16,
-    pub joint1: u16,
-    pub joint2: u16,
-    pub joint3: u16,
-    pub weight0: f32,
-    pub weight1: f32,
-    pub weight2: f32,
-    pub weight3: f32,
-}
-
-impl From<FfiSkinInfluence> for SkinInfluence {
-    fn from(ffi: FfiSkinInfluence) -> Self {
-        SkinInfluence {
-            joints: [ffi.joint0, ffi.joint1, ffi.joint2, ffi.joint3],
-            weights: [ffi.weight0, ffi.weight1, ffi.weight2, ffi.weight3],
-        }
-    }
+fn to_skin_influence(ffi: FfiSkinInfluence) -> SkinInfluence {
+    SkinInfluence::new(
+        ffi.joint0,
+        ffi.joint1,
+        ffi.joint2,
+        ffi.joint3,
+        ffi.weight0,
+        ffi.weight1,
+        ffi.weight2,
+        ffi.weight3,
+    )
 }
 
 /// # Safety
@@ -103,7 +95,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
         Ok(values) => values,
         Err(err) => return report("influences", err),
     };
-    let skin_influences = values.iter().copied().map(SkinInfluence::from).collect();
+    let skin_influences = values.iter().copied().map(to_skin_influence).collect();
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);

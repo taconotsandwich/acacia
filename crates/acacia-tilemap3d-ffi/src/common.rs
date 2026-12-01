@@ -1,6 +1,7 @@
 use std::mem::MaybeUninit;
 use std::sync::Arc;
 
+use acacia_core::BoundsInt;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::AssetServer;
@@ -10,7 +11,6 @@ pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
-use acacia_tilemap::BoundsInt;
 use acacia_tilemap::tilemap3d::{
     CellHit, CellOrientation, TileCell3D, TileDef3D, Tilemap3D, TilemapBoundsError3D, Tileset3D,
     loaded_tileset as loaded,

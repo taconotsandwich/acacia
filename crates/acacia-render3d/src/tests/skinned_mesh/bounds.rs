@@ -3,10 +3,7 @@ use glam::Quat;
 
 #[test]
 fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
-    let base = BoundingBox {
-        min: [-1.0; 3],
-        max: [1.0; 3],
-    };
+    let base = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
     let mut renderer = SkinnedMeshRenderer3D::default();
     let matrices = vec![
         Mat4::from_scale_rotation_translation(
@@ -22,10 +19,7 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     ];
     renderer.set_skinning(
         matrices.clone(),
-        vec![SkinInfluence {
-            joints: [0, 1, 0, 0],
-            weights: [0.3, 0.7, 0.0, 0.0],
-        }],
+        vec![SkinInfluence::from_arrays([0, 1, 0, 0], [0.3, 0.7, 0.0, 0.0])],
     );
     let deltas: Vec<_> = (0..64)
         .map(|index| [0.5 * (index as f32).sin(), 0.8 * (index as f32).cos(), -0.3])
@@ -36,8 +30,8 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
         let position =
             Vec3::new((index as f32 * 0.13).sin(), (index as f32 * 0.23).cos(), 0.2) + Vec3::from_array(delta);
         let deformed = matrices[0].transform_point3(position) * 0.3 + matrices[1].transform_point3(position) * 0.7;
-        assert!(deformed.cmpge(Vec3::from_array(bounds.min) - Vec3::splat(1e-5)).all());
-        assert!(deformed.cmple(Vec3::from_array(bounds.max) + Vec3::splat(1e-5)).all());
+        assert!(deformed.cmpge(bounds.min - Vec3::splat(1e-5)).all());
+        assert!(deformed.cmple(bounds.max + Vec3::splat(1e-5)).all());
     }
     renderer.clear_morph_deltas();
     renderer.clear_skinning();
@@ -48,10 +42,7 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
 
 #[test]
 fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
-    let base = BoundingBox {
-        min: [-1.0; 3],
-        max: [1.0; 3],
-    };
+    let base = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
     let mut renderer = renderer();
     renderer.set_skin_matrices(vec![Mat4::IDENTITY, Mat4::from_translation(Vec3::splat(1000.0))]);
     let bounds = renderer.local_bounds(&base).unwrap();

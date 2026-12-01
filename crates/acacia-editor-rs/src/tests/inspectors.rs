@@ -1,8 +1,10 @@
 use crate::{
-    ComponentEditor, EditorContext, EditorGui, FieldDrawer, FieldHandle, FrameBounds, InspectorGui, InspectorTarget,
+    ComponentEditor, EditorContext, EditorGui, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget,
     ValidationResult, Value,
 };
 use crate::{EditorPluginSession, json};
+use acacia_core::Aabb3D;
+use glam::Vec3;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -58,14 +60,11 @@ impl ComponentEditor for Counter {
     fn on_changed(&self, target: &mut InspectorTarget, _: &str) -> Result<(), String> {
         target.set("Doubled", target.get::<i64>("Count")? * 2)
     }
-    fn has_frame_bounds(&self) -> bool {
-        true
-    }
-    fn get_frame_bounds(&self, target: &InspectorTarget) -> Result<FrameBounds, String> {
-        Ok(FrameBounds {
-            center: [0.0, target.get::<f32>("Count")?, 0.0],
-            extents: [1.0; 3],
-        })
+    fn frame_bounds(&self, target: &InspectorTarget) -> Result<Option<Aabb3D>, String> {
+        Ok(Some(Aabb3D::from_center_half_extents(
+            Vec3::new(0.0, target.get::<f32>("Count")?, 0.0),
+            Vec3::ONE,
+        )))
     }
 }
 fn section(node: &str, component: &str) -> Value {
@@ -130,7 +129,7 @@ fn component_hooks_return_edits_refusals_fixes_and_frame_bounds() {
     assert_eq!(call("changed", 4)["edits"], json!([{"path":"Doubled","value":"8"}]));
     assert_eq!(
         call("frameBounds", 4)["frameBounds"],
-        json!({"center":[0.0,4.0,0.0],"extents":[1.0,1.0,1.0]})
+        json!({"min":[-1.0,3.0,-1.0],"max":[1.0,5.0,1.0]})
     );
 }
 

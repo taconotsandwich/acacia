@@ -56,7 +56,7 @@ pub(super) enum ReplacedImage<'a> {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn emit_node_geometry_with_opacity(
     style: &ComputedStyle,
-    layout: &acacia_ui_layout::LayoutResult,
+    layout: &acacia_core::Rect,
     shaped: Option<&ShapedText>,
     opacity: f32,
     text_positioning: TextPositioning,
@@ -236,7 +236,7 @@ fn spread_shadow_radius(radius: f32, spread: f32) -> f32 {
 pub(super) fn append_shaped_text(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
-    layout: &acacia_ui_layout::LayoutResult,
+    layout: &acacia_core::Rect,
     shaped: &ShapedText,
     opacity: f32,
     positioning: TextPositioning,
@@ -306,7 +306,7 @@ pub(super) fn append_shaped_text(
 fn append_decorations(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
-    layout: &acacia_ui_layout::LayoutResult,
+    layout: &acacia_core::Rect,
     line: &acacia_ui_text::ShapedLine,
     ranges: &[RangeClass],
     text_offset_x: f32,

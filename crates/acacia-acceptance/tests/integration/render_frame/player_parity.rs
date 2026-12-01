@@ -2,6 +2,7 @@
 //! frame it presents into the editor's ring is the frame the built player
 //! renders of the same world, byte for byte.
 
+use acacia_core::Aabb2D;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,7 @@ use acacia_node::{NodeComponentRegistry, NodeFile, canonicalize_node_components,
 use acacia_paths::AcaciaPaths;
 use acacia_render::ScreenSize;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
-use acacia_render2d::{Rect2, StoredSprite, StoredTextureAtlas};
+use acacia_render2d::{StoredSprite, StoredTextureAtlas};
 use acacia_window::{WindowState, Windows};
 
 use super::{compiled_ui_document, one_render_at_a_time, project_manifest};
@@ -262,7 +263,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
     // the camera's default 100 pixels per unit.
     let sprite = StoredSprite {
         atlas: id(ATLAS_ID),
-        rect: Rect2::new(glam::Vec2::ZERO, glam::Vec2::splat(2.0)),
+        rect: Aabb2D::new(glam::Vec2::ZERO, glam::Vec2::splat(2.0)),
         trim_rect: None,
         pivot: [0.5, 0.5],
         pixels_per_unit: 10.0,

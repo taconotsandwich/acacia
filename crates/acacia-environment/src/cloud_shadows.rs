@@ -5,7 +5,7 @@ mod volume;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_core::Entity;
+use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
     GpuDevice, GpuDeviceId, GpuError, TextureHandle, TextureStore,
@@ -21,7 +21,7 @@ use glam::Vec3;
 
 use crate::cloud_render::{CloudField, CloudQuery, field_for_query, selected_clouds};
 use gpu::{Dispatch, ShadowGpu};
-use projection::{Bounds, Packing};
+use projection::{Packing, include_receiver_points, receiver_bounds, receiver_metadata};
 use volume::Volume;
 
 const CACHE: &str = "cloud_shadow_transmission";
@@ -74,7 +74,7 @@ impl PartialEq for OpticalKey {
 
 struct PreparedField {
     key: OpticalKey,
-    bounds: Bounds,
+    bounds: Aabb3D,
     field: CloudField,
     metadata: GpuCloudShadow,
 }
@@ -175,11 +175,11 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             let key = OpticalKey::new(&field, sun)?;
             let corners = view.corners();
             if let Some(existing) = state.fields.iter_mut().find(|candidate| candidate.key == key) {
-                existing.bounds.include(&corners)?;
+                include_receiver_points(&mut existing.bounds, &corners)?;
             } else {
                 state.fields.push(PreparedField {
                     key,
-                    bounds: Bounds::new(&corners)?,
+                    bounds: receiver_bounds(&corners)?,
                     field,
                     metadata: GpuCloudShadow::default(),
                 });
@@ -214,7 +214,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
         let cache = state.gpu.as_ref().unwrap().clone();
         let view = state.volume.as_ref().unwrap().view.clone();
         for (index, field) in state.fields.iter_mut().enumerate() {
-            field.metadata = field.bounds.metadata(packing, index)?;
+            field.metadata = receiver_metadata(field.bounds, packing, index)?;
             state
                 .dispatches
                 .push(cache.snapshot(&gpu, &field.field, field.metadata, sun.direction, &view)?);

@@ -17,7 +17,7 @@ use acacia_app::{
     App, ApplicationFocus, ColorSpace, FrameDemand, FrameExecution, FrameWork, FullscreenMode, PlayerConfig,
     ShutdownFailure, Time,
 };
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::{FixedTimestep, World};
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
@@ -32,9 +32,9 @@ use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
 use acacia_window::{
     CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, PointerId, PointerKind,
-    WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
-    WindowCommands, WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents,
-    WindowId as AcaciaWindowId, WindowInputFrames, WindowPreparation, WindowState, WindowTextEvent, Windows,
+    WindowAccessibility, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
+    WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
+    WindowInputFrames, WindowPreparation, WindowState, WindowTextEvent, Windows,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
@@ -250,7 +250,7 @@ struct AcaciaApp {
     /// Where each window last asked its platform candidate window to sit. The
     /// standing request survives focus loss, which withdraws the candidate
     /// window from the platform without forgetting where it belongs.
-    candidate_areas: BTreeMap<AcaciaWindowId, WindowCandidateArea>,
+    candidate_areas: BTreeMap<AcaciaWindowId, Rect>,
     keyboard_modifiers: BTreeMap<AcaciaWindowId, winit::keyboard::ModifiersState>,
     /// Each window's platform accessibility adapter. A window gets one before
     /// it is first shown, which is the only moment AccessKit accepts it, and

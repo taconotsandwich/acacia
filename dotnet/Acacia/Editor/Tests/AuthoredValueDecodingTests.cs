@@ -49,7 +49,7 @@ public sealed class AuthoredValueDecodingTests
     [Fact]
     public void NativeEditorHost_RejectsTransformNumbersThatAreNotFinite()
     {
-        var error = DecodeError<EditorTransform2D>(
+        var error = DecodeError<NodePose2D>(
             """{"position":[0,0],"rotation":1e39,"scale":[1,1]}""");
 
         Assert.Contains("field 'rotation' must be a finite number", error);
@@ -107,7 +107,7 @@ public sealed class AuthoredValueDecodingTests
 
         var value = Decode<PropertyValue>("""{"kind":"Quaternion","quaternionValue":[0,0,0,2]}""");
         Assert.Equal(Quaternion.Identity, value.QuaternionValue);
-        var transform = Decode<EditorTransform3D>(
+        var transform = Decode<NodePose3D>(
             """{"position":[0,0,0],"rotation":[0,0,0,2],"scale":[1,1,1]}""");
         Assert.Equal(Quaternion.Identity, transform.Rotation);
     }
@@ -128,7 +128,7 @@ public sealed class AuthoredValueDecodingTests
             DecodeError<PropertyValue>("""{"kind":"Quaternion","quaternionValue":[0,0,0,0]}"""));
         Assert.Contains(
             "'rotation' must be a non-zero quaternion with a finite length",
-            DecodeError<EditorTransform3D>("""{"position":[0,0,0],"rotation":[0,0,0,0],"scale":[1,1,1]}"""));
+            DecodeError<NodePose3D>("""{"position":[0,0,0],"rotation":[0,0,0,0],"scale":[1,1,1]}"""));
     }
 
     [Fact]

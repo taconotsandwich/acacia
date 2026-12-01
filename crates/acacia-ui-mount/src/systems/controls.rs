@@ -40,7 +40,8 @@ pub mod panels;
 pub mod radio;
 pub mod split;
 
-use acacia_ui_layout::{DirtyFlags, LayoutResult};
+use acacia_core::Rect;
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{Appearance, Color, ComputedStyle, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
@@ -196,7 +197,7 @@ pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
 
 /// Absolute layout rect of a node in canvas space, including every ancestor's
 /// child scroll offset through the shared paint/hit-test coordinate path.
-pub fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Option<LayoutResult> {
+pub fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Option<Rect> {
     state.layout_rect(idx)
 }
 
@@ -294,8 +295,8 @@ pub fn append_control_parts(
     geo: &mut NodeGeometry,
     view: MountedDom<'_>,
     idx: u32,
-    layout: &LayoutResult,
-    text_layout: &LayoutResult,
+    layout: &Rect,
+    text_layout: &Rect,
     text_input: TextInputPaintState<'_>,
     opacity: f32,
 ) {
@@ -436,13 +437,13 @@ pub fn append_control_parts(
                 for rect in shaped.selection_rects(text_input.text, text_input.selection.clone()) {
                     push_text_rect(
                         fill_rect(
-                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                            layout.y + rect.top,
+                            text_origin_x(layout, style.text_align, shaped, rect.y) + rect.x,
+                            layout.y + rect.y,
                             rect.width,
                             rect.height,
                             paint_color(highlight, opacity),
                         ),
-                        rect.top,
+                        rect.y,
                     );
                 }
             }
@@ -458,13 +459,13 @@ pub fn append_control_parts(
                 for rect in shaped.selection_rects(text_input.text, range) {
                     push_text_rect(
                         fill_rect(
-                            text_origin_x(layout, style.text_align, shaped, rect.top) + rect.x,
-                            layout.y + rect.top + rect.height - 2.0,
+                            text_origin_x(layout, style.text_align, shaped, rect.y) + rect.x,
+                            layout.y + rect.y + rect.height - 2.0,
                             rect.width.max(CARET_WIDTH),
                             1.0,
                             paint_color([color.r, color.g, color.b, alpha * 0.65], opacity),
                         ),
-                        rect.top,
+                        rect.y,
                     );
                 }
             }

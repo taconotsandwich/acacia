@@ -31,7 +31,7 @@ pub use collect::add_area_modifiers_from_world;
 pub use output::TiledBakeOutput;
 
 pub(crate) use area_modifiers::apply_area_modifiers;
-pub use incremental::{Aabb3D, rebake_region};
+pub use incremental::rebake_region;
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
 use acacia_navigation::agent_type::AgentType;

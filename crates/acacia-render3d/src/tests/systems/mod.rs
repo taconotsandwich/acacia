@@ -1,7 +1,7 @@
-use acacia_core::AssetId;
+use acacia_core::{Aabb3D, AssetId};
 use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_loader::{AssetServer, Handle, HandleState};
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+use acacia_mesh::{Mesh, VertexFormat};
 use glam::{Quat, Vec3};
 
 use crate::camera3d::{Camera3D, Projection};
@@ -30,10 +30,7 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         tangents: Vec::new(),
         indices: vec![],
         vertex_format: VertexFormat::Position,
-        bounds: BoundingBox {
-            min: [-1.0, -1.0, -1.0],
-            max: [1.0, 1.0, 1.0],
-        },
+        bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
         lods: Vec::new(),
     };
     let handle = Handle::new(AssetId::new());

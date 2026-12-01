@@ -1,7 +1,9 @@
 use super::*;
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::{InspectorPanel, component_gui_row_key};
-use crate::session::{ComponentEditorGui, ComponentEditorSection, ComponentFrameBounds, DefaultFields};
+use crate::session::{ComponentEditorGui, ComponentEditorSection, DefaultFields};
+use acacia_core::Aabb3D;
+use glam::Vec3;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
@@ -59,9 +61,11 @@ impl ComponentEditorHooks for TurretEditor {
                 format!("changed {changed} {count}")
             }
             ComponentEditorHook::FrameBounds => {
-                outcome.frame_bounds = (count > 0).then_some(ComponentFrameBounds {
-                    center: [0.0, count as f32 / 2.0, 0.0],
-                    extents: [0.5, count as f32 / 2.0, 0.5],
+                outcome.frame_bounds = (count > 0).then(|| {
+                    Aabb3D::from_center_half_extents(
+                        Vec3::new(0.0, count as f32 / 2.0, 0.0),
+                        Vec3::new(0.5, count as f32 / 2.0, 0.5),
+                    )
                 });
                 format!("frame {count}")
             }
@@ -355,10 +359,10 @@ fn component_editor_frame_bounds_come_from_the_nodes_editor() {
     let (mut session, calls) = turret_session(true);
     assert_eq!(
         session.component_editor_frame_bounds("a"),
-        Some(ComponentFrameBounds {
-            center: [0.0, 0.5, 0.0],
-            extents: [0.5, 0.5, 0.5],
-        })
+        Some(Aabb3D::from_center_half_extents(
+            Vec3::new(0.0, 0.5, 0.0),
+            Vec3::splat(0.5),
+        ))
     );
     assert!(only_the_selection_is_undoable(&session));
     let zero = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("0"));
@@ -366,10 +370,10 @@ fn component_editor_frame_bounds_come_from_the_nodes_editor() {
     assert_eq!(session.component_editor_frame_bounds("a"), None);
     assert_eq!(
         session.component_editor_frame_bounds("b"),
-        Some(ComponentFrameBounds {
-            center: [0.0, 0.5, 0.0],
-            extents: [0.5, 0.5, 0.5],
-        })
+        Some(Aabb3D::from_center_half_extents(
+            Vec3::new(0.0, 0.5, 0.0),
+            Vec3::splat(0.5),
+        ))
     );
     assert_eq!(
         *calls.lock().unwrap(),
@@ -408,7 +412,7 @@ fn rust_component_hooks_and_sections_use_the_declared_descriptor_key() {
     let result = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("3"));
     assert!(result.is_success(), "{}", result.message);
     assert_eq!(turret_field(&session, "Doubled"), Some(6));
-    assert_eq!(session.component_editor_frame_bounds("a").unwrap().center[1], 1.5);
+    assert_eq!(session.component_editor_frame_bounds("a").unwrap().center().y, 1.5);
     assert_eq!(
         *calls.lock().unwrap(),
         ["added 1", "validate Count 3", "changed Count 3", "frame 3"]

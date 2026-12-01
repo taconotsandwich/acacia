@@ -24,7 +24,7 @@ mod transform;
 pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
 pub use decoration::DecorationRun;
 pub use direction::Direction;
-pub use edit::{CaretRect, SelectionRect, TextAffinity, TextHit};
+pub use edit::{CaretRect, TextAffinity, TextHit};
 pub use editing::{
     ClipboardAction, ClipboardEdit, HistoryStep, TEXT_UNDO_DEPTH, TextComposition, TextEditHistory, TextEditKeys,
     TextEditKind, TextEditSnapshot, TextFieldChange, TextFieldOp, TextFieldPolicy, TextFieldState, TextInputFilter,

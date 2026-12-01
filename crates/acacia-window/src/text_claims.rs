@@ -7,9 +7,10 @@
 
 use std::collections::BTreeMap;
 
+use acacia_core::Rect;
 use acacia_ecs::{Resource, World};
 
-use crate::{WindowCandidateArea, WindowCommands, WindowId, WindowState, Windows};
+use crate::{WindowCommands, WindowId, WindowState, Windows};
 
 /// Who claims a window's text input.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,7 +26,7 @@ pub enum TextInputOwner {
 pub struct TextInputClaim {
     /// Where the owner composes, in the window's physical pixels. `None` lets
     /// the platform place its candidates.
-    pub candidate_area: Option<WindowCandidateArea>,
+    pub candidate_area: Option<Rect>,
 }
 
 /// Every owner's claim, per window.
@@ -55,7 +56,7 @@ impl TextInputClaims {
     /// Whether `window` takes text, and where it composes. A focused UI
     /// field's caret comes first, as that is where the person is typing; the
     /// game's area stands only while no field has focus.
-    pub fn resolve(&self, window: WindowId) -> (bool, Option<WindowCandidateArea>) {
+    pub fn resolve(&self, window: WindowId) -> (bool, Option<Rect>) {
         let Some(claims) = self.windows.get(&window) else {
             return (false, None);
         };
@@ -137,7 +138,7 @@ pub fn claim_text_input(world: &mut World, window: WindowId, owner: TextInputOwn
     }
 }
 
-fn text_state(state: &WindowState) -> (bool, Option<WindowCandidateArea>) {
+fn text_state(state: &WindowState) -> (bool, Option<Rect>) {
     (state.text_input_enabled, state.ime_candidate_area)
 }
 

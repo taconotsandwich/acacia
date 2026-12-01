@@ -21,13 +21,6 @@ impl ViewportViewMode {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct TransformValues {
-    pub position: [f32; 3],
-    pub rotation: [f32; 4],
-    pub scale: [f32; 3],
-}
-
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ViewportDebugStats {
     pub cameras_2d: usize,

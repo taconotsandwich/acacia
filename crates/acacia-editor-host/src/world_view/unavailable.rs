@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -15,8 +15,8 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
-    ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
+    ViewportViewMode,
 };
 use crate::world_view::{FrameOverride, WorldView};
 
@@ -211,11 +211,11 @@ impl WorldView for UnavailableWorldView {
         false
     }
 
-    fn try_begin_gizmo_drag(&mut self, _x: f64, _y: f64, _start: TransformValues) -> bool {
+    fn try_begin_gizmo_drag(&mut self, _x: f64, _y: f64, _start: NodePose3D) -> bool {
         false
     }
 
-    fn gizmo_drag_to(&self, _x: f64, _y: f64) -> Option<TransformValues> {
+    fn gizmo_drag_to(&self, _x: f64, _y: f64) -> Option<NodePose3D> {
         None
     }
 

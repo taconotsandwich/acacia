@@ -1,7 +1,7 @@
+use acacia_core::BoundsInt;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec3;
 
-use crate::bounds_int::BoundsInt;
 use crate::tilemap3d::tile_data::{RawChunkCells3D, encode_raw};
 use crate::tilemap3d::{CellOrientation, TileCell3D, TileData3D, TileData3DLoader};
 

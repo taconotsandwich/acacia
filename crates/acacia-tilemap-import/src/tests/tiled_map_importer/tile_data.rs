@@ -57,7 +57,7 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     );
     assert_eq!(
         tile_data.cell_bounds(),
-        acacia_tilemap::RectInt::new(glam::IVec2::ZERO, glam::IVec2::splat(4)),
+        acacia_core::RectInt::new(glam::IVec2::ZERO, glam::IVec2::splat(4)),
         "the layer's cells start at the origin"
     );
 

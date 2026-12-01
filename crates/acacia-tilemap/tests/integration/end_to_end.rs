@@ -7,13 +7,13 @@
 //! separately by `tests/pixel_snapshot.rs`.
 
 use acacia_app::App;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, RectInt};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas};
 use acacia_tilemap::{
-    CollectedTilemap, RectInt, TileCell, TileData, Tilemap2D, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
+    CollectedTilemap, TileCell, TileData, Tilemap2D, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
     TilemapRenderPlugin, TilemapUploadKeys, Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};

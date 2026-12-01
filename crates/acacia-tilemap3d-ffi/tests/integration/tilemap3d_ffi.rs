@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use acacia_core::AssetId;
+use acacia_core::BoundsInt;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::Handle;
@@ -22,7 +23,6 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-use acacia_tilemap::BoundsInt;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D, Tileset3D,
 };

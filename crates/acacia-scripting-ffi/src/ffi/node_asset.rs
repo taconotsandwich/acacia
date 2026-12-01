@@ -1,6 +1,7 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose2D, NodePose3D};
 use acacia_loader::AssetServer;
 use acacia_loader::handle::UntypedHandle;
+use glam::{Quat, Vec2, Vec3};
 
 use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -93,29 +94,29 @@ pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: O
 pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpawnOptions) -> FfiEntity {
     let placement = match options.placement {
         0 => None,
-        1 => Some(SpawnPlacement::D2 {
-            position: [options.pose_2d.position.x, options.pose_2d.position.y],
-            rotation: options.pose_2d.rotation,
-            scale: [options.pose_2d.scale.x, options.pose_2d.scale.y],
-        }),
-        2 => Some(SpawnPlacement::D3 {
-            position: [
+        1 => Some(SpawnPlacement::D2(NodePose2D::new(
+            Vec2::new(options.pose_2d.position.x, options.pose_2d.position.y),
+            options.pose_2d.rotation,
+            Vec2::new(options.pose_2d.scale.x, options.pose_2d.scale.y),
+        ))),
+        2 => Some(SpawnPlacement::D3(NodePose3D::new(
+            Vec3::new(
                 options.pose_3d.position.x,
                 options.pose_3d.position.y,
                 options.pose_3d.position.z,
-            ],
-            rotation: [
+            ),
+            Quat::from_xyzw(
                 options.pose_3d.rotation.x,
                 options.pose_3d.rotation.y,
                 options.pose_3d.rotation.z,
                 options.pose_3d.rotation.w,
-            ],
-            scale: [
+            ),
+            Vec3::new(
                 options.pose_3d.scale.x,
                 options.pose_3d.scale.y,
                 options.pose_3d.scale.z,
-            ],
-        }),
+            ),
+        ))),
         _ => {
             set_last_error("invalid node spawn placement");
             return FfiEntity(0);

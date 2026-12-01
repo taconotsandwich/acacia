@@ -178,20 +178,18 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
-    public void Bounds3D_RejectsInvalidGeometry()
+    public void Aabb3D_RejectsInvalidGeometry()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Bounds3D(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+            Aabb3D.FromCenterSize(new Vector3(float.NaN, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Bounds3D(Vector3.Zero, new Vector3(1f, -1f, 1f)));
+            Aabb3D.FromCenterSize(Vector3.Zero, new Vector3(1f, -1f, 1f)));
+        Assert.Throws<ArgumentException>(() =>
+            Aabb3D.FromMinMax(Vector3.One, Vector3.Zero));
 
-        var bounds = new Bounds3D(Vector3.Zero, Vector3.One);
-        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Contains(new Vector3(float.NaN, 0f, 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(-2f));
-
-        bounds.Extents = new Vector3(float.NaN, 1f, 1f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Contains(Vector3.Zero));
+        var bounds = Aabb3D.FromCenterSize(Vector3.Zero, Vector3.One);
+        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.ContainsPoint(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.IntersectsSphere(Vector3.Zero, -1f));
     }
 
     [Fact]

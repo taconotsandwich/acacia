@@ -6,7 +6,7 @@
 //! in, and one measure key per shaped node so a later frame can tell whether
 //! the shape it holds is still the right one.
 
-use acacia_ui_layout::LayoutResult;
+use acacia_core::Rect;
 
 use crate::mounted::MountedUiInstance;
 
@@ -20,11 +20,11 @@ pub(crate) struct InstalledContext {
     shapes: Vec<u32>,
 }
 
-fn placement(layout: LayoutResult) -> [u32; 3] {
+fn placement(layout: Rect) -> [u32; 3] {
     [layout.x, layout.y, layout.width].map(f32::to_bits)
 }
 
-pub(super) fn is_current(state: &MountedUiInstance, root: u32, revision: u64, layout: LayoutResult) -> bool {
+pub(super) fn is_current(state: &MountedUiInstance, root: u32, revision: u64, layout: Rect) -> bool {
     state
         .inline_layout
         .installed
@@ -54,7 +54,7 @@ pub(super) fn install_context(
     state: &mut MountedUiInstance,
     root: u32,
     revision: u64,
-    context_layout: LayoutResult,
+    context_layout: Rect,
     mut formatted: FormattedContext,
 ) {
     discard_context(state, root);
@@ -103,7 +103,7 @@ pub(super) fn install_context(
         let parent_origin = inline_parent_origin(state, root, *node, &global_boxes);
         state.inline_layout.node_boxes.insert(
             *node,
-            LayoutResult {
+            Rect {
                 x: global.x - parent_origin[0],
                 y: global.y - parent_origin[1],
                 width: global.width,
@@ -123,7 +123,7 @@ pub(super) fn install_context(
             node,
             fragments
                 .into_iter()
-                .map(|fragment| LayoutResult {
+                .map(|fragment| Rect {
                     x: fragment.x - global_box.x,
                     y: fragment.y - global_box.y,
                     width: fragment.width,

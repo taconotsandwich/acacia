@@ -1,11 +1,12 @@
 use super::*;
-use crate::document::{ModelNode, ModelTransform};
+use crate::document::ModelNode;
+use acacia_core::NodePose3D;
 
 fn mesh_node(name: &str, mesh: usize) -> ModelNode {
     ModelNode {
         name: name.to_owned(),
         stable_key: format!("{name}/{mesh}"),
-        transform: ModelTransform::default(),
+        transform: NodePose3D::IDENTITY,
         parent: None,
         attachment: NodeAttachment::Mesh { mesh },
     }
@@ -15,7 +16,7 @@ fn bone_node(name: &str) -> ModelNode {
     ModelNode {
         name: name.to_owned(),
         stable_key: name.to_owned(),
-        transform: ModelTransform::default(),
+        transform: NodePose3D::IDENTITY,
         parent: None,
         attachment: NodeAttachment::None,
     }

@@ -1,10 +1,11 @@
+use acacia_core::NodePose3D;
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec3};
 use serde_json::json;
 
 use super::{
     fields::Fields,
-    geometry::{LocalTransform, Pose, Ray, Segment},
+    geometry::{Pose, Ray, Segment},
     gizmo::{self, Gizmo},
     handle::{Drag, FieldValue, Handle, pick},
     scene, source,
@@ -80,15 +81,15 @@ fn a_ray_finds_its_nearest_point_on_a_line_and_crosses_a_plane() {
 #[test]
 fn a_pose_composes_through_its_ancestors() {
     let turned = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
-    let own = LocalTransform {
-        position: [1.0, 0.0, 0.0],
-        rotation: Quat::IDENTITY.to_array(),
-        scale: [1.0; 3],
+    let own = NodePose3D {
+        position: Vec3::new(1.0, 0.0, 0.0),
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
     };
-    let parent = LocalTransform {
-        position: [0.0, 5.0, 0.0],
-        rotation: turned.to_array(),
-        scale: [2.0; 3],
+    let parent = NodePose3D {
+        position: Vec3::new(0.0, 5.0, 0.0),
+        rotation: turned,
+        scale: Vec3::splat(2.0),
     };
     let pose = Pose::composed([own, parent]);
     assert!(near(pose.position, Vec3::new(0.0, 5.0, -2.0)));

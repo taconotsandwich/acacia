@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::AssetId;
+use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_layout::LayoutResult;
 use acacia_ui_text::{BreakPolicy, Direction, Font, FontStyle};
 
 use acacia_ui_style::{TextTransform, WhiteSpace};
@@ -158,8 +158,8 @@ pub struct InlineLayoutState {
     pub(crate) pending_order: HashSet<u32>,
     pub(crate) managed_by: HashMap<u32, u32>,
     pub(crate) box_owner: HashMap<u32, u32>,
-    pub(crate) node_boxes: HashMap<u32, LayoutResult>,
-    pub fragments: HashMap<u32, Vec<LayoutResult>>,
+    pub(crate) node_boxes: HashMap<u32, Rect>,
+    pub fragments: HashMap<u32, Vec<Rect>>,
     /// What each context was last formatted into, kept until something it
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
@@ -167,11 +167,11 @@ pub struct InlineLayoutState {
 }
 
 impl InlineLayoutState {
-    pub fn fragments(&self, node: u32) -> &[LayoutResult] {
+    pub fn fragments(&self, node: u32) -> &[Rect] {
         self.fragments.get(&node).map_or(&[], Vec::as_slice)
     }
 
-    pub(crate) fn node_box(&self, node: u32) -> Option<LayoutResult> {
+    pub(crate) fn node_box(&self, node: u32) -> Option<Rect> {
         self.node_boxes.get(&node).copied()
     }
 

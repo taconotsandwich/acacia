@@ -118,11 +118,11 @@ fn gizmo_move_drag_is_identity_at_start_and_axis_constrained() {
     assert!(r.begin_gizmo_drag(GizmoAxis::X, 128.0, 128.0, identity_transform()));
     // Dragging back to the start pixel reproduces the start transform.
     let same = r.gizmo_drag_to(128.0, 128.0).unwrap();
-    assert!(same.position[0].abs() < 1e-3);
+    assert!(same.position.x.abs() < 1e-3);
     // Translation is constrained to the grabbed axis: Y and Z never move.
     let moved = r.gizmo_drag_to(180.0, 110.0).unwrap();
-    assert_eq!(moved.position[1], 0.0);
-    assert_eq!(moved.position[2], 0.0);
+    assert_eq!(moved.position.y, 0.0);
+    assert_eq!(moved.position.z, 0.0);
 }
 
 #[test]
@@ -135,13 +135,13 @@ fn gizmo_scale_and_rotate_are_identity_at_start() {
     r.set_gizmo_tool(GizmoTool::Scale);
     assert!(r.begin_gizmo_drag(GizmoAxis::Y, 128.0, 128.0, identity_transform()));
     let scaled = r.gizmo_drag_to(128.0, 128.0).unwrap();
-    assert!((scaled.scale[1] - 1.0).abs() < 1e-3);
+    assert!((scaled.scale.y - 1.0).abs() < 1e-3);
     r.end_gizmo_drag();
 
     r.set_gizmo_tool(GizmoTool::Rotate);
     assert!(r.begin_gizmo_drag(GizmoAxis::Z, 128.0, 128.0, identity_transform()));
     let rotated = r.gizmo_drag_to(128.0, 128.0).unwrap();
-    assert!((rotated.rotation[3].abs() - 1.0).abs() < 1e-3);
+    assert!((rotated.rotation.w.abs() - 1.0).abs() < 1e-3);
 }
 
 #[test]
@@ -167,11 +167,11 @@ fn ground_grid_is_built_and_always_visible() {
     assert_eq!(grid.indices.len(), bar_count * unit.indices.len());
     assert_eq!(
         grid.bounds.min,
-        [-EDITOR_GRID_HALF_EXTENT, -axis_thickness, -EDITOR_GRID_HALF_EXTENT]
+        Vec3::new(-EDITOR_GRID_HALF_EXTENT, -axis_thickness, -EDITOR_GRID_HALF_EXTENT)
     );
     assert_eq!(
         grid.bounds.max,
-        [EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT]
+        Vec3::new(EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT)
     );
     assert!(grid.colors.contains(&EDITOR_GRID_MINOR_COLOR));
     assert!(grid.colors.contains(&EDITOR_GRID_X_AXIS_COLOR));

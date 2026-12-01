@@ -1,7 +1,8 @@
 use acacia_core::AssetId;
+use acacia_core::RectInt;
 use acacia_loader::Handle;
 use acacia_scripting_ffi::ffi::component_probe::managed_component_exists;
-use acacia_tilemap::{RectInt, Tilemap2D};
+use acacia_tilemap::Tilemap2D;
 
 const TILEMAP_2D_KIND: u32 = 61;
 

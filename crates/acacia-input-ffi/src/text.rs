@@ -76,7 +76,7 @@ fn settle(world: &mut World) {
             .open
             .last()
             .and_then(|session| session.candidate_area)
-            .map(|[x, y, width, height]| acacia_window::WindowCandidateArea { x, y, width, height }),
+            .map(|[x, y, width, height]| acacia_core::Rect { x, y, width, height }),
     });
     drop(sessions);
     if let Some(input) = world.get_resource_mut::<InputResource>() {

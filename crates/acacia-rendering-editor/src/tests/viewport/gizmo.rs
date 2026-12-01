@@ -8,12 +8,8 @@ pub fn node_at(renderer: &mut ViewportRenderer, id: &str, pos: Vec3) -> Entity {
     entity
 }
 
-pub fn identity_transform() -> TransformValues {
-    TransformValues {
-        position: [0.0; 3],
-        rotation: [0.0, 0.0, 0.0, 1.0],
-        scale: [1.0; 3],
-    }
+pub fn identity_transform() -> NodePose3D {
+    NodePose3D::IDENTITY
 }
 
 #[test]

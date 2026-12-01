@@ -1,3 +1,4 @@
+use acacia_core::Aabb2D;
 use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
@@ -11,7 +12,7 @@ use acacia_render::{
     CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{
-    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, Rect2, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
@@ -172,7 +173,7 @@ fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     let atlas = white_atlas(app, gpu);
     let sprite = loaded(Sprite::from_atlas(
         atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
         1.0,
     ));

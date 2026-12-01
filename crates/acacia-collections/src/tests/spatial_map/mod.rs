@@ -174,7 +174,7 @@ fn query_sphere_into_is_append_mode() {
 }
 
 fn box_frustum_at(c: Vec3, r: f32) -> Frustum {
-    use crate::aabb::Plane;
+    use acacia_core::Plane;
     Frustum::new([
         Plane::from_normal_and_point(Vec3::X, c - Vec3::X * r),
         Plane::from_normal_and_point(-Vec3::X, c + Vec3::X * r),
@@ -385,7 +385,7 @@ proptest! {
 }
 
 fn unit_frustum() -> Frustum {
-    use crate::aabb::Plane;
+    use acacia_core::Plane;
     Frustum::new([
         Plane::from_normal_and_point(Vec3::X, Vec3::new(-1.0, 0.0, 0.0)),
         Plane::from_normal_and_point(Vec3::NEG_X, Vec3::new(1.0, 0.0, 0.0)),

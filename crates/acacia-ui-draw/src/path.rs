@@ -1,4 +1,4 @@
-use acacia_ui_layout::LayoutResult;
+use acacia_core::Rect;
 use acacia_ui_paint::UiPathVertex;
 use acacia_ui_style::FillRule;
 use lyon_tessellation::{
@@ -26,13 +26,7 @@ pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
     Some([min[0], min[1], max[0] - min[0], max[1] - min[1]])
 }
 
-pub(super) fn append_path(
-    geometry: &mut NodeGeometry,
-    view: MountedDom<'_>,
-    idx: u32,
-    layout: &LayoutResult,
-    opacity: f32,
-) {
+pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx: u32, layout: &Rect, opacity: f32) {
     if view.node(idx).tag != "vector-path" {
         return;
     }

@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::BoundingBox;
 use crate::Mesh;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_core::Aabb3D;
 
 /// A single LOD level with its mesh and the screen coverage threshold
 /// at which to switch to a coarser level.
@@ -267,22 +267,19 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn bounds_from_positions(positions: &[[f32; 3]]) -> BoundingBox {
-    if positions.is_empty() {
-        return BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        };
-    }
-    let mut min = [f32::MAX; 3];
-    let mut max = [f32::MIN; 3];
-    for p in positions {
+fn bounds_from_positions(positions: &[[f32; 3]]) -> Aabb3D {
+    let Some((&first, rest)) = positions.split_first() else {
+        return Aabb3D::ZERO;
+    };
+    let mut min = first;
+    let mut max = first;
+    for p in rest {
         for i in 0..3 {
             min[i] = min[i].min(p[i]);
             max[i] = max[i].max(p[i]);
         }
     }
-    BoundingBox { min, max }
+    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
 }
 
 impl LodGroup {

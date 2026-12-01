@@ -49,6 +49,7 @@
 //! full rebuild is O(polygons + portals), trivially fast on the kinds of
 //! meshes a level designer authors interactively.
 
+use acacia_core::Aabb3D;
 use acacia_navigation::geometry::{PolygonWithHoles, convex_partition, subtract};
 use glam::{Vec2, Vec3};
 
@@ -66,38 +67,12 @@ use stitch_helpers::{
     saturate_u8,
 };
 
-/// Axis-aligned bounding box used to describe the dirty region passed to
-/// [`rebake_region`]. Min/max corners are inclusive; an inverted box (`min`
-/// greater than `max` on any axis) is treated as empty and returns the
-/// existing mesh unchanged.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Aabb3D {
-    /// Minimum world-space corner.
-    pub min: Vec3,
-    /// Maximum world-space corner.
-    pub max: Vec3,
-}
-
-impl Aabb3D {
-    /// Construct from min and max corners.
-    pub fn from_min_max(min: Vec3, max: Vec3) -> Self {
-        Self { min, max }
+/// Width in XZ for an incremental dirty box. Returns `(0, 0)` for empty AABBs.
+fn xz_extents(bounds: &Aabb3D) -> (f32, f32) {
+    if bounds.is_empty() {
+        return (0.0, 0.0);
     }
-
-    /// `true` when any axis has `min > max`. An empty AABB carries no
-    /// cells and forces [`rebake_region`] to return the existing mesh
-    /// unchanged.
-    pub fn is_empty(&self) -> bool {
-        self.min.x > self.max.x || self.min.y > self.max.y || self.min.z > self.max.z
-    }
-
-    /// Width in XZ. Returns `(0, 0)` for empty AABBs.
-    pub fn xz_extents(&self) -> (f32, f32) {
-        if self.is_empty() {
-            return (0.0, 0.0);
-        }
-        (self.max.x - self.min.x, self.max.z - self.min.z)
-    }
+    (bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z)
 }
 
 /// Distance below which a partial-mesh vertex is snapped onto an existing
@@ -165,7 +140,7 @@ pub fn rebake_region(
     if dirty_aabb.is_empty() {
         return Ok(existing.clone());
     }
-    let (dirty_w, dirty_d) = dirty_aabb.xz_extents();
+    let (dirty_w, dirty_d) = xz_extents(&dirty_aabb);
     if dirty_w < MIN_DIRTY_EXTENT || dirty_d < MIN_DIRTY_EXTENT {
         return Ok(existing.clone());
     }

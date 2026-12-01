@@ -1,11 +1,10 @@
 use std::cmp::Ordering;
 
-use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_core::{Aabb2D, AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{GlobalTransform2D, World};
 use acacia_loader::Handle;
 use glam::Vec2;
 
-use crate::Rect2;
 use crate::camera_selection::{active_camera2d_with_transform, active_render_camera2d, compare_camera2d_candidates};
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera2d_background};
 use crate::parallax::{ParallaxOffset, parallax_offset_system};
@@ -101,7 +100,7 @@ fn loaded_sprite() -> Handle<Sprite> {
     sprite.set_loading();
     sprite.set_loaded(Sprite::from_atlas(
         atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     ));

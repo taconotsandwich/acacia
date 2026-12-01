@@ -3,9 +3,10 @@
 //! game, as a built game's window does, with the platform's candidates
 //! where the game composes over the frame.
 
+use acacia_core::Rect;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_script::UiPresentationSnapshot;
-use acacia_window::{TextInputClaim, WindowCandidateArea, WindowId, Windows};
+use acacia_window::{TextInputClaim, WindowId, Windows};
 
 use super::{View, Viewport};
 
@@ -30,7 +31,7 @@ impl Viewport {
             .map_or(1.0, |state| state.scale_factor as f32);
         let candidate_area = text.candidate_area.zip(frame).map(|([x, y, width, height], frame)| {
             let (frame_width, frame_height) = (frame.width.get(), frame.height.get());
-            WindowCandidateArea {
+            Rect {
                 x: (frame.x + x * frame_width) * scale,
                 y: (frame.y + y * frame_height) * scale,
                 width: width * frame_width * scale,

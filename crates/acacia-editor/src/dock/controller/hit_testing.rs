@@ -9,7 +9,7 @@ impl DockState {
     pub fn leaf_at(&self, x: f32, y: f32) -> Option<usize> {
         self.layout.leaves.iter().position(|leaf| {
             let r = &leaf.rect;
-            x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
+            x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height
         })
     }
 
@@ -28,11 +28,11 @@ impl DockState {
         let leaf = self.layout.leaves.get(leaf_index)?;
         let r = &leaf.rect;
         let body_y = r.y + TAB_STRIP_PX;
-        let body_h = r.h - TAB_STRIP_PX;
-        if r.w <= f32::EPSILON || body_h <= f32::EPSILON {
+        let body_h = r.height - TAB_STRIP_PX;
+        if r.width <= f32::EPSILON || body_h <= f32::EPSILON {
             return None;
         }
-        let nx = ((x - r.x) / r.w).clamp(0.0, 1.0);
+        let nx = ((x - r.x) / r.width).clamp(0.0, 1.0);
         let ny = ((y - body_y) / body_h).clamp(0.0, 1.0);
         let position = drop_zone(nx, ny);
         if panel.is_empty() || self.can_drop_panel_on_leaf(panel, &leaf.path, position) {
@@ -46,6 +46,6 @@ impl DockState {
     /// drag preview. `None` for a bad index.
     pub fn leaf_rect(&self, leaf_index: usize) -> Option<(f32, f32, f32, f32)> {
         let r = &self.layout.leaves.get(leaf_index)?.rect;
-        Some((r.x, r.y, r.w, r.h))
+        Some((r.x, r.y, r.width, r.height))
     }
 }

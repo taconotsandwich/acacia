@@ -1,5 +1,6 @@
 use acacia_benchmark_support::criterion_case;
-use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
+use acacia_core::SkinInfluence;
+use acacia_render3d::SkinnedMeshRenderer3D;
 use criterion::{Criterion, criterion_main};
 use glam::Mat4;
 use std::hint::black_box;
@@ -10,10 +11,7 @@ const JOINT_COUNT: usize = 64;
 fn synthetic_skinning() -> (Vec<Mat4>, Vec<SkinInfluence>) {
     let matrices = vec![Mat4::IDENTITY; JOINT_COUNT];
     let influences = (0..VERTEX_COUNT)
-        .map(|index| SkinInfluence {
-            joints: [(index % JOINT_COUNT) as u16, 0, 0, 0],
-            weights: [1.0, 0.0, 0.0, 0.0],
-        })
+        .map(|index| SkinInfluence::from_arrays([(index % JOINT_COUNT) as u16, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]))
         .collect();
     (matrices, influences)
 }

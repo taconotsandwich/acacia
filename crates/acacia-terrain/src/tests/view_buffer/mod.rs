@@ -144,7 +144,7 @@ fn active_camera_frustum_returns_some_when_camera_present() {
     let frustum = active_camera_frustum(&world).expect("frustum");
     // The 6 planes should be normalised / non-zero.
     for plane in &frustum.planes {
-        assert!(plane.length() > 0.0);
+        assert!(plane.normal.length() > 0.0);
     }
 }
 

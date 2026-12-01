@@ -3,8 +3,8 @@ use acacia_gizmos::{
 };
 use glam::{Quat, Vec3};
 
-use acacia_editor_host::viewport_contract::TransformValues;
-use acacia_editor_host::world_view::view_2d::ViewBounds;
+use acacia_core::Aabb2D;
+use acacia_core::NodePose3D;
 
 /// The camera the scene view draws the gizmo with, which is the camera its
 /// handles are grabbed and dragged through.
@@ -20,7 +20,7 @@ pub(super) enum GizmoCamera {
     },
     /// The 2D editor camera: the world rect the view shows, Y up, looking
     /// down -Z. The 2D overlay draws the X and Y handles in screen pixels.
-    Flat { rect: ViewBounds, width: u32, height: u32 },
+    Flat { rect: Aabb2D, width: u32, height: u32 },
 }
 
 /// How close to a drawn 2D handle, in pixels, a click still grabs it; the
@@ -132,7 +132,7 @@ pub(super) struct GizmoDrag {
     /// In-plane mouse angle at start (rotate).
     start_angle: f32,
     /// The selected node's local transform at start.
-    start: TransformValues,
+    start: NodePose3D,
     /// On-screen gizmo length at start (scale-tool sensitivity reference).
     gizmo_scale: f32,
 }
@@ -143,7 +143,7 @@ impl GizmoDrag {
         axis: GizmoAxis,
         x: f64,
         y: f64,
-        start: TransformValues,
+        start: NodePose3D,
         origin: Vec3,
         camera: &GizmoCamera,
     ) -> Option<Self> {
@@ -169,24 +169,22 @@ impl GizmoDrag {
         })
     }
 
-    pub(super) fn transform_at(&self, x: f64, y: f64, camera: &GizmoCamera) -> Option<TransformValues> {
+    pub(super) fn transform_at(&self, x: f64, y: f64, camera: &GizmoCamera) -> Option<NodePose3D> {
         let mut result = self.start;
         match self.tool {
             GizmoTool::Move => {
                 let cur = camera.project_onto_axis(x, y, self.origin, self.axis_dir);
                 let delta = cur - self.start_axis_point;
-                result.position[0] += delta.x;
-                result.position[1] += delta.y;
-                result.position[2] += delta.z;
+                result.position += delta;
             }
             GizmoTool::Scale => {
                 let cur = camera.project_onto_axis(x, y, self.origin, self.axis_dir);
                 let moved = (cur - self.start_axis_point).dot(self.axis_dir);
                 let factor = (1.0 + moved / self.gizmo_scale.max(1e-3)).max(0.01);
                 match self.axis {
-                    GizmoAxis::X => result.scale[0] *= factor,
-                    GizmoAxis::Y => result.scale[1] *= factor,
-                    GizmoAxis::Z => result.scale[2] *= factor,
+                    GizmoAxis::X => result.scale.x *= factor,
+                    GizmoAxis::Y => result.scale.y *= factor,
+                    GizmoAxis::Z => result.scale.z *= factor,
                     GizmoAxis::None => {}
                 }
             }
@@ -194,9 +192,7 @@ impl GizmoDrag {
                 let point = camera.project_onto_plane(x, y, self.origin, self.axis_dir)?;
                 let angle = angle_in_plane(point - self.origin, self.axis_dir);
                 let delta = angle - self.start_angle;
-                let start_rot = Quat::from_array(self.start.rotation);
-                let rot = (Quat::from_axis_angle(self.axis_dir, delta) * start_rot).normalize();
-                result.rotation = rot.to_array();
+                result.rotation = (Quat::from_axis_angle(self.axis_dir, delta) * self.start.rotation).normalize();
             }
         }
         Some(result)
@@ -234,7 +230,7 @@ fn segment_distance(point: (f64, f64), start: (f64, f64), end: (f64, f64)) -> f6
 
 /// The world point under viewport pixel `(x, y)` at depth `z` in a 2D view
 /// of `rect`.
-fn flat_point(rect: ViewBounds, width: u32, height: u32, x: f64, y: f64, z: f32) -> Vec3 {
+fn flat_point(rect: Aabb2D, width: u32, height: u32, x: f64, y: f64, z: f32) -> Vec3 {
     Vec3::new(
         rect.min.x + x as f32 / width.max(1) as f32 * rect.width(),
         rect.max.y - y as f32 / height.max(1) as f32 * rect.height(),

@@ -1,9 +1,12 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
@@ -11,10 +14,83 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     private static readonly object StartupGate = new();
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    internal static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new Aabb3DJsonConverter() },
     };
+
+    private sealed class Aabb3DJsonConverter : JsonConverter<Aabb3D>
+    {
+        public override Aabb3D Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.StartObject)
+                throw new JsonException("Expected object for Aabb3D.");
+
+            Vector3? min = null;
+            Vector3? max = null;
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.EndObject)
+                    break;
+                if (reader.TokenType != JsonTokenType.PropertyName)
+                    throw new JsonException("Expected property name for Aabb3D.");
+
+                string? name = reader.GetString();
+                reader.Read();
+                switch (name)
+                {
+                    case "min":
+                        min = ReadVector3(ref reader);
+                        break;
+                    case "max":
+                        max = ReadVector3(ref reader);
+                        break;
+                    default:
+                        reader.Skip();
+                        break;
+                }
+            }
+
+            if (min is null || max is null)
+                throw new JsonException("Aabb3D requires 'min' and 'max'.");
+            return Aabb3D.FromMinMax(min.Value, max.Value);
+        }
+
+        public override void Write(Utf8JsonWriter writer, Aabb3D value, JsonSerializerOptions options)
+        {
+            writer.WriteStartObject();
+            WriteVector3(writer, "min", value.Min);
+            WriteVector3(writer, "max", value.Max);
+            writer.WriteEndObject();
+        }
+
+        private static Vector3 ReadVector3(ref Utf8JsonReader reader)
+        {
+            if (reader.TokenType != JsonTokenType.StartArray)
+                throw new JsonException("Expected array for Vector3.");
+            float[] values = new float[3];
+            for (int i = 0; i < 3; i++)
+            {
+                if (!reader.Read() || reader.TokenType != JsonTokenType.Number)
+                    throw new JsonException("Expected three numbers for Vector3.");
+                values[i] = reader.GetSingle();
+            }
+            if (!reader.Read() || reader.TokenType != JsonTokenType.EndArray)
+                throw new JsonException("Expected end of Vector3 array.");
+            return new Vector3(values[0], values[1], values[2]);
+        }
+
+        private static void WriteVector3(Utf8JsonWriter writer, string name, Vector3 value)
+        {
+            writer.WritePropertyName(name);
+            writer.WriteStartArray();
+            writer.WriteNumberValue(value.X);
+            writer.WriteNumberValue(value.Y);
+            writer.WriteNumberValue(value.Z);
+            writer.WriteEndArray();
+        }
+    }
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
     private static System.Runtime.InteropServices.GCHandle buildFailuresHandle;
