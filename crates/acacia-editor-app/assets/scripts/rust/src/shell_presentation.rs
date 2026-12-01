@@ -44,6 +44,9 @@ impl EditorShell {
             .unwrap_or_default();
         // Read before the snapshot is: whatever changes after this raises the
         // revision again and is presented on the frame that follows.
+        let ui_designer_generation = cx
+            .resource::<EditorSurfaces>()
+            .map_or(0, |surfaces| surfaces.ui_designer.snapshot.generation);
         let revision = session.revision();
         let viewport_view = cx
             .resource::<EditorSurfaces>()
@@ -66,6 +69,7 @@ impl EditorShell {
         );
         if self.document == Some((document, generation))
             && self.revision == revision
+            && self.ui_designer_generation == ui_designer_generation
             && self.viewport_view == viewport_view
             && self.viewport_follows_game_camera_effects == viewport_follows_game_camera_effects
             && self.viewport.game.fitted(game_stage)
@@ -144,6 +148,25 @@ impl EditorShell {
         if let (Some(window), Some(mut menus)) = (window, cx.resource_mut::<acacia_window::WindowMenus>()) {
             menus.set(window, menu_model.clone());
         }
+        let preview_visible = crate::shell_packages::shows(dock_frame.as_ref(), "asset-preview");
+        let canvas_entity = cx.entity();
+        let preview_bounds = self.asset_preview.bounds();
+        let preview_scale = self.asset_preview.scale();
+        let preview_pan = self.asset_preview.pan();
+        let designer_bridge = cx.resource_mut::<EditorSurfaces>().map(|mut surfaces| {
+            for panel in self.panels.iter_mut() {
+                panel.sync_preview_surfaces(
+                    canvas_entity,
+                    preview_visible,
+                    preview_bounds,
+                    preview_scale,
+                    preview_pan,
+                    &snapshot.snapshot,
+                    &mut surfaces,
+                );
+            }
+            surfaces.ui_designer.clone()
+        });
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
             return;
         };
@@ -281,6 +304,22 @@ impl EditorShell {
             .any(|panel| panel.preview_shows_skeleton(&snapshot.snapshot));
         self.asset_preview
             .publish(&mut commands, document, &snapshot.snapshot, &self.elements, skeleton);
+        if let Some(bridge) = designer_bridge.as_ref() {
+            for panel in self.panels.iter_mut() {
+                panel.publish_preview(
+                    &mut commands,
+                    document,
+                    preview_visible,
+                    preview_bounds,
+                    preview_scale,
+                    preview_pan,
+                    &snapshot.snapshot,
+                    &self.elements,
+                    bridge,
+                );
+            }
+            self.ui_designer_generation = bridge.snapshot.generation;
+        }
         for panel in self.panels.iter_mut() {
             panel.publish(
                 &mut commands,

@@ -45,6 +45,7 @@ pub struct EditorSurfaces {
     /// until it has.
     pub camera_status: String,
     pub metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics,
+    pub ui_designer: crate::ui_designer::UiDesignerBridge,
 }
 impl Resource for EditorSurfaces {}
 
@@ -60,6 +61,7 @@ impl Default for EditorSurfaces {
                 asset_preview: None,
                 game_view: None,
             },
+            ui_designer: crate::ui_designer::UiDesignerBridge::default(),
         }
     }
 }

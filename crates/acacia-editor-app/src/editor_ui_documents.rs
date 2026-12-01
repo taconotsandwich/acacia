@@ -13,7 +13,11 @@ use acacia_core::{Asset, AssetId};
 use acacia_ui_core::CompiledUiDocument;
 
 /// The document `id` names and the stylesheets it links.
-fn read_editor_ui_document(project_root: &Path, id: AssetId) -> Result<(CompiledUiDocument, Vec<AssetId>), String> {
+fn read_editor_ui_document(
+    project_root: &Path,
+    id: AssetId,
+    load_stylesheets: bool,
+) -> Result<(CompiledUiDocument, Vec<AssetId>, Vec<acacia_ui_style::Stylesheet>), String> {
     let store = ProjectImportStore::open(project_root)
         .map_err(|error| format!("cannot open the project's imports: {error}"))?;
     let entry = store
@@ -34,7 +38,32 @@ fn read_editor_ui_document(project_root: &Path, id: AssetId) -> Result<(Compiled
     let document = CompiledUiDocument::from_bytes(&bytes)
         .map_err(|error| format!("UI document '{}' does not decode: {error}", entry.path()))?;
     let stylesheets = linked_stylesheets(store.registry(), entry.path(), &document);
-    Ok((document, stylesheets))
+    let parsed_stylesheets = if load_stylesheets {
+        load_linked_stylesheets(&store, &stylesheets)?
+    } else {
+        Vec::new()
+    };
+    Ok((document, stylesheets, parsed_stylesheets))
+}
+
+fn load_linked_stylesheets(
+    store: &ProjectImportStore,
+    stylesheets: &[AssetId],
+) -> Result<Vec<acacia_ui_style::Stylesheet>, String> {
+    let mut loaded = Vec::new();
+    for &css_id in stylesheets {
+        let Some(bytes) = store
+            .read_output(&ImportTarget::editor(), css_id)
+            .map_err(|error| format!("cannot read linked stylesheet '{css_id}': {error}"))?
+        else {
+            continue;
+        };
+        let css =
+            String::from_utf8(bytes).map_err(|error| format!("linked stylesheet '{css_id}' is not UTF-8: {error}"))?;
+        let (stylesheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(&css);
+        loaded.push(stylesheet);
+    }
+    Ok(loaded)
 }
 
 /// The assets of the stylesheets `document` links, each relative `href`
@@ -101,12 +130,29 @@ impl EditorUiDocuments {
     /// followed too, so a window showing the error learns when to try again.
     pub fn load(&mut self, project_root: &Path, id: AssetId) -> Result<EditorUiDocument, String> {
         let followed = self.followed.entry(id).or_default();
-        let (document, stylesheets) = read_editor_ui_document(project_root, id)?;
+        let (document, stylesheets, _) = read_editor_ui_document(project_root, id, false)?;
         followed.stylesheets = stylesheets;
         Ok(EditorUiDocument {
             document,
             revision: followed.revision,
         })
+    }
+
+    pub fn load_with_stylesheets(
+        &mut self,
+        project_root: &Path,
+        id: AssetId,
+    ) -> Result<(EditorUiDocument, Vec<acacia_ui_style::Stylesheet>), String> {
+        let followed = self.followed.entry(id).or_default();
+        let (document, stylesheets, parsed) = read_editor_ui_document(project_root, id, true)?;
+        followed.stylesheets = stylesheets;
+        Ok((
+            EditorUiDocument {
+                document,
+                revision: followed.revision,
+            },
+            parsed,
+        ))
     }
 
     /// The current revision of a document the editor has loaded.
@@ -138,6 +184,11 @@ static WINDOWS: acacia_editor_ui::managed_windows::WindowFrontend = acacia_edito
         load_window_document(services, path, previous)
             .map(|loaded| loaded.map(|(asset, loaded)| (asset, loaded.document, loaded.revision)))
     },
+    load_preview: |services, path, previous| {
+        load_preview_document(services, path, previous).map(|loaded| {
+            loaded.map(|(asset, loaded, stylesheets)| (asset, loaded.document, stylesheets, loaded.revision))
+        })
+    },
 };
 
 const IMPORTS: acacia_editor_host::editor_services::ImportObserver =
@@ -162,6 +213,42 @@ pub fn load_window_document(
     if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
         return load_package_document(services, path, previous);
     }
+    let Some((id, root)) = lookup_project_document(services, path)? else {
+        return Ok(None);
+    };
+    let cache = services.domain::<std::cell::RefCell<EditorUiDocuments>>();
+    let mut documents = cache.borrow_mut();
+    if previous.is_some_and(|(old_id, revision)| old_id == id && documents.revision(id) == Some(revision)) {
+        return Ok(None);
+    }
+    documents.load(&root, id).map(|document| Some((id, document)))
+}
+
+pub fn load_preview_document(
+    services: &acacia_editor_host::editor_services::EditorServices,
+    path: &str,
+    previous: Option<(acacia_core::AssetId, u64)>,
+) -> Result<Option<(acacia_core::AssetId, EditorUiDocument, Vec<acacia_ui_style::Stylesheet>)>, String> {
+    if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
+        return load_package_document(services, path, previous).map(|opt| opt.map(|(id, doc)| (id, doc, Vec::new())));
+    }
+    let Some((id, root)) = lookup_project_document(services, path)? else {
+        return Ok(None);
+    };
+    let cache = services.domain::<std::cell::RefCell<EditorUiDocuments>>();
+    let mut documents = cache.borrow_mut();
+    if previous.is_some_and(|(old_id, revision)| old_id == id && documents.revision(id) == Some(revision)) {
+        return Ok(None);
+    }
+    documents
+        .load_with_stylesheets(&root, id)
+        .map(|(document, stylesheets)| Some((id, document, stylesheets)))
+}
+
+fn lookup_project_document(
+    services: &acacia_editor_host::editor_services::EditorServices,
+    path: &str,
+) -> Result<Option<(acacia_core::AssetId, std::path::PathBuf)>, String> {
     let root = services.project_root().ok_or("No project is open")?;
     let store = acacia_asset::ProjectImportStore::open(&root).map_err(|error| error.to_string())?;
     let id = store
@@ -169,12 +256,7 @@ pub fn load_window_document(
         .lookup_by_path(path)
         .ok_or_else(|| format!("Editor UI document '{path}' is not in the asset registry"))?
         .id();
-    let cache = services.domain::<std::cell::RefCell<EditorUiDocuments>>();
-    let mut documents = cache.borrow_mut();
-    if previous.is_some_and(|(old_id, revision)| old_id == id && documents.revision(id) == Some(revision)) {
-        return Ok(None);
-    }
-    documents.load(&root, id).map(|document| Some((id, document)))
+    Ok(Some((id, root)))
 }
 
 /// A `package://<package>/<path>` document one of the running package

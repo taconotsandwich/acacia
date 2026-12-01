@@ -24,15 +24,26 @@ use {
 use crate::authoring::EditorAuthoring;
 
 pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>, String>;
+pub type PreviewDocumentLoad =
+    Result<Option<(AssetId, CompiledUiDocument, Vec<acacia_ui_style::Stylesheet>, u64)>, String>;
 
 pub struct WindowFrontend {
     pub install: fn(&mut App),
     pub load:
         fn(&acacia_editor_host::editor_services::EditorServices, &str, Option<(AssetId, u64)>) -> WindowDocumentLoad,
+    pub load_preview:
+        fn(&acacia_editor_host::editor_services::EditorServices, &str, Option<(AssetId, u64)>) -> PreviewDocumentLoad,
 }
 
 #[linkme::distributed_slice]
 pub static WINDOW_FRONTENDS: [WindowFrontend];
+
+pub struct ShellWorldHook {
+    pub install: fn(&mut App),
+}
+
+#[linkme::distributed_slice]
+pub static SHELL_WORLD_HOOKS: [ShellWorldHook];
 
 /// A surface whose managed code presents a document.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -161,6 +172,9 @@ pub fn install(app: &mut App) {
     assert!(WINDOW_FRONTENDS.len() <= 1, "one editor frontend owns window documents");
     for frontend in WINDOW_FRONTENDS {
         (frontend.install)(app);
+    }
+    for hook in SHELL_WORLD_HOOKS {
+        (hook.install)(app);
     }
     crate::component_guis::install(app);
 }
