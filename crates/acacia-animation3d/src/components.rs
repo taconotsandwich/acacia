@@ -25,7 +25,7 @@ mod parameter_overrides;
 mod playback;
 mod state;
 mod state_playback;
-pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter, ParameterValue};
+pub use parameter_overrides::{MAX_PARAMETER_OVERRIDES, OverriddenParameter};
 pub use playback::{MAX_OUTGOING_MONTAGES_PER_SLOT, MontageAssetState, OutgoingMontage};
 pub use state::{AnimationStateError, AnimatorState};
 

@@ -8,6 +8,7 @@ use acacia_core::playback::{
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use acacia_ecs::{Entity, FrameExecution};
 use acacia_loader::{AssetServer, Handle};
+use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
 use super::*;
@@ -88,26 +89,10 @@ fn descriptor(skeleton: AssetId, clips: [AssetId; 3]) -> AnimationGraphDescripto
     AnimationGraphDescriptor {
         skeleton_id: skeleton,
         parameters: vec![
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(1),
-                name: "mix".into(),
-                default_value: AnimationParameterDefault::Float(0.25),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(2),
-                name: "armed".into(),
-                default_value: AnimationParameterDefault::Bool(false),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(3),
-                name: "stance".into(),
-                default_value: AnimationParameterDefault::Int(4),
-            },
-            AnimationParameterDescriptor {
-                id: AnimationParameterId(4),
-                name: "aim".into(),
-                default_value: AnimationParameterDefault::Vec3(Vec3::Y),
-            },
+            AnimationParameterDescriptor::float(AnimationParameterId(1), "mix", 0.25),
+            AnimationParameterDescriptor::bool(AnimationParameterId(2), "armed", false),
+            AnimationParameterDescriptor::int(AnimationParameterId(3), "stance", 4),
+            AnimationParameterDescriptor::vec3(AnimationParameterId(4), "aim", Vec3::Y),
         ],
         slots: vec![AnimationSlotDescriptor {
             id: AnimationSlotId(1),
@@ -457,19 +442,23 @@ fn a_reading_carries_parameter_values_by_name() {
         [
             ParameterInspection {
                 name: "aim".into(),
-                value: ParameterValue::Vec3([0.0, 1.0, 0.0]),
+                kind: ParameterKind::Vec3,
+                value: Value::Vec3(Vec3::Y),
             },
             ParameterInspection {
                 name: "armed".into(),
-                value: ParameterValue::Bool(true),
+                kind: ParameterKind::Bool,
+                value: Value::Bool(true),
             },
             ParameterInspection {
                 name: "mix".into(),
-                value: ParameterValue::Float(0.75),
+                kind: ParameterKind::Float,
+                value: Value::from_f32(0.75),
             },
             ParameterInspection {
                 name: "stance".into(),
-                value: ParameterValue::Int(4),
+                kind: ParameterKind::Int,
+                value: Value::Int(4),
             },
         ]
     );

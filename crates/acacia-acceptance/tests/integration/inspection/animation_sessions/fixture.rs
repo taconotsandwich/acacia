@@ -6,9 +6,8 @@ use std::path::Path;
 use acacia_animation2d::{PlaybackDirection, SpriteAnimationClip, StoredSpriteAnimationClip};
 use acacia_animation3d::clip::{AnimationClip3D, LoopMode};
 use acacia_animation3d::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDefault,
-    AnimationParameterDescriptor, AnimationParameterId, AnimationStateDescriptor, compile_descriptor,
-    encode_animation_graph_descriptor,
+    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, AnimationParameterDescriptor,
+    AnimationParameterId, AnimationStateDescriptor, compile_descriptor, encode_animation_graph_descriptor,
 };
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
@@ -60,11 +59,11 @@ fn descriptor(skeleton: AssetId, idle: AssetId, jump: AssetId) -> AnimationGraph
     };
     AnimationGraphDescriptor {
         skeleton_id: skeleton,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "mix".into(),
-            default_value: AnimationParameterDefault::Float(0.25),
-        }],
+        parameters: vec![AnimationParameterDescriptor::float(
+            AnimationParameterId(1),
+            "mix",
+            0.25,
+        )],
         slots: Vec::new(),
         nodes: vec![
             clip(IDLE_NODE, idle),

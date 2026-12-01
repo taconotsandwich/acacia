@@ -305,7 +305,7 @@ fn authored_tags_and_sync_markers_reach_the_clip() {
 name = "swing"
 start_time = 0.25
 end_time = 0.5
-payload = { Map = { strength = { Float = 2.0 } } }
+payload = { Map = { strength = { float = 2.0 } } }
 
 [[tags]]
 name = "plain"

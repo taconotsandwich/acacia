@@ -17,9 +17,10 @@ fn steering_graph() -> AnimationGraphDescriptor {
             parameter(
                 1,
                 "desiredVelocity",
-                AnimationParameterDefault::Vec3(Vec3::new(0.0, 0.0, 1.5)),
+                ParameterKind::Vec3,
+                Value::Vec3(Vec3::new(0.0, 0.0, 1.5)),
             ),
-            parameter(2, "desiredFacing", AnimationParameterDefault::Vec3(Vec3::X)),
+            parameter(2, "desiredFacing", ParameterKind::Vec3, Value::Vec3(Vec3::X)),
         ],
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::MotionMatch {
@@ -99,7 +100,8 @@ fn compilation_rejects_invalid_steering() {
     }
 
     let mut graph = steering_graph();
-    graph.parameters[1].default_value = AnimationParameterDefault::Float(1.0);
+    graph.parameters[1].kind = ParameterKind::Float;
+    graph.parameters[1].default_value = Value::from_f32(1.0);
     let error = compile_descriptor(&graph).unwrap_err();
     assert!(
         matches!(

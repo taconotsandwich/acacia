@@ -3,24 +3,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::clip::LoopMode;
-use acacia_core::{AssetId, Entity};
-use glam::Vec3;
+use acacia_core::Entity;
+use acacia_value::Value;
 use std::collections::HashMap;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum TagPayloadValue {
-    Float(f32),
-    Int(i32),
-    Bool(bool),
-    String(String),
-    Vec3(Vec3),
-    AssetRef(AssetId),
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum TagPayload {
     None,
-    Map(#[serde(serialize_with = "crate::state_codec::ordered_map")] HashMap<String, TagPayloadValue>),
+    Map(#[serde(serialize_with = "crate::state_codec::ordered_map")] HashMap<String, Value>),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

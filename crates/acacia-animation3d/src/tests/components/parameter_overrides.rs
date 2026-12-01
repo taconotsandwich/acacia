@@ -3,6 +3,8 @@ use crate::graph::descriptor::ParameterKind;
 use crate::graph::node::{AnimationGraph, GraphNode};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
+use acacia_value::Value;
+use glam::Vec3;
 use std::sync::Arc;
 
 const A: PlaybackOwner = PlaybackOwner::from_raw(1);
@@ -26,7 +28,7 @@ fn speed(animator: &Animator3D) -> f32 {
 }
 
 fn set(animator: &mut Animator3D, owner: PlaybackOwner, value: f32) {
-    assert!(animator.set_owned_parameter(owner, "speed", ParameterValue::Float(value)));
+    assert!(animator.set_owned_parameter(owner, "speed", Value::from_f32(value)));
 }
 
 fn set_unowned(animator: &mut Animator3D, value: f32) {
@@ -105,9 +107,9 @@ fn an_owner_writing_again_replaces_its_value_and_becomes_the_newest() {
 #[test]
 fn every_kind_returns_to_its_old_value() {
     let mut animator = animator();
-    assert!(animator.set_owned_parameter(A, "armed", ParameterValue::Bool(true)));
-    assert!(animator.set_owned_parameter(A, "combo", ParameterValue::Int(4)));
-    assert!(animator.set_owned_parameter(A, "aim", ParameterValue::Vec3(Vec3::X)));
+    assert!(animator.set_owned_parameter(A, "armed", Value::Bool(true)));
+    assert!(animator.set_owned_parameter(A, "combo", Value::Int(4)));
+    assert!(animator.set_owned_parameter(A, "aim", Value::Vec3(Vec3::X)));
     assert!(animator.parameters.bool_val(0));
     assert_eq!(animator.parameters.int(0), 4);
     assert_eq!(animator.parameters.vec3(0), Vec3::X);
@@ -120,11 +122,11 @@ fn every_kind_returns_to_its_old_value() {
 #[test]
 fn invalid_writes_change_nothing() {
     let mut animator = animator();
-    let float = ParameterValue::Float(1.0);
-    assert!(!animator.set_owned_parameter(PlaybackOwner::NONE, "speed", float));
-    assert!(!animator.set_owned_parameter(A, "missing", float));
+    let float = Value::from_f32(1.0);
+    assert!(!animator.set_owned_parameter(PlaybackOwner::NONE, "speed", float.clone()));
+    assert!(!animator.set_owned_parameter(A, "missing", float.clone()));
     assert!(!animator.set_owned_parameter(A, "armed", float));
-    assert!(!animator.set_owned_parameter(A, "speed", ParameterValue::Float(f32::NAN)));
+    assert!(!animator.set_owned_parameter(A, "speed", Value::from_f32(f32::NAN)));
     assert!(animator.parameter_overrides.is_empty());
     assert_eq!(speed(&animator), 0.0);
 }
@@ -136,7 +138,7 @@ fn owned_values_are_bounded_but_an_owner_can_still_update_its_own() {
         set(&mut animator, PlaybackOwner::from_raw(owner), owner as f32);
     }
     let late = PlaybackOwner::from_raw(1000);
-    assert!(!animator.set_owned_parameter(late, "speed", ParameterValue::Float(1.0)));
+    assert!(!animator.set_owned_parameter(late, "speed", Value::from_f32(1.0)));
     set(&mut animator, A, 2.0);
     assert_eq!(speed(&animator), 2.0);
 }
@@ -161,19 +163,19 @@ fn a_parameter_removed_by_a_graph_reload_drops_its_overrides() {
 
 #[test]
 fn malformed_override_lists_are_refused() {
-    let base = ParameterValue::Float(0.0);
+    let base = Value::from_f32(0.0);
     let valid = OverriddenParameter {
         name: "speed".into(),
         base,
-        entries: vec![(A, ParameterValue::Float(1.0))],
+        entries: vec![(A, Value::from_f32(1.0))],
     };
     assert!(is_valid(std::slice::from_ref(&valid)));
     for mutate in [
         |stack: &mut OverriddenParameter| stack.entries.clear(),
         |stack: &mut OverriddenParameter| stack.entries[0].0 = PlaybackOwner::NONE,
-        |stack: &mut OverriddenParameter| stack.entries[0].1 = ParameterValue::Int(1),
-        |stack: &mut OverriddenParameter| stack.entries[0].1 = ParameterValue::Float(f32::NAN),
-        |stack: &mut OverriddenParameter| stack.base = ParameterValue::Float(f32::INFINITY),
+        |stack: &mut OverriddenParameter| stack.entries[0].1 = Value::Int(1),
+        |stack: &mut OverriddenParameter| stack.entries[0].1 = Value::from_f32(f32::NAN),
+        |stack: &mut OverriddenParameter| stack.base = Value::from_f32(f32::INFINITY),
     ] {
         let mut stack = valid.clone();
         mutate(&mut stack);

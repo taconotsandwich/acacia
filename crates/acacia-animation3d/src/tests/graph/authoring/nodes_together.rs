@@ -1,9 +1,10 @@
 use acacia_core::AssetId;
 use acacia_core::PortCapacity;
 use acacia_graph::GraphValue;
+use acacia_value::Value;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
-use crate::graph::descriptor::{AnimationNodeDescriptor, AnimationParameterDefault};
+use crate::graph::descriptor::{AnimationNodeDescriptor, ParameterKind};
 
 use super::builders::*;
 use super::nodes_basic::{asset, play_clip};
@@ -51,14 +52,9 @@ fn every_node_kind_compiles_and_decodes_together() {
         &decoded.nodes[16],
         AnimationNodeDescriptor::MontageSlot { .. }
     ));
-    assert!(matches!(
-        &decoded.parameters[3].default_value,
-        AnimationParameterDefault::Bool(false)
-    ));
-    assert!(matches!(
-        &decoded.parameters[4].default_value,
-        AnimationParameterDefault::Trigger
-    ));
+    assert_eq!(decoded.parameters[3].kind, ParameterKind::Bool);
+    assert_eq!(decoded.parameters[3].default_value, Value::Bool(false));
+    assert_eq!(decoded.parameters[4].kind, ParameterKind::Trigger);
 }
 
 #[test]

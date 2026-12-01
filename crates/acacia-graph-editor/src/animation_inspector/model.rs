@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use acacia_animation3d::inspection::{AnimationEntryTarget, AnimatorInspection, ParameterValue, TransitionInspection};
+use acacia_animation3d::inspection::{AnimationEntryTarget, AnimatorInspection, TransitionInspection};
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackRow};
 use acacia_editor_rs::{Value, json};
@@ -366,7 +366,7 @@ impl Reading<'_> {
         }
         for parameter in &pose_graph.parameters {
             rows.push(self.row(
-                format!("{entity} {} = {}", parameter.name, parameter_text(parameter.value)),
+                format!("{entity} {} = {}", parameter.name, parameter_text(&parameter.value)),
                 None,
             ));
         }
@@ -515,12 +515,13 @@ fn transition_line(entity: &str, transition: &TransitionInspection) -> String {
     )
 }
 
-fn parameter_text(value: ParameterValue) -> String {
+fn parameter_text(value: &acacia_value::Value) -> String {
     match value {
-        ParameterValue::Float(value) => format!("{value:.2}"),
-        ParameterValue::Bool(value) | ParameterValue::Trigger(value) => value.to_string(),
-        ParameterValue::Int(value) => value.to_string(),
-        ParameterValue::Vec3([x, y, z]) => format!("{x:.2}, {y:.2}, {z:.2}"),
+        acacia_value::Value::Float(value) => format!("{value:.2}"),
+        acacia_value::Value::Bool(value) => value.to_string(),
+        acacia_value::Value::Int(value) => value.to_string(),
+        acacia_value::Value::Vec3(value) => format!("{:.2}, {:.2}, {:.2}", value.x, value.y, value.z),
+        other => other.shape().as_str().to_owned(),
     }
 }
 

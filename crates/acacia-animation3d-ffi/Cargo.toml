@@ -25,6 +25,7 @@ acacia-render3d = { path = "../acacia-render3d", default-features = false, optio
 acacia-physics3d = { path = "../acacia-physics3d", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
+acacia-value = { path = "../acacia-value" }
 serde.workspace = true
 serde_json.workspace = true
 

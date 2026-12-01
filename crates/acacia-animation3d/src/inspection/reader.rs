@@ -3,13 +3,15 @@
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackContribution, PlaybackEntry, PlaybackHandle, PlaybackPhase, PlaybackRow};
 use acacia_loader::AssetServer;
+use acacia_value::Value;
 
 use super::{
     ActiveNode, AnimatorBlending, AnimatorInspection, AnimatorPoseGraph, ChannelInspection, ClipContribution,
-    MontageContribution, OutgoingContribution, ParameterInspection, ParameterValue, TransitionInspection,
+    MontageContribution, OutgoingContribution, ParameterInspection, TransitionInspection,
 };
 use crate::components::Animator3D;
 use crate::debug::{AnimatorDebugSnapshot, PlaybackChannelDebug, TransitionDebug};
+use crate::graph::descriptor::ParameterKind;
 use crate::graph::eval::{ChannelCommand, ChannelPlayback};
 use crate::graph::node::{AnimationGraph, GraphNode, State};
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
@@ -461,30 +463,51 @@ fn parameter_values(layout: &ParameterLayout, values: &AnimationParameters) -> V
         out: &mut Vec<ParameterInspection>,
         names: &std::collections::HashMap<String, u16>,
         values: &[T],
-        value: impl Fn(T) -> ParameterValue,
+        kind: ParameterKind,
+        value: impl Fn(T) -> Value,
     ) {
         for (name, index) in names {
             if let Some(found) = values.get(usize::from(*index)) {
                 out.push(ParameterInspection {
                     name: name.clone(),
+                    kind,
                     value: value(*found),
                 });
             }
         }
     }
     let mut out = Vec::new();
-    read(&mut out, &layout.float_names, &values.floats, ParameterValue::Float);
-    read(&mut out, &layout.bool_names, &values.bools, ParameterValue::Bool);
-    read(&mut out, &layout.int_names, &values.ints, ParameterValue::Int);
+    read(
+        &mut out,
+        &layout.float_names,
+        &values.floats,
+        ParameterKind::Float,
+        Value::from_f32,
+    );
+    read(
+        &mut out,
+        &layout.bool_names,
+        &values.bools,
+        ParameterKind::Bool,
+        Value::Bool,
+    );
+    read(&mut out, &layout.int_names, &values.ints, ParameterKind::Int, |v| {
+        Value::Int(i64::from(v))
+    });
     read(
         &mut out,
         &layout.trigger_names,
         &values.triggers,
-        ParameterValue::Trigger,
+        ParameterKind::Trigger,
+        Value::Bool,
     );
-    read(&mut out, &layout.vec3_names, &values.vec3s, |value| {
-        ParameterValue::Vec3(value.to_array())
-    });
+    read(
+        &mut out,
+        &layout.vec3_names,
+        &values.vec3s,
+        ParameterKind::Vec3,
+        Value::Vec3,
+    );
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
 }

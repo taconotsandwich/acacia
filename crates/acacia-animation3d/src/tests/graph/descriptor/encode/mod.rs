@@ -1,11 +1,12 @@
 use acacia_core::AssetId;
+use acacia_value::Value;
 use glam::Vec3;
 
 use super::*;
 use crate::graph::descriptor::{
     AnimationBlendSpace1DEntry, AnimationBlendSpace2DEntry, AnimationChainIKDescriptor,
     AnimationFBIKEffectorDescriptor, AnimationLookAtDescriptor, AnimationMotionMatchDescriptor,
-    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor,
+    AnimationSlotDescriptor, AnimationSlotId, AnimationStateDescriptor, AnimationTwoBoneIKDescriptor, ParameterKind,
     decode_animation_graph_descriptor,
 };
 use crate::graph::node::{AxisLimit, FBIKBoneSetting, FBIKSolverSettings, FootPlacementConfig};
@@ -17,21 +18,22 @@ fn asset(name: &str) -> AssetId {
     AssetId::from_stable_name(name)
 }
 
-fn parameter(id: u32, name: &str, default_value: AnimationParameterDefault) -> AnimationParameterDescriptor {
+fn parameter(id: u32, name: &str, kind: ParameterKind, default_value: Value) -> AnimationParameterDescriptor {
     AnimationParameterDescriptor {
         id: AnimationParameterId(id),
         name: name.to_string(),
+        kind,
         default_value,
     }
 }
 
 fn parameters() -> Vec<AnimationParameterDescriptor> {
     vec![
-        parameter(1, "speed", AnimationParameterDefault::Float(1.25)),
-        parameter(2, "grounded", AnimationParameterDefault::Bool(true)),
-        parameter(3, "stance", AnimationParameterDefault::Int(-2)),
-        parameter(4, "jump", AnimationParameterDefault::Trigger),
-        parameter(5, "target", AnimationParameterDefault::Vec3(Vec3::new(1.0, 2.0, 3.0))),
+        parameter(1, "speed", ParameterKind::Float, Value::from_f32(1.25)),
+        parameter(2, "grounded", ParameterKind::Bool, Value::Bool(true)),
+        parameter(3, "stance", ParameterKind::Int, Value::Int(-2)),
+        parameter(4, "jump", ParameterKind::Trigger, Value::Bool(false)),
+        parameter(5, "target", ParameterKind::Vec3, Value::Vec3(Vec3::new(1.0, 2.0, 3.0))),
     ]
 }
 
@@ -400,13 +402,13 @@ fn montage_slot_round_trips_with_and_without_bone_mask() {
 }
 
 macro_rules! parameter_round_trip_test {
-    ($name:ident, $default:expr) => {
+    ($name:ident, $parameter:expr) => {
         #[test]
         fn $name() {
             let graph = AnimationGraphDescriptor {
                 source_nodes: Vec::new(),
                 skeleton_id: asset("skeleton:parameters"),
-                parameters: vec![parameter(42, "authored_parameter", $default)],
+                parameters: vec![$parameter],
                 slots: slots(),
                 nodes: vec![clip_node()],
                 output: AnimationNodeId(1),
@@ -420,23 +422,27 @@ macro_rules! parameter_round_trip_test {
 
 parameter_round_trip_test!(
     float_parameter_default_round_trips,
-    AnimationParameterDefault::Float(-3.5)
+    AnimationParameterDescriptor::float(AnimationParameterId(42), "authored_parameter", -3.5)
 );
 parameter_round_trip_test!(
     bool_parameter_default_round_trips,
-    AnimationParameterDefault::Bool(false)
+    AnimationParameterDescriptor::bool(AnimationParameterId(42), "authored_parameter", false)
 );
 parameter_round_trip_test!(
     int_parameter_default_round_trips,
-    AnimationParameterDefault::Int(-123_456)
+    AnimationParameterDescriptor::int(AnimationParameterId(42), "authored_parameter", -123_456)
 );
 parameter_round_trip_test!(
     trigger_parameter_default_round_trips,
-    AnimationParameterDefault::Trigger
+    AnimationParameterDescriptor::trigger(AnimationParameterId(42), "authored_parameter")
 );
 parameter_round_trip_test!(
     vec3_parameter_default_round_trips,
-    AnimationParameterDefault::Vec3(Vec3::new(-1.0, 2.5, 9.0))
+    AnimationParameterDescriptor::vec3(
+        AnimationParameterId(42),
+        "authored_parameter",
+        Vec3::new(-1.0, 2.5, 9.0)
+    )
 );
 
 #[test]

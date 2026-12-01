@@ -113,11 +113,11 @@ pub(super) fn blend_space(ids: SceneIds, second: AssetId) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: ids.skeleton,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "blend".into(),
-            default_value: AnimationParameterDefault::Float(0.0),
-        }],
+        parameters: vec![AnimationParameterDescriptor::float(
+            AnimationParameterId(1),
+            "blend",
+            0.0,
+        )],
         slots: Vec::new(),
         nodes: vec![AnimationNodeDescriptor::BlendSpace1D {
             id: AnimationNodeId(1),

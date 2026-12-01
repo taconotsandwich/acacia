@@ -47,11 +47,11 @@ fn compile(nodes: Vec<AnimationNodeDescriptor>, output: u32) -> AnimationGraph {
     compile_descriptor(&AnimationGraphDescriptor {
         source_nodes: Vec::new(),
         skeleton_id: AssetId::NIL,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "alpha".to_string(),
-            default_value: AnimationParameterDefault::Float(0.5),
-        }],
+        parameters: vec![AnimationParameterDescriptor::float(
+            AnimationParameterId(1),
+            "alpha",
+            0.5,
+        )],
         slots: Vec::new(),
         nodes,
         output: AnimationNodeId(output),

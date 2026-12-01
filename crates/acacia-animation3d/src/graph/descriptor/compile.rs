@@ -1,3 +1,5 @@
+use acacia_value::Value;
+
 use super::emit::{EmitNodeContext, emit_node};
 use super::*;
 
@@ -100,17 +102,17 @@ fn build_parameter_layout(
             return Err(DescriptorCompileError::DuplicateParameterName(parameter.name.clone()));
         }
 
-        let binding = match &parameter.default_value {
-            AnimationParameterDefault::Float(default) => {
+        let binding = match (parameter.kind, &parameter.default_value) {
+            (ParameterKind::Float, Value::Float(default)) => {
                 let index = layout.float_names.len() as u16;
                 layout.float_names.insert(parameter.name.clone(), index);
-                layout.float_defaults.push(*default);
+                layout.float_defaults.push(*default as f32);
                 ParameterBinding {
                     kind: ParameterKind::Float,
                     index,
                 }
             }
-            AnimationParameterDefault::Bool(default) => {
+            (ParameterKind::Bool, Value::Bool(default)) => {
                 let index = layout.bool_names.len() as u16;
                 layout.bool_names.insert(parameter.name.clone(), index);
                 layout.bool_defaults.push(*default);
@@ -119,16 +121,20 @@ fn build_parameter_layout(
                     index,
                 }
             }
-            AnimationParameterDefault::Int(default) => {
+            (ParameterKind::Int, Value::Int(default)) => {
+                let default = i32::try_from(*default).map_err(|_| DescriptorCompileError::InvalidParameterDefault {
+                    id: parameter.id.0,
+                    kind: parameter.kind,
+                })?;
                 let index = layout.int_names.len() as u16;
                 layout.int_names.insert(parameter.name.clone(), index);
-                layout.int_defaults.push(*default);
+                layout.int_defaults.push(default);
                 ParameterBinding {
                     kind: ParameterKind::Int,
                     index,
                 }
             }
-            AnimationParameterDefault::Trigger => {
+            (ParameterKind::Trigger, Value::Bool(_)) => {
                 let index = layout.trigger_names.len() as u16;
                 layout.trigger_names.insert(parameter.name.clone(), index);
                 ParameterBinding {
@@ -136,7 +142,7 @@ fn build_parameter_layout(
                     index,
                 }
             }
-            AnimationParameterDefault::Vec3(default) => {
+            (ParameterKind::Vec3, Value::Vec3(default)) => {
                 let index = layout.vec3_names.len() as u16;
                 layout.vec3_names.insert(parameter.name.clone(), index);
                 layout.vec3_defaults.push(*default);
@@ -144,6 +150,12 @@ fn build_parameter_layout(
                     kind: ParameterKind::Vec3,
                     index,
                 }
+            }
+            (kind, _) => {
+                return Err(DescriptorCompileError::InvalidParameterDefault {
+                    id: parameter.id.0,
+                    kind,
+                });
             }
         };
         bindings.insert(parameter.id, binding);

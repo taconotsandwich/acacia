@@ -57,6 +57,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-reflect = { path = "../acacia-reflect", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-value = { path = "../acacia-value" }
 glam = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
