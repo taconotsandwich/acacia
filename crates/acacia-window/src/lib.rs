@@ -70,6 +70,28 @@ impl WindowId {
     }
 }
 
+impl acacia_node::DescriptorField for WindowId {
+    fn descriptor_field_type() -> acacia_api_desc::FieldType {
+        acacia_api_desc::FieldType::U64
+    }
+
+    fn descriptor_default() -> Self {
+        Self::PRIMARY
+    }
+
+    fn encode_field(&self) -> acacia_binary::Value {
+        self.0.encode_field()
+    }
+
+    fn decode_field(
+        component: &str,
+        field: &str,
+        value: &acacia_binary::Value,
+    ) -> Result<Self, acacia_node::NodeError> {
+        u64::decode_field(component, field, value).map(Self)
+    }
+}
+
 pub const PRIMARY_WINDOW_ID: WindowId = WindowId::PRIMARY;
 
 /// Window currently being rendered by the backend.

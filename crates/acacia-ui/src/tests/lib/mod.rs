@@ -5,3 +5,4 @@ include!("reload.rs");
 include!("canvas_physical_size.rs");
 include!("canvas_target_texture.rs");
 include!("unloadable_document.rs");
+mod node_component_migration;

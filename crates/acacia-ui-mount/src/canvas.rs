@@ -1,10 +1,54 @@
-use acacia_core::{Entity, RemovalPolicy};
+use acacia_core::{AssetId, Entity, RemovalPolicy};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
+use acacia_node::DescriptorField;
 use acacia_window::WindowId;
 
 use acacia_ui_api::UiElementId;
 use acacia_ui_core::CompiledUiDocument;
+
+macro_rules! ui_enum_field {
+    ($ty:ty, $default:expr, [$($variant:ident),+ $(,)?]) => {
+        impl acacia_node::DescriptorField for $ty {
+            fn descriptor_field_type() -> acacia_api_desc::FieldType {
+                acacia_api_desc::enum_field_type!(vec![$(stringify!($variant).to_string()),+])
+            }
+
+            fn descriptor_default() -> Self {
+                $default
+            }
+
+            fn encode_field(&self) -> acacia_binary::Value {
+                let name = match self {
+                    $(Self::$variant => stringify!($variant),)+
+                };
+                acacia_binary::Value::String(name.to_string())
+            }
+
+            fn decode_field(
+                component: &str,
+                field: &str,
+                value: &acacia_binary::Value,
+            ) -> Result<Self, acacia_node::NodeError> {
+                let Some(name) = value.as_str() else {
+                    return Err(acacia_node::node_component::field_error(
+                        component,
+                        field,
+                        "must be a string",
+                    ));
+                };
+                match name {
+                    $(stringify!($variant) => Ok(Self::$variant),)+
+                    other => Err(acacia_node::node_component::field_error(
+                        component,
+                        field,
+                        format!("invalid value '{other}'"),
+                    )),
+                }
+            }
+        }
+    };
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RenderMode {
@@ -12,6 +56,12 @@ pub enum RenderMode {
     ScreenSpaceCamera,
     WorldSpace,
 }
+
+ui_enum_field!(
+    RenderMode,
+    Self::ScreenSpaceOverlay,
+    [ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace]
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanvasScaleMode {
@@ -23,6 +73,12 @@ pub enum CanvasScaleMode {
     ConstantPhysicalSize,
 }
 
+ui_enum_field!(
+    CanvasScaleMode,
+    Self::ConstantPixelSize,
+    [ConstantPixelSize, ScaleWithScreenSize, ConstantPhysicalSize]
+);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanvasScreenMatchMode {
     MatchWidthOrHeight,
@@ -30,26 +86,128 @@ pub enum CanvasScreenMatchMode {
     Shrink,
 }
 
-#[derive(Component)]
+ui_enum_field!(
+    CanvasScreenMatchMode,
+    Self::MatchWidthOrHeight,
+    [MatchWidthOrHeight, Expand, Shrink]
+);
+
+/// Preserves `FieldType::AssetRef { asset_type: None }` for `UICanvas.Document`
+/// so untyped document picker fixtures continue matching schema expectations,
+/// while world-aware deserialization upgrades the id via `AssetServer::load`.
+struct UiDocumentAssetField;
+
+impl acacia_node::DescriptorFieldGroup for UiDocumentAssetField {
+    type Value = Handle<CompiledUiDocument>;
+
+    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+        vec![acacia_api_desc::field_descriptor!(
+            field,
+            display,
+            acacia_api_desc::FieldType::AssetRef { asset_type: None },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
+        table.insert(field.to_string(), value.id().encode_field());
+    }
+
+    fn decode_group(
+        component: &str,
+        field: &str,
+        table: &acacia_binary::Table,
+    ) -> Result<Self::Value, acacia_node::NodeError> {
+        match table.get(field) {
+            Some(value) => AssetId::decode_field(component, field, value).map(Handle::new),
+            None => Ok(Handle::new(AssetId::NIL)),
+        }
+    }
+}
+
+/// Authored placeholder for optional `EntityRef` fields resolved against `World`.
+struct OptionalEntityRefField;
+
+impl acacia_node::DescriptorFieldGroup for OptionalEntityRefField {
+    type Value = Option<Entity>;
+
+    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+        vec![acacia_api_desc::field_descriptor!(
+            field,
+            display,
+            acacia_api_desc::FieldType::EntityRef,
+        )]
+    }
+
+    fn encode_group(_value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
+        table.insert(field.to_string(), acacia_binary::Value::String(String::new()));
+    }
+
+    fn decode_group(
+        component: &str,
+        field: &str,
+        table: &acacia_binary::Table,
+    ) -> Result<Self::Value, acacia_node::NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(None);
+        };
+        let Some(raw) = value.as_str() else {
+            return Err(acacia_node::node_component::field_error(
+                component,
+                field,
+                "must be a node id string",
+            ));
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Ok(None);
+        }
+        trimmed.parse::<AssetId>().map(|_| None).map_err(|error| {
+            acacia_node::node_component::field_error(component, field, format!("must be a valid UUID: {error}"))
+        })
+    }
+}
+
+#[derive(Component, acacia_node::NodeComponent)]
+#[node_component(
+    key = "acacia.ui.Canvas",
+    display = "UI Canvas",
+    category = Ui,
+    dimension = Any,
+    icon = acacia_node::EditorIcons::RECTANGLE_GROUP
+)]
 #[component(enableable)]
 pub struct UICanvas {
+    #[node_component(rename = "Document", group = UiDocumentAssetField)]
     pub document: Handle<CompiledUiDocument>,
+    #[node_component(rename = "RenderMode")]
     pub mode: RenderMode,
+    #[node_component(rename = "ScaleMode")]
     pub scale_mode: CanvasScaleMode,
+    #[node_component(rename = "TargetWindow")]
     pub target_window: WindowId,
+    #[node_component(rename = "SortOrder")]
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
     /// camera canvases; overlay and world-space canvases ignore it.
+    #[node_component(rename = "TargetCamera", group = OptionalEntityRefField)]
     pub target_camera: Option<Entity>,
     /// Placement entity for `WorldSpace` mode. Required for world-space
     /// canvases; the entity must carry either a 2D or 3D authored transform.
+    #[node_component(rename = "WorldPlacement", group = OptionalEntityRefField)]
     pub world_placement: Option<Entity>,
+    #[node_component(rename = "ReferenceResolution", default = [960.0_f32, 540.0_f32])]
     pub reference_resolution: [f32; 2],
+    #[node_component(rename = "ScreenMatchMode")]
     pub screen_match_mode: CanvasScreenMatchMode,
+    #[node_component(rename = "MatchWidthOrHeight", default = 0.5_f32)]
     pub match_width_or_height: f32,
+    #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
     pub pixels_per_unit: f32,
+    #[node_component(rename = "WorldSize", default = [1.0_f32, 1.0_f32])]
     pub world_size: [f32; 2],
+    #[node_component(rename = "DepthTest", default = true)]
     pub depth_test: bool,
+    #[node_component(rename = "FaceCamera")]
     pub face_camera: bool,
 }
 

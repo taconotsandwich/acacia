@@ -192,6 +192,33 @@ macro_rules! float_field {
 float_field!(f32, FieldType::F32);
 float_field!(f64, FieldType::F64);
 
+impl DescriptorField for [f32; 2] {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::Vec2
+    }
+
+    fn descriptor_default() -> Self {
+        [0.0, 0.0]
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::Array(alloc::vec![self[0].encode_field(), self[1].encode_field()])
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(items) = value.as_array() else {
+            return Err(field_error(component, field, "must be a 2-element array"));
+        };
+        if items.len() != 2 {
+            return Err(field_error(component, field, "must have 2 elements"));
+        }
+        Ok([
+            f32::decode_field(component, field, &items[0])?,
+            f32::decode_field(component, field, &items[1])?,
+        ])
+    }
+}
+
 macro_rules! integer_field {
     ($ty:ty, $field_type:expr, $min:expr, $max:expr) => {
         impl DescriptorField for $ty {
