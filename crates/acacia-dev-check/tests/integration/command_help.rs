@@ -12,6 +12,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             vec!["mutants", "package"],
             vec!["mutants", "render"],
             vec!["mutants", "sweep"],
+            vec!["profile-run"],
         ],
         |arguments, help| {
             Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))

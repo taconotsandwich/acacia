@@ -3,7 +3,52 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    sync::OnceLock,
 };
+
+use serde_json::Value;
+
+fn dev_check_bin() -> &'static Path {
+    static BIN: OnceLock<PathBuf> = OnceLock::new();
+    BIN.get_or_init(|| {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let output = Command::new("cargo")
+            .current_dir(&root)
+            .args([
+                "build",
+                "--locked",
+                "-p",
+                "acacia-dev-check",
+                "--bin",
+                "acacia-dev-check",
+                "--message-format=json",
+            ])
+            .stdin(Stdio::null())
+            .output()
+            .expect("build acacia-dev-check");
+        assert!(
+            output.status.success(),
+            "build acacia-dev-check failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let path = stdout
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|msg| {
+                msg["reason"] == "compiler-artifact"
+                    && msg["target"]["name"] == "acacia-dev-check"
+                    && msg["target"]["kind"]
+                        .as_array()
+                        .is_some_and(|kinds| kinds.iter().any(|k| k == "bin"))
+            })
+            .filter_map(|msg| msg["executable"].as_str().map(PathBuf::from))
+            .next_back()
+            .expect("acacia-dev-check executable in cargo json output");
+        assert!(path.is_file(), "missing {}", path.display());
+        path
+    })
+}
 
 /// A workspace holding a copy of the profile runner, which keeps its records
 /// under the target folder two levels above its own.
@@ -42,6 +87,7 @@ impl Workspace {
             .arg("demo")
             .arg(script)
             .args(args)
+            .env("ACACIA_DEV_CHECK_BIN", dev_check_bin())
             .env("ACACIA_PROFILE_INTERVAL", "0.2")
             .env_remove("CARGO_TARGET_DIR")
             .env_remove("ACACIA_PROFILE")
@@ -69,6 +115,7 @@ fn stderr(output: &Output) -> String {
 }
 
 /// The seconds of CPU time the summary says it sampled from server compiles.
+#[cfg(target_os = "macos")]
 fn sampled_compile_seconds(summary: &str) -> f64 {
     let line = summary
         .lines()
@@ -141,11 +188,38 @@ exit 3
     ] {
         assert!(summary.contains(field), "{field:?} missing from:\n{summary}");
     }
+    let summary_json: Value = serde_json::from_str(&fs::read_to_string(profile.join("summary.json")).unwrap()).unwrap();
+    assert_eq!(summary_json["schema"], 1);
+    assert_eq!(summary_json["recipe"], "demo");
+    assert_eq!(summary_json["exit_code"], 3);
+    assert_eq!(summary_json["interval_seconds"], 0.2);
+    assert!(summary_json["samples"].as_u64().unwrap() >= 2);
+    assert!(summary_json["memory"]["peak_rss_kib"].as_u64().unwrap() > 0);
+    assert!(summary_json["memory"]["host_total_kib"].as_u64().unwrap() > 0);
+
     for leftover in [".ps", ".cpu", ".peaks", ".times"] {
         assert!(!profile.join(leftover).exists(), "{leftover} left behind");
     }
 }
 
+#[test]
+fn defaults_sampling_interval_to_quarter_second() {
+    let workspace = Workspace::new();
+    let script = workspace.script("exit 0\n");
+    let output = workspace
+        .command(&script, &[])
+        .env_remove("ACACIA_PROFILE_INTERVAL")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let profile = workspace.profile();
+    let summary = fs::read_to_string(profile.join("summary.txt")).unwrap();
+    assert!(summary.contains("sampled every 0.25s;"), "{summary}");
+    let summary_json: Value = serde_json::from_str(&fs::read_to_string(profile.join("summary.json")).unwrap()).unwrap();
+    assert_eq!(summary_json["interval_seconds"], 0.25);
+}
+
+#[cfg(target_os = "macos")]
 #[test]
 fn counts_server_compiles_of_units_a_client_in_the_run_asked_for_toward_its_step() {
     for (unit, counted) in [
@@ -179,7 +253,7 @@ printf '%s\n' \
             r#"printf '%s\n' "$PPID" > "$ACACIA_PROFILE/runner"
 printf '%s\t%s\n' "$$" demo.step >> "$ACACIA_PROFILE/workers"
 printf '%s\t%s\t%s\n' demo.step 3 0.00 >> "$ACACIA_PROFILE/step-cpu"
-while ! grep -q '^demo[.]step' "$ACACIA_PROFILE/.peaks"; do sleep 0.01; done
+while ! grep -q 'demo[.]step' "$ACACIA_PROFILE/step-samples.tsv"; do sleep 0.01; done
 "#,
         );
         let output = workspace
@@ -192,18 +266,23 @@ while ! grep -q '^demo[.]step' "$ACACIA_PROFILE/.peaks"; do sleep 0.01; done
             .unwrap();
         assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
         let compiled = sampled_compile_seconds(&stderr(&output));
-        let steps = fs::read_to_string(workspace.profile().join("steps.tsv")).unwrap();
+        let profile = workspace.profile();
+        let steps = fs::read_to_string(profile.join("steps.tsv")).unwrap();
         let [step, _, step_cpu, ..] = steps.trim_end().split('\t').collect::<Vec<_>>()[..] else {
             panic!("{steps}");
         };
         assert_eq!(step, "demo.step", "{steps}");
         let step_cpu = step_cpu.parse::<f64>().unwrap();
+        let summary_json: Value =
+            serde_json::from_str(&fs::read_to_string(profile.join("summary.json")).unwrap()).unwrap();
         if counted {
             assert_eq!(compiled, 2.0, "{}", stderr(&output));
             assert_eq!(step_cpu, 2.0, "{steps}");
+            assert_eq!(summary_json["cpu"]["sccache_server_seconds"], 2.0);
         } else {
             assert_eq!(compiled, 0.0, "{}", stderr(&output));
             assert_eq!(step_cpu, 0.0, "{steps}");
+            assert_eq!(summary_json["cpu"]["sccache_server_seconds"], 0.0);
         }
     }
 }
