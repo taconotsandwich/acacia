@@ -133,12 +133,12 @@ impl<'a> Builder<'a> {
         let offset = over.as_ref().map(|o| o.offset).unwrap_or(tt_offset);
 
         let pipeline = self.effective_pipeline(material);
-        if pipeline == MaterialPipeline::Pbr {
+        if pipeline == MaterialPipelineKind::Pbr {
             self.diagnose_material_uv_sets(&name, material);
         }
 
         let core = match pipeline {
-            MaterialPipeline::Pbr => {
+            MaterialPipelineKind::Pbr => {
                 let metallic = over
                     .as_ref()
                     .map(|o| o.metallic)
@@ -159,8 +159,8 @@ impl<'a> Builder<'a> {
                     emissive_color,
                 }
             }
-            MaterialPipeline::Unlit => MaterialCore::Unlit,
-            MaterialPipeline::Stylized => {
+            MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit => MaterialCore::Unlit,
+            MaterialPipelineKind::Stylized => {
                 let o = over.as_ref();
                 MaterialCore::Stylized {
                     shade_color: o
@@ -189,17 +189,17 @@ impl<'a> Builder<'a> {
         let (albedo, albedo_sampler) = self.resolve_slot(
             over.as_ref().and_then(|o| o.albedo_texture),
             pbr.base_color_texture().map(|info| info.texture()),
-            ColorSpace::Srgb,
+            TextureColorSpace::Srgb,
         );
         textures.albedo = albedo;
         samplers.base_color = albedo_sampler;
 
         match pipeline {
-            MaterialPipeline::Pbr => {
+            MaterialPipelineKind::Pbr => {
                 let (normal, normal_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.normal_texture),
                     material.normal_texture().map(|n| n.texture()),
-                    ColorSpace::Linear,
+                    TextureColorSpace::Linear,
                 );
                 textures.normal = normal;
                 samplers.normal = normal_sampler;
@@ -207,7 +207,7 @@ impl<'a> Builder<'a> {
                 let (mr, mr_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.metallic_roughness_texture),
                     pbr.metallic_roughness_texture().map(|info| info.texture()),
-                    ColorSpace::Linear,
+                    TextureColorSpace::Linear,
                 );
                 textures.metallic_roughness = mr;
                 samplers.metallic_roughness = mr_sampler;
@@ -215,7 +215,7 @@ impl<'a> Builder<'a> {
                 let (occlusion, occlusion_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.occlusion_texture),
                     material.occlusion_texture().map(|o| o.texture()),
-                    ColorSpace::Linear,
+                    TextureColorSpace::Linear,
                 );
                 textures.occlusion = occlusion;
                 samplers.occlusion = occlusion_sampler;
@@ -223,7 +223,7 @@ impl<'a> Builder<'a> {
                 let (emissive, emissive_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.emissive_texture),
                     material.emissive_texture().map(|info| info.texture()),
-                    ColorSpace::Srgb,
+                    TextureColorSpace::Srgb,
                 );
                 textures.emissive = emissive;
                 samplers.emissive = emissive_sampler;
@@ -231,17 +231,17 @@ impl<'a> Builder<'a> {
                 let (alpha, alpha_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.alpha_texture),
                     None,
-                    ColorSpace::Linear,
+                    TextureColorSpace::Linear,
                 );
                 textures.alpha = alpha;
                 samplers.alpha = alpha_sampler;
             }
-            MaterialPipeline::Unlit => {}
-            MaterialPipeline::Stylized => {
+            MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit => {}
+            MaterialPipelineKind::Stylized => {
                 let (normal, normal_sampler) = self.resolve_slot(
                     over.as_ref().and_then(|o| o.normal_texture),
                     material.normal_texture().map(|n| n.texture()),
-                    ColorSpace::Linear,
+                    TextureColorSpace::Linear,
                 );
                 textures.normal = normal;
                 samplers.normal = normal_sampler;
@@ -255,7 +255,7 @@ impl<'a> Builder<'a> {
         let mut ext = MaterialExt {
             samplers,
             double_sided: match pipeline {
-                MaterialPipeline::Stylized => {
+                MaterialPipelineKind::Stylized => {
                     Some(over.as_ref().is_none_or(|o| o.double_sided))
                 }
                 _ => over.as_ref().map(|o| o.double_sided).or_else(|| {
@@ -268,7 +268,7 @@ impl<'a> Builder<'a> {
             ext.uv_rotation = Some(tt_rotation);
         }
 
-        if let MaterialPipeline::Pbr = pipeline {
+        if let MaterialPipelineKind::Pbr = pipeline {
             ext.emissive_strength = Some(
                 over.as_ref()
                     .map(|o| o.emissive_strength)
@@ -288,15 +288,15 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn effective_pipeline(&self, material: &gltf::Material<'a>) -> MaterialPipeline {
+    fn effective_pipeline(&self, material: &gltf::Material<'a>) -> MaterialPipelineKind {
         match self.settings.pipeline {
-            MaterialPipeline::Stylized => MaterialPipeline::Stylized,
-            MaterialPipeline::Unlit => MaterialPipeline::Unlit,
-            MaterialPipeline::Pbr => {
+            MaterialPipelineKind::Stylized => MaterialPipelineKind::Stylized,
+            MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit => MaterialPipelineKind::Unlit,
+            MaterialPipelineKind::Pbr => {
                 if material.unlit() {
-                    MaterialPipeline::Unlit
+                    MaterialPipelineKind::Unlit
                 } else {
-                    MaterialPipeline::Pbr
+                    MaterialPipelineKind::Pbr
                 }
             }
         }
@@ -328,14 +328,14 @@ impl<'a> Builder<'a> {
                     .as_ref()
                     .map(|info| gltf_sampler_to_model(&info.texture().sampler()));
                 let (combined, color_sampler) =
-                    self.intern_info_with_sampler(color_info, ColorSpace::Srgb);
+                    self.intern_info_with_sampler(color_info, TextureColorSpace::Srgb);
                 let factor_sampler = combined.and(factor_sampler);
                 (combined, factor_sampler, combined, color_sampler)
             } else {
                 let (factor_texture, factor_sampler) =
-                    self.intern_info_with_sampler(factor_info, ColorSpace::Linear);
+                    self.intern_info_with_sampler(factor_info, TextureColorSpace::Linear);
                 let (color_texture, color_sampler) =
-                    self.intern_info_with_sampler(color_info, ColorSpace::Srgb);
+                    self.intern_info_with_sampler(color_info, TextureColorSpace::Srgb);
                 (factor_texture, factor_sampler, color_texture, color_sampler)
             };
             ext.specular_texture = specular_texture;
@@ -360,14 +360,14 @@ impl<'a> Builder<'a> {
         if let Some(transmission) = material.transmission() {
             ext.transmission = Some(transmission.transmission_factor());
             let (texture, sampler) = self
-                .intern_info_with_sampler(transmission.transmission_texture(), ColorSpace::Linear);
+                .intern_info_with_sampler(transmission.transmission_texture(), TextureColorSpace::Linear);
             ext.transmission_texture = texture;
             ext.samplers.transmission = sampler;
         }
         if let Some(volume) = material.volume() {
             ext.thickness = Some(volume.thickness_factor());
             let (texture, sampler) =
-                self.intern_info_with_sampler(volume.thickness_texture(), ColorSpace::Linear);
+                self.intern_info_with_sampler(volume.thickness_texture(), TextureColorSpace::Linear);
             ext.thickness_texture = texture;
             ext.samplers.thickness = sampler;
             ext.attenuation_color = Some(volume.attenuation_color());
@@ -383,15 +383,15 @@ impl<'a> Builder<'a> {
             ext.clearcoat = Some(cc.factor);
             ext.clearcoat_roughness = Some(cc.roughness);
             let (texture, sampler) =
-                self.intern_texture_at_with_sampler(cc.texture, ColorSpace::Linear);
+                self.intern_texture_at_with_sampler(cc.texture, TextureColorSpace::Linear);
             ext.clearcoat_texture = texture;
             ext.samplers.clearcoat = sampler;
             let (texture, sampler) =
-                self.intern_texture_at_with_sampler(cc.roughness_texture, ColorSpace::Linear);
+                self.intern_texture_at_with_sampler(cc.roughness_texture, TextureColorSpace::Linear);
             ext.clearcoat_roughness_texture = texture;
             ext.samplers.clearcoat_roughness = sampler;
             let (texture, sampler) =
-                self.intern_texture_at_with_sampler(cc.normal_texture, ColorSpace::Linear);
+                self.intern_texture_at_with_sampler(cc.normal_texture, TextureColorSpace::Linear);
             ext.clearcoat_normal_texture = texture;
             ext.samplers.clearcoat_normal = sampler;
         }
@@ -402,11 +402,11 @@ impl<'a> Builder<'a> {
             ext.sheen_color = Some(sheen.color);
             ext.sheen_roughness = Some(sheen.roughness);
             let (texture, sampler) =
-                self.intern_texture_at_with_sampler(sheen.color_texture, ColorSpace::Srgb);
+                self.intern_texture_at_with_sampler(sheen.color_texture, TextureColorSpace::Srgb);
             ext.sheen_color_texture = texture;
             ext.samplers.sheen_color = sampler;
             let (texture, sampler) =
-                self.intern_texture_at_with_sampler(sheen.roughness_texture, ColorSpace::Linear);
+                self.intern_texture_at_with_sampler(sheen.roughness_texture, TextureColorSpace::Linear);
             ext.sheen_roughness_texture = texture;
             ext.samplers.sheen_roughness = sampler;
         }
@@ -415,7 +415,7 @@ impl<'a> Builder<'a> {
             .map(parse_anisotropy)
         {
             let (texture, sampler) =
-                self.intern_texture_at_with_sampler(aniso.texture, ColorSpace::Linear);
+                self.intern_texture_at_with_sampler(aniso.texture, TextureColorSpace::Linear);
             if aniso.strength != 0.0 || texture.is_some() {
                 ext.anisotropy_strength = Some(aniso.strength);
                 ext.anisotropy_rotation = Some(aniso.rotation);

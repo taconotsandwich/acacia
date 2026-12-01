@@ -177,19 +177,10 @@ impl EditorPluginSession {
             )),
             "event" => {
                 let mut failures = self.windows.event(arguments);
-                let kind = match arguments["kind"].as_str() {
-                    Some("playModeChanged") => EditorEventKind::PlayModeChanged,
-                    Some("selectionChanged") => EditorEventKind::SelectionChanged,
-                    Some("hierarchyChanged") => EditorEventKind::HierarchyChanged,
-                    Some("worldChanged") => EditorEventKind::WorldChanged,
-                    Some("undoChanged") => EditorEventKind::UndoChanged,
-                    Some("terrain2dPointSelectionChanged") => EditorEventKind::Terrain2DPointSelectionChanged,
-                    Some("tilemap3dBrushChanged") => EditorEventKind::Tilemap3DBrushChanged,
-                    Some("buildStarted") => EditorEventKind::BuildStarted,
-                    Some("buildFinished") => EditorEventKind::BuildFinished,
-                    Some("assetsChanged") => EditorEventKind::AssetsChanged,
-                    _ => return Err("Unknown editor event kind".into()),
-                };
+                let kind = arguments["kind"]
+                    .as_str()
+                    .and_then(EditorEventKind::from_wire)
+                    .ok_or("Unknown editor event kind")?;
                 failures.extend(self.context.events.raise(&EditorEvent {
                     kind,
                     data: arguments.clone(),

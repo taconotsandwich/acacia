@@ -261,11 +261,7 @@ pub struct PlayUiCanvasSnapshot {
     pub presentation: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
-pub enum ScriptReloadMode {
-    Patch,
-    Full,
-}
+use acacia_scripting_core::ScriptReloadMode;
 
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub struct ScriptReloadResult {

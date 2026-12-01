@@ -1,12 +1,11 @@
 use std::path::Path;
 
 use acacia_app::App;
+use acacia_core::SoftwareAdapterPolicy;
 use acacia_editor_play::PlayError;
 use acacia_editor_runtime::presenter::PlayAdapter;
 use acacia_gpu::GpuPlugin;
-use acacia_project::manifest::{
-    GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy, ManifestError, ProjectManifest,
-};
+use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_runtime::PlayerGraphics;
 
 /// The project's graphics settings, on `adapter`.
@@ -22,11 +21,7 @@ pub fn graphics_config(project_root: &Path, adapter: PlayAdapter) -> Result<acac
     };
     let mut config = acacia_gpu::GraphicsConfig {
         adapter: acacia_gpu::AdapterSelection {
-            preference: match graphics.device_preference {
-                GraphicsDevicePreference::Auto => acacia_gpu::DevicePreference::Auto,
-                GraphicsDevicePreference::Performance => acacia_gpu::DevicePreference::Performance,
-                GraphicsDevicePreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
-            },
+            preference: graphics.device_preference,
             software: software_adapter_policy(graphics.software_adapter),
         },
         ..acacia_gpu::GraphicsConfig::default()
@@ -38,29 +33,30 @@ pub fn graphics_config(project_root: &Path, adapter: PlayAdapter) -> Result<acac
                 config.backend = backend;
             }
         }
-        PlayAdapter::Hardware => config.adapter.software = acacia_gpu::SoftwareAdapterPolicy::Forbid,
+        PlayAdapter::Hardware => config.adapter.software = SoftwareAdapterPolicy::Forbid,
         PlayAdapter::Software => {
-            config.adapter.software = acacia_gpu::SoftwareAdapterPolicy::Require;
+            config.adapter.software = SoftwareAdapterPolicy::Require;
         }
     }
     Ok(config)
 }
 
-fn software_adapter_policy(authored: GraphicsSoftwareAdapterPolicy) -> acacia_gpu::SoftwareAdapterPolicy {
+fn software_adapter_policy(authored: SoftwareAdapterPolicy) -> SoftwareAdapterPolicy {
     match authored {
-        GraphicsSoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
-        GraphicsSoftwareAdapterPolicy::Forbid => unrequired_software_adapter_policy(),
+        SoftwareAdapterPolicy::Require => SoftwareAdapterPolicy::Require,
+        SoftwareAdapterPolicy::Forbid => unrequired_software_adapter_policy(),
+        SoftwareAdapterPolicy::Allow => SoftwareAdapterPolicy::Allow,
     }
 }
 
-fn unrequired_software_adapter_policy() -> acacia_gpu::SoftwareAdapterPolicy {
+fn unrequired_software_adapter_policy() -> SoftwareAdapterPolicy {
     #[cfg(feature = "test-support")]
     {
         acacia_gpu::test_helpers::gpu_test_adapter_policy()
     }
     #[cfg(not(feature = "test-support"))]
     {
-        acacia_gpu::SoftwareAdapterPolicy::Forbid
+        SoftwareAdapterPolicy::Forbid
     }
 }
 

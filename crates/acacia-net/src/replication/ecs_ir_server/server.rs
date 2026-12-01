@@ -7,7 +7,7 @@ use acacia_scripting_core::ScriptMutationBatch;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeRole, ReplicationBridgeSession};
+use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeSession};
 use super::super::entity::{MAX_ACTIVE_NETWORK_ENTITIES, NetworkEntityRegistry};
 use super::super::script::ScriptReplicationCatalog;
 use super::baseline::{PeerBaseline, SnapshotMaterializationCache};
@@ -25,6 +25,7 @@ use super::report::{
 use super::{
     MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS, MAX_ECS_IR_SERVER_SCRIPTS,
 };
+use crate::core::net::SessionRole;
 
 #[derive(Default)]
 pub struct EcsIrServerReplication {
@@ -385,7 +386,7 @@ impl EcsIrServerReplication {
         registry_instance: u64,
     ) -> Result<Vec<ConnectionId>, EcsIrServerError> {
         let status = bridge.status();
-        if !matches!(status.role, ReplicationBridgeRole::Server | ReplicationBridgeRole::Host) {
+        if !matches!(status.role, SessionRole::Server | SessionRole::Host) {
             return Err(EcsIrServerError::InvalidBridgeRole { role: status.role });
         }
         if status.generation == 0 {

@@ -1,5 +1,5 @@
 use crate::ragdoll::{RagdollBodyTarget, RagdollMapping, blend_physics_pose_into};
-use acacia_physics3d::{BodyType3D, Rigidbody3D};
+use acacia_physics3d::Rigidbody3D;
 use glam::Quat;
 use std::collections::BTreeMap;
 
@@ -15,7 +15,7 @@ struct PhysicsPoseScratch {
 #[derive(Default)]
 pub struct AnimationPhysicsCache {
     entries: HashMap<Entity, PhysicsPoseScratch>,
-    body_types: HashMap<Entity, BodyType3D>,
+    body_types: HashMap<Entity, BodyType>,
     body_targets: BTreeMap<Entity, Option<(Vec3, Quat)>>,
     drive_reports: HashSet<(Entity, String)>,
     blend_reports: HashSet<(Entity, String)>,
@@ -138,7 +138,7 @@ pub fn animation_drive_physics(
     }
     cache.entries.retain(|entity, _| seen.contains(entity));
     for (&body, target) in &cache.body_targets {
-        if cache.body_types.get(&body) == Some(&BodyType3D::Kinematic)
+        if cache.body_types.get(&body) == Some(&BodyType::Kinematic)
             && let Some((position, rotation)) = target
         {
             physics.move_position(body, *position);
@@ -195,7 +195,7 @@ pub fn animation_blend_physics(
             global_transform_to_mat4(*global),
             &scratch.targets,
             |body| {
-                (body_types.get(&body) == Some(&BodyType3D::Dynamic)
+                (body_types.get(&body) == Some(&BodyType::Dynamic)
                     && body_targets.get(&body).is_some_and(Option::is_some))
                 .then(|| physics.body_pose(body))
                 .flatten()

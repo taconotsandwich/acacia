@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_api_desc::DescriptorRef;
+use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use serde::{Deserialize, Serialize};
 
 use crate::{EdgeId, GraphId, GraphValue, GroupId, NodeId, NoteId, OpaqueTable, PortId, PropertyMap, VariableId};
@@ -125,21 +126,6 @@ pub struct GraphPort {
     pub extensions: OpaqueTable,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PortDirection {
-    Input,
-    Output,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PortCapacity {
-    None,
-    Single,
-    Multi,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphEdge {
     pub id: EdgeId,
@@ -174,14 +160,6 @@ pub struct GraphVariable {
     pub order: i32,
     #[serde(default)]
     pub extensions: OpaqueTable,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum VariableScope {
-    Local,
-    Input,
-    Output,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

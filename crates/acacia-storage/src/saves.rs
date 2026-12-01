@@ -3,33 +3,13 @@ use std::collections::BTreeMap;
 use acacia_binary::binary_io::{
     checked_u32_len, read_bytes, read_i64, read_str32, read_u32, write_i64, write_str32, write_u32,
 };
-use serde::{Deserialize, Serialize};
+use acacia_core::{SaveDocument, SaveSlotInfo};
 
 use super::{PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic, invalid};
 
 const MAGIC: &[u8; 4] = b"ACSV";
 const FORMAT: u32 = 1;
 pub const SAVE_SCHEMA: u32 = 1;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SaveDocument {
-    pub schema_version: u32,
-    pub timestamp_unix_seconds: i64,
-    pub metadata: BTreeMap<String, String>,
-    /// The save's value tree, as `acacia_binary::binary_value` bytes. Storage keeps it opaque.
-    pub data: Vec<u8>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub struct SaveSlotInfo {
-    pub slot_index: u32,
-    pub schema_version: u32,
-    pub timestamp_unix_seconds: i64,
-    pub playtime_seconds: Option<f64>,
-    pub thumbnail_path: Option<String>,
-    pub metadata: BTreeMap<String, String>,
-}
 
 pub(super) fn write_save(
     manager: &PersistenceManager,

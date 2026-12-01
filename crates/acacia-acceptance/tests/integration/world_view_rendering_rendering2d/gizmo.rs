@@ -1,6 +1,6 @@
+use acacia_core::GizmoTool;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_gizmos::GizmoAxis;
-use acacia_gizmos::GizmoTool;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;

@@ -14,7 +14,7 @@ impl AcaciaApp {
         }
 
         let fullscreen = match descriptor.fullscreen {
-            FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
+            WindowMode::Borderless => Some(Fullscreen::Borderless(None)),
             _ => None,
         };
         #[cfg(target_arch = "wasm32")]

@@ -1,5 +1,6 @@
 use super::*;
-use crate::data::{HeightmapFormat, TerrainData};
+use crate::data::TerrainData;
+use acacia_core::HeightmapFormat;
 
 fn dummy_alloc(format: HeightmapFormat) -> TerrainGpuAllocation {
     TerrainGpuAllocation {

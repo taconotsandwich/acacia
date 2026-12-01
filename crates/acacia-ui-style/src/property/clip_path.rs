@@ -1,3 +1,4 @@
+use acacia_ui_api::UiFillRule;
 use serde::{Deserialize, Serialize};
 
 use super::{BackgroundPosition, Corners, LengthPercentage, Sides};
@@ -13,18 +14,6 @@ pub enum ShapeRadius {
     ClosestSide,
     FarthestSide,
     Length(LengthPercentage),
-}
-
-/// Which side of a `polygon()`'s edges counts as inside.
-///
-/// A polygon that never crosses itself encloses the same points either way;
-/// the rules part company on a star or a figure of eight, where `EvenOdd`
-/// leaves the middle out and `NonZero` keeps it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum FillRule {
-    #[default]
-    NonZero,
-    EvenOdd,
 }
 
 /// CSS `clip-path`: the shape a box and everything inside it is cut to.
@@ -53,7 +42,7 @@ pub enum ClipPath {
         at: BackgroundPosition,
     },
     Polygon {
-        rule: FillRule,
+        rule: UiFillRule,
         points: Vec<[LengthPercentage; 2]>,
     },
 }

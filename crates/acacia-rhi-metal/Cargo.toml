@@ -10,6 +10,7 @@ authoring = []
 submit-validation = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
 parking_lot.workspace = true
 raw-window-handle.workspace = true

@@ -67,33 +67,8 @@ pub enum TilesetSettingsError {
 }
 
 // ---------------------------------------------------------------------------
-// Enums mirroring sprite_settings
+// `[texture]` sidecar settings
 // ---------------------------------------------------------------------------
-
-/// Sampler filter mode (mirrors `acacia_render2d::SpriteFilter`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TilesetFilter {
-    Nearest,
-    Linear,
-}
-
-/// Sampler wrap mode (mirrors `acacia_render2d::SpriteWrap`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TilesetWrap {
-    Clamp,
-    Repeat,
-    Mirror,
-}
-
-/// Colour-space classification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TilesetColorSpace {
-    Srgb,
-    Linear,
-}
 
 // ---------------------------------------------------------------------------
 // Collision settings (TOML-serialisable mirror of StoredTileCollision)
@@ -262,24 +237,6 @@ impl SlicingMode {
 
 /// Override for the compressed texture format on a tileset import.
 ///
-/// When omitted, the per-platform profile chooses the format (BC on
-/// desktop, ASTC on mobile, ETC2 on web). Projects that hit encoder
-/// bugs on a specific atlas — for instance, some encoders crash on
-/// very large multi-source composites with many solid-alpha blocks —
-/// can pin `format = "original"` to ship the texture uncompressed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TilesetFormatOverride {
-    /// Ship the texture uncompressed as RGBA8.
-    Original,
-    /// Force BC7 (desktop default; redundant when on desktop).
-    Bc,
-    /// Force ASTC 4x4 (mobile default; redundant when on mobile).
-    Astc,
-    /// Force ETC2 RGBA (web default; redundant when on web).
-    Etc2,
-}
-
 /// `[texture]` sub-table of a `.tilesetimport` file.
 ///
 /// Every field is `Option<T>` so partial sidecars work. Defaults are applied
@@ -287,11 +244,11 @@ pub enum TilesetFormatOverride {
 #[derive(Debug, Default, Clone, Deserialize)]
 pub struct TilesetTextureSettings {
     #[serde(default)]
-    pub filter: Option<TilesetFilter>,
+    pub filter: Option<acacia_core::FilterMode>,
     #[serde(default)]
-    pub wrap: Option<TilesetWrap>,
+    pub wrap: Option<acacia_core::TextureWrapMode>,
     #[serde(default)]
-    pub color_space: Option<TilesetColorSpace>,
+    pub color_space: Option<acacia_core::TextureColorSpace>,
     #[serde(default)]
     pub premultiplied: Option<bool>,
     /// Atlas padding between tiles when repacking, in pixels.
@@ -300,7 +257,7 @@ pub struct TilesetTextureSettings {
     /// Override the per-platform compressed format. `None` keeps the
     /// platform profile's choice.
     #[serde(default)]
-    pub format: Option<TilesetFormatOverride>,
+    pub format: Option<acacia_asset::TextureFormatOverride>,
     /// Art pixels that span one world unit on every emitted tile sprite.
     /// `None` keeps the 2D convention of [`DEFAULT_PIXELS_PER_UNIT`].
     #[serde(default)]
@@ -322,13 +279,13 @@ impl TilesetTextureSettings {
     /// Apply engine defaults for any field still `None` after merging.
     pub fn apply_defaults(&mut self) {
         if self.filter.is_none() {
-            self.filter = Some(TilesetFilter::Nearest);
+            self.filter = Some(acacia_core::FilterMode::Nearest);
         }
         if self.wrap.is_none() {
-            self.wrap = Some(TilesetWrap::Clamp);
+            self.wrap = Some(acacia_core::TextureWrapMode::Clamp);
         }
         if self.color_space.is_none() {
-            self.color_space = Some(TilesetColorSpace::Srgb);
+            self.color_space = Some(acacia_core::TextureColorSpace::Srgb);
         }
         if self.premultiplied.is_none() {
             self.premultiplied = Some(true);

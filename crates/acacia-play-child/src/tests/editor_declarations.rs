@@ -31,7 +31,7 @@ fn field_drawer_names_are_qualified_only_for_rust_attributes() {
 fn window_entry(plugin: &'static str, id: &'static str) -> EditorDeclaration {
     EditorDeclaration {
         plugin,
-        kind: EditorDeclarationKind::Window(EditorWindow {
+        kind: EditorDeclarationKind::Window(EditorWindowDescriptor {
             id,
             title: "Window",
             category: "Fixture",
@@ -48,7 +48,7 @@ fn a_windows_instance_policy_reaches_the_shared_declaration_document() {
     let EditorDeclarationKind::Window(ref mut window) = entry.kind else {
         unreachable!();
     };
-    window.instances = EditorWindowInstances::Multiple;
+    window.instances = acacia_script_manifest::editor::EditorWindowInstances::Multiple;
     let document = acacia_script_manifest::editor::parse_declarations(&declarations_json(&[entry]).unwrap()).unwrap();
     assert_eq!(
         document.windows[0].instances,

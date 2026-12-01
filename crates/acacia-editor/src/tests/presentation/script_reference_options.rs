@@ -1,10 +1,10 @@
 use super::*;
 use crate::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
-use crate::state::{EditorState, ScriptDimension};
+use crate::state::{EditorState, NodeDimension};
 use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldDescriptor, FieldType};
 
 fn check_script_reference_picker(owner: &str, target: &str, target_key: &str, native: bool) {
-    let mut owner_behavior = ScriptBehaviorEntry::managed(owner, "Owner", 1, 0, ScriptDimension::General).unwrap();
+    let mut owner_behavior = ScriptBehaviorEntry::managed(owner, "Owner", 1, 0, NodeDimension::General).unwrap();
     if native {
         owner_behavior.descriptor.key = DescriptorKey::new(format!("script://Rust/{owner}")).unwrap();
     }
@@ -14,7 +14,7 @@ fn check_script_reference_picker(owner: &str, target: &str, target_key: &str, na
             component_type: DescriptorRef::new(DescriptorKey::new(target_key).unwrap()),
         },
     )];
-    let mut target_behavior = ScriptBehaviorEntry::managed(target, "Target", 2, 0, ScriptDimension::General).unwrap();
+    let mut target_behavior = ScriptBehaviorEntry::managed(target, "Target", 2, 0, NodeDimension::General).unwrap();
     target_behavior.descriptor.key = DescriptorKey::new(target_key).unwrap();
     let mut state = EditorState::default();
     let behaviors = vec![owner_behavior, target_behavior];

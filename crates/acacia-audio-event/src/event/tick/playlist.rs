@@ -6,7 +6,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::sync::Arc;
 
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 use super::EventTick;
 use crate::event::music::{HeldSegment, MusicEntry, PlaylistRun, entry_seconds, music_boundary, stop_event_voices_at};
@@ -340,7 +340,7 @@ fn segment_definition(
         instance.nested.pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
     }
     let handle = instance.nested.pending.as_ref().expect("resolved segment");
-    if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+    if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
         return Err(unavailable(handle.error().map_or_else(
             || "the event asset is missing".into(),
             |error| error.to_string(),

@@ -152,7 +152,7 @@ fn web_release_compression_and_configured_c_tools_round_trip() {
                 .group_descriptor(entry.content_group)
                 .unwrap()
                 .compression,
-            Compression::Zstd,
+            acacia_core::PackCompression::Zstd,
         );
     }
     let invocations = std::fs::read_to_string(&project.compiler_log).unwrap();

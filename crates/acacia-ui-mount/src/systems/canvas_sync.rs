@@ -1,8 +1,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use acacia_core::AssetState;
 use acacia_ecs::{Active, Resource, World};
-use acacia_loader::{AssetEvent, AssetServer, HandleState};
+use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_api::{UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_window::WindowId;
@@ -120,8 +121,8 @@ fn report_unloadable_document(
     canvas: &UICanvas,
 ) {
     let refusal = match canvas.document.state() {
-        HandleState::Failed => "failed to load",
-        HandleState::Missing => "is missing",
+        AssetState::Failed => "failed to load",
+        AssetState::Missing => "is missing",
         _ => return,
     };
     let id = canvas.document.id();
@@ -192,7 +193,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let physical_size_scale = scratch.physical_scales.get(&target_window).copied().unwrap_or(1.0);
             scratch.active_entities.insert(entity);
             let cached = assets.as_deref().and_then(|assets| assets.get(canvas.document.id()));
-            if cached.is_none() && matches!(canvas.document.state(), HandleState::Failed | HandleState::Missing) {
+            if cached.is_none() && matches!(canvas.document.state(), AssetState::Failed | AssetState::Missing) {
                 report_unloadable_document(&mut scratch.reported_failures, server.as_deref(), entity, canvas);
                 scratch.stale_entities.push(entity);
                 return;
@@ -277,7 +278,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             };
 
             if let Some(doc) = cached_document.as_ref()
-                && canvas.document.state() == acacia_loader::HandleState::NotLoaded
+                && canvas.document.state() == acacia_core::AssetState::NotLoaded
             {
                 canvas.document.set_loading();
                 canvas.document.set_loaded(doc.as_ref().clone());

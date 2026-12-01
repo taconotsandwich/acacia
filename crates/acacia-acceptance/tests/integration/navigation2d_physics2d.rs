@@ -1,13 +1,11 @@
 use acacia_app::App;
-use acacia_core::Aabb2D;
-use acacia_core::AssetId;
-use acacia_core::RectInt;
+use acacia_core::{Aabb2D, AssetId, BodyType, RectInt};
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2D};
-use acacia_physics2d::{BodyType2D, Rigidbody2D};
+use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
     TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
@@ -61,7 +59,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );
@@ -99,7 +97,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
         assert!(mesh.locate(polygon_bay).is_some());
         assert!(mesh.locate(Vec2::ZERO).is_some());
     }
-    app.world.get_component_mut::<Rigidbody2D>(entity).unwrap().body_type = BodyType2D::Dynamic;
+    app.world.get_component_mut::<Rigidbody2D>(entity).unwrap().body_type = BodyType::Dynamic;
     NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
     let nav = app.world.resource::<NavigationWorld2D>();
     let mesh = nav.get_query(0).unwrap().navmesh();

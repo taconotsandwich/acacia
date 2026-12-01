@@ -5,10 +5,10 @@
 
 use acacia_script_rs::editor::{
     EDITOR_DECLARATIONS, EditorAssetAction, EditorCommand, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer,
-    EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut, GizmoTarget,
-    GizmoType, draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing, on_code_loaded,
-    on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay, settings_page,
-    shortcut,
+    EditorHook, EditorMenuItem, EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut,
+    GizmoTarget, GizmoType, draw_gizmo, editor_window, menu_item, on_code_deinitializing, on_code_initializing,
+    on_code_loaded, on_code_unloading, on_entering_edit_mode, on_exiting_edit_mode, on_exiting_play_mode, overlay,
+    settings_page, shortcut,
 };
 
 use super::crate_name;
@@ -95,10 +95,8 @@ struct NotesWindow;
 
 #[test]
 fn editor_window_attributes_declare_options_and_defaults() {
-    use acacia_script_rs::editor::{
-        EditorWindowInstances::{Multiple, Single},
-        EditorWindowOpens,
-    };
+    use acacia_script_manifest::editor::EditorWindowInstances::{Multiple, Single};
+    use acacia_script_rs::editor::EditorWindowOpens;
     const PALETTE_OPENS: &[EditorWindowOpens] = &[
         EditorWindowOpens {
             data_type: "PaletteData",
@@ -123,7 +121,7 @@ fn editor_window_attributes_declare_options_and_defaults() {
         ("tests.window.notes", "NotesWindow", "General", "Right", Single, &[]),
     ] {
         assert!(EDITOR_DECLARATIONS.contains(&declared(EditorDeclarationKind::Window(
-            acacia_script_rs::editor::EditorWindow {
+            acacia_script_rs::editor::EditorWindowDescriptor {
                 id,
                 title,
                 category,
@@ -256,12 +254,12 @@ fn draw_gizmo_declares_a_drawer_for_the_script_in_the_states_it_names() {
 #[test]
 fn overlay_declares_the_type_as_a_viewport_overlay() {
     for expected in [
-        EditorOverlay {
+        EditorOverlayDescriptor {
             id: "tests.overlay.stats",
             title: "Stats",
             default_display: true,
         },
-        EditorOverlay {
+        EditorOverlayDescriptor {
             id: "tests.overlay.grid",
             title: "GridOverlay",
             default_display: false,

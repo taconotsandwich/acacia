@@ -5,8 +5,7 @@ fn engine_metal_library_covers_the_validated_corpus() {
     let registry = crate::package_shaders::registry();
     let report = acacia_shader_aot::validate_registries(&registry.registries).unwrap();
     let library =
-        acacia_shader_aot::build_shader_library(&registry.registries, &[acacia_shader_aot::ShaderBackend::Metal])
-            .unwrap();
+        acacia_shader_aot::build_shader_library(&registry.registries, &[acacia_core::ShaderBackend::Metal]).unwrap();
     assert_eq!(library.len(), report.total_variants);
     assert!(
         library

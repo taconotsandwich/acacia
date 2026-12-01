@@ -4,15 +4,16 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::App;
+use acacia_core::CompareFunction;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, ColorWrites, CompareFunction, Extent3d, GpuDevice, MultisampleState,
-    PipelineCache, PrimitiveState, SamplerCache, ShaderStages, StencilState, TextureDescriptor, TextureDimension,
-    TextureFormat, TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
+    BindGroupStore, BufferPool, BufferStore, ColorWrites, Extent3d, GpuDevice, MultisampleState, PipelineCache,
+    PrimitiveState, SamplerCache, ShaderStages, StencilState, TextureDescriptor, TextureDimension, TextureFormat,
+    TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};

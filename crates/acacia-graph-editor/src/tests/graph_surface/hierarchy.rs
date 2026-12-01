@@ -4,13 +4,14 @@
 use acacia_core::Rect;
 
 use crate::session::GraphEditing;
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor::state::ComponentArrayOp;
 use acacia_graph::{
     DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDocument, GraphElementId, GraphId,
-    GraphListValue, GraphSchema, GraphTemplate, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortCapacity,
-    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
+    GraphListValue, GraphSchema, GraphTemplate, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor,
+    PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
 };
 
 use super::super::commands;

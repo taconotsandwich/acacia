@@ -196,7 +196,6 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiPhysicsQuery"
         | "FfiRaycastHit"
         | "BVec3"
-        | "BodyType3D"
         | "FfiRigidbody3D" => Some("acacia-physics3d"),
         "FfiColliderProps2D"
         | "FfiCircleCollider2D"
@@ -207,8 +206,8 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiPhysicsQuery2D"
         | "FfiRaycastHit2D"
         | "BVec2"
-        | "BodyType2D"
         | "FfiRigidbody2D" => Some("acacia-physics2d"),
+        "BodyType" => Some("internal-physics"),
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => Some("acacia-input"),
         "FfiNavMeshHit3D" | "FfiNavMeshBakeSettings3D" | "FfiNavMeshStats3D" => Some("acacia-navigation3d"),
         "FfiNavMeshHit2D" | "FfiNavMeshBakeSettings2D" => Some("acacia-navigation2d"),
@@ -236,26 +235,12 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiVolumetricFog" => Some("acacia-environment3d"),
         "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
         "FfiWaterSurface" | "FfiWaterSample" | "FfiBuoyancy" => Some("acacia-water"),
-        "HandleState"
-        | "Entity"
-        | "Vec2"
-        | "Vec3"
-        | "Quat"
-        | "FfiTransform3D"
-        | "FfiTransform2D"
-        | "ComponentTypeId"
-        | "ScriptTypeId"
-        | "GCHandle"
-        | "StatusCode"
-        | "FfiColor"
-        | "ValueShape"
-        | "StepPosition"
-        | "EaseDirection"
-        | "CurveInterpolation"
-        | "FfiEase"
-        | "FfiCurveValue"
-        | "FfiCurveKey"
-        | "FfiWindowDescriptor" => Some("acacia-core"),
+        "FfiWindowDescriptor" | "WindowMode" => Some("acacia-window"),
+        "AssetState" | "Entity" | "Vec2" | "Vec3" | "Quat" | "FfiTransform3D" | "FfiTransform2D"
+        | "ComponentTypeId" | "ScriptTypeId" | "GCHandle" | "StatusCode" | "FfiColor" | "ValueShape"
+        | "StepPosition" | "EaseDirection" | "CurveInterpolation" | "FfiEase" | "FfiCurveValue" | "FfiCurveKey" => {
+            Some("acacia-core")
+        }
         _ => None,
     }
 }

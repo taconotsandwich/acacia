@@ -9,7 +9,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::AssetId;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use glam::{Affine3A, IVec3, Vec3};
 
@@ -266,7 +267,7 @@ fn loaded_mesh(server: Option<&AssetServer>, id: AssetId) -> Result<Option<Arc<M
     let handle = mesh_handle(server, id);
     match handle.get() {
         Some(mesh) => Ok(Some(mesh)),
-        None if matches!(handle.state(), HandleState::Failed | HandleState::Missing) => Ok(None),
+        None if matches!(handle.state(), AssetState::Failed | AssetState::Missing) => Ok(None),
         None => Err(Pending),
     }
 }

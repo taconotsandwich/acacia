@@ -85,10 +85,10 @@ fn an_inline_run_keys_on_the_direction_its_paragraph_was_shaped_in() {
 
     assert_eq!(
         directions("direction: ltr;"),
-        acacia_ui_text::Direction::Ltr
+        acacia_ui_style::Direction::Ltr
     );
     assert_eq!(
         directions("direction: rtl;"),
-        acacia_ui_text::Direction::Rtl
+        acacia_ui_style::Direction::Rtl
     );
 }

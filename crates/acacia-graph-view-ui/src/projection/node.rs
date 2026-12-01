@@ -1,7 +1,6 @@
 use super::{NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT, ProjectedRecord, screen_position_size, style};
-use acacia_graph_view::{
-    GraphViewElementId, GraphViewNode, GraphViewPortDirection, GraphViewState, GraphViewTelemetry,
-};
+use acacia_core::PortDirection;
+use acacia_graph_view::{GraphViewElementId, GraphViewNode, GraphViewState, GraphViewTelemetry};
 
 pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<ProjectedRecord> {
     let bounds = screen_position_size(node.position(), node.size(), state);
@@ -32,7 +31,7 @@ pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<Proje
         record.text("label", port.descriptor().label());
         record.text("category", "");
         record.text("body", "");
-        let direction = if port.direction() == GraphViewPortDirection::Output {
+        let direction = if port.direction() == PortDirection::Output {
             "graph-port-output"
         } else {
             "graph-port-input"

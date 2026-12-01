@@ -1,13 +1,13 @@
 use super::*;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -212,7 +212,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     assert_eq!(next, [3.0 / 128.0, 4.0 / 128.0, 5.0 / 128.0, 6.0 / 128.0, 7.0 / 128.0]);
     assert_eq!(clock.current_samples(), 8);
     assert_eq!(control.current_generation(), generation);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert!(!recording.status().finished);
     producer.pump();
     let mut following = [0.0; 8];
@@ -360,7 +360,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         .unwrap();
 
     crate::workloads::wait::wait_until("the device never started its voice", None, || {
-        (monitor.read().state == PlaybackState::Playing).then_some(())
+        (monitor.read().state == AudioRenderState::Playing).then_some(())
     });
     for (cycle, rate) in [44_100, 96_000, 48_000].into_iter().enumerate() {
         let before = resources.clock.current_samples();
@@ -384,7 +384,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
             None,
             || ((resources.clock.current_samples() > before) && (monitor.played_seconds() > position)).then_some(()),
         );
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert_eq!(control.current_generation(), generation);
     }
     eprintln!(
@@ -401,7 +401,7 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
     crate::workloads::wait::wait_until("a rejected replacement stopped the active device", None, || {
         (resources.clock.current_samples() > before).then_some(())
     });
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     let retired = stream.consumer.clone();
     let port = retired.active.load(Ordering::Acquire) >> 1;
     let mut adapter =

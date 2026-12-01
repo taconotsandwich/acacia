@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::{Mutex, Once, OnceLock};
 
-use acacia_gpu::{GpuDevice, GpuError, SoftwareAdapterPolicy};
+use acacia_gpu::{DeviceClass, GpuDevice, GpuError};
 
 pub use acacia_gpu::test_helpers::{
     GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass,
@@ -132,7 +132,7 @@ pub fn linked_gpu() -> Option<GpuDevice> {
 /// says otherwise.
 pub fn play_project_on_linked_gpu(project: &Path) {
     let gpu = linked_gpu().expect("the project renders on a GPU");
-    let software = SoftwareAdapterPolicy::Require.admits(gpu.adapter_info().device_class);
+    let software = matches!(gpu.adapter_info().device_class, DeviceClass::Software);
     let path = project.join("acacia.toml");
     let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest

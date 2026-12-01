@@ -21,12 +21,12 @@
 //! indirect call into the image that owns the table.
 //!
 //! The seam names the fourteen *operations* rather than forwarding an
-//! `AssetOpError` or a `HandleState`, for the reason
+//! `AssetOpError` or a `AssetState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
 //! which `acacia-scripting-core` links only under its `assets` feature, and the
 //! two images do not agree on that feature set. What crosses instead is the
-//! flat [`AssetError`] and the mirrored [`AssetState`], neither of which has a
+//! flat [`AssetError`] and [`acacia_core::AssetState`], neither of which has a
 //! feature to disagree about.
 //!
 //! # Why owned buffers cross as out-parameters
@@ -45,7 +45,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::any::Any;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, AssetState};
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::StatusCode;
 pub use acacia_scripting_core::spawn::{SpawnOptions, SpawnPlacement};
@@ -58,8 +58,6 @@ impl acacia_core::Asset for NodeAsset {
     const TYPE_NAME: &'static str = "acacia.node.nodeasset";
 }
 
-#[cfg(feature = "assets")]
-use acacia_loader::HandleState;
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, asset_path, binary_asset, handle_error_message, handle_progress, handle_state,
@@ -115,28 +113,6 @@ pub enum AssetError {
     WrongType,
 }
 
-/// How far along the asset a handle stands for is.
-///
-/// A mirror of `acacia_loader::HandleState`, discriminant for discriminant.
-/// `acacia-loader` sits behind `acacia-scripting-core`'s `assets` feature, which
-/// the host and a plugin do not agree on, so the real enum cannot cross
-/// [`AssetSeam`]; this one has no dependency to disagree about. The two are
-/// pinned together by an executed test over every variant.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AssetState {
-    /// The load has not started.
-    NotLoaded = 0,
-    /// The load is in flight.
-    Loading = 1,
-    /// The asset is resident and readable.
-    Loaded = 2,
-    /// The load ran and failed; the handle carries the message.
-    Failed = 3,
-    /// Nothing the catalog knows answers to this asset's id.
-    Missing = 4,
-}
-
 /// The one place an `AssetOpError` becomes the code that crosses the seam.
 ///
 /// No entry on this seam takes group-table or index arguments, so a script
@@ -159,21 +135,6 @@ fn flatten(error: AssetOpError) -> AssetError {
         AssetOpError::AssetIdNotFound(_) | AssetOpError::AssetKeyNotFound(_) => AssetError::AssetIdNotFound,
         AssetOpError::NotLoaded(_) => AssetError::NotLoaded,
         AssetOpError::Load(_) => AssetError::LoadFailed,
-    }
-}
-
-/// The one place a `HandleState` becomes the state that crosses the seam.
-///
-/// Exhaustive on purpose: a new loader state fails to compile here until the
-/// mirror grows its counterpart.
-#[cfg(feature = "assets")]
-fn mirror_state(state: HandleState) -> AssetState {
-    match state {
-        HandleState::NotLoaded => AssetState::NotLoaded,
-        HandleState::Loading => AssetState::Loading,
-        HandleState::Loaded => AssetState::Loaded,
-        HandleState::Failed => AssetState::Failed,
-        HandleState::Missing => AssetState::Missing,
     }
 }
 
@@ -269,7 +230,7 @@ impl AssetSeam {
             with_loaded: |handle, visit| with_loaded_asset(handle, visit).map_err(flatten),
             load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
-            state: |handle| handle_state(handle).map(mirror_state).map_err(flatten),
+            state: |handle| handle_state(handle).map_err(flatten),
             progress: |handle| handle_progress(handle).map_err(flatten),
             error_message: |handle, out| match handle_error_message(handle).map_err(flatten)? {
                 Some(message) => {

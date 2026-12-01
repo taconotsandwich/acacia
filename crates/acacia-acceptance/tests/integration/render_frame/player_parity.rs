@@ -6,6 +6,7 @@ use acacia_core::Aabb2D;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use acacia_core::PackCompression;
 use acacia_core::{Asset, AssetId};
 use acacia_editor_play::FrameDescriptor;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
@@ -13,9 +14,7 @@ use acacia_editor_play::{PlayModeBackend, PresentTarget};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
-use acacia_loader::{
-    GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy as ManifestAdapterPolicy,
-};
+use acacia_loader::{GraphicsManifest, RuntimeManifest};
 use acacia_node::{NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world};
 use acacia_paths::AcaciaPaths;
 use acacia_render::ScreenSize;
@@ -395,8 +394,7 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
         .iter()
         .map(|asset| (asset.id, asset.bytes.as_slice()))
         .collect::<Vec<_>>();
-    let group = acacia_asset::encode_asset_group_v1(acacia_asset::AssetGroupCompressionV1::None, &payloads)
-        .expect("encode content group");
+    let group = acacia_asset::encode_asset_group_v1(PackCompression::None, &payloads).expect("encode content group");
     let entries = assets
         .iter()
         .zip(group.records())
@@ -415,7 +413,7 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
     let groups = [acacia_loader::GroupDescriptor {
         id: acacia_loader::GroupId(0),
         file: GROUP_FILE.to_string(),
-        compression: acacia_loader::Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     }];
     std::fs::write(data.join(GROUP_FILE), group.into_bytes()).expect("write content group");

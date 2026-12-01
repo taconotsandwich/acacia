@@ -1,3 +1,4 @@
+use acacia_core::{CompareFunction, FilterMode};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -62,35 +63,11 @@ pub enum AddressMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum FilterMode {
-    Nearest,
-    Linear,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SamplerBorderColor {
     TransparentBlack,
     OpaqueBlack,
     OpaqueWhite,
     Zero,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum MipmapFilterMode {
-    Nearest,
-    Linear,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum CompareFunction {
-    Never,
-    Less,
-    Equal,
-    LessEqual,
-    Greater,
-    NotEqual,
-    GreaterEqual,
-    Always,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -101,7 +78,7 @@ pub struct SamplerDescriptor {
     pub address_mode_w: AddressMode,
     pub mag_filter: FilterMode,
     pub min_filter: FilterMode,
-    pub mipmap_filter: MipmapFilterMode,
+    pub mipmap_filter: FilterMode,
     pub lod_min_clamp: f32,
     pub lod_max_clamp: f32,
     pub compare: Option<CompareFunction>,
@@ -118,7 +95,7 @@ impl Default for SamplerDescriptor {
             address_mode_w: AddressMode::ClampToEdge,
             mag_filter: FilterMode::Nearest,
             min_filter: FilterMode::Nearest,
-            mipmap_filter: MipmapFilterMode::Nearest,
+            mipmap_filter: FilterMode::Nearest,
             lod_min_clamp: 0.0,
             lod_max_clamp: 32.0,
             compare: None,

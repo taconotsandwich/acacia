@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::FadeShape;
+use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
@@ -7,8 +8,8 @@ use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions, voice::preset::AudioPreset,
-    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+    voice::oscillator::OscillatorOptions, voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
+    voice::time_stretch::TimeStretchQuality,
 };
 use std::sync::Arc;
 
@@ -139,7 +140,7 @@ fn transpose_curves_are_callback_independent_and_preserve_source_duration() {
         f.render(&mut output, chunk);
         assert!(output[..31].iter().all(|sample| *sample == 0.0));
         assert!(output[24_032..].iter().all(|sample| *sample == 0.0));
-        assert_eq!(monitor.read().state, PlaybackState::Finished);
+        assert_eq!(monitor.read().state, AudioRenderState::Finished);
         assert!((monitor.position_seconds() - 0.5).abs() < 1e-8);
         for (range, expected) in [(2_000..6_000, 375.0), (11_000..14_000, 750.0), (20_000..23_500, 187.5)] {
             let hz = frequency(&output[range]);

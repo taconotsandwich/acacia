@@ -1,8 +1,9 @@
 use super::*;
 use acacia_binary::binary_value;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -224,9 +225,9 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
             ..defaults()
         };
         assert_eq!(set(entity, data), StatusCode::Ok);
-        assert_eq!(profile_of(), (id, HandleState::Loaded));
+        assert_eq!(profile_of(), (id, AssetState::Loaded));
         assert_eq!(set(entity, defaults()), StatusCode::Ok);
-        assert_eq!(profile_of(), (AssetId::NIL, HandleState::NotLoaded));
+        assert_eq!(profile_of(), (AssetId::NIL, AssetState::NotLoaded));
     })
     .expect("no world is bound");
 }

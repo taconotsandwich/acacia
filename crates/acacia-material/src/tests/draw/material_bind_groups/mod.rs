@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{MaterialPipelineKind, TextureColorSpace};
 use acacia_image::ImageFormat;
 use std::sync::Arc;
 
@@ -143,14 +144,14 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     let mut store = MaterialBindGroupStore::new();
     let stale_image = Arc::new((*current_image).clone());
     store.textures.insert(
-        MaterialTextureKey::new(missing_texture_id, UploadColorSpace::Srgb, &stale_image),
+        MaterialTextureKey::new(missing_texture_id, TextureColorSpace::Srgb, &stale_image),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             _source: Arc::clone(&stale_image),
         },
     );
     store.textures.insert(
-        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear, &stale_image),
+        MaterialTextureKey::new(changed_texture_id, TextureColorSpace::Linear, &stale_image),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             _source: stale_image,
@@ -169,7 +170,7 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     assert!(store.textures.is_empty());
 
     store.textures.insert(
-        MaterialTextureKey::new(changed_texture_id, UploadColorSpace::Linear, &current_image),
+        MaterialTextureKey::new(changed_texture_id, TextureColorSpace::Linear, &current_image),
         MaterialTextureEntry {
             texture: TextureHandle::PLACEHOLDER,
             _source: Arc::clone(&current_image),
@@ -185,7 +186,7 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     );
     assert!(store.textures.contains_key(&MaterialTextureKey::new(
         changed_texture_id,
-        UploadColorSpace::Linear,
+        TextureColorSpace::Linear,
         &current_image,
     )));
 
@@ -212,27 +213,27 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
     let cases = [
         (
             ImageFormat::Rgba8,
-            UploadColorSpace::Srgb,
+            TextureColorSpace::Srgb,
             acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
         ),
         (
             ImageFormat::Rgba8,
-            UploadColorSpace::Linear,
+            TextureColorSpace::Linear,
             acacia_gpu::api::TextureFormat::Rgba8Unorm,
         ),
         (
             ImageFormat::Bc7,
-            UploadColorSpace::Srgb,
+            TextureColorSpace::Srgb,
             acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
         ),
         (
             ImageFormat::Bc7,
-            UploadColorSpace::Linear,
+            TextureColorSpace::Linear,
             acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
         ),
         (
             ImageFormat::Astc4x4,
-            UploadColorSpace::Srgb,
+            TextureColorSpace::Srgb,
             acacia_gpu::api::TextureFormat::Astc {
                 block: acacia_gpu::api::AstcBlock::B4x4,
                 channel: acacia_gpu::api::AstcChannel::UnormSrgb,
@@ -240,7 +241,7 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
         ),
         (
             ImageFormat::Astc4x4,
-            UploadColorSpace::Linear,
+            TextureColorSpace::Linear,
             acacia_gpu::api::TextureFormat::Astc {
                 block: acacia_gpu::api::AstcBlock::B4x4,
                 channel: acacia_gpu::api::AstcChannel::Unorm,
@@ -248,12 +249,12 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
         ),
         (
             ImageFormat::Etc2,
-            UploadColorSpace::Srgb,
+            TextureColorSpace::Srgb,
             acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
         ),
         (
             ImageFormat::Etc2,
-            UploadColorSpace::Linear,
+            TextureColorSpace::Linear,
             acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
         ),
     ];
@@ -265,8 +266,8 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
 
 #[test]
 fn pipeline_texture_slots_select_expected_color_spaces() {
-    let srgb = UploadColorSpace::Srgb;
-    let linear = UploadColorSpace::Linear;
+    let srgb = TextureColorSpace::Srgb;
+    let linear = TextureColorSpace::Linear;
     let pbr = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Pbr);
     assert_eq!(
         pbr,
@@ -305,8 +306,8 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
         data: vec![255, 255, 255, 255],
         mips: Vec::new(),
     });
-    let srgb_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Srgb, &source);
-    let linear_key = MaterialTextureKey::new(asset_id, UploadColorSpace::Linear, &source);
+    let srgb_key = MaterialTextureKey::new(asset_id, TextureColorSpace::Srgb, &source);
+    let linear_key = MaterialTextureKey::new(asset_id, TextureColorSpace::Linear, &source);
     let mut store = MaterialBindGroupStore::new();
     store.textures.insert(
         srgb_key,

@@ -1,7 +1,6 @@
 use acacia_ecs::World;
 use acacia_scripting_core::ScriptTypeMap;
 
-use super::super::bridge::ReplicationBridgeRole;
 use super::super::ecs_ir_client::EcsIrClientReplication;
 use super::super::ecs_ir_server::EcsIrServerReplication;
 use super::super::entity::{NetworkEntityRegistry, NetworkEntityRegistryDomain};
@@ -13,6 +12,7 @@ use super::super::script::{
 use super::disconnect::disconnect_all;
 use super::state::{CatalogSourceIdentity, EcsIrRuntimeState, RuntimeResources, SessionIdentity};
 use super::status::{record_runtime_error_without_peer, truncate_error};
+use crate::core::net::SessionRole;
 
 pub(super) fn synchronize_session(world: &mut World, resources: &mut RuntimeResources) -> bool {
     let bridge_status = resources.bridge.status();
@@ -34,7 +34,7 @@ pub(super) fn synchronize_session(world: &mut World, resources: &mut RuntimeReso
         return false;
     }
     resources.runtime.session = Some(next);
-    resources.runtime.handshake = if next.role == ReplicationBridgeRole::Offline {
+    resources.runtime.handshake = if next.role == SessionRole::Offline {
         resources.runtime.catalog_usable = false;
         None
     } else if resources.runtime.catalog_usable {
@@ -54,7 +54,7 @@ pub(super) fn synchronize_session(world: &mut World, resources: &mut RuntimeReso
 }
 
 pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeResources) -> bool {
-    if resources.runtime.role() == ReplicationBridgeRole::Offline {
+    if resources.runtime.role() == SessionRole::Offline {
         return suspend_catalog(world, resources);
     }
 

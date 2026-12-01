@@ -55,7 +55,7 @@ fn check_volume_upload(gpu: &GpuDevice) {
 #[test]
 fn portable_cloud_noise_volumes_preserve_all_slices() {
     let config = acacia_gpu::GraphicsConfig {
-        backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
+        backend: acacia_core::GraphicsBackendPreference::Wgpu,
         ..acacia_gpu_test_support::gpu_test_graphics_config()
     };
     let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(GpuDevice::new_with_config(&config)) else {

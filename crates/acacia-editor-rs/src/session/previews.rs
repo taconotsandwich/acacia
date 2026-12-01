@@ -3,85 +3,11 @@
 
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
-use serde::Deserialize;
-use serde_json::{Value, json};
+use acacia_editor_protocol::assets::{AssetPreviewAnswer, AssetPreviewRequest};
+use serde_json::Value;
 
 use super::catch_callback;
 use crate::plugins::PluginScope;
-
-/// The asset a provider is asked to preview.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct AssetPreviewAsset {
-    pub id: String,
-    /// The asset's path in the project.
-    pub path: String,
-    pub kind: String,
-    /// The data type of a data asset, and `None` for a source file.
-    pub data_type: Option<String>,
-    /// Changes when the asset is imported again.
-    pub revision: String,
-}
-
-/// One preview to open.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
-pub struct AssetPreviewRequest {
-    /// Names this preview in every later call and answer. It is never reused.
-    pub request: u64,
-    /// The open project's root directory.
-    pub project: String,
-    pub asset: AssetPreviewAsset,
-}
-
-/// How far a preview has come.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum AssetPreviewState {
-    /// Not done yet: the editor polls on every tick.
-    Pending,
-    /// Done: the panel shows this text. An empty `detail` shows the provider's
-    /// name instead.
-    Ready { detail: String, message: String },
-}
-
-/// A provider's answer about one preview. A provider working in the background
-/// may name a preview it was told to release: the editor does not show that
-/// one, and releases it again.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AssetPreviewAnswer {
-    pub request: u64,
-    pub state: AssetPreviewState,
-}
-
-impl AssetPreviewAnswer {
-    pub fn pending(request: u64) -> Self {
-        Self {
-            request,
-            state: AssetPreviewState::Pending,
-        }
-    }
-
-    pub fn ready(request: u64, detail: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            request,
-            state: AssetPreviewState::Ready {
-                detail: detail.into(),
-                message: message.into(),
-            },
-        }
-    }
-
-    fn to_json(&self) -> Value {
-        match &self.state {
-            AssetPreviewState::Pending => json!({ "request": self.request, "status": "pending" }),
-            AssetPreviewState::Ready { detail, message } => json!({
-                "request": self.request,
-                "status": "ready",
-                "detail": detail,
-                "message": message,
-            }),
-        }
-    }
-}
 
 /// Previews assets in the Asset Preview panel. Declare a Default-constructible
 /// implementation with `#[asset_preview_provider]`. The session makes it the
@@ -134,9 +60,11 @@ impl Previews {
                 "assetPreviewOpen" => {
                     let request = serde_json::from_value(arguments.clone())
                         .map_err(|error| format!("Invalid asset preview request: {error}"))?;
-                    Ok(provider.open(&request)?.to_json())
+                    serde_json::to_value(provider.open(&request)?).map_err(|error| error.to_string())
                 }
-                "assetPreviewPoll" => Ok(provider.poll(request_of(arguments)?)?.to_json()),
+                "assetPreviewPoll" => {
+                    serde_json::to_value(provider.poll(request_of(arguments)?)?).map_err(|error| error.to_string())
+                }
                 "assetPreviewRelease" => {
                     provider.release(request_of(arguments)?)?;
                     Ok(Value::Null)

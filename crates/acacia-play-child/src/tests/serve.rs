@@ -8,9 +8,10 @@ use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_node, minimal
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
     FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
-    PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget, ScriptReloadMode,
+    PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget,
 };
 use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
+use acacia_scripting_core::ScriptReloadMode;
 
 use crate::serve;
 

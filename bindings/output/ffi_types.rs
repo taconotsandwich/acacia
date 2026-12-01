@@ -229,6 +229,16 @@ pub struct FfiClockState {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiBodyType(pub u8);
+
+impl FfiBodyType {
+    pub const DYNAMIC: Self = Self(0);
+    pub const KINEMATIC: Self = Self(1);
+    pub const STATIC: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiValueShape(pub u8);
 
 impl FfiValueShape {

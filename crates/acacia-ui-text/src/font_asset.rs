@@ -1,7 +1,9 @@
 use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
+use acacia_ui_style::FontStyle;
 
-use crate::{FontStyle, TextAttributes};
+use crate::TextAttributes;
+use crate::font_system::font_style_of_face;
 
 /// One validated OpenType or TrueType font, shared by UI and world text.
 #[derive(Clone, Debug)]
@@ -31,7 +33,7 @@ impl Font {
             bytes: bytes.to_vec(),
             family: face.families[0].0.clone(),
             weight: face.weight.0,
-            style: FontStyle::of_face(face.style),
+            style: font_style_of_face(face.style),
             stretch: face.stretch,
         })
     }

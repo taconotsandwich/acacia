@@ -16,9 +16,9 @@ use std::collections::HashMap;
 use acacia_animation3d::Skin;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
-use acacia_core::{AssetId, NodePose3D};
+use acacia_core::{AssetId, NodePose3D, TextureColorSpace};
 use acacia_model_import::{
-    CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument,
+    CameraProjection, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument,
     ModelImportSettings, ModelInfluence, ModelMaterial, ModelMesh, ModelMorph, ModelNode, ModelSkeleton, ModelSkin,
     ModelTexture, NodeAttachment, PassthroughEncoder, TextureBinding, TextureSource, emit_model,
 };
@@ -88,7 +88,7 @@ fn rigged_document() -> ModelDocument {
             suggested_name: Some("diffuse.png".to_string()),
         },
         sampler: None,
-        color_space: ColorSpace::Srgb,
+        color_space: TextureColorSpace::Srgb,
     };
 
     let skeleton = ModelSkeleton {

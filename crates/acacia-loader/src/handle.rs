@@ -10,38 +10,11 @@ use core::task::Waker;
 use arc_swap::ArcSwapOption;
 
 use acacia_core::__private::sync::Mutex;
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, AssetState};
 
 use crate::error::AssetError;
 
 mod create;
-
-// ---------------------------------------------------------------------------
-// HandleState
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum HandleState {
-    NotLoaded = 0,
-    Loading = 1,
-    Loaded = 2,
-    Failed = 3,
-    Missing = 4,
-}
-
-impl HandleState {
-    fn from_u8(v: u8) -> HandleState {
-        match v {
-            0 => HandleState::NotLoaded,
-            1 => HandleState::Loading,
-            2 => HandleState::Loaded,
-            3 => HandleState::Failed,
-            4 => HandleState::Missing,
-            _ => HandleState::NotLoaded,
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // HandleInner<T>
@@ -120,8 +93,8 @@ impl<T: Asset> Handle<T> {
     }
 
     /// Current state of this handle.
-    pub fn state(&self) -> HandleState {
-        HandleState::from_u8(self.inner.state.load(Ordering::Acquire))
+    pub fn state(&self) -> AssetState {
+        AssetState::from_u8(self.inner.state.load(Ordering::Acquire))
     }
 
     /// Returns the loaded asset data, or `None` if not yet loaded.
@@ -148,8 +121,8 @@ impl<T: Asset> Handle<T> {
         self.inner
             .state
             .compare_exchange(
-                HandleState::NotLoaded as u8,
-                HandleState::Loading as u8,
+                AssetState::NotLoaded as u8,
+                AssetState::Loading as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -162,13 +135,13 @@ impl<T: Asset> Handle<T> {
     pub(crate) fn prepare_retry(&self) -> bool {
         loop {
             let state = self.inner.state.load(Ordering::Acquire);
-            if state != HandleState::Failed as u8 && state != HandleState::Missing as u8 {
+            if state != AssetState::Failed as u8 && state != AssetState::Missing as u8 {
                 return false;
             }
             if self
                 .inner
                 .state
-                .compare_exchange(state, HandleState::NotLoaded as u8, Ordering::AcqRel, Ordering::Acquire)
+                .compare_exchange(state, AssetState::NotLoaded as u8, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
             {
                 self.inner.data.store(None);
@@ -189,8 +162,8 @@ impl<T: Asset> Handle<T> {
             .inner
             .state
             .compare_exchange(
-                HandleState::Loading as u8,
-                HandleState::Loaded as u8,
+                AssetState::Loading as u8,
+                AssetState::Loaded as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -210,8 +183,8 @@ impl<T: Asset> Handle<T> {
             .inner
             .state
             .compare_exchange(
-                HandleState::Loading as u8,
-                HandleState::Failed as u8,
+                AssetState::Loading as u8,
+                AssetState::Failed as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -229,7 +202,7 @@ impl<T: Asset> Handle<T> {
     /// When transitioning from `Loaded`, the data is cleared so readers
     /// see `None`. Returns `true` always (unconditional transition).
     pub fn set_missing(&self) -> bool {
-        self.inner.state.store(HandleState::Missing as u8, Ordering::Release);
+        self.inner.state.store(AssetState::Missing as u8, Ordering::Release);
         // Clear data so readers see None.
         self.inner.data.store(None);
         *self.inner.error.lock() = None;
@@ -248,8 +221,8 @@ impl<T: Asset> Handle<T> {
             .inner
             .state
             .compare_exchange(
-                HandleState::Loaded as u8,
-                HandleState::Loading as u8,
+                AssetState::Loaded as u8,
+                AssetState::Loading as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -263,7 +236,7 @@ impl<T: Asset> Handle<T> {
         *self.inner.error.lock() = None;
 
         // Step 3: Loading -> Loaded.
-        self.inner.state.store(HandleState::Loaded as u8, Ordering::Release);
+        self.inner.state.store(AssetState::Loaded as u8, Ordering::Release);
 
         true
     }
@@ -272,7 +245,7 @@ impl<T: Asset> Handle<T> {
     /// `Loaded` or `Failed`.
     pub fn add_waker(&self, waker: Waker) {
         let state = self.state();
-        if state == HandleState::Loaded || state == HandleState::Failed {
+        if state == AssetState::Loaded || state == AssetState::Failed {
             waker.wake();
             return;
         }

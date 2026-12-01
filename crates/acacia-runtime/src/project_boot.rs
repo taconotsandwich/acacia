@@ -310,9 +310,8 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
 
 #[cfg(test)]
 pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8> {
-    use acacia_loader::{
-        GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
-    };
+    use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
+    use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest};
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
@@ -321,7 +320,7 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
         engine_packages: packages.iter().map(|package| (*package).to_string()).collect(),
         project_settings: Vec::new(),
         graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Auto,
+            device_preference: DevicePreference::Auto,
             software_adapter: SoftwareAdapterPolicy::Forbid,
         },
         max_save_slots: 10,

@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
+use acacia_core::DiagnosticSeverity;
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId, GraphSchemaProvider,
-    GraphValue, NodeId,
+    GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId, GraphSchemaProvider, GraphValue, NodeId,
 };
 
 use super::super::keys::key_ref;

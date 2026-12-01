@@ -1,6 +1,6 @@
 use super::*;
 use crate::voice::monitor::{VoiceMonitorInternal, VoiceStatus};
-use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, AudioRenderState};
 
 #[test]
 fn delivery_queue_owner_is_admitted_and_shared_clones_keep_it_charged() {
@@ -121,15 +121,15 @@ fn cancellation_before_rendering_retires_without_waiting_for_a_paused_device() {
         let mut monitor = VoiceMonitor::default();
         let public = monitor.clone();
         monitor.route_delivery(delivery.clone());
-        monitor.update(PlaybackState::Playing, 1024);
-        monitor.update(PlaybackState::Paused, 1024);
-        monitor.update(PlaybackState::Playing, 1024);
+        monitor.update(AudioRenderState::Playing, 1024);
+        monitor.update(AudioRenderState::Paused, 1024);
+        monitor.update(AudioRenderState::Playing, 1024);
         assert_eq!(delivery.0.publications.lock().unwrap().len(), 1);
-        monitor.update(PlaybackState::Stopped, 1024);
+        monitor.update(AudioRenderState::Stopped, 1024);
         assert_eq!(
             public.read(),
             VoiceStatus {
-                state: PlaybackState::Stopped,
+                state: AudioRenderState::Stopped,
                 dsp_sample: 32
             }
         );

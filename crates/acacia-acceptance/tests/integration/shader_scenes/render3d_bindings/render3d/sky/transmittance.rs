@@ -17,7 +17,7 @@ pub fn qualify(gpu: &GpuDevice) {
                         scale,
                         forward,
                         transmission: 0.0,
-                        kind: acacia_material::MaterialPipelineKind::Pbr,
+                        kind: acacia_core::MaterialPipelineKind::Pbr,
                         altitude,
                         role,
                     };
@@ -59,7 +59,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                         scale,
                         forward: false,
                         transmission: 0.0,
-                        kind: acacia_material::MaterialPipelineKind::Pbr,
+                        kind: acacia_core::MaterialPipelineKind::Pbr,
                         altitude: 100.0,
                         role: AtmosphereLight::Primary,
                         base_color: [0.4, 0.4, 0.4, 1.0],

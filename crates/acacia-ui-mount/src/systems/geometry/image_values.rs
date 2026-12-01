@@ -1,10 +1,10 @@
+use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageLength, UiImageSampler, UiObjectFit, UiObjectImageLayout, UiTextInstance,
+    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundSize, UiBackgroundSizeValue, UiImageLength,
+    UiObjectImageLayout, UiTextInstance,
 };
 use acacia_ui_style::{
-    BackgroundImage, BackgroundPositionAxis, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, ComputedStyle,
-    ImageRendering, LengthPercentage, ObjectFit,
+    BackgroundImage, BackgroundPositionAxis, BackgroundSize, BackgroundSizeValue, ComputedStyle, LengthPercentage,
 };
 
 use super::boxes::background_paint_box;
@@ -31,15 +31,6 @@ fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPos
     }
 }
 
-fn ui_background_repeat_style(value: BackgroundRepeatStyle) -> UiBackgroundRepeatStyle {
-    match value {
-        BackgroundRepeatStyle::Repeat => UiBackgroundRepeatStyle::Repeat,
-        BackgroundRepeatStyle::NoRepeat => UiBackgroundRepeatStyle::NoRepeat,
-        BackgroundRepeatStyle::Space => UiBackgroundRepeatStyle::Space,
-        BackgroundRepeatStyle::Round => UiBackgroundRepeatStyle::Round,
-    }
-}
-
 pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
     let size = match style.background_size {
         BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
@@ -55,26 +46,13 @@ pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLay
             ui_background_position_axis(style.background_position.x),
             ui_background_position_axis(style.background_position.y),
         ],
-        repeat: [
-            ui_background_repeat_style(style.background_repeat.x),
-            ui_background_repeat_style(style.background_repeat.y),
-        ],
-    }
-}
-
-fn ui_object_fit(value: ObjectFit) -> UiObjectFit {
-    match value {
-        ObjectFit::Fill => UiObjectFit::Fill,
-        ObjectFit::Contain => UiObjectFit::Contain,
-        ObjectFit::Cover => UiObjectFit::Cover,
-        ObjectFit::None => UiObjectFit::None,
-        ObjectFit::ScaleDown => UiObjectFit::ScaleDown,
+        repeat: [style.background_repeat.x, style.background_repeat.y],
     }
 }
 
 pub fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
     UiObjectImageLayout {
-        fit: ui_object_fit(style.object_fit),
+        fit: style.object_fit,
         position: [
             ui_background_position_axis(style.object_position.x),
             ui_background_position_axis(style.object_position.y),
@@ -82,14 +60,9 @@ pub fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
     }
 }
 
-/// The quad an image fills: the element's box, whole and unflipped. What the
-/// image does inside it is the placement's business, not the quad's.
 /// The sampler policy an element's images are filtered with.
-pub fn ui_image_sampler(value: ImageRendering) -> UiImageSampler {
-    match value {
-        ImageRendering::Smooth => UiImageSampler::Smooth,
-        ImageRendering::Pixelated => UiImageSampler::Pixelated,
-    }
+pub fn ui_image_sampler(value: UiImageSampler) -> UiImageSampler {
+    value
 }
 
 pub fn image_quad(layout: &acacia_core::Rect, opacity: f32) -> UiTextInstance {

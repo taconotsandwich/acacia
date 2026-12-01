@@ -2,7 +2,7 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::sync::Arc;
 
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 use super::EventTick;
 use super::voices::VoiceControls;
@@ -23,7 +23,7 @@ impl EventInstance {
     /// The pending clip once it has loaded. None means it is still loading.
     pub(super) fn loaded_pending_clip(&self) -> Result<Option<Arc<AudioClip>>, AudioError> {
         let handle = self.pending_clip.as_ref().expect("resolved clip handle");
-        if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+        if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(AudioError::InvalidEvent(
                 handle
                     .error()

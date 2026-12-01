@@ -5,9 +5,10 @@
 //! backend. The backend is a dev-dependency of this crate only, so
 //! acacia-physics3d itself still never depends on its backend.
 
+use acacia_core::BodyType;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::world::World;
-use acacia_physics3d::{BodyType3D, Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_get_center_of_mass, acacia_rigidbody3d_get_mass, acacia_rigidbody3d_is_sleeping,
     acacia_rigidbody3d_move_position, acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_sleep,
@@ -62,7 +63,7 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
         world,
         e,
         Rigidbody3D {
-            body_type: BodyType3D::Kinematic,
+            body_type: BodyType::Kinematic,
             ..Rigidbody3D::default()
         },
         Vec3::ZERO,

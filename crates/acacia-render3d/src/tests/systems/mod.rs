@@ -1,6 +1,6 @@
-use acacia_core::{Aabb3D, AssetId};
+use acacia_core::{Aabb3D, AssetId, AssetState};
 use acacia_ecs::{GlobalTransform3D, RenderLayers};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, VertexFormat};
 use glam::{Quat, Vec3};
 
@@ -44,14 +44,14 @@ fn sync_mesh_handle_replaces_node_handle_with_server_handle() {
     let server = AssetServer::new();
     let id = AssetId::new();
     let server_handle = server.load::<Mesh>(id);
-    assert_eq!(server_handle.state(), HandleState::Failed);
+    assert_eq!(server_handle.state(), AssetState::Failed);
 
     let mut node_handle = Handle::<Mesh>::new(id);
-    assert_eq!(node_handle.state(), HandleState::NotLoaded);
+    assert_eq!(node_handle.state(), AssetState::NotLoaded);
 
     sync_mesh_handle(&server, &mut node_handle);
 
-    assert_eq!(node_handle.state(), HandleState::Failed);
+    assert_eq!(node_handle.state(), AssetState::Failed);
     assert!(node_handle.error().is_some());
 }
 

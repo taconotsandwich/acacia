@@ -2,17 +2,6 @@ using static Acacia.Engine.NativeErrors;
 
 namespace Acacia.Engine;
 
-/// <summary>Runtime display mode for the main application window.</summary>
-public enum WindowMode : byte
-{
-    /// <summary>A decorated desktop window.</summary>
-    Windowed = 0,
-    /// <summary>A borderless fullscreen window on the current monitor.</summary>
-    Borderless = 1,
-    /// <summary>Exclusive fullscreen when supported by the backend.</summary>
-    Exclusive = 2,
-}
-
 /// <summary>Stable runtime id for a native window.</summary>
 public readonly struct WindowId : IEquatable<WindowId>
 {

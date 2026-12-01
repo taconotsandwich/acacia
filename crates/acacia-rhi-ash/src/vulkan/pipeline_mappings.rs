@@ -1,5 +1,6 @@
+use acacia_core::FrontFace;
 use acacia_rhi::{
-    BlendFactor, BlendOperation, ColorWrites, Face, FrontFace, PrimitiveTopology, StencilFaceState, StencilOperation,
+    BlendFactor, BlendOperation, ColorWrites, Face, PrimitiveTopology, StencilFaceState, StencilOperation,
     VertexFormat, VertexStepMode,
 };
 use ash::vk;

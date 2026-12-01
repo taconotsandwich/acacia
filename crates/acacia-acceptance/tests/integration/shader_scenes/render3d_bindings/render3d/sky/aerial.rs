@@ -1,9 +1,8 @@
 //! Opaque atmosphere transport in complete forward and deferred frames.
-use acacia_core::Entity;
+use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_material::MaterialPipelineKind;
 use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
 use glam::Vec3;

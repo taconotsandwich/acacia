@@ -1,12 +1,13 @@
 use acacia_animation3d::ParameterLayout;
 use acacia_animation3d::montage::{BlendParams, Montage, MontageSection, SlotReplacement};
 use acacia_binary::typed_payload;
+use acacia_core::AssetState;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
 use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
 use acacia_ecs::World;
 use acacia_loader::handle::UntypedHandle;
-use acacia_loader::{AssetServer, HandleState, TomlCatalog};
+use acacia_loader::{AssetServer, TomlCatalog};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
@@ -85,7 +86,7 @@ fn scene_of(asset: Montage) -> Scene {
     let bytes = typed_payload::encode(Montage::TYPE_NAME, &asset).expect("encode montage");
     let handle = server.load_from_bytes::<Montage>(id, &bytes);
     server.process_dependencies();
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     let montage = alloc_asset_handle(UntypedHandle::from_typed(&handle));
 
     let mut world = Box::new(World::new());

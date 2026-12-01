@@ -18,15 +18,23 @@
 //! the two manifests.
 
 #![forbid(unsafe_code)]
+#![cfg_attr(not(feature = "std"), no_std)]
+
+#[cfg(feature = "json")]
+extern crate alloc;
 
 pub mod editor;
 
+#[cfg(feature = "json")]
+use alloc::{string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 
 /// The document schema this build renders and reads.
+#[cfg(feature = "json")]
 pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 1;
 
 /// One image's complete script and data-type manifest.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ScriptManifestJson {
     /// The document schema ([`SCRIPT_MANIFEST_JSON_SCHEMA`]).
@@ -42,6 +50,7 @@ pub struct ScriptManifestJson {
 }
 
 /// One registered script type.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ScriptJson {
     /// The derived `<crate>::<TypeIdent>` name.
@@ -102,11 +111,13 @@ pub struct ScriptJson {
     pub former_names: Vec<String>,
 }
 
+#[cfg(feature = "json")]
 fn is_zero(value: &i32) -> bool {
     *value == 0
 }
 
 /// One registered data-asset type.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DataJson {
     /// The canonical name: the derived `<crate>::<TypeIdent>`, or the dotted
@@ -123,6 +134,7 @@ pub struct DataJson {
 }
 
 /// One authored `#[field]`.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldJson {
     /// The field's authored key (the struct member name).
@@ -161,18 +173,19 @@ pub struct FieldJson {
 /// The arity of one authored `#[field]`. A dictionary's [`FieldJson::fields`]
 /// are its `Key` and `Value`; it is authored as an array of `{ Key, Value }`
 /// rows.
+#[repr(u32)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldContainer {
     /// One value.
     #[default]
-    Single,
+    Single = 0,
     /// An ordered list.
-    List,
+    List = 1,
     /// A set of distinct elements.
-    Set,
+    Set = 2,
     /// A dictionary of distinct keys.
-    Dictionary,
+    Dictionary = 3,
 }
 
 impl FieldContainer {
@@ -185,6 +198,7 @@ impl FieldContainer {
 /// One inspector attribute of an authored `#[field]`, in the shape a C#
 /// script's descriptor carries the matching field attribute: its descriptor
 /// name and its arguments.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FieldAttributeJson {
     /// The attribute's descriptor name, such as `Range` or `Tooltip`.
@@ -195,6 +209,7 @@ pub struct FieldAttributeJson {
 }
 
 /// One declared-access layout claim.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LayoutClaimJson {
     /// The declared access name the claim attaches to.
@@ -207,6 +222,7 @@ pub struct LayoutClaimJson {
     pub align: usize,
 }
 
+#[cfg(feature = "json")]
 impl ScriptManifestJson {
     /// The canonical text of this document: sorted keys, stable member order,
     /// two-space indentation. Equality of two canonical strings is equality of
@@ -223,6 +239,7 @@ impl ScriptManifestJson {
 /// produced it: a consumer reading the JSON has to map a kind name back to
 /// something typed, and it must be able to do that without the record types the
 /// name was rendered from.
+#[repr(u32)]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FieldKind {
     /// `bool`.
@@ -330,6 +347,6 @@ impl FieldKind {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "json"))]
 #[path = "tests/lib.rs"]
 mod tests;

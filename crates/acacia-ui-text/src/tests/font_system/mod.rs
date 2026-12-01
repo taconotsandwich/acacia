@@ -141,7 +141,10 @@ fn a_real_slanted_face_answers_before_the_slant_is_synthesized() {
 /// face the database enumerates first.
 #[test]
 fn an_upright_request_takes_an_oblique_face_before_an_italic_one() {
-    assert_eq!(FontStyle::Normal.substitutes(), [FontStyle::Oblique, FontStyle::Italic]);
+    assert_eq!(
+        font_style_substitutes(FontStyle::Normal),
+        [FontStyle::Oblique, FontStyle::Italic]
+    );
 }
 
 #[cfg(feature = "embedded-font")]

@@ -1,5 +1,6 @@
 use super::*;
 use crate::instance::UiImageSource;
+use acacia_ui_api::UiBlendMode;
 
 /// The colour a folded transform leaves behind.
 fn apply(transform: &UiColorTransform, color: [f32; 3]) -> [f32; 3] {

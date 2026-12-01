@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::{
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     session::{EditorSession, InspectorFieldEdit},
-    state::{Node, ScriptBehaviorEntry, ScriptDimension},
+    state::{Node, NodeDimension, ScriptBehaviorEntry},
 };
 
 const TURRET: &str = "script://GameAssembly/Game.Turret";
@@ -40,7 +40,7 @@ fn rust_component_hooks_run_in_the_real_host_with_validation_fixes_bounds_and_at
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Turret", fixture.project.path().display().to_string(), "Loaded");
     {
-        let mut turret = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, ScriptDimension::General).unwrap();
+        let mut turret = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, NodeDimension::General).unwrap();
         turret.descriptor.fields = [("Count", 1), ("Doubled", 2)]
             .into_iter()
             .map(|(name, value)| {

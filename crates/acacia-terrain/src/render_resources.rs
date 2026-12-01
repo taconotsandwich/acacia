@@ -135,9 +135,9 @@ impl TerrainRenderResources {
         )?;
         let linear_sampler = gpu.create_sampler(&SamplerDescriptor {
             label: Some("acacia.terrain.linear_sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Linear,
-            min_filter: acacia_gpu::api::FilterMode::Linear,
-            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
         let view = StreamedBuffer::new("acacia.terrain.view_uniform", BufferUsages::UNIFORM);

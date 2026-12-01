@@ -15,10 +15,10 @@ software_adapter = "require"
     );
     assert_eq!(
         manifest.graphics.device_preference,
-        GraphicsDevicePreference::Efficiency
+        acacia_core::DevicePreference::Efficiency
     );
     assert_eq!(
         manifest.graphics.software_adapter,
-        GraphicsSoftwareAdapterPolicy::Require
+        acacia_core::SoftwareAdapterPolicy::Require
     );
 }

@@ -1,19 +1,14 @@
 use std::path::Path;
 
 use acacia_asset::AssetRegistryError;
-use acacia_graph::{
-    GraphAuxiliaryOutput, GraphCompileOutput, GraphDocument, GraphSourceDocument, GraphValue, PortCapacity,
-    PortDirection, VariableScope,
-};
+use acacia_core::{Asset, PortDirection};
+use acacia_graph::{GraphAuxiliaryOutput, GraphCompileOutput, GraphDocument, GraphSourceDocument, GraphValue};
 use acacia_graph_view_build::{
-    GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot, GraphViewEndpointSnapshot, GraphViewGraphId,
-    GraphViewGroupId, GraphViewGroupSnapshot, GraphViewNodeId, GraphViewNodeSnapshot, GraphViewNoteId,
-    GraphViewNoteSnapshot, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewPortSnapshot,
-    GraphViewSnapshot, GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot, encode_graph_view_asset,
+    GraphView, GraphViewDescriptorSnapshot, GraphViewEdgeId, GraphViewEdgeSnapshot, GraphViewEndpointSnapshot,
+    GraphViewGraphId, GraphViewGroupId, GraphViewGroupSnapshot, GraphViewNodeId, GraphViewNodeSnapshot,
+    GraphViewNoteId, GraphViewNoteSnapshot, GraphViewPortId, GraphViewPortSnapshot, GraphViewSnapshot,
+    GraphViewVariableId, GraphViewVariableSnapshot, encode_graph_view_asset,
 };
-
-use acacia_core::Asset;
-use acacia_graph_view_build::GraphView;
 
 use super::GRAPH_VIEW_OUTPUT_NAME;
 
@@ -83,15 +78,8 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
                         id: GraphViewPortId::from_uuid(port.id.uuid()),
                         descriptor: graph_view_descriptor(port.definition.key.as_str()),
                         data_type: graph_view_descriptor(port.data_type.key.as_str()),
-                        direction: match port.direction {
-                            PortDirection::Input => GraphViewPortDirection::Input,
-                            PortDirection::Output => GraphViewPortDirection::Output,
-                        },
-                        capacity: match port.capacity {
-                            PortCapacity::None => GraphViewPortCapacity::None,
-                            PortCapacity::Single => GraphViewPortCapacity::Single,
-                            PortCapacity::Multi => GraphViewPortCapacity::Multi,
-                        },
+                        direction: port.direction,
+                        capacity: port.capacity,
                         order: port.order,
                         value_preview: port.default_value.as_ref().map(graph_view_value_preview),
                     })
@@ -122,11 +110,7 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
                 id: GraphViewVariableId::from_uuid(variable.id.uuid()),
                 name: variable.name.clone(),
                 data_type: graph_view_descriptor(variable.data_type.key.as_str()),
-                scope: match variable.scope {
-                    VariableScope::Local => GraphViewVariableScope::Local,
-                    VariableScope::Input => GraphViewVariableScope::Input,
-                    VariableScope::Output => GraphViewVariableScope::Output,
-                },
+                scope: variable.scope,
                 order: variable.order,
                 value_preview: variable.default_value.as_ref().map(graph_view_value_preview),
             })

@@ -140,6 +140,7 @@ mod component_probe_tests;
 mod overlay_tests;
 
 pub mod ffi_types {
+    use acacia_scripting_core::FfiBodyType;
     use glam::Vec3;
 
     include!("ffi_types_physics3d.rs");

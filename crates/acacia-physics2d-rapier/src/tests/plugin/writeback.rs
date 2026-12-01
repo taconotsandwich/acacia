@@ -37,7 +37,7 @@ fn writeback_local_space_under_parent() {
     app.world.insert(
         parent,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );
@@ -170,7 +170,7 @@ fn writeback_marks_only_bodies_that_moved() {
     app.world.insert(
         fixed,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody2D::default()
         },
     );

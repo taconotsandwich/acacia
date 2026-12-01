@@ -1,8 +1,9 @@
 use std::num::NonZeroU64;
 
+use acacia_core::FilterMode;
 use acacia_rhi::{
-    AddressMode, BindingType, BufferBindingType, FilterMode, MipmapFilterMode, RhiError, RhiResult, SamplerBindingType,
-    SamplerBorderColor, StorageTextureAccess, TextureSampleType,
+    AddressMode, BindingType, BufferBindingType, RhiError, RhiResult, SamplerBindingType, SamplerBorderColor,
+    StorageTextureAccess, TextureSampleType,
 };
 
 use crate::formats::{texture_format, texture_view_dimension};
@@ -79,10 +80,10 @@ pub(crate) fn filter_mode(value: FilterMode) -> wgpu::FilterMode {
     }
 }
 
-pub(crate) fn mipmap_filter_mode(value: MipmapFilterMode) -> wgpu::MipmapFilterMode {
+pub(crate) fn mipmap_filter_mode(value: FilterMode) -> wgpu::MipmapFilterMode {
     match value {
-        MipmapFilterMode::Nearest => wgpu::MipmapFilterMode::Nearest,
-        MipmapFilterMode::Linear => wgpu::MipmapFilterMode::Linear,
+        FilterMode::Nearest => wgpu::MipmapFilterMode::Nearest,
+        FilterMode::Linear => wgpu::MipmapFilterMode::Linear,
     }
 }
 

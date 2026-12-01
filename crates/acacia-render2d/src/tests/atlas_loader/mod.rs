@@ -17,8 +17,8 @@ fn loader_preserves_atlas_metadata_and_texture_dependency() {
             rect: Aabb2D::new(Vec2::ZERO, Vec2::new(32.0, 32.0)),
             pivot: [0.5, 0.5],
         }],
-        filter_mode: crate::sprite_asset::FilterMode::default(),
-        alpha_mode: crate::sprite_asset::AlphaMode::default(),
+        filter_mode: acacia_core::FilterMode::default(),
+        alpha_mode: crate::sprite_asset::SpriteAlphaEncoding::default(),
     };
     let bytes = acacia_binary::binary_value::encode(&acacia_binary::to_value(stored).unwrap()).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());

@@ -10,6 +10,7 @@ authoring = []
 submit-validation = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
 naga = { version = "=30.0.1", features = ["wgsl-in"] }
 parking_lot.workspace = true

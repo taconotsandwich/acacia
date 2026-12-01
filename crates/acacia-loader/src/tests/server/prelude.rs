@@ -1,6 +1,6 @@
 use super::*;
 use crate::catalog::TomlCatalog;
-use crate::handle::HandleState;
+use acacia_core::AssetState;
 use crate::loader::LoadContext;
 use crate::provider::MemoryProvider;
 

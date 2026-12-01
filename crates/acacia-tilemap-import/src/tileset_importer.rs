@@ -42,13 +42,11 @@ use acacia_core::Aabb2D;
 use glam::Vec2;
 
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
-use crate::tileset_settings::{
-    GridParams, SlicingMode, TilesetColorSpace, TilesetFilter, TilesetFormatOverride, TilesetTextureSettings,
-    TilesetWrap, merge_with_defaults,
-};
+use crate::tileset_settings::{GridParams, SlicingMode, TilesetTextureSettings, merge_with_defaults};
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
+use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
@@ -165,11 +163,7 @@ impl Importer for TilesetImporter {
         // bugs (very large RDO inputs, mostly-transparent composites).
         let texture_format = resolve_tileset_texture_format(ctx, &settings.texture);
         let premultiply = settings.texture.premultiplied.unwrap_or(true);
-        let color_space = settings.texture.color_space.unwrap_or(TilesetColorSpace::Srgb);
-        let input_space = match color_space {
-            TilesetColorSpace::Linear => InputColorSpace::Linear,
-            TilesetColorSpace::Srgb => InputColorSpace::Srgb,
-        };
+        let color_space = settings.texture.color_space.unwrap_or(TextureColorSpace::Srgb);
 
         let baked = bake_atex_texture(
             rgba.into_raw(),
@@ -180,7 +174,7 @@ impl Importer for TilesetImporter {
                 generate_mips: false,
                 format: texture_format,
                 premultiply,
-                input_space,
+                input_space: color_space,
             },
         )
         .map_err(AssetRegistryError::Import)?;
@@ -212,11 +206,11 @@ impl Importer for TilesetImporter {
             })
             .collect();
 
-        let filter = map_tileset_filter(settings.texture.filter);
-        let wrap = map_tileset_wrap(settings.texture.wrap);
+        let filter = settings.texture.filter.unwrap_or(FilterMode::Nearest);
+        let wrap = settings.texture.wrap.unwrap_or(TextureWrapMode::Clamp);
         let common = StoredSpriteCommon {
             pixels_per_unit: resolve_pixels_per_unit(&settings.texture),
-            color_space: map_tileset_color_space(settings.texture.color_space),
+            color_space,
             premultiplied: premultiply,
             filter,
             wrap,
@@ -286,7 +280,7 @@ fn import_tiled_metadata(
     })?;
     let metadata_dir = metadata_path.parent().unwrap_or(Path::new("."));
     let image_path = metadata_dir.join(&tileset.image.source);
-    let color_space = texture_settings.color_space.unwrap_or(TilesetColorSpace::Srgb);
+    let color_space = texture_settings.color_space.unwrap_or(TextureColorSpace::Srgb);
     let emitted = emit_tiled_tileset_assets(
         ctx,
         &tileset,
@@ -294,15 +288,11 @@ fn import_tiled_metadata(
         &TiledTilesetAssetScope::standalone(),
         TiledTilesetTextureSettings {
             format: resolve_tileset_texture_format(ctx, texture_settings),
-            input_color_space: match color_space {
-                TilesetColorSpace::Linear => InputColorSpace::Linear,
-                TilesetColorSpace::Srgb => InputColorSpace::Srgb,
-            },
-            stored_color_space: map_tileset_color_space(texture_settings.color_space),
+            color_space,
             premultiplied: texture_settings.premultiplied.unwrap_or(true),
             pixels_per_unit: resolve_pixels_per_unit(texture_settings),
-            filter: map_tileset_filter(texture_settings.filter),
-            wrap: map_tileset_wrap(texture_settings.wrap),
+            filter: texture_settings.filter.unwrap_or(FilterMode::Nearest),
+            wrap: texture_settings.wrap.unwrap_or(TextureWrapMode::Clamp),
         },
     )?;
 
@@ -364,13 +354,7 @@ fn resolve_tileset_texture_format(
     ctx: &ImportExecuteRequest,
     settings: &TilesetTextureSettings,
 ) -> TextureFormatOverride {
-    match settings.format {
-        Some(TilesetFormatOverride::Original) => TextureFormatOverride::Original,
-        Some(TilesetFormatOverride::Bc) => TextureFormatOverride::Bc,
-        Some(TilesetFormatOverride::Astc) => TextureFormatOverride::Astc,
-        Some(TilesetFormatOverride::Etc2) => TextureFormatOverride::Etc2,
-        None => ctx.target().texture_format(),
-    }
+    settings.format.unwrap_or_else(|| ctx.target().texture_format())
 }
 
 /// Search for a sibling source image next to the `.tilesetimport` descriptor.
@@ -389,31 +373,6 @@ fn find_sibling_image(descriptor_path: &Path) -> Option<PathBuf> {
         }
     }
     None
-}
-
-fn map_tileset_filter(filter: Option<TilesetFilter>) -> acacia_render2d::sprite_asset::SpriteFilter {
-    use acacia_render2d::sprite_asset::SpriteFilter;
-    match filter {
-        Some(TilesetFilter::Linear) => SpriteFilter::Linear,
-        Some(TilesetFilter::Nearest) | None => SpriteFilter::Nearest,
-    }
-}
-
-fn map_tileset_wrap(wrap: Option<TilesetWrap>) -> acacia_render2d::sprite_asset::SpriteWrap {
-    use acacia_render2d::sprite_asset::SpriteWrap;
-    match wrap {
-        Some(TilesetWrap::Repeat) => SpriteWrap::Repeat,
-        Some(TilesetWrap::Mirror) => SpriteWrap::Mirror,
-        Some(TilesetWrap::Clamp) | None => SpriteWrap::Clamp,
-    }
-}
-
-fn map_tileset_color_space(cs: Option<TilesetColorSpace>) -> acacia_render2d::sprite_asset::ColorSpace {
-    use acacia_render2d::sprite_asset::ColorSpace;
-    match cs {
-        Some(TilesetColorSpace::Linear) => ColorSpace::Linear,
-        Some(TilesetColorSpace::Srgb) | None => ColorSpace::Srgb,
-    }
 }
 
 // ---------------------------------------------------------------------------

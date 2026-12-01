@@ -17,13 +17,13 @@
 //! request replaces it or its clip is lost.
 
 use acacia_app::Time;
-use acacia_core::ClockId;
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackTable,
 };
+use acacia_core::{AssetState, ClockId};
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component};
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::clip::{ClipPlaybackCursor, PlaybackStep, SpriteAnimationClip};
@@ -294,7 +294,7 @@ impl Animator2D {
             return;
         }
         self.finished_pulse = false;
-        if matches!(animation.state(), HandleState::Failed | HandleState::Missing) {
+        if matches!(animation.state(), AssetState::Failed | AssetState::Missing) {
             self.lose_current();
         }
     }

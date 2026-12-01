@@ -226,7 +226,7 @@ fn plugin_registers_resources() {
 #[test]
 fn plugin_registers_ui_document_loader() {
     use acacia_loader::AssetServer;
-    use acacia_loader::handle::HandleState;
+    use acacia_core::AssetState;
 
     let mut app = App::new();
     app.add_plugin(UiPlugin);
@@ -242,7 +242,7 @@ fn plugin_registers_ui_document_loader() {
 
     assert_eq!(
         handle.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "CompiledUiDocumentLoader should hydrate compiled document bytes synchronously"
     );
     let doc = handle

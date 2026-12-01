@@ -1,4 +1,5 @@
-pub use acacia_script_rs::editor::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId};
+use acacia_core::AssetId;
+use acacia_editor_protocol::assets::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 use serde::Deserialize;
 
 pub trait AssetPostprocessor {
@@ -19,12 +20,8 @@ struct Change {
 
 impl Change {
     fn event(&self) -> Result<AssetChangeEvent<'_>, String> {
-        let kind = match self.kind.as_str() {
-            "imported" => AssetChangeKind::Imported,
-            "moved" => AssetChangeKind::Moved,
-            "deleted" => AssetChangeKind::Deleted,
-            other => return Err(format!("Unknown asset change kind '{other}'")),
-        };
+        let kind = AssetChangeKind::from_wire(&self.kind)
+            .ok_or_else(|| format!("Unknown asset change kind '{}'", self.kind))?;
         let old_path = self.old_path.as_deref();
         if kind == AssetChangeKind::Moved && old_path.is_none_or(str::is_empty) {
             return Err("A moved asset must include its previous path".into());

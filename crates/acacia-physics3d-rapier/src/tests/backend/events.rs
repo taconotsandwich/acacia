@@ -64,7 +64,7 @@
         let first_events = world.drain_collision_events();
         let enter_count = first_events
             .iter()
-            .filter(|e| e.kind == CollisionEventKind3D::Enter)
+            .filter(|e| e.kind == PhysicsEventPhase::Enter)
             .count();
         assert!(enter_count >= 1, "expected at least one Enter event");
 
@@ -72,7 +72,7 @@
         let second_events = world.drain_collision_events();
         let second_enter_count = second_events
             .iter()
-            .filter(|e| e.kind == CollisionEventKind3D::Enter)
+            .filter(|e| e.kind == PhysicsEventPhase::Enter)
             .count();
         assert_eq!(
             second_enter_count, 0,
@@ -80,7 +80,7 @@
         );
         let stay_count = second_events
             .iter()
-            .filter(|e| e.kind == CollisionEventKind3D::Stay)
+            .filter(|e| e.kind == PhysicsEventPhase::Stay)
             .count();
         assert!(
             stay_count >= 1,
@@ -119,7 +119,7 @@
         step_world(&mut world, 2);
         let events = world.drain_trigger_events();
         assert!(!events.is_empty(), "expected trigger enter event");
-        let enter = events.iter().find(|e| e.kind == TriggerEventKind3D::Enter);
+        let enter = events.iter().find(|e| e.kind == PhysicsEventPhase::Enter);
         assert!(enter.is_some(), "should have an Enter trigger event");
     }
 
@@ -135,7 +135,7 @@
         let second = world.drain_trigger_events();
         let second_enters: Vec<_> = second
             .iter()
-            .filter(|e| e.kind == TriggerEventKind3D::Enter)
+            .filter(|e| e.kind == PhysicsEventPhase::Enter)
             .collect();
         assert!(
             second_enters.is_empty(),
@@ -195,11 +195,11 @@
         assert!(world
             .pending_collision_events
             .iter()
-            .any(|event| matches!(event.kind, CollisionEventKind3D::Enter)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Enter)));
         assert!(world
             .pending_trigger_events
             .iter()
-            .any(|event| matches!(event.kind, TriggerEventKind3D::Enter)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Enter)));
         let collision_scratch_capacity = world.event_collision_pairs_scratch.capacity();
         let trigger_scratch_capacity = world.event_trigger_pairs_scratch.capacity();
         assert!(collision_scratch_capacity >= world.active_collisions.len());
@@ -223,11 +223,11 @@
         assert!(world
             .pending_collision_events
             .iter()
-            .any(|event| matches!(event.kind, CollisionEventKind3D::Stay)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Stay)));
         assert!(world
             .pending_trigger_events
             .iter()
-            .any(|event| matches!(event.kind, TriggerEventKind3D::Stay)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Stay)));
     }
 
     #[test]
@@ -389,7 +389,7 @@
             backend.pending_collision_events.push(CollisionEvent3D {
                 entity_a: a,
                 entity_b: b,
-                kind: CollisionEventKind3D::Enter,
+                kind: PhysicsEventPhase::Enter,
                 contact_points: SmallVec::new(),
                 total_normal_impulse: 0.0,
                 total_tangent_impulse: Vec3::ZERO,
@@ -397,7 +397,7 @@
             backend.pending_trigger_events.push(TriggerEvent3D {
                 entity_a: a,
                 entity_b: b,
-                kind: TriggerEventKind3D::Enter,
+                kind: PhysicsEventPhase::Enter,
             });
         }
         world

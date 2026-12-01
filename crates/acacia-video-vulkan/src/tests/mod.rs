@@ -1,9 +1,10 @@
 use std::sync::OnceLock;
 
+use acacia_core::GraphicsBackendPreference;
+use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::{
     GpuRequirement, REQUIRE_GPU_ENV, gpu_requirement, gpu_test_graphics_config, validate_gpu_test_adapter,
 };
-use acacia_gpu::{GpuDevice, GraphicsBackendPreference};
 
 mod av1;
 mod backend;

@@ -1,9 +1,10 @@
 use super::*;
+use acacia_core::BodyType;
 
 #[test]
 fn rigidbody_defaults_match_spec() {
     let rb = Rigidbody2D::default();
-    assert_eq!(rb.body_type, BodyType2D::Dynamic);
+    assert_eq!(rb.body_type, BodyType::Dynamic);
     assert_eq!(rb.gravity_scale, 1.0);
     assert_eq!(rb.linear_damping, 0.0);
     assert_eq!(rb.angular_damping, 0.05);
@@ -16,14 +17,9 @@ fn rigidbody_defaults_match_spec() {
 }
 
 #[test]
-fn body_type_default_is_dynamic() {
-    assert_eq!(BodyType2D::default(), BodyType2D::Dynamic);
-}
-
-#[test]
 fn rigidbody_serde_round_trip() {
     let rb = Rigidbody2D {
-        body_type: BodyType2D::Kinematic,
+        body_type: BodyType::Kinematic,
         gravity_scale: 0.5,
         linear_damping: 0.1,
         angular_damping: 0.2,
@@ -42,16 +38,6 @@ fn rigidbody_serde_round_trip() {
 #[test]
 fn rigidbody_component_name() {
     assert_eq!(Rigidbody2D::name(), "Rigidbody2D");
-}
-
-#[test]
-fn body_type_serializes_lowercase() {
-    let s = serde_json::to_string(&BodyType2D::Dynamic).unwrap();
-    assert_eq!(s, "\"dynamic\"");
-    let s = serde_json::to_string(&BodyType2D::Kinematic).unwrap();
-    assert_eq!(s, "\"kinematic\"");
-    let s = serde_json::to_string(&BodyType2D::Static).unwrap();
-    assert_eq!(s, "\"static\"");
 }
 
 #[test]

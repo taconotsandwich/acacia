@@ -1,6 +1,5 @@
-use acacia_gizmos::{
-    GizmoAxis, GizmoTool, gizmo_hit_test, gizmo_screen_scale, project_mouse_onto_axis, project_mouse_onto_plane,
-};
+use acacia_core::GizmoTool;
+use acacia_gizmos::{GizmoAxis, gizmo_hit_test, gizmo_screen_scale, project_mouse_onto_axis, project_mouse_onto_plane};
 use glam::{Quat, Vec3};
 
 use acacia_core::Aabb2D;

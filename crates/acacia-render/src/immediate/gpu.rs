@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use acacia_core::CompareFunction;
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
@@ -9,9 +10,9 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, VertexBufferLayout, VertexState,
 };
 use acacia_gpu::{
-    BlendState, BufferUsages, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState, PrimitiveState,
-    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StencilState, StreamedBuffer, TextureFormat,
-    TextureFormatFeatures, TextureUsages, VertexAttribute, VertexFormat, VertexStepMode,
+    BlendState, BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology,
+    ShaderArtifactPackage, ShaderStages, StencilState, StreamedBuffer, TextureFormat, TextureFormatFeatures,
+    TextureUsages, VertexAttribute, VertexFormat, VertexStepMode,
 };
 
 use super::{ImmediateDrawLayer, ImmediatePrimitiveBatch, ImmediateVertex};

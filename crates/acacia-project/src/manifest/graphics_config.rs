@@ -1,38 +1,14 @@
-use serde::{Deserialize, Serialize};
+use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
+use serde::{Deserialize, Deserializer, Serialize};
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GraphicsDevicePreference {
-    #[default]
-    Auto,
-    Performance,
-    Efficiency,
-}
-
-impl GraphicsDevicePreference {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Performance => "performance",
-            Self::Efficiency => "efficiency",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GraphicsSoftwareAdapterPolicy {
-    #[default]
-    Forbid,
-    Require,
-}
-
-impl GraphicsSoftwareAdapterPolicy {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Forbid => "forbid",
-            Self::Require => "require",
-        }
+fn deserialize_manifest_software_adapter<'de, D>(deserializer: D) -> Result<SoftwareAdapterPolicy, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    match SoftwareAdapterPolicy::deserialize(deserializer)? {
+        SoftwareAdapterPolicy::Forbid => Ok(SoftwareAdapterPolicy::Forbid),
+        SoftwareAdapterPolicy::Require => Ok(SoftwareAdapterPolicy::Require),
+        SoftwareAdapterPolicy::Allow => Err(serde::de::Error::unknown_variant("allow", &["forbid", "require"])),
     }
 }
 
@@ -40,16 +16,16 @@ impl GraphicsSoftwareAdapterPolicy {
 #[serde(deny_unknown_fields)]
 pub struct GraphicsSection {
     #[serde(default)]
-    pub device_preference: GraphicsDevicePreference,
-    #[serde(default)]
-    pub software_adapter: GraphicsSoftwareAdapterPolicy,
+    pub device_preference: DevicePreference,
+    #[serde(default, deserialize_with = "deserialize_manifest_software_adapter")]
+    pub software_adapter: SoftwareAdapterPolicy,
 }
 
 impl Default for GraphicsSection {
     fn default() -> Self {
         Self {
-            device_preference: GraphicsDevicePreference::Auto,
-            software_adapter: GraphicsSoftwareAdapterPolicy::Forbid,
+            device_preference: DevicePreference::Auto,
+            software_adapter: SoftwareAdapterPolicy::Forbid,
         }
     }
 }

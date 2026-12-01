@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 
 struct MatA {
     pub value: f32,

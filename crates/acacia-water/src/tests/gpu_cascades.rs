@@ -1,7 +1,8 @@
+use acacia_core::ShaderBackend;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::*;
 use acacia_gpu_test_support::linked_gpu;
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec2, Vec3};
 

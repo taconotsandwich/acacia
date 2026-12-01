@@ -1,6 +1,6 @@
+use acacia_core::GizmoTool;
 use acacia_ecs::GlobalTransform3D;
 use acacia_gizmos::GizmoAxis;
-use acacia_gizmos::GizmoTool;
 use acacia_mesh::cube_mesh;
 use acacia_render3d::components::MeshFilter3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;

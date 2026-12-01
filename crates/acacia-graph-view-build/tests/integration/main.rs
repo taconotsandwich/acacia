@@ -1,8 +1,8 @@
+use acacia_core::{DiagnosticSeverity, PortCapacity, PortDirection, VariableScope};
 use acacia_graph_view::{
-    GraphViewDiagnosticSeverity, GraphViewEdgeId, GraphViewElementId, GraphViewExecutionStatus, GraphViewGraphId,
-    GraphViewGroupId, GraphViewNodeId, GraphViewNoteId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId,
-    GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewState, GraphViewStateError, GraphViewTelemetry,
-    GraphViewVariableId, GraphViewVariableScope, decode_graph_view_asset,
+    GraphViewEdgeId, GraphViewElementId, GraphViewExecutionStatus, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
+    GraphViewNoteId, GraphViewPortId, GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewState,
+    GraphViewStateError, GraphViewTelemetry, GraphViewVariableId, decode_graph_view_asset,
 };
 use acacia_graph_view_build::{
     GraphViewDescriptorSnapshot, GraphViewEdgeSnapshot, GraphViewEncodeError, GraphViewEndpointSnapshot,
@@ -51,8 +51,8 @@ fn rich_snapshot() -> GraphViewSnapshot {
                     id: input,
                     descriptor: descriptor("acacia.shader.output.color", "Color"),
                     data_type: descriptor("acacia.type.color", "Color"),
-                    direction: GraphViewPortDirection::Input,
-                    capacity: GraphViewPortCapacity::Single,
+                    direction: PortDirection::Input,
+                    capacity: PortCapacity::Single,
                     order: 0,
                     value_preview: Some("#ffffff".to_string()),
                 }],
@@ -70,8 +70,8 @@ fn rich_snapshot() -> GraphViewSnapshot {
                     id: output,
                     descriptor: descriptor("acacia.shader.color.value", "Value"),
                     data_type: descriptor("acacia.type.color", "Color"),
-                    direction: GraphViewPortDirection::Output,
-                    capacity: GraphViewPortCapacity::Multi,
+                    direction: PortDirection::Output,
+                    capacity: PortCapacity::Multi,
                     order: 0,
                     value_preview: Some("#ff8000".to_string()),
                 }],
@@ -94,7 +94,7 @@ fn rich_snapshot() -> GraphViewSnapshot {
             id: GraphViewVariableId::from_uuid(uuid(30)),
             name: "Tint".to_string(),
             data_type: descriptor("acacia.type.color", "Color"),
-            scope: GraphViewVariableScope::Input,
+            scope: VariableScope::Input,
             order: 0,
             value_preview: Some("#ffffff".to_string()),
         }],
@@ -181,7 +181,7 @@ fn transient_state_can_only_target_baked_elements() {
     state.set_zoom(1.5).unwrap();
     state.select(&asset, node, GraphViewSelectionMode::Replace).unwrap();
     state.set_hovered(&asset, Some(edge)).unwrap();
-    let diagnostic = GraphViewRuntimeDiagnostic::new(GraphViewDiagnosticSeverity::Warning, "value is clamped").unwrap();
+    let diagnostic = GraphViewRuntimeDiagnostic::new(DiagnosticSeverity::Warning, "value is clamped").unwrap();
     let telemetry = GraphViewTelemetry::new(GraphViewExecutionStatus::Running)
         .with_progress(0.5)
         .unwrap()

@@ -4,7 +4,8 @@ use serde::Serialize;
 
 use acacia_core::Asset;
 
-use crate::data::{HeightmapFormat, TileData};
+use acacia_core::HeightmapFormat;
+use crate::data::TileData;
 use crate::hole_mask::HoleMask;
 use crate::MAX_RESOLUTION;
 

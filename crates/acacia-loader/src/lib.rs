@@ -44,13 +44,11 @@ pub mod server;
 pub use binary_catalog::BinaryCatalog;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use binary_catalog::generate_catalog;
-pub use binary_manifest::{
-    BakedRenderer, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
-};
+pub use binary_manifest::{BakedRenderer, GraphicsManifest, RendererManifest, RuntimeManifest};
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use catalog::TomlCatalog;
 #[cfg(feature = "std")]
-pub use catalog::{Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId};
+pub use catalog::{Catalog, CatalogEntry, ComposableCatalog, GroupDescriptor, GroupId};
 #[cfg(feature = "std")]
 pub use compress::decompress;
 #[cfg(all(feature = "std", any(feature = "authoring", test)))]
@@ -64,7 +62,7 @@ pub use error::AssetError;
 #[cfg(feature = "std")]
 pub use eviction::{AssetMemoryConfig, LruPool, MemoryPressureEvent, PriorityTier};
 pub use group_handle::GroupHandle;
-pub use handle::{Handle, HandleState, UntypedHandle};
+pub use handle::{Handle, UntypedHandle};
 #[cfg(feature = "hot-reload")]
 pub use hot_reload::{HotReloadRequest, hot_reload_system};
 pub use loader::{AssetLoader, Bytes, BytesLoader, LoadContext, Text, TextLoader};

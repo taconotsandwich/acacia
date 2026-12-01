@@ -32,7 +32,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
         server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "test effect must load synchronously: {:?}",
         handle.error()
     );

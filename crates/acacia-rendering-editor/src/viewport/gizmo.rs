@@ -1,6 +1,7 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_gizmos::{GizmoAxis, GizmoTool, gizmo_screen_scale};
+use acacia_core::GizmoTool;
+use acacia_gizmos::{GizmoAxis, gizmo_screen_scale};
 
 use super::ViewportRenderer;
 use super::gizmo_drag::{GizmoCamera, GizmoDrag};

@@ -1,9 +1,9 @@
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphDocument,
     GraphId, GraphPointSurface, GraphRegistryError, GraphSchema, GraphSchemaProvider, GraphTemplate,
-    GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection,
-    PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, VariableTypeDescriptor, descriptor,
-    exact_type_connection,
+    GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation,
+    PropertyChoice, PropertyDescriptor, VariableTypeDescriptor, descriptor, exact_type_connection,
 };
 
 fn type_descriptor(key: &str, label: &str) -> GraphTypeDescriptor {

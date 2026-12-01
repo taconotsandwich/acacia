@@ -28,7 +28,7 @@ use crate::pipeline::{
 #[cfg(feature = "lighting-2d")]
 use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
 use crate::render_feature::SPRITE_COLOR_TARGET;
-use crate::sprite_asset::AlphaMode;
+use crate::sprite_asset::SpriteAlphaEncoding;
 
 /// A colour format, the depth format, if any, the sample count and the light
 /// of the target sprites are drawn into.
@@ -157,9 +157,9 @@ impl SpriteRenderResources {
 
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("acacia.render2d.sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Nearest,
-            min_filter: acacia_gpu::api::FilterMode::Nearest,
-            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Nearest,
+            mag_filter: acacia_core::FilterMode::Nearest,
+            min_filter: acacia_core::FilterMode::Nearest,
+            mipmap_filter: acacia_core::FilterMode::Nearest,
             ..Default::default()
         })?;
 

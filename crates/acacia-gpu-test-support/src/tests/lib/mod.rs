@@ -28,19 +28,19 @@ fn strict_requirement_parser_is_shared_from_the_owning_crate() {
 fn strict_adapter_parser_is_shared_from_the_owning_crate() {
     assert_eq!(
         parse_gpu_test_adapter(None).unwrap(),
-        acacia_gpu::SoftwareAdapterPolicy::Forbid
+        acacia_core::SoftwareAdapterPolicy::Forbid
     );
     assert_eq!(
         parse_gpu_test_adapter(Some(OsStr::new("hardware"))).unwrap(),
-        acacia_gpu::SoftwareAdapterPolicy::Forbid
+        acacia_core::SoftwareAdapterPolicy::Forbid
     );
     assert_eq!(
         parse_gpu_test_adapter(Some(OsStr::new("software"))).unwrap(),
-        acacia_gpu::SoftwareAdapterPolicy::Require
+        acacia_core::SoftwareAdapterPolicy::Require
     );
     assert_eq!(
         parse_gpu_test_adapter(Some(OsStr::new("any"))).unwrap(),
-        acacia_gpu::SoftwareAdapterPolicy::Allow
+        acacia_core::SoftwareAdapterPolicy::Allow
     );
     assert!(parse_gpu_test_adapter(Some(OsStr::new("auto"))).is_err());
 }

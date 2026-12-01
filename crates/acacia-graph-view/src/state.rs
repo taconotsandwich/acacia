@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_core::DiagnosticSeverity;
+
 use crate::{GraphView, GraphViewElementId};
 
 const MIN_ZOOM: f32 = 0.05;
@@ -16,27 +18,20 @@ pub enum GraphViewExecutionStatus {
     Failed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GraphViewDiagnosticSeverity {
-    Info,
-    Warning,
-    Error,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphViewRuntimeDiagnostic {
-    severity: GraphViewDiagnosticSeverity,
+    severity: DiagnosticSeverity,
     message: String,
 }
 
 impl GraphViewRuntimeDiagnostic {
-    pub fn new(severity: GraphViewDiagnosticSeverity, message: impl Into<String>) -> Result<Self, GraphViewStateError> {
+    pub fn new(severity: DiagnosticSeverity, message: impl Into<String>) -> Result<Self, GraphViewStateError> {
         let message = message.into();
         validate_text("diagnostic", &message)?;
         Ok(Self { severity, message })
     }
 
-    pub const fn severity(&self) -> GraphViewDiagnosticSeverity {
+    pub const fn severity(&self) -> DiagnosticSeverity {
         self.severity
     }
 

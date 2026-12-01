@@ -69,7 +69,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                     skeleton_ref.skeleton = handle;
                 }
                 _ => {
-                    if skeleton_ref.skeleton.state() == HandleState::NotLoaded
+                    if skeleton_ref.skeleton.state() == AssetState::NotLoaded
                         && server.has_catalog_entry(skeleton_id)
                     {
                         skeleton_ref.skeleton = server.load::<Skeleton>(skeleton_id);
@@ -103,7 +103,7 @@ pub fn animation_evaluate<const FIXED: bool>(
             if animator.graph_instance.graph_id() != AssetId::NIL
                 && matches!(
                     animator.graph_instance.graph.state(),
-                    HandleState::Missing | HandleState::Failed
+                    AssetState::Missing | AssetState::Failed
                 )
                 && let Some(weights) = morph_weights
             {

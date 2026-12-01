@@ -160,10 +160,7 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
     crate::workloads::wait::wait_until("recovery did not complete", None, || {
         ((resources.clock.current_samples() > before) && (monitor.played_seconds() > played)).then_some(())
     });
-    assert_eq!(
-        monitor.read().state,
-        acacia_audio_voice::voice::monitor::PlaybackState::Playing
-    );
+    assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Playing);
     assert_eq!(control.current_generation(), generation);
     let owner_stopped = Arc::downgrade(&owner.consumer);
     drop(owner);

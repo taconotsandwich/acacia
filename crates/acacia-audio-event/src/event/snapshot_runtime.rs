@@ -1,7 +1,8 @@
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
@@ -141,7 +142,7 @@ impl AudioEvents {
                 instance.snapshot.pending = Some((tick.resolve_snapshot)(snapshot)?);
             }
             let handle = instance.snapshot.pending.as_ref().expect("snapshot asset handle");
-            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+            if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 return Err(AudioError::InvalidEvent(
                     handle
                         .error()

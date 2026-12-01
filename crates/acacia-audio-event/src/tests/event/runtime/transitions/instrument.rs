@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::AudioEventDefinition;
@@ -8,7 +9,6 @@ use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn authored(layered: bool) -> AudioEventDefinition {
     let mut data = with_transition(layered);
@@ -66,7 +66,7 @@ fn transition_instrument_starts_from_zero_on_the_destination_boundary() {
         assert!((instrument.position_seconds() - 64.0 / 48_000.0).abs() < 1e-8);
         h.render(5936);
         h.tick();
-        assert_eq!(instrument.read().state, PlaybackState::Finished);
+        assert_eq!(instrument.read().state, AudioRenderState::Finished);
         assert_eq!(instrument.read().dsp_sample, 30_000);
         assert!((h.events.timeline_position(id) - 0.875).abs() < 1e-8);
         let markers: Vec<_> = h
@@ -119,7 +119,7 @@ fn transition_instrument_tail_follows_controls_and_never_inherits_event_loops() 
     for value in h.render(144) {
         near(value, 0.3125);
     }
-    assert_eq!(instrument.read().state, PlaybackState::Finished);
+    assert_eq!(instrument.read().state, AudioRenderState::Finished);
     h.tick();
     assert!(h.events.instance(id).unwrap().retiring.is_empty());
     for value in h.render(256) {
@@ -167,7 +167,7 @@ fn cancellation_and_supersession_release_every_prepared_instrument_slot() {
         h.tick();
         h.render(256);
         h.tick();
-        assert_eq!(instrument.read().state, PlaybackState::Stopped);
+        assert_eq!(instrument.read().state, AudioRenderState::Stopped);
         assert_eq!(h.audio.voice_pool.virtual_count(), 1);
         assert_eq!(h.engine.active_voices.len(), 1);
         assert_eq!(
@@ -323,7 +323,7 @@ fn a_stale_format_rejects_the_instrument_group_without_stopping_the_source() {
     }
     h.engine.advance_clock(128);
     h.tick();
-    assert_eq!(instrument.read().state, PlaybackState::Rejected);
+    assert_eq!(instrument.read().state, AudioRenderState::Rejected);
     assert_eq!(
         h.events.transition_status(id).unwrap().unwrap().phase,
         TransitionPhase::Rejected

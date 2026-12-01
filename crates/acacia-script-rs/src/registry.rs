@@ -45,12 +45,13 @@ use {
     acacia_scripting_core::{CallbackMask, ScriptTypeId},
 };
 
+use acacia_script_manifest::{FieldContainer, FieldKind};
+
 use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 use crate::registry::records::{
-    CallbackThunk, ConstructThunk, DeserializeThunk, FieldContainer, FieldKind, RegisterColumnFn, ScriptPresentation,
-    ScriptRecord,
+    CallbackThunk, ConstructThunk, DeserializeThunk, RegisterColumnFn, ScriptPresentation, ScriptRecord,
 };
 
 mod data_registry;

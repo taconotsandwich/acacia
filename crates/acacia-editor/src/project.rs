@@ -25,9 +25,7 @@ fn test_importer_catalog(importer_id: &str, extension: &str, stage: ImportStage)
 }
 
 #[cfg(test)]
-use crate::state::{AssetLifecycleState, InspectorField};
-#[cfg(test)]
-use crate::state::{ScriptBehaviorEntry, ScriptDimension};
+use crate::state::{AssetLifecycleState, InspectorField, ScriptBehaviorEntry};
 
 #[path = "project/asset_bytes.rs"]
 mod asset_bytes;

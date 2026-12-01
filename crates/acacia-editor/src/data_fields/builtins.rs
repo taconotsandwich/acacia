@@ -29,7 +29,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             type_header,
             "AcaciaRendererAsset3D",
             // A new renderer draws deferred, as a project without one does:
-            // the managed `AcaciaRendererPath.Deferred`.
+            // the managed `RenderingPath.Deferred`.
             vec![defaulted("rendering_path", FieldType::I32, toml::Value::Integer(2))],
         )),
         "AcaciaRendererAsset2D" => Some(renderer_schema(

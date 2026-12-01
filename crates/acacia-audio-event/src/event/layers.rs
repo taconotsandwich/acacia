@@ -10,7 +10,7 @@ use acacia_audio_event_model::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_event_model::{EventLayer, Instrument};
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_voice::voice::group::MAX_GROUP_VOICES;
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 /// What the event's parameters do to one layer this tick, on top of its authored
 /// volume and playback rate.
@@ -96,7 +96,7 @@ impl AudioEvents {
         }
         let mut clips = [const { None }; acacia_audio_voice::voice::group::MAX_GROUP_VOICES];
         for (slot, handle) in clips.iter_mut().zip(&instance.pending_layers) {
-            if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
+            if matches!(handle.state(), AssetState::Missing | AssetState::Failed) {
                 return Err(AudioError::InvalidEvent(
                     handle
                         .error()

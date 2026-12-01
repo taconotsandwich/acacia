@@ -33,39 +33,19 @@ fn receipt(sender: u64) -> ScriptRpcReceipt {
 fn reject_non_owner_wrong_direction_and_replays_before_dispatch() {
     let mut inbox = inbox();
     assert_eq!(
-        inbox.receive(
-            ReplicationBridgeRole::Server,
-            receipt(2),
-            Some(ConnectionId(1)),
-            call(1)
-        ),
+        inbox.receive(SessionRole::Server, receipt(2), Some(ConnectionId(1)), call(1)),
         Err(ScriptRpcError::NotOwner)
     );
     assert_eq!(
-        inbox.receive(
-            ReplicationBridgeRole::Client,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(1)
-        ),
+        inbox.receive(SessionRole::Client, receipt(1), Some(ConnectionId(1)), call(1)),
         Err(ScriptRpcError::WrongDirection)
     );
     assert!(inbox.pop().is_none());
     inbox
-        .receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(1),
-        )
+        .receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(1))
         .unwrap();
     assert_eq!(
-        inbox.receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(1)
-        ),
+        inbox.receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(1)),
         Err(ScriptRpcError::Replay)
     );
     let invocation = inbox.pop().unwrap();
@@ -82,40 +62,20 @@ fn flooding_peer_is_bounded_and_does_not_consume_another_peers_budget() {
     let mut inbox = inbox();
     for sequence in 1..=MAX_PENDING_PER_PEER as u64 {
         inbox
-            .receive(
-                ReplicationBridgeRole::Server,
-                receipt(1),
-                Some(ConnectionId(1)),
-                call(sequence),
-            )
+            .receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(sequence))
             .unwrap();
     }
     let retry = MAX_PENDING_PER_PEER as u64 + 1;
     assert_eq!(
-        inbox.receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(retry)
-        ),
+        inbox.receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(retry)),
         Err(ScriptRpcError::Capacity)
     );
     inbox
-        .receive(
-            ReplicationBridgeRole::Server,
-            receipt(2),
-            Some(ConnectionId(2)),
-            call(1),
-        )
+        .receive(SessionRole::Server, receipt(2), Some(ConnectionId(2)), call(1))
         .unwrap();
     inbox.pop().unwrap();
     inbox
-        .receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(retry),
-        )
+        .receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(retry))
         .unwrap();
     let mut peer_two = false;
     while let Some(invocation) = inbox.pop() {
@@ -129,44 +89,24 @@ fn flooding_peer_is_bounded_and_does_not_consume_another_peers_budget() {
 fn disconnect_and_session_restart_discard_queued_calls_and_sequence_state() {
     let mut inbox = inbox();
     inbox
-        .receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(90),
-        )
+        .receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(90))
         .unwrap();
     inbox.synchronize(1, &[ConnectionId(2)]);
     assert!(inbox.pop().is_none());
     assert_eq!(
-        inbox.receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(91)
-        ),
+        inbox.receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(91)),
         Err(ScriptRpcError::PeerNotReady)
     );
     inbox.synchronize(1, &[ConnectionId(1), ConnectionId(2)]);
     inbox
-        .receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(1),
-        )
+        .receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(1))
         .unwrap();
     assert_eq!(inbox.allocate_sequence().unwrap(), 1);
     inbox.synchronize(2, &[ConnectionId(1)]);
     assert!(inbox.pop().is_none());
     assert_eq!(inbox.allocate_sequence().unwrap(), 1);
     inbox
-        .receive(
-            ReplicationBridgeRole::Server,
-            receipt(1),
-            Some(ConnectionId(1)),
-            call(1),
-        )
+        .receive(SessionRole::Server, receipt(1), Some(ConnectionId(1)), call(1))
         .unwrap();
 }
 

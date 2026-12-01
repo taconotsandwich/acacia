@@ -7,11 +7,10 @@
 
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, PlaybackDirection, SpriteAnimationClip};
 use acacia_app::App;
-use acacia_core::Aabb2D;
-use acacia_core::AssetId;
+use acacia_core::{Aabb2D, AssetId, FilterMode};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_loader::Handle;
-use acacia_render2d::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
+use acacia_render2d::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, TextureAtlas};
 use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin, SpriteRenderer, collect_sprites};
 use glam::Vec2;
 
@@ -32,7 +31,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         width: 64,
         height: 64,
         filter_mode: FilterMode::Linear,
-        alpha_mode: AlphaMode::Premultiplied,
+        alpha_mode: SpriteAlphaEncoding::Premultiplied,
         ..Default::default()
     };
     let handle = Handle::<TextureAtlas>::new(AssetId::new());

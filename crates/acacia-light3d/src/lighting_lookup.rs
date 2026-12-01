@@ -2,14 +2,15 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::FilterMode;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
     ComputePassDescriptor, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler,
     ShaderModuleDescriptor, Texture, TextureDescriptor, TextureView, TextureViewDescriptor,
 };
 use acacia_gpu::{
-    AddressMode, GpuDevice, GpuFilterMode, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDimension,
-    TextureFormat, TextureUsages, TextureViewDimension,
+    AddressMode, GpuDevice, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDimension, TextureFormat,
+    TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -93,8 +94,8 @@ impl LightingLookup {
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,
-            mag_filter: GpuFilterMode::Linear,
-            min_filter: GpuFilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
             ..Default::default()
         })?;
         Ok(Self {

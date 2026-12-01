@@ -1,6 +1,7 @@
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
+use acacia_loader::{AssetServer, Text, TextLoader};
 
 use crate::assets::{AssetOpError, load_by_id, load_by_key, reload_from_bytes};
 
@@ -11,7 +12,7 @@ fn asset_reload_ref_updates_loaded_asset() {
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
     let handle = server.load_from_bytes::<Text>(id, b"before");
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     world.insert_resource(server);
 
     reload_from_bytes(&world, id, b"after").unwrap();

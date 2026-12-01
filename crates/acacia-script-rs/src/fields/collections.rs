@@ -16,10 +16,11 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_binary::{Table, Value};
+use acacia_script_manifest::{FieldContainer, FieldKind};
 use acacia_tree::{sort_set, sort_set_by};
 
 use super::{AuthoredFieldError, AuthoredScriptFields, FieldElement, FieldValue};
-use crate::registry::records::{FieldContainer, FieldKind, FieldMeta};
+use crate::registry::records::FieldMeta;
 
 /// The row member that holds a map entry's key.
 pub const DICTIONARY_KEY: &str = "Key";

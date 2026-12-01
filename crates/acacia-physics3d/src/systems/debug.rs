@@ -1,10 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, LocalTransform3D};
 use glam::Vec3;
 
 use crate::components::character::{CharacterController3D, CharacterShape3D};
-use crate::components::{BodyType3D, Collider3D, ColliderProps3D, Rigidbody3D};
+use crate::components::{Collider3D, ColliderProps3D, Rigidbody3D};
 use crate::resources::debug::{DebugDrawBuffer3D, DebugDrawCommand3D, PhysicsDebugConfig3D, PhysicsDebugFlags3D};
 
 const COLOR_DYNAMIC: [f32; 4] = [0.2, 0.9, 0.2, 0.7];
@@ -26,14 +26,14 @@ type DebugQuery<'w> = Query<
     Active,
 >;
 
-fn body_color(body_type: BodyType3D, is_trigger: bool) -> [f32; 4] {
+fn body_color(body_type: BodyType, is_trigger: bool) -> [f32; 4] {
     if is_trigger {
         COLOR_TRIGGER
     } else {
         match body_type {
-            BodyType3D::Dynamic => COLOR_DYNAMIC,
-            BodyType3D::Kinematic => COLOR_KINEMATIC,
-            BodyType3D::Static => COLOR_STATIC,
+            BodyType::Dynamic => COLOR_DYNAMIC,
+            BodyType::Kinematic => COLOR_KINEMATIC,
+            BodyType::Static => COLOR_STATIC,
         }
     }
 }
@@ -50,7 +50,7 @@ pub fn physics_debug_draw(
     let flags = config.flags;
 
     for (_entity, rb, collider, props, character, transform) in query.iter() {
-        let body_type = rb.map(|r| r.body_type).unwrap_or(BodyType3D::Static);
+        let body_type = rb.map(|r| r.body_type).unwrap_or(BodyType::Static);
         let is_trigger = props.is_some_and(|p| p.is_trigger);
         let offset = props.map_or(Vec3::ZERO, |p| p.offset);
         let center = transform.position + offset;

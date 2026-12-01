@@ -1,7 +1,8 @@
 use std::{num::NonZeroU32, sync::Arc};
 
+use acacia_core::FrontFace;
 use acacia_rhi::{
-    BlendFactor, BlendOperation, ComputePipelineDescriptor, ComputePipelineHandle, Face, FrontFace, IndexFormat,
+    BlendFactor, BlendOperation, ComputePipelineDescriptor, ComputePipelineHandle, Face, IndexFormat,
     PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult, ShaderStage,
     StencilOperation, VertexFormat, VertexStepMode,
     validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},

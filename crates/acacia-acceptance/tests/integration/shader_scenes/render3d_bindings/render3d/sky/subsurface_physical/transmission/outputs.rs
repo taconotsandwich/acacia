@@ -1,10 +1,10 @@
 use acacia_app::App;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::shadow::ShadowState;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
-use acacia_material::{MaterialPipelineKind, MaterialStore, PbrMaterial, ShadingModel};
+use acacia_material::{MaterialStore, PbrMaterial, ShadingModel};
 use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::Vec3;
 

@@ -27,6 +27,7 @@ wgpu = ["wgpu-alternative"]
 server = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-tracy"], optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }

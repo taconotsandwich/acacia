@@ -4,8 +4,9 @@ use super::{
 };
 
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3, StatusCode};
@@ -69,7 +70,7 @@ fn load_handle(world: &mut World, toml: &str) -> u64 {
     let id = AssetId::new();
     let payload = acacia_node::binary::write_binary(&acacia_node::parse_node_file(toml).unwrap()).unwrap();
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
-    assert_eq!(loaded.state(), HandleState::Loaded);
+    assert_eq!(loaded.state(), AssetState::Loaded);
     world.insert_resource(server);
     enter_world(world, |_| {
         let handle = acacia_node_asset_load_ref(Some(id.uuid().as_bytes()));
@@ -136,16 +137,13 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     let toml = one_node_toml(asset_id, node_id);
     let payload = acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
-    assert_eq!(loaded.state(), HandleState::Loaded);
+    assert_eq!(loaded.state(), AssetState::Loaded);
 
     world.insert_resource(server);
     enter_world(&mut world, |_| {
         let handle = acacia_node_asset_load_ref(Some(id.uuid().as_bytes()));
         assert_ne!(handle, 0);
-        assert_eq!(
-            crate::ffi::asset::acacia_handle_state(handle),
-            HandleState::Loaded as u8
-        );
+        assert_eq!(crate::ffi::asset::acacia_handle_state(handle), AssetState::Loaded as u8);
         assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
     })
     .expect("no world is bound");
@@ -167,7 +165,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     let toml = one_node_toml(asset_id, node_id);
     let payload = acacia_node::binary::write_binary(&acacia_node::parse_node_file(&toml).unwrap()).unwrap();
     let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &payload);
-    assert_eq!(loaded.state(), HandleState::Loaded);
+    assert_eq!(loaded.state(), AssetState::Loaded);
 
     world.insert_resource(server);
     let entity = enter_world(&mut world, |_| {

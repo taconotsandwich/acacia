@@ -7,8 +7,8 @@
 //! `acacia_collider_props_2d_set` preserves whatever material the entity
 //! already carries (see `collider_props_from_ffi`).
 
-use acacia_core::Entity;
-use acacia_physics2d::components::{BodyType2D, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
+use acacia_core::{BodyType, Entity};
+use acacia_physics2d::components::{ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiVec2, StatusCode};
@@ -163,21 +163,12 @@ pub(super) fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> 
     Ok(value)
 }
 
-fn body_type_from_u8(value: u8) -> Result<BodyType2D, StatusCode> {
-    match value {
-        0 => Ok(BodyType2D::Dynamic),
-        1 => Ok(BodyType2D::Kinematic),
-        2 => Ok(BodyType2D::Static),
-        _ => invalid_ffi("invalid BodyType2D"),
-    }
+fn body_type_from_u8(value: u8) -> Result<BodyType, StatusCode> {
+    BodyType::from_u8(value).map_or_else(|| invalid_ffi("invalid BodyType"), Ok)
 }
 
-fn body_type_to_u8(value: BodyType2D) -> u8 {
-    match value {
-        BodyType2D::Dynamic => 0,
-        BodyType2D::Kinematic => 1,
-        BodyType2D::Static => 2,
-    }
+fn body_type_to_u8(value: BodyType) -> u8 {
+    value as u8
 }
 
 fn interpolation_from_u8(value: u8) -> Result<Interpolation2D, StatusCode> {

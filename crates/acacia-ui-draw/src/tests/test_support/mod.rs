@@ -5,7 +5,7 @@ use acacia_ui_mount::test_support::systems::*;
 use acacia_ui_api::UiPopupSide;
 use acacia_ui_mount::popup::{OpenPopup, UiPopupAnchor};
 
-use acacia_ui_paint::UiBlendMode;
+use acacia_ui_api::UiBlendMode;
 use acacia_ui_paint::UiColorMatrix;
 use acacia_ui_paint::{UiEffect, UiImageSource, UiMaskMode};
 

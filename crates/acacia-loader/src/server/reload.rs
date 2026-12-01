@@ -76,7 +76,7 @@ impl AssetServer {
                 .filter(|dep_id| {
                     self.handles
                         .get(dep_id)
-                        .map(|handle| handle.state() != crate::handle::HandleState::Loaded)
+                        .map(|handle| handle.state() != acacia_core::AssetState::Loaded)
                         .unwrap_or(true)
                 })
                 .collect();
@@ -233,7 +233,7 @@ impl AssetServer {
         if let Some(existing) = self.handles.get(&id) {
             match self.dependency_starter_for(entry) {
                 Ok(starter) if existing.asset_type_id() == starter.rust_type_id => {
-                    if existing.state() == crate::handle::HandleState::Missing {
+                    if existing.state() == acacia_core::AssetState::Missing {
                         let handle = self.failed_group_untyped_handle(
                             id,
                             AssetError::NotFound(format!("asset {id} is missing")),

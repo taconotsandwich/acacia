@@ -3,19 +3,19 @@
 use std::fmt;
 
 use acacia_curve::{Ease, StepPosition};
+use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
 use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, BackgroundBox, BlendMode, BoxSizing, Color, ColorOrCurrent, ContainerType,
-    Cursor, Direction, Display, FillMode, FillRule, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent,
-    GridAutoFlow, ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
-    PlaybackDirection, PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, BackgroundBox, BoxSizing, Color, ColorOrCurrent, ContainerType, Cursor,
+    Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow,
+    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, OutlineStyle,
+    Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
+    ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 
 mod compound;
@@ -373,16 +373,16 @@ fn format_property(property: &CssProperty) -> String {
         }
         .to_string(),
         CssProperty::ObjectFit(fit) => match fit {
-            ObjectFit::Fill => "fill",
-            ObjectFit::Contain => "contain",
-            ObjectFit::Cover => "cover",
-            ObjectFit::None => "none",
-            ObjectFit::ScaleDown => "scale-down",
+            UiObjectFit::Fill => "fill",
+            UiObjectFit::Contain => "contain",
+            UiObjectFit::Cover => "cover",
+            UiObjectFit::None => "none",
+            UiObjectFit::ScaleDown => "scale-down",
         }
         .to_string(),
         CssProperty::ImageRendering(rendering) => match rendering {
-            ImageRendering::Smooth => "auto",
-            ImageRendering::Pixelated => "pixelated",
+            UiImageSampler::Smooth => "auto",
+            UiImageSampler::Pixelated => "pixelated",
         }
         .to_string(),
         CssProperty::BoxShadow(shadows) => compound::fmt_box_shadows(shadows),
@@ -443,29 +443,29 @@ fn format_property(property: &CssProperty) -> String {
         }
         .to_string(),
         CssProperty::FillRule(rule) => match rule {
-            FillRule::NonZero => "nonzero",
-            FillRule::EvenOdd => "evenodd",
+            UiFillRule::NonZero => "nonzero",
+            UiFillRule::EvenOdd => "evenodd",
         }
         .to_string(),
         CssProperty::Filter(list) | CssProperty::BackdropFilter(list) => compound::fmt_filters(list),
         CssProperty::MixBlendMode(mode) => match mode {
-            BlendMode::Normal => "normal",
-            BlendMode::Multiply => "multiply",
-            BlendMode::Screen => "screen",
-            BlendMode::Overlay => "overlay",
-            BlendMode::Darken => "darken",
-            BlendMode::Lighten => "lighten",
-            BlendMode::ColorDodge => "color-dodge",
-            BlendMode::ColorBurn => "color-burn",
-            BlendMode::HardLight => "hard-light",
-            BlendMode::SoftLight => "soft-light",
-            BlendMode::Difference => "difference",
-            BlendMode::Exclusion => "exclusion",
-            BlendMode::Hue => "hue",
-            BlendMode::Saturation => "saturation",
-            BlendMode::Color => "color",
-            BlendMode::Luminosity => "luminosity",
-            BlendMode::PlusLighter => "plus-lighter",
+            UiBlendMode::Normal => "normal",
+            UiBlendMode::Multiply => "multiply",
+            UiBlendMode::Screen => "screen",
+            UiBlendMode::Overlay => "overlay",
+            UiBlendMode::Darken => "darken",
+            UiBlendMode::Lighten => "lighten",
+            UiBlendMode::ColorDodge => "color-dodge",
+            UiBlendMode::ColorBurn => "color-burn",
+            UiBlendMode::HardLight => "hard-light",
+            UiBlendMode::SoftLight => "soft-light",
+            UiBlendMode::Difference => "difference",
+            UiBlendMode::Exclusion => "exclusion",
+            UiBlendMode::Hue => "hue",
+            UiBlendMode::Saturation => "saturation",
+            UiBlendMode::Color => "color",
+            UiBlendMode::Luminosity => "luminosity",
+            UiBlendMode::PlusLighter => "plus-lighter",
         }
         .to_string(),
         CssProperty::TextShadow(shadow) => match shadow {

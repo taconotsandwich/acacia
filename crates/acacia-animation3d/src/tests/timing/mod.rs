@@ -84,9 +84,9 @@ fn load_segment(
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
     let handle = server.load_from_bytes::<ClipSegment>(segment.id, &segment.bytes);
     let expected = if waits_for.is_some() {
-        HandleState::Loading
+        acacia_core::AssetState::Loading
     } else {
-        HandleState::Loaded
+        acacia_core::AssetState::Loaded
     };
     assert_eq!(handle.state(), expected, "{:?}", handle.error());
     handle

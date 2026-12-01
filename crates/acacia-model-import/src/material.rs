@@ -13,11 +13,12 @@
 //! source text.
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 use toml_edit::{Array, DocumentMut, InlineTable, value};
 
 use crate::document::{
-    MaterialCore, MaterialPipeline, MaterialSamplers, MaterialTextures, ModelMaterial, TextureBinding, TextureSampler,
+    MaterialCore, MaterialSamplers, MaterialTextures, ModelMaterial, TextureBinding, TextureSampler,
+    material_pipeline_type_name,
 };
 
 /// The rendered material ready to write as a sub-asset.
@@ -37,7 +38,7 @@ pub(crate) fn write_material(
     material: &ModelMaterial,
     texture_ids: &[Option<AssetId>],
 ) -> Result<RenderedMaterial, AssetRegistryError> {
-    let type_name = material.pipeline().type_name();
+    let type_name = material_pipeline_type_name(material.pipeline());
 
     let mut doc = DocumentMut::new();
     let mut dependencies = Vec::new();
@@ -121,11 +122,11 @@ fn write_texture_slots(
     dependencies: &mut Vec<AssetId>,
     texture_ids: &[Option<AssetId>],
     textures: &MaterialTextures,
-    pipeline: MaterialPipeline,
+    pipeline: MaterialPipelineKind,
 ) {
     write_slot(doc, dependencies, texture_ids, &textures.albedo, "albedo_texture");
     match pipeline {
-        MaterialPipeline::Pbr => {
+        MaterialPipelineKind::Pbr => {
             write_slot(doc, dependencies, texture_ids, &textures.normal, "normal_texture");
             write_slot(
                 doc,
@@ -136,8 +137,8 @@ fn write_texture_slots(
             );
             write_slot(doc, dependencies, texture_ids, &textures.emissive, "emissive_texture");
         }
-        MaterialPipeline::Unlit => {}
-        MaterialPipeline::Stylized => {
+        MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit => {}
+        MaterialPipelineKind::Stylized => {
             write_slot(doc, dependencies, texture_ids, &textures.normal, "normal_texture");
             write_slot(doc, dependencies, texture_ids, &textures.shade, "shade_texture");
             write_slot(

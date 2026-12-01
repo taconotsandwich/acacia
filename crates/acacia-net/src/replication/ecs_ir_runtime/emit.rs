@@ -3,19 +3,17 @@ use acacia_scripting_core::ScriptMutationJournal;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{ReplicationBridgeError, ReplicationBridgeRole, ReplicationBridgeSession};
+use super::super::bridge::{ReplicationBridgeError, ReplicationBridgeSession};
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
 use super::super::ecs_ir_wire::{EcsIrMessage, EcsIrWireError, encode_ecs_ir_message};
 use super::disconnect::{terminal_disconnect, terminal_disconnect_without_world};
 use super::state::{EcsIrRuntimeState, PendingReply, RuntimeResources};
 use super::status::record_runtime_error_without_peer;
 use super::{MAX_PENDING_ECS_IR_REPLIES, MAX_PENDING_ECS_IR_REPLIES_PER_PEER};
+use crate::core::net::SessionRole;
 
 pub(super) fn offer_schema_to_servers(resources: &mut RuntimeResources) {
-    if !matches!(
-        resources.runtime.role(),
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    ) || !resources.runtime.catalog_usable
+    if !matches!(resources.runtime.role(), SessionRole::Server | SessionRole::Host) || !resources.runtime.catalog_usable
     {
         return;
     }
@@ -57,10 +55,7 @@ pub(super) fn offer_schema_to_servers(resources: &mut RuntimeResources) {
 }
 
 pub(super) fn emit_server_snapshots(world: &mut World, resources: &mut RuntimeResources) {
-    if !matches!(
-        resources.runtime.role(),
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    ) {
+    if !matches!(resources.runtime.role(), SessionRole::Server | SessionRole::Host) {
         if let Some(journal) = world.get_resource_mut::<ScriptMutationJournal>() {
             journal.clear();
         }

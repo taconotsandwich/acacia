@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, TextureColorSpace};
 use acacia_material::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialProperty,
     MaterialPropertyValue, MaterialShader,
@@ -211,8 +211,8 @@ fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[Mate
         hash_field(&mut hasher, &texture.binding.to_le_bytes());
         hash_field(&mut hasher, &texture.sampler_binding.to_le_bytes());
         let color_space = match texture.color_space {
-            acacia_material::MaterialTextureColorSpace::Srgb => 0,
-            acacia_material::MaterialTextureColorSpace::Linear => 1,
+            TextureColorSpace::Srgb => 0,
+            TextureColorSpace::Linear => 1,
         };
         hash_field(&mut hasher, &[color_space]);
         hash_field(&mut hasher, &texture.texture.to_bytes());

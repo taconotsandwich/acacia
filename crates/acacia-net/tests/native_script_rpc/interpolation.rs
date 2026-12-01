@@ -44,8 +44,8 @@ fn write(fixture: &mut Fixture, entity: Entity, state: Motion) {
 }
 
 fn pair(owned: bool) -> (Fixture, Fixture, Entity, Entity) {
-    let mut server = Fixture::new(ReplicationBridgeRole::Server);
-    let mut client = Fixture::new(ReplicationBridgeRole::Client);
+    let mut server = Fixture::new(SessionRole::Server);
+    let mut client = Fixture::new(SessionRole::Client);
     server.app.world.resource_mut::<TimeResource>().fixed_delta_time = 1.0;
     let entity = server.app.world.spawn();
     let mut pending = PendingScriptFields::default();
@@ -138,14 +138,14 @@ fn despawn_and_reconnect_do_not_reuse_old_interpolation_samples() {
         .app
         .world
         .resource::<ReplicationBridgeSession>()
-        .transition(ReplicationBridgeRole::Offline, 2)
+        .transition(SessionRole::Offline, 2)
         .unwrap();
     client.app.update();
     client
         .app
         .world
         .resource::<ReplicationBridgeSession>()
-        .transition(ReplicationBridgeRole::Client, 3)
+        .transition(SessionRole::Client, 3)
         .unwrap();
     client
         .app

@@ -7,7 +7,7 @@ struct ControlPlan {
     control: RagdollControl,
     skeleton: Arc<Skeleton>,
     shift: Vec3,
-    bodies: Vec<(Entity, BodyType3D, Option<GlobalTransform3D>)>,
+    bodies: Vec<(Entity, BodyType, Option<GlobalTransform3D>)>,
 }
 
 /// Body type and controller-origin changes must precede physics synchronization.
@@ -162,7 +162,7 @@ fn plan(
         if owners.get(&body) != Some(&1)
             || rigidbody
                 .as_ref()
-                .is_none_or(|row| row.get().body_type == BodyType3D::Static)
+                .is_none_or(|row| row.get().body_type == BodyType::Static)
             || world.get_component::<LocalTransform3D>(body).is_none()
         {
             return Err(RagdollError::Body(body));
@@ -184,9 +184,9 @@ fn plan(
         bodies.push((
             body,
             if dynamic {
-                BodyType3D::Dynamic
+                BodyType::Dynamic
             } else {
-                BodyType3D::Kinematic
+                BodyType::Kinematic
             },
             preserve.then_some(global),
         ));

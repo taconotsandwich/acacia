@@ -13,7 +13,7 @@ fn plugin_registers_effect_loader() {
     // After VfxPlugin::build the AssetServer must resolve an authored
     // `.acaciadata` particle effect through the registered loader.
     use acacia_core::AssetId;
-    use acacia_loader::handle::HandleState;
+    use acacia_core::AssetState;
 
     let mut app = App::new();
     app.add_plugin(VfxPlugin);
@@ -26,7 +26,7 @@ fn plugin_registers_effect_loader() {
     let bytes =
         acacia_binary::binary_value::encode(&acacia_binary::to_value(&effect).expect("effect encodes")).unwrap();
     let handle = server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), &bytes);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     let effect = handle.get().expect("loaded effect must be readable");
     assert_eq!(effect.lifecycle.max_particles, 16);
     assert_eq!(effect.initial.speed, crate::value::ParticleValue::range(1.0, 2.0));

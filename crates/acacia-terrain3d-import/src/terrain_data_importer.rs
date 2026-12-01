@@ -8,7 +8,8 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 
-use acacia_import_support::terrain_settings::{TerrainImageFormat as TerrainHeightmapFormat, TerrainImageSettings};
+use acacia_core::HeightmapFormat;
+use acacia_import_support::terrain_settings::TerrainImageSettings;
 
 pub const TERRAIN_TILE_IMPORTER_ALGORITHM: &str = "typed-payload";
 
@@ -139,8 +140,8 @@ pub(crate) fn import_terrain_source_image(
 
     let format = settings.format;
     let r32_height_range = match format {
-        TerrainHeightmapFormat::R16Unorm => None,
-        TerrainHeightmapFormat::R32Float => acacia_terrain_import::resolve_r32_height_range(
+        HeightmapFormat::R16Unorm => None,
+        HeightmapFormat::R32Float => acacia_terrain_import::resolve_r32_height_range(
             Some(settings.r32_height_range[0]),
             Some(settings.r32_height_range[1]),
         )
@@ -165,7 +166,7 @@ pub(crate) fn import_terrain_source_image(
     let input = acacia_terrain_import::TileImportInput {
         coord: glam::UVec2::new(settings.tile_coordinates[0], settings.tile_coordinates[1]),
         resolution: settings.resolution,
-        heightmap_format: heightmap_format(format),
+        heightmap_format: format,
         height_range: (settings.height_range[0], settings.height_range[1]),
         tile_world_size: settings.tile_world_size,
         r32_height_range,
@@ -195,7 +196,7 @@ fn import_split_tiles(
     ctx: &ImportExecuteRequest,
     split: u32,
     settings: &TerrainImageSettings,
-    format: TerrainHeightmapFormat,
+    format: HeightmapFormat,
     r32_height_range: Option<(f32, f32)>,
     heightmap: &image::DynamicImage,
     splatmaps: &[image::DynamicImage],
@@ -258,7 +259,7 @@ fn import_split_tiles(
         let input = acacia_terrain_import::TileImportInput {
             coord: glam::UVec2::new(coord_x, coord_y),
             resolution,
-            heightmap_format: heightmap_format(format),
+            heightmap_format: format,
             height_range: (settings.height_range[0], settings.height_range[1]),
             tile_world_size: settings.tile_world_size,
             r32_height_range,
@@ -290,13 +291,6 @@ fn import_split_tiles(
 
 fn import_err(err: acacia_terrain_import::ImportError) -> AssetRegistryError {
     AssetRegistryError::Import(err.to_string())
-}
-
-fn heightmap_format(format: TerrainHeightmapFormat) -> acacia_terrain::HeightmapFormat {
-    match format {
-        TerrainHeightmapFormat::R16Unorm => acacia_terrain::HeightmapFormat::R16Unorm,
-        TerrainHeightmapFormat::R32Float => acacia_terrain::HeightmapFormat::R32Float,
-    }
 }
 
 #[cfg(test)]

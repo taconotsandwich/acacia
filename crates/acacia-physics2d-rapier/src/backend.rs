@@ -8,7 +8,7 @@
 
 use std::any::Any;
 
-use acacia_core::Entity;
+use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
 use glam::Vec2;
 use hashbrown::{HashMap, HashSet};
 use rapier2d::dynamics::CoefficientCombineRule;
@@ -19,12 +19,8 @@ use rapier2d::prelude::*;
 use smallvec::SmallVec;
 
 use acacia_physics2d::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
-use acacia_physics2d::components::{
-    BodyType2D, Collider2D, ColliderProps2D, CombineMode2D, Joint2D, JointType2D, Rigidbody2D,
-};
-use acacia_physics2d::events::{
-    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,
-};
+use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, JointType2D, Rigidbody2D};
+use acacia_physics2d::events::{CollisionEvent2D, ContactPoint2D, TriggerEvent2D};
 use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 
@@ -261,9 +257,9 @@ impl RapierBackend2D {
             self.event_collision_pairs_scratch.insert(key);
 
             let kind = if self.active_collisions.contains(&key) {
-                CollisionEventKind2D::Stay
+                PhysicsEventPhase::Stay
             } else {
-                CollisionEventKind2D::Enter
+                PhysicsEventPhase::Enter
             };
 
             let mut contact_points: SmallVec<[ContactPoint2D; 4]> = SmallVec::new();
@@ -322,7 +318,7 @@ impl RapierBackend2D {
                 self.pending_collision_events.push(CollisionEvent2D {
                     entity_a: entity_from_u64(key[0]),
                     entity_b: entity_from_u64(key[1]),
-                    kind: CollisionEventKind2D::Exit,
+                    kind: PhysicsEventPhase::Exit,
                     contact_points: SmallVec::new(),
                     total_normal_impulse: 0.0,
                     total_tangent_impulse: 0.0,
@@ -346,9 +342,9 @@ impl RapierBackend2D {
             self.event_trigger_pairs_scratch.insert(key);
 
             let kind = if self.active_triggers.contains(&key) {
-                TriggerEventKind2D::Stay
+                PhysicsEventPhase::Stay
             } else {
-                TriggerEventKind2D::Enter
+                PhysicsEventPhase::Enter
             };
             let (ea, eb) = if entity_to_u64(entity_a) <= entity_to_u64(entity_b) {
                 (entity_a, entity_b)
@@ -367,7 +363,7 @@ impl RapierBackend2D {
                 self.pending_trigger_events.push(TriggerEvent2D {
                     entity_a: entity_from_u64(key[0]),
                     entity_b: entity_from_u64(key[1]),
-                    kind: TriggerEventKind2D::Exit,
+                    kind: PhysicsEventPhase::Exit,
                 });
             }
         }

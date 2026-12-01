@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::FilterMode;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle};
 use acacia_render::RenderResources;

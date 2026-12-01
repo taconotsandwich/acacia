@@ -1,6 +1,6 @@
 use super::*;
-use crate::api::FilterMode;
 use crate::test_helpers::try_init_gpu;
+use acacia_core::FilterMode;
 
 #[test]
 fn sampler_dedup() {

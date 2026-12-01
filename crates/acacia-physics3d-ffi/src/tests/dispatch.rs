@@ -1,19 +1,12 @@
+use acacia_core::PhysicsEventPhase;
 use acacia_ecs::world::World;
-use acacia_physics3d::events::{CollisionEventKind3D, TriggerEventKind3D};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 
 #[test]
-fn collision_event_kind_3d_encoding() {
-    assert_eq!(super::collision_event_kind_3d_to_u8(CollisionEventKind3D::Enter), 0);
-    assert_eq!(super::collision_event_kind_3d_to_u8(CollisionEventKind3D::Stay), 1);
-    assert_eq!(super::collision_event_kind_3d_to_u8(CollisionEventKind3D::Exit), 2);
-}
-
-#[test]
-fn trigger_event_kind_3d_encoding() {
-    assert_eq!(super::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Enter), 0);
-    assert_eq!(super::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Stay), 1);
-    assert_eq!(super::trigger_event_kind_3d_to_u8(TriggerEventKind3D::Exit), 2);
+fn physics_event_phase_encoding() {
+    assert_eq!(PhysicsEventPhase::Enter as u8, 0);
+    assert_eq!(PhysicsEventPhase::Stay as u8, 1);
+    assert_eq!(PhysicsEventPhase::Exit as u8, 2);
 }
 
 extern "C" fn unexpected_dispatch(_packet: *mut u8, _packet_len: u32) -> u32 {

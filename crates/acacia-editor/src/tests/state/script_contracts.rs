@@ -103,32 +103,35 @@ fn attach_script_rejects_short_name_alias() {
 }
 
 #[test]
-fn attach_rule_general_is_anywhere() {
+fn behavior_dimension_general_is_any() {
     assert_eq!(
-        behavior_with_dimension(ScriptDimension::General).attach_rule(),
-        ScriptAttachRule::Anywhere
+        behavior_with_dimension(NodeDimension::General).descriptor.dimension,
+        ComponentDimension::Any
     );
 }
 
 #[test]
-fn attach_rule_dimensional_requires_match() {
+fn behavior_dimension_requires_match() {
     assert_eq!(
-        behavior_with_dimension(ScriptDimension::D2).attach_rule(),
-        ScriptAttachRule::Requires2D
+        behavior_with_dimension(NodeDimension::D2).descriptor.dimension,
+        ComponentDimension::Requires2D
     );
     assert_eq!(
-        behavior_with_dimension(ScriptDimension::D3).attach_rule(),
-        ScriptAttachRule::Requires3D
+        behavior_with_dimension(NodeDimension::D3).descriptor.dimension,
+        ComponentDimension::Requires3D
     );
 }
 
 #[test]
-fn script_dimension_wire_key_round_trips() {
-    for dimension in [ScriptDimension::General, ScriptDimension::D2, ScriptDimension::D3] {
-        assert_eq!(ScriptDimension::from_wire_key(dimension.as_wire_key()), Some(dimension));
+fn node_dimension_serialized_key_round_trips() {
+    for dimension in [NodeDimension::General, NodeDimension::D2, NodeDimension::D3] {
+        assert_eq!(
+            NodeDimension::from_serialized_key(dimension.as_serialized_key()),
+            Some(dimension)
+        );
     }
-    assert_eq!(ScriptDimension::from_wire_key("invalid"), None);
-    assert_eq!(ScriptDimension::from_wire_key(""), None);
+    assert_eq!(NodeDimension::from_serialized_key("invalid"), None);
+    assert_eq!(NodeDimension::from_serialized_key(""), None);
 }
 
 #[test]

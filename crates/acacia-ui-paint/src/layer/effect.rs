@@ -12,6 +12,8 @@
 //! A blend ends the chain: it is how the composite lays the result down rather
 //! than a pass over it.
 
+use acacia_ui_api::UiBlendMode;
+
 use crate::instance::{UiBlurAxis, UiImageSource};
 use crate::layer::UiMaskMode;
 
@@ -94,50 +96,6 @@ impl UiColorMatrix {
             color,
             ..Self::IDENTITY
         }
-    }
-}
-
-/// How a layer's result is laid onto what lies behind it: the blend modes of
-/// the compositing specification, in its order, and `plus-lighter`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub enum UiBlendMode {
-    #[default]
-    Normal,
-    Multiply,
-    Screen,
-    Overlay,
-    Darken,
-    Lighten,
-    ColorDodge,
-    ColorBurn,
-    HardLight,
-    SoftLight,
-    Difference,
-    Exclusion,
-    Hue,
-    Saturation,
-    Color,
-    Luminosity,
-    PlusLighter,
-}
-
-impl UiBlendMode {
-    /// Whether the composite reads a copy of what lies behind the layer.
-    ///
-    /// Five modes are one blend state each, which the GPU computes against
-    /// the target as it writes; every other mode needs the backdrop's colour
-    /// in the shader, so the backdrop is drawn into a surface of its own.
-    pub fn reads_backdrop(self) -> bool {
-        !matches!(
-            self,
-            Self::Normal | Self::Multiply | Self::Screen | Self::Darken | Self::Lighten | Self::PlusLighter
-        )
-    }
-
-    /// The number the composite shader knows this mode by: its place in the
-    /// list above.
-    pub fn shader_code(self) -> f32 {
-        f32::from(self as u8)
     }
 }
 

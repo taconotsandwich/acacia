@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::FadeInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_core::AudioRenderState;
 
 use crate::mixer::reclaim::Reclaim;
 
@@ -27,14 +27,14 @@ impl ActiveVoice {
         }
         self.fade = FadeState::new_transition(self.fade.current, 0.0, duration, shape);
         self.state = VoiceState::Stopping;
-        self.report(PlaybackState::Stopping, sample);
+        self.report(AudioRenderState::Stopping, sample);
     }
 }
 
 impl MixerEngine {
     pub(in crate::mixer::state) fn evict_voice(&mut self, id: VoiceId, sample: u64) {
         if let Some(voice) = self.voice_mut(&id) {
-            voice.report(PlaybackState::Evicted, sample);
+            voice.report(AudioRenderState::Evicted, sample);
         }
         self.stop_voice(id, Fade::NONE, sample);
     }
@@ -46,7 +46,7 @@ impl MixerEngine {
             return;
         }
         if let Some(scheduled) = self.scheduled_voices.take(&voice_id) {
-            scheduled.voice.report(PlaybackState::Stopped, sample);
+            scheduled.voice.report(AudioRenderState::Stopped, sample);
             self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
         }
         let duration = fade.duration_samples(self.output_sample_rate);
@@ -57,7 +57,7 @@ impl MixerEngine {
                 .is_some_and(|voice| voice.preset_pending)
         {
             if let Some(voice) = self.active_voices.take(&voice_id) {
-                voice.report(PlaybackState::Stopped, sample);
+                voice.report(AudioRenderState::Stopped, sample);
                 self.reclaimer.defer(Reclaim::Voice(voice));
             }
         } else if let Some(voice) = self.active_voices.get_mut(&voice_id) {
@@ -139,7 +139,7 @@ impl MixerEngine {
             if let Some(stop) = &scheduled.voice.pending_stop {
                 stop.at.trigger();
             }
-            scheduled.voice.report(PlaybackState::Stopped, sample);
+            scheduled.voice.report(AudioRenderState::Stopped, sample);
             self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
         }
         let rate = self.output_sample_rate;
@@ -158,7 +158,7 @@ impl MixerEngine {
             let duration = fade.duration_samples(rate);
             if duration == 0 || slot.as_ref().is_some_and(|voice| voice.preset_pending) {
                 let voice = slot.take().expect("a due stop belongs to a voice");
-                voice.report(PlaybackState::Stopped, sample);
+                voice.report(AudioRenderState::Stopped, sample);
                 reclaimer.defer(Reclaim::Voice(voice));
                 removed += 1;
             } else if let Some(voice) = slot.as_mut() {

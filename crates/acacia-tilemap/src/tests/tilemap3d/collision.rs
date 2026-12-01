@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
 use acacia_app::App;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, With};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
-use acacia_physics3d::{BodyType3D, Collider3D, ColliderProps3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
@@ -61,7 +61,7 @@ fn spawn_tilemap(world: &mut World, tiles: Vec<TileDef3D>, cells: &[IVec3]) -> E
     world.add_component(
         entity,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );

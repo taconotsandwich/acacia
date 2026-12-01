@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use acacia_core::GraphicsBackendPreference;
 use acacia_engine_packages::{
     EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, EditorPackageBuildManifestV1ParseError,
     EnginePackageDomain, EnginePackageKind, catalog, enabled_platform_build_targets,
@@ -102,42 +103,19 @@ pub struct EditorSession {
     pub pid: u32,
 }
 
-/// The graphics backend the launcher starts the editor on.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum GraphicsBackend {
-    /// Metal on macOS, Vulkan elsewhere.
-    #[default]
-    Native,
-    Wgpu,
-}
-
-impl GraphicsBackend {
-    pub const ALL: [Self; 2] = [Self::Native, Self::Wgpu];
-
-    /// How the settings file and the editor's `ACACIA_GRAPHICS_BACKEND` spell
-    /// this backend.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Native => "native",
-            Self::Wgpu => "wgpu",
-        }
-    }
-
-    /// What the launcher calls this backend on the platform it runs on.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Native if cfg!(target_os = "macos") => "Metal",
-            Self::Native => "Vulkan",
-            Self::Wgpu => "wgpu",
-        }
+/// What the launcher calls a backend preference on the platform it runs on.
+pub const fn graphics_backend_label(backend: GraphicsBackendPreference) -> &'static str {
+    match backend {
+        GraphicsBackendPreference::Native if cfg!(target_os = "macos") => "Metal",
+        GraphicsBackendPreference::Native => "Vulkan",
+        GraphicsBackendPreference::Wgpu => "wgpu",
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LauncherConfig {
     pub project_root: PathBuf,
-    pub graphics_backend: GraphicsBackend,
+    pub graphics_backend: GraphicsBackendPreference,
     pub known_projects: Vec<ProjectRecord>,
     pub recent_projects: Vec<ProjectRecord>,
     pub active_sessions: Vec<EditorSession>,
@@ -147,7 +125,7 @@ impl Default for LauncherConfig {
     fn default() -> Self {
         Self {
             project_root: default_project_root(),
-            graphics_backend: GraphicsBackend::default(),
+            graphics_backend: GraphicsBackendPreference::default(),
             known_projects: Vec::new(),
             recent_projects: Vec::new(),
             active_sessions: Vec::new(),
@@ -331,14 +309,14 @@ impl LauncherStore {
 struct LauncherSettingsFile {
     project_root: PathBuf,
     #[serde(default)]
-    graphics_backend: GraphicsBackend,
+    graphics_backend: GraphicsBackendPreference,
 }
 
 impl Default for LauncherSettingsFile {
     fn default() -> Self {
         Self {
             project_root: default_project_root(),
-            graphics_backend: GraphicsBackend::default(),
+            graphics_backend: GraphicsBackendPreference::default(),
         }
     }
 }

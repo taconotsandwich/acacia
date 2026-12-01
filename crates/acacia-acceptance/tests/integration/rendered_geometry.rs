@@ -94,7 +94,7 @@ const RENDER_3D: &[&str] = &["acacia-rendering", "acacia-rendering3d"];
 /// on.
 fn project_manifest(name: &str, packages: &[&str]) -> String {
     let software_adapter =
-        if acacia_gpu::test_helpers::gpu_test_adapter_policy() == acacia_gpu::SoftwareAdapterPolicy::Require {
+        if acacia_gpu::test_helpers::gpu_test_adapter_policy() == acacia_core::SoftwareAdapterPolicy::Require {
             "require"
         } else {
             "forbid"

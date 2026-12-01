@@ -3,10 +3,8 @@ use super::*;
 #[test]
 fn play_app_frames_complete_assets_with_loaded_dependencies() {
     crate::initialize_editor_registry();
-    use acacia_loader::{
-        AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, Compression, GroupDescriptor, GroupId,
-        HandleState,
-    };
+    use acacia_core::AssetState;
+    use acacia_loader::{AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, GroupDescriptor, GroupId};
 
     for scripting in [false, true] {
         let mut app = if scripting {
@@ -19,7 +17,7 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
         let group = GroupDescriptor {
             id: GroupId(0),
             file: "dependency-fixture".into(),
-            compression: Compression::None,
+            compression: acacia_core::PackCompression::None,
             always_loaded: false,
         };
         let entries = [parent, child].map(|id| CatalogEntry {
@@ -43,10 +41,10 @@ fn play_app_frames_complete_assets_with_loaded_dependencies() {
             let parent = server.load_from_bytes::<Bytes>(parent, b"parent");
             (parent, child)
         };
-        assert_eq!(child_handle.state(), HandleState::Loaded);
-        assert_eq!(parent_handle.state(), HandleState::Loading);
+        assert_eq!(child_handle.state(), AssetState::Loaded);
+        assert_eq!(parent_handle.state(), AssetState::Loading);
         app.update();
-        assert_eq!(parent_handle.state(), HandleState::Loaded, "scripting={scripting}");
+        assert_eq!(parent_handle.state(), AssetState::Loaded, "scripting={scripting}");
         assert_eq!(parent_handle.get().unwrap().bytes, b"parent");
         app.shutdown().unwrap();
     }

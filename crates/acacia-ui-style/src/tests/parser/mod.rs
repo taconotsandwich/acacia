@@ -2,6 +2,7 @@ use super::*;
 use crate::custom::CustomProperties;
 use crate::specified::presentation_declarations;
 use crate::units;
+use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
 /// Every longhand the first rule of `css` declares, in cascade order.
 fn properties(css: &str) -> Vec<CssProperty> {

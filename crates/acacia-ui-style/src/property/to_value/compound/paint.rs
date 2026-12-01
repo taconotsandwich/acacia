@@ -57,10 +57,7 @@ pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<
             direction: LinearDirection::Corner { .. },
         } => return None,
         GradientGeometry::Radial { shape, center } => UiGradientGeometryData::Radial(UiGradientRadial {
-            shape: match shape {
-                RadialGradientShape::Circle => UiRadialGradientShape::Circle,
-                RadialGradientShape::Ellipse => UiRadialGradientShape::Ellipse,
-            },
+            shape,
             position: position(center)?,
         }),
         GradientGeometry::Conic { from, center } => UiGradientGeometryData::Conic(UiGradientConic {
@@ -127,10 +124,7 @@ pub(super) fn clip(value: &ClipPath, out: &mut impl UiValueArena) -> Option<UiCl
             let points: Vec<_> = points.iter().map(|point| pair(point[0], point[1])).collect();
             UiClipPathData::Polygon(UiClipPolygon {
                 points: out.push_slice(&points),
-                fill_rule: match rule {
-                    FillRule::NonZero => UiFillRule::NonZero,
-                    FillRule::EvenOdd => UiFillRule::EvenOdd,
-                },
+                fill_rule: *rule,
             })
         }
     }))

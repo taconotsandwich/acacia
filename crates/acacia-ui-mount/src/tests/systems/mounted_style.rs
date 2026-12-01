@@ -248,7 +248,7 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
         acacia_core::AssetId::new(),
         b"#deep { opacity: 0.25; }",
     );
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
     let mut world = World::new();
     world.insert_resource(UiDocumentStore::new());

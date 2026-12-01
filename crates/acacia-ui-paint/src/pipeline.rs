@@ -88,7 +88,7 @@ fn align_to(value: u64, alignment: u64) -> u64 {
 
 fn depth_state(
     format: acacia_gpu::api::TextureFormat,
-    depth_compare: acacia_gpu::api::CompareFunction,
+    depth_compare: acacia_core::CompareFunction,
 ) -> acacia_gpu::api::DepthStencilState {
     acacia_gpu::api::DepthStencilState {
         format,
@@ -212,14 +212,14 @@ impl UiPipelineRes {
             planar_layout: planar::source_layout(gpu)?,
             sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
                 label: Some("ui_atlas_sampler"),
-                mag_filter: acacia_gpu::api::FilterMode::Linear,
-                min_filter: acacia_gpu::api::FilterMode::Linear,
+                mag_filter: acacia_core::FilterMode::Linear,
+                min_filter: acacia_core::FilterMode::Linear,
                 ..Default::default()
             })?,
             sampler_pixelated: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
                 label: Some("ui_pixelated_sampler"),
-                mag_filter: acacia_gpu::api::FilterMode::Nearest,
-                min_filter: acacia_gpu::api::FilterMode::Nearest,
+                mag_filter: acacia_core::FilterMode::Nearest,
+                min_filter: acacia_core::FilterMode::Nearest,
                 ..Default::default()
             })?,
         };
@@ -314,7 +314,7 @@ impl UiPipelineRes {
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::LessEqual)),
         )?;
         let rect_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -322,7 +322,7 @@ impl UiPipelineRes {
             &rect_pipeline_layout,
             &rect_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
         let text_pipeline =
             create_ui_pipeline(gpu, "ui_text", &text_pipeline_layout, &text_module, target_format, None)?;
@@ -332,7 +332,7 @@ impl UiPipelineRes {
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::LessEqual)),
         )?;
         let text_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -340,7 +340,7 @@ impl UiPipelineRes {
             &text_pipeline_layout,
             &text_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
         let shadow_pipeline = create_ui_pipeline(
             gpu,
@@ -356,7 +356,7 @@ impl UiPipelineRes {
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::LessEqual)),
         )?;
         let shadow_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -364,7 +364,7 @@ impl UiPipelineRes {
             &shadow_pipeline_layout,
             &shadow_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
 
         let image_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
@@ -387,7 +387,7 @@ impl UiPipelineRes {
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::LessEqual)),
         )?;
         let image_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -395,7 +395,7 @@ impl UiPipelineRes {
             &image_pipeline_layout,
             &image_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
 
         let gradient_pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
@@ -418,7 +418,7 @@ impl UiPipelineRes {
             &gradient_pipeline_layout,
             &gradient_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::LessEqual)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::LessEqual)),
         )?;
         let gradient_depth_always_pipeline = create_ui_pipeline(
             gpu,
@@ -426,7 +426,7 @@ impl UiPipelineRes {
             &gradient_pipeline_layout,
             &gradient_module,
             target_format,
-            Some(depth_state(depth_format, acacia_gpu::api::CompareFunction::Always)),
+            Some(depth_state(depth_format, acacia_core::CompareFunction::Always)),
         )?;
         let composite_package = plain_package(shaders, "ui_composite")?;
         let composite_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {

@@ -26,7 +26,7 @@ use acacia_gpu::api::{
 };
 
 use crate::components::TexelRect;
-use crate::data::HeightmapFormat;
+use acacia_core::HeightmapFormat;
 
 /// Spec §3 "Splatmap Format" maxima: 4 splatmap chunks per tile,
 /// each chunk packing 4 RGBA layer weights -> 16 material layers

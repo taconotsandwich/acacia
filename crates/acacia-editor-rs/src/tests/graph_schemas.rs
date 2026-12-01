@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, DynamicPortPolicy, GraphCapabilities, GraphDiagnostic, GraphDiagnostics,
-    GraphDocument, GraphNode, GraphSchema, GraphSchemaProvider, NodeCapabilities, NodeKindDescriptor, PortCapacity,
-    PortDescriptor, PortDirection, PortFlags, PortOrientation, descriptor, exact_type_connection,
+    GraphDocument, GraphNode, GraphSchema, GraphSchemaProvider, NodeCapabilities, NodeKindDescriptor, PortDescriptor,
+    PortFlags, PortOrientation, descriptor, exact_type_connection,
 };
 
 use crate::{EditorPluginSession, Value, graph_schema, json, plugins::PluginScope};

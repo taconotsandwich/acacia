@@ -184,7 +184,7 @@ pub use reference_field_commands::{
 };
 use revised::Revised;
 pub(crate) use script_model::MANAGED_SCRIPT_KEY_PREFIX;
-pub use script_model::{ScriptAttachRule, ScriptBehaviorEntry, ScriptDimension, script_attaches_to};
+pub use script_model::ScriptBehaviorEntry;
 pub use skeleton_view::{SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView, SkeletonPreviewMode};
 pub use snapshot::{ComponentReferenceValues, EditorDirtyState, EditorPanelSnapshot};
 pub use snapshot_handle::{PublishedSnapshot, SnapshotHandle};

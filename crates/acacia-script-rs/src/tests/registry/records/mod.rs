@@ -21,51 +21,6 @@ fn claim_axis_constants_are_pinned_and_dense() {
 }
 
 #[test]
-fn field_kind_discriminants_are_pinned_and_dense() {
-    // The discriminant is the number editor-facing manifests write, so it is
-    // pinned variant by variant: dense from zero, in declaration order.
-    let kinds = [
-        FieldKind::Bool,
-        FieldKind::I8,
-        FieldKind::I16,
-        FieldKind::I32,
-        FieldKind::I64,
-        FieldKind::U8,
-        FieldKind::U16,
-        FieldKind::U32,
-        FieldKind::U64,
-        FieldKind::F32,
-        FieldKind::F64,
-        FieldKind::Char,
-        FieldKind::String,
-        FieldKind::Vec2,
-        FieldKind::Vec3,
-        FieldKind::Vec4,
-        FieldKind::Quat,
-        FieldKind::NodeRef,
-        FieldKind::AssetRef,
-        FieldKind::Table,
-        FieldKind::Enum,
-    ];
-    for (expected, kind) in kinds.into_iter().enumerate() {
-        assert_eq!(kind as u32, expected as u32);
-    }
-}
-
-#[test]
-fn field_container_discriminants_are_pinned_and_dense() {
-    let containers = [
-        FieldContainer::Single,
-        FieldContainer::List,
-        FieldContainer::Set,
-        FieldContainer::Dictionary,
-    ];
-    for (expected, container) in containers.into_iter().enumerate() {
-        assert_eq!(container as u32, expected as u32);
-    }
-}
-
-#[test]
 fn deserialize_status_ok_is_zero() {
     assert_eq!(DeserializeStatus::OK, DeserializeStatus(0));
     assert!(DeserializeStatus::OK.is_ok());

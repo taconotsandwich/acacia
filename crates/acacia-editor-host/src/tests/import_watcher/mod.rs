@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
+use acacia_editor_protocol::assets::AssetChangeKind;
 use acacia_import::{ArtifactChange, ArtifactChangeKind, ImportBatchCancellation, ImportOutcome};
 
 use super::test_support::fixture_project_import_service;
@@ -412,10 +413,10 @@ fn a_moved_reimport_keeps_both_changes_and_refreshes_the_asset_once() {
 
 #[test]
 fn typed_asset_changes_match_the_rust_scripting_data_twin() {
-    use acacia_script_rs::editor::{AssetChangeEvent as ScriptChange, AssetChangeKind as ScriptKind, AssetChanges};
+    use acacia_editor_protocol::assets::{AssetChangeEvent as ScriptChange, AssetChanges};
     let id = AssetId::new();
     let events = [ScriptChange {
-        kind: ScriptKind::Moved,
+        kind: AssetChangeKind::Moved,
         asset: id,
         path: "assets/new.test",
         old_path: Some("assets/old.test"),

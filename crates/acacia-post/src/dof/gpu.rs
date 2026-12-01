@@ -2,12 +2,13 @@
 //! draws with. Every pass binds the same four things: a colour, the view's
 //! depth, a linear sampler and the lens.
 
+use acacia_core::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FilterMode,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    Sampler, SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType,
-    TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType, TextureView,
+    TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
     BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites, GpuDevice, GpuError,

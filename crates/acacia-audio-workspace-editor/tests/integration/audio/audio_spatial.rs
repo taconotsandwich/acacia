@@ -30,10 +30,11 @@ use acacia_editor::{
 };
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
-    managed_editor::{ToolModifiers, fixture::managed_editor_dir},
+    managed_editor::fixture::managed_editor_dir,
     render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
+use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
 use serde_json::{Value, json};
 

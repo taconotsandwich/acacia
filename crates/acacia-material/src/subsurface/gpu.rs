@@ -1,3 +1,4 @@
+use acacia_core::CompareFunction;
 use acacia_ecs::World;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage};

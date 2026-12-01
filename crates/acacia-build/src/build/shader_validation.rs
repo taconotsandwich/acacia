@@ -17,8 +17,6 @@ use super::BuildContext;
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids};
 use super::particle_validation::ParticleEffects;
 use crate::error::BuildError as CliError;
-#[cfg(feature = "acacia-rendering")]
-use crate::platform::GraphicsBackend;
 use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
@@ -112,16 +110,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
 fn bake_shader_library(ctx: &BuildContext, inputs: ProjectShaderInputs) -> Result<ShaderBuildOutput, CliError> {
     // A tool links wgpu next to the native backend and picks one when it
     // starts, so its library carries an artifact for each.
-    let backends = ctx
-        .target
-        .linked_graphics_backends(ctx.manifest.project.kind)
-        .into_iter()
-        .map(|backend| match backend {
-            GraphicsBackend::Wgpu => acacia_shader_aot::ShaderBackend::Wgpu,
-            GraphicsBackend::Metal => acacia_shader_aot::ShaderBackend::Metal,
-            GraphicsBackend::Ash => acacia_shader_aot::ShaderBackend::Ash,
-        })
-        .collect::<Vec<_>>();
+    let backends = ctx.target.linked_graphics_backends(ctx.manifest.project.kind);
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     crate::package_shaders::register(&mut registry);
     let engine_registries =

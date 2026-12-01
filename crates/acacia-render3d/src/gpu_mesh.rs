@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{
     Resource,
     system::param::{EventReader, ResMut},
 };
 use acacia_gpu::{BufferHandle, BufferStore, GpuDevice};
-use acacia_loader::{AssetEvent, Handle, HandleState};
+use acacia_loader::{AssetEvent, Handle};
 use acacia_mesh::{Mesh, VertexFormat};
 
 /// GPU-side mesh data: vertex buffer, index buffer, and counts.
@@ -45,7 +46,7 @@ impl MeshGpuStore {
         buffers: &mut BufferStore,
     ) -> Option<&GpuMesh> {
         let id = handle.id();
-        if handle.state() != HandleState::Loaded {
+        if handle.state() != AssetState::Loaded {
             return None;
         }
 

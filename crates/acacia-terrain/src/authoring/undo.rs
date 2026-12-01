@@ -442,7 +442,7 @@ pub fn crop_splatmap(splatmap: &[u8], resolution: u32, region: TexelRect) -> Vec
 /// pipe the result straight into the sampler.
 pub fn tile_sample_data<'a>(
     tile: &'a crate::data::TileData,
-    format: crate::data::HeightmapFormat,
+    format: acacia_core::HeightmapFormat,
     resolution: u32,
 ) -> TileSampleData<'a> {
     TileSampleData {

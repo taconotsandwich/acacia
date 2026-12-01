@@ -1,7 +1,8 @@
 use acacia_core::AssetId;
+use acacia_core::DiagnosticSeverity;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DiagnosticSeverity, GraphAssetValue, GraphDiagnostics, GraphDocument,
-    GraphElementId, GraphSchemaProvider, GraphValue, NodeId, PortId,
+    ConnectionDecision, ConnectionEnd, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphElementId,
+    GraphSchemaProvider, GraphValue, NodeId, PortId,
 };
 
 use super::super::keys::key_ref;

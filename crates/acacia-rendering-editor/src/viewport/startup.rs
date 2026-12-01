@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_app::ProfilerPlugin;
+use acacia_core::GizmoTool;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gizmos::GizmoTool;
 use acacia_gpu::GpuDevice;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;

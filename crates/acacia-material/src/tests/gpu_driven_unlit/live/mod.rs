@@ -19,7 +19,7 @@ fn uv_rotation_is_not_bindless_compatible() {
 fn authored_sampler_is_not_bindless_compatible() {
     let material = UnlitMaterial {
         base_color_sampler: TextureSampler {
-            wrap_v: crate::material::SamplerWrap::Clamp,
+            wrap_v: acacia_core::TextureWrapMode::Clamp,
             ..Default::default()
         },
         ..Default::default()

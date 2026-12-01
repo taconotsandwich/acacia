@@ -1,8 +1,9 @@
 use std::{path::Path, sync::Arc};
 
+use acacia_core::ShaderBackend;
 use acacia_gpu::GpuDevice;
 use acacia_shader::ShaderLibrary;
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 
 const REGISTRIES: &[CrateRegistry] = &[

@@ -1,7 +1,9 @@
 use alloc::{format, vec};
 
+use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
+
 use super::*;
-use crate::binary_manifest::{GraphicsManifest, GraphicsPreference, RendererManifest, SoftwareAdapterPolicy};
+use crate::binary_manifest::{GraphicsManifest, RendererManifest};
 
 fn encoded_image() -> Vec<u8> {
     let mut builder = ContentImageBuilder::new(vec![1, 2, 3]);
@@ -23,7 +25,7 @@ fn manifest() -> RuntimeManifest {
         engine_packages: vec!["acacia-core".to_string()],
         project_settings: vec!["settings/input.bin".to_string()],
         graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Efficiency,
+            device_preference: DevicePreference::Efficiency,
             software_adapter: SoftwareAdapterPolicy::Forbid,
         },
         max_save_slots: 3,

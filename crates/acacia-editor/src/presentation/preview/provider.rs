@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use acacia_editor_protocol::assets::{AssetPreviewAsset, AssetPreviewRequest};
+
 use super::asset_has_preview;
 use crate::presentation::assets::selected_asset;
 use crate::state::{AssetEntry, EditorPanelSnapshot};
@@ -54,27 +56,25 @@ pub fn asset_preview_provider_for<'a>(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AssetPreviewToken(pub u64);
 
-/// What a provider is asked to preview. A preview lasts while this stays the
-/// same, so a rename or a reimport opens a new one.
+/// What a provider is asked to preview, without a request token. A preview
+/// lasts while this stays the same, so a rename or a reimport opens a new one.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AssetPreviewRequest {
+pub struct AssetPreviewSpec {
     pub project: String,
-    pub asset_id: String,
-    pub path: String,
-    pub kind: String,
-    pub data_type: Option<String>,
-    pub revision: String,
+    pub asset: AssetPreviewAsset,
 }
 
-impl AssetPreviewRequest {
+impl AssetPreviewSpec {
     fn of(project: &str, asset: &AssetEntry) -> Self {
         Self {
             project: project.to_owned(),
-            asset_id: asset.id.clone(),
-            path: asset.path.clone(),
-            kind: asset.kind.clone(),
-            data_type: asset.data_type_name.clone(),
-            revision: asset.import_action_sha256.clone(),
+            asset: AssetPreviewAsset {
+                id: asset.id.clone(),
+                path: asset.path.clone(),
+                kind: asset.kind.clone(),
+                data_type: asset.data_type_name.clone(),
+                revision: asset.import_action_sha256.clone(),
+            },
         }
     }
 }
@@ -97,7 +97,7 @@ pub struct AssetPreviewReply {
 
 /// The code behind the providers.
 pub trait AssetPreviewBackend {
-    fn open(&mut self, provider: &str, token: AssetPreviewToken, request: &AssetPreviewRequest) -> AssetPreviewReply;
+    fn open(&mut self, provider: &str, request: &AssetPreviewRequest) -> AssetPreviewReply;
 
     fn poll(&mut self, provider: &str, token: AssetPreviewToken) -> AssetPreviewReply;
 
@@ -159,7 +159,7 @@ struct OpenAssetPreview {
     token: AssetPreviewToken,
     provider_id: String,
     provider_name: String,
-    request: AssetPreviewRequest,
+    spec: AssetPreviewSpec,
     outcome: AssetPreviewOutcome,
 }
 
@@ -183,7 +183,7 @@ impl AssetPreviewOwner {
     /// What the panel shows of the held preview.
     pub fn status(&self) -> Option<AssetPreviewStatus> {
         self.open.as_ref().map(|open| AssetPreviewStatus {
-            asset_id: open.request.asset_id.clone(),
+            asset_id: open.spec.asset.id.clone(),
             provider: open.provider_name.clone(),
             outcome: open.outcome.clone(),
         })
@@ -201,17 +201,17 @@ impl AssetPreviewOwner {
     pub fn sync(&mut self, target: &AssetPreviewTarget<'_>, backend: &mut dyn AssetPreviewBackend) {
         let wanted = target.asset.filter(|_| target.panel_visible).and_then(|asset| {
             let provider = asset_preview_provider_for(&self.providers, asset, target.renders_3d)?;
-            Some((provider.clone(), AssetPreviewRequest::of(target.project_path, asset)))
+            Some((provider.clone(), AssetPreviewSpec::of(target.project_path, asset)))
         });
         let held = match (&self.open, &wanted) {
-            (Some(open), Some((provider, request))) => open.provider_id == provider.id && open.request == *request,
+            (Some(open), Some((provider, spec))) => open.provider_id == provider.id && open.spec == *spec,
             (None, None) => true,
             _ => false,
         };
         if !held {
             self.release(backend);
-            if let Some((provider, request)) = wanted {
-                self.open_preview(provider, request, backend);
+            if let Some((provider, spec)) = wanted {
+                self.open_preview(provider, spec, backend);
             }
             return;
         }
@@ -256,17 +256,22 @@ impl AssetPreviewOwner {
     fn open_preview(
         &mut self,
         provider: AssetPreviewProvider,
-        request: AssetPreviewRequest,
+        spec: AssetPreviewSpec,
         backend: &mut dyn AssetPreviewBackend,
     ) {
         self.last_token += 1;
         let token = AssetPreviewToken(self.last_token);
-        let reply = backend.open(&provider.id, token, &request);
+        let request = AssetPreviewRequest {
+            request: token.0,
+            project: spec.project.clone(),
+            asset: spec.asset.clone(),
+        };
+        let reply = backend.open(&provider.id, &request);
         self.open = Some(OpenAssetPreview {
             token,
             provider_id: provider.id.clone(),
             provider_name: provider.display_name,
-            request,
+            spec,
             outcome: AssetPreviewOutcome::Pending,
         });
         self.complete(&provider.id, reply, backend);

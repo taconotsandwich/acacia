@@ -19,9 +19,9 @@ public sealed class AcaciaRenderPipelineDefaultTests
         var default2D = TestDataPayload.DecodeTable(
             AcaciaRendererAsset2D.CreateDefaultConfigPayload());
 
-        Assert.Equal((long)AcaciaRendererPath.Forward, forward["rendering_path"]);
-        Assert.Equal((long)AcaciaRendererPath.ForwardPlus, forwardPlus["rendering_path"]);
-        Assert.Equal((long)AcaciaRendererPath.Deferred, deferred["rendering_path"]);
+        Assert.Equal((long)RenderingPath.Forward, forward["rendering_path"]);
+        Assert.Equal((long)RenderingPath.ForwardPlus, forwardPlus["rendering_path"]);
+        Assert.Equal((long)RenderingPath.Deferred, deferred["rendering_path"]);
         foreach (var renderer in new[] { forward, forwardPlus, deferred })
             _ = TestDataPayload.Feature(renderer, AcaciaRenderFeatureIdValues.LightClusters);
 

@@ -77,7 +77,7 @@ fn the_measure_key_records_the_slant() {
         );
     }
     assert_eq!(keys[0].text, keys[1].text);
-    assert_eq!(keys[0].font_style, acacia_ui_text::FontStyle::Normal);
-    assert_eq!(keys[1].font_style, acacia_ui_text::FontStyle::Italic);
+    assert_eq!(keys[0].font_style, acacia_ui_style::FontStyle::Normal);
+    assert_eq!(keys[1].font_style, acacia_ui_style::FontStyle::Italic);
     assert_ne!(keys[0], keys[1]);
 }

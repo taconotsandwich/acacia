@@ -1,8 +1,8 @@
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_editor_test_support::world_view::node_2d;
 use acacia_editor_test_support::world_view::test_world;
 use acacia_loader::AssetServer;
-use acacia_loader::HandleState;
 use acacia_render2d::sprite_asset::StoredTextureAtlas;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
@@ -93,7 +93,7 @@ FaceCamera = false
         .unwrap()
         .document
         .clone();
-    assert_eq!(document.state(), HandleState::Loaded);
+    assert_eq!(document.state(), AssetState::Loaded);
     assert!(document.error().is_none());
     assert!(
         renderer
@@ -151,7 +151,7 @@ FaceCamera = false
             .is_err()
     );
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(&mut renderer.app.world);
-    assert_eq!(document.state(), HandleState::Missing);
+    assert_eq!(document.state(), AssetState::Missing);
     assert!(
         renderer
             .app

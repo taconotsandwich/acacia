@@ -73,11 +73,13 @@ use glam::Mat4;
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
+use acacia_core::MaterialPipelineKind;
+
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
     BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore, MultiBatchDraw,
 };
-use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore, TextureSampler};
+use crate::material::{AlphaMode, MaterialStore, TextureSampler};
 use crate::unlit::UnlitMaterial;
 
 mod builder;

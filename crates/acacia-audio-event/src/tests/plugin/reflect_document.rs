@@ -2,11 +2,11 @@ use acacia_audio_device::AudioState;
 use acacia_audio_spatial::schema::AudioReflectSettings;
 use std::path::Path;
 
-use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
-use acacia_core::{Asset, AssetId};
+use acacia_asset::encode_asset_group_v1;
+use acacia_core::{Asset, AssetId, PackCompression};
 use acacia_loader::{
-    AssetError, AssetServer, BinaryCatalog, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId,
-    LocalProvider, MemoryProvider,
+    AssetError, AssetServer, BinaryCatalog, Catalog, CatalogEntry, GroupDescriptor, GroupId, LocalProvider,
+    MemoryProvider,
 };
 
 use super::*;
@@ -60,7 +60,7 @@ fn mount_as(app: &mut App, type_name: &str, text: &str) -> AssetId {
     let group = GroupDescriptor {
         id: GroupId(0),
         file: "reflections".into(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let entry = CatalogEntry {
@@ -94,12 +94,12 @@ fn mount(app: &mut App, text: &str) -> AssetId {
 fn ship(app: &mut App, data: &Path, text: &str) {
     let id = AssetId::new();
     let bytes = baked(text);
-    let packed = encode_asset_group_v1(AssetGroupCompressionV1::None, &[(id, bytes.as_slice())]).unwrap();
+    let packed = encode_asset_group_v1(PackCompression::None, &[(id, bytes.as_slice())]).unwrap();
     let record = &packed.records()[0];
     let group = GroupDescriptor {
         id: GroupId(1),
         file: "groups/default.group".into(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let entry = CatalogEntry {

@@ -66,7 +66,7 @@ fn stylesheet_sources_are_discovered_and_load_as_runtime_stylesheets() {
     let mut server = acacia_loader::AssetServer::new();
     server.register_loader(acacia_ui_core::CssLoader);
     let loaded = server.load_from_bytes::<acacia_ui_core::CascadingStyleSheets>(output.asset_id, &bytes);
-    assert_eq!(loaded.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(loaded.state(), acacia_core::AssetState::Loaded);
     assert_eq!(loaded.get().unwrap().stylesheet.rules.len(), 1);
 }
 

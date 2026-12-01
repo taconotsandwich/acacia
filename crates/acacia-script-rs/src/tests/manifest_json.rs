@@ -7,17 +7,14 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_script_fields::ScriptReferenceField;
-use acacia_script_manifest::{
-    FieldContainer, FieldJson, FieldKind as DocumentFieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
-    ScriptManifestJson,
-};
+use acacia_script_manifest::{FieldContainer, FieldJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson};
 
-use super::{document_script_reference_fields, field_kind_json, render_manifest_from_registries};
+use super::{document_script_reference_fields, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
 use crate::registry::NativeDataRegistry;
-use crate::registry::records::{FieldKind, SCRIPT_ABI_REVISION};
+use crate::registry::records::SCRIPT_ABI_REVISION;
 use crate::test_support::{record, registry_of};
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl.
@@ -146,50 +143,6 @@ fn a_parsed_document_projects_the_node_reference_fields() {
             ("speed".to_owned(), acacia_binary::Value::Integer(4)),
         ]),
         "a value under a renamed field's former key moves to the field's key"
-    );
-}
-
-/// The renderer's own vocabulary and the document's are separate enums, so every
-/// ABI kind must render as the document kind of the same name. A missing or
-/// crossed arm here would publish a field under a kind it is not.
-#[test]
-fn every_abi_field_kind_renders_as_its_document_kind() {
-    const KINDS: [FieldKind; 21] = [
-        FieldKind::Bool,
-        FieldKind::I8,
-        FieldKind::I16,
-        FieldKind::I32,
-        FieldKind::I64,
-        FieldKind::U8,
-        FieldKind::U16,
-        FieldKind::U32,
-        FieldKind::U64,
-        FieldKind::F32,
-        FieldKind::F64,
-        FieldKind::Char,
-        FieldKind::String,
-        FieldKind::Vec2,
-        FieldKind::Vec3,
-        FieldKind::Vec4,
-        FieldKind::Quat,
-        FieldKind::NodeRef,
-        FieldKind::AssetRef,
-        FieldKind::Table,
-        FieldKind::Enum,
-    ];
-    for kind in KINDS {
-        let rendered = field_kind_json(kind);
-        assert_eq!(
-            DocumentFieldKind::from_name(rendered.as_str()),
-            Some(rendered),
-            "{} must map back to its kind",
-            rendered.as_str()
-        );
-    }
-    assert_eq!(
-        KINDS.map(|kind| field_kind_json(kind).as_str()).len(),
-        DocumentFieldKind::ALL.len(),
-        "the two vocabularies must name the same number of kinds"
     );
 }
 

@@ -169,7 +169,7 @@ impl AudioCommand {
             monitor.route_delivery(queue);
         }
     }
-    pub fn report_retired(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
+    pub fn report_retired(&self, state: acacia_audio_core::AudioRenderState, sample: u64) {
         match self {
             Self::Mix(command) => return command.report_retired(state, sample),
             Self::Spatial(command) => return command.report_retired(state, sample),

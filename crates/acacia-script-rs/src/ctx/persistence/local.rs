@@ -3,12 +3,13 @@
 //! `SaveSystem` and options write through.
 
 use acacia_core::__private::sync::Mutex;
+use acacia_core::{SaveDocument, SaveSlotInfo};
 use alloc::collections::BTreeMap;
 
 use acacia_ecs::World;
-use acacia_storage::{PersistenceError as StoreFailure, PersistenceManager, SaveSlotInfo};
+use acacia_storage::{PersistenceError as StoreFailure, PersistenceManager};
 
-use super::{PersistenceError, PersistenceSeam, SaveSlot, StoredSave};
+use super::{PersistenceError, PersistenceSeam};
 
 /// Serializes the store operations scripts issue. The options document is one
 /// file that every options write reads, changes and writes back, so two scripts
@@ -41,16 +42,6 @@ fn flatten(failure: StoreFailure) -> PersistenceError {
     }
 }
 
-fn listed(info: SaveSlotInfo) -> SaveSlot {
-    SaveSlot {
-        slot: info.slot_index,
-        timestamp_unix_seconds: info.timestamp_unix_seconds,
-        playtime_seconds: info.playtime_seconds,
-        thumbnail_path: info.thumbnail_path,
-        metadata: info.metadata,
-    }
-}
-
 fn write_save(
     world: &World,
     slot: u32,
@@ -60,22 +51,16 @@ fn write_save(
     with_store(world, |store| store.write_save(slot, data.to_vec(), metadata.clone())).map(drop)
 }
 
-fn read_save(world: &World, slot: u32, out: &mut StoredSave) -> Result<bool, PersistenceError> {
+fn read_save(world: &World, slot: u32, out: &mut SaveDocument) -> Result<bool, PersistenceError> {
     let Some(document) = with_store(world, |store| store.read_save(slot))? else {
         return Ok(false);
     };
-    *out = StoredSave {
-        timestamp_unix_seconds: document.timestamp_unix_seconds,
-        metadata: document.metadata,
-        data: document.data,
-    };
+    *out = document;
     Ok(true)
 }
 
-fn list_saves(world: &World, out: &mut Vec<SaveSlot>) -> Result<(), PersistenceError> {
-    let slots = with_store(world, PersistenceManager::list_save_slots)?;
-    out.clear();
-    out.extend(slots.into_iter().map(listed));
+fn list_saves(world: &World, out: &mut Vec<SaveSlotInfo>) -> Result<(), PersistenceError> {
+    *out = with_store(world, PersistenceManager::list_save_slots)?;
     Ok(())
 }
 

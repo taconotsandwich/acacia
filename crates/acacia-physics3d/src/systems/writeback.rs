@@ -1,10 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, Mut};
 use glam::{Affine3A, Quat, Vec3};
 
-use crate::components::{BodyType3D, Rigidbody3D};
+use crate::components::Rigidbody3D;
 use crate::resources::{PhysicsParentTransformCache3D, PhysicsWorld3D};
 
 type WritebackQuery<'w> = Query<
@@ -25,7 +25,7 @@ pub fn physics_writeback(
     parent_transforms: Res<PhysicsParentTransformCache3D>,
 ) {
     for (entity, rb, mut transform, mut global_transform, maybe_parent) in query.iter_mut() {
-        if rb.body_type == BodyType3D::Static {
+        if rb.body_type == BodyType::Static {
             continue;
         }
         let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {

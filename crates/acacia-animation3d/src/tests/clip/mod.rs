@@ -223,12 +223,7 @@ fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
     let clip = AnimationClip3D::new(AssetId::new(), 1.0, 30.0);
     let handle = server.load_from_bytes::<AnimationClip3D>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
     server.process_dependencies();
-    assert_eq!(
-        handle.state(),
-        acacia_loader::HandleState::Loaded,
-        "{:?}",
-        handle.error()
-    );
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded, "{:?}", handle.error());
 }
 
 // -----------------------------------------------------------------------

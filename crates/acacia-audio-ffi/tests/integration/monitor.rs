@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioClip, AudioConfig, AudioPlugin, AudioState, PlayOptions, PlaybackState, Waveform};
+use acacia_audio::{AudioClip, AudioConfig, AudioPlugin, AudioRenderState, AudioState, PlayOptions, Waveform};
 use acacia_audio_ffi::ffi_types::{FfiAudioVoiceMarker, FfiAudioVoiceStatus};
 use acacia_audio_ffi::*;
 use acacia_loader::AssetLoaderPlugin;
@@ -56,7 +56,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
         let handle = written(|out| acacia_audio_voice_monitor_acquire(low.0, out)).unwrap();
         scope.with_mut(|world| world.resource::<AudioState>().render(16).unwrap());
         assert_eq!(acacia_audio_voice_get_state(low.0), 4);
-        assert_eq!(read(handle).state, PlaybackState::Virtualized as u8);
+        assert_eq!(read(handle).state, AudioRenderState::Virtualized as u8);
         assert_eq!(read(handle).position_seconds, 16.0 / 48_000.0);
         scope.with_mut(|world| {
             world
@@ -66,7 +66,7 @@ fn native_voice_state_and_retained_monitor_follow_virtual_promotion() {
             world.resource::<AudioState>().render(16).unwrap();
         });
         assert_eq!(acacia_audio_voice_get_state(low.0), 1);
-        assert_eq!(read(handle).state, PlaybackState::Playing as u8);
+        assert_eq!(read(handle).state, AudioRenderState::Playing as u8);
         assert_eq!(read(handle).position_seconds, 32.0 / 48_000.0);
         handle
     })
@@ -96,7 +96,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
         let first = written(|out| acacia_audio_voice_monitor_acquire(voice.0, out)).unwrap();
         let second = written(|out| acacia_audio_voice_monitor_acquire(voice.0, out)).unwrap();
         assert_ne!(first, second);
-        assert_eq!(read(first).state, PlaybackState::Pending as u8);
+        assert_eq!(read(first).state, AudioRenderState::Pending as u8);
         scope.with_mut(|world| {
             world.resource::<AudioState>().render(128).unwrap();
             world.resource_mut::<AudioState>().reconcile_voices();
@@ -112,7 +112,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
     drop(app);
 
     let status = read(first);
-    assert_eq!(status.state, PlaybackState::Finished as u8);
+    assert_eq!(status.state, AudioRenderState::Finished as u8);
     assert!((status.position_seconds - 0.002).abs() < 1e-8);
     assert!((status.played_seconds - 0.002).abs() < 1e-8);
     assert_eq!(status.dropped_markers, 0);
@@ -136,7 +136,7 @@ fn retained_monitors_keep_final_progress_and_markers_after_reconciliation() {
         kept(BLANK, |out| acacia_audio_voice_monitor_read(first, out)).0,
         StatusCode::InvalidArgument
     );
-    assert_eq!(read(second).state, PlaybackState::Finished as u8);
+    assert_eq!(read(second).state, AudioRenderState::Finished as u8);
     assert_eq!(acacia_audio_voice_monitor_release(second), StatusCode::Ok);
 }
 
@@ -157,7 +157,7 @@ fn retained_monitor_reports_shutdown_and_rejects_missing_resources() {
     })
     .expect("no world is bound");
     drop(world);
-    assert_eq!(read(handle).state, PlaybackState::Stopped as u8);
+    assert_eq!(read(handle).state, AudioRenderState::Stopped as u8);
     assert_eq!(acacia_audio_voice_monitor_release(handle), StatusCode::Ok);
     assert_eq!(
         written(|out| acacia_audio_voice_monitor_acquire(voice.0, out)),

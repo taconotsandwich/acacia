@@ -1,8 +1,8 @@
 fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
     let backend = match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => acacia_shader_aot::ShaderBackend::Metal,
-        acacia_gpu::BackendId::VULKAN => acacia_shader_aot::ShaderBackend::Ash,
-        acacia_gpu::BackendId::WGPU => acacia_shader_aot::ShaderBackend::Wgpu,
+        acacia_gpu::BackendId::METAL => acacia_core::ShaderBackend::Metal,
+        acacia_gpu::BackendId::VULKAN => acacia_core::ShaderBackend::Ash,
+        acacia_gpu::BackendId::WGPU => acacia_core::ShaderBackend::Wgpu,
         backend => panic!("unsupported fixture backend: {backend:?}"),
     };
     let library = acacia_shader_aot::build_shader_library(
@@ -87,7 +87,7 @@ fn load_effect(app: &mut App, effect: &ParticleEffect) -> AssetId {
         .world
         .resource::<acacia_loader::AssetServer>()
         .load_from_bytes::<ParticleEffect>(id, &bytes);
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     id
 }
 

@@ -86,23 +86,20 @@ internal static class PhysicsGuards
         return value;
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    internal static BodyType3D RequireBodyType3D(BodyType3D value, string name) =>
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    internal static BodyType RequireBodyType(BodyType value, string name) =>
+        EnumGuards.RequireDefined(value, name);
+
+    internal static CombineMode RequireCombineMode(CombineMode value, string name) =>
         EnumGuards.RequireDefined(value, name);
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     internal static QueryTriggerMode3D RequireQueryTriggerMode3D(QueryTriggerMode3D value, string name) =>
         EnumGuards.RequireDefined(value, name);
-
-    internal static CombineMode3D RequireCombineMode3D(CombineMode3D value, string name) =>
-        EnumGuards.RequireDefined(value, name);
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    internal static BodyType2D RequireBodyType2D(BodyType2D value, string name) =>
-        EnumGuards.RequireDefined(value, name);
-
     internal static QueryTriggerMode2D RequireQueryTriggerMode2D(QueryTriggerMode2D value, string name) =>
         value is QueryTriggerMode2D.UseGlobal or QueryTriggerMode2D.Ignore or QueryTriggerMode2D.Collide
             ? value
@@ -112,9 +109,6 @@ internal static class PhysicsGuards
         EnumGuards.RequireDefined(value, name);
 
     internal static ForceMode2D RequireForceMode2D(ForceMode2D value, string name) =>
-        EnumGuards.RequireDefined(value, name);
-
-    internal static CombineMode2D RequireCombineMode2D(CombineMode2D value, string name) =>
         EnumGuards.RequireDefined(value, name);
 #endif
 

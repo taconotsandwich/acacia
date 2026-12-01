@@ -1,13 +1,4 @@
 [[types]]
-name = "BodyType3D"
-kind = "enum"
-repr = "u8"
-generate_ffi = true
-rust_module = "physics3d"
-public = true
-variants = ["Dynamic", "Kinematic", "Static"]
-
-[[types]]
 name = "BVec3"
 kind = "struct"
 generate_ffi = true
@@ -32,7 +23,7 @@ fields = [
     { name = "mass_override", type = "f32" },
     { name = "freeze_rotation", type = "BVec3" },
     { name = "freeze_position", type = "BVec3" },
-    { name = "body_type", type = "BodyType3D" },
+    { name = "body_type", type = "BodyType" },
     { name = "ccd_enabled", type = "u8" },
     { name = "has_mass_override", type = "u8" },
 ]

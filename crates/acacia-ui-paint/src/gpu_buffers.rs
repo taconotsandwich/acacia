@@ -3,12 +3,13 @@ use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::{ImageFormat, Texture};
+use acacia_ui_api::UiImageSampler;
 
 use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
-    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance,
-    UiShadowInstance, UiTextGpuInstance,
+    UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiShadowInstance,
+    UiTextGpuInstance,
 };
 use crate::pipeline::UiPipelineRes;
 

@@ -32,8 +32,8 @@ fn the_graphics_backend_env_names_the_device_backend() {
     let manifest = config.graphics.to_gpu_config();
     assert_eq!(gpu_config(&config, None).unwrap(), manifest);
     for (value, backend) in [
-        ("native", acacia_gpu::GraphicsBackendPreference::Native),
-        ("wgpu", acacia_gpu::GraphicsBackendPreference::Wgpu),
+        ("native", acacia_core::GraphicsBackendPreference::Native),
+        ("wgpu", acacia_core::GraphicsBackendPreference::Wgpu),
     ] {
         assert_eq!(
             gpu_config(&config, Some(OsStr::new(value))).unwrap(),

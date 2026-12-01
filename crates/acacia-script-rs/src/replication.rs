@@ -9,9 +9,10 @@ use acacia_script_fields::field_map::{
     element_fixed_size, seal_script_layout_fingerprint, try_apply_value_table_to_blob,
 };
 use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
+use acacia_script_manifest::{FieldContainer, FieldKind};
 
 use crate::registry::ScriptFieldInfo;
-use crate::{FieldContainer, FieldKind, ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
+use crate::{ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
 
 use acacia_script_fields::ScriptFieldSnapshot;
 

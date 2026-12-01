@@ -1,6 +1,7 @@
 use std::collections::{HashMap, hash_map};
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use super::*;
 use crate::clip::streaming::{ClipSegment, ClipSegmentRef};
@@ -77,7 +78,7 @@ impl ClipStreamCache {
                     })
                 } else if let Some(segment) = entry.handle.get() {
                     Ok(segment)
-                } else if entry.handle.state() == HandleState::Missing {
+                } else if entry.handle.state() == AssetState::Missing {
                     Err(ClipSampleError::Missing { asset: id })
                 } else {
                     Err(ClipSampleError::Unavailable { asset: id })

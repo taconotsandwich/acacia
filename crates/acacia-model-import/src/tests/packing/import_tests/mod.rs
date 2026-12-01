@@ -17,7 +17,7 @@ fn imported_all_lobe_material_has_ten_maps_and_preserves_channels() {
                 suggested_name: None,
             },
             sampler: None,
-            color_space: ColorSpace::Linear,
+            color_space: TextureColorSpace::Linear,
         });
     }
     doc.materials.push(ModelMaterial {
@@ -92,7 +92,7 @@ fn secondary_masks_preserve_inactive_lobes_after_packing() {
                 suggested_name: None,
             },
             sampler: None,
-            color_space: ColorSpace::Linear,
+            color_space: TextureColorSpace::Linear,
         }],
         materials: vec![ModelMaterial {
             ext: MaterialExt {

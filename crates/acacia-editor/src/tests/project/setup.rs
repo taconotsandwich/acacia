@@ -1,7 +1,5 @@
 use super::*;
-use crate::state::{
-    AssetEntry, ConsoleLevel, EditorState, EditorStateError, Node, ScriptAttachRule,
-};
+use crate::state::{AssetEntry, ConsoleLevel, EditorState, EditorStateError, Node};
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
 use acacia_node::{NodeData, NodeHeader, NodeSettings};

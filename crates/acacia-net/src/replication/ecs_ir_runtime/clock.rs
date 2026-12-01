@@ -1,10 +1,11 @@
 use acacia_ecs::World;
 use acacia_script_time::time::TimeResource;
 
+use crate::core::net::SessionRole;
 use crate::core::{clock::Instant, net::ConnectionId};
 use crate::replication::ecs_ir_wire::EcsIrClockSample;
 use crate::replication::network_clock::{NetworkClock, authority_sample};
-use crate::replication::{EcsIrMessage, ReplicationBridgeRole, encode_ecs_ir_message};
+use crate::replication::{EcsIrMessage, encode_ecs_ir_message};
 
 use super::state::RuntimeResources;
 
@@ -19,7 +20,7 @@ pub(super) fn synchronize(world: &mut World, resources: &RuntimeResources) {
 
 pub(super) fn poll(world: &mut World, resources: &RuntimeResources) {
     synchronize(world, resources);
-    if resources.runtime.role() != ReplicationBridgeRole::Client {
+    if resources.runtime.role() != SessionRole::Client {
         return;
     }
     let Some(clock) = world.get_resource_mut::<NetworkClock>() else {

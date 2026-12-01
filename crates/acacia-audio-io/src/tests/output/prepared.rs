@@ -1,12 +1,13 @@
 use super::*;
 use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, config::AudioConfig};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource};
+use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -118,7 +119,7 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
     );
     producer.pump();
     assert_eq!(consumer.clock.current_samples(), 0);
-    assert_eq!(monitor.read().state, PlaybackState::Pending);
+    assert_eq!(monitor.read().state, AudioRenderState::Pending);
     let mut output = [0.0; 8];
     assert_eq!(
         measure_memory_operations(|| {
@@ -128,13 +129,13 @@ fn consumer_copies_prepared_pitch_conversion_and_delivers_completion_after_consu
     );
     assert_eq!(output, [0.25; 8]);
     producer.pump();
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 4);
     consumer.render(&mut output);
-    assert_eq!(monitor.read().state, PlaybackState::Finished);
+    assert_eq!(monitor.read().state, AudioRenderState::Finished);
     producer.pump();
-    assert_eq!(monitor.read().state, PlaybackState::Finished);
+    assert_eq!(monitor.read().state, AudioRenderState::Finished);
     assert_eq!(monitor.read().dsp_sample, 16);
 }
 
@@ -189,7 +190,7 @@ fn generation_change_discards_prepared_audio_without_callback_destruction() {
     );
     assert_eq!(output, [0.0; 8]);
     producer.pump();
-    assert_eq!(monitor.read().state, PlaybackState::Stopped);
+    assert_eq!(monitor.read().state, AudioRenderState::Stopped);
     consumer.render(&mut output);
     assert_eq!(output, [0.0; 8]);
 }
@@ -328,7 +329,7 @@ fn buffer_position_and_markers_follow_copied_pcm_even_when_a_rendered_block_is_l
     consumer.clock.advance_rendered(8);
     let mut partial = [0.0; 3];
     consumer.render(&mut partial);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(monitor.read().dsp_sample, 8);
     assert_eq!(monitor.position_seconds(), 11.0 / 48_000.0);
     assert_eq!(monitor.played_seconds(), 3.0 / 48_000.0);

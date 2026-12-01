@@ -167,14 +167,14 @@ impl LitPipelineRes {
                 }),
                 primitive: acacia_gpu::api::PrimitiveState {
                     topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                    front_face: acacia_gpu::api::FrontFace::Ccw,
+                    front_face: acacia_core::FrontFace::Ccw,
                     cull_mode: Some(acacia_gpu::api::Face::Back),
                     ..Default::default()
                 },
                 depth_stencil: Some(acacia_gpu::api::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(depth_write),
-                    depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                    depth_compare: Some(acacia_core::CompareFunction::Less),
                     stencil: acacia_gpu::api::StencilState::default(),
                     bias: acacia_gpu::api::DepthBiasState::default(),
                 }),
@@ -291,14 +291,14 @@ impl LitPipelineRes {
                 }),
                 primitive: acacia_gpu::api::PrimitiveState {
                     topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                    front_face: acacia_gpu::api::FrontFace::Ccw,
+                    front_face: acacia_core::FrontFace::Ccw,
                     cull_mode: Some(acacia_gpu::api::Face::Back),
                     ..Default::default()
                 },
                 depth_stencil: Some(acacia_gpu::api::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(true),
-                    depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                    depth_compare: Some(acacia_core::CompareFunction::Less),
                     stencil: acacia_gpu::api::StencilState::default(),
                     bias: acacia_gpu::api::DepthBiasState::default(),
                 }),

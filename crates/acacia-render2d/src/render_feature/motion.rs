@@ -19,7 +19,7 @@ use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
 use crate::instance::SpriteInstance;
 use crate::pipeline::{SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_shader, create_sprite_pipeline};
 use crate::render_resources::SpriteRenderResources;
-use crate::sprite_asset::AlphaMode;
+use crate::sprite_asset::SpriteAlphaEncoding;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -255,7 +255,7 @@ impl MotionGpu {
             gpu,
             shaders,
             MOTION_FORMAT,
-            AlphaMode::Straight,
+            SpriteAlphaEncoding::Straight,
             SpriteTargetSpace::SceneReferred,
         )?;
         let pipeline = create_sprite_pipeline(
@@ -270,7 +270,7 @@ impl MotionGpu {
                 color_format: MOTION_FORMAT,
                 sample_count: target.samples,
                 depth_format: Some(target.depth),
-                alpha_mode: AlphaMode::Straight,
+                alpha_mode: SpriteAlphaEncoding::Straight,
                 lit: false,
             },
         )?;

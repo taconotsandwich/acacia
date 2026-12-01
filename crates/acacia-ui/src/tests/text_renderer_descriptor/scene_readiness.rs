@@ -1,6 +1,7 @@
 use acacia_app::App;
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
-use acacia_loader::{AssetLoaderPlugin, AssetServer, DevelopmentCatalog, HandleState, MemoryProvider};
+use acacia_loader::{AssetLoaderPlugin, AssetServer, DevelopmentCatalog, MemoryProvider};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_ui_text::Font;
 
@@ -56,7 +57,7 @@ Text = "Ready"
     let server = app.world.resource::<AssetServer>();
     assert_eq!(
         server.get_handle::<Font>(font).map(|handle| handle.state()),
-        Some(HandleState::Loaded)
+        Some(AssetState::Loaded)
     );
     assert!(server.get_untyped_handle(unrelated).is_none());
 }

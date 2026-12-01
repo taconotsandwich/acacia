@@ -1,9 +1,10 @@
 use acacia_core::Entity;
 
 use super::*;
+use crate::core::net::SessionRole;
 use crate::replication::{
     InboundEntityDomain, NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
-    ReplicationBridgeRole, ReplicationBridgeSession,
+    ReplicationBridgeSession,
 };
 use acacia_ecs::World;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -59,7 +60,7 @@ fn identity_ffi_reads_live_full_width_ids_and_enforces_authority() {
         );
 
         let bridge = ReplicationBridgeSession::new();
-        bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+        bridge.transition(SessionRole::Server, 1).unwrap();
         bridge.connect_peer(peer).unwrap();
         let mut registry = NetworkEntityRegistry::new();
         registry
@@ -127,9 +128,9 @@ fn peer_disconnect_ffi_reaches_the_session_only_from_the_authority_on_commit() {
     enter_world(&mut app.world, |scope| {
         assert_eq!(acacia_net_peer_disconnect(0), StatusCode::InvalidArgument as u32);
         assert_eq!(acacia_net_peer_disconnect(peer.0), net_status::Conflict);
-        bridge.transition(ReplicationBridgeRole::Client, 1).unwrap();
+        bridge.transition(SessionRole::Client, 1).unwrap();
         assert_eq!(acacia_net_peer_disconnect(peer.0), net_status::Conflict);
-        bridge.transition(ReplicationBridgeRole::Server, 2).unwrap();
+        bridge.transition(SessionRole::Server, 2).unwrap();
         assert_eq!(acacia_net_peer_disconnect(peer.0), 0);
         scope.with_mut(|world| {
             let disconnect_in = |deferred: &mut DeferredWorldScope<'_>| {
@@ -158,7 +159,7 @@ fn peer_disconnect_ffi_reaches_the_session_only_from_the_authority_on_commit() {
             let mut deferred = DeferredWorldScope::enter(world);
             assert_eq!(disconnect_in(&mut deferred), 0);
             deferred.commit();
-            bridge.transition(ReplicationBridgeRole::Server, 3).unwrap();
+            bridge.transition(SessionRole::Server, 3).unwrap();
             bridge.connect_peer(peer).unwrap();
             flush_core_commands(world);
             assert_eq!(disconnects(world), 1);

@@ -1,5 +1,6 @@
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_loader::{AssetError, AssetEvent, AssetLoader, HandleState, LoadContext, Text, TomlCatalog};
+use acacia_loader::{AssetError, AssetEvent, AssetLoader, LoadContext, Text, TomlCatalog};
 
 use crate::AssetServerAdapter;
 
@@ -9,7 +10,7 @@ const INCOMPATIBLE_ASSET_TYPE: &str = "IncompatibleAsset";
 #[derive(Clone, Debug)]
 pub(super) struct ReloadSelectionResult {
     reload_error: Option<String>,
-    state: HandleState,
+    state: AssetState,
     payload: Option<String>,
     pub(super) reloaded_count: u64,
     pub(super) failed_count: u64,
@@ -20,7 +21,7 @@ impl ReloadSelectionResult {
         if let Some(error) = &self.reload_error {
             return Err(format!("catalogued reload failed: {error}"));
         }
-        if self.state != HandleState::Loaded || self.payload.as_deref() != Some("b:new") {
+        if self.state != AssetState::Loaded || self.payload.as_deref() != Some("b:new") {
             return Err(format!(
                 "catalogued reload produced state {:?} and payload {:?}; expected Loaded and b:new",
                 self.state, self.payload
@@ -66,7 +67,7 @@ impl ReloadErrorProjection {
 #[derive(Clone, Debug)]
 pub(super) struct ReloadFailureResult {
     error: ReloadErrorProjection,
-    state: HandleState,
+    state: AssetState,
     payload: Option<String>,
     pub(super) reloaded_count: u64,
     pub(super) failed_count: u64,
@@ -101,7 +102,7 @@ impl ReloadFailureResult {
     }
 
     pub(super) fn validate_state(&self) -> Result<(), String> {
-        if self.state != HandleState::Loaded || self.payload.as_deref() != Some("old") {
+        if self.state != AssetState::Loaded || self.payload.as_deref() != Some("old") {
             return Err(format!(
                 "incompatible reload produced state {:?} and payload {:?}; expected Loaded and old",
                 self.state, self.payload
@@ -133,7 +134,7 @@ pub(super) fn load_selection_baseline(adapter: &AssetServerAdapter) -> Result<()
     let server = adapter.server_mut()?;
     let id = reload_id()?;
     let handle = server.load_from_bytes::<Text>(id, b"old");
-    if handle.state() != HandleState::Loaded || handle.get().is_none_or(|asset| asset.text != "b:old") {
+    if handle.state() != AssetState::Loaded || handle.get().is_none_or(|asset| asset.text != "b:old") {
         return Err("catalogued sound.b baseline did not load as b:old".to_owned());
     }
     server.drain_events();
@@ -166,7 +167,7 @@ pub(super) fn prepare_failure_baseline(adapter: &AssetServerAdapter) -> Result<(
     server.register_loader(IncompatibleLoader);
     server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text")?);
     let handle = server.load_from_bytes::<Text>(id, b"old");
-    if handle.state() != HandleState::Loaded || handle.get().is_none_or(|asset| asset.text != "b:old") {
+    if handle.state() != AssetState::Loaded || handle.get().is_none_or(|asset| asset.text != "b:old") {
         return Err("Text failure-control baseline did not load as b:old".to_owned());
     }
     server.drain_events();

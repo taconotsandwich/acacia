@@ -45,7 +45,8 @@
 //!   lands. A game that reacts to a source change needs no second code path
 //!   for the reloading case.
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use std::sync::Arc;
 
@@ -362,9 +363,9 @@ impl PlaybackSession {
     /// view after, and differs when the tick itself failed.
     pub fn readiness(&self) -> Readiness {
         match self.clip.state() {
-            HandleState::Failed | HandleState::Missing => Readiness::Failed,
-            HandleState::NotLoaded | HandleState::Loading => Readiness::Loading,
-            HandleState::Loaded => {
+            AssetState::Failed | AssetState::Missing => Readiness::Failed,
+            AssetState::NotLoaded | AssetState::Loading => Readiness::Loading,
+            AssetState::Loaded => {
                 if self.clip.get().is_some() {
                     Readiness::Ready
                 } else {

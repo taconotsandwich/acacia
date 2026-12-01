@@ -13,12 +13,11 @@ use acacia_app::App;
 use acacia_script_fields::field_map::FieldMapResource;
 use acacia_scripting_core::{ScriptMutationJournal, ScriptTypeMap};
 
-use crate::core::net::ConnectionId;
+use crate::core::net::{ConnectionId, SessionRole};
 
 use super::super::bridge::{
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER,
-    MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS, ReplicationBridgeError, ReplicationBridgeRole,
-    ReplicationBridgeSession,
+    MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS, ReplicationBridgeError, ReplicationBridgeSession,
 };
 use super::super::ecs_ir_server::{EcsIrServerEmission, EcsIrServerError};
 use super::super::ecs_ir_wire::{EcsIrAck, EcsIrMessage, decode_ecs_ir_message, encode_ecs_ir_message};
@@ -37,7 +36,7 @@ use super::{
     EcsIrReplicationPlugin, EcsIrReplicationStatus, MAX_ECS_IR_RUNTIME_ERROR_BYTES, MAX_PENDING_ECS_IR_REPLIES_PER_PEER,
 };
 
-fn empty_metadata_app(role: ReplicationBridgeRole) -> App {
+fn empty_metadata_app(role: SessionRole) -> App {
     let mut app = App::new();
     app.add_plugin(EcsIrReplicationPlugin);
     app.add_resource(FieldMapResource::new());
@@ -86,7 +85,7 @@ fn bounded_error_snapshot_preserves_utf8_boundaries() {
 
 #[test]
 fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let entity = app.world.spawn();
     let registry = app.world.resource_mut::<NetworkEntityRegistry>();
     registry
@@ -116,7 +115,7 @@ fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
 
 #[test]
 fn zero_ready_runtime_reconciles_registry_before_clearing_mutation_journal() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     ecs_ir_apply(&mut app.world);
     assert!(app.world.resource::<EcsIrRuntimeState>().ready_peers().is_empty());
     let entity = app.world.spawn();
@@ -141,20 +140,20 @@ fn host_excludes_the_local_zero_peer_from_runtime_state() {
     let mut app = App::new();
     app.add_plugin(EcsIrReplicationPlugin);
     let bridge = app.world.resource::<ReplicationBridgeSession>();
-    bridge.transition(ReplicationBridgeRole::Host, 1).unwrap();
+    bridge.transition(SessionRole::Host, 1).unwrap();
     bridge.connect_peer(ConnectionId(0)).unwrap();
     drop(bridge);
 
     ecs_ir_apply(&mut app.world);
 
     let status = app.world.resource::<EcsIrReplicationStatus>();
-    assert_eq!(status.role(), ReplicationBridgeRole::Host);
+    assert_eq!(status.role(), SessionRole::Host);
     assert_eq!(status.connected_peers(), 0);
 }
 
 #[test]
 fn schema_acceptance_does_not_mark_initial_state_ready() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     ecs_ir_apply(&mut app.world);
 
     let bridge = app.world.resource::<ReplicationBridgeSession>();
@@ -180,7 +179,7 @@ fn schema_acceptance_does_not_mark_initial_state_ready() {
 
 #[test]
 fn wrong_role_message_requests_terminal_disconnect() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut app = empty_metadata_app(SessionRole::Client);
     ecs_ir_apply(&mut app.world);
     let bridge = app.world.resource::<ReplicationBridgeSession>();
     let ack = EcsIrAck::new(std::num::NonZeroU64::MIN);
@@ -204,7 +203,7 @@ fn wrong_role_message_requests_terminal_disconnect() {
 
 #[test]
 fn schema_offer_global_backpressure_retries_without_disconnect() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     {
         let bridge = app.world.resource::<ReplicationBridgeSession>();
         saturate_global_outbound(&bridge);
@@ -234,7 +233,7 @@ fn schema_offer_global_backpressure_retries_without_disconnect() {
 
 #[test]
 fn schema_offer_peer_backpressure_disconnects_only_the_offender() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let offender = ConnectionId(7);
     let healthy = ConnectionId(8);
     let bridge = app.world.resource::<ReplicationBridgeSession>();
@@ -258,13 +257,13 @@ fn schema_offer_peer_backpressure_disconnects_only_the_offender() {
 
 #[test]
 fn schema_accept_global_backpressure_is_bounded_and_retried() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut app = empty_metadata_app(SessionRole::Client);
     let bridge = app.world.resource::<ReplicationBridgeSession>();
     saturate_global_outbound(&bridge);
     drop(bridge);
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     resources.runtime.session = Some(SessionIdentity {
-        role: ReplicationBridgeRole::Client,
+        role: SessionRole::Client,
         generation: 1,
     });
     resources.runtime.peers.insert(ConnectionId(7));
@@ -286,7 +285,7 @@ fn schema_accept_global_backpressure_is_bounded_and_retried() {
 
 #[test]
 fn failed_peer_cleanup_is_quarantined_and_retried() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut app = empty_metadata_app(SessionRole::Client);
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     let peer = ConnectionId(7);
     resources.runtime.peers.insert(peer);
@@ -306,7 +305,7 @@ fn failed_peer_cleanup_is_quarantined_and_retried() {
 
 #[test]
 fn aggregate_baseline_failure_disconnects_only_its_peer() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let healthy = ConnectionId(8);
     app.world
         .resource::<ReplicationBridgeSession>()
@@ -332,7 +331,7 @@ fn aggregate_baseline_failure_disconnects_only_its_peer() {
 
 #[test]
 fn terminal_snapshot_peer_failure_disconnects_only_its_peer() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let healthy = ConnectionId(8);
     app.world
         .resource::<ReplicationBridgeSession>()
@@ -357,7 +356,7 @@ fn terminal_snapshot_peer_failure_disconnects_only_its_peer() {
 
 #[test]
 fn global_snapshot_backpressure_still_processes_prior_terminal_failures() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let offender = ConnectionId(7);
     let healthy = ConnectionId(8);
     app.world
@@ -387,7 +386,7 @@ fn global_snapshot_backpressure_still_processes_prior_terminal_failures() {
 
 #[test]
 fn exhausted_disconnect_queue_quarantines_then_retries_terminal_peer() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let offender = ConnectionId(7);
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     resources.runtime.peers.insert(offender);
@@ -422,7 +421,7 @@ fn exhausted_disconnect_queue_quarantines_then_retries_terminal_peer() {
 
 #[test]
 fn pending_reply_peer_backpressure_disconnects_only_the_offender() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let blocked = ConnectionId(7);
     let healthy = ConnectionId(8);
     let bridge = app.world.resource::<ReplicationBridgeSession>();
@@ -434,7 +433,7 @@ fn pending_reply_peer_backpressure_disconnects_only_the_offender() {
 
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     resources.runtime.session = Some(SessionIdentity {
-        role: ReplicationBridgeRole::Server,
+        role: SessionRole::Server,
         generation: 1,
     });
     resources.runtime.peers.extend([blocked, healthy]);
@@ -459,7 +458,7 @@ fn pending_reply_peer_backpressure_disconnects_only_the_offender() {
 
 #[test]
 fn pending_reply_per_peer_limit_preserves_capacity_for_other_peers() {
-    let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut app = empty_metadata_app(SessionRole::Server);
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     let blocked = ConnectionId(7);
     let healthy = ConnectionId(8);

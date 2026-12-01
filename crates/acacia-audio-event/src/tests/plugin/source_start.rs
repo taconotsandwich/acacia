@@ -359,7 +359,7 @@ fn authored_id_only_handle_resolves_through_the_asset_server() {
     let mut server = AssetServer::new();
     server.register_loader(acacia_audio_codec::stream::wav::WavLoader);
     let registered = server.load_from_bytes::<AudioClip>(id, bytes.get_ref());
-    assert_eq!(registered.state(), HandleState::Loaded);
+    assert_eq!(registered.state(), AssetState::Loaded);
     app.add_resource(server);
     let entity = app.world.spawn();
     app.world.add_component(

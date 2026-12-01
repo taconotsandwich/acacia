@@ -1,12 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use glam::{BVec3, Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::backend::{RapierBackend3D, body_type_to_rapier, build_rapier_body, build_rapier_collider};
 use acacia_ecs::GlobalTransform3D;
-use acacia_physics3d::{
-    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
-};
+use acacia_physics3d::{Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D};
 
 fn make_transform(pos: Vec3) -> GlobalTransform3D {
     GlobalTransform3D {
@@ -18,7 +16,7 @@ fn make_transform(pos: Vec3) -> GlobalTransform3D {
 
 fn make_dynamic_rb() -> Rigidbody3D {
     Rigidbody3D {
-        body_type: BodyType3D::Dynamic,
+        body_type: BodyType::Dynamic,
         ..Rigidbody3D::default()
     }
 }
@@ -29,19 +27,19 @@ fn default_config() -> PhysicsConfig3D {
 
 #[test]
 fn body_type_to_rapier_dynamic() {
-    let bt = body_type_to_rapier(BodyType3D::Dynamic);
+    let bt = body_type_to_rapier(BodyType::Dynamic);
     assert_eq!(bt, rapier3d::prelude::RigidBodyType::Dynamic);
 }
 
 #[test]
 fn body_type_to_rapier_kinematic() {
-    let bt = body_type_to_rapier(BodyType3D::Kinematic);
+    let bt = body_type_to_rapier(BodyType::Kinematic);
     assert_eq!(bt, rapier3d::prelude::RigidBodyType::KinematicPositionBased);
 }
 
 #[test]
 fn body_type_to_rapier_static() {
-    let bt = body_type_to_rapier(BodyType3D::Static);
+    let bt = body_type_to_rapier(BodyType::Static);
     assert_eq!(bt, rapier3d::prelude::RigidBodyType::Fixed);
 }
 
@@ -69,7 +67,7 @@ fn build_rapier_body_gravity_scale() {
 #[test]
 fn build_rapier_body_static_is_fixed() {
     let rb = Rigidbody3D {
-        body_type: BodyType3D::Static,
+        body_type: BodyType::Static,
         ..Rigidbody3D::default()
     };
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
@@ -79,7 +77,7 @@ fn build_rapier_body_static_is_fixed() {
 #[test]
 fn build_rapier_body_kinematic() {
     let rb = Rigidbody3D {
-        body_type: BodyType3D::Kinematic,
+        body_type: BodyType::Kinematic,
         ..Rigidbody3D::default()
     };
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
@@ -272,7 +270,7 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert!(backend.get_body(entity).unwrap().is_ccd_enabled());
 
-    rb.body_type = BodyType3D::Kinematic;
+    rb.body_type = BodyType::Kinematic;
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
         backend.get_body(entity).unwrap().body_type(),

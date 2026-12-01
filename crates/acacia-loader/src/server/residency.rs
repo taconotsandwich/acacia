@@ -30,7 +30,7 @@ impl AssetServer {
         self.residency.footprint_for(address)
     }
 
-    /// Transition a handle to `HandleState::Missing`.
+    /// Transition a handle to `AssetState::Missing`.
     ///
     /// Called when the source file for an asset is deleted. If the handle
     /// exists and was in a `Loaded` state, we first swap it from `Loaded`
@@ -116,7 +116,7 @@ impl AssetServer {
             if handle.ref_count() == 0
                 && !readers
                 && priority != PriorityTier::Critical
-                && handle.state() == crate::HandleState::Loaded
+                && handle.state() == acacia_core::AssetState::Loaded
             {
                 let size = self
                     .resident_footprint(id)
@@ -143,7 +143,7 @@ impl AssetServer {
             };
             let removed = self.handles.remove_if(&id, |handle| {
                 handle.ref_count() == 0
-                    && handle.state() == crate::HandleState::Loaded
+                    && handle.state() == acacia_core::AssetState::Loaded
                     && !handle
                         .allocation_state()
                         .is_some_and(|(_, readers)| readers)
@@ -268,7 +268,7 @@ impl AssetServer {
                         .unwrap_or_else(|| existing.asset_type_name().to_string()),
                 });
             }
-            if existing.state() == crate::handle::HandleState::Missing {
+            if existing.state() == acacia_core::AssetState::Missing {
                 return Err(AssetError::NotFound(format!("asset {id} is missing")));
             }
             return Ok(existing.clone());
@@ -302,7 +302,7 @@ impl AssetServer {
                         .unwrap_or_else(|| existing.asset_type_name().to_string()),
                 });
             }
-            if existing.state() == crate::handle::HandleState::Missing {
+            if existing.state() == acacia_core::AssetState::Missing {
                 return Err(AssetError::NotFound(format!("asset {id} is missing")));
             }
             return Ok(existing.clone());
@@ -344,7 +344,7 @@ impl AssetServer {
             };
 
             // Skip assets that are still loading -- let them complete normally.
-            if handle.state() == crate::handle::HandleState::Loading {
+            if handle.state() == acacia_core::AssetState::Loading {
                 continue;
             }
 

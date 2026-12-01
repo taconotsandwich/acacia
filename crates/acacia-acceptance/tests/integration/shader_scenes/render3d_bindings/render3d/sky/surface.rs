@@ -1,14 +1,12 @@
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::GlobalTransform3D;
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
-use acacia_material::{
-    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial,
-};
+use acacia_material::{AlphaMode, LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings};

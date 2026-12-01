@@ -1,4 +1,4 @@
-pub use acacia_loader::SoftwareAdapterPolicy;
+use acacia_core::SoftwareAdapterPolicy;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TestAppMode {

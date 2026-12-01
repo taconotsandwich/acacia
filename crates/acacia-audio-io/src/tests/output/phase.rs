@@ -1,7 +1,7 @@
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::source::VoiceSource;
 use std::ptr::NonNull;
@@ -235,7 +235,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         assert_eq!(selected.backend, backend);
         wait(&mut || resources.clock.current_samples() >= before + 1024);
         assert!(!stream.consumer.has_error());
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert!(monitor.played_seconds() >= played);
     }
     wait(&mut || stream.enter_manual().unwrap());

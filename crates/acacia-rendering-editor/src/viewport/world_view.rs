@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, NodePose3D};
+use acacia_core::{AssetId, Entity, GizmoTool, NodePose3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -13,7 +13,7 @@ use glam::Vec3;
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
     ViewportViewMode,
 };
 use acacia_editor_host::world_view::{FrameOverride, WorldView};
@@ -267,16 +267,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn set_gizmo_tool(&mut self, tool: GizmoTool) {
-        drive_world_view!(self, {
-            ViewportRenderer::set_gizmo_tool(
-                self,
-                match tool {
-                    GizmoTool::Move => acacia_gizmos::GizmoTool::Move,
-                    GizmoTool::Rotate => acacia_gizmos::GizmoTool::Rotate,
-                    GizmoTool::Scale => acacia_gizmos::GizmoTool::Scale,
-                },
-            )
-        })
+        drive_world_view!(self, { ViewportRenderer::set_gizmo_tool(self, tool) })
     }
 
     fn set_gizmo_visible(&mut self, visible: bool) {

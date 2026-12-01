@@ -2,10 +2,12 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
-use acacia_core::Aabb2D;
-use acacia_core::AssetId;
-use acacia_render2d::sprite_asset::{ColorSpace, SpriteFilter, SpriteWrap};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, TextureFormatOverride};
+use acacia_core::{Aabb2D, AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_import_core::typed::write_output;
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
+use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_tilemap::tileset::{
     StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
 };
@@ -13,11 +15,6 @@ use glam::Vec2;
 
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{TileDef, TiledTileset, resolve_image_dimensions};
-use acacia_asset::TextureFormatOverride;
-use acacia_import_core::typed::write_output;
-use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
-use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
-use acacia_import_support::sprite_slicing::SpriteEmission;
 
 #[derive(Debug, Clone)]
 pub(crate) struct TiledTilesetAssetScope {
@@ -53,12 +50,11 @@ impl TiledTilesetAssetScope {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct TiledTilesetTextureSettings {
     pub(crate) format: TextureFormatOverride,
-    pub(crate) input_color_space: InputColorSpace,
-    pub(crate) stored_color_space: ColorSpace,
+    pub(crate) color_space: TextureColorSpace,
     pub(crate) premultiplied: bool,
     pub(crate) pixels_per_unit: f32,
-    pub(crate) filter: SpriteFilter,
-    pub(crate) wrap: SpriteWrap,
+    pub(crate) filter: FilterMode,
+    pub(crate) wrap: TextureWrapMode,
 }
 
 pub(crate) struct EmittedTiledTilesetAssets {
@@ -107,7 +103,7 @@ pub(crate) fn emit_tiled_tileset_assets(
     let emissions = slice_tileset_into_emissions(&tileset, scope);
     let common = StoredSpriteCommon {
         pixels_per_unit: texture.pixels_per_unit,
-        color_space: texture.stored_color_space,
+        color_space: texture.color_space,
         premultiplied: texture.premultiplied,
         filter: texture.filter,
         wrap: texture.wrap,
@@ -170,7 +166,7 @@ fn emit_texture(
             generate_mips: false,
             format: settings.format,
             premultiply: settings.premultiplied,
-            input_space: settings.input_color_space,
+            input_space: settings.color_space,
         },
     )
     .map_err(AssetRegistryError::Import)?;

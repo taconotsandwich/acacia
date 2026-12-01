@@ -1,5 +1,5 @@
 use acacia_app::{App, Time};
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Children, CollisionFilter, FixedTimestep, GlobalTransform2D, Parent};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
@@ -7,7 +7,7 @@ use acacia_navigation2d::{
     NavMeshBakeSettings2D, NavMeshBuilder2D, NavMeshSurface2D, NavigationConfig2D, NavigationPlugin2D,
     NavigationWorld2D,
 };
-use acacia_physics2d::{BodyType2D, Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
 use glam::Vec2;
 
 fn room() -> Vec<Vec2> {
@@ -167,7 +167,7 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     app.world.add_component(
         root,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );
@@ -185,7 +185,7 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     app.world.resource_mut::<NavigationConfig2D>().obstacle_layers = 2;
     bake(&mut app);
     assert!(!contains(&app, Vec2::ZERO));
-    for body_type in [BodyType2D::Dynamic, BodyType2D::Kinematic] {
+    for body_type in [BodyType::Dynamic, BodyType::Kinematic] {
         app.world.add_component(
             middle,
             Rigidbody2D {
@@ -199,7 +199,7 @@ fn nearest_body_activity_layers_and_triggers_control_collection() {
     app.world.add_component(
         middle,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );

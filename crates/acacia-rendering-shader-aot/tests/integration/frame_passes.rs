@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, CompareFunction};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
@@ -15,9 +15,9 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, TextureAspect, VertexState,
 };
 use acacia_gpu::{
-    ColorWrites, CompareFunction, Extent3d, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture,
-    RenderTextureFormat, RenderTextureRegistry, ShaderStages, StencilState, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureHandle, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
+    ColorWrites, Extent3d, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture, RenderTextureFormat,
+    RenderTextureRegistry, ShaderStages, StencilState, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureHandle, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
 };
 use acacia_render::{
     CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,

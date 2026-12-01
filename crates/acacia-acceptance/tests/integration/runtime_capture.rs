@@ -45,10 +45,10 @@ fn capture_running_world() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     let (adapter, authored_policy) = match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
-        acacia_gpu::SoftwareAdapterPolicy::Forbid => (Some(acacia_test::TestGpuAdapter::Hardware), "require"),
-        acacia_gpu::SoftwareAdapterPolicy::Require => (Some(acacia_test::TestGpuAdapter::Software), "forbid"),
+        acacia_core::SoftwareAdapterPolicy::Forbid => (Some(acacia_test::TestGpuAdapter::Hardware), "require"),
+        acacia_core::SoftwareAdapterPolicy::Require => (Some(acacia_test::TestGpuAdapter::Software), "forbid"),
         // No authored allow exists; a test build replaces forbid with the env policy.
-        acacia_gpu::SoftwareAdapterPolicy::Allow => (None, "forbid"),
+        acacia_core::SoftwareAdapterPolicy::Allow => (None, "forbid"),
     };
     std::fs::write(
         project.path().join("acacia.toml"),

@@ -4,9 +4,9 @@ use std::{
     task::Waker,
 };
 
-use acacia_core::Resource;
+use acacia_core::{GraphicsBackendPreference, Resource};
 use acacia_launcher::{
-    EditorStartup, GraphicsBackend, LauncherError, ProjectInfo, SystemTrash,
+    EditorStartup, LauncherError, ProjectInfo, SystemTrash, graphics_backend_label,
     presentation::{LauncherController, ProjectOpen, ProjectRemoval, movable_to_trash, removable_from_list},
 };
 
@@ -100,14 +100,17 @@ impl LauncherState {
 
     /// Pick the backend the editor starts on next; `key` is its settings name.
     pub fn choose_graphics_backend(&mut self, key: &str) {
-        let Some(backend) = GraphicsBackend::ALL.into_iter().find(|backend| backend.name() == key) else {
+        let Some(backend) = GraphicsBackendPreference::ALL
+            .into_iter()
+            .find(|backend| backend.name() == key)
+        else {
             return;
         };
         if backend == self.controller.graphics_backend() {
             return;
         }
         self.status = match self.controller.change_graphics_backend(backend) {
-            Ok(()) => format!("Editor graphics set to {}", backend.label()),
+            Ok(()) => format!("Editor graphics set to {}", graphics_backend_label(backend)),
             Err(error) => format!("Graphics backend failed: {error}"),
         };
         self.revision += 1;

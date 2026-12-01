@@ -1,7 +1,7 @@
 use std::any::Any;
 use std::collections::BTreeSet;
 
-use acacia_core::Asset;
+use acacia_core::{Asset, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
@@ -13,8 +13,8 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
 use crate::material::{
-    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialPipelineKind,
-    MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
+    AlphaMode, AssetTextureSource, BaseTextureSource, Material, MaterialGpuSignature, MaterialTextureBindings,
+    MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, StylizedTextureSources,
 };
 
 mod pipeline;

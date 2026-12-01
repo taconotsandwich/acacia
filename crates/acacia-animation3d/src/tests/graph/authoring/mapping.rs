@@ -1,6 +1,7 @@
 //! Every compile error points at the authored element an author has to fix.
 
-use acacia_graph::{GraphDiagnostic, GraphElementId, GraphValue, PortCapacity, VariableId};
+use acacia_core::PortCapacity;
+use acacia_graph::{GraphDiagnostic, GraphElementId, GraphValue, VariableId};
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 use crate::graph::descriptor::{DescriptorCompileError, ParameterKind};

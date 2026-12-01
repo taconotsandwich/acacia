@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn setup() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>, AudioClip) {
     let config = AudioConfig {
@@ -213,7 +213,7 @@ fn failed_growth_preserves_existing_voices_and_queue_failure_releases_preparatio
     drop(rx.try_iter().collect::<Vec<_>>());
     assert!(memory.usage(None).reserved_bytes > before);
     for id in [first, second, third] {
-        state.voice_monitor(id).unwrap().update(PlaybackState::Stopped, 0);
+        state.voice_monitor(id).unwrap().update(AudioRenderState::Stopped, 0);
     }
     state.reconcile_voices();
     assert!(state.tracked_voices.is_empty());

@@ -5,12 +5,13 @@ use thiserror::Error;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeError, ReplicationBridgeRole};
+use super::super::bridge::{MAX_REPLICATION_BRIDGE_PEERS, ReplicationBridgeError};
 use super::super::ecs_ir_wire::EcsIrWireError;
 use super::super::entity::{NetworkEntityError, NetworkEntityId};
 use super::super::script::ScriptReplicationError;
 use super::super::script_reference::ScriptReferenceCompositionError;
 use super::MAX_ECS_IR_SERVER_SCRIPTS;
+use crate::core::net::SessionRole;
 
 #[derive(Debug, Error, Eq, PartialEq)]
 pub enum EcsIrServerError {
@@ -22,7 +23,7 @@ pub enum EcsIrServerError {
     InvalidNodeHierarchy,
 
     #[error("ECS IR server requires a server or host bridge role, got {role:?}")]
-    InvalidBridgeRole { role: ReplicationBridgeRole },
+    InvalidBridgeRole { role: SessionRole },
     #[error("ECS IR server bridge generation must be nonzero")]
     ZeroBridgeGeneration,
     #[error("network entity registry instance space is exhausted")]

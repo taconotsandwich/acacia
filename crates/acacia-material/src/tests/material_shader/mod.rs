@@ -70,11 +70,11 @@ cull = "back"
         MaterialPropertyDescriptor::Texture2d {
             name,
             sampler,
-            color_space: MaterialTextureColorSpace::Srgb,
+            color_space: acacia_core::TextureColorSpace::Srgb,
             ..
         } if name == "albedo_texture" && sampler == "main_sampler"
     ));
-    assert_eq!(descriptor.samplers[0].state.wrap_u, crate::SamplerWrap::Clamp);
+    assert_eq!(descriptor.samplers[0].state.wrap_u, acacia_core::TextureWrapMode::Clamp);
     assert_eq!(descriptor.passes[0].phase, MaterialPassPhase::Opaque);
     assert_eq!(descriptor.passes[0].cull, MaterialCullMode::Back);
 }

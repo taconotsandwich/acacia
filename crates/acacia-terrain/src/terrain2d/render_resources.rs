@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore, api::*};
 use acacia_image::Texture;
@@ -44,7 +44,7 @@ impl ShapeRenderResources {
                 address_mode_v: address_mode,
                 mag_filter: FilterMode::Nearest,
                 min_filter: FilterMode::Nearest,
-                mipmap_filter: MipmapFilterMode::Nearest,
+                mipmap_filter: FilterMode::Nearest,
                 ..Default::default()
             })
         };

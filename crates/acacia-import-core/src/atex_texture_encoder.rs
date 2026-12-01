@@ -11,9 +11,9 @@
 //! store an extent of partial blocks as RGBA8.
 
 use acacia_asset::{AssetRegistryError, ImportTarget, TextureFormatOverride};
-use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
+use acacia_model_import::{EncodedTexture, TextureEncodeRequest, TextureEncoder};
 
-use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture, target_texture_format};
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture, target_texture_format};
 
 /// The sub-asset fragment extension a baked texture uses
 /// (`texture/{i}.acaciadata`), matching standalone ATEX output.
@@ -48,12 +48,9 @@ impl TextureEncoder for AtexTextureEncoder {
         let (width, height) = rgba.dimensions();
         // The color-space hint is set per material slot by the frontends
         // (base-color/emissive sRGB; normal/metallic-roughness/occlusion
-        // linear). The IR's `ColorSpace` default is sRGB, which matches the
-        // standalone image importer's default when a slot leaves it unset.
-        let input_space = match request.color_space {
-            ColorSpace::Srgb => InputColorSpace::Srgb,
-            ColorSpace::Linear => InputColorSpace::Linear,
-        };
+        // linear). The IR's `TextureColorSpace` default is sRGB, which matches
+        // the standalone image importer's default when a slot leaves it unset.
+        let input_space = request.color_space;
         let baked = bake_atex_texture(
             rgba.into_raw(),
             width,

@@ -1,47 +1,10 @@
 use acacia_input_core::Key;
-use serde::{Deserialize, Serialize};
+#[cfg(feature = "plugin")]
+use serde::Deserialize;
 
-pub use acacia_editor_protocol::viewport::ToolPointerButton;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ToolResponse {
-    #[default]
-    Ignored,
-    Handled,
-    Captured,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ToolPointerPhase {
-    Down,
-    Move,
-    Drag,
-    Up,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct ToolModifiers {
-    pub shift: bool,
-    pub control: bool,
-    pub alt: bool,
-    pub meta: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolPointerEvent {
-    pub phase: ToolPointerPhase,
-    pub button: ToolPointerButton,
-    pub modifiers: ToolModifiers,
-    pub position: [f32; 2],
-    pub ray_origin: [f32; 3],
-    pub ray_direction: [f32; 3],
-    pub view_projection: [f32; 16],
-    pub view_size: [f32; 2],
-}
+pub use acacia_editor_protocol::viewport::{
+    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ToolKeyEvent {
@@ -227,7 +190,7 @@ impl EditorTools {
         Self::set_active(T::ID)
     }
 
-    pub fn get_registered_tools() -> Result<Vec<acacia_script_rs::editor::EditorTool>, String> {
+    pub fn get_registered_tools() -> Result<Vec<acacia_script_rs::editor::EditorToolDescriptor>, String> {
         let context = crate::EditorContext::current()?;
         context.check_active()?;
         let mut tools: Vec<_> = context

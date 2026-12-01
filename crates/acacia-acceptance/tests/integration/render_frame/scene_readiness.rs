@@ -96,8 +96,8 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
         ],
         project_settings: Vec::new(),
         graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Auto,
-            software_adapter: ManifestAdapterPolicy::Forbid,
+            device_preference: acacia_core::DevicePreference::Auto,
+            software_adapter: acacia_core::SoftwareAdapterPolicy::Forbid,
         },
         max_save_slots: 10,
         persistence_encryption: "none".into(),
@@ -160,7 +160,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
         let ready = [TEXTURE_ID, ATLAS_ID, SPRITE_ID, HUD_ID, CSS_ID].iter().all(|id| {
             server
                 .get_untyped_handle(id.parse().unwrap())
-                .is_some_and(|handle| handle.state() == acacia_loader::HandleState::Loaded)
+                .is_some_and(|handle| handle.state() == acacia_core::AssetState::Loaded)
         });
         if ready {
             break;

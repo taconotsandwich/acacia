@@ -114,7 +114,7 @@ impl PlaybackBatch {
                     state,
                     sample,
                     delivered: false,
-                } if state.is_terminal() => monitor.update(PlaybackState::Stopped, sample),
+                } if state.is_terminal() => monitor.update(AudioRenderState::Stopped, sample),
                 _ => {}
             }
         }

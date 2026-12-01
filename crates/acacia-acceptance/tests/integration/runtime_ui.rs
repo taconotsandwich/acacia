@@ -204,7 +204,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
             .expect("Play scripts can resolve imported assets by canonical key");
         assert_eq!(imported.id(), asset_id);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while imported.state() == acacia_loader::HandleState::Loading {
+        while imported.state() == acacia_core::AssetState::Loading {
             assert!(std::time::Instant::now() < deadline, "imported document load timed out");
             std::thread::sleep(std::time::Duration::from_millis(1));
         }

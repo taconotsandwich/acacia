@@ -53,7 +53,7 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
     [InspectorName("Quality")]
     [InspectorOrder(30)]
     [EndGroup]
-    internal AcaciaShadowQuality quality = AcaciaShadowQuality.Medium;
+    internal ShadowQuality quality = ShadowQuality.Medium;
 
     public int AtlasSize { get => atlas_size; set => atlas_size = value; }
     public int CascadeCount { get => cascade_count; set => cascade_count = value; }
@@ -71,7 +71,7 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
         }
     }
     public float CascadeSplitLambda { get => cascade_split_lambda; set => cascade_split_lambda = value; }
-    public AcaciaShadowQuality Quality
+    public ShadowQuality Quality
     {
         get => quality;
         set
@@ -118,7 +118,7 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
             AddInvalidSetting(assetId, diagnostics, nameof(filter), "must be Hard, Pcf, or Pcss.");
         if (!IsFinite(CascadeSplitLambda) || CascadeSplitLambda < 0.0f || CascadeSplitLambda > 1.0f)
             AddInvalidSetting(assetId, diagnostics, nameof(cascade_split_lambda), "must be finite and between 0 and 1.");
-        if (!Enum.IsDefined(typeof(AcaciaShadowQuality), Quality))
+        if (!Enum.IsDefined(typeof(ShadowQuality), Quality))
             AddInvalidSetting(assetId, diagnostics, nameof(quality), "must be Low, Medium, High, or Ultra.");
     }
 }
@@ -339,7 +339,7 @@ public sealed class AcaciaDepthOfFieldFeature : AcaciaRendererFeatureAsset3D
 }
 
 /// <summary>How closely <see cref="AcaciaTemporalAntiAliasingFeature"/> reads and holds a view's history.</summary>
-public enum AcaciaTemporalAntiAliasingQuality
+public enum TemporalAntiAliasingQuality
 {
     /// <summary>One bilinear history tap, clamped to the colours around the pixel.</summary>
     Low,
@@ -360,7 +360,7 @@ public sealed class AcaciaTemporalAntiAliasingFeature : AcaciaRendererFeatureAss
     [Group("Temporal Anti-Aliasing")]
     [InspectorName("Quality")]
     [InspectorOrder(10)]
-    internal AcaciaTemporalAntiAliasingQuality quality = AcaciaTemporalAntiAliasingQuality.Medium;
+    internal TemporalAntiAliasingQuality quality = TemporalAntiAliasingQuality.Medium;
     [SerializeField]
     [InspectorName("Sharpness")]
     [InspectorOrder(11)]
@@ -378,7 +378,7 @@ public sealed class AcaciaTemporalAntiAliasingFeature : AcaciaRendererFeatureAss
     [EndGroup]
     internal float anti_flicker = 0.5f;
 
-    public AcaciaTemporalAntiAliasingQuality Quality
+    public TemporalAntiAliasingQuality Quality
     {
         get => quality;
         set

@@ -1,7 +1,7 @@
 use crate::session::GraphEditing;
-use acacia_core::{AssetId, Rect};
+use acacia_core::{AssetId, PortDirection, Rect};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
-use acacia_graph::{NodeId, PortDirection};
+use acacia_graph::NodeId;
 
 use super::GraphSurfaceState;
 use crate::graph_projection::{GraphGuide, GraphHit};

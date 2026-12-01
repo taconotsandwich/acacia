@@ -13,7 +13,6 @@ host = [
     "dep:toml",
     "dep:acacia-binary",
     "dep:acacia-console",
-    "dep:acacia-core",
     "dep:acacia-gizmos",
     "dep:acacia-image",
     "dep:acacia-node",
@@ -40,6 +39,7 @@ benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
 test-control = ["test-support"]
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
@@ -60,7 +60,6 @@ pollster.workspace = true
 
 acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"], optional = true }
-acacia-core = { path = "../acacia-core", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
@@ -92,7 +91,6 @@ tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
-acacia-core = { path = "../acacia-core" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-paths = { path = "../acacia-paths" }
 tempfile.workspace = true

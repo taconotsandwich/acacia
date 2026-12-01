@@ -10,6 +10,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Instant;
 
+use acacia_core::ShaderBackend;
 use acacia_gpu::ShaderArtifactPackage;
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor};
 use acacia_rhi_wgpu::{WgpuBackendAbi, WgpuOverrideMap, encode_wgpu_backend_abi};
@@ -23,52 +24,6 @@ use crate::{ProjectShaderSource, compose_project_shader};
 pub use metadata::{EntryMetadata, PreparedVariant, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
 use metal::compile_metal_variants;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum ShaderBackend {
-    Wgpu,
-    Metal,
-    Ash,
-}
-
-impl ShaderBackend {
-    pub const ALL: &'static [Self] = &[Self::Wgpu, Self::Metal, Self::Ash];
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Wgpu => "wgpu",
-            Self::Metal => "metal",
-            Self::Ash => "ash",
-        }
-    }
-
-    /// The backend `acacia-gpu` links for `target_os` when its `wgpu` feature
-    /// is off, matching the player's rule in acacia-build. A build script
-    /// passes `CARGO_CFG_TARGET_OS`, since it runs on the host.
-    pub fn native_for_target_os(target_os: &str) -> Self {
-        match target_os {
-            "macos" => Self::Metal,
-            "linux" | "windows" => Self::Ash,
-            _ => Self::Wgpu,
-        }
-    }
-
-    /// The backends a tool built for `target_os` links: wgpu next to the
-    /// native backend, matching the tool rule in acacia-build, so its user can
-    /// pick either at launch.
-    pub fn tool_backends_for_target_os(target_os: &str) -> Vec<Self> {
-        match Self::native_for_target_os(target_os) {
-            Self::Wgpu => vec![Self::Wgpu],
-            native => vec![native, Self::Wgpu],
-        }
-    }
-}
-
-impl fmt::Display for ShaderBackend {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.name())
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShaderLibraryBuildError {

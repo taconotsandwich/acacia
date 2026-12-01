@@ -9,8 +9,8 @@ use crate::test_prelude::*;
 use alloc::{format, vec};
 
 use super::*;
-use crate::registry::records::FieldContainer;
 use acacia_binary::Value;
+use acacia_script_manifest::FieldContainer;
 
 /// Author fields as TOML and encode them to the AVAL payload the runtime stages.
 fn aval(toml_text: &str) -> Vec<u8> {

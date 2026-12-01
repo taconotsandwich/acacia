@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{DiffusionProfile, MaterialPipelineKind, MaterialStore, PbrMaterial, SubsurfaceFeature};
+use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{RenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};

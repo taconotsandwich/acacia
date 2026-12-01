@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use acacia_core::TextureColorSpace;
+
 use super::*;
 
 mod texture_resolution;
@@ -54,12 +56,12 @@ struct MaterialTextureEntry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct MaterialTextureKey {
     id: AssetId,
-    color_space: UploadColorSpace,
+    color_space: TextureColorSpace,
     source_identity: usize,
 }
 
 impl MaterialTextureKey {
-    fn new(id: AssetId, color_space: UploadColorSpace, source: &Arc<Texture>) -> Self {
+    fn new(id: AssetId, color_space: TextureColorSpace, source: &Arc<Texture>) -> Self {
         Self {
             id,
             color_space,
@@ -233,7 +235,7 @@ impl MaterialBindGroupStore {
         if !image.is_data_complete() {
             return None;
         }
-        let key = MaterialTextureKey::new(albedo.id(), UploadColorSpace::Srgb, &image);
+        let key = MaterialTextureKey::new(albedo.id(), TextureColorSpace::Srgb, &image);
         self.textures.get(&key).map(|entry| entry.texture)
     }
 }

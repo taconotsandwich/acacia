@@ -2,9 +2,10 @@
 //! declares is what lowering reads, required means lowering cannot do without
 //! it, and each default is the value lowering assumes when it is absent.
 
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphElementId, GraphPort, GraphValue, NodeKindDescriptor, OpaqueTable,
-    PortCapacity, PortDescriptor, PortDirection, PortId, PropertyDescriptor,
+    PortDescriptor, PortId, PropertyDescriptor,
 };
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;

@@ -40,7 +40,7 @@ impl LauncherController {
     pub fn project_root(&self) -> &Path {
         &self.config.project_root
     }
-    pub fn graphics_backend(&self) -> GraphicsBackend {
+    pub fn graphics_backend(&self) -> GraphicsBackendPreference {
         self.config.graphics_backend
     }
     pub fn projects(&self) -> &[ProjectInfo] {
@@ -78,7 +78,7 @@ impl LauncherController {
         self.refresh();
         Ok(())
     }
-    pub fn change_graphics_backend(&mut self, backend: GraphicsBackend) -> Result<(), LauncherError> {
+    pub fn change_graphics_backend(&mut self, backend: GraphicsBackendPreference) -> Result<(), LauncherError> {
         self.config.graphics_backend = backend;
         self.store.save_config(&self.config)
     }

@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::FilterMode;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError, TextureStore};
 use acacia_light3d::{IblFilter, IblFilterTargets, IblPrefilteredEnv, PREFILTER_BASE_SIZE};
@@ -104,7 +105,7 @@ impl CaptureGpu {
             label: Some("environment capture cubemap"),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
-            mipmap_filter: MipmapFilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
             ..Default::default()
         })?;
         let cube = capture_texture(gpu, "environment capture")?;

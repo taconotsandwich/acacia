@@ -2,9 +2,11 @@ use std::collections::{BTreeMap, HashSet};
 
 use acacia_api_desc::DescriptorKey;
 
+use acacia_core::PortCapacity;
+
 use crate::{
     EdgeId, GraphDocument, GraphEdge, GraphElementId, GraphFragment, GraphGroup, GraphNode, GraphNote, GraphPort,
-    GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortCapacity, PortId, TransactionId, VariableId,
+    GraphValue, GraphVariable, GroupId, NodeId, NoteId, PortId, TransactionId, VariableId,
 };
 
 mod hierarchy;

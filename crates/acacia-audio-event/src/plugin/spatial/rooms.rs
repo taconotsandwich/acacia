@@ -6,13 +6,14 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::collections::HashMap;
 
 use acacia_app::App;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, Phase, Query, Res, ResMut};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeComponentRegistry;
 use glam::{Quat, Vec3};
 
@@ -325,7 +326,7 @@ impl RoomTone {
             None => {
                 let Some(definition) = self.definition.get() else {
                     return match self.definition.state() {
-                        HandleState::Failed | HandleState::Missing => {
+                        AssetState::Failed | AssetState::Missing => {
                             Err(AudioError::InvalidEvent("the event could not be loaded".to_string()))
                         }
                         _ => Ok(()),

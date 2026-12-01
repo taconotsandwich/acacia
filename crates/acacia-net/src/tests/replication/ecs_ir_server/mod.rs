@@ -29,12 +29,12 @@ use super::report::*;
 use super::server::EcsIrServerReplication;
 use super::{MAX_ECS_IR_SERVER_RETAINED_ENTITIES, MAX_ECS_IR_SERVER_RETAINED_SCRIPT_FINGERPRINTS};
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
-use crate::core::net::ConnectionId;
+use crate::core::net::{ConnectionId, SessionRole};
 #[cfg(feature = "interest")]
 use crate::interest::{InterestConfig, InterestTracker};
 use crate::replication::bridge::{
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeError,
-    ReplicationBridgeRole, ReplicationBridgeSession,
+    ReplicationBridgeSession,
 };
 use crate::replication::ecs_ir_wire::{
     EcsIrMessage, EcsIrScriptKey, EcsIrSnapshotBatch, MAX_SCRIPT_SNAPSHOTS_PER_BATCH, decode_ecs_ir_message,
@@ -136,7 +136,7 @@ fn fixture_with_count(count: usize) -> Fixture {
 
 fn bridge_with(peers: &[ConnectionId]) -> ReplicationBridgeSession {
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+    bridge.transition(SessionRole::Server, 1).unwrap();
     for peer in peers {
         bridge.connect_peer(*peer).unwrap();
     }

@@ -33,7 +33,7 @@ fn interest_cleans_departed_peers_dead_entities_and_previous_sessions() {
         .set_subscription(PEER, entity, true)
         .unwrap();
     net_interest_update(&mut world);
-    bridge.transition(ReplicationBridgeRole::Server, 2).unwrap();
+    bridge.transition(SessionRole::Server, 2).unwrap();
     bridge.connect_peer(PEER).unwrap();
     net_interest_update(&mut world);
     assert_eq!(world.resource::<InterestTracker>().client_set(PEER).count(), 0);
@@ -264,7 +264,7 @@ fn rust_script_and_managed_abi_control_the_same_interest_tracker() {
             acacia_net_interest_view(PEER.0, 2, 0.0, 0.0, 0.0, 10.0),
             acacia_scripting_core::StatusCode::InvalidArgument as u32
         );
-        bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
+        bridge.transition(SessionRole::Client, 2).unwrap();
         assert_eq!(
             acacia_net_interest_view(PEER.0, 0, 0.0, 0.0, 0.0, 0.0),
             acacia_net::ffi::net_status::Conflict

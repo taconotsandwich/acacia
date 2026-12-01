@@ -41,8 +41,7 @@ pub use console_plugin::ConsolePlugin;
 pub use frame_demand::{FrameDemand, FrameWork};
 pub use layer_settings::{CollisionSettings, RenderLayerSettings, ZoneLayerSettings};
 pub use player_config::{
-    ColorSpace, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig, WebCanvasResizePolicy,
-    WebRenderScaleMode,
+    ColorSpace, FrameRenderMode, FrameUpdateMode, PlayerConfig, WebCanvasResizePolicy, WebRenderScaleMode, WindowMode,
 };
 pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]

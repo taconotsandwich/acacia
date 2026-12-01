@@ -2,10 +2,11 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::sync::Arc;
 
+use acacia_core::{DevicePreference, GraphicsBackendPreference};
 use acacia_ecs::Resource;
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, AdapterSelection, BackendId, DeviceClass, DeviceDescriptor, DevicePreference, Fact,
-    GraphicsRequirements, OpenedDevice, RhiBackendFactory, SharedSurfaceTarget,
+    AdapterInfo, AdapterRequest, AdapterSelection, BackendId, DeviceClass, DeviceDescriptor, Fact,
+    GraphicsRequirements, OpenedDevice, RhiBackendFactory, SharedSurfaceTarget, software_adapter_admits,
 };
 
 use crate::GpuError;
@@ -14,47 +15,6 @@ use crate::GpuError;
 pub struct BackendRequirements {
     pub required: GraphicsRequirements,
     pub optional_features: acacia_rhi::GraphicsFeatures,
-}
-
-/// Which linked backend opens the application's graphics device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GraphicsBackendPreference {
-    /// The target's own backend: Metal on macOS, Vulkan through ash on Linux
-    /// and Windows. Web, Android and iOS have none in this workspace.
-    Native,
-    /// The portable wgpu wrapper.
-    Wgpu,
-}
-
-impl Default for GraphicsBackendPreference {
-    /// Native, unless the `wgpu` feature swaps wgpu in for it or the target
-    /// has no native backend.
-    fn default() -> Self {
-        if cfg!(any(
-            feature = "wgpu",
-            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
-        )) {
-            Self::Wgpu
-        } else {
-            Self::Native
-        }
-    }
-}
-
-impl GraphicsBackendPreference {
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Native => "native",
-            Self::Wgpu => "wgpu",
-        }
-    }
-}
-
-impl fmt::Display for GraphicsBackendPreference {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.name())
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,8 +28,16 @@ impl Resource for GraphicsConfig {}
 
 impl Default for GraphicsConfig {
     fn default() -> Self {
+        let backend = if cfg!(any(
+            feature = "wgpu",
+            not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+        )) {
+            GraphicsBackendPreference::Wgpu
+        } else {
+            GraphicsBackendPreference::Native
+        };
         Self {
-            backend: GraphicsBackendPreference::default(),
+            backend,
             adapter: AdapterSelection::default(),
             requirements: BackendRequirements {
                 required: GraphicsRequirements::default(),
@@ -320,7 +288,7 @@ fn rejection_reason(
     requirements: &BackendRequirements,
     selection: AdapterSelection,
 ) -> Option<SelectionOutcome> {
-    if !selection.software.admits(adapter.device_class) {
+    if !software_adapter_admits(selection.software, adapter.device_class) {
         return Some(SelectionOutcome::RejectedBySoftwarePolicy);
     }
     let selected = requirements

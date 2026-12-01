@@ -43,7 +43,7 @@ fn typed_fonts_select_their_real_faces_within_one_family() {
             let face = system.inner_mut().db().face(glyph.font_id).unwrap();
             assert_eq!(face.families[0].0, font.family);
             assert_eq!(face.weight.0, font.weight);
-            assert_eq!(FontStyle::of_face(face.style), font.style);
+            assert_eq!(font_style_of_face(face.style), font.style);
             assert_eq!(face.stretch, font.stretch);
             assert!(!glyph.cache_key_flags.contains(cosmic_text::CacheKeyFlags::FAKE_ITALIC));
             selected = Some(face.id);

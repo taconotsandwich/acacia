@@ -4,11 +4,12 @@ use crate::mixer::state::MixerEngineInternal;
 use crate::mixer::state::delivery::MixerDeliveryInternal;
 use crate::*;
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::{
     monitor::delivery::{DeliveryQueue, PlaybackBatch},
-    monitor::{PlaybackState, VoiceMonitor, VoiceStatus},
+    monitor::{VoiceMonitor, VoiceStatus},
     source::VoiceSource,
 };
 use std::sync::Arc;
@@ -50,13 +51,13 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     mixer.drain_reclaims();
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
-    assert_eq!(monitor.read().state, PlaybackState::Pending);
+    assert_eq!(monitor.read().state, AudioRenderState::Pending);
     assert_eq!(monitor.position_seconds(), 0.0);
     assert!(monitor.poll_marker().is_none());
     batch.consume(0, 3);
-    assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+    assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
     batch.consume(3, 4);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     batch.consume(4, 11);
     assert!(!monitor.read().state.is_terminal());
     batch.consume(11, 12);
@@ -64,7 +65,7 @@ fn rendered_audio_does_not_publish_progress_markers_or_completion_before_consump
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Finished,
+            state: AudioRenderState::Finished,
             dsp_sample: 12
         }
     );
@@ -146,7 +147,7 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
     let delivery = DeliveryQueue::default();
     delivery.prepare(3, 0).unwrap();
     monitor.route_delivery(delivery.clone());
-    monitor.update(PlaybackState::Playing, 128);
+    monitor.update(AudioRenderState::Playing, 128);
     monitor.record_progress(
         acacia_audio_voice::voice::monitor::RenderProgress {
             start: 0.0,
@@ -159,16 +160,16 @@ fn retirement_stops_queued_voices_and_discards_unheard_markers() {
         },
         None,
     );
-    monitor.update(PlaybackState::Finished, 256);
+    monitor.update(AudioRenderState::Finished, 256);
     delivery.retire(32);
     assert_eq!(
         public.read(),
         VoiceStatus {
-            state: PlaybackState::Stopped,
+            state: AudioRenderState::Stopped,
             dsp_sample: 32
         }
     );
     delivery.set_consumed(512);
     assert!(public.poll_marker().is_none());
-    assert_eq!(public.read().state, PlaybackState::Stopped);
+    assert_eq!(public.read().state, AudioRenderState::Stopped);
 }

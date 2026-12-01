@@ -236,7 +236,8 @@ impl VideoPresentation {
 
     #[cfg(feature = "ui")]
     fn configured_layout(self) -> acacia_ui_paint::UiObjectImageLayout {
-        use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength, UiObjectFit, UiObjectImageLayout};
+        use acacia_ui_api::UiObjectFit;
+        use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength, UiObjectImageLayout};
         UiObjectImageLayout {
             fit: match self.fit {
                 VideoFit::Contain => UiObjectFit::Contain,

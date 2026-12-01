@@ -182,43 +182,43 @@ fn gltf_sampler_to_model(sampler: &gltf::texture::Sampler) -> TextureSampler {
     }
 }
 
-fn wrap_of(wrap: WrappingMode) -> SamplerWrap {
+fn wrap_of(wrap: WrappingMode) -> TextureWrapMode {
     match wrap {
-        WrappingMode::ClampToEdge => SamplerWrap::Clamp,
-        WrappingMode::MirroredRepeat => SamplerWrap::Mirror,
-        WrappingMode::Repeat => SamplerWrap::Repeat,
+        WrappingMode::ClampToEdge => TextureWrapMode::Clamp,
+        WrappingMode::MirroredRepeat => TextureWrapMode::Mirror,
+        WrappingMode::Repeat => TextureWrapMode::Repeat,
     }
 }
 
-fn mag_of(filter: Option<MagFilter>) -> SamplerFilter {
+fn mag_of(filter: Option<MagFilter>) -> FilterMode {
     match filter {
-        Some(MagFilter::Nearest) => SamplerFilter::Nearest,
-        _ => SamplerFilter::Linear,
+        Some(MagFilter::Nearest) => FilterMode::Nearest,
+        _ => FilterMode::Linear,
     }
 }
 
-fn min_of(filter: Option<MinFilter>) -> SamplerFilter {
+fn min_of(filter: Option<MinFilter>) -> FilterMode {
     match filter {
         Some(MinFilter::Nearest)
         | Some(MinFilter::NearestMipmapNearest)
-        | Some(MinFilter::NearestMipmapLinear) => SamplerFilter::Nearest,
-        _ => SamplerFilter::Linear,
+        | Some(MinFilter::NearestMipmapLinear) => FilterMode::Nearest,
+        _ => FilterMode::Linear,
     }
 }
 
-fn mip_of(filter: Option<MinFilter>) -> SamplerFilter {
+fn mip_of(filter: Option<MinFilter>) -> FilterMode {
     match filter {
         Some(MinFilter::NearestMipmapNearest) | Some(MinFilter::LinearMipmapNearest) => {
-            SamplerFilter::Nearest
+            FilterMode::Nearest
         }
-        _ => SamplerFilter::Linear,
+        _ => FilterMode::Linear,
     }
 }
 
-fn color_space_name(color_space: ColorSpace) -> &'static str {
+fn color_space_name(color_space: TextureColorSpace) -> &'static str {
     match color_space {
-        ColorSpace::Srgb => "sRGB",
-        ColorSpace::Linear => "linear",
+        TextureColorSpace::Srgb => "sRGB",
+        TextureColorSpace::Linear => "linear",
     }
 }
 

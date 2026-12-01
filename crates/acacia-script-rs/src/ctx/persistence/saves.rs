@@ -5,11 +5,12 @@ use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use acacia_core::{SaveDocument, SaveSlotInfo};
 use acacia_ecs::World;
 
 use crate::tree::{self, LoadMode, TreeObject};
 
-use super::{PersistenceSeam, SaveSlot, StoreError, StoredSave, require_name};
+use super::{PersistenceSeam, StoreError, require_name};
 
 /// What a save records beside its value tree, as the managed `SaveMetadata`
 /// does: free pairs, plus the play time and thumbnail a slot listing reads back.
@@ -80,7 +81,7 @@ impl<'a> Saves<'a> {
     /// type no longer has, a value of the wrong type or an unknown enum name
     /// fails with its path, and a missing key keeps the default.
     pub fn read<T: TreeObject>(&self, slot: u32) -> Result<Option<T>, StoreError> {
-        let mut stored = StoredSave::default();
+        let mut stored = SaveDocument::default();
         if !self.seam.read_save(self.world, slot, &mut stored)? {
             return Ok(None);
         }
@@ -103,7 +104,7 @@ impl<'a> Saves<'a> {
     }
 
     /// Every occupied slot, in slot order.
-    pub fn list(&self) -> Result<Vec<SaveSlot>, StoreError> {
+    pub fn list(&self) -> Result<Vec<SaveSlotInfo>, StoreError> {
         let mut slots = Vec::new();
         self.seam.list_saves(self.world, &mut slots)?;
         Ok(slots)

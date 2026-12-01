@@ -1,6 +1,7 @@
 use super::*;
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 
 #[test]
 fn loader_and_lod_reject_the_same_malformed_hierarchies() {
@@ -38,7 +39,7 @@ fn loader_and_lod_reject_the_same_malformed_hierarchies() {
             &[(&format!("project://assets/{id}.acaciadata"), id, Skeleton::TYPE_NAME)],
         );
         let handle = server.load_from_bytes::<Skeleton>(id, &crate::asset_codec::encode(&skeleton).unwrap());
-        assert_eq!(handle.state(), HandleState::Failed);
+        assert_eq!(handle.state(), AssetState::Failed);
         assert!(handle.error().unwrap().to_string().contains(&error.to_string()));
     }
 }

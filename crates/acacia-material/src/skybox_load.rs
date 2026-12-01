@@ -2,16 +2,18 @@
 
 use std::sync::Arc;
 
+use acacia_core::AssetState;
+use acacia_core::TextureColorSpace;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureHandle, TextureStore};
 use acacia_image::Texture;
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::{UploadColorSpace, image_wgpu_format};
+use crate::draw::image_wgpu_format;
 use crate::sky_feature::SkyboxPipelineRes;
 
 /// Retains the selected sky's handles so reloads keep the same asset identity.
@@ -61,7 +63,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
         let (_, handles) = state.pending.as_ref().expect("selected sky has handles");
         let images = handles.iter().map(Handle::get).collect::<Option<Vec<_>>>();
         let failed_faces = handles.iter().enumerate().fold(0_u8, |mask, (index, handle)| {
-            mask | (u8::from(handle.state() == HandleState::Failed) << index)
+            mask | (u8::from(handle.state() == AssetState::Failed) << index)
         });
         (images, failed_faces)
     };
@@ -272,7 +274,7 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
 /// format the faces use.
 fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[&Texture; 6]) -> Option<TextureHandle> {
     let first = faces[0];
-    let format = image_wgpu_format(first.format, UploadColorSpace::Srgb);
+    let format = image_wgpu_format(first.format, TextureColorSpace::Srgb);
     let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)

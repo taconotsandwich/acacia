@@ -6,7 +6,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 use super::jump::inherited_controls;
 use crate::event::instance::EventVoice;
@@ -39,7 +39,7 @@ pub(super) fn instrument_ready(instance: &mut EventInstance, tick: &mut EventTic
         request.pending_instrument = Some((tick.resolve_clip)(&instrument.clip)?);
     }
     let handle = request.pending_instrument.as_ref().expect("requested instrument");
-    if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
+    if matches!(handle.state(), AssetState::Missing | AssetState::Failed) {
         return Err(AudioError::InvalidEvent(
             "transition instrument clip is unavailable".into(),
         ));

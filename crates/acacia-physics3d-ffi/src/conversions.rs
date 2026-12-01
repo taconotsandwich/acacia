@@ -1,16 +1,13 @@
 use crate::ffi_types::FfiBVec3;
-use crate::ffi_types::FfiBodyType3D;
 use crate::ffi_types::FfiRigidbody3D;
-use acacia_physics3d::{BodyType3D, Rigidbody3D};
+use acacia_core::BodyType;
+use acacia_physics3d::Rigidbody3D;
+use acacia_scripting_core::FfiBodyType;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::*;
 
-pub fn body_type_to_ffi(bt: BodyType3D) -> FfiBodyType3D {
-    match bt {
-        BodyType3D::Dynamic => FfiBodyType3D::DYNAMIC,
-        BodyType3D::Kinematic => FfiBodyType3D::KINEMATIC,
-        BodyType3D::Static => FfiBodyType3D::STATIC,
-    }
+pub fn body_type_to_ffi(bt: BodyType) -> FfiBodyType {
+    FfiBodyType(bt as u8)
 }
 
 fn invalid_conversion<T>(message: &str) -> Result<T, StatusCode> {
@@ -32,13 +29,8 @@ fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-pub fn body_type_from_ffi(bt: FfiBodyType3D) -> Result<BodyType3D, StatusCode> {
-    match bt {
-        FfiBodyType3D::DYNAMIC => Ok(BodyType3D::Dynamic),
-        FfiBodyType3D::KINEMATIC => Ok(BodyType3D::Kinematic),
-        FfiBodyType3D::STATIC => Ok(BodyType3D::Static),
-        _ => invalid_conversion("invalid BodyType3D"),
-    }
+pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<BodyType, StatusCode> {
+    BodyType::from_u8(bt.0).map_or_else(|| invalid_conversion("invalid BodyType"), Ok)
 }
 
 pub fn rigidbody_to_ffi(rb: Rigidbody3D) -> FfiRigidbody3D {

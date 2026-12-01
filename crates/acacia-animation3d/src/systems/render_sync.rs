@@ -23,7 +23,7 @@ pub fn sync_skinned_mesh_renderers(
         if skin_ref.skin.get().is_none() {
             match server.get_handle::<Skin>(skin_id) { Some(handle) => {
                 skin_ref.skin = handle;
-            } _ => if skin_ref.skin.state() == HandleState::NotLoaded
+            } _ => if skin_ref.skin.state() == AssetState::NotLoaded
                 && server.has_catalog_entry(skin_id)
             {
                 skin_ref.skin = server.load::<Skin>(skin_id);
@@ -115,7 +115,7 @@ pub fn sync_morph_targets_to_render(
         if morph_ref.morphs.get().is_none() {
             match server.get_handle::<MorphTargetData>(morph_id) { Some(handle) => {
                 morph_ref.morphs = handle;
-            } _ => if morph_ref.morphs.state() == HandleState::NotLoaded
+            } _ => if morph_ref.morphs.state() == AssetState::NotLoaded
                 && server.has_catalog_entry(morph_id)
             {
                 morph_ref.morphs = server.load::<MorphTargetData>(morph_id);
@@ -193,7 +193,7 @@ pub fn sync_morph_targets_to_render(
             let mesh_id = mesh_filter.mesh.id();
             match server.get_handle::<Mesh>(mesh_id) { Some(handle) => {
                 mesh_filter.mesh = handle;
-            } _ => if mesh_filter.mesh.state() == HandleState::NotLoaded
+            } _ => if mesh_filter.mesh.state() == AssetState::NotLoaded
                 && server.has_catalog_entry(mesh_id)
             {
                 mesh_filter.mesh = server.load::<Mesh>(mesh_id);

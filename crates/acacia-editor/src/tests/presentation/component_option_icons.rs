@@ -1,5 +1,5 @@
 use crate::presentation::options::{COMPONENT_GROUP_KIND, component_options};
-use crate::state::{EditorState, Node, ScriptBehaviorEntry, ScriptDimension};
+use crate::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry};
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, EditorIcons,
 };
@@ -26,7 +26,7 @@ fn script(name: &str, icon: Option<&str>) -> ScriptBehaviorEntry {
         name,
         acacia_scripting_core::ScriptTypeId::from_name(name).0,
         0,
-        ScriptDimension::General,
+        NodeDimension::General,
     )
     .unwrap();
     entry.descriptor.icon = icon.map(str::to_owned);

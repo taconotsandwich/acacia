@@ -50,10 +50,7 @@ pub(super) fn gradient(value: UiGradient, arena: &[u8]) -> Option<Gradient> {
             direction: LinearDirection::Angle(Angle::from_radians(angle.radians)?),
         },
         UiGradientGeometryData::Radial(radial) => GradientGeometry::Radial {
-            shape: match radial.shape {
-                UiRadialGradientShape::Circle => RadialGradientShape::Circle,
-                UiRadialGradientShape::Ellipse => RadialGradientShape::Ellipse,
-            },
+            shape: radial.shape,
             center: position(radial.position)?,
         },
         UiGradientGeometryData::Conic(conic) => GradientGeometry::Conic {
@@ -125,10 +122,7 @@ pub(super) fn clip(value: UiClipPath, arena: &[u8]) -> Option<ClipPath> {
                 return None;
             }
             ClipPath::Polygon {
-                rule: match polygon.fill_rule {
-                    UiFillRule::NonZero => FillRule::NonZero,
-                    UiFillRule::EvenOdd => FillRule::EvenOdd,
-                },
+                rule: polygon.fill_rule,
                 points: points
                     .into_iter()
                     .map(|point| Some([axis(point.x)?, axis(point.y)?]))

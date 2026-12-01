@@ -5,10 +5,11 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, animation_graph_domain,
 };
 use acacia_core::AssetId;
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     DescriptorKey, DescriptorRef, EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId,
-    GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphValue, NodeId, OpaqueTable, PortCapacity, PortDirection,
-    PortId, PropertyMap, descriptor,
+    GraphListValue, GraphMapValue, GraphNode, GraphPort, GraphValue, NodeId, OpaqueTable, PortId, PropertyMap,
+    descriptor,
 };
 
 pub(super) fn key(value: &str) -> DescriptorKey {

@@ -4,17 +4,14 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{
     BindGroupLayoutHandle, BindGroupStore, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites,
-    CompareFunction, DepthBiasState, DepthStencilState, Face, FragmentState, FrontFace, GpuDevice, MultisampleState,
-    PipelineCache, PrimitiveState, PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle,
-    ShaderModuleHandle, ShaderModuleStore, StencilState, VertexState,
+    DepthBiasState, DepthStencilState, Face, FragmentState, GpuDevice, MultisampleState, PipelineCache, PrimitiveState,
+    PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle, ShaderModuleHandle, ShaderModuleStore,
+    StencilState, VertexState,
 };
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 
-use crate::{
-    MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass, MaterialPassPhase,
-    MaterialProperty, MaterialShader,
-};
+use crate::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialProperty, MaterialShader};
 
 pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
     shader
@@ -122,14 +119,14 @@ pub(super) fn create_surface_pipeline(
             fragment,
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,
-                front_face: front_face(pass.front_face),
+                front_face: pass.front_face,
                 cull_mode: cull_mode(pass.cull),
                 ..Default::default()
             },
             depth_stencil: Some(DepthStencilState {
                 format: target.depth_format,
                 depth_write_enabled: Some(pass.depth_write),
-                depth_compare: Some(depth_compare(pass.depth_compare)),
+                depth_compare: Some(pass.depth_compare),
                 stencil: StencilState::default(),
                 bias: DepthBiasState::default(),
             }),
@@ -146,26 +143,6 @@ fn cull_mode(value: MaterialCullMode) -> Option<Face> {
         MaterialCullMode::None => None,
         MaterialCullMode::Front => Some(Face::Front),
         MaterialCullMode::Back => Some(Face::Back),
-    }
-}
-
-fn front_face(value: MaterialFrontFace) -> FrontFace {
-    match value {
-        MaterialFrontFace::CounterClockwise => FrontFace::Ccw,
-        MaterialFrontFace::Clockwise => FrontFace::Cw,
-    }
-}
-
-fn depth_compare(value: MaterialDepthCompare) -> CompareFunction {
-    match value {
-        MaterialDepthCompare::Never => CompareFunction::Never,
-        MaterialDepthCompare::Less => CompareFunction::Less,
-        MaterialDepthCompare::LessEqual => CompareFunction::LessEqual,
-        MaterialDepthCompare::Equal => CompareFunction::Equal,
-        MaterialDepthCompare::GreaterEqual => CompareFunction::GreaterEqual,
-        MaterialDepthCompare::Greater => CompareFunction::Greater,
-        MaterialDepthCompare::NotEqual => CompareFunction::NotEqual,
-        MaterialDepthCompare::Always => CompareFunction::Always,
     }
 }
 

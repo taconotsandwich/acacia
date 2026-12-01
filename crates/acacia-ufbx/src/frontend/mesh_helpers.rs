@@ -175,6 +175,7 @@ fn resolve_camera_frame(
     (width / height, height)
 }
 
+
 fn nearest_bone_parent(node: &Node, is_bone: &HashSet<u32>, bone_index: &HashMap<u32, u16>) -> i16 {
     let mut current = node.parent.as_ref();
     while let Some(parent) = current {

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
-use acacia_core::AssetId;
-use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_asset::encode_asset_group_v1;
+use acacia_core::{AssetId, PackCompression};
+use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 
 use crate::error::BuildError as CliError;
 
@@ -57,7 +57,7 @@ pub(super) struct GroupAsset {
 pub(super) fn write_group_file(
     group_id: GroupId,
     group_name: &str,
-    compression: Compression,
+    compression: PackCompression,
     zstd_level: i32,
     assets: &[GroupAsset],
     output_dir: &Path,
@@ -75,7 +75,7 @@ pub(super) fn write_group_file(
         .zip(&compressed_assets)
         .map(|(asset, compressed)| (asset.asset_id, compressed.as_slice()))
         .collect::<Vec<_>>();
-    let encoded_group = encode_asset_group_v1(group_compression_v1(compression), &encoded_inputs)?;
+    let encoded_group = encode_asset_group_v1(compression, &encoded_inputs)?;
 
     let mut entries = Vec::with_capacity(assets.len());
     for (asset, record) in assets.iter().zip(encoded_group.records()) {
@@ -116,7 +116,7 @@ pub(super) fn write_group_file(
 pub(super) struct StagedGroup<'a> {
     pub(super) id: GroupId,
     pub(super) name: &'a str,
-    pub(super) compression: Compression,
+    pub(super) compression: PackCompression,
     pub(super) always_loaded: bool,
     pub(super) assets: Vec<GroupAsset>,
 }
@@ -144,7 +144,7 @@ pub(super) fn write_staged_group(
     output_dir: &Path,
     asset_labels: &HashMap<String, Vec<AssetId>>,
 ) -> Result<(Vec<GroupDescriptor>, Vec<CatalogEntry>), CliError> {
-    let (stored, compressible): (Vec<GroupAsset>, Vec<GroupAsset>) = if staged.compression == Compression::None {
+    let (stored, compressible): (Vec<GroupAsset>, Vec<GroupAsset>) = if staged.compression == PackCompression::None {
         (Vec::new(), staged.assets)
     } else {
         staged
@@ -157,7 +157,7 @@ pub(super) fn write_staged_group(
     let mut entries = Vec::new();
     for (id, name, compression, assets) in [
         (staged.id, staged.name.to_string(), staged.compression, compressible),
-        (stored_id, stored_group_name(staged.name), Compression::None, stored),
+        (stored_id, stored_group_name(staged.name), PackCompression::None, stored),
     ] {
         if assets.is_empty() {
             continue;
@@ -173,12 +173,4 @@ pub(super) fn write_staged_group(
         eprintln!("  group '{name}': {} assets, compression={compression:?}", assets.len(),);
     }
     Ok((groups, entries))
-}
-
-fn group_compression_v1(compression: Compression) -> AssetGroupCompressionV1 {
-    match compression {
-        Compression::None => AssetGroupCompressionV1::None,
-        Compression::Lz4 => AssetGroupCompressionV1::Lz4,
-        Compression::Zstd => AssetGroupCompressionV1::Zstd,
-    }
 }

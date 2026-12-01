@@ -4,9 +4,10 @@
 use crate::session::GraphEditing;
 use std::collections::BTreeMap;
 
+use acacia_core::VariableScope;
 use acacia_graph::{
     GraphListValue, GraphMapValue, GraphSchema, GraphTypeDescriptor, GraphValue, GraphVariable, PropertyDescriptor,
-    VariableId, VariableScope, VariableTypeDescriptor,
+    VariableId, VariableTypeDescriptor,
 };
 
 use super::empty_domain::{created_from, key, node, property, schema};

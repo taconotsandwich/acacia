@@ -5,7 +5,8 @@
 
 use std::path::PathBuf;
 
-use acacia_shader_aot::{ShaderBackend, build_shader_library, player_shader_registries};
+use acacia_core::ShaderBackend;
+use acacia_shader_aot::{build_shader_library, player_shader_registries};
 use acacia_shader_groups::ShaderRegistry;
 
 #[path = "../src/package_shaders.rs"]

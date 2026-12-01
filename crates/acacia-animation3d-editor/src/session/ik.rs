@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, ik_edit, ik_rows, ik_skeleton};
 use acacia_core::AssetId;
+use acacia_core::VariableScope;
 use acacia_graph::{
-    GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, VariableScope,
-    descriptor,
+    GraphCommand, GraphDocument, GraphNode, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableId, descriptor,
 };
 
 use crate::ik_authoring::{IkEdit, IkPanelInput, IkRow, IkRowKind, IkSkeleton, panel_view, selected_ik_node};

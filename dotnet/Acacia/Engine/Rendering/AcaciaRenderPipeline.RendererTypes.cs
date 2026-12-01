@@ -63,7 +63,7 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaData
         string message)
     {
         diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-            AcaciaRenderPipelineDiagnosticSeverity.Error,
+            RenderPipelineDiagnosticSeverity.Error,
             "ACRP120",
             $"Renderer feature asset '{assetId}' has invalid setting '{setting}': {message}"));
     }
@@ -75,7 +75,7 @@ public abstract class AcaciaRendererFeatureAsset : AcaciaData
         string message)
     {
         diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-            AcaciaRenderPipelineDiagnosticSeverity.Error,
+            RenderPipelineDiagnosticSeverity.Error,
             "ACRP112",
             $"Renderer feature asset '{assetId}' uses unsupported setting '{setting}': {message}"));
     }

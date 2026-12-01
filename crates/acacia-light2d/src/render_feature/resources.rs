@@ -116,8 +116,8 @@ fn create_static_resources(
 ) -> Result<StaticLightResources, acacia_gpu::GpuError> {
     let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
         label: Some("light2d_sprite_sampler"),
-        mag_filter: acacia_gpu::api::FilterMode::Nearest,
-        min_filter: acacia_gpu::api::FilterMode::Nearest,
+        mag_filter: acacia_core::FilterMode::Nearest,
+        min_filter: acacia_core::FilterMode::Nearest,
         ..Default::default()
     })?;
     let sprite_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {

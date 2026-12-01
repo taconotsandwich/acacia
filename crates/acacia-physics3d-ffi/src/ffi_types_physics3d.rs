@@ -109,16 +109,6 @@ pub struct FfiRaycastHitFfi {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiBodyType3D(pub u8);
-
-impl FfiBodyType3D {
-    pub const DYNAMIC: Self = Self(0);
-    pub const KINEMATIC: Self = Self(1);
-    pub const STATIC: Self = Self(2);
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBVec3 {
     pub x: u8,
@@ -135,7 +125,7 @@ pub struct FfiRigidbody3D {
     pub mass_override: f32,
     pub freeze_rotation: FfiBVec3,
     pub freeze_position: FfiBVec3,
-    pub body_type: FfiBodyType3D,
+    pub body_type: FfiBodyType,
     pub ccd_enabled: u8,
     pub has_mass_override: u8,
 }

@@ -1,5 +1,6 @@
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
-use acacia_loader::{AssetServer, Handle, HandleState, TomlCatalog};
+use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use serde::Serialize;
 
 pub(crate) fn add_asset_catalog(server: &mut AssetServer, entries: &[(&str, AssetId, &str)]) {
@@ -21,6 +22,6 @@ pub(crate) fn load<T: Asset + Serialize>(server: &mut AssetServer, id: AssetId, 
     }
     let handle = server.load_from_bytes::<T>(id, &crate::asset_codec::encode(value).unwrap());
     server.process_dependencies();
-    assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
+    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
     handle
 }

@@ -1,12 +1,10 @@
 use super::{InterestError, InterestTracker};
-use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession};
+use crate::core::net::SessionRole;
+use crate::replication::ReplicationBridgeSession;
 use acacia_ecs::World;
 
 pub(crate) fn require_authority(bridge: &ReplicationBridgeSession) -> Result<(), InterestError> {
-    if matches!(
-        bridge.status().role,
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    ) {
+    if matches!(bridge.status().role, SessionRole::Server | SessionRole::Host) {
         Ok(())
     } else {
         Err(InterestError::NotAuthority)

@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioConfig, AudioEventDefinition, AudioPlugin, AudioState, PlaybackState, VoiceId};
+use acacia_audio::{AudioConfig, AudioEventDefinition, AudioPlugin, AudioRenderState, AudioState, VoiceId};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
@@ -77,11 +77,11 @@ fn retained_schedule_handles_drive_play_and_stop_after_release() {
         assert_eq!(acacia_audio_schedule_release(start), StatusCode::Ok);
         assert_eq!(acacia_audio_schedule_release(stop), StatusCode::Ok);
         scope.with_mut(|world| world.resource::<AudioState>().render(48).unwrap());
-        assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+        assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
         scope.with_mut(|world| world.resource::<AudioState>().render(1).unwrap());
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         scope.with_mut(|world| world.resource::<AudioState>().render(48).unwrap());
-        assert_eq!(monitor.read().state, PlaybackState::Stopped);
+        assert_eq!(monitor.read().state, AudioRenderState::Stopped);
         assert_eq!(monitor.read().dsp_sample, 96);
         assert_eq!(play_kept(asset, &options), (StatusCode::InvalidArgument, 99));
         assert_eq!(acacia_audio_schedule_release(start), StatusCode::InvalidArgument);
@@ -160,9 +160,9 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
         assert_eq!(acacia_audio_schedule_release(handle), StatusCode::Ok);
         assert_eq!(acacia_audio_clock_set_bpm(240.0), StatusCode::Ok);
         scope.with_mut(|world| world.resource::<AudioState>().render(11_999).unwrap());
-        assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+        assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
         scope.with_mut(|world| world.resource::<AudioState>().render(1).unwrap());
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
     })
     .expect("no world is bound");
 }

@@ -468,6 +468,7 @@ scripting-rs = [
     "dep:acacia-script-rs",
     "acacia-script-rs/plugin",
     "acacia-script-rs/assets",
+    "dep:acacia-script-manifest",
     "dep:acacia-script-time",
     "dep:acacia-scripting-core",
     "dep:acacia-script-fields",
@@ -679,6 +680,7 @@ acacia-net = { path = "../acacia-net", default-features = false, features = ["qu
 # native-target dependencies. `default-features = false` keeps the bare edge
 # minimal; `scripting-rs` turns `plugin` back on, because the project's scripts
 # are compiled into this same graph and register into those slices.
+acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false, features = ["std"] }
 linkme = { workspace = true, optional = true }
 ctrlc = { workspace = true, optional = true }

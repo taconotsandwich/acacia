@@ -2,23 +2,15 @@ use alloc::sync::Arc;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::{AssetGroupCompressionV1, AssetGroupV1};
+use acacia_asset::AssetGroupV1;
 use acacia_core::AssetId;
 
-use crate::catalog::{CatalogEntry, Compression, GroupDescriptor};
+use crate::catalog::{CatalogEntry, GroupDescriptor};
 use crate::compress::decompress;
 use crate::error::AssetError;
 
 mod group_reads;
 use group_reads::GroupReads;
-
-fn group_compression_v1(compression: Compression) -> AssetGroupCompressionV1 {
-    match compression {
-        Compression::None => AssetGroupCompressionV1::None,
-        Compression::Lz4 => AssetGroupCompressionV1::Lz4,
-        Compression::Zstd => AssetGroupCompressionV1::Zstd,
-    }
-}
 
 fn extract_group_entry_bytes(
     group: &GroupDescriptor,
@@ -28,12 +20,11 @@ fn extract_group_entry_bytes(
 ) -> Result<Vec<u8>, AssetError> {
     let asset_group = AssetGroupV1::from_bytes(data)
         .map_err(|error| AssetError::Provider(format!("invalid asset group V1 {source}: {error}")))?;
-    let expected_compression = group_compression_v1(group.compression);
-    if asset_group.compression() != expected_compression {
+    if asset_group.compression() != group.compression {
         return Err(AssetError::Provider(format!(
             "asset group V1 {source} uses {:?} compression, catalog requires {:?}",
             asset_group.compression(),
-            expected_compression
+            group.compression
         )));
     }
 

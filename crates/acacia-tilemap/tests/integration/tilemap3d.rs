@@ -4,8 +4,9 @@
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
-use acacia_loader::{AssetServer, HandleState, MemoryProvider, TomlCatalog};
+use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_node::NodeComponentRegistry;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileData3D, Tilemap3D, Tilemap3DHydrationState, TilemapPlugin3D,
@@ -87,12 +88,12 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         .get_handle::<TileData3D>(data_id)
         .expect("the descriptor starts loading the tile data");
     let deadline = Instant::now() + Duration::from_secs(5);
-    while handle.state() == HandleState::Loading {
+    while handle.state() == AssetState::Loading {
         assert!(Instant::now() < deadline, "tile data load timed out");
         app.world.resource::<AssetServer>().process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
+    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
 
     app.run_once();
     {

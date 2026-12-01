@@ -5,6 +5,7 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IkPanelView;
+use acacia_core::VariableScope;
 use acacia_editor::{presentation::preview::AssetPreviewSelection, session::EditorSession};
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
@@ -15,7 +16,7 @@ use acacia_editor_host::{
 };
 use acacia_graph::{
     GraphDocument, GraphElementId, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable,
-    NodeId, OpaqueTable, VariableScope, descriptor,
+    NodeId, OpaqueTable, descriptor,
 };
 use acacia_graph_editor::session::GraphEditing;
 use acacia_rendering_editor::viewport::ViewportRenderer;

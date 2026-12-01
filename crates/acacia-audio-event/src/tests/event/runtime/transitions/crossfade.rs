@@ -1,6 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::state::internal::AudioStateInternal as _;
 use acacia_audio_event_model::Marker;
@@ -14,7 +15,6 @@ use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
@@ -80,7 +80,7 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         assert!(h.events.instance(id).unwrap().retiring.is_empty());
         assert!(
             old.iter()
-                .all(|monitor| monitor.read().state == PlaybackState::Stopped && monitor.read().dsp_sample == 24_096)
+                .all(|monitor| monitor.read().state == AudioRenderState::Stopped && monitor.read().dsp_sample == 24_096)
         );
     }
 }
@@ -272,7 +272,7 @@ fn superseding_an_uncommitted_crossfade_reuses_its_capacity_and_starts_only_the_
     assert!(
         discarded
             .iter()
-            .all(|voice| voice.read().state == PlaybackState::Stopped)
+            .all(|voice| voice.read().state == AudioRenderState::Stopped)
     );
     assert!((h.events.timeline_position(id) - (f64::from(0.1_f32) + 0.002)).abs() < 1e-8);
     assert!(h.events.drain_notices().any(|notice| notice

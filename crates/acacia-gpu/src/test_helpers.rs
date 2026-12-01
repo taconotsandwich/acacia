@@ -4,8 +4,10 @@ use std::sync::{Mutex, Once, OnceLock};
 mod exit_teardown;
 pub use exit_teardown::{register_exit_teardown, track_gpu_test_thread};
 
+use acacia_core::SoftwareAdapterPolicy;
+
 use crate::{
-    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome, SoftwareAdapterPolicy,
+    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome,
     adapter::{self, GpuAdapterPolicyParseError},
 };
 

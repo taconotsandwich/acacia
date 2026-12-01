@@ -38,11 +38,10 @@ use image::RgbaImage;
 use serde::Deserialize;
 
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
-use acacia_import_support::sprite_emit::{
-    StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
-};
-use acacia_import_support::sprite_settings::{TextureColorSpace, TextureCompression, TextureFilter, TextureWrap};
+use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs};
+use acacia_import_support::sprite_settings::TextureCompression;
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
@@ -69,9 +68,9 @@ pub struct AtlasSection {
     #[serde(default)]
     pub premultiply: Option<bool>,
     #[serde(default)]
-    pub filter: Option<TextureFilter>,
+    pub filter: Option<FilterMode>,
     #[serde(default)]
-    pub wrap: Option<TextureWrap>,
+    pub wrap: Option<TextureWrapMode>,
     /// Art pixels that span one world unit. `None` keeps the 2D convention of
     /// [`DEFAULT_PIXELS_PER_UNIT`].
     #[serde(default)]
@@ -146,8 +145,8 @@ impl Importer for SpriteAtlasImporter {
         let premultiply = file.atlas.premultiply.unwrap_or(true);
         let color_space = file.atlas.color_space.unwrap_or(TextureColorSpace::Srgb);
         let compression = file.atlas.compression.unwrap_or(TextureCompression::Auto);
-        let filter = file.atlas.filter.unwrap_or(TextureFilter::Nearest);
-        let wrap = file.atlas.wrap.unwrap_or(TextureWrap::Clamp);
+        let filter = file.atlas.filter.unwrap_or(FilterMode::Nearest);
+        let wrap = file.atlas.wrap.unwrap_or(TextureWrapMode::Clamp);
         let pixels_per_unit = file.atlas.pixels_per_unit.unwrap_or(DEFAULT_PIXELS_PER_UNIT);
 
         let mut packing_items: Vec<PackingItem> = Vec::with_capacity(resolved_sources.len());
@@ -254,10 +253,6 @@ impl Importer for SpriteAtlasImporter {
         // Write the packed image as a 1-mip ATEX texture (no mip chain for
         // atlases by default — atlases are nominally rendered 1:1).
         let texture_format = resolve_format(compression, &ctx.target().texture_format());
-        let input_space = match color_space {
-            TextureColorSpace::Linear => InputColorSpace::Linear,
-            TextureColorSpace::Srgb => InputColorSpace::Srgb,
-        };
         let baked = bake_atex_texture(
             page.into_raw(),
             page_w,
@@ -267,7 +262,7 @@ impl Importer for SpriteAtlasImporter {
                 generate_mips: false,
                 format: texture_format,
                 premultiply,
-                input_space,
+                input_space: color_space,
             },
         )
         .map_err(AssetRegistryError::Import)?;
@@ -284,10 +279,10 @@ impl Importer for SpriteAtlasImporter {
         // Emit sprite subassets and the binary atlas record.
         let common = StoredSpriteCommon {
             pixels_per_unit,
-            color_space: map_color_space(color_space),
+            color_space,
             premultiplied: premultiply,
-            filter: map_filter(filter),
-            wrap: map_wrap(wrap),
+            filter,
+            wrap,
             normal_map: None,
         };
         let mut sub = emit_sprite_outputs(

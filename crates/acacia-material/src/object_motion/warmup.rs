@@ -47,10 +47,10 @@ pub(super) fn warm(world: &World) -> Result<(), String> {
         needed[2] |= !material.double_sided()
             && (usage.instances
                 || match info.pipeline {
-                    crate::MaterialPipelineKind::Unlit => world
+                    acacia_core::MaterialPipelineKind::Unlit => world
                         .get_resource::<crate::GpuDrivenUnlitConfig>()
                         .is_some_and(|c| c.enabled),
-                    crate::MaterialPipelineKind::Lit => world
+                    acacia_core::MaterialPipelineKind::Lit => world
                         .get_resource::<crate::GpuDrivenLitConfig>()
                         .is_some_and(|c| c.enabled),
                     _ => false,

@@ -7,9 +7,10 @@ use std::sync::OnceLock;
 use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
+use acacia_script_manifest::{FieldContainer, FieldKind};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
 use acacia_script_rs::tree::{self, TreeObject};
-use acacia_script_rs::{DataRecord, FieldContainer, FieldKind, NativeDataRegistry, ScriptTypeId, data};
+use acacia_script_rs::{DataRecord, NativeDataRegistry, ScriptTypeId, data};
 
 use super::derived;
 

@@ -16,6 +16,7 @@ use packed::PackedResolveGpu;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use acacia_core::CompareFunction;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
@@ -25,8 +26,8 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, StoreOp, Texture, TextureViewDescriptor, VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, CompareFunction, GpuDevice, GpuError, MultisampleState, PrimitiveState, ShaderArtifactPackage,
-    ShaderStages, StencilState, TextureAspect, TextureFormat, TextureSampleType, TextureViewDimension,
+    Color, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, ShaderArtifactPackage, ShaderStages,
+    StencilState, TextureAspect, TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderVariantCache, VariantKey};
 

@@ -17,7 +17,7 @@ fn baked_texture_base_extent_satisfies_its_gpu_format_without_resizing() {
                     generate_mips: true,
                     format,
                     premultiply: false,
-                    input_space: InputColorSpace::Srgb,
+                    input_space: TextureColorSpace::Srgb,
                 },
             )
             .unwrap();
@@ -45,7 +45,7 @@ fn baked_atex_uses_the_sole_v1_contract() {
             generate_mips: true,
             format: TextureFormatOverride::Original,
             premultiply: false,
-            input_space: InputColorSpace::Srgb,
+            input_space: acacia_core::TextureColorSpace::Srgb,
         },
     )
     .expect("bake ATEX v1");
@@ -57,7 +57,7 @@ fn baked_atex_uses_the_sole_v1_contract() {
 #[test]
 fn original_format_passes_through() {
     let data = vec![255u8; 16];
-    let result = compress_mip(&data, 2, 2, TextureFormatOverride::Original, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(&data, 2, 2, TextureFormatOverride::Original, TextureColorSpace::Srgb).unwrap();
     assert_eq!(result.format, FORMAT_RGBA8);
     assert_eq!(result.data, data);
 }
@@ -65,7 +65,7 @@ fn original_format_passes_through() {
 #[test]
 fn bc_format_outputs_gpu_blocks() {
     let data = vec![255u8; 4 * 4 * 4];
-    let result = compress_mip(&data, 4, 4, TextureFormatOverride::Bc, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(&data, 4, 4, TextureFormatOverride::Bc, TextureColorSpace::Srgb).unwrap();
     assert_eq!(result.format, FORMAT_BC7);
     assert_eq!(result.data.len(), 16);
 }
@@ -96,7 +96,14 @@ fn bc7_encodes_varied_opaque_tile_without_overrun() {
     // without the block encoder reading past the input buffer. A 32x32 tile
     // is 8x8 = 64 blocks at 16 bytes each.
     let data = varied_opaque_rgba(32, 32);
-    let result = compress_mip(&data, 32, 32, TextureFormatOverride::Bc, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(
+        &data,
+        32,
+        32,
+        TextureFormatOverride::Bc,
+        acacia_core::TextureColorSpace::Srgb,
+    )
+    .unwrap();
     assert_eq!(result.format, FORMAT_BC7);
     assert_eq!(result.data.len(), 64 * 16);
 }
@@ -109,7 +116,14 @@ fn bc7_encodes_varied_translucent_tile_without_overrun() {
     for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         pixel[3] = ((i * 17) % 256) as u8;
     }
-    let result = compress_mip(&data, 32, 32, TextureFormatOverride::Bc, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(
+        &data,
+        32,
+        32,
+        TextureFormatOverride::Bc,
+        acacia_core::TextureColorSpace::Srgb,
+    )
+    .unwrap();
     assert_eq!(result.format, FORMAT_BC7);
     assert_eq!(result.data.len(), 64 * 16);
 }
@@ -117,7 +131,14 @@ fn bc7_encodes_varied_translucent_tile_without_overrun() {
 #[test]
 fn astc_format_outputs_gpu_blocks() {
     let data = vec![255u8; 4 * 4 * 4];
-    let result = compress_mip(&data, 4, 4, TextureFormatOverride::Astc, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(
+        &data,
+        4,
+        4,
+        TextureFormatOverride::Astc,
+        acacia_core::TextureColorSpace::Srgb,
+    )
+    .unwrap();
     assert_eq!(result.format, FORMAT_ASTC_4X4);
     assert_eq!(result.data.len(), 16);
 }
@@ -125,7 +146,14 @@ fn astc_format_outputs_gpu_blocks() {
 #[test]
 fn etc2_format_outputs_gpu_blocks() {
     let data = vec![255u8; 4 * 4 * 4];
-    let result = compress_mip(&data, 4, 4, TextureFormatOverride::Etc2, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(
+        &data,
+        4,
+        4,
+        TextureFormatOverride::Etc2,
+        acacia_core::TextureColorSpace::Srgb,
+    )
+    .unwrap();
     assert_eq!(result.format, FORMAT_ETC2);
     assert_eq!(result.data.len(), 16);
 }
@@ -299,7 +327,7 @@ fn bc_format_handles_non_multiple_of_four_dims() {
     // fix, the block encoder dereferenced past the input buffer and
     // SIGSEGV'd. This exercises the smallest non-aligned case.
     let data = vec![255u8; 5 * 5 * 4];
-    let result = compress_mip(&data, 5, 5, TextureFormatOverride::Bc, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(&data, 5, 5, TextureFormatOverride::Bc, TextureColorSpace::Srgb).unwrap();
     assert_eq!(result.format, FORMAT_BC7);
     // 5x5 rounds up to 2x2 = 4 BC7 blocks, 16 bytes each.
     assert_eq!(result.data.len(), 4 * 16);
@@ -312,7 +340,7 @@ fn bc_format_handles_tall_unaligned_mip() {
     // block-alignment math applies to 6x10: rounds up to 8x12 = 6
     // blocks total.
     let data = vec![128u8; 6 * 10 * 4];
-    let result = compress_mip(&data, 6, 10, TextureFormatOverride::Bc, InputColorSpace::Srgb).unwrap();
+    let result = compress_mip(&data, 6, 10, TextureFormatOverride::Bc, TextureColorSpace::Srgb).unwrap();
     assert_eq!(result.format, FORMAT_BC7);
     assert_eq!(result.data.len(), 6 * 16);
 }
@@ -343,7 +371,7 @@ fn bake_white_corner(max_size: u32, premultiply: bool) -> BakedTexture {
             generate_mips: true,
             format: TextureFormatOverride::Original,
             premultiply,
-            input_space: InputColorSpace::Srgb,
+            input_space: acacia_core::TextureColorSpace::Srgb,
         },
     )
     .expect("bake white corner")
@@ -364,7 +392,7 @@ fn straight_bakes_keep_every_source_byte_at_the_base_level() {
             generate_mips: true,
             format: TextureFormatOverride::Original,
             premultiply: false,
-            input_space: InputColorSpace::Srgb,
+            input_space: acacia_core::TextureColorSpace::Srgb,
         },
     )
     .expect("bake straight texture");

@@ -15,7 +15,7 @@ use acacia_loader::Handle;
 use acacia_node::NodePlugin;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render2d::{AlphaMode, SPRITE_NORMAL_TARGET, SpritePlugin, SpritesFeature};
+use acacia_render2d::{SPRITE_NORMAL_TARGET, SpriteAlphaEncoding, SpritePlugin, SpritesFeature};
 
 #[test]
 fn sprite_normal_absent_without_light2d_active() {
@@ -121,7 +121,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         },
         atlas_asset: atlas_a,
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: Some(Handle::<Texture>::new(normal_id)),
         normal_texture: None,
     };
@@ -139,7 +139,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         },
         atlas_asset: atlas_b,
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,
     };

@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ComputePass, ComputePipeline,
@@ -16,8 +17,8 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, Texture, TextureView, TextureViewDescriptor,
 };
 use acacia_gpu::{
-    AddressMode, BufferUsages, GpuDevice, GpuError, GpuFilterMode, MipmapFilterMode, SamplerDescriptor, ShaderStages,
-    StorageTextureAccess, TextureFormat, TextureSampleType, TextureViewDimension,
+    AddressMode, BufferUsages, GpuDevice, GpuError, SamplerDescriptor, ShaderStages, StorageTextureAccess,
+    TextureFormat, TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -67,9 +68,9 @@ impl IblFilter {
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,
-            mag_filter: GpuFilterMode::Linear,
-            min_filter: GpuFilterMode::Linear,
-            mipmap_filter: MipmapFilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
             ..Default::default()
         })?;
         let max_mip = (PREFILTER_MIP_COUNT - 1) as f32;

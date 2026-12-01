@@ -3,14 +3,14 @@
 //! and diagnostics follow the domain's own compiler.
 
 use acacia_core::AssetId;
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_editor_rs::graph_schema;
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, DescriptorRef, DynamicPortPolicy, EdgeKindDescriptor, GraphAssetResolveError,
     GraphAssetResolver, GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics,
     GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
-    GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor,
-    PortDirection, PortFlags, PortOrientation, PropertyDescriptor, descriptor, exact_type_connection,
-    refuse_self_connection,
+    GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags,
+    PortOrientation, PropertyDescriptor, descriptor, exact_type_connection, refuse_self_connection,
 };
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,

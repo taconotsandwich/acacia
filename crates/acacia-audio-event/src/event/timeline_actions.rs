@@ -2,7 +2,8 @@ use acacia_audio_event_model::command::EventCommandInternal as _;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
@@ -76,7 +77,7 @@ impl AudioEvents {
                     instance.timeline_actions.asset = Some(resolve(path)?);
                 }
                 let handle = instance.timeline_actions.asset.as_ref().expect("action asset");
-                if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+                if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                     return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                         || "timeline action event asset is missing".into(),
                         |error| error.to_string(),

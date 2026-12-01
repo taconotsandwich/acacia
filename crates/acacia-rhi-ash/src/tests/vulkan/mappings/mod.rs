@@ -190,8 +190,8 @@ fn sampler_enums_map_exhaustively() {
     );
     assert_eq!(filter(FilterMode::Nearest), vk::Filter::NEAREST);
     assert_eq!(filter(FilterMode::Linear), vk::Filter::LINEAR);
-    assert_eq!(mipmap_mode(MipmapFilterMode::Nearest), vk::SamplerMipmapMode::NEAREST);
-    assert_eq!(mipmap_mode(MipmapFilterMode::Linear), vk::SamplerMipmapMode::LINEAR);
+    assert_eq!(mipmap_mode(FilterMode::Nearest), vk::SamplerMipmapMode::NEAREST);
+    assert_eq!(mipmap_mode(FilterMode::Linear), vk::SamplerMipmapMode::LINEAR);
     let comparisons = [
         (CompareFunction::Never, vk::CompareOp::NEVER),
         (CompareFunction::Less, vk::CompareOp::LESS),

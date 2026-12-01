@@ -1,12 +1,12 @@
 use crate::image_importer::ImageImporter;
 use acacia_asset::Importer;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, TextureColorSpace};
 use acacia_image::{ImageFormat, ImageLoader};
 use acacia_import_core::atex_texture_encoder::AtexTextureEncoder;
-use acacia_import_support::compression::{InputColorSpace, target_texture_format};
+use acacia_import_support::compression::target_texture_format;
 use acacia_loader::{AssetLoader, LoadContext};
-use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
+use acacia_model_import::{EncodedTexture, TextureEncodeRequest, TextureEncoder};
 use image::{ExtendedColorType, ImageEncoder};
 use std::fs;
 use std::path::PathBuf;
@@ -40,7 +40,7 @@ fn varied_png(width: u32, height: u32) -> Vec<u8> {
 
 /// Run the standalone image importer over `png` with the same effective
 /// settings the encoder derives, and return the written ATEX bytes.
-fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) -> Vec<u8> {
+fn standalone_atex(png: &[u8], target: &ImportTarget, space: TextureColorSpace) -> Vec<u8> {
     let source_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     let source = source_dir.join("texture.png");
@@ -70,8 +70,8 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) ->
         "color_space".to_string(),
         acacia_asset::ImporterSettingValue::String(
             match space {
-                InputColorSpace::Srgb => "srgb",
-                InputColorSpace::Linear => "linear",
+                TextureColorSpace::Srgb => "srgb",
+                TextureColorSpace::Linear => "linear",
             }
             .to_string(),
         ),
@@ -93,7 +93,7 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) ->
     bytes
 }
 
-fn encode(png: &[u8], target: &ImportTarget, color_space: ColorSpace) -> EncodedTexture {
+fn encode(png: &[u8], target: &ImportTarget, color_space: TextureColorSpace) -> EncodedTexture {
     AtexTextureEncoder::from_target(target)
         .encode(TextureEncodeRequest {
             preserve_channels: false,
@@ -109,12 +109,12 @@ fn embedded_srgb_matches_standalone_image_import() {
     let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
     let png = varied_png(8, 8);
 
-    let embedded = encode(&png, &target, ColorSpace::Srgb);
+    let embedded = encode(&png, &target, TextureColorSpace::Srgb);
     assert_eq!(embedded.extension, "acaciadata");
 
     // Byte-identical to a loose image import of the same pixels: both paths
     // funnel through the shared `bake_atex_texture`.
-    let standalone = standalone_atex(&png, &target, InputColorSpace::Srgb);
+    let standalone = standalone_atex(&png, &target, TextureColorSpace::Srgb);
     assert_eq!(embedded.bytes, standalone);
 
     // The bytes are a valid ATEX container the runtime image loader reads,
@@ -133,12 +133,12 @@ fn embedded_linear_matches_standalone_and_differs_from_srgb() {
     let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
     let png = varied_png(8, 8);
 
-    let linear = encode(&png, &target, ColorSpace::Linear);
-    let srgb = encode(&png, &target, ColorSpace::Srgb);
+    let linear = encode(&png, &target, TextureColorSpace::Linear);
+    let srgb = encode(&png, &target, TextureColorSpace::Srgb);
 
     // A linear-hinted slot (normal / metallic-roughness / occlusion) is
     // baked as linear data and matches a standalone linear import.
-    let standalone_linear = standalone_atex(&png, &target, InputColorSpace::Linear);
+    let standalone_linear = standalone_atex(&png, &target, TextureColorSpace::Linear);
     assert_eq!(linear.bytes, standalone_linear);
 
     // The color-space hint actually changes the output: the linear path

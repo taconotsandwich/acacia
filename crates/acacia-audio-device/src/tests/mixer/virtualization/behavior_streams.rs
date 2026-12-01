@@ -1,5 +1,5 @@
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::{
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice, voice::stream::streaming_voice_with_latency,
 };
@@ -157,7 +157,7 @@ fn killing_a_stream_hands_it_back_only_through_the_reclaimer() {
         h.mixer.advance_clock(16);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert_eq!(monitor.read().state, PlaybackState::Evicted);
+    assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert!(!h.mixer.active_voices.contains_key(&STREAM));
     assert!(!monitor.take_rewind());
     assert!(!old.consumer_released());

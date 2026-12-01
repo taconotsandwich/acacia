@@ -82,9 +82,9 @@ impl ReflectionCopy {
             pipeline,
             sampler: gpu.create_sampler(&api::SamplerDescriptor {
                 label: Some("reflection_copy_sampler"),
-                mag_filter: api::FilterMode::Nearest,
-                min_filter: api::FilterMode::Nearest,
-                mipmap_filter: api::MipmapFilterMode::Nearest,
+                mag_filter: acacia_core::FilterMode::Nearest,
+                min_filter: acacia_core::FilterMode::Nearest,
+                mipmap_filter: acacia_core::FilterMode::Nearest,
                 ..Default::default()
             })?,
             parameters: [parameter(0)?, parameter(1)?],

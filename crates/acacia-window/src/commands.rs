@@ -1,4 +1,4 @@
-use acacia_app::FullscreenMode;
+use acacia_app::WindowMode;
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
@@ -36,7 +36,7 @@ pub enum WindowCommand {
     },
     SetFullscreen {
         id: WindowId,
-        mode: FullscreenMode,
+        mode: WindowMode,
     },
     SetResizable {
         id: WindowId,
@@ -139,11 +139,11 @@ impl WindowCommands {
         self.queue.push(WindowCommand::SetDocumentEdited { id, edited });
     }
 
-    pub fn set_fullscreen(&mut self, mode: FullscreenMode) {
+    pub fn set_fullscreen(&mut self, mode: WindowMode) {
         self.set_fullscreen_for(PRIMARY_WINDOW_ID, mode);
     }
 
-    pub fn set_fullscreen_for(&mut self, id: WindowId, mode: FullscreenMode) {
+    pub fn set_fullscreen_for(&mut self, id: WindowId, mode: WindowMode) {
         self.queue.push(WindowCommand::SetFullscreen { id, mode });
     }
 

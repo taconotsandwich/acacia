@@ -9,10 +9,9 @@
 //! per-tick contact tracking would otherwise need to maintain their own
 //! frame-delta diff.
 
-use acacia_core::Entity;
+use acacia_core::{Entity, PhysicsEventPhase};
 use acacia_ecs::Event;
 use glam::Vec2;
-use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
 /// One ECS event per pair-per-tick. `entity_a` and `entity_b` are sorted by
@@ -21,7 +20,7 @@ use smallvec::SmallVec;
 pub struct CollisionEvent2D {
     pub entity_a: Entity,
     pub entity_b: Entity,
-    pub kind: CollisionEventKind2D,
+    pub kind: PhysicsEventPhase,
     pub contact_points: SmallVec<[ContactPoint2D; 4]>,
     pub total_normal_impulse: f32,
     /// Scalar in 2D (rapier `TangentImpulse = Vector1<f32>`). Spec line 426
@@ -30,14 +29,6 @@ pub struct CollisionEvent2D {
 }
 
 impl Event for CollisionEvent2D {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CollisionEventKind2D {
-    Enter,
-    Stay,
-    Exit,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ContactPoint2D {
@@ -51,18 +42,10 @@ pub struct ContactPoint2D {
 pub struct TriggerEvent2D {
     pub entity_a: Entity,
     pub entity_b: Entity,
-    pub kind: TriggerEventKind2D,
+    pub kind: PhysicsEventPhase,
 }
 
 impl Event for TriggerEvent2D {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TriggerEventKind2D {
-    Enter,
-    Stay,
-    Exit,
-}
 
 /// Fired when a `Joint2D` exceeds its configured break force / torque
 /// threshold. Mirrors the 3D `JointBrokenEvent` (with `Joint2D`-specific

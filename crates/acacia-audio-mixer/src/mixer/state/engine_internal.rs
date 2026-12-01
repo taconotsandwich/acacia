@@ -49,7 +49,7 @@ impl MixerEngineInternal for MixerEngine {
             command.route_delivery(queue.clone());
         }
         command.report_retired(
-            acacia_audio_voice::voice::monitor::PlaybackState::Stopped,
+            acacia_audio_core::AudioRenderState::Stopped,
             self.clock.current_samples(),
         );
         self.reclaimer.defer(Reclaim::Command(command));
@@ -74,18 +74,18 @@ impl MixerEngineInternal for MixerEngine {
         let reclaimer = &mut self.reclaimer;
         let sample = self.clock.current_samples();
         self.active_voices.drain(|voice| {
-            voice.report(acacia_audio_voice::voice::monitor::PlaybackState::Stopped, sample);
+            voice.report(acacia_audio_core::AudioRenderState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(voice));
         });
         self.scheduled_voices.drain(|scheduled| {
             scheduled
                 .voice
-                .report(acacia_audio_voice::voice::monitor::PlaybackState::Stopped, sample);
+                .report(acacia_audio_core::AudioRenderState::Stopped, sample);
             reclaimer.defer(Reclaim::Voice(scheduled.voice));
         });
         for slot in &mut self.transitions {
             if let Some(group) = slot.take() {
-                group.report(acacia_audio_voice::voice::monitor::PlaybackState::Stopped, sample);
+                group.report(acacia_audio_core::AudioRenderState::Stopped, sample);
                 reclaimer.defer(Reclaim::Command(crate::AudioCommand::TransitionGroup(group)));
             }
         }

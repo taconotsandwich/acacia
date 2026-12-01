@@ -226,7 +226,7 @@ pub(super) fn graph_reference_script_state() -> (EditorState, String, u64, u64) 
                 "OwnerScript".to_string(),
                 xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
                 0,
-                ScriptDimension::General,
+                NodeDimension::General,
             )
             .unwrap();
             behavior.descriptor.fields = fields;
@@ -251,7 +251,7 @@ pub(super) fn graph_reference_component_and_script_state() -> (EditorState, Stri
                 "OwnerScript".to_string(),
                 xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
                 0,
-                ScriptDimension::General,
+                NodeDimension::General,
             )
             .unwrap();
             behavior.descriptor.fields = fields;

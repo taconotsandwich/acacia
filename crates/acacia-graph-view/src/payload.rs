@@ -1,6 +1,5 @@
+use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use serde::{Deserialize, Serialize};
-
-use crate::{GraphViewPortCapacity, GraphViewPortDirection, GraphViewVariableScope};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawGraphViewDescriptor {
@@ -14,8 +13,8 @@ pub struct RawGraphViewPort {
     pub id: [u8; 16],
     pub descriptor: RawGraphViewDescriptor,
     pub data_type: RawGraphViewDescriptor,
-    pub direction: GraphViewPortDirection,
-    pub capacity: GraphViewPortCapacity,
+    pub direction: PortDirection,
+    pub capacity: PortCapacity,
     pub order: i32,
     pub value_preview: Option<String>,
 }
@@ -53,7 +52,7 @@ pub struct RawGraphViewVariable {
     pub id: [u8; 16],
     pub name: String,
     pub data_type: RawGraphViewDescriptor,
-    pub scope: GraphViewVariableScope,
+    pub scope: VariableScope,
     pub order: i32,
     pub value_preview: Option<String>,
 }

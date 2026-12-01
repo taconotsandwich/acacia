@@ -1,9 +1,9 @@
 use super::*;
 use acacia_editor_host::{
     game_view_metrics::panel_point_to_buffer_px,
-    managed_editor::ToolModifiers,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
+use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiPointerButton};
 
 pub(super) fn handle(

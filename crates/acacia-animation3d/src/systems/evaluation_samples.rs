@@ -12,7 +12,7 @@ fn montage_asset_state(server: &AssetServer, montage_id: AssetId) -> MontageAsse
     };
     match handle.get() {
         Some(montage) => MontageAssetState::Ready(montage),
-        None if matches!(handle.state(), HandleState::Failed | HandleState::Missing) => {
+        None if matches!(handle.state(), AssetState::Failed | AssetState::Missing) => {
             MontageAssetState::Lost
         }
         None => MontageAssetState::Loading,

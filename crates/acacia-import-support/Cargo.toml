@@ -8,7 +8,6 @@ publish = false
 default = []
 sprite = [
     "dep:acacia-binary",
-    "dep:acacia-core",
     "dep:acacia-render2d",
     "dep:earcutr",
     "dep:glam",
@@ -21,7 +20,7 @@ texture = [
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
-acacia-core = { path = "../acacia-core", optional = true }
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 ctt = { version = "=0.6.1", default-features = false, features = ["encoder-intel", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"], optional = true }

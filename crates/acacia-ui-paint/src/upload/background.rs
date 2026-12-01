@@ -1,8 +1,7 @@
+use acacia_ui_api::{UiBackgroundRepeatStyle, UiObjectFit};
+
 use super::fit::{fit_size, has_proportions, place_axis, resolve_image_length};
-use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance,
-    UiObjectFit,
-};
+use crate::instance::{UiBackgroundImageLayout, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance};
 
 pub(super) fn resolve_background_image_layout(
     instance: &mut UiImageGpuInstance,

@@ -1,4 +1,5 @@
-use crate::{HeightmapFormat, TexelRect};
+use crate::TexelRect;
+use acacia_core::HeightmapFormat;
 
 /// Encode a sub-rectangle of world-space heights into a heightmap blob.
 pub fn write_heights_region(

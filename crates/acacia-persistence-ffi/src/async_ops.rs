@@ -1,8 +1,9 @@
+use acacia_core::{SaveDocument, SaveSlotInfo};
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_storage::{PersistenceError, SaveDocument, SaveSlotInfo};
+use acacia_storage::PersistenceError;
 
 use super::{async_manager, map_error_ref, read_metadata};
 

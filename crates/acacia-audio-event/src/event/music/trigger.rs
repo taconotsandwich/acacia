@@ -6,7 +6,8 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
 use std::collections::BTreeMap;
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use super::boundary::music_boundary;
 use crate::event::tick::EventTick;
@@ -166,7 +167,7 @@ impl AudioEvents {
             post.handle = Some((tick.resolve_event)(&post.stinger.event)?);
         }
         let handle = post.handle.as_ref().expect("resolved stinger");
-        if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+        if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                 || format!("stinger event '{}' is missing", post.stinger.event),
                 |error| error.to_string(),

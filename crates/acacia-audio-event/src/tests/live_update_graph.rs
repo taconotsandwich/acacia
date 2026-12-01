@@ -1,4 +1,5 @@
 use acacia_audio_core::AudioMemory;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
@@ -13,7 +14,6 @@ use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::SourceGraph;
 use acacia_audio_source_graph::SourceGraphOptions;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use super::*;
 
@@ -151,7 +151,7 @@ fn graph_edits_reject_replaced_identity_and_follow_rejection_back_to_active_cont
     let refused = identity(&context, voice);
     assert_ne!(refused, replacement);
     let command = rx.recv().unwrap();
-    command.report_retired(PlaybackState::Rejected, 4);
+    command.report_retired(AudioRenderState::Rejected, 4);
     drop(command);
     assert_eq!(identity(&context, voice), replacement);
     assert!(set_gain(&mut context, voice, refused, 1.0).is_err());

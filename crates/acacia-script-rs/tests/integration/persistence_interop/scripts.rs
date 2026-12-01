@@ -69,7 +69,7 @@ fn a_script_reads_the_csharp_written_slot() {
             panic!("one slot: {slots:?}");
         };
         assert_eq!(
-            (slot.slot, slot.timestamp_unix_seconds, &slot.metadata),
+            (slot.slot_index, slot.timestamp_unix_seconds, &slot.metadata),
             (0, 1_700_000_000, &chapter_metadata().custom)
         );
     });

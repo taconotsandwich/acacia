@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::VoiceId;
 use acacia_audio_event_model::Instrument;
@@ -13,7 +14,6 @@ use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::state::options::PlayOptions;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::listeners::AudioListener;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn options() -> PlayOptions {
     PlayOptions {
@@ -72,7 +72,7 @@ fn steals_cross_from_events_to_voices_and_back() {
     start(&mut h, id);
     h.tick();
     h.render(1);
-    assert_eq!(monitor.read().state, PlaybackState::Stopped);
+    assert_eq!(monitor.read().state, AudioRenderState::Stopped);
     let next = play(&mut h, options()).unwrap();
     h.tick();
     h.render(1);
@@ -104,12 +104,18 @@ fn failed_submission_preserves_the_victim_and_does_not_consume_cooldown() {
     assert!(h.audio.remove_concurrency("shared").is_err());
     assert_eq!(h.audio.voice_pool.virtual_count(), 1);
     h.render(1);
-    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Playing);
+    assert_eq!(
+        h.audio.voice_monitor(raw).unwrap().read().state,
+        AudioRenderState::Playing
+    );
     let id = create(&mut h, "event", &["shared"]);
     start(&mut h, id);
     h.tick();
     h.render(1);
-    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Stopped);
+    assert_eq!(
+        h.audio.voice_monitor(raw).unwrap().read().state,
+        AudioRenderState::Stopped
+    );
 }
 
 #[test]
@@ -130,11 +136,17 @@ fn voice_capacity_failure_does_not_steal_the_existing_group_member() {
     assert!(matches!(play(&mut h, options()), Err(AudioError::NoVoiceSlot)));
     assert!(h.audio.remove_concurrency("shared").is_err());
     h.render(1);
-    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Playing);
+    assert_eq!(
+        h.audio.voice_monitor(raw).unwrap().read().state,
+        AudioRenderState::Playing
+    );
     h.audio.voice_pool.max_virtual_voices = 2;
     play(&mut h, options()).unwrap();
     h.render(1);
-    assert_eq!(h.audio.voice_monitor(raw).unwrap().read().state, PlaybackState::Stopped);
+    assert_eq!(
+        h.audio.voice_monitor(raw).unwrap().read().state,
+        AudioRenderState::Stopped
+    );
 }
 
 #[test]
@@ -238,8 +250,14 @@ fn quietest_selection_observes_accepted_raw_voice_volume_changes() {
     start(&mut h, id);
     h.tick();
     h.render(1);
-    assert_eq!(h.audio.voice_monitor(a).unwrap().read().state, PlaybackState::Playing);
-    assert_eq!(h.audio.voice_monitor(b).unwrap().read().state, PlaybackState::Stopped);
+    assert_eq!(
+        h.audio.voice_monitor(a).unwrap().read().state,
+        AudioRenderState::Playing
+    );
+    assert_eq!(
+        h.audio.voice_monitor(b).unwrap().read().state,
+        AudioRenderState::Stopped
+    );
 }
 
 #[test]
@@ -301,7 +319,7 @@ fn distance_rules_share_listener_changes_between_events_and_raw_voices() {
         h.render(1);
         assert_eq!(
             h.audio.voice_monitor(voice).unwrap().read().state,
-            PlaybackState::Stopped
+            AudioRenderState::Stopped
         );
         let mut far = options();
         far.placement = Some(Placement::At3D(glam::Vec3::X * 17.0));

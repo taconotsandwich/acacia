@@ -133,7 +133,7 @@ pub use clipmap::{ClipmapRingInstance, ClipmapState, compute_clipmap_state, ring
 #[cfg(feature = "terrain3d")]
 pub use components::{StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState};
 #[cfg(feature = "terrain3d")]
-pub use data::{HeightmapFormat, TerrainData, TileData};
+pub use data::{TerrainData, TileData};
 #[cfg(feature = "render-3d")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 #[cfg(feature = "render-3d")]

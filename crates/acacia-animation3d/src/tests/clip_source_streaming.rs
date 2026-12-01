@@ -2,9 +2,9 @@ use super::*;
 use crate::clip::streaming::ClipSegmentLoader;
 use crate::clip::{AnimationClipLoader3D, ClipTrackStorage};
 use crate::{BoneTransform, PoseBuffer, Skeleton};
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetState};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
-use acacia_loader::{AssetLoader, HandleState, LoadContext, TomlCatalog};
+use acacia_loader::{AssetLoader, LoadContext, TomlCatalog};
 use glam::{Mat4, Quat, Vec3};
 
 #[path = "clip_source_residency.rs"]
@@ -57,7 +57,7 @@ fn pending_availability_is_frozen_and_cancellation_ignores_late_completion() {
     assert_eq!(cache.active_requests(), 0);
     assert_eq!(
         pending.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "another consumer's load remains usable"
     );
     assert!(matches!(
@@ -264,7 +264,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
     );
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
     let pending = server.load_from_bytes::<ClipSegment>(second, &baked.segments[1].bytes);
-    assert_eq!(pending.state(), HandleState::Loading);
+    assert_eq!(pending.state(), AssetState::Loading);
 
     let skeleton = one_bone();
     // Returns the delta and the sampled bone x of one sampler's frame.
@@ -330,7 +330,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
     assert_eq!(context.take_diagnostics().len(), 2);
 
     server.process_dependencies();
-    assert_eq!(pending.state(), HandleState::Loaded);
+    assert_eq!(pending.state(), AssetState::Loaded);
     let context = next(context);
     let (delta, x) = sample(&context, 0, 1.5, 1.75);
     close(delta.unwrap().translation.x, 0.25);

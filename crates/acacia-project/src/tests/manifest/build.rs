@@ -1,3 +1,5 @@
+use acacia_core::PackCompression;
+
 use super::*;
 
 #[test]

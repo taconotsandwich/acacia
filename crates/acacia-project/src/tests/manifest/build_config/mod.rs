@@ -1,3 +1,5 @@
+use acacia_core::PackCompression;
+
 use super::*;
 
 fn parse_release(toml: &str) -> Result<BuildReleaseSection, toml::de::Error> {

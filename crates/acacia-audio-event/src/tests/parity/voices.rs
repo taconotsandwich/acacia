@@ -2,6 +2,7 @@
 //! virtual, and its virtual voice behavior says how it comes back.
 
 use super::*;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -9,7 +10,6 @@ use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 const RIVER_FRAMES: usize = 48_000;
 
@@ -73,7 +73,7 @@ fn a_sound_under_its_volume_threshold_goes_virtual_and_comes_back_from_its_elaps
     h.events.set_parameter(id, "fade", 0.01).unwrap();
     frame(&mut h);
     let away = play(&mut h, 4_800, 256);
-    assert_eq!(monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(h.events.state(id), EventState::Playing);
     assert!(away[away.len() - 512..].iter().all(|sample| *sample == 0.0));
 
@@ -82,7 +82,7 @@ fn a_sound_under_its_volume_threshold_goes_virtual_and_comes_back_from_its_elaps
     h.events.set_parameter(id, "fade", 1.0).unwrap();
     frame(&mut h);
     let back = play(&mut h, 4_800, 256);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     let entered = back
         .iter()
         .step_by(2)

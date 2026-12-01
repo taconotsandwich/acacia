@@ -2,13 +2,14 @@ use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::ScheduledTime;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::PlayOptions,
 };
 use acacia_audio_mixer_control::control::EffectLoadState;
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::preset::AudioPreset};
+use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::preset::AudioPreset};
 use acacia_loader::Handle;
 
 fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioCommand>) {
@@ -72,7 +73,7 @@ fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
     engine.apply_command(commands.recv().unwrap()).unwrap();
     assert_eq!(audio.effect_count(voice).unwrap(), 0);
     silence(&mut engine, &monitor);
-    assert_eq!(monitor.read().state, PlaybackState::Scheduled);
+    assert_eq!(monitor.read().state, AudioRenderState::Scheduled);
     let first = impulse(0.25);
     let second = Handle::new(acacia_core::AssetId::new());
     second.set_loading();
@@ -297,7 +298,7 @@ fn completing_an_initial_preset_preserves_an_explicit_pause() {
     audio.update_impulse_responses(|_| Ok(room.clone()));
     engine.apply_command(commands.recv().unwrap()).unwrap();
     silence(&mut engine, &monitor);
-    assert_eq!(monitor.read().state, PlaybackState::Paused);
+    assert_eq!(monitor.read().state, AudioRenderState::Paused);
     audio.resume(voice).unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let mut output = [0.0; 64];

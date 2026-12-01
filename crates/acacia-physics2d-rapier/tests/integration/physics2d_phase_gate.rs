@@ -10,14 +10,13 @@
 //! (parent-body + child-entity colliders).
 
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::{BodyType, CombineMode, Entity, PhysicsEventPhase};
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{
-    BodyType2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D,
-    CollisionEvent2D, CollisionEventKind2D, CombineMode2D, ForceBuffer2D, ForceMode2D, Interpolation2D, Joint2D,
-    JointBreakEvent2D, JointType2D, PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D,
-    TriggerEvent2D, TriggerEventKind2D, WorldId2D,
+    CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionEvent2D,
+    ForceBuffer2D, ForceMode2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, PhysicsMaterial2D,
+    PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D, WorldId2D,
 };
 use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};
 use glam::Vec2;
@@ -66,7 +65,7 @@ fn make_dynamic(gravity_scale: f32) -> Rigidbody2D {
 
 fn make_static() -> Rigidbody2D {
     Rigidbody2D {
-        body_type: BodyType2D::Static,
+        body_type: BodyType::Static,
         ..Rigidbody2D::default()
     }
 }
@@ -79,9 +78,9 @@ fn collision_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<(Entity, En
                 .filter(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
                 .map(|ev| {
                     let kind = match ev.kind {
-                        CollisionEventKind2D::Enter => "Enter",
-                        CollisionEventKind2D::Stay => "Stay",
-                        CollisionEventKind2D::Exit => "Exit",
+                        PhysicsEventPhase::Enter => "Enter",
+                        PhysicsEventPhase::Stay => "Stay",
+                        PhysicsEventPhase::Exit => "Exit",
                     };
                     (ev.entity_a, ev.entity_b, kind)
                 })
@@ -97,9 +96,9 @@ fn trigger_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<&'static str>
             evs.iter()
                 .filter(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
                 .map(|ev| match ev.kind {
-                    TriggerEventKind2D::Enter => "Enter",
-                    TriggerEventKind2D::Stay => "Stay",
-                    TriggerEventKind2D::Exit => "Exit",
+                    PhysicsEventPhase::Enter => "Enter",
+                    PhysicsEventPhase::Stay => "Stay",
+                    PhysicsEventPhase::Exit => "Exit",
                 })
                 .collect()
         })

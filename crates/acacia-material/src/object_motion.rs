@@ -123,7 +123,7 @@ impl RenderFeature for ObjectMotionFeature {
                 for cmd in moving_draws(&draw_lists) {
                     // Standalone GPU-driven draws use the command only as a
                     // mesh/material template; its model is not another draw.
-                    if unlit_batch_only && cmd.pipeline_kind == crate::MaterialPipelineKind::Unlit {
+                    if unlit_batch_only && cmd.pipeline_kind == acacia_core::MaterialPipelineKind::Unlit {
                         continue;
                     }
                     let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
@@ -316,14 +316,14 @@ impl ObjectMotionGpu {
                 }),
                 primitive: api::PrimitiveState {
                     topology: api::PrimitiveTopology::TriangleList,
-                    front_face: api::FrontFace::Ccw,
+                    front_face: acacia_core::FrontFace::Ccw,
                     cull_mode,
                     ..Default::default()
                 },
                 depth_stencil: Some(api::DepthStencilState {
                     format: key.depth_format,
                     depth_write_enabled: Some(false),
-                    depth_compare: Some(api::CompareFunction::Equal),
+                    depth_compare: Some(acacia_core::CompareFunction::Equal),
                     stencil: api::StencilState::default(),
                     bias: api::DepthBiasState::default(),
                 }),

@@ -14,8 +14,8 @@ use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{
-    App, ApplicationFocus, ColorSpace, FrameDemand, FrameExecution, FrameWork, FullscreenMode, PlayerConfig,
-    ShutdownFailure, Time,
+    App, ApplicationFocus, ColorSpace, FrameDemand, FrameExecution, FrameWork, PlayerConfig, ShutdownFailure, Time,
+    WindowMode,
 };
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::{FixedTimestep, World};

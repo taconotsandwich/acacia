@@ -11,7 +11,7 @@ use acacia_editor::{
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::{
-        CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ToolModifiers,
+        CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
         fixture::{build_fixture_assembly, managed_editor_dir},
     },
     session_thread::SessionThread,
@@ -19,6 +19,7 @@ use acacia_editor_host::{
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor_protocol::EditorHostRequest;
+use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};

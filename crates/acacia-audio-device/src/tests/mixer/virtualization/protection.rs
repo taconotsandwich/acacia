@@ -1,10 +1,10 @@
 use super::*;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_pcm::push::{AudioPcmStreamOptions, AudioPcmStreamPlaybackState};
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -35,8 +35,8 @@ fn engine_capacity_steals_an_eligible_voice_and_preserves_the_protected_one() {
     h.render(16);
     let high = h.tone(255);
     h.render(16);
-    assert_eq!(eligible_monitor.read().state, PlaybackState::Evicted);
-    assert_eq!(protected_monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(eligible_monitor.read().state, AudioRenderState::Evicted);
+    assert_eq!(protected_monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(h.audio.voice_state(protected), VoiceState::Virtualized);
     assert_eq!(h.audio.voice_state(high), VoiceState::Playing);
     assert_eq!(h.mixer.active_voices.len(), 2);
@@ -68,11 +68,11 @@ fn a_full_protected_pool_rejects_new_sources_until_an_explicit_stop() {
         }),
         Err(AudioError::NoVoiceSlot)
     ));
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     h.audio.stop(protected, Fade::NONE).unwrap();
     let incoming = h.tone(255);
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Stopped);
+    assert_eq!(monitor.read().state, AudioRenderState::Stopped);
     assert_eq!(h.audio.voice_state(incoming), VoiceState::Playing);
 }
 
@@ -103,16 +103,10 @@ fn protected_pcm_monitoring_uses_the_same_capacity_policy_as_clip_voices() {
         ),
         Err(AudioError::NoVoiceSlot)
     ));
-    assert_eq!(
-        writer.completion().playback_state(),
-        AudioPcmStreamPlaybackState::Playing
-    );
+    assert_eq!(writer.completion().playback_state(), AudioRenderState::Playing);
     writer.finish();
     h.render(32);
-    assert_eq!(
-        writer.completion().playback_state(),
-        AudioPcmStreamPlaybackState::Finished
-    );
+    assert_eq!(writer.completion().playback_state(), AudioRenderState::Finished);
     h.tone(255);
 }
 
@@ -144,11 +138,11 @@ fn render_tables_reject_stealing_protected_active_and_scheduled_voices() {
         assert_eq!(
             monitors[0].read().state,
             if scheduled {
-                PlaybackState::Scheduled
+                AudioRenderState::Scheduled
             } else {
-                PlaybackState::Playing
+                AudioRenderState::Playing
             }
         );
-        assert_eq!(monitors[1].read().state, PlaybackState::Rejected);
+        assert_eq!(monitors[1].read().state, AudioRenderState::Rejected);
     }
 }

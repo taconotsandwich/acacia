@@ -83,11 +83,9 @@ fn pack_imported_content_child() {
         .unwrap_or_else(|error| panic!("failed to load import store: {error}"));
     let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
     let bytes = store.read_output(&target, asset.id()).unwrap().unwrap();
-    let group = acacia_asset::encode_asset_group_v1(
-        acacia_asset::AssetGroupCompressionV1::None,
-        &[(asset.id(), bytes.as_slice())],
-    )
-    .unwrap();
+    let group =
+        acacia_asset::encode_asset_group_v1(acacia_core::PackCompression::None, &[(asset.id(), bytes.as_slice())])
+            .unwrap();
     std::fs::write(root.join("built.group"), group.as_bytes()).unwrap();
 }
 
@@ -340,7 +338,7 @@ fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
         .unwrap();
     let result = finished_rx.recv_timeout(Duration::from_secs(30)).unwrap();
     assert!(result.is_ok(), "{result:?}");
-    assert_eq!(report.result, crate::builds::PlayerBuildResult::Succeeded);
+    assert_eq!(report.result, acacia_editor_protocol::build::BuildResultKind::Succeeded);
     let job = fixture.session.borrow().job(start.job_id.unwrap());
     let job = job.expect("the session holds the finished job");
     assert!(job.message.starts_with("Build succeeded: "), "{job:?}");

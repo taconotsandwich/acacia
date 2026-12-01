@@ -69,7 +69,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         server
             .load_from_bytes::<AnimationClip3D>(runtime_clip_id, &encode(&runtime_clip).unwrap())
             .state(),
-        HandleState::Loaded
+        AssetState::Loaded
     );
     let mut world = World::new();
     world.insert_resource(server);
@@ -276,11 +276,11 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     assert!(world.get_component::<MorphWeights>(mesh).unwrap().weights.is_empty());
     assert_eq!(
         world.get_component::<SkinRef>(mesh).unwrap().skin.state(),
-        HandleState::Missing
+        AssetState::Missing
     );
     assert_eq!(
         world.get_component::<MorphTargetRef>(mesh).unwrap().morphs.state(),
-        HandleState::Missing
+        AssetState::Missing
     );
 
     assert!(world.despawn(controller));
@@ -325,7 +325,7 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
             .get_handle::<AnimationClip3D>(clip_id)
             .unwrap()
             .state(),
-        HandleState::Failed
+        AssetState::Failed
     );
     assert!(
         world
@@ -344,7 +344,7 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
             .get_handle::<AnimationClip3D>(clip_id)
             .unwrap()
             .state(),
-        HandleState::Loaded
+        AssetState::Loaded
     );
 
     cache.borrow_mut().remove(&clip_id);
@@ -377,7 +377,7 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
             .get_handle::<AnimationClip3D>(clip_id)
             .unwrap()
             .state(),
-        HandleState::Loaded
+        AssetState::Loaded
     );
 }
 
@@ -397,7 +397,7 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
         server
             .load_from_bytes::<AnimationClip3D>(clip_id, b"invalid external clip")
             .state(),
-        HandleState::Failed
+        AssetState::Failed
     );
     let mut world = World::new();
     world.insert_resource(server);
@@ -414,7 +414,7 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
             .get_handle::<AnimationClip3D>(clip_id)
             .unwrap()
             .state(),
-        HandleState::Failed
+        AssetState::Failed
     );
     assert!(
         !world

@@ -20,7 +20,7 @@ static SERVER_TEST: Mutex<()> = Mutex::new(());
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
-    use acacia_audio::{AudioBackend, AudioClock, AudioNotice, PlaybackState};
+    use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioRenderState};
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     control(json!({"action": "create_sink", "name": "acacia_second"}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(
@@ -37,7 +37,7 @@ fn acacia_default_route_changes_deliver_notices_and_keep_duplex_playing() {
         backend_signal::read_signal(&mut app, &mut capture);
         assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert!(capture.error().is_none());
     }
     drop(capture);
@@ -71,7 +71,7 @@ fn wait_for_notices(app: &mut acacia_app::App, expected: &[acacia_audio::AudioNo
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     use acacia_audio::{
-        AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioState, PlaybackState,
+        AudioBackend, AudioClock, AudioInput, AudioInputOptions, AudioNotice, AudioRenderState, AudioState,
     };
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let device = "pipewire:acacia_removable";
@@ -127,7 +127,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
     backend_signal::read_signal(&mut app, &mut capture);
     assert!(clock.0.current_samples() > before);
     assert!(monitor.played_seconds() >= position);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert!(capture.error().is_none());
     drop(capture);
     drop(app);
@@ -138,7 +138,7 @@ fn acacia_pinned_node_removal_reports_loss_and_reopens_replacement() {
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
-    use acacia_audio::{AudioBackend, AudioClock, AudioState, PlaybackState};
+    use acacia_audio::{AudioBackend, AudioClock, AudioRenderState, AudioState};
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (mut app, mut capture, monitor) =
         backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
@@ -160,7 +160,7 @@ fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
         assert!(capture.error().is_none());
         assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert_eq!(control(json!({"action": "inspect"}))["nodes"], nodes);
     }
     drop(capture);
@@ -171,7 +171,7 @@ fn acacia_live_graph_rate_changes_preserve_client_pcm_and_stream_identity() {
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
-    use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioState, PlaybackState};
+    use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioRenderState, AudioState};
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     let (mut app, mut capture, monitor) =
         backend_signal::duplex(AudioBackend::PipeWire, "pipewire:acacia_sink", "pipewire:acacia_sink");
@@ -187,7 +187,7 @@ fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
         backend_signal::read_signal(&mut app, &mut capture);
         assert!(app.world.resource::<AudioClock>().0.current_samples() > clock);
         assert!(monitor.played_seconds() >= position);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         let state = app.world.resource::<AudioState>();
         let output = state.output_format().unwrap();
         assert_eq!(output.backend, AudioBackend::PipeWire);
@@ -205,7 +205,7 @@ fn acacia_duplex_recovers_across_server_rates_without_restarting_the_voice() {
 #[test]
 #[ignore = "requires the isolated PipeWire fixture"]
 fn acacia_duplex_preserves_stereo_through_quantum_changes_and_releases_nodes() {
-    use acacia_audio::{AudioBackend, PlaybackState};
+    use acacia_audio::{AudioBackend, AudioRenderState};
     let _test = SERVER_TEST.lock().unwrap_or_else(|error| error.into_inner());
     for _ in 0..3 {
         let (mut app, mut capture, monitor) =
@@ -216,7 +216,7 @@ fn acacia_duplex_preserves_stereo_through_quantum_changes_and_releases_nodes() {
             control(json!({"action": "buffer", "frames": frames}));
             backend_signal::read_signal(&mut app, &mut capture);
             assert!(capture.position().captured > captured);
-            assert_eq!(monitor.read().state, PlaybackState::Playing);
+            assert_eq!(monitor.read().state, AudioRenderState::Playing);
         }
         drop(capture);
         drop(app);

@@ -63,7 +63,7 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
     server.register_loader(AnimationClipLoader3D);
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
     let mut pose_output = PoseOutput::new(2);
@@ -397,12 +397,12 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     for (id, clip) in [(source_id, &source), (montage_clip_id, &montage_clip)] {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
         let handle = server.load_from_bytes::<AnimationClip3D>(id, &bytes);
-        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.state(), AssetState::Loaded);
     }
     let montage_bytes = crate::asset_codec::encode(&montage).expect("serialize montage");
     let montage_handle = server.load_from_bytes::<Montage>(montage_id, &montage_bytes);
     server.process_dependencies();
-    assert_eq!(montage_handle.state(), HandleState::Loaded);
+    assert_eq!(montage_handle.state(), AssetState::Loaded);
 
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
@@ -502,11 +502,11 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     );
     let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
-    assert_eq!(clip_handle.state(), HandleState::Loaded);
+    assert_eq!(clip_handle.state(), AssetState::Loaded);
     let database_bytes = crate::asset_codec::encode(&database).expect("serialize motion database");
     let database_handle = server.load_from_bytes::<MotionDatabase>(db_id, &database_bytes);
     server.process_dependencies();
-    assert_eq!(database_handle.state(), HandleState::Loaded);
+    assert_eq!(database_handle.state(), AssetState::Loaded);
 
     let graph = AnimationGraph {
         skeleton_id: AssetId::NIL,
@@ -611,7 +611,7 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     server.register_loader(AnimationClipLoader3D);
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
     let mut pose_output = PoseOutput::new(1);

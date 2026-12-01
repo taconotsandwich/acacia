@@ -38,8 +38,7 @@ pub(crate) mod test_support;
 pub use play::teardown_managed_play;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
-    ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, abort_managed_play, managed_play_is_loaded,
-    reload_managed_play, setup_managed_play,
+    ManagedPlayScriptReloadReport, abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,
 };
 #[cfg(feature = "scripting")]
 #[allow(unused_imports)]

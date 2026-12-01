@@ -1,12 +1,13 @@
-use acacia_editor_protocol::viewport::ToolPointerButton;
+use acacia_editor_protocol::viewport::{
+    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+};
 use std::rc::Rc;
 
 use super::ViewportPointer;
 use crate::editor_services::EditorServices;
-use crate::managed_editor::{ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
-use crate::viewport_contract::GizmoTool;
 use crate::world_view::WorldView;
+use acacia_core::GizmoTool;
 use acacia_editor::session::EditorCommandResult;
 use acacia_editor::state::{BuiltinTool, ToolId};
 
@@ -102,7 +103,7 @@ impl EditorServices {
         let [x, y] = pointer.buffer_position;
         let (ray_origin, ray_direction) = self.render().viewport_ray(x, y);
         let view = self.render().viewport_tool_view();
-        let event = ToolPointer {
+        let event = ToolPointerEvent {
             phase,
             button: captured_button.unwrap_or(pressed_button),
             modifiers: pointer.modifiers,

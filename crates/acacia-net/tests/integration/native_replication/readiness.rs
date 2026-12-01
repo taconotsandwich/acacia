@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::App;
 use acacia_net::replication::{EcsIrReplicationPlugin, EcsIrReplicationStatus};
 
-fn app(world: World, role: ReplicationBridgeRole) -> App {
+fn app(world: World, role: SessionRole) -> App {
     let mut app = App::new();
     app.world = world;
     app.add_plugin(EcsIrReplicationPlugin);
@@ -29,8 +29,8 @@ fn readiness_waits_for_native_attachment_and_hydrated_awake_state() {
     let mut source = Fixture::new(false);
     source.spawn(93, false);
     let target = Fixture::new(false);
-    let mut server = app(source.world, ReplicationBridgeRole::Server);
-    let mut client = app(target.world, ReplicationBridgeRole::Client);
+    let mut server = app(source.world, SessionRole::Server);
+    let mut client = app(target.world, SessionRole::Client);
     server.update();
     transfer(&server, &client);
     client.update();

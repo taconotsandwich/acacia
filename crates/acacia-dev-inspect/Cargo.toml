@@ -12,6 +12,7 @@ editor-package-acacia-rendering2d = ["acacia-editor-cli/editor-package-acacia-re
 editor-package-acacia-rendering3d = ["acacia-editor-cli/editor-package-acacia-rendering3d"]
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 # The editor package alone; the features above add the samples' packages.

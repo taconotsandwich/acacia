@@ -371,6 +371,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-project = { path = "../acacia-project" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 # Only the test doubles name the node-file types the trait passes by reference.
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true

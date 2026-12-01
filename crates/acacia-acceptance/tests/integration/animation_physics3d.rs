@@ -8,10 +8,10 @@ use acacia_animation3d::{
     AnimationRuntimePlugin, AnimationUpdateMode, BoneTransform, ParameterLayout, Skeleton, SkinningData,
 };
 use acacia_app::{App, DefaultPlugins, Time};
-use acacia_core::{Asset, AssetId, Entity, Resource};
+use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
 use acacia_ecs::{FixedTimestep, FrameExecution, GlobalTransform3D, LocalTransform3D};
 use acacia_loader::Handle;
-use acacia_physics3d::{BodyType3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Mat4, Quat, Vec3};
 
@@ -58,7 +58,7 @@ fn set_transform(app: &mut App, entity: Entity, transform: BoneTransform) {
     );
 }
 
-fn scene(app: &mut App, body_type: BodyType3D, weight: f32) -> (Entity, Entity) {
+fn scene(app: &mut App, body_type: BodyType, weight: f32) -> (Entity, Entity) {
     let skeleton = loaded(Skeleton::new(
         vec!["root".into(), "bone".into()],
         vec![-1, 0],
@@ -143,7 +143,7 @@ fn tick(app: &mut App) {
 fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
     for physics_first in [false, true] {
         let mut app = app(physics_first);
-        let (_, body) = scene(&mut app, BodyType3D::Kinematic, 0.0);
+        let (_, body) = scene(&mut app, BodyType::Kinematic, 0.0);
         tick(&mut app);
         let physics = app.world.resource::<PhysicsWorld3D>();
         let (position, rotation) = physics.body_pose(body).unwrap();
@@ -161,7 +161,7 @@ fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
 #[test]
 fn simulated_body_blends_back_after_the_step_and_redraw_does_not_advance_it() {
     let mut app = app(true);
-    let (controller, body) = scene(&mut app, BodyType3D::Dynamic, 1.0);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
@@ -196,7 +196,7 @@ fn simulated_body_blends_back_after_the_step_and_redraw_does_not_advance_it() {
 #[test]
 fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
     let mut app = app(false);
-    let (controller, body) = scene(&mut app, BodyType3D::Dynamic, 1.0);
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
     let original = app.world.get::<SkeletonRef>(controller).unwrap().skeleton.clone();
     let mut skeleton = original.get().unwrap().as_ref().clone();
     skeleton.bone_lods.push(acacia_animation3d::BoneLodLevel {
@@ -222,8 +222,8 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
 #[test]
 fn multiply_owned_body_is_not_driven_by_an_arbitrary_controller() {
     let mut app = app(true);
-    let (_, body) = scene(&mut app, BodyType3D::Kinematic, 0.0);
-    let (other_controller, _) = scene(&mut app, BodyType3D::Kinematic, 0.0);
+    let (_, body) = scene(&mut app, BodyType::Kinematic, 0.0);
+    let (other_controller, _) = scene(&mut app, BodyType::Kinematic, 0.0);
     app.world
         .get_component_mut::<RagdollMapping>(other_controller)
         .unwrap()
@@ -243,7 +243,7 @@ fn multiply_owned_body_is_not_driven_by_an_arbitrary_controller() {
 #[test]
 fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
     let mut app = app(true);
-    let (controller, body) = scene(&mut app, BodyType3D::Kinematic, 0.0);
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 0.0);
     app.world
         .get_component_mut::<Animator3D>(controller)
         .unwrap()

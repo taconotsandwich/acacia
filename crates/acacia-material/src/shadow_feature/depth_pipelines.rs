@@ -32,14 +32,14 @@ pub(super) fn depth_pipelines(
             fragment: None,
             primitive: acacia_gpu::api::PrimitiveState {
                 topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                front_face: acacia_gpu::api::FrontFace::Ccw,
+                front_face: acacia_core::FrontFace::Ccw,
                 cull_mode: Some(acacia_gpu::api::Face::Front),
                 ..Default::default()
             },
             depth_stencil: Some(acacia_gpu::api::DepthStencilState {
                 format: acacia_gpu::api::TextureFormat::Depth32Float,
                 depth_write_enabled: Some(true),
-                depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                depth_compare: Some(acacia_core::CompareFunction::Less),
                 stencil: Default::default(),
                 bias: acacia_gpu::api::DepthBiasState {
                     constant: (config.depth_bias * 1000.0).round() as i32,

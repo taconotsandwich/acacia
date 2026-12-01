@@ -4,9 +4,9 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::ReplicationBridgeRole;
 use super::state::RuntimeResources;
 use super::status::{record_runtime_error, record_terminal_error};
+use crate::core::net::SessionRole;
 
 pub(super) fn reconcile_peers(world: &mut World, resources: &mut RuntimeResources) {
     let role = resources.runtime.role();
@@ -41,7 +41,7 @@ pub(super) fn reconcile_peers(world: &mut World, resources: &mut RuntimeResource
 
     let mut current = connected
         .into_iter()
-        .filter(|peer| !(role == ReplicationBridgeRole::Host && peer.0 == 0))
+        .filter(|peer| !(role == SessionRole::Host && peer.0 == 0))
         .collect::<HashSet<_>>();
     current.retain(|peer| !resources.runtime.cleanup_pending_peers.contains(peer));
     let mut removed = resources

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::{FilterMode, TextureWrapMode};
 
 #[test]
 fn unlit_sampler_defaults_when_absent() {
@@ -6,11 +7,11 @@ fn unlit_sampler_defaults_when_absent() {
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = MaterialLoader.load(&bake(b""), &mut ctx).unwrap();
     assert_eq!(mat.base_color_sampler, TextureSampler::default());
-    assert_eq!(mat.base_color_sampler.wrap_u, SamplerWrap::Repeat);
-    assert_eq!(mat.base_color_sampler.wrap_v, SamplerWrap::Repeat);
-    assert_eq!(mat.base_color_sampler.mag, SamplerFilter::Linear);
-    assert_eq!(mat.base_color_sampler.min, SamplerFilter::Linear);
-    assert_eq!(mat.base_color_sampler.mip, SamplerFilter::Linear);
+    assert_eq!(mat.base_color_sampler.wrap_u, TextureWrapMode::Repeat);
+    assert_eq!(mat.base_color_sampler.wrap_v, TextureWrapMode::Repeat);
+    assert_eq!(mat.base_color_sampler.mag, FilterMode::Linear);
+    assert_eq!(mat.base_color_sampler.min, FilterMode::Linear);
+    assert_eq!(mat.base_color_sampler.mip, FilterMode::Linear);
 }
 
 #[test]
@@ -20,11 +21,11 @@ base_color_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min 
 "#;
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = MaterialLoader.load(&bake(toml), &mut ctx).unwrap();
-    assert_eq!(mat.base_color_sampler.wrap_u, SamplerWrap::Repeat);
-    assert_eq!(mat.base_color_sampler.wrap_v, SamplerWrap::Clamp);
-    assert_eq!(mat.base_color_sampler.mag, SamplerFilter::Linear);
-    assert_eq!(mat.base_color_sampler.min, SamplerFilter::Linear);
-    assert_eq!(mat.base_color_sampler.mip, SamplerFilter::Nearest);
+    assert_eq!(mat.base_color_sampler.wrap_u, TextureWrapMode::Repeat);
+    assert_eq!(mat.base_color_sampler.wrap_v, TextureWrapMode::Clamp);
+    assert_eq!(mat.base_color_sampler.mag, FilterMode::Linear);
+    assert_eq!(mat.base_color_sampler.min, FilterMode::Linear);
+    assert_eq!(mat.base_color_sampler.mip, FilterMode::Nearest);
 }
 
 #[test]
@@ -48,11 +49,11 @@ anisotropy_sampler = { wrap_u = "repeat", wrap_v = "clamp", mag = "linear", min 
     let mut ctx = LoadContext::new(AssetId::new());
     let mat = PbrMaterialLoader.load(&bake(toml), &mut ctx).unwrap();
     let selected = mat.samplers[8];
-    assert_eq!(selected.wrap_u, SamplerWrap::Clamp);
-    assert_eq!(selected.wrap_v, SamplerWrap::Mirror);
-    assert_eq!(selected.mag, SamplerFilter::Nearest);
-    assert_eq!(selected.min, SamplerFilter::Linear);
-    assert_eq!(selected.mip, SamplerFilter::Nearest);
+    assert_eq!(selected.wrap_u, TextureWrapMode::Clamp);
+    assert_eq!(selected.wrap_v, TextureWrapMode::Mirror);
+    assert_eq!(selected.mag, FilterMode::Nearest);
+    assert_eq!(selected.min, FilterMode::Linear);
+    assert_eq!(selected.mip, FilterMode::Nearest);
     for slot in [2, 4, 8, 9] {
         assert_eq!(mat.samplers[slot], selected);
     }

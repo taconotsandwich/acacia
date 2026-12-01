@@ -7,10 +7,11 @@ use acacia_script_fields::PendingScriptFields;
 use crate::core::net::ConnectionId;
 use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEntityMappings};
 
-use super::super::bridge::{ReplicationBridgeError, ReplicationBridgeRole};
+use super::super::bridge::ReplicationBridgeError;
 use super::super::ecs_ir_wire::{EcsIrMessage, encode_ecs_ir_message};
 use super::disconnect::terminal_disconnect;
 use super::state::RuntimeResources;
+use crate::core::net::SessionRole;
 
 #[derive(Default)]
 pub(super) struct InitialStateProgress {
@@ -65,11 +66,8 @@ pub(super) fn receive_ready(
 }
 
 pub(super) fn advance_readiness(world: &mut World, resources: &mut RuntimeResources) {
-    let server = matches!(
-        resources.runtime.role(),
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    );
-    if !server && resources.runtime.role() != ReplicationBridgeRole::Client {
+    let server = matches!(resources.runtime.role(), SessionRole::Server | SessionRole::Host);
+    if !server && resources.runtime.role() != SessionRole::Client {
         return;
     }
     let peers = resources.runtime.ready_peers();

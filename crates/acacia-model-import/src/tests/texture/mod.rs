@@ -6,7 +6,7 @@ fn extension_prefers_source_name() {
         .encode(TextureEncodeRequest {
             preserve_channels: false,
             bytes: b"not really an image",
-            color_space: ColorSpace::Srgb,
+            color_space: TextureColorSpace::Srgb,
             suggested_name: Some("textures/hair.TGA"),
         })
         .unwrap();
@@ -21,7 +21,7 @@ fn extension_falls_back_to_magic_bytes() {
         .encode(TextureEncodeRequest {
             preserve_channels: false,
             bytes: &png,
-            color_space: ColorSpace::Linear,
+            color_space: TextureColorSpace::Linear,
             suggested_name: None,
         })
         .unwrap();

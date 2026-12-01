@@ -3,14 +3,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_core::SoftwareAdapterPolicy;
 use acacia_project::{
-    manifest::{GraphicsSoftwareAdapterPolicy, ProjectManifest},
+    manifest::ProjectManifest,
     scaffold::{ScaffoldOptions, create_project},
 };
 
 pub(super) fn stage_inspection_project(
     id: &str,
-    software_adapter_policy: GraphicsSoftwareAdapterPolicy,
+    software_adapter_policy: SoftwareAdapterPolicy,
 ) -> Result<(tempfile::TempDir, PathBuf), String> {
     let staging = tempfile::tempdir().map_err(|err| format!("create isolated inspector project for {id}: {err}"))?;
     let project = staging.path().join(id);
@@ -33,7 +34,7 @@ pub(super) fn stage_inspection_project(
 fn write_software_adapter_policy(
     id: &str,
     project: &Path,
-    software_adapter_policy: GraphicsSoftwareAdapterPolicy,
+    software_adapter_policy: SoftwareAdapterPolicy,
 ) -> Result<(), String> {
     let manifest = ProjectManifest::load(project).map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     if manifest.graphics.software_adapter == software_adapter_policy {

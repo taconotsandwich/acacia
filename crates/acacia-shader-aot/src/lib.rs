@@ -43,8 +43,8 @@ pub use emit::{
     TextureSampleType, TextureViewDimension, VariantReflection, emit_registries, write_artifact_tree,
 };
 pub use package::{
-    BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderBackend, ShaderLibraryBuildError,
-    build_player_shader_library, build_shader_library, prepare_variant,
+    BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderLibraryBuildError, build_player_shader_library,
+    build_shader_library, prepare_variant,
 };
 pub use project::{
     CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource,

@@ -25,6 +25,7 @@ acacia-window = { path = "../acacia-window" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 # The managed reload a test puts in place of the scripts it never built.
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 
 [lints]
 workspace = true

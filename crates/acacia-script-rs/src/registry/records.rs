@@ -4,6 +4,8 @@ use alloc::boxed::Box;
 use core::any::Any;
 use core::mem::{align_of, size_of};
 
+use acacia_script_manifest::{FieldContainer, FieldKind};
+
 use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
@@ -85,78 +87,6 @@ pub type AccessList = &'static [AccessName];
 ///
 /// One variant per supported [`crate::fields::FieldValue`] type. The narrow
 /// integers (`i8`/`i16`/`u8`/`u16`) are distinct here so the manifest is exact,
-/// even though the editor's field vocabulary widens them to its 32-bit editors.
-/// `NodeRef`/`AssetRef` are the two reference kinds: both are
-/// authored as an inline id string, so they ride the same field payload path as
-/// a `String`, and the host maps them to the editor's node/asset pickers.
-#[repr(u32)]
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum FieldKind {
-    /// `bool`.
-    Bool = 0,
-    /// `i8` (widened to a 32-bit signed editor).
-    I8 = 1,
-    /// `i16` (widened to a 32-bit signed editor).
-    I16 = 2,
-    /// `i32`.
-    I32 = 3,
-    /// `i64`.
-    I64 = 4,
-    /// `u8` (widened to a 32-bit unsigned editor).
-    U8 = 5,
-    /// `u16` (widened to a 32-bit unsigned editor).
-    U16 = 6,
-    /// `u32`.
-    U32 = 7,
-    /// `u64`.
-    U64 = 8,
-    /// `f32`.
-    F32 = 9,
-    /// `f64`.
-    F64 = 10,
-    /// `char` (authored as a single-character string).
-    Char = 11,
-    /// `String`.
-    String = 12,
-    /// `glam::Vec2`.
-    Vec2 = 13,
-    /// `glam::Vec3`.
-    Vec3 = 14,
-    /// `glam::Vec4`.
-    Vec4 = 15,
-    /// `glam::Quat`.
-    Quat = 16,
-    /// A node reference ([`crate::NodeRef`]): an authored node UUID.
-    NodeRef = 17,
-    /// An asset reference (`acacia_core::AssetRef<T>`): an authored asset UUID.
-    AssetRef = 18,
-    /// A `#[serializable]` struct: its members are [`FieldMeta::children`],
-    /// authored as a nested table or as literal dotted keys (`stats.hp`).
-    Table = 19,
-    /// A `#[serializable]` unit enum: authored as one of
-    /// [`FieldMeta::variants`] by name.
-    Enum = 20,
-}
-
-/// The arity of one authored `#[field]`.
-///
-/// A dictionary is a [`FieldKind::Table`] field whose two
-/// [`FieldMeta::children`] are its `Key` and `Value`: it is authored as an
-/// array of `{ Key, Value }` rows, the shape C# authors a dictionary in.
-#[repr(u32)]
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum FieldContainer {
-    /// One value.
-    Single = 0,
-    /// A `Vec`: an authored array, in order.
-    List = 1,
-    /// A `BTreeSet` or `HashSet`: an authored array of distinct elements.
-    Set = 2,
-    /// A `BTreeMap` or `HashMap`: an authored array of `{ Key, Value }` rows
-    /// with distinct keys.
-    Dictionary = 3,
-}
-
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
 /// catalog type when applicable, its element [`FieldKind`], its arity and its
 /// inspector attributes. The derive emits a `static [FieldMeta; N]` per

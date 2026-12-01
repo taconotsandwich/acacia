@@ -4,9 +4,10 @@ use acacia_audio_spatial::AttenuationModelInternal;
 use std::collections::HashSet;
 
 use acacia_app::App;
+use acacia_core::AssetState;
 use acacia_core::Entity;
 use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioState};
@@ -136,7 +137,7 @@ fn update_source(
         && source
             .sound
             .as_ref()
-            .is_none_or(|sound| sound.id() != id || sound.state() == HandleState::NotLoaded)
+            .is_none_or(|sound| sound.id() != id || sound.state() == AssetState::NotLoaded)
         && let Some(server) = server
     {
         source.sound = Some(server.load::<AudioClip>(id));

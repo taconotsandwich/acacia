@@ -90,9 +90,9 @@ pub fn init_gpu_pipeline_resources(
         gpu,
         &acacia_gpu::api::SamplerDescriptor {
             label: Some("material_sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Linear,
-            min_filter: acacia_gpu::api::FilterMode::Linear,
-            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         },
     );

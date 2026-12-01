@@ -8,16 +8,15 @@
 //! These tests run the streaming/cleanup systems directly so they
 //! exercise the wiring without standing up the full plugin schedule.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::LocalTransform3D;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage,
-    TerrainTile, TileData, TileState, despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system,
-    terrain_streaming_system,
+    HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile, TileData,
+    TileState, despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system, terrain_streaming_system,
 };
 use glam::{UVec2, Vec2, Vec3};
 

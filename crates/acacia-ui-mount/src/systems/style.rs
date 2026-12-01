@@ -121,7 +121,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
         let mut i = 0;
         while i < state.css_handles.len() {
             match state.css_handles[i].state() {
-                acacia_loader::HandleState::Loaded => {
+                acacia_core::AssetState::Loaded => {
                     let id = state.css_handles[i].id();
                     let order = match state.css_asset_orders.get(&id).copied() {
                         Some(order) => order,
@@ -143,7 +143,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
                     // cloned stylesheet mounted in this canvas.
                     i += 1;
                 }
-                acacia_loader::HandleState::Failed | acacia_loader::HandleState::Missing => {
+                acacia_core::AssetState::Failed | acacia_core::AssetState::Missing => {
                     let id = state.css_handles[i].id();
                     tracing::debug!(%id, "external stylesheet is unavailable");
                     state.css_handles.swap_remove(i);

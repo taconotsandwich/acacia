@@ -18,7 +18,7 @@ impl Asset for OtherAsset {
 #[test]
 fn handle_new_is_not_loaded() {
     let h = Handle::<TestAsset>::new(AssetId::new());
-    assert_eq!(h.state(), HandleState::NotLoaded);
+    assert_eq!(h.state(), AssetState::NotLoaded);
     assert!(h.get().is_none());
     assert!(h.error().is_none());
 }
@@ -31,7 +31,7 @@ fn loaded_handles_share_a_payload_but_keep_reload_and_lifetime_independent() {
     let first = Handle::from_loaded(id, Arc::clone(&asset));
     let second = Handle::from_loaded(id, Arc::clone(&asset));
     assert_eq!(first.id(), id);
-    assert_eq!(first.state(), HandleState::Loaded);
+    assert_eq!(first.state(), AssetState::Loaded);
     assert_eq!(first.ref_count(), 1);
     assert!(first.error().is_none());
     assert!(Arc::ptr_eq(&first.get().unwrap(), &asset));
@@ -45,7 +45,7 @@ fn loaded_handles_share_a_payload_but_keep_reload_and_lifetime_independent() {
     assert!(weak.upgrade().is_some());
     first.set_missing();
     assert!(first.get().is_none());
-    assert_eq!(second.state(), HandleState::Loaded);
+    assert_eq!(second.state(), AssetState::Loaded);
     drop(second);
     assert!(weak.upgrade().is_none());
 }
@@ -54,7 +54,7 @@ fn loaded_handles_share_a_payload_but_keep_reload_and_lifetime_independent() {
 fn handle_state_not_loaded_to_loading() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     assert!(h.set_loading());
-    assert_eq!(h.state(), HandleState::Loading);
+    assert_eq!(h.state(), AssetState::Loading);
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn handle_state_loading_to_loaded() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     h.set_loading();
     assert!(h.set_loaded(TestAsset { value: 42 }));
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
     assert_eq!(h.get().unwrap().value, 42);
 }
 
@@ -71,7 +71,7 @@ fn handle_state_loading_to_failed() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     h.set_loading();
     assert!(h.set_failed(Arc::new(AssetError::NotFound("test".into()))));
-    assert_eq!(h.state(), HandleState::Failed);
+    assert_eq!(h.state(), AssetState::Failed);
     assert!(h.error().is_some());
     assert!(h.get().is_none());
 }
@@ -83,9 +83,9 @@ fn successful_reload_clears_previous_error() {
     assert!(h.set_failed(Arc::new(AssetError::NotFound("old".into()))));
     assert!(h.error().is_some());
 
-    h.inner.state.store(HandleState::Loading as u8, Ordering::Release);
+    h.inner.state.store(AssetState::Loading as u8, Ordering::Release);
     assert!(h.set_loaded(TestAsset { value: 7 }));
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
     assert!(h.error().is_none());
 }
 
@@ -95,7 +95,7 @@ fn later_failure_replaces_error_detail() {
     h.set_loading();
     assert!(h.set_failed(Arc::new(AssetError::NotFound("old".into()))));
 
-    h.inner.state.store(HandleState::Loading as u8, Ordering::Release);
+    h.inner.state.store(AssetState::Loading as u8, Ordering::Release);
     assert!(h.set_failed(Arc::new(AssetError::NoLoader("new".into()))));
     assert!(matches!(
         h.error().as_deref(),
@@ -134,9 +134,9 @@ fn handle_clones_share_state() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     let h2 = h.clone();
     h.set_loading();
-    assert_eq!(h2.state(), HandleState::Loading);
+    assert_eq!(h2.state(), AssetState::Loading);
     h.set_loaded(TestAsset { value: 99 });
-    assert_eq!(h2.state(), HandleState::Loaded);
+    assert_eq!(h2.state(), AssetState::Loaded);
     assert_eq!(h2.get().unwrap().value, 99);
 }
 
@@ -162,7 +162,7 @@ fn handle_cannot_skip_to_loaded() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     // Try to go directly from NotLoaded to Loaded -- state CAS should fail
     assert!(!h.set_loaded(TestAsset { value: 1 }));
-    assert_eq!(h.state(), HandleState::NotLoaded);
+    assert_eq!(h.state(), AssetState::NotLoaded);
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn untyped_handle_from_typed() {
     let id = h.id();
     let untyped = UntypedHandle::from_typed(&h);
     assert_eq!(untyped.id(), id);
-    assert_eq!(untyped.state(), HandleState::NotLoaded);
+    assert_eq!(untyped.state(), AssetState::NotLoaded);
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn untyped_handle_typed_round_trip() {
     let untyped = UntypedHandle::from_typed(&h);
     let recovered = untyped.typed::<TestAsset>().expect("downcast should work");
     assert_eq!(recovered.id(), h.id());
-    assert_eq!(recovered.state(), HandleState::Loaded);
+    assert_eq!(recovered.state(), AssetState::Loaded);
     assert_eq!(recovered.get().unwrap().value, 77);
 }
 
@@ -212,7 +212,7 @@ fn concurrent_set_loaded_from_multiple_threads() {
     let results: Vec<bool> = handles.into_iter().map(|jh| jh.join().unwrap()).collect();
     let success_count = results.iter().filter(|&&r| r).count();
     assert_eq!(success_count, 1, "exactly one thread should succeed");
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
 }
 
 #[test]
@@ -246,11 +246,11 @@ fn reload_with_swaps_data() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     h.set_loading();
     h.set_loaded(TestAsset { value: 1 });
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
     assert_eq!(h.get().unwrap().value, 1);
 
     assert!(h.reload_with(TestAsset { value: 2 }));
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
     assert_eq!(h.get().unwrap().value, 2);
 }
 
@@ -258,11 +258,11 @@ fn reload_with_swaps_data() {
 fn reload_with_fails_when_not_loaded() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     assert!(!h.reload_with(TestAsset { value: 99 }));
-    assert_eq!(h.state(), HandleState::NotLoaded);
+    assert_eq!(h.state(), AssetState::NotLoaded);
 
     h.set_loading();
     assert!(!h.reload_with(TestAsset { value: 99 }));
-    assert_eq!(h.state(), HandleState::Loading);
+    assert_eq!(h.state(), AssetState::Loading);
 }
 
 #[test]
@@ -273,7 +273,7 @@ fn untyped_erased_set_loaded() {
 
     let data: Box<dyn Any + Send + Sync> = Box::new(TestAsset { value: 55 });
     assert!(untyped.erased_set_loaded(data));
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
     assert_eq!(h.get().unwrap().value, 55);
 }
 
@@ -285,7 +285,7 @@ fn untyped_erased_set_loaded_wrong_type_fails() {
 
     let data: Box<dyn Any + Send + Sync> = Box::new(OtherAsset);
     assert!(!untyped.erased_set_loaded(data));
-    assert_eq!(h.state(), HandleState::Loading);
+    assert_eq!(h.state(), AssetState::Loading);
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn untyped_erased_set_failed() {
     let untyped = UntypedHandle::from_typed(&h);
 
     assert!(untyped.erased_set_failed(Arc::new(AssetError::NotFound("dep failed".into()))));
-    assert_eq!(h.state(), HandleState::Failed);
+    assert_eq!(h.state(), AssetState::Failed);
 }
 
 #[test]
@@ -303,11 +303,11 @@ fn set_missing_from_loaded_clears_data() {
     let h = Handle::<TestAsset>::new(AssetId::new());
     h.set_loading();
     h.set_loaded(TestAsset { value: 42 });
-    assert_eq!(h.state(), HandleState::Loaded);
+    assert_eq!(h.state(), AssetState::Loaded);
     assert!(h.get().is_some());
 
     assert!(h.set_missing());
-    assert_eq!(h.state(), HandleState::Missing);
+    assert_eq!(h.state(), AssetState::Missing);
     assert!(h.get().is_none(), "data should be cleared after set_missing");
 }
 
@@ -319,6 +319,6 @@ fn erased_set_missing_from_loaded() {
     let untyped = UntypedHandle::from_typed(&h);
 
     untyped.erased_set_missing();
-    assert_eq!(h.state(), HandleState::Missing);
+    assert_eq!(h.state(), AssetState::Missing);
     assert!(h.get().is_none());
 }

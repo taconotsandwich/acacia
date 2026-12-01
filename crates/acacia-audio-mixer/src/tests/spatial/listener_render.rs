@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_spatial::AudioListener;
 use acacia_audio_spatial::HrtfSpatializer;
@@ -10,7 +11,7 @@ use acacia_audio_spatial::PanningSpatializer;
 use acacia_audio_spatial::PreparedSpatializers;
 use acacia_audio_spatial::SpatialParams;
 use acacia_audio_voice::voice::{
-    monitor::{PlaybackState, VoiceMonitor, VoiceMonitorInternal},
+    monitor::{VoiceMonitor, VoiceMonitorInternal},
     source::VoiceSource,
 };
 use glam::Vec3;
@@ -213,7 +214,7 @@ fn weighted_spatializers_have_independent_histories_and_preserve_tails() {
     );
     close(&render::<2>(&mut engine), &[0.0; 2]);
     close(&render::<2>(&mut engine), &[0.25, 0.75]);
-    assert_eq!(monitor.read().state, PlaybackState::Finished);
+    assert_eq!(monitor.read().state, AudioRenderState::Finished);
     assert!(engine.active_voices.is_empty());
 }
 
@@ -323,8 +324,8 @@ fn physical_voice_selection_uses_each_voices_listener_mask() {
         },
     );
     close(&render::<2>(&mut engine), &[0.0, 1.0]);
-    assert_eq!(far.read().state, PlaybackState::Virtualized);
-    assert_eq!(near.read().state, PlaybackState::Playing);
+    assert_eq!(far.read().state, AudioRenderState::Virtualized);
+    assert_eq!(near.read().state, AudioRenderState::Playing);
 }
 
 #[test]

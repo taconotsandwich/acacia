@@ -38,7 +38,7 @@ fn counted_scene_references(
     if world
         .resource::<AssetServer>()
         .get_untyped_handle(calls.root)
-        .is_some_and(|handle| handle.state() == HandleState::Loaded)
+        .is_some_and(|handle| handle.state() == AssetState::Loaded)
     {
         vec!["project://assets/collector-missing.scene-data".into()]
     } else {
@@ -161,7 +161,7 @@ fn republished_references(
         assert!(metadata.handle.reload_with(ReferenceMetadata(Some(
             "project://assets/republished-missing.scene-data".into()
         ))));
-        assert_eq!(metadata.handle.state(), HandleState::Loaded);
+        assert_eq!(metadata.handle.state(), AssetState::Loaded);
     }
     references
 }
@@ -177,7 +177,7 @@ fn republished_loaded_metadata_is_reconfirmed_before_activation() {
         server.register_loader(MetadataLoader);
         server.load_from_bytes::<ReferenceMetadata>(AssetId::new(), b"")
     };
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     app.world.insert_resource(RepublishingMetadata {
         handle,
         child,

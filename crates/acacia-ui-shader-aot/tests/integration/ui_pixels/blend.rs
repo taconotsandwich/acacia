@@ -7,8 +7,9 @@
 // target stores, and every blend is computed over those.
 
 use super::{CanvasMode, assert_pixel, render_in};
+use acacia_ui_api::UiBlendMode;
 use acacia_ui_paint::batch::{BatchKind, UiBatch};
-use acacia_ui_paint::{ClipId, UiBlendMode, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
+use acacia_ui_paint::{ClipId, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
 
 const BACKDROP: [u8; 3] = [51, 153, 204];
 const SOURCE: [u8; 3] = [178, 77, 102];

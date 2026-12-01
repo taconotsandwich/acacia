@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use acacia_asset::{AssetGroupCompressionV1, AssetGroupV1, encode_asset_group_v1};
-use acacia_core::AssetId;
-use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId, TomlCatalog};
-use acacia_loader::handle::HandleState;
+use acacia_asset::{AssetGroupV1, encode_asset_group_v1};
+use acacia_core::AssetState;
+use acacia_core::{AssetId, PackCompression};
+use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId, TomlCatalog};
 use acacia_loader::server::{AssetEvent, AssetServer};
 use acacia_loader::{
     BinaryCatalog, Bytes, BytesLoader, DevelopmentCatalog, DevelopmentProvider, LocalProvider, Text, TextLoader,
@@ -34,10 +34,10 @@ fn wait_for_handle_loaded<T: acacia_core::Asset>(handle: &acacia_loader::Handle<
     let start = std::time::Instant::now();
     loop {
         let state = handle.state();
-        if state == HandleState::Loaded {
+        if state == AssetState::Loaded {
             return;
         }
-        if state == HandleState::Failed {
+        if state == AssetState::Failed {
             panic!(
                 "handle entered Failed state: {:?}",
                 handle.error().map(|e| e.to_string())
@@ -66,7 +66,7 @@ fn full_round_trip_pack_catalog_load() {
 
     // 3. Pack both assets into the runtime's compact V1 content group.
     let encoded_group = encode_asset_group_v1(
-        AssetGroupCompressionV1::None,
+        PackCompression::None,
         &[(binary_id, binary_bytes.as_slice()), (text_id, text_bytes.as_slice())],
     )
     .expect("failed to encode group file");
@@ -112,7 +112,7 @@ fn full_round_trip_pack_catalog_load() {
     let groups = vec![GroupDescriptor {
         id: group_id,
         file: "group_0.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     }];
 
@@ -170,7 +170,7 @@ fn full_round_trip_pack_catalog_load() {
         .load_key::<Bytes>("project://assets/data/payload.bin")
         .expect("key lookup should succeed");
     assert_eq!(binary_by_key.id(), binary_id);
-    assert_eq!(binary_by_key.state(), HandleState::Loaded);
+    assert_eq!(binary_by_key.state(), AssetState::Loaded);
 
     // Cleanup
     let _ = std::fs::remove_dir_all(&tmp);
@@ -285,13 +285,13 @@ fn toml_and_binary_catalog_agree() {
         GroupDescriptor {
             id: GroupId(1),
             file: "group_0.bin".to_string(),
-            compression: Compression::Lz4,
+            compression: PackCompression::Lz4,
             always_loaded: false,
         },
         GroupDescriptor {
             id: GroupId(2),
             file: "group_1.bin".to_string(),
-            compression: Compression::None,
+            compression: PackCompression::None,
             always_loaded: false,
         },
     ];
@@ -304,11 +304,7 @@ fn toml_and_binary_catalog_agree() {
     let toml_str = {
         let mut s = String::from("schema = 1\n\n");
         for g in &groups {
-            let comp = match g.compression {
-                Compression::None => "none",
-                Compression::Lz4 => "lz4",
-                Compression::Zstd => "zstd",
-            };
+            let comp = g.compression.as_str();
             s.push_str(&format!(
                 "[[groups]]\nid = {}\nfile = \"{}\"\ncompression = \"{}\"\n\n",
                 g.id.0, g.file, comp
@@ -438,7 +434,7 @@ fn app_integration_with_all_plugins() {
     };
 
     // 5. Verify the handle is Loaded immediately (sync path)
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     let loaded_binary = handle.get().expect("binary asset should be loaded");
     assert_eq!(loaded_binary.bytes, BINARY_BYTES);
 
@@ -473,7 +469,7 @@ fn app_integration_with_all_plugins() {
         let server = app.world.resource::<AssetServer>();
         server.load_from_bytes::<Text>(text_id, TEXT_BYTES)
     };
-    assert_eq!(text_handle.state(), HandleState::Loaded);
+    assert_eq!(text_handle.state(), AssetState::Loaded);
     assert_eq!(text_handle.get().unwrap().text.as_bytes(), TEXT_BYTES);
 
     // Two more updates to flush the text event

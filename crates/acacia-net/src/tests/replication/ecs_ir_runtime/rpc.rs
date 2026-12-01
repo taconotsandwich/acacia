@@ -178,8 +178,8 @@ pub(super) fn pair() -> (App, App) {
 }
 
 fn pair_with_direction(direction: ScriptRpcDirection) -> (App, App) {
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut server = empty_metadata_app(SessionRole::Server);
+    let mut client = empty_metadata_app(SessionRole::Client);
     register(&mut server, direction);
     register(&mut client, direction);
     pump(&mut server, &mut client);
@@ -291,7 +291,7 @@ fn entity_rpc_dispatch_rechecks_owner_lifetime_and_session() {
                 server
                     .world
                     .resource::<ReplicationBridgeSession>()
-                    .transition(ReplicationBridgeRole::Server, 2)
+                    .transition(SessionRole::Server, 2)
                     .unwrap();
             }
             _ => {
@@ -307,7 +307,7 @@ fn entity_rpc_dispatch_rechecks_owner_lifetime_and_session() {
 
 #[test]
 fn entity_rpc_send_reports_unready_recipient_without_queuing() {
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut client = empty_metadata_app(SessionRole::Client);
     register(&mut client, ScriptRpcDirection::Server);
     let (entity, _) = target(&mut client, 7);
     assert_eq!(
@@ -319,8 +319,8 @@ fn entity_rpc_send_reports_unready_recipient_without_queuing() {
 #[test]
 fn entity_rpc_contract_mismatch_prevents_peer_readiness() {
     for mismatch in 0..5 {
-        let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-        let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+        let mut server = empty_metadata_app(SessionRole::Server);
+        let mut client = empty_metadata_app(SessionRole::Client);
         register(&mut server, ScriptRpcDirection::Server);
         register(&mut client, ScriptRpcDirection::Server);
         client.world.insert_resource(ScriptRpcInbox::default());
@@ -394,7 +394,7 @@ fn entity_rpc_registration_change_restarts_handshake_and_discards_pending_calls(
 fn entity_rpc_cannot_bypass_readiness_or_ownership() {
     for before_ready in [true, false] {
         let mut server = if before_ready {
-            let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
+            let mut app = empty_metadata_app(SessionRole::Server);
             register(&mut app, ScriptRpcDirection::Server);
             ecs_ir_apply(&mut app.world);
             app

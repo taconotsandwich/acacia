@@ -9,7 +9,8 @@ use acacia_script_time::time::TimeResource;
 use crate::core::{clock::Instant, net::ConnectionId};
 
 use super::ecs_ir_wire::EcsIrClockSample;
-use super::{EcsIrReplicationStatus, ReplicationBridgeRole, ReplicationBridgeSession};
+use super::{EcsIrReplicationStatus, ReplicationBridgeSession};
+use crate::core::net::SessionRole;
 
 const PROBE_INTERVAL: Duration = Duration::from_secs(1);
 const SAMPLE_LIFETIME: Duration = Duration::from_secs(5);
@@ -154,7 +155,7 @@ pub(crate) fn read_network_time(
 ) -> Option<NetworkTime> {
     let session = bridge.status();
     match session.role {
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host => {
+        SessionRole::Server | SessionRole::Host => {
             if peer.0 != 0 && !bridge.peers().contains(&peer) {
                 return None;
             }
@@ -167,7 +168,7 @@ pub(crate) fn read_network_time(
                 sample_age: 0.0,
             })
         }
-        ReplicationBridgeRole::Client if status?.current_peer_ready(bridge, peer) => {
+        SessionRole::Client if status?.current_peer_ready(bridge, peer) => {
             clock?.read(session.generation, peer, Instant::now())
         }
         _ => None,

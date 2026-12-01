@@ -1,6 +1,7 @@
+use acacia_core::{CompareFunction, FilterMode};
 use acacia_rhi::{
-    AddressMode, AddressSpace, CompareFunction, FilterMode, MemoryIntent, MipmapFilterMode, SamplerBorderColor,
-    TextureDescriptor, TextureDimension, TextureUsages, TextureViewDimension,
+    AddressMode, AddressSpace, MemoryIntent, SamplerBorderColor, TextureDescriptor, TextureDimension, TextureUsages,
+    TextureViewDimension,
 };
 use objc2_metal::{
     MTLCompareFunction, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor, MTLSamplerMinMagFilter,
@@ -103,10 +104,10 @@ pub(super) fn min_mag_filter(value: FilterMode) -> MTLSamplerMinMagFilter {
         FilterMode::Linear => MTLSamplerMinMagFilter::Linear,
     }
 }
-pub(super) fn mip_filter(value: MipmapFilterMode) -> MTLSamplerMipFilter {
+pub(super) fn mip_filter(value: FilterMode) -> MTLSamplerMipFilter {
     match value {
-        MipmapFilterMode::Nearest => MTLSamplerMipFilter::Nearest,
-        MipmapFilterMode::Linear => MTLSamplerMipFilter::Linear,
+        FilterMode::Nearest => MTLSamplerMipFilter::Nearest,
+        FilterMode::Linear => MTLSamplerMipFilter::Linear,
     }
 }
 pub(super) fn address_mode(value: AddressMode, border: Option<SamplerBorderColor>) -> MTLSamplerAddressMode {

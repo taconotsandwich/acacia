@@ -1,8 +1,9 @@
 use super::*;
+use acacia_ui_api::UiImageSampler;
 
 use crate::batch::UiBatch;
 use crate::clip::ClipId;
-use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiImageSampler, UiTextInstance};
+use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiTextInstance};
 
 mod background;
 mod fit;

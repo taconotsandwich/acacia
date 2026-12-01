@@ -24,7 +24,7 @@ use crate::camera_selection::{Render2DView, active_render_camera2d};
 use crate::instance::SpriteInstance;
 use crate::render_feature::{CollectedFrame, CollectedSprite, SpriteCollectScratch, collect_sprites_into};
 use crate::render_resources::SpriteRenderResources;
-use crate::sprite_asset::AlphaMode;
+use crate::sprite_asset::SpriteAlphaEncoding;
 
 /// `AssetId(Texture) → TextureHandle` map for sprite normal-map images that
 /// already have a GPU texture allocated.
@@ -166,12 +166,12 @@ impl Resource for SpritePreparedFrame {}
 pub struct PreparedAtlas {
     pub asset_id: AssetId,
     pub texture: TextureHandle,
-    pub alpha_mode: AlphaMode,
+    pub alpha_mode: SpriteAlphaEncoding,
 }
 
 struct PreparedAtlasMeta {
     texture: TextureHandle,
-    alpha_mode: AlphaMode,
+    alpha_mode: SpriteAlphaEncoding,
 }
 
 #[derive(Default)]
@@ -370,7 +370,9 @@ fn build_prepared_atlases_into(
         PreparedAtlas {
             asset_id: *id,
             texture: entry.map(|e| e.texture).unwrap_or(TextureHandle::PLACEHOLDER),
-            alpha_mode: entry.map(|e| e.alpha_mode).unwrap_or(AlphaMode::Premultiplied),
+            alpha_mode: entry
+                .map(|e| e.alpha_mode)
+                .unwrap_or(SpriteAlphaEncoding::Premultiplied),
         }
     }));
     metadata.clear();

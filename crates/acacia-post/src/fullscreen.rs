@@ -55,8 +55,8 @@ impl FullscreenPipelineRes {
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("fullscreen_sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Linear,
-            min_filter: acacia_gpu::api::FilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
 

@@ -11,10 +11,11 @@ use super::{
     ScriptRpcContext, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod, ScriptRpcPhase, budget::RpcSendPermit,
 };
 use crate::core::net::ConnectionId;
+use crate::core::net::SessionRole;
 use crate::prediction::{InputBuffer, InputFrame, InputSeq};
 use crate::replication::{
-    EcsIrReplicationStatus, EcsIrScriptKey, EcsIrSnapshotBatch, NetworkEntityId, ReplicationBridgeRole,
-    ReplicationBridgeSession, network_identity, network_input_ack,
+    EcsIrReplicationStatus, EcsIrScriptKey, EcsIrSnapshotBatch, NetworkEntityId, ReplicationBridgeSession,
+    network_identity, network_input_ack,
 };
 
 use crate::replication::script_state::ScriptState;
@@ -47,7 +48,7 @@ impl Attachment {
             return false;
         };
         let session = bridge.status();
-        session.role == ReplicationBridgeRole::Client
+        session.role == SessionRole::Client
             && session.generation == self.generation
             && session.local_client_id == Some(self.owner)
             && world
@@ -104,7 +105,7 @@ pub(crate) fn queue(world: &mut World, request: PredictionRequest) -> Result<Arc
         .status();
     let identity = network_identity(world, entity).ok_or(ScriptRpcError::UnknownEntity)?;
     let owner = session.local_client_id.ok_or(ScriptRpcError::NotOwner)?;
-    if session.role != ReplicationBridgeRole::Client || identity.owner != Some(owner) {
+    if session.role != SessionRole::Client || identity.owner != Some(owner) {
         return Err(ScriptRpcError::NotOwner);
     }
     let attachment =

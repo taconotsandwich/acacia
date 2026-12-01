@@ -1,5 +1,6 @@
-use super::{MarkerWriter, PlaybackState, RenderProgress, VoiceMonitor};
+use super::{MarkerWriter, RenderProgress, VoiceMonitor};
 use crate::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::vector::DspVec;
 use std::sync::{
@@ -57,7 +58,7 @@ impl Default for DeliveryQueue {
 enum Publication {
     State {
         monitor: VoiceMonitor,
-        state: PlaybackState,
+        state: AudioRenderState,
         sample: u64,
         delivered: bool,
     },
@@ -121,7 +122,7 @@ impl DeliveryQueue {
             let monitor = match publication {
                 Publication::State { monitor, .. } | Publication::Progress { monitor, .. } => monitor,
             };
-            monitor.update(PlaybackState::Stopped, sample);
+            monitor.update(AudioRenderState::Stopped, sample);
         }
     }
 }
@@ -167,18 +168,18 @@ impl VoiceMonitor {
         }
     }
 
-    pub(super) fn defer_status(&self, state: PlaybackState, sample: u64) -> bool {
+    pub(super) fn defer_status(&self, state: AudioRenderState, sample: u64) -> bool {
         let Some(route) = &self.1 else {
             return false;
         };
         if route.generation != route.queue.0.generation.load(Ordering::Relaxed) {
-            Self(Arc::clone(&self.0), None).update(PlaybackState::Stopped, sample);
+            Self(Arc::clone(&self.0), None).update(AudioRenderState::Stopped, sample);
             return true;
         }
         let previous = route.state.load(Ordering::Relaxed);
         // Each prepared block carries its current state. If an earlier block
         // misses its deadline, the next copied block still publishes playback.
-        if !PlaybackState::from_code(previous).is_terminal() {
+        if !AudioRenderState::from_code(previous).is_terminal() {
             route.state.store(state as u8, Ordering::Relaxed);
             let mut publications = route.queue.0.publications.lock().expect("audio status staging");
             // A voice cancelled before rendering owns no queued PCM. Retire it

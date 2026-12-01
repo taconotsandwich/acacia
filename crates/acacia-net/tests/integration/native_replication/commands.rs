@@ -90,7 +90,7 @@ fn queued_ownership_revalidates_entity_peer_and_session_at_flush() {
             }
             _ => {
                 let bridge = world.resource::<ReplicationBridgeSession>();
-                bridge.transition(ReplicationBridgeRole::Server, 2).unwrap();
+                bridge.transition(SessionRole::Server, 2).unwrap();
                 bridge.connect_peer(PEER).unwrap();
             }
         }
@@ -113,7 +113,7 @@ fn rust_ownership_requires_authority_and_a_host_command_scope() {
     );
     world
         .resource::<ReplicationBridgeSession>()
-        .transition(ReplicationBridgeRole::Client, 2)
+        .transition(SessionRole::Client, 2)
         .unwrap();
     assert_eq!(
         ctx.set_network_owner(entity, Some(PEER)),
@@ -151,7 +151,7 @@ fn queued_peer_disconnect_revalidates_peer_and_session_at_flush() {
         match invalidation {
             0 => assert!(bridge.disconnect_peer(PEER)),
             _ => {
-                bridge.transition(ReplicationBridgeRole::Server, 2).unwrap();
+                bridge.transition(SessionRole::Server, 2).unwrap();
                 bridge.connect_peer(PEER).unwrap();
             }
         }
@@ -179,7 +179,7 @@ fn rust_peer_disconnect_requires_authority_and_ignores_absent_peers() {
     );
     app.world
         .resource::<ReplicationBridgeSession>()
-        .transition(ReplicationBridgeRole::Client, 2)
+        .transition(SessionRole::Client, 2)
         .unwrap();
     assert_eq!(
         ctx.disconnect_network_peer(PEER),

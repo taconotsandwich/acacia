@@ -1,3 +1,5 @@
+use acacia_ui_api::UiImageSampler;
+
 use super::scissor::*;
 use super::*;
 

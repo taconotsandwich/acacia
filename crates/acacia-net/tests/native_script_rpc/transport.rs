@@ -9,13 +9,13 @@ fn address(port: u16) -> SocketAddr {
     ([127, 0, 0, 1], port).into()
 }
 
-fn side(fabric: &LoopbackFabric, local: SocketAddr, role: ReplicationBridgeRole) -> Fixture {
+fn side(fabric: &LoopbackFabric, local: SocketAddr, role: SessionRole) -> Fixture {
     let mut fixture = Fixture::new(role);
     fixture
         .app
         .world
         .resource::<ReplicationBridgeSession>()
-        .transition(ReplicationBridgeRole::Offline, 2)
+        .transition(SessionRole::Offline, 2)
         .unwrap();
     fixture.app.add_plugin(
         NetPlugin::new()
@@ -39,8 +39,8 @@ pub(super) fn tick(server: &mut Fixture, client: &mut Fixture) {
 
 pub(super) fn pair() -> (Fixture, Fixture, ConnectionId, ConnectionId) {
     let fabric = LoopbackFabric::new();
-    let mut server = side(&fabric, address(7101), ReplicationBridgeRole::Server);
-    let mut client = side(&fabric, address(7102), ReplicationBridgeRole::Client);
+    let mut server = side(&fabric, address(7101), SessionRole::Server);
+    let mut client = side(&fabric, address(7102), SessionRole::Client);
     server
         .app
         .world
@@ -129,7 +129,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
     assert!(network_input_ack(&client.app.world, replica, script).is_none());
     assert_eq!(
         client.app.world.resource::<ReplicationBridgeSession>().status().role,
-        ReplicationBridgeRole::Offline
+        SessionRole::Offline
     );
 
     client

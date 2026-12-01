@@ -63,8 +63,8 @@ pub use diffusion_profile::{
 };
 pub use draw::{
     AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw,
-    MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw, UploadColorSpace,
-    create_model_bind_group, create_model_bind_group_layout, upload_image_texture,
+    MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw, create_model_bind_group,
+    create_model_bind_group_layout, upload_image_texture,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
 pub use gpu_driven_lit::{
@@ -90,18 +90,16 @@ pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
-    MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialPipelineKind, MaterialStore, SamplerFilter,
-    SamplerWrap, TextureSampler,
+    MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore, TextureSampler,
 };
 pub use material_instance::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialNumber,
     MaterialPropertyValue,
 };
 pub use material_shader::{
-    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialDepthCompare, MaterialFrontFace, MaterialPass,
-    MaterialPassDescriptor, MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler,
-    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureColorSpace,
-    material_binding_signature, material_property_key,
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
+    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler, MaterialSamplerDescriptor,
+    MaterialShader, MaterialShaderDescriptor, material_binding_signature, material_property_key,
 };
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,

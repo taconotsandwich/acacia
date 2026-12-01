@@ -1,7 +1,5 @@
-use acacia_core::{AssetId, AssetRef};
-use acacia_material::{
-    MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyValue, MaterialShader, MaterialTextureColorSpace,
-};
+use acacia_core::{AssetId, AssetRef, TextureColorSpace};
+use acacia_material::{MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyValue, MaterialShader};
 
 use crate::compile_material_instance_descriptor;
 
@@ -42,7 +40,7 @@ fn shader() -> (AssetId, MaterialShader) {
                     binding: 1,
                     sampler_binding: 2,
                     visibility: acacia_rhi::ShaderStages::FRAGMENT,
-                    color_space: MaterialTextureColorSpace::Srgb,
+                    color_space: TextureColorSpace::Srgb,
                     default: AssetRef::nil(),
                 },
             ],

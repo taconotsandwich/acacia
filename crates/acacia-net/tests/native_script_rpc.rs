@@ -3,12 +3,13 @@
 use acacia_app::App;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
 use acacia_net::{
+    SessionRole,
     authority::NetworkOwner,
     core::net::ConnectionId,
     network_methods,
     replication::{
         EcsIrReplicationPlugin, EcsIrReplicationStatus, NetworkEntityMappings, NetworkScriptCommands,
-        ReplicationBridgeRole, ReplicationBridgeSession, script::NativeScriptReplication,
+        ReplicationBridgeSession, script::NativeScriptReplication,
     },
     rpc::{ScriptRpcContext, ScriptRpcInbox, generated::method_id, wire::EntityRef},
 };
@@ -145,7 +146,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(role: ReplicationBridgeRole) -> Self {
+    fn new(role: SessionRole) -> Self {
         let mut world = World::new();
         PendingScriptFields::register(&mut world);
         world.register_component::<NetworkOwner>("NetworkOwner");
@@ -185,7 +186,7 @@ impl Fixture {
         });
         let bridge = app.world.resource::<ReplicationBridgeSession>();
         bridge.transition(role, 1).unwrap();
-        if role == ReplicationBridgeRole::Client {
+        if role == SessionRole::Client {
             bridge.bind_local_client(Some(PEER)).unwrap();
         }
         bridge.connect_peer(PEER).unwrap();
@@ -271,8 +272,8 @@ fn pump(server: &mut Fixture, client: &mut Fixture) {
 }
 
 fn ready_pair() -> (Fixture, Fixture, Entity, Entity) {
-    let mut server = Fixture::new(ReplicationBridgeRole::Server);
-    let mut client = Fixture::new(ReplicationBridgeRole::Client);
+    let mut server = Fixture::new(SessionRole::Server);
+    let mut client = Fixture::new(SessionRole::Client);
     let entity = server.spawn();
     pump(&mut server, &mut client);
     for side in [&server, &client] {
@@ -362,8 +363,8 @@ fn malformed_arguments_are_rejected_before_the_native_handler_runs() {
 
 #[test]
 fn rpc_only_script_spawns_and_dispatches_without_dummy_replicated_fields() {
-    let mut server = Fixture::new(ReplicationBridgeRole::Server);
-    let mut client = Fixture::new(ReplicationBridgeRole::Client);
+    let mut server = Fixture::new(SessionRole::Server);
+    let mut client = Fixture::new(SessionRole::Client);
     let entity = server.app.world.spawn();
     let name = concat!(env!("CARGO_CRATE_NAME"), "::RpcOnly");
     let mut pending = PendingScriptFields::default();

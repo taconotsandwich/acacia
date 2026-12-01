@@ -120,8 +120,8 @@ pub fn project_image(
 fn player_runtime(
     target: acacia_build::TargetPlatform,
     runtime: TestRuntime,
-) -> Result<(acacia_build::BuildProfile, Option<acacia_build::ManagedRuntimeRequest>), TestFailure> {
-    use acacia_build::{BuildProfile, ManagedRuntimeRequest, TargetPlatform};
+) -> Result<(acacia_build::BuildProfile, Option<acacia_build::ManagedHostMode>), TestFailure> {
+    use acacia_build::{BuildProfile, ManagedHostMode, TargetPlatform};
     match runtime {
         TestRuntime::Default => Ok((BuildProfile::Dev, None)),
         _ if target == TargetPlatform::Web => Err(TestFailure::new(
@@ -133,8 +133,8 @@ fn player_runtime(
             "mobile Player tests require NativeAOT; CoreCLR is unavailable",
         )),
         TestRuntime::Nativeaot if target.requires_nativeaot() => Ok((BuildProfile::Release, None)),
-        TestRuntime::Coreclr => Ok((BuildProfile::Release, Some(ManagedRuntimeRequest::CoreClr))),
-        TestRuntime::Nativeaot => Ok((BuildProfile::Release, Some(ManagedRuntimeRequest::NativeAot))),
+        TestRuntime::Coreclr => Ok((BuildProfile::Release, Some(ManagedHostMode::CoreClr))),
+        TestRuntime::Nativeaot => Ok((BuildProfile::Release, Some(ManagedHostMode::NativeAot))),
     }
 }
 

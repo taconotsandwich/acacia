@@ -1,6 +1,6 @@
+use acacia_core::BodyType;
 use acacia_ecs::system::param::ResMut;
 
-use crate::components::BodyType2D;
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
@@ -69,7 +69,7 @@ pub fn physics_sync_2d(
         .extend(rigidbodies.iter().map(|(e, rb)| (e, rb.world)));
 
     let static_rigidbody = Rigidbody2D {
-        body_type: BodyType2D::Static,
+        body_type: BodyType::Static,
         ..Rigidbody2D::default()
     };
     for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {

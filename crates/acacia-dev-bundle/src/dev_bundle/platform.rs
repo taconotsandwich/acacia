@@ -29,7 +29,7 @@ impl HostPlatform {
 
     fn default_target(self) -> Result<TargetPlatform, String> {
         match self {
-            Self::MacOs => Ok(TargetPlatform::MacOs),
+            Self::MacOs => Ok(TargetPlatform::MacOS),
             Self::Linux => {
                 let os_release = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
                 detect_linux_target(&os_release)
@@ -39,13 +39,13 @@ impl HostPlatform {
 
     fn validate_target(self, target: TargetPlatform) -> Result<(), String> {
         match (self, target) {
-            (Self::MacOs, TargetPlatform::MacOs) => Ok(()),
+            (Self::MacOs, TargetPlatform::MacOS) => Ok(()),
             (Self::Linux, target) if target.is_linux() => Ok(()),
             (Self::MacOs, target) if target.is_linux() => Err(format!(
                 "target platform '{}' is a Linux desktop bundle and must be built on a Linux host",
                 target.id()
             )),
-            (Self::Linux, TargetPlatform::MacOs) => {
+            (Self::Linux, TargetPlatform::MacOS) => {
                 Err("target platform 'macos' must be built on Apple Silicon macOS".to_string())
             }
             _ => Err(format!(
@@ -83,7 +83,7 @@ fn detect_linux_target(os_release: &str) -> Result<TargetPlatform, String> {
         .chain(id_like.split_whitespace())
         .collect::<Vec<_>>();
     let target = if families.iter().any(|value| matches!(*value, "steamos" | "holo")) {
-        TargetPlatform::SteamOs
+        TargetPlatform::SteamOS
     } else if families
         .iter()
         .any(|value| matches!(*value, "fedora" | "rhel" | "centos"))

@@ -136,8 +136,8 @@ pub use sort_key::{
     decode_translucent, encode,
 };
 pub use sprite_asset::{
-    AlphaMode, AtlasSpriteEntry, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteMesh, SpriteWrap,
-    StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas, TextureAtlas,
+    AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
+    StoredTextureAtlas, TextureAtlas,
 };
 #[cfg(feature = "ui-integration")]
 pub use ui_integration::{register_ui_integration, resolve_sprite_ui_image};

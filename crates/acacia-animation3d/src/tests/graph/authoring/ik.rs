@@ -3,7 +3,8 @@
 //! still constrains the solve once the graph has been through its binary.
 
 use acacia_core::Entity;
-use acacia_graph::{GraphElementId, GraphValue, PortCapacity, VariableId};
+use acacia_core::PortCapacity;
+use acacia_graph::{GraphElementId, GraphValue, VariableId};
 use glam::{EulerRot, Mat4, Quat, Vec3};
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;

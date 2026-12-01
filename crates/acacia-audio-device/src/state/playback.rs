@@ -1,8 +1,9 @@
 use super::AudioState;
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor};
 
 impl AudioState {
     pub fn voice_monitor(&self, voice: VoiceId) -> Option<VoiceMonitor> {
@@ -41,7 +42,7 @@ impl AudioState {
             if !tracked.monitor.read().state.is_terminal() {
                 tracked
                     .monitor
-                    .update(PlaybackState::Stopped, self.clock.current_samples());
+                    .update(AudioRenderState::Stopped, self.clock.current_samples());
             }
         }
         self.tracked_voices.clear();

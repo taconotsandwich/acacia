@@ -1,3 +1,5 @@
+use acacia_core::PackCompression;
+
 use super::*;
 use crate::catalog::Catalog;
 
@@ -51,7 +53,7 @@ fn development_provider_reads_cache_file() {
     let group = GroupDescriptor {
         id: GroupId(0),
         file: "test_asset.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let entry = CatalogEntry {
@@ -79,7 +81,7 @@ fn development_provider_missing_file_returns_error() {
     let group = GroupDescriptor {
         id: GroupId(0),
         file: "missing.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let entry = CatalogEntry {
@@ -111,7 +113,7 @@ fn development_provider_rejects_parent_cache_path() {
     let group = GroupDescriptor {
         id: GroupId(0),
         file: "../outside.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let entry = CatalogEntry {
@@ -155,7 +157,7 @@ fn development_provider_rejects_symlink_escape() {
         let group = GroupDescriptor {
             id: GroupId(0),
             file: "link/asset.bin".to_string(),
-            compression: Compression::None,
+            compression: PackCompression::None,
             always_loaded: false,
         };
         let entry = CatalogEntry {

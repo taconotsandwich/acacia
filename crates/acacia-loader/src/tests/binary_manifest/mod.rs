@@ -15,7 +15,7 @@ fn full_manifest() -> RuntimeManifest {
         engine_packages: vec!["acacia-core".to_string(), "acacia-rendering".to_string()],
         project_settings: vec!["settings/project/input.acaciadata".to_string()],
         graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Performance,
+            device_preference: DevicePreference::Performance,
             software_adapter: SoftwareAdapterPolicy::Require,
         },
         max_save_slots: 8,
@@ -53,7 +53,7 @@ fn minimal_manifest() -> RuntimeManifest {
         engine_packages: Vec::new(),
         project_settings: Vec::new(),
         graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Auto,
+            device_preference: DevicePreference::Auto,
             software_adapter: SoftwareAdapterPolicy::Forbid,
         },
         max_save_slots: 0,
@@ -148,11 +148,11 @@ fn unsupported_manifest_version_is_a_typed_error() {
 #[test]
 fn require_and_efficiency_variants_round_trip() {
     let mut manifest = minimal_manifest();
-    manifest.graphics.device_preference = GraphicsPreference::Efficiency;
+    manifest.graphics.device_preference = DevicePreference::Efficiency;
     manifest.graphics.software_adapter = SoftwareAdapterPolicy::Require;
     let bytes = encode(&manifest).unwrap();
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
-    assert_eq!(decoded.graphics.device_preference, GraphicsPreference::Efficiency);
+    assert_eq!(decoded.graphics.device_preference, DevicePreference::Efficiency);
     assert_eq!(decoded.graphics.software_adapter, SoftwareAdapterPolicy::Require);
 }
 
@@ -243,7 +243,7 @@ fn unknown_software_adapter_policy_tag_is_rejected() {
     write_opt_str(&mut bytes, None).unwrap();
     write_str_vec(&mut bytes, &[]).unwrap();
     write_str_vec(&mut bytes, &[]).unwrap();
-    bytes.push(GraphicsPreference::Auto.as_u8());
+    bytes.push(device_preference_to_u8(DevicePreference::Auto));
     bytes.push(u8::MAX);
 
     let err = from_bytes(&bytes).expect_err("unknown software adapter policy tag should fail");

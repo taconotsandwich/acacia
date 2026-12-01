@@ -7,9 +7,10 @@
 
 use std::collections::HashSet;
 
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::{IncludeInactive, World};
-use acacia_loader::{AssetLoader, AssetServer, Handle, HandleState, LoadContext};
+use acacia_loader::{AssetLoader, AssetServer, Handle, LoadContext};
 
 use crate::clip::AnimationClip3D;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
@@ -216,7 +217,7 @@ fn sync_animation_assets(
                     server.release(id);
                     seeded_clips.ids.insert(id);
                     server.load_from_bytes::<AnimationClip3D>(id, &bytes)
-                } else if existing.state() == HandleState::Loaded {
+                } else if existing.state() == AssetState::Loaded {
                     if server.perform_reload(id, &bytes).is_err() {
                         continue;
                     }
@@ -230,7 +231,7 @@ fn sync_animation_assets(
                 server.load_from_bytes::<AnimationClip3D>(id, &bytes)
             }
         };
-        if handle.state() == HandleState::Loaded {
+        if handle.state() == AssetState::Loaded {
             loaded += 1;
         }
     }

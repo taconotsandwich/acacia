@@ -6,7 +6,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use crate::tiled_map::{TiledMap, TilesetRef};
 use crate::tiled_tileset::TiledTileset;
 use crate::tiled_tileset_emit::{TiledTilesetAssetScope, TiledTilesetTextureSettings, emit_tiled_tileset_assets};
-use acacia_import_support::compression::InputColorSpace;
+use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
 
 use super::tile_layers::TilesetInfo;
 
@@ -116,12 +116,11 @@ fn emit_one(
 fn texture_settings(ctx: &ImportExecuteRequest) -> TiledTilesetTextureSettings {
     TiledTilesetTextureSettings {
         format: ctx.target().texture_format(),
-        input_color_space: InputColorSpace::Srgb,
-        stored_color_space: acacia_render2d::sprite_asset::ColorSpace::Srgb,
+        color_space: TextureColorSpace::Srgb,
         premultiplied: true,
         pixels_per_unit: acacia_render2d::DEFAULT_PIXELS_PER_UNIT,
-        filter: acacia_render2d::sprite_asset::SpriteFilter::Nearest,
-        wrap: acacia_render2d::sprite_asset::SpriteWrap::Clamp,
+        filter: FilterMode::Nearest,
+        wrap: TextureWrapMode::Clamp,
     }
 }
 

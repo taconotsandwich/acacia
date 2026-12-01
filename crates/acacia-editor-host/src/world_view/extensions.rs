@@ -73,12 +73,12 @@ impl WorldViewAssetStatus {
             match server
                 .get_handle::<T>(*id)
                 .map(|handle| handle.state())
-                .unwrap_or(acacia_loader::HandleState::Missing)
+                .unwrap_or(acacia_core::AssetState::Missing)
             {
-                acacia_loader::HandleState::Loading => self.loading += 1,
-                acacia_loader::HandleState::Failed => self.failed += 1,
-                acacia_loader::HandleState::Missing | acacia_loader::HandleState::NotLoaded => self.missing += 1,
-                acacia_loader::HandleState::Loaded => {}
+                acacia_core::AssetState::Loading => self.loading += 1,
+                acacia_core::AssetState::Failed => self.failed += 1,
+                acacia_core::AssetState::Missing | acacia_core::AssetState::NotLoaded => self.missing += 1,
+                acacia_core::AssetState::Loaded => {}
             }
         }
     }

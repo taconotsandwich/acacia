@@ -1,6 +1,6 @@
-use super::{
-    ColorWrites, CompareFunction, MultisampleState, PrimitiveState, StencilFaceState, StencilState, VertexFormat,
-};
+use acacia_core::CompareFunction;
+
+use super::{ColorWrites, MultisampleState, PrimitiveState, StencilFaceState, StencilState, VertexFormat};
 
 fn expected_vertex_size(format: VertexFormat) -> u64 {
     match format {

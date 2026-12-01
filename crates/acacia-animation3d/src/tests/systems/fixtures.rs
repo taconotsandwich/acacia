@@ -18,10 +18,10 @@ use crate::sync::SyncGroupConfig;
 use crate::tags::{AnimationTag, TagPayload};
 use crate::test_assets::add_asset_catalog;
 use acacia_app::{App, MinimalPlugins};
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, AssetState, Resource};
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_loader::{
-    AssetError, AssetLoader, Handle, HandleState, LoadContext, MemoryProvider, TomlCatalog,
+    AssetError, AssetLoader, Handle, LoadContext, MemoryProvider, TomlCatalog,
 };
 use glam::{Mat4, Quat, Vec3};
 
@@ -185,7 +185,7 @@ fn server_with_clips(clips: &[(AssetId, AnimationClip3D)]) -> AssetServer {
     for (id, clip) in clips {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
         let handle = server.load_from_bytes::<AnimationClip3D>(*id, &bytes);
-        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.state(), AssetState::Loaded);
     }
     server
 }

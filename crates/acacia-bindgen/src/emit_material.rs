@@ -249,7 +249,7 @@ pub fn csharp(model: &ApiModel) -> Vec<(String, String)> {
     for (id, name) in MODELS.iter().enumerate() {
         let _ = writeln!(parameters, "    {name} = {id},");
     }
-    parameters.push_str("}\n\npublic enum SamplerWrap { Repeat, Clamp, Mirror }\npublic enum SamplerFilter { Linear, Nearest }\npublic record struct TextureSampler\n{\n    public SamplerWrap WrapU { get; set; }\n    public SamplerWrap WrapV { get; set; }\n    public SamplerFilter Mag { get; set; }\n    public SamplerFilter Min { get; set; }\n    public SamplerFilter Mip { get; set; }\n}\n\n");
+    parameters.push_str("}\n\npublic enum FilterMode : byte { Nearest = 0, Linear = 1 }\npublic record struct TextureSampler\n{\n    public TextureWrapMode WrapU { get; set; }\n    public TextureWrapMode WrapV { get; set; }\n    public FilterMode Mag { get; set; }\n    public FilterMode Min { get; set; }\n    public FilterMode Mip { get; set; }\n}\n\n");
     for slot in model.material_slots.iter().filter(|slot| slot.group) {
         let _ = writeln!(parameters, "public record struct {}\n{{", slot.name);
         for field in &slot.fields {

@@ -18,7 +18,7 @@ fn bake_editor_shader_library() {
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     package_shaders::register(&mut registry);
     let registries = acacia_shader_aot::player_shader_registries(&registry.groups, &enabled_packages);
-    let backends = acacia_shader_aot::ShaderBackend::tool_backends_for_target_os(
+    let backends = acacia_core::ShaderBackend::tool_backends_for_target_os(
         &std::env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS is set"),
     );
     let library = acacia_shader_aot::build_shader_library(&registries, &backends)

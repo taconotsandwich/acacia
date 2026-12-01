@@ -1,7 +1,7 @@
 use super::*;
 use crate::authoring::brush::{BrushFalloff, BrushShape};
-use crate::data::HeightmapFormat;
 use crate::hole_mask::HoleMask;
+use acacia_core::HeightmapFormat;
 use glam::UVec2;
 
 fn empty_tile(resolution: u32) -> TileData {

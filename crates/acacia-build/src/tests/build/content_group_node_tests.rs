@@ -6,11 +6,6 @@
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
     let bytes = std::fs::read(path).unwrap();
     let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
-    let compression = match group.compression() {
-        acacia_asset::AssetGroupCompressionV1::None => Compression::None,
-        acacia_asset::AssetGroupCompressionV1::Lz4 => Compression::Lz4,
-        acacia_asset::AssetGroupCompressionV1::Zstd => Compression::Zstd,
-    };
     let ids = group
         .records()
         .iter()
@@ -20,7 +15,7 @@ fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>,
         group
             .encoded_asset(asset_id)
             .expect("asset must be present in group"),
-        compression,
+        group.compression(),
     )
     .unwrap();
     (ids, payload)

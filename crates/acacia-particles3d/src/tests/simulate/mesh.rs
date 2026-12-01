@@ -35,7 +35,7 @@ fn server_with_loaded_mesh(id: AssetId, mesh: &Mesh) -> AssetServer {
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);
     assert_eq!(
         handle.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "test mesh must load synchronously"
     );
     server
@@ -58,7 +58,7 @@ fn mesh_world(mut server: AssetServer, effect: &ParticleEffect, seed: u64) -> (W
     let value = acacia_binary::to_value(effect).unwrap();
     let handle =
         server.load_from_bytes::<ParticleEffect>(effect_id, &encode_binary_value(&value).unwrap());
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     let mut world = world_3d(effect_id, effect);
     world.insert_resource(server);
     world.insert_resource(time_with_delta(0.01));
@@ -162,7 +162,7 @@ fn mesh_surface_emitter_without_loaded_mesh_falls_back_to_point() {
         let server = world.resource_mut::<AssetServer>();
         server.register_loader(MeshLoader);
         let handle = server.load_from_bytes::<Mesh>(mesh_id, &encode_mesh(&quad_mesh()).unwrap());
-        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.state(), AssetState::Loaded);
     }
     let mut cache = world.remove_resource::<MeshSampleDataCache>().unwrap();
     assert!(

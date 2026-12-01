@@ -9,10 +9,10 @@
 use std::borrow::Cow;
 
 use acacia_core::Rect;
-use acacia_ui_api::{UiDrawKind, UiFillRule};
+use acacia_ui_api::UiDrawKind;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiTextInstance;
-use acacia_ui_style::{Color, ComputedStyle, FillRule};
+use acacia_ui_style::{Color, ComputedStyle};
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
 
 use super::path::{fill_path, stroke_path};
@@ -146,11 +146,7 @@ pub(super) fn append_draw_list(
             _ => Cow::Borrowed(item.data.as_str()),
         };
         let stroke = linear_rgba(color(item.stroke), opacity);
-        let rule = match item.fill_rule {
-            UiFillRule::NonZero => FillRule::NonZero,
-            UiFillRule::EvenOdd => FillRule::EvenOdd,
-        };
-        let painted = fill_path(&data, rule, origin, fill).and_then(|mut vertices| {
+        let painted = fill_path(&data, item.fill_rule, origin, fill).and_then(|mut vertices| {
             vertices.extend(stroke_path(&data, item.stroke_width, origin, stroke)?);
             Ok(vertices)
         });

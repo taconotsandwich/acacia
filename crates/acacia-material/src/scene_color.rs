@@ -159,9 +159,9 @@ impl SceneColorTarget {
             address_mode_u: acacia_gpu::api::AddressMode::ClampToEdge,
             address_mode_v: acacia_gpu::api::AddressMode::ClampToEdge,
             address_mode_w: acacia_gpu::api::AddressMode::ClampToEdge,
-            mag_filter: acacia_gpu::api::FilterMode::Linear,
-            min_filter: acacia_gpu::api::FilterMode::Linear,
-            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
 

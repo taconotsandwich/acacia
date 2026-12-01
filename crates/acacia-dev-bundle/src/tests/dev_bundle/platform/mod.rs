@@ -4,7 +4,7 @@ use super::*;
 fn macos_defaults_to_macos() {
     let host = detect_host_platform("macos", "aarch64").unwrap();
 
-    assert_eq!(host.target(None).unwrap(), (TargetPlatform::MacOs, true));
+    assert_eq!(host.target(None).unwrap(), (TargetPlatform::MacOS, true));
 }
 
 #[test]
@@ -13,7 +13,7 @@ fn linux_distribution_detection_matches_install_policy() {
     let fedora = detect_linux_target("ID=rocky\nID_LIKE=\"rhel centos fedora\"\n").unwrap();
     let ubuntu = detect_linux_target("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n").unwrap();
 
-    assert_eq!(steamos, TargetPlatform::SteamOs);
+    assert_eq!(steamos, TargetPlatform::SteamOS);
     assert_eq!(fedora, TargetPlatform::Fedora);
     assert_eq!(ubuntu, TargetPlatform::Ubuntu);
 }
@@ -33,7 +33,7 @@ fn cross_os_targets_are_rejected() {
     let err = HostPlatform::MacOs.target(Some(TargetPlatform::Ubuntu)).unwrap_err();
     assert!(err.contains("must be built on a Linux host"));
 
-    let err = HostPlatform::Linux.target(Some(TargetPlatform::MacOs)).unwrap_err();
+    let err = HostPlatform::Linux.target(Some(TargetPlatform::MacOS)).unwrap_err();
     assert!(err.contains("must be built on Apple Silicon macOS"));
 }
 

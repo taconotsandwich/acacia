@@ -1,10 +1,9 @@
 use crate::graph_projection::{GraphProjection, GraphPropertyProjection};
-use acacia_core::Rect;
+use acacia_core::{PortDirection, Rect};
 use acacia_editor::{
     presentation::inspector::{ArrayActions, asset_reference_label},
     state::AssetEntry,
 };
-use acacia_graph::PortDirection;
 use acacia_ui_script::UiCollectionRow;
 
 pub(super) struct Item {

@@ -19,8 +19,8 @@ fn ready(app: &App) -> bool {
 
 #[test]
 fn empty_world_completes_readiness_and_disconnect_resets_it() {
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut server = empty_metadata_app(SessionRole::Server);
+    let mut client = empty_metadata_app(SessionRole::Client);
     ecs_ir_apply(&mut server.world);
     transfer(&server, &client);
     ecs_ir_apply(&mut client.world);
@@ -60,8 +60,8 @@ fn ffi_ready(app: &mut App) -> u8 {
 #[test]
 fn readiness_retries_after_backpressure_and_waits_for_reserved_references() {
     use crate::replication::{InboundEntityDomain, NetworkEntityId};
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut server = empty_metadata_app(SessionRole::Server);
+    let mut client = empty_metadata_app(SessionRole::Client);
     ecs_ir_apply(&mut server.world);
     transfer(&server, &client);
     ecs_ir_apply(&mut client.world);
@@ -103,7 +103,7 @@ fn readiness_retries_after_backpressure_and_waits_for_reserved_references() {
 
 #[test]
 fn unsolicited_ready_is_rejected_before_schema_or_state_delivery() {
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
+    let mut server = empty_metadata_app(SessionRole::Server);
     ecs_ir_apply(&mut server.world);
     server
         .world
@@ -123,8 +123,8 @@ fn unsolicited_ready_is_rejected_before_schema_or_state_delivery() {
 
 #[test]
 fn completion_sequence_must_match_the_applied_snapshot() {
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut server = empty_metadata_app(SessionRole::Server);
+    let mut client = empty_metadata_app(SessionRole::Client);
     ecs_ir_apply(&mut server.world);
     transfer(&server, &client);
     ecs_ir_apply(&mut client.world);

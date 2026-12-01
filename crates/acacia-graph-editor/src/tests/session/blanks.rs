@@ -3,9 +3,10 @@
 
 use crate::session::GraphEditing;
 use acacia_core::AssetId;
+use acacia_core::VariableScope;
 use acacia_graph::{
     GraphAssetValue, GraphCommand, GraphListValue, GraphSchema, GraphValue, GraphVariable, PropertyDescriptor,
-    VariableId, VariableScope,
+    VariableId,
 };
 
 use super::empty_domain::{created_from, key, missing, node, property, schema};

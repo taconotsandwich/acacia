@@ -104,7 +104,7 @@ fn replay_with_opacity_scales_alpha() {
                 color: [1.0, 1.0, 1.0, 1.0],
             },
             placement: acacia_ui_paint::UiImagePlacement::Authored,
-            sampler: acacia_ui_paint::UiImageSampler::default(),
+            sampler: acacia_ui_api::UiImageSampler::default(),
         }],
         nine_slices: Vec::new(),
         control_rects: Vec::new(),

@@ -7,10 +7,11 @@ use acacia_animation3d::graph::authoring::{
     ANIMATION_GRAPH_DOMAIN_VERSION, AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema, animation_graph_domain,
 };
 use acacia_animation3d_editor::ik_authoring::IkPanelView;
+use acacia_core::VariableScope;
 use acacia_editor::session::EditorSession;
 use acacia_graph::{
     ConnectionDecision, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphId, GraphSchemaProvider,
-    GraphSourceDocument, GraphValue, GraphVariable, NodeId, OpaqueTable, VariableScope, descriptor,
+    GraphSourceDocument, GraphValue, GraphVariable, NodeId, OpaqueTable, descriptor,
 };
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;

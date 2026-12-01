@@ -1,16 +1,13 @@
 use std::collections::BTreeMap;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind, TextureColorSpace};
 
-use crate::{
-    CubicSplineMode, MaterialPipeline, MaterialSettingsFile, ModelImportSettings, TextureColorSpacePolicy,
-    canonical_model_texture_reference,
-};
+use crate::{CubicSplineMode, MaterialSettingsFile, ModelImportSettings, canonical_model_texture_reference};
 
 #[derive(Debug)]
 pub struct ResolvedModelImportSettings {
-    pub pipeline: MaterialPipeline,
+    pub pipeline: MaterialPipelineKind,
     pub import_materials: bool,
     pub import_animations: bool,
     pub import_skinning: bool,
@@ -20,7 +17,7 @@ pub struct ResolvedModelImportSettings {
     pub scale: f32,
     pub flip_uv_v: bool,
     pub cubic_spline: CubicSplineMode,
-    pub texture_color_space: TextureColorSpacePolicy,
+    pub texture_color_space: Option<TextureColorSpace>,
     textures: BTreeMap<String, AssetId>,
     materials: BTreeMap<String, ResolvedMaterialOverride>,
 }

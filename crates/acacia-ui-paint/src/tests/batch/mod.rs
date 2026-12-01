@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_api::UiImageSampler;
 
 #[test]
 fn new_draw_list_is_empty() {

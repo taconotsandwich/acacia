@@ -96,7 +96,7 @@ mod project_boot;
 #[cfg(feature = "project-tests")]
 mod test_boot;
 #[cfg(feature = "project-tests")]
-pub use test_boot::{SoftwareAdapterPolicy, TestAppMode, TestAppOptions};
+pub use test_boot::{TestAppMode, TestAppOptions};
 mod project_time;
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
 mod server_loop;
@@ -225,8 +225,8 @@ impl From<AppPreparationError> for HeadlessRunError {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
-    InputHandlerInfo, ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, abort_managed_play,
-    managed_input_handlers, managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
+    InputHandlerInfo, ManagedPlayScriptReloadReport, abort_managed_play, managed_input_handlers,
+    managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
 };
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),

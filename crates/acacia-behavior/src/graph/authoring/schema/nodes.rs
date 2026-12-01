@@ -1,6 +1,7 @@
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
-    DescriptorRef, DynamicPortPolicy, GraphListValue, GraphValue, NodeCapabilities, NodeKindDescriptor, PortCapacity,
-    PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor,
+    DescriptorRef, DynamicPortPolicy, GraphListValue, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor,
+    PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor,
 };
 
 use super::super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};

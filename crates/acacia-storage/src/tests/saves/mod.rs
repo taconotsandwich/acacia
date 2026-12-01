@@ -1,5 +1,6 @@
 use acacia_binary::Value;
 use acacia_binary::binary_value::{decode_table, encode_table};
+use acacia_core::SaveDocument;
 
 use super::*;
 use crate::PersistenceManager;

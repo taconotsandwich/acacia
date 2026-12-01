@@ -31,7 +31,7 @@ fn play_audio_package_decodes_samples_without_runtime_defaults() {
         );
         server.add_catalog(catalog);
         let clip = server.load_from_bytes::<acacia_audio::AudioClip>(id, wav);
-        assert_eq!(clip.state(), acacia_loader::HandleState::Loaded, "{:?}", clip.error());
+        assert_eq!(clip.state(), acacia_core::AssetState::Loaded, "{:?}", clip.error());
         assert!(clip.get().is_some());
     }
     backend.exit().unwrap();

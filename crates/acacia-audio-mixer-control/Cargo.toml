@@ -29,6 +29,7 @@ acacia-audio-pcm = { path = "../acacia-audio-pcm" }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-voice = { path = "../acacia-audio-voice" }
+acacia-core = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 serde.workspace             = true
@@ -36,7 +37,6 @@ crossbeam-channel.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-core = { path = "../acacia-core" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-effects = { path = "../acacia-audio-effects", features = ["test-support"] }
 

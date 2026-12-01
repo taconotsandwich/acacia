@@ -1,11 +1,12 @@
 use super::*;
 use crate::output::prepared::tests::{bridge, play};
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart};
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::time_stretch::processor::PreparedTimeStretchInternal;
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor, voice::source::VoiceSource};
+use acacia_audio_voice::{voice::monitor::VoiceMonitor, voice::source::VoiceSource};
 
 #[test]
 fn manual_calls_render_exactly_the_requested_frames_before_applying_the_next_control() {
@@ -133,10 +134,10 @@ fn manual_completion_and_markers_are_published_before_the_call_returns() {
     );
     let mut renderer = ManualRenderer { producer, consumer };
     renderer.render_into(&mut [0.0; 3]);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 2);
     renderer.render_into(&mut [0.0; 8]);
-    assert_eq!(monitor.read().state, PlaybackState::Finished);
+    assert_eq!(monitor.read().state, AudioRenderState::Finished);
     assert_eq!(monitor.position_seconds(), 11.0 / 48_000.0);
 }
 
@@ -295,6 +296,6 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
     assert!(producer.pending_command.is_none());
     assert!(producer.mixer.active_voices.is_empty());
     consumer.render(&mut [0.0; 1]);
-    assert_eq!(monitor.read().state, PlaybackState::Stopped);
+    assert_eq!(monitor.read().state, AudioRenderState::Stopped);
     assert!(control.memory.usage(None).reserved_bytes <= retained);
 }

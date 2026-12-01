@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
+use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
-    NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiRectInstance, UiShadowInstance,
+    UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order

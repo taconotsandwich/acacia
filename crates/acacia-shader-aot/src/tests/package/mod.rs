@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::ShaderBackend;
 use acacia_shader::ShaderVariantSet;
 
 const SOURCE: &str = r#"@compute @workgroup_size(1)

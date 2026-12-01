@@ -1,3 +1,4 @@
+use acacia_core::CompareFunction;
 use acacia_rhi::ShaderStages;
 
 pub(crate) fn shader_stages(value: ShaderStages) -> wgpu::ShaderStages {
@@ -14,16 +15,16 @@ pub(crate) fn shader_stages(value: ShaderStages) -> wgpu::ShaderStages {
     stages
 }
 
-pub(crate) fn compare_function(value: acacia_rhi::CompareFunction) -> wgpu::CompareFunction {
+pub(crate) fn compare_function(value: CompareFunction) -> wgpu::CompareFunction {
     match value {
-        acacia_rhi::CompareFunction::Never => wgpu::CompareFunction::Never,
-        acacia_rhi::CompareFunction::Less => wgpu::CompareFunction::Less,
-        acacia_rhi::CompareFunction::Equal => wgpu::CompareFunction::Equal,
-        acacia_rhi::CompareFunction::LessEqual => wgpu::CompareFunction::LessEqual,
-        acacia_rhi::CompareFunction::Greater => wgpu::CompareFunction::Greater,
-        acacia_rhi::CompareFunction::NotEqual => wgpu::CompareFunction::NotEqual,
-        acacia_rhi::CompareFunction::GreaterEqual => wgpu::CompareFunction::GreaterEqual,
-        acacia_rhi::CompareFunction::Always => wgpu::CompareFunction::Always,
+        CompareFunction::Never => wgpu::CompareFunction::Never,
+        CompareFunction::Less => wgpu::CompareFunction::Less,
+        CompareFunction::Equal => wgpu::CompareFunction::Equal,
+        CompareFunction::LessEqual => wgpu::CompareFunction::LessEqual,
+        CompareFunction::Greater => wgpu::CompareFunction::Greater,
+        CompareFunction::NotEqual => wgpu::CompareFunction::NotEqual,
+        CompareFunction::GreaterEqual => wgpu::CompareFunction::GreaterEqual,
+        CompareFunction::Always => wgpu::CompareFunction::Always,
     }
 }
 

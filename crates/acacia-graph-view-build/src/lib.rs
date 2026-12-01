@@ -6,10 +6,10 @@
 
 #![forbid(unsafe_code)]
 
-use acacia_core::Asset;
+use acacia_core::{Asset, PortCapacity, PortDirection, VariableScope};
 pub use acacia_graph_view::{
-    GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId,
-    GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewVariableId, GraphViewVariableScope,
+    GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId, GraphViewPortId,
+    GraphViewVariableId,
 };
 use acacia_graph_view::{
     GraphViewDecodeError, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
@@ -32,8 +32,8 @@ pub struct GraphViewPortSnapshot {
     pub id: GraphViewPortId,
     pub descriptor: GraphViewDescriptorSnapshot,
     pub data_type: GraphViewDescriptorSnapshot,
-    pub direction: GraphViewPortDirection,
-    pub capacity: GraphViewPortCapacity,
+    pub direction: PortDirection,
+    pub capacity: PortCapacity,
     pub order: i32,
     pub value_preview: Option<String>,
 }
@@ -71,7 +71,7 @@ pub struct GraphViewVariableSnapshot {
     pub id: GraphViewVariableId,
     pub name: String,
     pub data_type: GraphViewDescriptorSnapshot,
-    pub scope: GraphViewVariableScope,
+    pub scope: VariableScope,
     pub order: i32,
     pub value_preview: Option<String>,
 }

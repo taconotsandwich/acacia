@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use acacia_core::{CompareFunction, FilterMode};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::*;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};

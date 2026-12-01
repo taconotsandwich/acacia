@@ -70,9 +70,9 @@ impl MixerEngine {
             if voice.preset_pending || voice.group_start.as_ref().is_some_and(|group| group.sample().is_none()) {
                 voice.report(
                     if voice.state == VoiceState::Paused {
-                        acacia_audio_voice::voice::monitor::PlaybackState::Paused
+                        acacia_audio_core::AudioRenderState::Paused
                     } else {
-                        acacia_audio_voice::voice::monitor::PlaybackState::Scheduled
+                        acacia_audio_core::AudioRenderState::Scheduled
                     },
                     dispatch_sample,
                 );
@@ -82,20 +82,15 @@ impl MixerEngine {
             let result = {
                 let bus_index = buses.iter().position(|bus| bus.id == voice.bus).unwrap_or(0);
                 if paused[bus_index] {
-                    voice.report(
-                        acacia_audio_voice::voice::monitor::PlaybackState::Paused,
-                        dispatch_sample,
-                    );
+                    voice.report(acacia_audio_core::AudioRenderState::Paused, dispatch_sample);
                     clear_contribution(voice);
                     continue;
                 }
                 let state = match voice.state {
-                    VoiceState::Paused => acacia_audio_voice::voice::monitor::PlaybackState::Paused,
-                    VoiceState::Stopping => acacia_audio_voice::voice::monitor::PlaybackState::Stopping,
-                    _ if voice.physical_slot.is_none() => {
-                        acacia_audio_voice::voice::monitor::PlaybackState::Virtualized
-                    }
-                    _ => acacia_audio_voice::voice::monitor::PlaybackState::Playing,
+                    VoiceState::Paused => acacia_audio_core::AudioRenderState::Paused,
+                    VoiceState::Stopping => acacia_audio_core::AudioRenderState::Stopping,
+                    _ if voice.physical_slot.is_none() => acacia_audio_core::AudioRenderState::Virtualized,
+                    _ => acacia_audio_core::AudioRenderState::Playing,
                 };
                 voice.report(state, dispatch_sample);
                 let spatial_state = voice.physical_slot.map(|slot| &mut self.spatial_voices[slot]);
@@ -187,9 +182,9 @@ impl MixerEngine {
                 let voice = slot.take().expect("rendered slot still contains its voice");
                 voice.report(
                     if voice.state == VoiceState::Stopping || voice.transition_out {
-                        acacia_audio_voice::voice::monitor::PlaybackState::Stopped
+                        acacia_audio_core::AudioRenderState::Stopped
                     } else {
-                        acacia_audio_voice::voice::monitor::PlaybackState::Finished
+                        acacia_audio_core::AudioRenderState::Finished
                     },
                     dispatch_sample.saturating_add(frame as u64),
                 );

@@ -8,9 +8,9 @@ mod framework;
 mod parity;
 
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::{Entity, GraphicsBackendPreference};
 use acacia_launcher::{
-    GraphicsBackend, LauncherConfig, LauncherStore,
+    LauncherConfig, LauncherStore,
     presentation::{LauncherController, ProjectRemoval},
     template_presets,
 };
@@ -386,7 +386,10 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     fixture.click(fixture.element("graphics-backend"));
     fixture.click(fixture.element("graphics-wgpu"));
 
-    assert_eq!(fixture.state().controller.graphics_backend(), GraphicsBackend::Wgpu);
+    assert_eq!(
+        fixture.state().controller.graphics_backend(),
+        GraphicsBackendPreference::Wgpu
+    );
     assert_eq!(
         fixture.selected_key("graphics-backend"),
         Some(acacia_ui_mount::UiSelectionKey::Text("wgpu".into()))
@@ -394,14 +397,14 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     let saved = LauncherStore::at(fixture.directory.path().join("user-data"))
         .load_config()
         .unwrap();
-    assert_eq!(saved.graphics_backend, GraphicsBackend::Wgpu);
+    assert_eq!(saved.graphics_backend, GraphicsBackendPreference::Wgpu);
 
     // The select shows the controller's choice, not only the last click.
     {
         let state = fixture.app.world.resource_mut::<LauncherState>();
         state
             .controller
-            .change_graphics_backend(GraphicsBackend::Native)
+            .change_graphics_backend(GraphicsBackendPreference::Native)
             .unwrap();
         state.revision += 1;
     }

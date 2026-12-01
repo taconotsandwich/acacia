@@ -6,11 +6,13 @@
 use acacia_api_desc::{DescriptorKey, DescriptorRef};
 use serde::{Deserialize, Serialize};
 
+use acacia_core::DiagnosticSeverity;
+
 use crate::descriptor::{descriptor_ref_serde, validate_descriptor_ref};
 use crate::{
-    DiagnosticSeverity, EdgeKindDescriptor, EdgeKindRegistry, GraphCapabilities, GraphDocument, GraphId,
-    GraphRegistryError, GraphTypeDescriptor, GraphTypeRegistry, GraphValue, NodeKindDescriptor, NodeKindRegistry,
-    PropertyDescriptor, validate_core,
+    EdgeKindDescriptor, EdgeKindRegistry, GraphCapabilities, GraphDocument, GraphId, GraphRegistryError,
+    GraphTypeDescriptor, GraphTypeRegistry, GraphValue, NodeKindDescriptor, NodeKindRegistry, PropertyDescriptor,
+    validate_core,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

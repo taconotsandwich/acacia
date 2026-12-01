@@ -6,7 +6,7 @@ use acacia_ecs::{GlobalTransform2D, World};
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle};
-use acacia_render2d::{AlphaMode, SpriteRenderResources, TextureAtlas};
+use acacia_render2d::{SpriteAlphaEncoding, SpriteRenderResources, TextureAtlas};
 use glam::{Mat4, Quat};
 
 use super::render::ShapeRenderFrame;
@@ -283,5 +283,5 @@ fn atlas_texture(
     let handle = atlas
         .gpu_texture
         .or_else(|| image_handle_texture(gpu, textures, resources, server, atlas.texture.as_ref()?, false));
-    (handle, atlas.alpha_mode == AlphaMode::Premultiplied)
+    (handle, atlas.alpha_mode == SpriteAlphaEncoding::Premultiplied)
 }

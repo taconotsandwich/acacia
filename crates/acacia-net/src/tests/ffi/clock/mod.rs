@@ -1,5 +1,6 @@
 use super::*;
-use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession};
+use crate::core::net::SessionRole;
+use crate::replication::ReplicationBridgeSession;
 use acacia_ecs::World;
 use acacia_script_time::time::TimeResource;
 use acacia_scripting_core::abi::Out;
@@ -16,7 +17,7 @@ fn clock_ffi_reports_availability_and_authoritative_fixed_time() {
     assert_eq!(std::mem::size_of::<FfiNetworkTime>(), 48);
     let mut world = World::new();
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+    bridge.transition(SessionRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
     world.insert_resource(TimeResource {
         fixed_tick_count: u64::MAX,
@@ -28,7 +29,7 @@ fn clock_ffi_reports_availability_and_authoritative_fixed_time() {
         assert_eq!(sample.valid, 1);
         assert_eq!(sample.server_tick, u64::MAX);
         assert_eq!(sample.server_elapsed, 12.5);
-        bridge.transition(ReplicationBridgeRole::Offline, 2).unwrap();
+        bridge.transition(SessionRole::Offline, 2).unwrap();
         let sample = time_sample();
         assert_eq!(sample.valid, 0);
         assert_eq!(sample.server_tick, 0);

@@ -6,9 +6,10 @@ use std::collections::HashMap;
 
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
+use acacia_core::PortDirection;
 use acacia_graph::{
     GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId, GraphNode,
-    GraphPort, GraphValue, NodeId, PortDirection, PortId,
+    GraphPort, GraphValue, NodeId, PortId,
 };
 
 use super::compiler::diagnostic;

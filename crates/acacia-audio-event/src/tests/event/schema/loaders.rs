@@ -6,7 +6,8 @@ use acacia_audio_event_model::{
 use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::AssetId;
-use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, HandleState, LoadContext};
+use acacia_core::AssetState;
+use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 
 use crate::AudioPlugin;
 use acacia_audio_clock::Fade;
@@ -57,9 +58,9 @@ fn audio_plugin_registers_the_document_loaders() {
     let surface = server.load_from_bytes::<AudioSurfaceMaterial>(AssetId::new(), &bytes(&material()));
     let conversion = server.load_from_bytes::<AudioConversionProfile>(AssetId::new(), &bytes(&profile()));
 
-    assert_eq!(group.state(), HandleState::Loaded);
-    assert_eq!(surface.state(), HandleState::Loaded);
-    assert_eq!(conversion.state(), HandleState::Loaded);
+    assert_eq!(group.state(), AssetState::Loaded);
+    assert_eq!(surface.state(), AssetState::Loaded);
+    assert_eq!(conversion.state(), AssetState::Loaded);
     assert_eq!(*group.get().unwrap(), state_group());
     assert_eq!(*surface.get().unwrap(), material());
     assert_eq!(*conversion.get().unwrap(), profile());

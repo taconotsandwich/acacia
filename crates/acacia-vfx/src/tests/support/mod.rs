@@ -149,7 +149,7 @@ pub(crate) fn step_colliding<E: TestEmitter>(
 pub(crate) fn shader_library() -> acacia_shader::ShaderLibrary {
     acacia_shader_aot::build_shader_library(
         &[("acacia-vfx", crate::shader_registry::SHADER_VARIANT_SETS)],
-        &[acacia_shader_aot::ShaderBackend::Wgpu],
+        &[acacia_core::ShaderBackend::Wgpu],
     )
     .expect("the VFX packages bake")
 }

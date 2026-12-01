@@ -36,7 +36,7 @@ fn hinted_state(fields: Vec<FieldDescriptor>) -> EditorState {
     let mut manifest = DescriptorManifest::new();
     manifest.components.push(descriptor);
     let mut mover =
-        ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::ScriptDimension::General).unwrap();
+        ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::NodeDimension::General).unwrap();
     mover.descriptor.fields = fields;
     let mut state = EditorState::default();
     attach_world_document(&mut state);

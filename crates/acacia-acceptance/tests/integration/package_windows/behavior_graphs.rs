@@ -12,10 +12,11 @@ use acacia_behavior::authoring::{
 use acacia_behavior::{BehaviorGraph, BehaviorVm, LayerStatus, LeafKind, LeafResult, VmYield};
 use acacia_binary::{binary_value, value::Value};
 use acacia_core::AssetId;
+use acacia_core::DiagnosticSeverity;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{
-    DescriptorKey, DiagnosticSeverity, EdgeId, GraphAssetValue, GraphDocument, GraphElementId, GraphNode,
-    GraphSourceDocument, GraphValue, NodeId,
+    DescriptorKey, EdgeId, GraphAssetValue, GraphDocument, GraphElementId, GraphNode, GraphSourceDocument, GraphValue,
+    NodeId,
 };
 use acacia_graph_editor::graph_authoring::GraphImportState;
 use base64::Engine;

@@ -97,8 +97,8 @@ fn collider_props_serde_round_trip() {
         material: PhysicsMaterial2D {
             friction: 0.7,
             restitution: 0.4,
-            friction_combine: super::super::material::CombineMode2D::Maximum,
-            restitution_combine: super::super::material::CombineMode2D::Multiply,
+            friction_combine: acacia_core::CombineMode::Maximum,
+            restitution_combine: acacia_core::CombineMode::Multiply,
         },
         density: 2.5,
         contact_skin: 0.01,

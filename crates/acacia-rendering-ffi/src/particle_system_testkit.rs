@@ -1,9 +1,10 @@
 //! Shared integration test contract for the 2D and 3D particle system FFI crates.
 
 use acacia_app::{App, FrameExecution, Time};
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::{In, Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -168,7 +169,7 @@ fn effect_app(suite: &ParticleSystemTestSuite, max_particles: u32) -> (App, Asse
         .world
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(id, &encoded);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     (app, id)
 }
 

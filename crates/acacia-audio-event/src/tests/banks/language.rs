@@ -4,7 +4,8 @@ use acacia_audio_device::{AudioBankAsset, AudioBanks};
 use acacia_audio_event_model::schema::AudioLanguageVariants;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::Asset;
-use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, Handle, HandleState, LoadContext};
+use acacia_core::AssetState;
+use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, Handle, LoadContext};
 
 use crate::AudioPlugin;
 use acacia_audio_bank::AudioBankAssetKind;
@@ -71,7 +72,7 @@ fn the_audio_plugin_loads_documents_and_the_loader_validates_them() {
     app.add_plugin(AudioPlugin::without_output());
     let server = app.world.resource::<AssetServer>();
     let handle = server.load_from_bytes::<AudioLanguageVariants>(AssetId::new(), &bytes(&variants()));
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(*handle.get().unwrap(), variants());
 
     assert_eq!(AudioLanguageVariantsLoader.extensions(), &["acaciadata"]);

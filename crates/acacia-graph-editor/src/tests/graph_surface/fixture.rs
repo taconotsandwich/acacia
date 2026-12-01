@@ -16,10 +16,8 @@ pub(crate) fn open_graph_pan_fixture(
     acacia_graph::NodeId,
 ) {
     crate::initialize_editor_registry();
-    use acacia_graph::{
-        GraphDocument, GraphId, GraphNode, GraphPort, GraphSourceDocument, NodeId, PortCapacity, PortDirection, PortId,
-        descriptor,
-    };
+    use acacia_core::{PortCapacity, PortDirection};
+    use acacia_graph::{GraphDocument, GraphId, GraphNode, GraphPort, GraphSourceDocument, NodeId, PortId, descriptor};
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("project");

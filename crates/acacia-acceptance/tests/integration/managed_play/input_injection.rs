@@ -272,7 +272,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
 
     let before_reload = drive(&mut backend, &[]);
     let reloaded = backend.reload_scripts(&project).unwrap();
-    assert_eq!(reloaded.mode, acacia_editor_play::ScriptReloadMode::Full);
+    assert_eq!(reloaded.mode, acacia_scripting_core::ScriptReloadMode::Full);
     assert!(backend.scripts_loaded(), "the reloaded script stays attached");
     let s = backend.snapshot().unwrap();
     assert_eq!(ffloat(&s, "X"), ffloat(&before_reload, "X"));

@@ -1,10 +1,8 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_gpu::{Handle as GpuHandle, RuntimeTexture};
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use acacia_material::{
-    AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial,
-};
+use acacia_material::{AlphaMode, LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::MaterialId;
 
 pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {

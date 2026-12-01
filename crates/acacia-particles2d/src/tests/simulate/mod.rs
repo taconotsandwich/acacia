@@ -8,8 +8,9 @@ use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_core::AssetRef;
+use acacia_core::AssetState;
 use acacia_ecs::{IntoSystem, System, World};
-use acacia_loader::HandleState;
+
 use acacia_vfx::{FinishedAction, LodConfig, ParticleEffect, ParticleValue};
 
 fn point_effect(rate: f32, lifetime: f32) -> ParticleEffect {
@@ -52,7 +53,7 @@ fn server_with_loaded_effect(id: AssetId, effect: &ParticleEffect) -> AssetServe
     let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     assert_eq!(
         handle.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "test effect must load synchronously: {:?}",
         handle.error()
     );

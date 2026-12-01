@@ -5,9 +5,9 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::marker::PhantomData;
 
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetState};
 
-use super::{AssetError, AssetSeam, AssetState};
+use super::{AssetError, AssetSeam};
 
 /// One live reference to a loaded - or loading, or failed - asset, typed by the
 /// asset `T` the script expects it to be.

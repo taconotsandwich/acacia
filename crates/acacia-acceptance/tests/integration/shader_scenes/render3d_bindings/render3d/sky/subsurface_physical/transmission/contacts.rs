@@ -1,11 +1,11 @@
 use std::sync::{Arc, Mutex};
 
+use acacia_core::MaterialPipelineKind;
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureFormat};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialPipelineKind, MaterialStore,
-    PbrMaterial, ShadingModel,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};

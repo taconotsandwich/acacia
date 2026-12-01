@@ -6,7 +6,7 @@ use super::*;
 use crate::command::{AudioCommand, VoiceTransition};
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeInternal;
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "test-support")]
 pub mod bridge;
 #[cfg(not(feature = "test-support"))]
@@ -20,7 +20,7 @@ impl MixerEngine {
     pub(super) fn install_transition(&mut self, mut group: Box<VoiceTransition>) {
         let now = self.clock.current_samples();
         if group.progress.cancellation_won() {
-            group.report(PlaybackState::Stopped, now);
+            group.report(AudioRenderState::Stopped, now);
             self.reclaimer
                 .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
             return;
@@ -36,7 +36,7 @@ impl MixerEngine {
                 let mut previous = slot.take().expect("matched transition");
                 restoring = previous.fade_at.is_none();
                 std::mem::swap(&mut group.old, &mut previous.old);
-                previous.report(PlaybackState::Stopped, now);
+                previous.report(AudioRenderState::Stopped, now);
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::TransitionGroup(previous)));
                 break;
@@ -54,7 +54,7 @@ impl MixerEngine {
             .position(Option::is_none)
             .filter(|_| pending + group.voices.len() <= self.active_voices.slots().len());
         let Some(index) = index else {
-            group.report(PlaybackState::Rejected, now);
+            group.report(AudioRenderState::Rejected, now);
             self.diagnostics.reject_voice();
             if !group.overlap {
                 for &id in &group.old {
@@ -87,7 +87,7 @@ impl MixerEngine {
                 }
             }
         }
-        group.report(PlaybackState::Scheduled, now);
+        group.report(AudioRenderState::Scheduled, now);
         self.transitions[index] = Some(group);
     }
 
@@ -118,7 +118,7 @@ impl MixerEngine {
             };
             if group.progress.cancellation_won() {
                 let group = self.transitions[index].take().expect("cancelled transition");
-                group.report(PlaybackState::Stopped, sample);
+                group.report(AudioRenderState::Stopped, sample);
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
                 continue;
@@ -188,7 +188,7 @@ impl MixerEngine {
                 }
             }
             if group.start.cancelled() {
-                group.report(PlaybackState::Stopped, sample);
+                group.report(AudioRenderState::Stopped, sample);
             } else {
                 for voice in &mut group.voices {
                     let Some(mut voice) = voice.take() else {
@@ -222,7 +222,7 @@ impl MixerEngine {
             });
             if finished {
                 let group = slot.take().expect("finished transition stop");
-                group.report(PlaybackState::Stopped, sample);
+                group.report(AudioRenderState::Stopped, sample);
                 self.reclaimer
                     .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
             }
@@ -241,7 +241,7 @@ impl MixerEngine {
         if group.progress.cancellation_won() {
             // Cancellation has restored the old voices on the controller.
             // A queued stop or capacity steal now owns only the replacement.
-            group.report(PlaybackState::Stopped, sample);
+            group.report(AudioRenderState::Stopped, sample);
             self.reclaimer
                 .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
             return true;
@@ -261,11 +261,11 @@ impl MixerEngine {
         {
             group.stopping = true;
             group.start.cancel();
-            group.report(PlaybackState::Stopping, sample);
+            group.report(AudioRenderState::Stopping, sample);
             self.transitions[index] = Some(group);
             return true;
         }
-        group.report(PlaybackState::Stopped, sample);
+        group.report(AudioRenderState::Stopped, sample);
         self.reclaimer
             .defer(Reclaim::Command(AudioCommand::TransitionGroup(group)));
         true
@@ -288,9 +288,9 @@ impl MixerEngine {
                 };
                 voice.report(
                     if paused {
-                        PlaybackState::Paused
+                        AudioRenderState::Paused
                     } else {
-                        PlaybackState::Playing
+                        AudioRenderState::Playing
                     },
                     self.clock.current_samples(),
                 );

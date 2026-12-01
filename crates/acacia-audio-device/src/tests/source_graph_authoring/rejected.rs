@@ -197,7 +197,7 @@ fn variables_are_not_part_of_the_domain() {
         id: acacia_graph::VariableId::new(),
         name: "speed".to_string(),
         data_type: descriptor(Keys::TYPE_FLOAT).unwrap(),
-        scope: acacia_graph::VariableScope::Local,
+        scope: acacia_core::VariableScope::Local,
         default_value: None,
         order: 0,
         extensions: Default::default(),

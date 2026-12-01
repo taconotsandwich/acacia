@@ -1,11 +1,12 @@
 use std::sync::{Arc, OnceLock};
 
+use acacia_core::ShaderBackend;
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::{UiDrawList, UiEffect, UiGpuBuffers, UiLayerId, UiRectInstance};

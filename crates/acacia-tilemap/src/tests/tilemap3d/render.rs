@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
+use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
 use acacia_render3d::{StaticInstanceBatches, StaticInstanceOwner};
 use glam::{Affine3A, IVec3, Vec3};
@@ -34,12 +35,12 @@ fn mesh_server(meshes: &[AssetId]) -> AssetServer {
     for &id in meshes {
         let handle = server.load::<Mesh>(id);
         let deadline = Instant::now() + Duration::from_secs(5);
-        while handle.state() == HandleState::Loading {
+        while handle.state() == AssetState::Loading {
             assert!(Instant::now() < deadline, "mesh load timed out");
             server.process_dependencies();
             std::thread::sleep(Duration::from_millis(1));
         }
-        assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
+        assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
     }
     server
 }

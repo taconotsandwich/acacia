@@ -23,12 +23,12 @@ fn collision_stay_fires_while_in_contact() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 match ev.kind {
-                    CollisionEventKind3D::Enter => enter_found = true,
-                    CollisionEventKind3D::Stay => {
+                    PhysicsEventPhase::Enter => enter_found = true,
+                    PhysicsEventPhase::Stay => {
                         assert!(enter_found, "Stay must come after Enter");
                         stay_found = true;
                     }
-                    CollisionEventKind3D::Exit => {}
+                    PhysicsEventPhase::Exit => {}
                 }
             }
         }
@@ -72,12 +72,12 @@ fn trigger_stay_fires_while_overlapping() {
                 (ev.entity_a == sensor || ev.entity_b == sensor) && (ev.entity_a == mover || ev.entity_b == mover);
             if involves_pair {
                 match ev.kind {
-                    TriggerEventKind3D::Enter => enter_found = true,
-                    TriggerEventKind3D::Stay => {
+                    PhysicsEventPhase::Enter => enter_found = true,
+                    PhysicsEventPhase::Stay => {
                         assert!(enter_found, "Stay must come after Enter");
                         stay_found = true;
                     }
-                    TriggerEventKind3D::Exit => {}
+                    PhysicsEventPhase::Exit => {}
                 }
             }
         }
@@ -172,7 +172,7 @@ fn collision_event_sequence_snapshot() {
     app.world.insert(
         floor,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );
@@ -195,9 +195,9 @@ fn collision_event_sequence_snapshot() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 let kind_str = match ev.kind {
-                    CollisionEventKind3D::Enter => "Enter",
-                    CollisionEventKind3D::Stay => "Stay",
-                    CollisionEventKind3D::Exit => "Exit",
+                    PhysicsEventPhase::Enter => "Enter",
+                    PhysicsEventPhase::Stay => "Stay",
+                    PhysicsEventPhase::Exit => "Exit",
                 };
                 sequence.push((produced_at, kind_str));
             }

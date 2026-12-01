@@ -4,9 +4,10 @@ use acacia_asset::hash_bytes;
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_import_protocol::WorkerInitialization;
-use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
+use acacia_loader::{AssetServer, Text, TextLoader};
 
 use super::*;
 use crate::pipeline::ArtifactChange;
@@ -66,7 +67,7 @@ fn applies_changes_for_every_recorded_artifact_path() {
             .iter()
             .any(|reload| reload.asset_id == updated_id && reload.new_bytes == b"updated")
     );
-    assert_eq!(removed_handle.state(), HandleState::Missing);
+    assert_eq!(removed_handle.state(), AssetState::Missing);
 
     std::fs::remove_dir_all(test_dir).ok();
 }

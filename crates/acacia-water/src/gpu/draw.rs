@@ -3,13 +3,14 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::CompareFunction;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, CompareFunction, ComputePass, DepthBiasState,
-    DepthStencilState, FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
-    StencilState, VertexState,
+    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, ComputePass, DepthBiasState, DepthStencilState,
+    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState,
+    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, StencilState,
+    VertexState,
 };
 use acacia_material::PipelineTarget;
 use acacia_render::camera::CurrentRenderCameraOutput;

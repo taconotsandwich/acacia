@@ -1,5 +1,6 @@
 use super::{ProjectedRecord, style};
-use acacia_graph_view::{GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus, GraphViewState};
+use acacia_core::DiagnosticSeverity;
+use acacia_graph_view::{GraphViewElementId, GraphViewExecutionStatus, GraphViewState};
 
 pub(crate) const CLASSES: &[&str] = &[
     "is-selected",
@@ -33,9 +34,9 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
             classes.push(format!(
                 "diagnostic-{}",
                 match diagnostic.severity() {
-                    GraphViewDiagnosticSeverity::Info => "info",
-                    GraphViewDiagnosticSeverity::Warning => "warning",
-                    GraphViewDiagnosticSeverity::Error => "error",
+                    DiagnosticSeverity::Info => "info",
+                    DiagnosticSeverity::Warning => "warning",
+                    DiagnosticSeverity::Error => "error",
                 }
             ));
         }

@@ -16,9 +16,10 @@ use crate::play::frame_handles::SharedTextureMemory;
 use crate::play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use crate::play::{
     FrameDescriptor, PlayError, PlayModeBackend, PlayStepResult, PlayViewport, PresentTarget, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
+    ScriptReloadResult, SharedFrameSlots,
 };
 use crate::session::FrameSlotExporter;
+use acacia_scripting_core::ScriptReloadMode;
 
 use super::EditorSession;
 

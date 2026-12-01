@@ -3,7 +3,8 @@ use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
     ImporterImplementation, hash_bytes,
 };
-use acacia_model_import::{ModelImportSettings, SamplerFilter};
+use acacia_core::{FilterMode, TextureWrapMode};
+use acacia_model_import::ModelImportSettings;
 
 mod uv_coordinates;
 
@@ -57,11 +58,11 @@ fn execute_request(source: &str) -> ImportExecuteRequest {
 fn ufbx_wrap_modes_map_to_model_sampler_with_linear_filtering() {
     let sampler = texture_sampler_from_wrap(WrapMode::Clamp, WrapMode::Repeat);
 
-    assert_eq!(sampler.wrap_u, SamplerWrap::Clamp);
-    assert_eq!(sampler.wrap_v, SamplerWrap::Repeat);
-    assert_eq!(sampler.mag, SamplerFilter::Linear);
-    assert_eq!(sampler.min, SamplerFilter::Linear);
-    assert_eq!(sampler.mip, SamplerFilter::Linear);
+    assert_eq!(sampler.wrap_u, TextureWrapMode::Clamp);
+    assert_eq!(sampler.wrap_v, TextureWrapMode::Repeat);
+    assert_eq!(sampler.mag, FilterMode::Linear);
+    assert_eq!(sampler.min, FilterMode::Linear);
+    assert_eq!(sampler.mip, FilterMode::Linear);
 }
 
 #[test]
@@ -187,11 +188,11 @@ fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
     let material_sampler = material.ext.samplers.base_color.expect("material slot sampler");
 
     assert_eq!(texture_sampler, material_sampler);
-    assert_eq!(material_sampler.wrap_u, SamplerWrap::Clamp);
-    assert_eq!(material_sampler.wrap_v, SamplerWrap::Repeat);
-    assert_eq!(material_sampler.mag, SamplerFilter::Linear);
-    assert_eq!(material_sampler.min, SamplerFilter::Linear);
-    assert_eq!(material_sampler.mip, SamplerFilter::Linear);
+    assert_eq!(material_sampler.wrap_u, TextureWrapMode::Clamp);
+    assert_eq!(material_sampler.wrap_v, TextureWrapMode::Repeat);
+    assert_eq!(material_sampler.mag, FilterMode::Linear);
+    assert_eq!(material_sampler.min, FilterMode::Linear);
+    assert_eq!(material_sampler.mip, FilterMode::Linear);
     assert_eq!(material.ext.specular, Some(0.6));
     assert_eq!(material.ext.specular_color, Some([0.9, 0.8, 0.7]));
     assert!(material.ext.specular_texture.is_some());

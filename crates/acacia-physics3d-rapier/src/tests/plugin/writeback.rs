@@ -26,7 +26,7 @@ fn writeback_marks_only_bodies_that_moved() {
     app.world.add_component(
         fixed,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );

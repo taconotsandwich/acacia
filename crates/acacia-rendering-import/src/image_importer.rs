@@ -5,13 +5,10 @@ use acacia_asset::{
     Importer, ImporterMetadata,
 };
 use acacia_import_support::compression::{
-    AtexBakeOptions, InputColorSpace, bake_atex_texture, baked_extent, resolve_texture_format, storable_texture_format,
+    AtexBakeOptions, bake_atex_texture, baked_extent, resolve_texture_format, storable_texture_format,
 };
 #[cfg(feature = "acacia-rendering2d")]
-use acacia_import_support::sprite_emit::{
-    StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
-};
-use acacia_import_support::sprite_settings::TextureColorSpace;
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs};
 #[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_slicing::slice_sprites;
 use acacia_import_support::terrain_settings::TerrainImageSettings;
@@ -110,10 +107,7 @@ fn import_texture_or_sprite(
     // carries no such mark and its consumers (UI images, materials,
     // billboards) blend straight, so a texture keeps its pixels.
     let premultiply = settings.texture.premultiply && matches!(settings.asset_kind, ImageAssetKind::Sprite);
-    let input_color_space = match settings.texture.color_space {
-        TextureColorSpace::Srgb => InputColorSpace::Srgb,
-        TextureColorSpace::Linear => InputColorSpace::Linear,
-    };
+    let input_color_space = settings.texture.color_space;
 
     let bytes = fs::read(ctx.source_path())?;
     let dynamic = image::load_from_memory(&bytes)
@@ -184,10 +178,10 @@ fn import_texture_or_sprite(
         };
         let common = StoredSpriteCommon {
             pixels_per_unit: settings.sprite.pixels_per_unit,
-            color_space: map_color_space(settings.texture.color_space),
+            color_space: settings.texture.color_space,
             premultiplied: premultiply,
-            filter: map_filter(settings.texture.filter),
-            wrap: map_wrap(settings.texture.wrap),
+            filter: settings.texture.filter,
+            wrap: settings.texture.wrap,
             normal_map,
         };
         let mut subasset_outputs = emit_sprite_outputs(

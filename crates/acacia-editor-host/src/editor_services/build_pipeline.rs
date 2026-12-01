@@ -1,5 +1,5 @@
 use super::EditorServices;
-use crate::builds::{PlayerBuild, PlayerBuildReport, PlayerBuildResult};
+use crate::builds::{PlayerBuild, PlayerBuildReport};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
     build::{
@@ -92,18 +92,14 @@ impl EditorServices {
             }
             None => PlayerBuildReport {
                 build,
-                result: PlayerBuildResult::Failed,
+                result: BuildResultKind::Failed,
                 duration: Duration::ZERO,
                 errors: vec![start.result.message],
             },
         };
         Ok(BuildReport {
             profile: profile.id,
-            result: match report.result {
-                PlayerBuildResult::Succeeded => BuildResultKind::Succeeded,
-                PlayerBuildResult::Failed => BuildResultKind::Failed,
-                PlayerBuildResult::Cancelled => BuildResultKind::Cancelled,
-            },
+            result: report.result,
             output_path: profile.output_path,
             duration: report.duration,
             warnings: Vec::new(),

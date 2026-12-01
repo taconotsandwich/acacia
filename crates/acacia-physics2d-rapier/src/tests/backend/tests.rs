@@ -120,7 +120,7 @@
     fn collect_events_reuses_pair_scratch_sets() {
         let mut w = RapierBackend2D::new();
         let static_rb = Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody2D::default()
         };
         let dynamic_rb = Rigidbody2D {
@@ -176,11 +176,11 @@
         assert!(w
             .pending_collision_events
             .iter()
-            .any(|event| matches!(event.kind, CollisionEventKind2D::Enter)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Enter)));
         assert!(w
             .pending_trigger_events
             .iter()
-            .any(|event| matches!(event.kind, TriggerEventKind2D::Enter)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Enter)));
         let collision_scratch_capacity = w.event_collision_pairs_scratch.capacity();
         let trigger_scratch_capacity = w.event_trigger_pairs_scratch.capacity();
         assert!(collision_scratch_capacity >= w.active_collisions.len());
@@ -204,11 +204,11 @@
         assert!(w
             .pending_collision_events
             .iter()
-            .any(|event| matches!(event.kind, CollisionEventKind2D::Stay)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Stay)));
         assert!(w
             .pending_trigger_events
             .iter()
-            .any(|event| matches!(event.kind, TriggerEventKind2D::Stay)));
+            .any(|event| matches!(event.kind, PhysicsEventPhase::Stay)));
     }
 
     #[test]
@@ -227,7 +227,7 @@
             backend.pending_collision_events.push(CollisionEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: CollisionEventKind2D::Enter,
+                kind: PhysicsEventPhase::Enter,
                 contact_points: SmallVec::new(),
                 total_normal_impulse: 0.0,
                 total_tangent_impulse: 0.0,
@@ -235,7 +235,7 @@
             backend.pending_trigger_events.push(TriggerEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: TriggerEventKind2D::Enter,
+                kind: PhysicsEventPhase::Enter,
             });
             (
                 backend.pending_collision_events.capacity(),
@@ -290,7 +290,7 @@
             backend.pending_collision_events.push(CollisionEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: CollisionEventKind2D::Enter,
+                kind: PhysicsEventPhase::Enter,
                 contact_points: SmallVec::new(),
                 total_normal_impulse: 0.0,
                 total_tangent_impulse: 0.0,
@@ -298,7 +298,7 @@
             backend.pending_trigger_events.push(TriggerEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: TriggerEventKind2D::Enter,
+                kind: PhysicsEventPhase::Enter,
             });
             (
                 backend.pending_collision_events.capacity(),
@@ -334,19 +334,19 @@
     #[test]
     fn combine_mode_into_rapier() {
         assert_eq!(
-            combine_rule_2d(CombineMode2D::Average),
+            combine_rule_2d(CombineMode::Average),
             CoefficientCombineRule::Average
         );
         assert_eq!(
-            combine_rule_2d(CombineMode2D::Minimum),
+            combine_rule_2d(CombineMode::Minimum),
             CoefficientCombineRule::Min
         );
         assert_eq!(
-            combine_rule_2d(CombineMode2D::Maximum),
+            combine_rule_2d(CombineMode::Maximum),
             CoefficientCombineRule::Max
         );
         assert_eq!(
-            combine_rule_2d(CombineMode2D::Multiply),
+            combine_rule_2d(CombineMode::Multiply),
             CoefficientCombineRule::Multiply
         );
     }

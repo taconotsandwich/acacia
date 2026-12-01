@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::{GpuDevice, GpuError, api::*};
-use acacia_render2d::{AlphaMode, RenderPassTarget2D, blend_state_for};
+use acacia_render2d::{RenderPassTarget2D, SpriteAlphaEncoding, blend_state_for};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub(super) fn shape_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
@@ -49,7 +49,7 @@ pub(super) fn pipeline(
     })?;
     let color = Some(ColorTargetState {
         format: target.color_format,
-        blend: Some(blend_state_for(AlphaMode::Premultiplied)),
+        blend: Some(blend_state_for(SpriteAlphaEncoding::Premultiplied)),
         write_mask: ColorWrites::ALL,
     });
     let lit_targets = [

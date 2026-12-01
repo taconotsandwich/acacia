@@ -125,8 +125,8 @@ fn macos_application_slots_link_the_cli_by_its_shared_name() {
     fs::create_dir_all(source.join("Contents/MacOS")).unwrap();
     fs::write(source.join("Contents/MacOS/acacia"), b"cli").unwrap();
 
-    install_bundle_slot(&source, "core", InstallPlatform::MacOs, &layout, &slot, |_| Ok(())).unwrap();
-    crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::MacOs).unwrap();
+    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_| Ok(())).unwrap();
+    crate::dev_install::activation::activate_bundle(&layout, &slot.id, InstallPlatform::MacOS).unwrap();
 
     assert_eq!(
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
@@ -149,7 +149,7 @@ fn macos_application_slots_are_sealed_as_owned_real_copies_before_activation() {
     let marker = |app: &Path| app.join("Contents/Resources/.acacia-dev-bundle-owner");
     let mut sealed = Vec::new();
 
-    install_bundle_slot(&source, "core", InstallPlatform::MacOs, &layout, &slot, |app| {
+    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |app| {
         assert_ne!(app, slot.payload_dir);
         assert!(
             fs::symlink_metadata(app.join("Contents/MacOS/acacia"))
@@ -184,7 +184,7 @@ fn a_failed_seal_leaves_no_slot_behind() {
     fs::create_dir_all(source.join("Contents/MacOS")).unwrap();
     fs::write(source.join("Contents/MacOS/acacia"), b"cli").unwrap();
 
-    let error = install_bundle_slot(&source, "core", InstallPlatform::MacOs, &layout, &slot, |_| {
+    let error = install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |_| {
         Err("seal rejected".to_string())
     })
     .unwrap_err();
@@ -201,7 +201,7 @@ fn tree_slots_are_not_sealed() {
     let slot = layout.slot(&BundleId::parse("tree").unwrap());
     let source = stage(temp.path(), b"cli");
 
-    install_bundle_slot(&source, "core", InstallPlatform::MacOs, &layout, &slot, |app| {
+    install_bundle_slot(&source, "core", InstallPlatform::MacOS, &layout, &slot, |app| {
         Err(format!("sealed {}", app.display()))
     })
     .unwrap();

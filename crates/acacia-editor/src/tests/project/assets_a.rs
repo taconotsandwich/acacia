@@ -280,9 +280,8 @@ fn behavior_manifest_general_dimension_attaches_anywhere() {
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(
         behaviors[0].descriptor.dimension,
-        ScriptDimension::General.component_dimension()
+        acacia_api_desc::ComponentDimension::Any
     );
-    assert_eq!(behaviors[0].attach_rule(), ScriptAttachRule::Anywhere);
 }
 
 #[test]
@@ -299,9 +298,8 @@ fn behavior_manifest_2d_dimension_requires_2d() {
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(
         behaviors[0].descriptor.dimension,
-        ScriptDimension::D2.component_dimension()
+        acacia_api_desc::ComponentDimension::Requires2D
     );
-    assert_eq!(behaviors[0].attach_rule(), ScriptAttachRule::Requires2D);
 }
 
 #[test]
@@ -318,9 +316,8 @@ fn behavior_manifest_3d_dimension_requires_3d() {
     let behaviors = load_behavior_manifest_json(json).unwrap();
     assert_eq!(
         behaviors[0].descriptor.dimension,
-        ScriptDimension::D3.component_dimension()
+        acacia_api_desc::ComponentDimension::Requires3D
     );
-    assert_eq!(behaviors[0].attach_rule(), ScriptAttachRule::Requires3D);
 }
 
 #[test]
@@ -449,7 +446,6 @@ fn native_manifest_parses_scripts_with_reference_fields() {
         spinner.descriptor.dimension,
         acacia_api_desc::ComponentDimension::Any
     );
-    assert_eq!(spinner.attach_rule(), ScriptAttachRule::Anywhere);
 
     let field_types: Vec<(&str, &FieldType)> = spinner
         .descriptor

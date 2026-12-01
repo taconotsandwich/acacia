@@ -20,11 +20,9 @@ impl fmt::Display for BuildProfileId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BuildTarget {
     Windows,
-    #[serde(rename = "MacOS")]
-    MacOs,
+    MacOS,
     Linux,
-    #[serde(rename = "SteamOS")]
-    SteamOs,
+    SteamOS,
     Fedora,
     Ubuntu,
     Web,
@@ -38,9 +36,9 @@ impl BuildTarget {
     pub fn token(self) -> &'static str {
         match self {
             Self::Windows => "windows",
-            Self::MacOs => "macos",
+            Self::MacOS => "macos",
             Self::Linux => "linux",
-            Self::SteamOs => "steamos",
+            Self::SteamOS => "steamos",
             Self::Fedora => "fedora",
             Self::Ubuntu => "ubuntu",
             Self::Web => "web",
@@ -54,9 +52,9 @@ impl BuildTarget {
     pub fn from_token(token: &str) -> Option<Self> {
         Some(match token {
             "windows" => Self::Windows,
-            "macos" => Self::MacOs,
+            "macos" => Self::MacOS,
             "linux" => Self::Linux,
-            "steamos" => Self::SteamOs,
+            "steamos" => Self::SteamOS,
             "fedora" => Self::Fedora,
             "ubuntu" => Self::Ubuntu,
             "web" => Self::Web,
@@ -89,6 +87,25 @@ pub enum BuildResultKind {
     Succeeded,
     Failed,
     Cancelled,
+}
+
+impl BuildResultKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Cancelled => "cancelled",
+        }
+    }
+
+    pub fn from_wire(value: &str) -> Option<Self> {
+        match value {
+            "succeeded" => Some(Self::Succeeded),
+            "failed" => Some(Self::Failed),
+            "cancelled" => Some(Self::Cancelled),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

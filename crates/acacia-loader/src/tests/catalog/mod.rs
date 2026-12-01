@@ -1,3 +1,5 @@
+use acacia_core::PackCompression;
+
 use super::*;
 
 fn sample_toml() -> String {
@@ -80,7 +82,7 @@ fn toml_catalog_group_descriptor() {
     let catalog = TomlCatalog::from_toml(&toml_str).expect("parse failed");
     let desc = catalog.group_descriptor(GroupId(1)).expect("should resolve");
     assert_eq!(desc.file, "group_0.bin");
-    assert_eq!(desc.compression, Compression::Lz4);
+    assert_eq!(desc.compression, PackCompression::Lz4);
 }
 
 #[test]
@@ -116,7 +118,7 @@ fn group_descriptor_serde_round_trip() {
     let desc = GroupDescriptor {
         id: GroupId(5),
         file: "data.bin".to_string(),
-        compression: Compression::Zstd,
+        compression: PackCompression::Zstd,
         always_loaded: false,
     };
     let s = toml::to_string(&desc).expect("serialize failed");
@@ -178,10 +180,10 @@ fn composable_catalog_empty() {
 
 #[test]
 fn compression_serde_round_trip() {
-    for c in [Compression::None, Compression::Lz4, Compression::Zstd] {
+    for c in [PackCompression::None, PackCompression::Lz4, PackCompression::Zstd] {
         #[derive(Serialize, Deserialize, PartialEq, Debug)]
         struct Wrapper {
-            c: Compression,
+            c: PackCompression,
         }
         let w = Wrapper { c };
         let s = toml::to_string(&w).unwrap();

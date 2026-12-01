@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_clock::FadeShape;
+use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget, EffectHandle};
@@ -7,9 +8,7 @@ use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_voice::{
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
-};
+use acacia_audio_voice::{voice::modulation::Modulator, voice::modulation::ModulatorSource};
 use std::sync::Arc;
 
 #[path = "effect_automation/order.rs"]
@@ -287,7 +286,7 @@ fn effect_clock_tail_bounds_keep_a_later_delay_echo_alive() {
         for (frame, sample) in out.iter().enumerate() {
             assert_eq!(*sample, f32::from(frame == 41), "{chunk} {frame}");
         }
-        assert_eq!(monitor.read().state, PlaybackState::Finished);
+        assert_eq!(monitor.read().state, AudioRenderState::Finished);
         assert_eq!(monitor.read().dsp_sample, 42);
     }
 }

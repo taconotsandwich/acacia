@@ -2,7 +2,7 @@
 //! the threshold typed decides who leaves, and the behaviour pressed decides what
 //! a voice does about it.
 
-use acacia_audio::{EventState, PlaybackState};
+use acacia_audio::{AudioRenderState, EventState};
 
 use super::stage::{LONG, Stage, assert_holds, assert_level, frame_of, ramp, tone};
 use super::*;
@@ -39,7 +39,7 @@ fn author(buttons: &[(&str, &str)]) -> Vec<String> {
 }
 
 #[track_caller]
-fn state_of(stage: &Stage, wanted: PlaybackState) {
+fn state_of(stage: &Stage, wanted: AudioRenderState) {
     let voices = stage.voices();
     assert_eq!(voices.len(), 1, "{voices:?}");
     assert_eq!(voices[0].status.state, wanted);
@@ -56,12 +56,12 @@ fn away_and_back(saved: &str) -> (f32, f32) {
     let id = stage.start(&saved.replace(STEP, &sound), 1);
     let heard = stage.rest(AHEAD);
     assert!((frame_of(heard, 1.0) - AHEAD as f32).abs() < NEAR, "{heard}");
-    state_of(&stage, PlaybackState::Playing);
+    state_of(&stage, AudioRenderState::Playing);
 
     // Above the threshold the voice stays, at the volume it was told.
     stage.events().set_volume(id, ABOVE).unwrap();
     let held = stage.rest(AWAY);
-    state_of(&stage, PlaybackState::Playing);
+    state_of(&stage, AudioRenderState::Playing);
     let there = frame_of(held, ABOVE);
     assert!(
         (there - (AHEAD + AWAY) as f32).abs() < NEAR,
@@ -71,13 +71,13 @@ fn away_and_back(saved: &str) -> (f32, f32) {
     // Below it the voice leaves the mix.
     stage.events().set_volume(id, BELOW).unwrap();
     stage.rest(1_024);
-    state_of(&stage, PlaybackState::Virtualized);
+    state_of(&stage, AudioRenderState::Virtualized);
     let away = stage.play(AWAY);
     assert_holds(&away, 0..AWAY, 0.0, "a voice below its threshold");
 
     stage.events().set_volume(id, 1.0).unwrap();
     let back = frame_of(stage.rest(AFTER), 1.0);
-    state_of(&stage, PlaybackState::Playing);
+    state_of(&stage, AudioRenderState::Playing);
     assert_eq!(stage.events().state(id), EventState::Playing);
     (back, (AHEAD + 2 * AWAY + 1_024 + AFTER) as f32)
 }

@@ -321,7 +321,7 @@ impl PbrPipelineRes {
                     module: &acacia_gpu::api::ShaderModule,
                     entry_point: &str,
                     targets: &[Option<acacia_gpu::api::ColorTargetState>],
-                    depth: (bool, acacia_gpu::api::CompareFunction),
+                    depth: (bool, acacia_core::CompareFunction),
                     cull_mode: Option<acacia_gpu::api::Face>| {
             RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
@@ -344,7 +344,7 @@ impl PbrPipelineRes {
                 }),
                 primitive: acacia_gpu::api::PrimitiveState {
                     topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                    front_face: acacia_gpu::api::FrontFace::Ccw,
+                    front_face: acacia_core::FrontFace::Ccw,
                     cull_mode,
                     ..Default::default()
                 },
@@ -371,7 +371,7 @@ impl PbrPipelineRes {
                       [module, crossfade]: [&acacia_gpu::api::ShaderModule; 2],
                       entry_point: &str,
                       targets: &[Option<acacia_gpu::api::ColorTargetState>],
-                      depth: (bool, acacia_gpu::api::CompareFunction)| {
+                      depth: (bool, acacia_core::CompareFunction)| {
             let back = Some(acacia_gpu::api::Face::Back);
             let variant = |suffix: &str, module, cull_mode| {
                 let label = format!("{label}{suffix}");
@@ -417,7 +417,7 @@ impl PbrPipelineRes {
             color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
             color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
         ];
-        let less = acacia_gpu::api::CompareFunction::Less;
+        let less = acacia_core::CompareFunction::Less;
 
         let [gbuffer, gbuffer_fade, gbuffer_two_sided, gbuffer_fade_two_sided] = family(
             "pbr_gbuffer_opaque",
@@ -442,7 +442,7 @@ impl PbrPipelineRes {
             opaque_modules,
             "fs_forward_main",
             &composite,
-            (true, acacia_gpu::api::CompareFunction::LessEqual),
+            (true, acacia_core::CompareFunction::LessEqual),
         )?;
         let [glass, glass_fade, glass_two_sided, glass_fade_two_sided] = family(
             "pbr_forward_transmissive",
@@ -494,7 +494,7 @@ impl PbrPipelineRes {
                 storage_forward,
                 "fs_forward_main",
                 &composite,
-                (true, acacia_gpu::api::CompareFunction::LessEqual),
+                (true, acacia_core::CompareFunction::LessEqual),
                 back,
             )?,
             make(
@@ -503,7 +503,7 @@ impl PbrPipelineRes {
                 storage_forward,
                 "fs_forward_main",
                 &composite,
-                (true, acacia_gpu::api::CompareFunction::LessEqual),
+                (true, acacia_core::CompareFunction::LessEqual),
                 None,
             )?,
             make(

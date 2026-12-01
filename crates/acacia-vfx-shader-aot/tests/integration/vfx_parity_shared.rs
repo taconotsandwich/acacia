@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, Time};
+use acacia_core::ShaderBackend;
 use acacia_shader::ShaderLibrary;
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 
 pub(super) const DT: f32 = 1.0 / 30.0;
 pub(super) const FRAMES: usize = 45;

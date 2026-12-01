@@ -1,3 +1,5 @@
+use acacia_ui_api::{UiBackgroundRepeatStyle, UiImageSampler, UiObjectFit};
+
 /// A single axis-aligned UI rectangle.
 ///
 /// The shader renders this two ways from one instance:
@@ -131,33 +133,11 @@ pub enum UiBackgroundPositionAxis {
     End(UiImageLength),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiBackgroundRepeatStyle {
-    Repeat,
-    NoRepeat,
-    Space,
-    Round,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiBackgroundImageLayout {
     pub size: UiBackgroundSize,
     pub position: [UiBackgroundPositionAxis; 2],
     pub repeat: [UiBackgroundRepeatStyle; 2],
-}
-
-/// How a replaced element's own image is sized inside its box.
-///
-/// `Fill` is what every image in this engine drew before fitting existed, so a
-/// document that says nothing about fitting keeps the geometry it had.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum UiObjectFit {
-    #[default]
-    Fill,
-    Contain,
-    Cover,
-    None,
-    ScaleDown,
 }
 
 /// The layout of a replaced element's image: how it is sized, and where the
@@ -180,36 +160,6 @@ pub enum UiImagePlacement {
     Object(UiObjectImageLayout),
     Background(UiBackgroundImageLayout),
     Authored,
-}
-
-/// How an image batch filters the texels it samples.
-///
-/// This is a policy over one upload, never a second copy of it: the same
-/// texture and the same view answer both variants, and only the sampler bound
-/// beside them differs. So an asset drawn smoothly on one element and pixelated
-/// on another is uploaded once, and a dynamic source keeps whatever
-/// upload and storage lifecycle it already had.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum UiImageSampler {
-    /// Linear filtering, which is what every image did before the policy
-    /// existed.
-    #[default]
-    Smooth,
-    /// Nearest-texel filtering, so an enlarged image shows square pixels.
-    Pixelated,
-}
-
-impl UiImageSampler {
-    /// The two policies in the order the per-source bind groups are stored in.
-    pub const ALL: [Self; 2] = [Self::Smooth, Self::Pixelated];
-
-    /// This policy's index into a source's bind groups.
-    pub fn index(self) -> usize {
-        match self {
-            Self::Smooth => 0,
-            Self::Pixelated => 1,
-        }
-    }
 }
 
 /// Where an image batch's pixels come from.

@@ -1,4 +1,5 @@
 use acacia_ecs::Resource;
+use acacia_ui_style::FontStyle;
 use hashbrown::HashSet;
 
 #[cfg(feature = "embedded-font")]
@@ -6,63 +7,37 @@ const JETBRAINS_MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf
 const MAX_MISSING_GLYPH_DIAGNOSTICS: usize = 128;
 const MAX_MISSING_STYLE_DIAGNOSTICS: usize = 64;
 
-/// The slant of the face a text is set in.
-///
-/// This is the shaper's vocabulary for CSS `font-style`. It names a face to
-/// select, not an effect to apply: `Italic` asks for the family's italic
-/// design, and only a family that ships no slanted face at all has one
-/// synthesized from its upright design instead.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum FontStyle {
-    /// The upright face.
-    #[default]
-    Normal,
-    /// The italic face, which is a separate design rather than a slant.
-    Italic,
-    /// The oblique face, which is the upright design slanted.
-    Oblique,
+/// The Cosmic Text shaping attribute `style` asks for.
+pub(crate) fn font_style_attribute(style: FontStyle) -> cosmic_text::Style {
+    match style {
+        FontStyle::Normal => cosmic_text::Style::Normal,
+        FontStyle::Italic => cosmic_text::Style::Italic,
+        FontStyle::Oblique => cosmic_text::Style::Oblique,
+    }
 }
 
-impl FontStyle {
-    /// The Cosmic Text shaping attribute this slant asks for.
-    pub(crate) fn attribute(self) -> cosmic_text::Style {
-        match self {
-            FontStyle::Normal => cosmic_text::Style::Normal,
-            FontStyle::Italic => cosmic_text::Style::Italic,
-            FontStyle::Oblique => cosmic_text::Style::Oblique,
-        }
+/// The slant a registered face is drawn in.
+pub(crate) fn font_style_of_face(style: cosmic_text::Style) -> FontStyle {
+    match style {
+        cosmic_text::Style::Normal => FontStyle::Normal,
+        cosmic_text::Style::Italic => FontStyle::Italic,
+        cosmic_text::Style::Oblique => FontStyle::Oblique,
     }
+}
 
-    /// The slant a registered face is drawn in.
-    pub(crate) fn of_face(style: cosmic_text::Style) -> Self {
-        match style {
-            cosmic_text::Style::Normal => FontStyle::Normal,
-            cosmic_text::Style::Italic => FontStyle::Italic,
-            cosmic_text::Style::Oblique => FontStyle::Oblique,
-        }
+/// The slants `style` is set in instead when no face is drawn in it.
+fn font_style_substitutes(style: FontStyle) -> [FontStyle; 2] {
+    match style {
+        FontStyle::Normal => [FontStyle::Oblique, FontStyle::Italic],
+        FontStyle::Italic => [FontStyle::Oblique, FontStyle::Normal],
+        FontStyle::Oblique => [FontStyle::Italic, FontStyle::Normal],
     }
+}
 
-    /// The slants this request is set in instead when no face is drawn in it,
-    /// best first.
-    ///
-    /// CSS font matching treats italic and oblique as each other's nearest
-    /// neighbour, so either slant is answered by the other before it falls back
-    /// to upright. An upright request has no near neighbour and takes whichever
-    /// slanted face the family ships, oblique first because it is the upright
-    /// design rather than a different one.
-    fn substitutes(self) -> [FontStyle; 2] {
-        match self {
-            FontStyle::Normal => [FontStyle::Oblique, FontStyle::Italic],
-            FontStyle::Italic => [FontStyle::Oblique, FontStyle::Normal],
-            FontStyle::Oblique => [FontStyle::Italic, FontStyle::Normal],
-        }
-    }
-
-    /// Whether this is a slant, which a shaper can synthesize from an upright
-    /// face when no face is drawn in it.
-    fn is_slanted(self) -> bool {
-        matches!(self, FontStyle::Italic | FontStyle::Oblique)
-    }
+/// Whether `style` is a slant, which a shaper can synthesize from an upright
+/// face when no face is drawn in it.
+fn font_style_is_slanted(style: FontStyle) -> bool {
+    matches!(style, FontStyle::Italic | FontStyle::Oblique)
 }
 
 /// The slants the faces registered under one family are drawn in.
@@ -196,13 +171,12 @@ impl FontSystem {
             return requested;
         }
 
-        let substitute = requested
-            .substitutes()
+        let substitute = font_style_substitutes(requested)
             .into_iter()
             .find(|style| offered.has(*style))
             .expect("a family with faces offers a slant other than the one it is missing");
 
-        if requested.is_slanted() && substitute == FontStyle::Normal {
+        if font_style_is_slanted(requested) && substitute == FontStyle::Normal {
             // The family ships nothing but upright faces, and skewing one is
             // closer to the request than setting the text upright. Handing the
             // request through unchanged is what asks the shaper for that.
@@ -225,7 +199,7 @@ impl FontSystem {
         let mut styles = FaceStyles::default();
         for face in self.inner.db().faces() {
             if face.families.iter().any(|(name, _)| family_match_key(name) == key) {
-                styles.insert(FontStyle::of_face(face.style));
+                styles.insert(font_style_of_face(face.style));
             }
         }
         styles

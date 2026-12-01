@@ -231,14 +231,9 @@ impl crate::session::ComponentEditorHooks for TurretEditor {
 /// A host whose node `a` carries a turret script with a component editor.
 fn turret_host() -> EditorFixture {
     let field = |name: &str| acacia_api_desc::FieldDescriptor::new(name, FieldType::I32).with_display_name(name);
-    let mut turret = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Turret",
-        "Turret",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut turret =
+        crate::state::ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
     turret.descriptor.fields = vec![field("Count"), field("Doubled")];
     let mut state = EditorState::default();
     state.set_script_behavior_manifest(vec![turret], None);
@@ -322,7 +317,7 @@ fn a_script_enum_field_speaks_names_and_stores_values() {
     }))
     .unwrap();
     let mut mover =
-        crate::state::ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::ScriptDimension::General)
+        crate::state::ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::NodeDimension::General)
             .unwrap();
     mover.descriptor.fields = vec![acacia_api_desc::FieldDescriptor::new("Mode", mode_type).with_display_name("Mode")];
     let mut state = EditorState::default();

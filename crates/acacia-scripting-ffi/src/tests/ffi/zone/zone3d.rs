@@ -1,8 +1,9 @@
 use super::*;
 use acacia_binary::binary_value;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -63,7 +64,7 @@ fn set(entity: FfiEntity, data: FfiZone3D) -> StatusCode {
     acacia_zone3d_set(entity, Some(&data))
 }
 
-fn profile_of(entity: FfiEntity) -> (AssetId, HandleState) {
+fn profile_of(entity: FfiEntity) -> (AssetId, AssetState) {
     read_world(|world| {
         let zone = world.get_component::<Zone3D>(Entity::from(entity)).unwrap();
         (zone.profile.id(), zone.profile.state())
@@ -246,16 +247,16 @@ fn a_new_profile_starts_loading_through_the_asset_server() {
     let loaded = world
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(id, &empty);
-    assert_eq!(loaded.state(), HandleState::Loaded);
+    assert_eq!(loaded.state(), AssetState::Loaded);
     enter_world(&mut world, |_| {
         let entity = create_zone();
 
         assert_eq!(set(entity, with_profile(id)), StatusCode::Ok);
-        assert_eq!(profile_of(entity), (id, HandleState::Loaded));
+        assert_eq!(profile_of(entity), (id, AssetState::Loaded));
 
         // Clearing the profile leaves the zone without one.
         assert_eq!(set(entity, with_profile(AssetId::NIL)), StatusCode::Ok);
-        assert_eq!(profile_of(entity), (AssetId::NIL, HandleState::NotLoaded));
+        assert_eq!(profile_of(entity), (AssetId::NIL, AssetState::NotLoaded));
     })
     .expect("no world is bound");
 }
@@ -268,7 +269,7 @@ fn without_an_asset_server_the_zone_keeps_the_profile_id() {
         let id = AssetId::new();
 
         assert_eq!(set(entity, with_profile(id)), StatusCode::Ok);
-        assert_eq!(profile_of(entity), (id, HandleState::NotLoaded));
+        assert_eq!(profile_of(entity), (id, AssetState::NotLoaded));
     })
     .expect("no world is bound");
 }

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use acacia_ecs::Resource;
+use acacia_ui_api::UiImageSampler;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiGradientDrawInstance, UiImageDrawInstance, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    UiGradientDrawInstance, UiImageDrawInstance, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 use crate::layer::UiLayerTree;
 

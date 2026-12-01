@@ -56,7 +56,7 @@ fn help_is_a_build_selector_not_a_positional_help_alias() {
 fn parses_target_platform() {
     let options = BuildBundleOptions::parse(vec!["ui".to_string(), "--target-platform=steamos".to_string()]).unwrap();
 
-    assert_eq!(options.target_platform, Some(TargetPlatform::SteamOs));
+    assert_eq!(options.target_platform, Some(TargetPlatform::SteamOS));
 }
 
 #[test]

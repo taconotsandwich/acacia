@@ -47,7 +47,7 @@ const DEPTH: &str = "depth";
 
 /// How carefully the resolve reads and holds the history.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TemporalAaQuality {
+pub enum TemporalAntiAliasingQuality {
     /// A bilinear history held to the 3x3's min/max box.
     Low,
     /// A Catmull-Rom history held to the 3x3's min/max box.
@@ -57,7 +57,7 @@ pub enum TemporalAaQuality {
     High,
 }
 
-impl TemporalAaQuality {
+impl TemporalAntiAliasingQuality {
     /// The quality the authored setting `value` names: 0 low, 1 medium, 2
     /// high.
     pub fn from_index(value: u32) -> Option<Self> {
@@ -82,7 +82,7 @@ impl TemporalAaQuality {
 /// Runtime settings for [`TemporalAaFeature`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TemporalAaConfig {
-    pub quality: TemporalAaQuality,
+    pub quality: TemporalAntiAliasingQuality,
     /// How much the resolve sharpens this frame's colour before it blends
     /// it in, from 0 (none) to 1.
     pub sharpness: f32,
@@ -97,7 +97,7 @@ pub struct TemporalAaConfig {
 impl Default for TemporalAaConfig {
     fn default() -> Self {
         Self {
-            quality: TemporalAaQuality::Medium,
+            quality: TemporalAntiAliasingQuality::Medium,
             sharpness: 0.0,
             current_frame_weight: 0.1,
             anti_flicker: 0.5,

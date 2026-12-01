@@ -1,6 +1,7 @@
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSourceDocument, GraphValue,
-    NodeId, PortCapacity, PortDirection, PortId, descriptor,
+    NodeId, PortId, descriptor,
 };
 use acacia_graph_view::{GraphViewNodeId, decode_graph_view_asset};
 use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};

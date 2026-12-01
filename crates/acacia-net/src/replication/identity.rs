@@ -4,9 +4,8 @@ use acacia_ecs::World;
 use crate::authority::NetworkOwner;
 use crate::core::net::{ConnectionId, NetworkSession};
 
-use super::{
-    NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeRole, ReplicationBridgeSession,
-};
+use super::{NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, ReplicationBridgeSession};
+use crate::core::net::SessionRole;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NetworkIdentity {
@@ -243,10 +242,7 @@ fn authority_bridge(
     bridge: Option<&ReplicationBridgeSession>,
 ) -> Result<&ReplicationBridgeSession, NetworkIdentityError> {
     let bridge = bridge.ok_or(NetworkIdentityError::NotAuthority)?;
-    if !matches!(
-        bridge.status().role,
-        ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-    ) {
+    if !matches!(bridge.status().role, SessionRole::Server | SessionRole::Host) {
         return Err(NetworkIdentityError::NotAuthority);
     }
     Ok(bridge)

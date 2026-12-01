@@ -1,7 +1,8 @@
 use std::any::Any;
 use std::collections::{HashMap, HashSet, hash_map};
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use super::streaming::request;
 use super::*;
@@ -246,7 +247,7 @@ impl ClipPrefetch {
                     entry.insert(sampled);
                     stats.referenced_segments += 1;
                     stats.referenced_bytes += handle.get().map_or(0, |segment| segment.byte_count);
-                    stats.loading_segments += u32::from(handle.state() == HandleState::Loading);
+                    stats.loading_segments += u32::from(handle.state() == AssetState::Loading);
                 }
             }
         }

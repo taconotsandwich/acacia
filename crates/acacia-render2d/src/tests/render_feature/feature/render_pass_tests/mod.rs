@@ -15,7 +15,7 @@ fn sprite(sort_key: u128, atlas: AssetId) -> CollectedSprite {
         },
         atlas_asset: atlas,
         atlas_texture: None,
-        atlas_alpha_mode: crate::sprite_asset::AlphaMode::Premultiplied,
+        atlas_alpha_mode: crate::sprite_asset::SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,
     }

@@ -2,7 +2,8 @@ use super::*;
 use acacia_asset::Importer;
 use acacia_core::AssetId;
 #[cfg(feature = "mesh")]
-use acacia_loader::{AssetLoader, AssetServer, HandleState, LoadContext};
+use acacia_core::AssetState;
+use acacia_loader::{AssetLoader, AssetServer, LoadContext};
 use std::fs;
 use std::path::Path;
 
@@ -95,7 +96,7 @@ fn direct_import_emits_loadable_canonical_mesh() {
     let mut server = AssetServer::new();
     server.register_loader(acacia_mesh::MeshLoader);
     let handle = server.load_from_bytes::<acacia_mesh::Mesh>(asset_id, &bytes);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().expect("runtime mesh should be loaded").vertex_count(), 3);
 
     fs::remove_dir_all(&asset_dir).ok();

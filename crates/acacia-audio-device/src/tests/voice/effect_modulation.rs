@@ -1,5 +1,6 @@
 use crate::AudioState;
 use acacia_audio_clock::SendTap;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
@@ -7,8 +8,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
-    voice::preset::AudioPreset,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::preset::AudioPreset,
 };
 use std::sync::Arc;
 
@@ -279,7 +279,7 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
             for (frame, sample) in output.iter().enumerate() {
                 assert_eq!(*sample, f32::from(frame == echo), "frame {frame}, chunk {chunk}");
             }
-            assert_eq!(monitor.read().state, PlaybackState::Finished);
+            assert_eq!(monitor.read().state, AudioRenderState::Finished);
             assert_eq!(monitor.read().dsp_sample, echo as u64 + 1);
         }
     }

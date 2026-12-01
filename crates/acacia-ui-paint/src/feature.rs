@@ -13,7 +13,7 @@ use crate::batch::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use crate::gpu_buffers::{UiGpuBuffers, orthographic_2d, screen_rect_orthographic_2d};
-use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
+use crate::instance::{UiCompositeUniform, UiImageSource};
 use crate::layer::{
     UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps,
 };

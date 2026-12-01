@@ -16,7 +16,7 @@ impl OutputCommand {
         }
     }
 
-    pub(super) fn report_retired(&self, _state: acacia_audio_voice::voice::monitor::PlaybackState, _sample: u64) {
+    pub(super) fn report_retired(&self, _state: acacia_audio_core::AudioRenderState, _sample: u64) {
         match self {
             Self::SetVoiceSpatializer { .. } => {}
         }

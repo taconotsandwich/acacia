@@ -78,11 +78,11 @@ impl UiPlanarPipelines {
             plain: make("ui_planar_image", None)?,
             depth: make(
                 "ui_planar_image_depth",
-                Some(super::depth_state(depth, api::CompareFunction::LessEqual)),
+                Some(super::depth_state(depth, acacia_core::CompareFunction::LessEqual)),
             )?,
             depth_always: make(
                 "ui_planar_image_depth_always",
-                Some(super::depth_state(depth, api::CompareFunction::Always)),
+                Some(super::depth_state(depth, acacia_core::CompareFunction::Always)),
             )?,
             stencil: make("ui_planar_image_stencil", Some(super::stencil::test_state()))?,
         })

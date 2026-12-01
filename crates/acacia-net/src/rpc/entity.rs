@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use acacia_core::{Entity, Resource};
 
-use crate::core::net::ConnectionId;
-use crate::replication::{NetworkEntityId, ReplicationBridgeRole};
+use crate::core::net::{ConnectionId, SessionRole};
+use crate::replication::NetworkEntityId;
 
 #[path = "entity_wire.rs"]
 mod wire;
@@ -229,16 +229,16 @@ impl ScriptRpcInbox {
 
     pub(crate) fn receive(
         &mut self,
-        role: ReplicationBridgeRole,
+        role: SessionRole,
         receipt: ScriptRpcReceipt,
         owner: Option<ConnectionId>,
         call: ScriptRpcCall,
     ) -> Result<(), ScriptRpcError> {
         let method = self.method(call.method()).ok_or(ScriptRpcError::UnknownMethod)?;
         let expected = match role {
-            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host => ScriptRpcDirection::Server,
-            ReplicationBridgeRole::Client => ScriptRpcDirection::Client,
-            ReplicationBridgeRole::Offline => return Err(ScriptRpcError::WrongDirection),
+            SessionRole::Server | SessionRole::Host => ScriptRpcDirection::Server,
+            SessionRole::Client => ScriptRpcDirection::Client,
+            SessionRole::Offline => return Err(ScriptRpcError::WrongDirection),
         };
         if method.direction != expected {
             return Err(ScriptRpcError::WrongDirection);

@@ -1,5 +1,6 @@
 use super::*;
-use crate::{AssetLoader, Handle, HandleState, LoadContext};
+use crate::{AssetLoader, Handle, LoadContext};
+use acacia_core::AssetState;
 use core::time::Duration;
 use std::time::Instant;
 
@@ -80,7 +81,7 @@ fn replacing_imports_updates_shared_handles_and_retires_deleted_catalog_entries(
     assert!(!server.has_catalog_entry(id));
     assert!(server.key_to_id("project://assets/game.acaciadata").is_none());
     assert!(server.fetch_raw_bytes(id).is_err());
-    assert_eq!(handle.state(), HandleState::Missing);
+    assert_eq!(handle.state(), AssetState::Missing);
     assert!(handle.get().is_none());
 
     publish(project.path(), &target, b"restored");
@@ -95,7 +96,7 @@ fn mounting_imports_recovers_a_handle_that_previously_had_no_catalog() {
     let mut server = AssetServer::new();
     server.register_loader(GameLoader);
     let handle = server.load::<GameData>(id);
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     mount(&mut server, project.path());
     settle(&server, &handle, "available");
     assert!(handle.error().is_none());

@@ -13,7 +13,8 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::clip::VideoClip;
 use crate::filesystem::FilesystemSources;
 use acacia_core::AssetId;
-use acacia_loader::{AssetError, AssetServer, Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::{AssetError, AssetServer, Handle};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,7 +149,7 @@ pub(super) fn load_clip(
 ) -> Result<Loaded, (String, Option<PathBuf>)> {
     match server.load_key::<VideoClip>(src) {
         Ok(handle) => {
-            let handle = if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+            let handle = if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 server.retry::<VideoClip>(handle.id())
             } else {
                 handle
@@ -171,7 +172,7 @@ pub(super) fn load_clip(
     let namespace = Uuid::new_v5(&Uuid::NAMESPACE_URL, b"acacia://runtime/video");
     let id = AssetId::from_uuid(Uuid::new_v5(&namespace, path.as_os_str().as_encoded_bytes()));
     let handle = server.load_from_bytes::<VideoClip>(id, &bytes);
-    if handle.state() == HandleState::Failed {
+    if handle.state() == AssetState::Failed {
         let detail = handle
             .error()
             .map(|error| error.to_string())

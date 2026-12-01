@@ -191,7 +191,7 @@ fn uncoupled_checkpoint_needs_no_pose_segment_and_replays_across_a_pending_one()
             expected
         );
     }
-    assert_eq!(pending.state(), HandleState::Loading);
+    assert_eq!(pending.state(), AssetState::Loading);
 }
 
 #[test]

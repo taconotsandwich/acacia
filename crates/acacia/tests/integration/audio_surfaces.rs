@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use acacia::app::App;
 use acacia::audio::*;
-use acacia::core::{AssetId, Entity};
+use acacia::core::{AssetId, BodyType, Entity};
 use acacia::ecs::{CollisionFilter, GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
 use acacia::loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 use acacia::mathematics::Vec3;
 use acacia::node::{NodeDimension, NodePlugin, create_node};
-use acacia::physics2d::{BodyType2D, Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
-use acacia::physics3d::{BodyType3D, Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
+use acacia::physics2d::{Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
+use acacia::physics3d::{Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
 
 // Off every axis, so the listener hears no exact hard pan.
 const LISTENER: Vec3 = Vec3::new(-4.0, 0.0, 1.0);
@@ -69,7 +69,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
             app.world.add_component(
                 entity,
                 Rigidbody2D {
-                    body_type: BodyType2D::Static,
+                    body_type: BodyType::Static,
                     ..Default::default()
                 },
             );
@@ -96,7 +96,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
             app.world.add_component(
                 entity,
                 Rigidbody3D {
-                    body_type: BodyType3D::Static,
+                    body_type: BodyType::Static,
                     ..Default::default()
                 },
             );

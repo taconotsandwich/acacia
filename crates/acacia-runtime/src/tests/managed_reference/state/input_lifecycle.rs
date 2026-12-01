@@ -50,7 +50,7 @@ fn reloaded_script_subscribes_again_from_awake() {
     };
 
     let reload = crate::reload_managed_play(&mut app).expect("full managed play reload");
-    assert_eq!(reload.mode, crate::ManagedPlayScriptReloadMode::Full);
+    assert_eq!(reload.mode, acacia_scripting_core::ScriptReloadMode::Full);
     assert_eq!(reload.reattached_scripts, 1);
     assert_eq!(script_i32(&app.world, entity, &layout, "AwakeCount"), 2);
     assert_eq!(

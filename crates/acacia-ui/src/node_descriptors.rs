@@ -2,8 +2,9 @@
 
 use std::sync::Arc;
 
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
 use acacia_node::{NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_ui_core::CompiledUiDocument;
@@ -128,7 +129,7 @@ fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle
     world
         .get_resource::<AssetServer>()
         .map(|server| server.load::<CompiledUiDocument>(document_id))
-        .filter(|handle| handle.state() != HandleState::Missing)
+        .filter(|handle| handle.state() != AssetState::Missing)
         .unwrap_or_else(|| Handle::new(document_id))
 }
 

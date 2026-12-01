@@ -2,6 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
@@ -12,7 +13,6 @@ use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_event_model::tempo::SegmentCues;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 const PAN: f32 = std::f32::consts::FRAC_1_SQRT_2;
 
@@ -140,7 +140,7 @@ fn an_instrument_without_a_bridge_sounds_beside_the_destination_and_retires() {
         exact(frame(36_001), both(1.0), &what);
         exact(frame(41_999), both(5_999.0), &what);
         exact(frame(42_000), 6_000.0 / 48_000.0, &what);
-        assert_eq!(monitor.read().state, PlaybackState::Finished, "{what}");
+        assert_eq!(monitor.read().state, AudioRenderState::Finished, "{what}");
         h.tick();
         assert!(h.events.instance(id).unwrap().retiring.is_empty(), "{what}");
 

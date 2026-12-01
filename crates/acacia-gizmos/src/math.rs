@@ -1,23 +1,13 @@
+use acacia_core::GizmoTool;
 use glam::camera::rh::proj::directx::perspective;
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
 
-/// Active tool mode for the gizmo.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GizmoTool {
-    Move,
-    Rotate,
-    Scale,
-}
-
-impl GizmoTool {
-    #[allow(clippy::should_implement_trait)]
-    pub fn from_str(s: &str) -> Self {
-        match s {
-            "rotate" => GizmoTool::Rotate,
-            "scale" => GizmoTool::Scale,
-            _ => GizmoTool::Move,
-        }
+pub fn gizmo_tool_from_str(s: &str) -> GizmoTool {
+    match s {
+        "rotate" => GizmoTool::Rotate,
+        "scale" => GizmoTool::Scale,
+        _ => GizmoTool::Move,
     }
 }
 

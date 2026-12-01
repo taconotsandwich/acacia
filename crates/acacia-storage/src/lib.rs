@@ -11,7 +11,7 @@ mod backend_local_storage;
 mod backend_protected;
 
 use acacia_binary::{BinaryError, binary_io::read_bytes};
-use acacia_core::Resource;
+use acacia_core::{Resource, SaveDocument, SaveSlotInfo};
 use std::sync::Arc;
 
 use std::path::PathBuf;
@@ -22,7 +22,7 @@ pub use backend_fs::FilesystemBackend;
 pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend};
 pub use options::{OptionsDocument, OptionsEntry};
-pub use saves::{SAVE_SCHEMA, SaveDocument, SaveSlotInfo};
+pub use saves::SAVE_SCHEMA;
 
 #[derive(Debug, thiserror::Error)]
 pub enum PersistenceError {

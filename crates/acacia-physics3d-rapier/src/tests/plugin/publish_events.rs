@@ -1,6 +1,6 @@
 //! Physics event publishing: `PhysicsWorld3D` buffers -> ECS event streams.
 
-use acacia_physics3d::{CollisionEventKind3D, TriggerEvent3D, TriggerEventKind3D};
+use acacia_physics3d::TriggerEvent3D;
 
 use super::*;
 
@@ -12,7 +12,7 @@ fn make_ball_on_floor(initial_y: f32) -> (App, acacia_core::Entity, acacia_core:
     app.world.insert(
         floor,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );
@@ -50,7 +50,7 @@ fn collision_enter_reaches_the_ecs_event_stream() {
             events
                 .iter()
                 .find(|ev| {
-                    ev.kind == CollisionEventKind3D::Enter
+                    ev.kind == PhysicsEventPhase::Enter
                         && [ev.entity_a, ev.entity_b].contains(&ball)
                         && [ev.entity_a, ev.entity_b].contains(&floor)
                 })
@@ -76,7 +76,7 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     app.world.insert(
         sensor,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );
@@ -108,7 +108,7 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
         app.update();
         entered = app.world.read_events::<TriggerEvent3D>().is_some_and(|events| {
             events.iter().any(|ev| {
-                ev.kind == TriggerEventKind3D::Enter
+                ev.kind == PhysicsEventPhase::Enter
                     && [ev.entity_a, ev.entity_b].contains(&sensor)
                     && [ev.entity_a, ev.entity_b].contains(&mover)
             })

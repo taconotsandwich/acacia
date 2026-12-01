@@ -70,38 +70,18 @@ impl RuntimeTextureFormat {
 /// Texture filtering mode.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FilterMode {
+pub enum TextureFilterMode {
     Point = 0,
     Bilinear = 1,
     Trilinear = 2,
 }
 
-impl FilterMode {
+impl TextureFilterMode {
     pub fn from_u8(v: u8) -> Option<Self> {
         match v {
             0 => Some(Self::Point),
             1 => Some(Self::Bilinear),
             2 => Some(Self::Trilinear),
-            _ => None,
-        }
-    }
-}
-
-/// Texture wrapping mode.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextureWrapMode {
-    Repeat = 0,
-    Clamp = 1,
-    Mirror = 2,
-}
-
-impl TextureWrapMode {
-    pub fn from_u8(v: u8) -> Option<Self> {
-        match v {
-            0 => Some(Self::Repeat),
-            1 => Some(Self::Clamp),
-            2 => Some(Self::Mirror),
             _ => None,
         }
     }
@@ -113,8 +93,8 @@ pub struct RuntimeTexture {
     pub width: u32,
     pub height: u32,
     pub format: RuntimeTextureFormat,
-    pub filter_mode: FilterMode,
-    pub wrap_mode: TextureWrapMode,
+    pub filter_mode: TextureFilterMode,
+    pub wrap_mode: acacia_core::TextureWrapMode,
     /// True when the CPU buffer has been modified but the GPU texture has not
     /// been updated yet.
     pub gpu_dirty: bool,
@@ -148,8 +128,8 @@ impl Tex2DRegistry {
             width,
             height,
             format,
-            filter_mode: FilterMode::Bilinear,
-            wrap_mode: TextureWrapMode::Repeat,
+            filter_mode: TextureFilterMode::Bilinear,
+            wrap_mode: acacia_core::TextureWrapMode::Repeat,
             gpu_dirty: false,
             gpu_texture: None,
         };

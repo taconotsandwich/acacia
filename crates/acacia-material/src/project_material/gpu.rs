@@ -11,9 +11,9 @@ use acacia_render::RenderTargetSettings;
 use acacia_render3d::MaterialId;
 use acacia_shader::ShaderVariantCache;
 
-use crate::draw::{DefaultMaterialBindGroups, MaterialBindGroupStore, UploadColorSpace};
+use crate::draw::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 use crate::retarget::PipelineTarget;
-use crate::{LitPipelineRes, MaterialPassPhase, MaterialTextureColorSpace};
+use crate::{LitPipelineRes, MaterialPassPhase};
 
 use super::pipeline::{create_material_layout, create_surface_pipeline, surface_passes};
 use super::{AuthoredMaterialAsset, AuthoredMaterialStore};
@@ -401,10 +401,7 @@ fn resolve_textures(
                     asset: handle.as_ref(),
                     sampler: sampler.state,
                 },
-                match texture.color_space {
-                    MaterialTextureColorSpace::Srgb => UploadColorSpace::Srgb,
-                    MaterialTextureColorSpace::Linear => UploadColorSpace::Linear,
-                },
+                texture.color_space,
                 gpu,
                 textures,
                 samplers,

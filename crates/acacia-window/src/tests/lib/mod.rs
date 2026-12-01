@@ -27,7 +27,7 @@ fn window_descriptor_default() {
     assert!(!desc.click_through);
     assert!(!desc.fit_primary_monitor);
     assert!(!desc.always_on_top);
-    assert_eq!(desc.fullscreen, FullscreenMode::Windowed);
+    assert_eq!(desc.fullscreen, WindowMode::Windowed);
     assert!(desc.vsync);
     assert!(desc.cursor_visible);
     assert_eq!(desc.cursor_grab, CursorLockMode::None);
@@ -42,7 +42,7 @@ fn window_state_default() {
     assert!(state.focused);
     assert!(!state.close_requested);
     assert!(!state.resized);
-    assert_eq!(state.fullscreen, FullscreenMode::Windowed);
+    assert_eq!(state.fullscreen, WindowMode::Windowed);
     assert!(state.resizable);
     assert!(!state.transparent);
     assert!(state.decorations);
@@ -67,7 +67,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
         click_through: true,
         fit_primary_monitor: true,
         always_on_top: true,
-        fullscreen: FullscreenMode::Borderless,
+        fullscreen: WindowMode::Borderless,
         vsync: false,
         cursor_visible: false,
         cursor_grab: CursorLockMode::Locked,
@@ -85,7 +85,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
     assert!(state.click_through);
     assert!(state.fit_primary_monitor);
     assert!(state.always_on_top);
-    assert_eq!(state.fullscreen, FullscreenMode::Borderless);
+    assert_eq!(state.fullscreen, WindowMode::Borderless);
     assert!(!state.vsync);
     assert!(!state.cursor_visible);
     assert_eq!(state.cursor_grab, CursorLockMode::None);
@@ -143,7 +143,7 @@ fn window_commands_queue() {
     let mut cmds = WindowCommands::default();
     cmds.set_title("Test");
     cmds.set_size(800, 600);
-    cmds.set_fullscreen(FullscreenMode::Borderless);
+    cmds.set_fullscreen(WindowMode::Borderless);
     cmds.set_resizable(false);
     cmds.set_vsync(false);
     cmds.set_cursor_visible(false);

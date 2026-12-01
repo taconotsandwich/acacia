@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventTick};
 use acacia_audio_clock::Fade;
@@ -58,7 +58,7 @@ impl AudioEvents {
             instance.nested.pending = Some((tick.resolve_event)(request.event)?);
         }
         let handle = instance.nested.pending.as_ref().expect("resolved child handle");
-        if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+        if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                 || "nested event asset is missing".into(),
                 |error| error.to_string(),

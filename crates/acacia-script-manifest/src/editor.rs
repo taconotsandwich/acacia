@@ -1,13 +1,24 @@
+#[cfg(feature = "json")]
+use alloc::{
+    string::{String, ToString},
+    vec::Vec,
+};
 use serde::{Deserialize, Serialize};
 
 mod asset_paths;
+#[cfg(feature = "json")]
 mod identities;
+#[cfg(feature = "json")]
 mod levels;
+#[cfg(feature = "json")]
 mod shortcut;
 
 pub use asset_paths::{PACKAGE_SCHEME, package_asset_path, tool_icon_error};
+#[cfg(feature = "json")]
 use identities::validate_declaration_identities;
+#[cfg(feature = "json")]
 pub use levels::DeclarationLevel;
+#[cfg(feature = "json")]
 pub use shortcut::ShortcutChord;
 
 /// One editor startup declaration document.
@@ -18,6 +29,7 @@ pub use shortcut::ShortcutChord;
 /// nesting and order the managed editor emits, then hands the bytes to
 /// `parse_declarations` like any other producer. Serializing here is what
 /// keeps the two producers on one set of field names.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ManagedEditorDeclarations {
@@ -63,6 +75,7 @@ pub struct ManagedEditorDeclarations {
     pub loaded_plugin_assemblies: Vec<String>,
 }
 
+#[cfg(feature = "json")]
 impl ManagedEditorDeclarations {
     /// Compose `other` after this document. A name either declares is
     /// rejected before anything changes; a component editor or field drawer
@@ -105,6 +118,7 @@ impl ManagedEditorDeclarations {
     }
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgenticToolDeclaration {
@@ -113,6 +127,7 @@ pub struct AgenticToolDeclaration {
     pub kind: String,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorWindowDeclaration {
@@ -129,6 +144,7 @@ pub struct EditorWindowDeclaration {
 
 /// An asset a window opens: its data type and its file extension, without the
 /// dot. When several windows open one asset, the lowest `order` opens it.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorWindowOpens {
@@ -145,6 +161,7 @@ pub enum EditorWindowInstances {
     Multiple,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CommandDeclaration {
@@ -154,6 +171,7 @@ pub struct CommandDeclaration {
     pub description: String,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MenuItemDeclaration {
@@ -162,6 +180,7 @@ pub struct MenuItemDeclaration {
     pub order: i32,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutDeclaration {
@@ -173,6 +192,7 @@ pub struct ShortcutDeclaration {
     pub context: Option<String>,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeCreationDeclaration {
@@ -190,6 +210,7 @@ pub struct NodeCreationDeclaration {
     pub command_id: Option<String>,
 }
 
+#[cfg(feature = "json")]
 impl NodeCreationDeclaration {
     pub fn menu_title(&self) -> String {
         self.menu_path
@@ -207,6 +228,7 @@ impl NodeCreationDeclaration {
     }
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentTypeDeclaration {
@@ -214,6 +236,7 @@ pub struct ComponentTypeDeclaration {
     pub display_name: String,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorToolDeclaration {
@@ -234,6 +257,7 @@ pub struct EditorToolDeclaration {
     pub component_target: Option<String>,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetActionDeclaration {
@@ -249,6 +273,7 @@ pub struct AssetActionDeclaration {
     pub command_id: Option<String>,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetPreviewProviderDeclaration {
@@ -261,6 +286,7 @@ pub struct AssetPreviewProviderDeclaration {
     pub order: i32,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ManagedTypeDeclaration {
@@ -268,6 +294,7 @@ pub struct ManagedTypeDeclaration {
 }
 
 /// The editor hook kinds, in the order the editor runs them.
+#[cfg(feature = "json")]
 pub const EDITOR_HOOK_KINDS: [&str; 7] = [
     "codeDeinitializing",
     "codeUnloading",
@@ -279,6 +306,7 @@ pub const EDITOR_HOOK_KINDS: [&str; 7] = [
 ];
 
 /// A static method the editor runs at one lifecycle point.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorHookDeclaration {
@@ -291,6 +319,7 @@ pub struct EditorHookDeclaration {
 
 /// A static method that draws gizmos for the nodes carrying one component, in
 /// the selection states it names.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GizmoDrawerDeclaration {
@@ -302,6 +331,7 @@ pub struct GizmoDrawerDeclaration {
     pub not_selected: bool,
 }
 
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorOverlayDeclaration {
@@ -312,9 +342,11 @@ pub struct EditorOverlayDeclaration {
 }
 
 /// The scopes a settings page stores its values in.
+#[cfg(feature = "json")]
 pub const EDITOR_SETTINGS_SCOPES: [&str; 2] = ["project", "user"];
 
 /// A page of the settings window, listed under its path.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorSettingsPageDeclaration {
@@ -328,6 +360,7 @@ pub struct EditorSettingsPageDeclaration {
 
 /// A graph domain whose schema, connection rule and validation a plugin
 /// provides.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GraphSchemaDeclaration {
@@ -337,6 +370,7 @@ pub struct GraphSchemaDeclaration {
 
 /// The `ComponentEditor<T>` that edits one component type: the one a
 /// project declares, else a package's, else the engine's.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComponentEditorDeclaration {
@@ -350,6 +384,7 @@ pub struct ComponentEditorDeclaration {
 
 /// The `FieldDrawer` that draws the fields carrying one inspector attribute:
 /// the one a project declares, else a package's, else the engine's.
+#[cfg(feature = "json")]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldDrawerDeclaration {
@@ -364,12 +399,14 @@ pub struct FieldDrawerDeclaration {
 /// Decode one startup declaration document. Every declaration producer -- the
 /// CoreCLR one today, any other later -- hands its JSON here so that all of
 /// them share a single decoding and validation path.
+#[cfg(feature = "json")]
 pub fn parse_declarations(json: &str) -> Result<ManagedEditorDeclarations, DeclarationError> {
     let declarations: ManagedEditorDeclarations = serde_json::from_str(json)?;
     validate_declarations(&declarations)?;
     Ok(declarations)
 }
 
+#[cfg(feature = "json")]
 pub fn validate_declarations(declarations: &ManagedEditorDeclarations) -> Result<(), DeclarationError> {
     validate_declaration_values(declarations)?;
     validate_declarations_as(declarations, "startup document")
@@ -377,6 +414,7 @@ pub fn validate_declarations(declarations: &ManagedEditorDeclarations) -> Result
 
 /// One producer declares each name, component editor target and field drawer
 /// target once.
+#[cfg(feature = "json")]
 fn validate_declarations_as(declarations: &ManagedEditorDeclarations, producer: &str) -> Result<(), DeclarationError> {
     validate_declaration_identities([(declarations, producer)], true)
 }
@@ -388,6 +426,7 @@ pub const EDITOR_DOCK_AREAS: &[&str] = &["Left", "Right", "Top", "Bottom", "Cent
 pub const EDITOR_DIMENSIONS: &[&str] = &["general", "2d", "3d"];
 
 /// Validate a `[MenuItem]` path: requires at least one `/`, non-empty segments, no surrounding whitespace.
+#[cfg(feature = "json")]
 pub fn menu_item_path_error(path: &str) -> Option<String> {
     if path.trim().is_empty() {
         return Some("the menu path must not be empty".to_string());
@@ -409,6 +448,7 @@ pub fn menu_item_path_error(path: &str) -> Option<String> {
 }
 
 /// Validate a `[SettingsPage]` path: non-empty, no surrounding whitespace, no empty segments.
+#[cfg(feature = "json")]
 pub fn settings_path_error(path: &str) -> Option<String> {
     if path.trim().is_empty() {
         return Some("the settings path must not be empty".to_owned());
@@ -425,6 +465,7 @@ pub fn settings_path_error(path: &str) -> Option<String> {
 }
 
 /// Validate an editor declaration identifier: non-empty with no surrounding whitespace.
+#[cfg(feature = "json")]
 pub fn editor_id_error(id: &str, label: &str) -> Option<String> {
     if id.trim().is_empty() {
         return Some(format!("the {label} must not be empty"));
@@ -436,6 +477,7 @@ pub fn editor_id_error(id: &str, label: &str) -> Option<String> {
 }
 
 /// Why a window cannot open this data type and extension, if it cannot.
+#[cfg(feature = "json")]
 pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static str> {
     if data_type.trim().is_empty() {
         return Some("the data type is empty");
@@ -449,6 +491,7 @@ pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static s
     None
 }
 
+#[cfg(feature = "json")]
 fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Result<(), DeclarationError> {
     for tool in &declarations.agentic_tools {
         if !acacia_scripting_tools::is_valid_name(&tool.name) || !matches!(tool.kind.as_str(), "query" | "mutation") {
@@ -545,6 +588,7 @@ fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Resu
     Ok(())
 }
 
+#[cfg(feature = "json")]
 #[derive(Debug, thiserror::Error)]
 pub enum DeclarationError {
     #[error("invalid agentic tool declaration '{name}'")]
@@ -595,6 +639,6 @@ pub enum DeclarationError {
     },
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "json"))]
 #[path = "tests/editor_collisions.rs"]
 mod collision_tests;

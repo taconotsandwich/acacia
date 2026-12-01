@@ -80,7 +80,7 @@ fn a_compressed_group_stores_its_video_in_a_sibling() {
     let core = acacia_asset::AssetGroupV1::from_bytes(&core_bytes).unwrap();
     assert_eq!(
         core.compression(),
-        acacia_asset::AssetGroupCompressionV1::Zstd
+        PackCompression::Zstd
     );
     assert!(core.record(texture).is_some(), "the texture still compresses");
     assert!(
@@ -92,7 +92,7 @@ fn a_compressed_group_stores_its_video_in_a_sibling() {
     let stored = acacia_asset::AssetGroupV1::from_bytes(&stored_bytes).unwrap();
     assert_eq!(
         stored.compression(),
-        acacia_asset::AssetGroupCompressionV1::None,
+        PackCompression::None,
         "a stored sibling stores"
     );
     assert_eq!(stored.records().len(), 1);
@@ -127,7 +127,7 @@ fn a_stored_sibling_keeps_the_catalog_whole() {
     let group = catalog
         .group_descriptor(entry.content_group)
         .expect("the sibling has a descriptor");
-    assert_eq!(group.compression, Compression::None);
+    assert_eq!(group.compression, PackCompression::None);
     assert!(
         group.always_loaded,
         "the sibling inherits what the project said about the group"

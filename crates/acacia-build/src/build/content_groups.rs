@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
-use acacia_core::AssetId;
-use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_core::{AssetId, PackCompression};
+use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::{BinaryCatalog, Catalog};
-use acacia_project::manifest::{BuildReleaseSection, PackCompression};
+use acacia_project::manifest::BuildReleaseSection;
 
 use super::authoring_registry::{AuthoringComponents, authoring_components};
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
@@ -24,14 +24,18 @@ const CATALOG_STAGING_SCHEMA: u32 = 1;
 /// passes through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
 const NODE_TYPE_NAME: &str = "acacia.node.nodeasset";
 
-pub(super) fn parse_compression(group_name: &str, s: &str, default: Compression) -> Result<Compression, CliError> {
+pub(super) fn parse_compression(
+    group_name: &str,
+    s: &str,
+    default: PackCompression,
+) -> Result<PackCompression, CliError> {
     // An empty/unset setting takes the profile-derived `default`; any explicit
     // value is always honored exactly as written.
     match s.trim().to_lowercase().as_str() {
         "" => Ok(default),
-        "lz4" => Ok(Compression::Lz4),
-        "none" => Ok(Compression::None),
-        "zstd" => Ok(Compression::Zstd),
+        "lz4" => Ok(PackCompression::Lz4),
+        "none" => Ok(PackCompression::None),
+        "zstd" => Ok(PackCompression::Zstd),
         other => Err(CliError::Other(format!(
             "content group '{group_name}' has invalid compression '{other}'; expected 'lz4', 'zstd', 'none', or empty for the default"
         ))),
@@ -42,14 +46,10 @@ pub(super) fn parse_compression(group_name: &str, s: &str, default: Compression)
 /// keeps Lz4 for fastest load; release takes the project's
 /// `[build.release].pack_compression` knob, whose default (zstd) is the
 /// smaller shipping pack.
-fn default_compression_for(profile: BuildProfile, release: &BuildReleaseSection) -> Compression {
+fn default_compression_for(profile: BuildProfile, release: &BuildReleaseSection) -> PackCompression {
     match profile {
-        BuildProfile::Dev => Compression::Lz4,
-        BuildProfile::Release => match release.pack_compression {
-            PackCompression::None => Compression::None,
-            PackCompression::Lz4 => Compression::Lz4,
-            PackCompression::Zstd => Compression::Zstd,
-        },
+        BuildProfile::Dev => PackCompression::Lz4,
+        BuildProfile::Release => release.pack_compression,
     }
 }
 
@@ -371,9 +371,9 @@ pub(super) fn content_compression_cargo_features(ctx: &BuildContext) -> Result<V
             ))
         })?;
         match group.compression {
-            Compression::None => {}
-            Compression::Lz4 => lz4 = true,
-            Compression::Zstd => zstd = true,
+            PackCompression::None => {}
+            PackCompression::Lz4 => lz4 = true,
+            PackCompression::Zstd => zstd = true,
         }
     }
     Ok([("content-lz4", lz4), ("content-zstd", zstd)]

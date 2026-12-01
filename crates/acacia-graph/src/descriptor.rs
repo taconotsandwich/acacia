@@ -4,10 +4,9 @@ use acacia_api_desc::{DescriptorError, DescriptorKey, DescriptorRef};
 use bitflags::bitflags;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{
-    GraphDiagnostics, GraphDocument, GraphNode, GraphPort, GraphSchema, GraphValue, PortCapacity, PortDirection,
-    PropertyMap,
-};
+use acacia_core::{PortCapacity, PortDirection};
+
+use crate::{GraphDiagnostics, GraphDocument, GraphNode, GraphPort, GraphSchema, GraphValue, PropertyMap};
 
 pub(crate) mod descriptor_ref_serde {
     use super::*;

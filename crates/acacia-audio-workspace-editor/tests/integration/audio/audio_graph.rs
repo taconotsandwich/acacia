@@ -3,8 +3,9 @@
 //! for, and an audition that follows each edit of the open graph.
 
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
+use acacia_core::PortDirection;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
-use acacia_graph::{GraphElementId, GraphNode, NodeId, PortDirection};
+use acacia_graph::{GraphElementId, GraphNode, NodeId};
 use acacia_graph_editor::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use acacia_graph_editor::session::GraphEditing;
 

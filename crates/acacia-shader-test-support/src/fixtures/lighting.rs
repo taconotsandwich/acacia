@@ -26,9 +26,9 @@ pub(crate) fn reflection_sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLightin
     });
     let sampler = gpu
         .create_sampler(&api::SamplerDescriptor {
-            mag_filter: api::FilterMode::Linear,
-            min_filter: api::FilterMode::Linear,
-            mipmap_filter: api::MipmapFilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })
         .unwrap();

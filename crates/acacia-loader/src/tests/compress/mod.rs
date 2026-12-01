@@ -1,10 +1,12 @@
+use acacia_core::PackCompression;
+
 use super::*;
 
 #[test]
 fn round_trip_none() {
     let data = b"no compression at all".to_vec();
-    let compressed = compress(&data, Compression::None).expect("compress failed");
-    let decompressed = decompress(&compressed, Compression::None).expect("decompress failed");
+    let compressed = compress(&data, PackCompression::None).expect("compress failed");
+    let decompressed = decompress(&compressed, PackCompression::None).expect("decompress failed");
     assert_eq!(decompressed, data);
 }
 
@@ -12,8 +14,8 @@ fn round_trip_none() {
 #[test]
 fn round_trip_lz4() {
     let data: Vec<u8> = (0u8..=255).cycle().take(4096).collect();
-    let compressed = compress(&data, Compression::Lz4).expect("compress failed");
-    let decompressed = decompress(&compressed, Compression::Lz4).expect("decompress failed");
+    let compressed = compress(&data, PackCompression::Lz4).expect("compress failed");
+    let decompressed = decompress(&compressed, PackCompression::Lz4).expect("decompress failed");
     assert_eq!(decompressed, data);
 }
 
@@ -21,23 +23,23 @@ fn round_trip_lz4() {
 #[test]
 fn round_trip_zstd() {
     let data: Vec<u8> = b"zstd pattern ".iter().cycle().copied().take(4096).collect();
-    let compressed = compress(&data, Compression::Zstd).expect("compress failed");
-    let decompressed = decompress(&compressed, Compression::Zstd).expect("decompress failed");
+    let compressed = compress(&data, PackCompression::Zstd).expect("compress failed");
+    let decompressed = decompress(&compressed, PackCompression::Zstd).expect("decompress failed");
     assert_eq!(decompressed, data);
 }
 
 #[test]
 fn compress_empty_none() {
-    let compressed = compress(&[], Compression::None).expect("compress failed");
-    let decompressed = decompress(&compressed, Compression::None).expect("decompress failed");
+    let compressed = compress(&[], PackCompression::None).expect("compress failed");
+    let decompressed = decompress(&compressed, PackCompression::None).expect("decompress failed");
     assert!(decompressed.is_empty());
 }
 
 #[cfg(feature = "lz4")]
 #[test]
 fn compress_empty_lz4() {
-    let compressed = compress(&[], Compression::Lz4).expect("compress failed");
-    let decompressed = decompress(&compressed, Compression::Lz4).expect("decompress failed");
+    let compressed = compress(&[], PackCompression::Lz4).expect("compress failed");
+    let decompressed = decompress(&compressed, PackCompression::Lz4).expect("decompress failed");
     assert!(decompressed.is_empty());
 }
 
@@ -54,8 +56,8 @@ fn zstd_level_threading_round_trip() {
         .take(64 * 1024)
         .collect();
 
-    let low = compress_with_level(&data, Compression::Zstd, DEFAULT_ZSTD_LEVEL).expect("compress level 3 failed");
-    let high = compress_with_level(&data, Compression::Zstd, MAX_ZSTD_LEVEL).expect("compress level 19 failed");
+    let low = compress_with_level(&data, PackCompression::Zstd, DEFAULT_ZSTD_LEVEL).expect("compress level 3 failed");
+    let high = compress_with_level(&data, PackCompression::Zstd, MAX_ZSTD_LEVEL).expect("compress level 19 failed");
 
     // A higher level yields a payload no larger than the default level for
     // this highly-compressible input.
@@ -67,8 +69,8 @@ fn zstd_level_threading_round_trip() {
     );
 
     // Both frames decode identically without knowing the encode level.
-    let from_low = decompress(&low, Compression::Zstd).expect("decompress low failed");
-    let from_high = decompress(&high, Compression::Zstd).expect("decompress high failed");
+    let from_low = decompress(&low, PackCompression::Zstd).expect("decompress low failed");
+    let from_high = decompress(&high, PackCompression::Zstd).expect("decompress high failed");
     assert_eq!(from_low, data);
     assert_eq!(from_high, data);
 }
@@ -76,8 +78,8 @@ fn zstd_level_threading_round_trip() {
 #[cfg(feature = "zstd")]
 #[test]
 fn compress_empty_zstd() {
-    let compressed = compress(&[], Compression::Zstd).expect("compress failed");
-    let decompressed = decompress(&compressed, Compression::Zstd).expect("decompress failed");
+    let compressed = compress(&[], PackCompression::Zstd).expect("compress failed");
+    let decompressed = decompress(&compressed, PackCompression::Zstd).expect("decompress failed");
     assert!(decompressed.is_empty());
 }
 
@@ -92,13 +94,13 @@ fn large_data_round_trip() {
         .collect();
 
     #[cfg(all(feature = "lz4", feature = "zstd"))]
-    let methods = [Compression::None, Compression::Lz4, Compression::Zstd];
+    let methods = [PackCompression::None, PackCompression::Lz4, PackCompression::Zstd];
     #[cfg(all(feature = "lz4", not(feature = "zstd")))]
-    let methods = [Compression::None, Compression::Lz4];
+    let methods = [PackCompression::None, PackCompression::Lz4];
     #[cfg(all(not(feature = "lz4"), feature = "zstd"))]
-    let methods = [Compression::None, Compression::Zstd];
+    let methods = [PackCompression::None, PackCompression::Zstd];
     #[cfg(all(not(feature = "lz4"), not(feature = "zstd")))]
-    let methods = [Compression::None];
+    let methods = [PackCompression::None];
 
     for method in methods {
         let compressed = compress(&data, method).expect("compress failed");
@@ -117,8 +119,8 @@ fn lz4_compressed_smaller_than_uncompressed() {
         .take(10_000)
         .collect();
 
-    let raw = compress(&data, Compression::None).expect("compress failed");
-    let compressed = compress(&data, Compression::Lz4).expect("compress failed");
+    let raw = compress(&data, PackCompression::None).expect("compress failed");
+    let compressed = compress(&data, PackCompression::Lz4).expect("compress failed");
 
     assert!(
         compressed.len() < raw.len(),

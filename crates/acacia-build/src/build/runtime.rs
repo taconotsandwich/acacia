@@ -3,12 +3,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_core::ShaderBackend;
 use acacia_engine_packages::{
     ResolvedEnginePackages, runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
 };
 use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
-use crate::platform::{BuildProfile, GraphicsBackend, TargetPlatform};
+use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{BuildContext, CliError, node_capabilities::PackedNodeCapabilities, workspace_root};
 
@@ -179,8 +180,8 @@ pub(super) fn runtime_cargo_features_for_build(
 /// The `acacia-runtime` feature that links wgpu next to the target's native
 /// backend, for a project that links more than the player's one backend.
 pub(super) fn graphics_backend_cargo_feature(target: TargetPlatform, kind: ProjectKind) -> Option<&'static str> {
-    let wgpu_is_extra = target.graphics_backend() != GraphicsBackend::Wgpu
-        && target.linked_graphics_backends(kind).contains(&GraphicsBackend::Wgpu);
+    let wgpu_is_extra = target.graphics_backend() != ShaderBackend::Wgpu
+        && target.linked_graphics_backends(kind).contains(&ShaderBackend::Wgpu);
     wgpu_is_extra.then_some("wgpu-alternative")
 }
 

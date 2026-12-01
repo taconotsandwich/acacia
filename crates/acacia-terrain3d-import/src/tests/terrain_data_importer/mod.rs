@@ -11,7 +11,7 @@ fn make_ctx(cache_dir: &Path, source: &Path, settings: acacia_asset::ImporterSet
     )
 }
 
-fn settings(format: TerrainHeightmapFormat, split: u32) -> TerrainImageSettings {
+fn settings(format: HeightmapFormat, split: u32) -> TerrainImageSettings {
     TerrainImageSettings {
         resolution: 5,
         tile_world_size: 4.0,
@@ -40,7 +40,7 @@ fn complete_settings_drive_r32_import() {
     let cache_dir = tempfile::tempdir().unwrap();
     let source = asset_dir.path().join("height.png");
     write_heightmap_png(&source);
-    let terrain = settings(TerrainHeightmapFormat::R32Float, 1);
+    let terrain = settings(HeightmapFormat::R32Float, 1);
     let ctx = make_ctx(
         cache_dir.path(),
         &source,
@@ -54,7 +54,7 @@ fn complete_settings_drive_r32_import() {
     let expected = acacia_terrain_import::import_tile(acacia_terrain_import::TileImportInput {
         coord: glam::UVec2::new(2, 3),
         resolution: 5,
-        heightmap_format: acacia_terrain::HeightmapFormat::R32Float,
+        heightmap_format: HeightmapFormat::R32Float,
         height_range: (-10.0, 90.0),
         tile_world_size: 4.0,
         r32_height_range: Some((-10.0, 90.0)),

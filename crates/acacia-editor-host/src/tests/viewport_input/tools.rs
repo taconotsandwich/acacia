@@ -12,11 +12,12 @@ use crate::editor_services::EditorServices;
 use crate::input_focus::InputContext;
 use crate::managed_editor::tests::declaration_differential::{MANAGED_TEST_LOCK, managed_editor_dir, write};
 use crate::managed_editor::{
-    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ToolModifiers,
+    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
 };
 use crate::test_support::managed_editor::build_fixture_assembly;
 use crate::viewport_contract::ToolShape;
 use crate::viewport_input::{WorldPointer, WorldPointerPhase};
+use acacia_editor_protocol::viewport::ToolModifiers;
 
 /// The editor services with the tools of `tool_fixture.cs` installed, and
 /// the log the tools write their callbacks to.

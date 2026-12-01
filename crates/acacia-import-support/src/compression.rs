@@ -1,5 +1,6 @@
 use crate::sprite_settings::TextureCompression;
 use acacia_asset::{ImportTarget, TextureFormatOverride};
+use acacia_core::TextureColorSpace;
 use ctt::encoders::Encoder;
 use ctt::{
     AlphaMode, ColorSpace, Container, ConvertSettings, Format, FormatDesc, FormatExt, Image, PipelineOutput, Surface,
@@ -17,18 +18,6 @@ pub const FORMAT_ETC2: u32 = acacia_image::ImageFormat::Etc2.stable_id();
 /// Magic and version tag of the ATEX texture container the import pipeline
 /// writes for every baked texture.
 pub use acacia_image::{ATEX_MAGIC, ATEX_V1};
-
-/// Whether the input bytes describe a perceptually-encoded sRGB image or a
-/// linear-space image (normal maps, HDR, single-channel data masks, etc.).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InputColorSpace {
-    /// Standard 8-bit colour content (diffuse, UI, sprites). Bytes are the
-    /// gamma-encoded sRGB values that artists see in their editors.
-    Srgb,
-    /// Already-linear data. Skip the linearize/encode round-trip; mip
-    /// generation operates on the raw bytes.
-    Linear,
-}
 
 /// Compressed texture output from the compression pipeline.
 pub struct CompressedMip {
@@ -194,13 +183,13 @@ fn resize_straight_linear_rgba(linear: &[f32], in_w: u32, in_h: u32, out_w: u32,
 /// `input_space` controls the colour-space tag the encoder applies. For
 /// sRGB textures (the default for diffuse content) the encoder is told the
 /// inputs are sRGB so the GPU sampler can linearise at draw time. Normal maps
-/// and other linear data must pass `InputColorSpace::Linear`.
+/// and other linear data must pass `acacia_core::TextureColorSpace::Linear`.
 pub fn compress_mip(
     rgba_data: &[u8],
     width: u32,
     height: u32,
     format: TextureFormatOverride,
-    input_space: InputColorSpace,
+    input_space: acacia_core::TextureColorSpace,
 ) -> Result<CompressedMip, String> {
     if width == 0 || height == 0 {
         return Err("texture mip dimensions must be non-zero".to_string());
@@ -222,8 +211,8 @@ pub fn compress_mip(
 
     let rgba_data = rgba_data.to_vec();
     let color_space = match input_space {
-        InputColorSpace::Srgb => ColorSpace::Srgb,
-        InputColorSpace::Linear => ColorSpace::Linear,
+        acacia_core::TextureColorSpace::Srgb => ColorSpace::Srgb,
+        acacia_core::TextureColorSpace::Linear => ColorSpace::Linear,
     };
     let _guard = compression_lock()
         .lock()
@@ -431,7 +420,7 @@ pub struct AtexBakeOptions {
     pub generate_mips: bool,
     pub format: TextureFormatOverride,
     pub premultiply: bool,
-    pub input_space: InputColorSpace,
+    pub input_space: TextureColorSpace,
 }
 
 /// Bake decoded RGBA8 pixels into an ATEX container: clamp to `max_size`,
@@ -456,7 +445,7 @@ pub fn bake_atex_texture(
         premultiply,
         input_space,
     } = options;
-    let is_srgb = matches!(input_space, InputColorSpace::Srgb);
+    let is_srgb = matches!(input_space, TextureColorSpace::Srgb);
     // sRGB inputs are linearised before resampling and re-encoded as sRGB;
     // linear inputs resample on the raw byte values scaled to `[0, 1]`.
     let to_linear = |bytes: &[u8]| -> Vec<f32> {

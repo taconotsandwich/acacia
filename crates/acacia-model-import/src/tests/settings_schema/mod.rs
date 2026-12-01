@@ -1,8 +1,7 @@
 use super::*;
-use crate::{
-    CubicSplineMode, MaterialPipeline, ModelImportCapabilities, ModelImportSettings, decode_model_import_settings,
-};
+use crate::{CubicSplineMode, ModelImportCapabilities, ModelImportSettings, decode_model_import_settings};
 use acacia_asset::ImporterSettings;
+use acacia_core::MaterialPipelineKind;
 
 #[test]
 fn lightmap_uv_generation_is_opt_in_and_padding_is_in_texels() {
@@ -142,7 +141,7 @@ fn decoder_consumes_selected_catalog_settings() {
     let decoded = decode_model_import_settings(&settings, capabilities).unwrap();
 
     assert_eq!(decoded.scale, 2.5);
-    assert_eq!(decoded.material_pipeline, MaterialPipeline::Unlit);
+    assert_eq!(decoded.material_pipeline, MaterialPipelineKind::Unlit);
     assert_eq!(decoded.cubic_spline, CubicSplineMode::Keyframes);
     assert_eq!(
         decoded.textures.get("albedo.png").map(String::as_str),

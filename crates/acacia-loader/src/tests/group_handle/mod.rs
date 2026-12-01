@@ -12,23 +12,23 @@ impl Asset for DummyAsset {
     const TYPE_NAME: &'static str = "DummyAsset";
 }
 
-fn make_handle(state: HandleState) -> (AssetId, UntypedHandle) {
+fn make_handle(state: AssetState) -> (AssetId, UntypedHandle) {
     let id = AssetId::new();
     let handle = Handle::<DummyAsset>::new(id);
     match state {
-        HandleState::NotLoaded => {}
-        HandleState::Loading => {
+        AssetState::NotLoaded => {}
+        AssetState::Loading => {
             handle.set_loading();
         }
-        HandleState::Loaded => {
+        AssetState::Loaded => {
             handle.set_loading();
             handle.set_loaded(DummyAsset);
         }
-        HandleState::Failed => {
+        AssetState::Failed => {
             handle.set_loading();
             handle.set_failed(Arc::new(AssetError::NotFound("test failure".to_string())));
         }
-        HandleState::Missing => {
+        AssetState::Missing => {
             handle.set_missing();
         }
     }
@@ -49,9 +49,9 @@ fn empty_group_is_complete() {
 
 #[test]
 fn progress_tracking() {
-    let h_loaded = make_handle(HandleState::Loaded);
-    let h_loading = make_handle(HandleState::Loading);
-    let h_failed = make_handle(HandleState::Failed);
+    let h_loaded = make_handle(AssetState::Loaded);
+    let h_loading = make_handle(AssetState::Loading);
+    let h_failed = make_handle(AssetState::Failed);
 
     let group = GroupHandle::new(vec![h_loaded, h_loading, h_failed]);
     assert_eq!(group.total_count(), 3);
@@ -64,8 +64,8 @@ fn progress_tracking() {
 
 #[test]
 fn has_failed_detection() {
-    let h_loaded = make_handle(HandleState::Loaded);
-    let h_failed = make_handle(HandleState::Failed);
+    let h_loaded = make_handle(AssetState::Loaded);
+    let h_failed = make_handle(AssetState::Failed);
 
     let group = GroupHandle::new(vec![h_loaded, h_failed]);
     assert!(group.has_failed());
@@ -74,9 +74,9 @@ fn has_failed_detection() {
 
 #[test]
 fn all_loaded_is_complete() {
-    let h1 = make_handle(HandleState::Loaded);
-    let h2 = make_handle(HandleState::Loaded);
-    let h3 = make_handle(HandleState::Loaded);
+    let h1 = make_handle(AssetState::Loaded);
+    let h2 = make_handle(AssetState::Loaded);
+    let h3 = make_handle(AssetState::Loaded);
 
     let group = GroupHandle::new(vec![h1, h2, h3]);
     assert!(group.is_complete());
@@ -88,8 +88,8 @@ fn all_loaded_is_complete() {
 
 #[test]
 fn asset_ids_returns_all_ids() {
-    let h1 = make_handle(HandleState::Loaded);
-    let h2 = make_handle(HandleState::Loading);
+    let h1 = make_handle(AssetState::Loaded);
+    let h2 = make_handle(AssetState::Loading);
     let id1 = h1.0;
     let id2 = h2.0;
 
@@ -102,8 +102,8 @@ fn asset_ids_returns_all_ids() {
 
 #[test]
 fn errors_return_failed_assets_with_messages() {
-    let loaded = make_handle(HandleState::Loaded);
-    let failed = make_handle(HandleState::Failed);
+    let loaded = make_handle(AssetState::Loaded);
+    let failed = make_handle(AssetState::Failed);
     let failed_id = failed.0;
 
     let group = GroupHandle::new(vec![loaded, failed]);

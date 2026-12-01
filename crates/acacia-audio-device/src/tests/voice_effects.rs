@@ -1,14 +1,13 @@
 use crate::*;
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency,
-};
+use acacia_audio_voice::{voice::monitor::VoiceStatus, voice::stream::streaming_voice_with_latency};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -122,13 +121,13 @@ fn serial_effect_tails_finish_at_the_exact_output_frame() {
     let handle = h.audio.add_effect(voice, &delay(4.0)).unwrap();
     h.audio.add_effect(voice, &delay(3.0)).unwrap();
     assert_eq!(h.render::<4>(), [0.0; 4]);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(monitor.position_seconds(), 0.001);
     assert_eq!(h.render::<4>(), [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Finished,
+            state: AudioRenderState::Finished,
             dsp_sample: 8
         }
     );
@@ -161,12 +160,12 @@ fn live_pcm_voices_drain_effect_tails_after_the_producer_finishes() {
         .unwrap();
     h.audio.add_effect(voice, &delay(4.0)).unwrap();
     assert_eq!(h.render::<3>(), [0.0; 3]);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.render::<3>(), [0.0, 1.0, 0.0]);
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Finished,
+            state: AudioRenderState::Finished,
             dsp_sample: 5
         }
     );
@@ -198,7 +197,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     assert_eq!(h.render::<2>(), [0.0; 2]);
     h.audio.pause(voice).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
-    assert_eq!(monitor.read().state, PlaybackState::Paused);
+    assert_eq!(monitor.read().state, AudioRenderState::Paused);
     h.audio.resume(voice).unwrap();
     assert_eq!(h.render::<5>(), [0.0, 0.0, 0.0, 0.0, 1.0]);
     assert_eq!(monitor.read().dsp_sample, 15);
@@ -212,7 +211,7 @@ fn pause_freezes_an_effect_tail_and_stop_cuts_it() {
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Stopped,
+            state: AudioRenderState::Stopped,
             dsp_sample: 19
         }
     );

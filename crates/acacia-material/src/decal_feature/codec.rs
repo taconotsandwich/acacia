@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::CompareFunction;
 use acacia_gpu::api::*;
 use acacia_render::{RenderPassContext, RenderResources};
 

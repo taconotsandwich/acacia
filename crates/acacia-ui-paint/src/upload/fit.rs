@@ -16,7 +16,9 @@
 //! shader, and a fitting change costs a draw-list rebuild rather than an
 //! upload.
 
-use crate::instance::{UiBackgroundPositionAxis, UiImageGpuInstance, UiImageLength, UiObjectFit, UiObjectImageLayout};
+use acacia_ui_api::UiObjectFit;
+
+use crate::instance::{UiBackgroundPositionAxis, UiImageGpuInstance, UiImageLength, UiObjectImageLayout};
 
 impl UiObjectImageLayout {
     /// Used position in logical pixels inside the image quad. Unknown natural

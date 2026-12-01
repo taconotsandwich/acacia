@@ -109,7 +109,7 @@ fn a_segment_arriving_before_the_replay_leaves_simulation_unchanged() {
         },
         simulation,
     );
-    assert_eq!(second.state(), HandleState::Loaded);
+    assert_eq!(second.state(), AssetState::Loaded);
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn a_pending_sampler_draws_its_held_pose_after_a_restore() {
     for ((shown, _), _) in frames {
         assert_eq!(shown, held);
     }
-    assert_eq!(second.state(), HandleState::Loading);
+    assert_eq!(second.state(), AssetState::Loading);
 }
 
 /// A frame-clock scene whose graph is a playback channel, node 4, on the states

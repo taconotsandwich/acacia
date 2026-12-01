@@ -5,7 +5,7 @@ fn register_loader_and_load_from_bytes() {
 
     let id = AssetId::new();
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "hello");
 }
 
@@ -45,9 +45,9 @@ fn load_same_id_as_other_type_fails_without_overwriting_canonical_handle() {
     let original = server.load_from_bytes::<TextAsset>(id, b"text");
     let wrong_type = server.load_from_bytes::<OtherAsset>(id, b"other");
 
-    assert_eq!(original.state(), HandleState::Loaded);
+    assert_eq!(original.state(), AssetState::Loaded);
     assert_eq!(original.get().unwrap().content, "text");
-    assert_eq!(wrong_type.state(), HandleState::Failed);
+    assert_eq!(wrong_type.state(), AssetState::Failed);
     assert!(matches!(
         wrong_type.error().as_deref(),
         Some(AssetError::TypeMismatch {
@@ -103,7 +103,7 @@ keys = ["project://assets/asset.other"]
 
     let handle = server.load::<TextAsset>(id);
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     assert!(matches!(
         handle.error().as_deref(),
         Some(AssetError::TypeMismatch {
@@ -175,7 +175,7 @@ keys = ["project://assets/image.bin"]
 
     let handle = server.load::<Image>(id);
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     assert!(matches!(
         handle.error().as_deref(),
         Some(AssetError::TypeMismatch {
@@ -234,7 +234,7 @@ keys = ["project://assets/second.b"]
     let b = server.load::<TextAsset>(b_id);
 
     let start = std::time::Instant::now();
-    while a.state() != HandleState::Loaded || b.state() != HandleState::Loaded {
+    while a.state() != AssetState::Loaded || b.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("extension-selected loads timed out");
         }
@@ -276,7 +276,7 @@ keys = ["project://assets/unknown.c"]
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"bad");
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     assert!(matches!(
         handle.error().as_deref(),
         Some(AssetError::NoLoader(_))
@@ -314,7 +314,7 @@ keys = ["project://assets/source.png"]
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "hello");
 }
 
@@ -348,7 +348,7 @@ keys = ["project://assets/source.png#sprite/idle_down"]
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "hello");
 }
 
@@ -383,7 +383,7 @@ keys = ["project://assets/source.png#sprite/idle_down"]
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     assert!(matches!(
         handle.error().as_deref(),
         Some(AssetError::NoLoader(_))
@@ -420,7 +420,7 @@ keys = ["project://assets/source.png#sprite/idle_down.txt"]
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "hello");
 }
 
@@ -581,7 +581,7 @@ keys = ["project://assets/asset.txt"]
             actual,
         }) if error_id == id && requested == "TextAsset" && actual == "OtherAsset"
     ));
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "old");
     let events = server.drain_events();
     assert!(events

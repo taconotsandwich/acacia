@@ -1,7 +1,7 @@
+use acacia_ui_api::UiFillRule;
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{
-    BackgroundPosition, BackgroundPositionAxis, ClipPath, ComputedStyle, Corners, FillRule, LengthPercentage,
-    ShapeRadius, Sides,
+    BackgroundPosition, BackgroundPositionAxis, ClipPath, ComputedStyle, Corners, LengthPercentage, ShapeRadius, Sides,
 };
 
 use super::resolve_lp;
@@ -36,7 +36,7 @@ pub fn clip_path_shape(style: &ComputedStyle, border_box: [f32; 4]) -> Option<Cl
         }
         ClipPath::Polygon { rule, points } => Some(ClipShape::Polygon {
             points: polygon_points(points, border_box),
-            even_odd: *rule == FillRule::EvenOdd,
+            even_odd: *rule == UiFillRule::EvenOdd,
         }),
     }
 }

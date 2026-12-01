@@ -1,7 +1,8 @@
 use super::*;
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_ecs::World;
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::Handle;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use glam::{UVec2, Vec2};
@@ -63,7 +64,7 @@ fn deserialize_resolves_terrain_data_through_asset_server() {
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), data_id);
-    assert_ne!(terrain.terrain_data.state(), HandleState::NotLoaded);
+    assert_ne!(terrain.terrain_data.state(), AssetState::NotLoaded);
 }
 
 #[test]
@@ -77,7 +78,7 @@ fn deserialize_keeps_plain_terrain_data_handle_without_asset_server() {
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), data_id);
-    assert_eq!(terrain.terrain_data.state(), HandleState::NotLoaded);
+    assert_eq!(terrain.terrain_data.state(), AssetState::NotLoaded);
 }
 
 #[test]
@@ -96,7 +97,7 @@ fn deserialize_does_not_load_nil_terrain_data_through_asset_server() {
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), AssetId::NIL);
-    assert_eq!(terrain.terrain_data.state(), HandleState::NotLoaded);
+    assert_eq!(terrain.terrain_data.state(), AssetState::NotLoaded);
 }
 
 #[test]

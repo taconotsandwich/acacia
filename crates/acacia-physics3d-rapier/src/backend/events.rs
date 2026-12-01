@@ -1,11 +1,11 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, PhysicsEventPhase};
 use glam::Vec3;
 use rapier3d::geometry::NEW_CONTACT_BIT;
 use rapier3d::parry::utils::PoseOpt;
 use smallvec::SmallVec;
 
 use crate::conversions::vec3_from_rapier;
-use acacia_physics3d::{CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, TriggerEvent3D, TriggerEventKind3D};
+use acacia_physics3d::{CollisionEvent3D, ContactPoint3D, TriggerEvent3D};
 
 use super::{RapierBackend3D, entity_from_u64, entity_to_u64};
 
@@ -49,9 +49,9 @@ impl RapierBackend3D {
             self.event_collision_pairs_scratch.insert(key);
 
             let kind = if self.active_collisions.contains(&key) {
-                CollisionEventKind3D::Stay
+                PhysicsEventPhase::Stay
             } else {
-                CollisionEventKind3D::Enter
+                PhysicsEventPhase::Enter
             };
 
             let mut contact_points: SmallVec<[ContactPoint3D; 4]> = SmallVec::new();
@@ -98,7 +98,7 @@ impl RapierBackend3D {
                 self.pending_collision_events.push(CollisionEvent3D {
                     entity_a: ea,
                     entity_b: eb,
-                    kind: CollisionEventKind3D::Exit,
+                    kind: PhysicsEventPhase::Exit,
                     contact_points: SmallVec::new(),
                     total_normal_impulse: 0.0,
                     total_tangent_impulse: Vec3::ZERO,
@@ -124,9 +124,9 @@ impl RapierBackend3D {
             self.event_trigger_pairs_scratch.insert(key);
 
             let kind = if self.active_triggers.contains(&key) {
-                TriggerEventKind3D::Stay
+                PhysicsEventPhase::Stay
             } else {
-                TriggerEventKind3D::Enter
+                PhysicsEventPhase::Enter
             };
             self.pending_trigger_events.push(TriggerEvent3D {
                 entity_a,
@@ -142,7 +142,7 @@ impl RapierBackend3D {
                 self.pending_trigger_events.push(TriggerEvent3D {
                     entity_a: ea,
                     entity_b: eb,
-                    kind: TriggerEventKind3D::Exit,
+                    kind: PhysicsEventPhase::Exit,
                 });
             }
         }

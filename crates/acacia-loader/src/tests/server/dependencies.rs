@@ -76,12 +76,12 @@ fn sync_load_from_bytes_with_dependency_waits_for_dependency() {
 
     assert_eq!(
         handle.state(),
-        HandleState::Loading,
+        AssetState::Loading,
         "parent must stay Loading until its dependency is loaded"
     );
 
     let start = std::time::Instant::now();
-    while handle.state() == HandleState::Loading {
+    while handle.state() == AssetState::Loading {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for sync dependency resolution");
         }
@@ -89,12 +89,12 @@ fn sync_load_from_bytes_with_dependency_waits_for_dependency() {
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "parent");
     let child = server
         .get_handle::<TextAsset>(child_id)
         .expect("child should have been auto-started");
-    assert_eq!(child.state(), HandleState::Loaded);
+    assert_eq!(child.state(), AssetState::Loaded);
     assert_eq!(child.get().unwrap().content, "child");
 }
 
@@ -112,7 +112,7 @@ fn reload_with_new_loader_dependency_completes_after_dependency_loads() {
     server.add_provider(provider);
 
     let handle = server.load_from_bytes::<TextAsset>(parent_id, b"old");
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "old");
 
     let bytes = format!("new|{child_id}");
@@ -141,7 +141,7 @@ fn reload_with_new_loader_dependency_completes_after_dependency_loads() {
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert!(server
         .drain_events()
         .iter()
@@ -191,7 +191,7 @@ keys = ["project://assets/child.unknown"]
 
     let handle = server.load_from_bytes::<TextAsset>(parent_id, parent_bytes.as_bytes());
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     assert!(matches!(
         handle.error().as_deref(),
         Some(AssetError::NoLoader(_))
@@ -247,7 +247,7 @@ keys = ["project://assets/child.txt"]
 
     let handle = server.load_from_bytes::<TextAsset>(parent_id, parent_bytes.as_bytes());
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
     assert!(matches!(
         handle.error().as_deref(),
         Some(AssetError::NoLoader(_))
@@ -268,14 +268,14 @@ fn missing_dependency_fails_parent_instead_of_staying_pending() {
     server.add_catalog(catalog);
 
     let child = server.load_from_bytes::<TextAsset>(child_id, b"child");
-    assert_eq!(child.state(), HandleState::Loaded);
+    assert_eq!(child.state(), AssetState::Loaded);
     server.mark_missing(child_id);
     server.drain_events();
 
     let bytes = format!("parent|{child_id}");
     let parent = server.load_from_bytes::<TextAsset>(parent_id, bytes.as_bytes());
 
-    assert_eq!(parent.state(), HandleState::Failed);
+    assert_eq!(parent.state(), AssetState::Failed);
     assert!(matches!(
         parent.error().as_deref(),
         Some(AssetError::NotFound(_))
@@ -303,7 +303,7 @@ fn dep_auto_load_simple() {
 
     // Parent stays Loading until deps resolve. Poll process_dependencies.
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
+    while handle.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!(
                 "timed out, parent={:?}, child={:?}",
@@ -319,7 +319,7 @@ fn dep_auto_load_simple() {
     let child = server
         .get_handle::<TextAsset>(child_id)
         .expect("child should exist");
-    assert_eq!(child.state(), HandleState::Loaded);
+    assert_eq!(child.state(), AssetState::Loaded);
 }
 
 #[test]
@@ -369,7 +369,7 @@ keys = ["project://assets/child.txt#main.txt"]
     let handle = server.load::<TextAsset>(parent_id);
 
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
+    while handle.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for catalog dependency");
         }
@@ -411,7 +411,7 @@ fn dep_diamond() {
     let ha = server.load::<TextAsset>(a);
 
     let start = std::time::Instant::now();
-    while ha.state() != HandleState::Loaded {
+    while ha.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for diamond dep resolution");
         }
@@ -462,14 +462,14 @@ fn dep_circular_detected_and_failed() {
 
     // Both A and B depend on each other. Cycle detection should fail them.
     let start = std::time::Instant::now();
-    while ha.state() == HandleState::Loading {
+    while ha.state() == AssetState::Loading {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("circular dep caused hang");
         }
         server.process_dependencies();
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
-    assert_eq!(ha.state(), HandleState::Failed);
+    assert_eq!(ha.state(), AssetState::Failed);
 }
 
 #[test]
@@ -522,7 +522,7 @@ keys = ["project://assets/{child_id}.txt"]
     let handle = server.load::<TextAsset>(parent_id);
 
     let start = std::time::Instant::now();
-    while handle.state() == HandleState::Loading {
+    while handle.state() == AssetState::Loading {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for failure cascade");
         }
@@ -530,7 +530,7 @@ keys = ["project://assets/{child_id}.txt"]
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
 }
 
 #[test]
@@ -541,7 +541,7 @@ fn reload_with_new_dependency_fails_without_emitting_reloaded() {
     let id = AssetId::new();
     let dep_id = AssetId::new();
     let handle = server.load_from_bytes::<TextAsset>(id, b"old");
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "old");
     server.drain_events();
 
@@ -549,7 +549,7 @@ fn reload_with_new_dependency_fails_without_emitting_reloaded() {
     let result = server.perform_reload(id, reload_bytes.as_bytes());
 
     assert!(matches!(result, Err(AssetError::NotFound(_))));
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "old");
     let events = server.drain_events();
     assert!(events
@@ -580,7 +580,7 @@ fn a_load_is_in_flight_until_its_dependencies_resolve() {
     );
 
     let start = std::time::Instant::now();
-    while handle.state() == HandleState::Loading {
+    while handle.state() == AssetState::Loading {
         assert!(
             start.elapsed() < core::time::Duration::from_secs(5),
             "timed out waiting for the dependency"
@@ -589,7 +589,7 @@ fn a_load_is_in_flight_until_its_dependencies_resolve() {
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert!(
         !server.has_loads_in_flight(),
         "every load finished with the parent"

@@ -177,7 +177,7 @@ fn managed_bridge_restart_advances_the_world_generation_after_native_transport()
         scope.with_mut(|world| {
             world
                 .resource::<ReplicationBridgeSession>()
-                .transition(acacia_net::replication::ReplicationBridgeRole::Offline, 91)
+                .transition(acacia_net::SessionRole::Offline, 91)
                 .unwrap();
         });
         assert_eq!(ffi::acacia_net_ecs_ir_set_session(1), StatusCode::Ok as u32);

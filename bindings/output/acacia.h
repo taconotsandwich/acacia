@@ -403,16 +403,6 @@ typedef uint8_t acacia_reflection_probe_influence;
 #define ACACIA_REFLECTION_PROBE_INFLUENCE_BOX 0
 #define ACACIA_REFLECTION_PROBE_INFLUENCE_SPHERE 1
 
-typedef uint8_t acacia_body_type3_d;
-#define ACACIA_BODY_TYPE3_D_DYNAMIC 0
-#define ACACIA_BODY_TYPE3_D_KINEMATIC 1
-#define ACACIA_BODY_TYPE3_D_STATIC 2
-
-typedef uint8_t acacia_body_type2_d;
-#define ACACIA_BODY_TYPE2_D_DYNAMIC 0
-#define ACACIA_BODY_TYPE2_D_KINEMATIC 1
-#define ACACIA_BODY_TYPE2_D_STATIC 2
-
 typedef uint8_t acacia_tween_error;
 #define ACACIA_TWEEN_ERROR_INVALID_TIME 0
 #define ACACIA_TWEEN_ERROR_INVALID_VALUE 1
@@ -614,18 +604,6 @@ struct acacia_b_vec3 {
     uint8_t x;
     uint8_t y;
     uint8_t z;
-};
-
-struct acacia_rigidbody3_d {
-    float gravity_scale;
-    float linear_damping;
-    float angular_damping;
-    float mass_override;
-    acacia_b_vec3 freeze_rotation;
-    acacia_b_vec3 freeze_position;
-    acacia_body_type3_d body_type;
-    uint8_t ccd_enabled;
-    uint8_t has_mass_override;
 };
 
 struct acacia_b_vec2 {
@@ -1022,20 +1000,6 @@ struct acacia_particle_system_status {
     uint8_t state;
     uint8_t emitting;
     uint8_t alive;
-};
-
-struct acacia_rigidbody2_d {
-    float gravity_scale;
-    float linear_damping;
-    float angular_damping;
-    float mass_override;
-    uint32_t world_id;
-    acacia_b_vec2 freeze_position;
-    acacia_body_type2_d body_type;
-    uint8_t freeze_rotation;
-    uint8_t ccd_enabled;
-    uint8_t has_mass_override;
-    uint8_t interpolation;
 };
 
 struct acacia_terrain_physics {
@@ -2592,6 +2556,37 @@ struct acacia_particle {
     float angular_velocity;
 };
 
+typedef uint8_t acacia_body_type;
+#define ACACIA_BODY_TYPE_DYNAMIC 0
+#define ACACIA_BODY_TYPE_KINEMATIC 1
+#define ACACIA_BODY_TYPE_STATIC 2
+
+struct acacia_rigidbody3_d {
+    float gravity_scale;
+    float linear_damping;
+    float angular_damping;
+    float mass_override;
+    acacia_b_vec3 freeze_rotation;
+    acacia_b_vec3 freeze_position;
+    acacia_body_type body_type;
+    uint8_t ccd_enabled;
+    uint8_t has_mass_override;
+};
+
+struct acacia_rigidbody2_d {
+    float gravity_scale;
+    float linear_damping;
+    float angular_damping;
+    float mass_override;
+    uint32_t world_id;
+    acacia_b_vec2 freeze_position;
+    acacia_body_type body_type;
+    uint8_t freeze_rotation;
+    uint8_t ccd_enabled;
+    uint8_t has_mass_override;
+    uint8_t interpolation;
+};
+
 typedef uint8_t acacia_value_shape;
 #define ACACIA_VALUE_SHAPE_BOOL 0
 #define ACACIA_VALUE_SHAPE_INT 1
@@ -2777,6 +2772,11 @@ struct acacia_ffi_buoyancy {
     float water_density;
     float drag;
 };
+
+typedef uint8_t acacia_window_mode;
+#define ACACIA_WINDOW_MODE_WINDOWED 0
+#define ACACIA_WINDOW_MODE_BORDERLESS 1
+#define ACACIA_WINDOW_MODE_EXCLUSIVE 2
 
 struct acacia_window_descriptor {
     int32_t width;

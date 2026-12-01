@@ -19,19 +19,19 @@
 //!
 //! ```text
 //! use acacia_script_rs::editor::{
-//!     EditorDeclaration, EditorDeclarationKind, EditorWindow, EDITOR_DECLARATIONS,
+//!     EditorDeclaration, EditorDeclarationKind, EditorWindowDescriptor, EDITOR_DECLARATIONS,
 //! };
 //!
 //! #[::acacia_script_rs::editor::linkme::distributed_slice(EDITOR_DECLARATIONS)]
 //! #[linkme(crate = ::acacia_script_rs::editor::linkme)]
 //! static NOTES_WINDOW: EditorDeclaration = EditorDeclaration {
 //!     plugin: "notes",
-//!     kind: EditorDeclarationKind::Window(EditorWindow {
+//!     kind: EditorDeclarationKind::Window(EditorWindowDescriptor {
 //!         id: "notes.window",
 //!         title: "Notes",
 //!         category: "General",
 //!         default_dock_area: "Right",
-//!         instances: EditorWindowInstances::Single,
+//!         instances: acacia_script_manifest::editor::EditorWindowInstances::Single,
 //!         opens: &[],
 //!     }),
 //! };
@@ -48,11 +48,6 @@ pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoInput, GizmoTa
 
 #[cfg(feature = "std")]
 pub mod document;
-
-mod build;
-pub use build::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
-mod asset_changes;
-pub use asset_changes::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 
 /// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
 /// an editor extension needs a dependency on this crate only.
@@ -86,7 +81,7 @@ pub struct EditorDeclaration {
 pub enum EditorDeclarationKind {
     AgenticTool(EditorAgenticTool),
     /// A dockable editor window.
-    Window(EditorWindow),
+    Window(EditorWindowDescriptor),
     /// An invocable editor command.
     Command(EditorCommand),
     /// A menu entry that invokes a command.
@@ -96,13 +91,13 @@ pub enum EditorDeclarationKind {
     /// A node the create menu can spawn.
     NodeCreation(EditorNodeCreation),
     /// A viewport tool.
-    Tool(EditorTool),
+    Tool(EditorToolDescriptor),
     /// An action offered on an asset.
     AssetAction(EditorAssetAction),
     /// A thumbnail provider for an asset kind.
     AssetPreviewProvider(EditorAssetPreviewProvider),
     /// A viewport overlay.
-    Overlay(EditorOverlay),
+    Overlay(EditorOverlayDescriptor),
     /// The `ComponentEditor<T>` of a component type.
     ComponentEditor(EditorComponentEditor),
     FieldDrawer(EditorFieldDrawer),
@@ -129,7 +124,7 @@ pub struct EditorAgenticTool {
 
 /// A dockable editor window.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EditorWindow {
+pub struct EditorWindowDescriptor {
     /// Stable window id.
     pub id: &'static str,
     /// Window title.
@@ -139,7 +134,7 @@ pub struct EditorWindow {
     /// One of `Left`, `Right`, `Top`, `Bottom`, `Center`, `Floating`.
     pub default_dock_area: &'static str,
     /// Whether a request may open another instance of this window type.
-    pub instances: EditorWindowInstances,
+    pub instances: acacia_script_manifest::editor::EditorWindowInstances,
     /// The assets this window opens from the asset browser.
     pub opens: &'static [EditorWindowOpens],
 }
@@ -169,16 +164,6 @@ pub struct EditorWindowCodec {
 
 impl EditorWindowCodec {
     pub const FORMAT_VERSION: u16 = 1;
-}
-
-/// How many instances of a window type may be open.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum EditorWindowInstances {
-    /// Reuse the one open instance.
-    #[default]
-    Single,
-    /// Allow independent instances of the declared window.
-    Multiple,
 }
 
 /// An invocable editor command.
@@ -252,7 +237,7 @@ pub struct EditorNodeCreation {
 
 /// A viewport tool.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EditorTool {
+pub struct EditorToolDescriptor {
     /// Stable tool id.
     pub id: &'static str,
     /// Name shown in the toolbar.
@@ -308,7 +293,7 @@ pub struct EditorAssetPreviewProvider {
 
 /// A viewport overlay.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EditorOverlay {
+pub struct EditorOverlayDescriptor {
     /// Stable overlay id.
     pub id: &'static str,
     /// The title the viewport shows for the overlay.

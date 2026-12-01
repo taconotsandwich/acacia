@@ -3,7 +3,7 @@
 //! `Default`-rendered defaults baked into the manifest.
 
 use acacia_binary::{Table, Value, binary_value::encode_table};
-use acacia_script_rs::{FieldContainer, FieldKind};
+use acacia_script_manifest::{FieldContainer, FieldKind};
 use acacia_scripting_core::glam::Vec3;
 
 use super::{Collector, Holder, Mover, derived, id_of, load};

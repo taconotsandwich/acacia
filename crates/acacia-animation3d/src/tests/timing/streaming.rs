@@ -141,7 +141,7 @@ fn pending_pose_segment_changes_only_the_visible_pose_and_morphs() {
     });
     assert!(pending_frames >= 4, "{pending_frames}");
     assert!(pending_tags > 0, "a tag ends while the pose streams");
-    assert_eq!(second.state(), HandleState::Loading);
+    assert_eq!(second.state(), AssetState::Loading);
     let waits: Vec<_> = logs
         .iter()
         .filter(|(_, message)| message.contains("waits for streaming"))
@@ -155,7 +155,7 @@ fn pending_pose_segment_changes_only_the_visible_pose_and_morphs() {
     );
 
     waiting.world.resource::<AssetServer>().process_dependencies();
-    assert_eq!(second.state(), HandleState::Loaded);
+    assert_eq!(second.state(), AssetState::Loaded);
     tick(&mut resident, 0.1, FrameExecution::UpdateOnly);
     tick(&mut waiting, 0.1, FrameExecution::UpdateOnly);
     assert_eq!(simulation(&waiting, b), simulation(&resident, a));
@@ -228,7 +228,7 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
     // The one-second clip ends after ten frames, five of them past the loaded
     // segment.
     assert!(ended.is_some_and(|frame| frame >= 9), "{ended:?}");
-    assert_eq!(second.state(), HandleState::Loading);
+    assert_eq!(second.state(), AssetState::Loading);
 }
 
 /// Serve `segments` from memory, cataloged at their size so that eviction

@@ -30,9 +30,9 @@ cell_size = [16, 16]
     );
 
     // Texture defaults applied.
-    assert_eq!(settings.texture.filter, Some(TilesetFilter::Nearest));
-    assert_eq!(settings.texture.wrap, Some(TilesetWrap::Clamp));
-    assert_eq!(settings.texture.color_space, Some(TilesetColorSpace::Srgb));
+    assert_eq!(settings.texture.filter, Some(acacia_core::FilterMode::Nearest));
+    assert_eq!(settings.texture.wrap, Some(acacia_core::TextureWrapMode::Clamp));
+    assert_eq!(settings.texture.color_space, Some(acacia_core::TextureColorSpace::Srgb));
     assert_eq!(settings.texture.premultiplied, Some(true));
     assert_eq!(settings.texture.padding, Some(1));
 }
@@ -53,8 +53,8 @@ texture.filter = "nearest"
     let desktop = merge(raw, "desktop");
     let web = merge(raw, "web");
 
-    assert_eq!(desktop.texture.filter, Some(TilesetFilter::Linear));
-    assert_eq!(web.texture.filter, Some(TilesetFilter::Nearest));
+    assert_eq!(desktop.texture.filter, Some(acacia_core::FilterMode::Linear));
+    assert_eq!(web.texture.filter, Some(acacia_core::FilterMode::Nearest));
 }
 
 #[test]
@@ -66,8 +66,14 @@ filter = "linear"
 [platform.mobile]
 texture.filter = "nearest"
 "#;
-    assert_eq!(merge(raw, "desktop").texture.filter, Some(TilesetFilter::Linear));
-    assert_eq!(merge(raw, "mobile").texture.filter, Some(TilesetFilter::Nearest));
+    assert_eq!(
+        merge(raw, "desktop").texture.filter,
+        Some(acacia_core::FilterMode::Linear)
+    );
+    assert_eq!(
+        merge(raw, "mobile").texture.filter,
+        Some(acacia_core::FilterMode::Nearest)
+    );
 }
 
 // -----------------------------------------------------------------------

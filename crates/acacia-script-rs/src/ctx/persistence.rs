@@ -22,6 +22,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use acacia_core::{SaveDocument, SaveSlotInfo};
 use acacia_ecs::World;
 
 use super::ScriptCtx;
@@ -132,32 +133,6 @@ impl ScriptCtx<'_> {
     }
 }
 
-/// One stored save, as the store hands it back.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct StoredSave {
-    /// When the save was written, in seconds since the Unix epoch.
-    pub timestamp_unix_seconds: i64,
-    /// The metadata written with the save.
-    pub metadata: BTreeMap<String, String>,
-    /// The save's value tree, as `acacia_binary` bytes.
-    pub data: Vec<u8>,
-}
-
-/// One occupied save slot, as the store lists it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct SaveSlot {
-    /// The slot index.
-    pub slot: u32,
-    /// When the save was written, in seconds since the Unix epoch.
-    pub timestamp_unix_seconds: i64,
-    /// The play time recorded with the save, when there is one.
-    pub playtime_seconds: Option<f64>,
-    /// The thumbnail recorded with the save, when there is one.
-    pub thumbnail_path: Option<String>,
-    /// The metadata written with the save.
-    pub metadata: BTreeMap<String, String>,
-}
-
 /// The metadata pairs a save is stored with.
 type MetadataPairs = BTreeMap<String, String>;
 
@@ -176,13 +151,13 @@ pub struct PersistenceSeam {
     write_save: fn(&World, u32, &[u8], &MetadataPairs) -> Result<(), PersistenceError>,
     /// Replace the buffer with the save in a slot, answering whether there was
     /// one; an empty slot leaves the buffer alone.
-    read_save: fn(&World, u32, &mut StoredSave) -> Result<bool, PersistenceError>,
+    read_save: fn(&World, u32, &mut SaveDocument) -> Result<bool, PersistenceError>,
     /// Whether a slot holds a save.
     save_exists: fn(&World, u32) -> Result<bool, PersistenceError>,
     /// Delete the save in a slot.
     delete_save: fn(&World, u32) -> Result<(), PersistenceError>,
     /// Replace the buffer with every occupied slot.
-    list_saves: fn(&World, &mut Vec<SaveSlot>) -> Result<(), PersistenceError>,
+    list_saves: fn(&World, &mut Vec<SaveSlotInfo>) -> Result<(), PersistenceError>,
     /// Write the options document for a type id.
     write_options: fn(&World, u64, &[u8]) -> Result<(), PersistenceError>,
     /// Replace the buffer with the options document for a type id, answering
@@ -221,7 +196,7 @@ impl PersistenceSeam {
 
     /// Put the save in `slot` into `out`, answering whether there was one.
     /// `Ok(false)` leaves `out` untouched.
-    pub fn read_save(&self, world: &World, slot: u32, out: &mut StoredSave) -> Result<bool, PersistenceError> {
+    pub fn read_save(&self, world: &World, slot: u32, out: &mut SaveDocument) -> Result<bool, PersistenceError> {
         (self.read_save)(world, slot, out)
     }
 
@@ -236,7 +211,7 @@ impl PersistenceSeam {
     }
 
     /// Replace `out` with every occupied slot.
-    pub fn list_saves(&self, world: &World, out: &mut Vec<SaveSlot>) -> Result<(), PersistenceError> {
+    pub fn list_saves(&self, world: &World, out: &mut Vec<SaveSlotInfo>) -> Result<(), PersistenceError> {
         (self.list_saves)(world, out)
     }
 

@@ -2,22 +2,10 @@ use std::collections::HashMap;
 
 #[cfg(any(feature = "authoring", test))]
 use acacia_asset::AssetKey;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, PackCompression};
 #[cfg(any(feature = "authoring", test))]
 use serde::de::Error as _;
 use serde::{Deserialize, Serialize};
-
-// ---------------------------------------------------------------------------
-// Compression
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Compression {
-    None,
-    Lz4,
-    Zstd,
-}
 
 // ---------------------------------------------------------------------------
 // GroupId
@@ -35,7 +23,7 @@ pub struct GroupId(pub u32);
 pub struct GroupDescriptor {
     pub id: GroupId,
     pub file: String,
-    pub compression: Compression,
+    pub compression: PackCompression,
     #[serde(default)]
     pub always_loaded: bool,
 }

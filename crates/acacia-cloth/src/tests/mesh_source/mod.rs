@@ -32,7 +32,7 @@ fn load_mesh(app: &mut App, id: AssetId, mesh: &Mesh) {
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);
     assert_eq!(
         handle.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "the test mesh must load synchronously"
     );
 }

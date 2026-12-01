@@ -2,12 +2,12 @@ use acacia_core::Resource;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::ReplicationBridgeRole;
 use super::MAX_ECS_IR_RUNTIME_ERROR_BYTES;
+use crate::core::net::SessionRole;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EcsIrReplicationStatus {
-    pub(super) role: ReplicationBridgeRole,
+    pub(super) role: SessionRole,
     pub(super) bridge_generation: u64,
     pub(super) catalog_revision: Option<u64>,
     pub(super) connected_peers: usize,
@@ -19,7 +19,7 @@ pub struct EcsIrReplicationStatus {
 impl Default for EcsIrReplicationStatus {
     fn default() -> Self {
         Self {
-            role: ReplicationBridgeRole::Offline,
+            role: SessionRole::Offline,
             bridge_generation: 0,
             catalog_revision: None,
             connected_peers: 0,
@@ -33,7 +33,7 @@ impl Default for EcsIrReplicationStatus {
 impl Resource for EcsIrReplicationStatus {}
 
 impl EcsIrReplicationStatus {
-    pub const fn role(&self) -> ReplicationBridgeRole {
+    pub const fn role(&self) -> SessionRole {
         self.role
     }
 

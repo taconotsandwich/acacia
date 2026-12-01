@@ -1,4 +1,5 @@
-use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
+use acacia_core::TextureColorSpace;
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_ui_paint::{ResolvedUiImage, UiDrawList, UiImageResolveContext, UiImageResolvers, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
@@ -56,7 +57,7 @@ fn imported_small_images_render_at_their_authored_size_after_remounting() {
                 generate_mips: true,
                 format: acacia_asset::TextureFormatOverride::Bc,
                 premultiply: false,
-                input_space: InputColorSpace::Srgb,
+                input_space: TextureColorSpace::Srgb,
             },
         )
         .unwrap();

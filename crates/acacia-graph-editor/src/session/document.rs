@@ -1,7 +1,8 @@
 //! What a Graph holds besides its nodes and edges: the settings and variables
 //! its schema lets an author declare.
 
-use acacia_graph::{DescriptorRef, GraphDocument, GraphVariable, OpaqueTable, VariableId, VariableScope};
+use acacia_core::VariableScope;
+use acacia_graph::{DescriptorRef, GraphDocument, GraphVariable, OpaqueTable, VariableId};
 
 use super::editing::{empty_text_unsets, parse_graph_value_component_text, parse_graph_value_text};
 use super::*;

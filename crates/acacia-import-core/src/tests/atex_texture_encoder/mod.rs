@@ -1,5 +1,5 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, TextureColorSpace};
 use acacia_image::{ImageFormat, ImageLoader};
 use acacia_loader::{AssetLoader, LoadContext};
 use image::{ExtendedColorType, ImageEncoder};
@@ -15,7 +15,7 @@ fn packed_lobe_alpha_does_not_premultiply_color_channels() {
         .encode(TextureEncodeRequest {
             preserve_channels: true,
             bytes: &png,
-            color_space: ColorSpace::Srgb,
+            color_space: TextureColorSpace::Srgb,
             suggested_name: None,
         })
         .unwrap();

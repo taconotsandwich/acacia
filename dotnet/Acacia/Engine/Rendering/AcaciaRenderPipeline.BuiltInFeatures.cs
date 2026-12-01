@@ -61,7 +61,7 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
     [Group("Color Grading")]
     [InspectorName("Mode")]
     [InspectorOrder(10)]
-    internal AcaciaColorGradingMode mode = AcaciaColorGradingMode.Simple;
+    internal ColorGradingMode mode = ColorGradingMode.Simple;
     [SerializeField]
     [InspectorName("Post Exposure")]
     [InspectorOrder(11)]
@@ -88,7 +88,7 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
     [EndGroup]
     internal string lut = "";
 
-    public AcaciaColorGradingMode Mode
+    public ColorGradingMode Mode
     {
         get => mode;
         set
@@ -123,8 +123,8 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
     {
         switch (Mode)
         {
-            case AcaciaColorGradingMode.Off:
-            case AcaciaColorGradingMode.Simple:
+            case ColorGradingMode.Off:
+            case ColorGradingMode.Simple:
                 break;
             default:
                 AddInvalidSetting(assetId, diagnostics, nameof(mode), "must be Off or Simple.");
@@ -180,7 +180,7 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
     [Group("Anti-Aliasing")]
     [InspectorName("Mode")]
     [InspectorOrder(10)]
-    internal AcaciaAntiAliasingMode mode = AcaciaAntiAliasingMode.Fxaa;
+    internal AntiAliasingMode mode = AntiAliasingMode.Fxaa;
     [SerializeField]
     [InspectorName("Quality")]
     [InspectorOrder(11)]
@@ -191,7 +191,7 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
     [EndGroup]
     internal float sharpness = 0.2f;
 
-    public AcaciaAntiAliasingMode Mode
+    public AntiAliasingMode Mode
     {
         get => mode;
         set
@@ -220,8 +220,8 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
     {
         switch (Mode)
         {
-            case AcaciaAntiAliasingMode.None:
-            case AcaciaAntiAliasingMode.Fxaa:
+            case AntiAliasingMode.None:
+            case AntiAliasingMode.Fxaa:
                 break;
             default:
                 AddInvalidSetting(assetId, diagnostics, nameof(mode), "must be None or Fxaa.");

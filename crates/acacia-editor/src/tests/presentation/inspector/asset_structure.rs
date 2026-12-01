@@ -82,7 +82,7 @@ armor = 4.0
     manifest.components.push(descriptor);
     state.set_component_manifest(manifest);
     let mut mover =
-        crate::state::ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::ScriptDimension::General)
+        crate::state::ScriptBehaviorEntry::managed("Game.Mover", "Mover", 1, 0, crate::state::NodeDimension::General)
             .unwrap();
     mover.descriptor.fields = fields;
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");

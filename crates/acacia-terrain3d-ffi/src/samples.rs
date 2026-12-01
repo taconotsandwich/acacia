@@ -108,7 +108,7 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
                         .terrain_data
                         .get()
                         .map(|d| d.heightmap_format)
-                        .unwrap_or(acacia_terrain::HeightmapFormat::R16Unorm),
+                        .unwrap_or(acacia_core::HeightmapFormat::R16Unorm),
                     hole_mask: Some(&tile.1.hole_mask),
                     resolution: tile.1.hole_mask.resolution(),
                 })

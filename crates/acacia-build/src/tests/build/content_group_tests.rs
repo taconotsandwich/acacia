@@ -66,7 +66,7 @@ compression = "lz4"
     let group = acacia_asset::AssetGroupV1::from_bytes(&group_data).unwrap();
     assert_eq!(
         group.compression(),
-        acacia_asset::AssetGroupCompressionV1::Lz4
+        PackCompression::Lz4
     );
     assert_eq!(group.records().len(), 2);
     assert!(group.record(id_a).is_some());
@@ -428,35 +428,35 @@ fn import_output_index_requires_the_generated_manifest() {
 #[test]
 fn parse_compression_variants() {
     // Explicit settings ignore the supplied default entirely.
-    let d = Compression::Lz4;
+    let d = PackCompression::Lz4;
     assert_eq!(
         parse_compression("core", "lz4", d).unwrap(),
-        Compression::Lz4
+        PackCompression::Lz4
     );
     assert_eq!(
         parse_compression("core", "LZ4", d).unwrap(),
-        Compression::Lz4
+        PackCompression::Lz4
     );
     assert_eq!(
         parse_compression("core", "zstd", d).unwrap(),
-        Compression::Zstd
+        PackCompression::Zstd
     );
     assert_eq!(
         parse_compression("core", "Zstd", d).unwrap(),
-        Compression::Zstd
+        PackCompression::Zstd
     );
     assert_eq!(
         parse_compression("core", "none", d).unwrap(),
-        Compression::None
+        PackCompression::None
     );
     // An empty setting resolves to whatever default the caller supplies.
     assert_eq!(
-        parse_compression("core", "", Compression::Lz4).unwrap(),
-        Compression::Lz4
+        parse_compression("core", "", PackCompression::Lz4).unwrap(),
+        PackCompression::Lz4
     );
     assert_eq!(
-        parse_compression("core", "", Compression::Zstd).unwrap(),
-        Compression::Zstd
+        parse_compression("core", "", PackCompression::Zstd).unwrap(),
+        PackCompression::Zstd
     );
     assert!(parse_compression("core", "invalid", d).is_err());
 }

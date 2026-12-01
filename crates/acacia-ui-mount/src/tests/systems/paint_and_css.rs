@@ -38,7 +38,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     server.register_loader(crate::css_loader::CssLoader);
     let css_id = acacia_core::AssetId::new();
     let handle = server.load_from_bytes::<CascadingStyleSheets>(css_id, b".x { color: red; }");
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
     let mut world = World::new();
     world.insert_resource(UiDocumentStore::new());

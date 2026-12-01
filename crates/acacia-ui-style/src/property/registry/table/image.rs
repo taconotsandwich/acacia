@@ -12,11 +12,11 @@ macro_rules! rows_image {
         // by different declarations even though one resolver settles both.
         210, "object-fit", ObjectFit -> object_fit,
             grammar keywords!(CssProperty::ObjectFit {
-                "fill" => ObjectFit::Fill,
-                "contain" => ObjectFit::Contain,
-                "cover" => ObjectFit::Cover,
-                "none" => ObjectFit::None,
-                "scale-down" => ObjectFit::ScaleDown,
+                "fill" => UiObjectFit::Fill,
+                "contain" => UiObjectFit::Contain,
+                "cover" => UiObjectFit::Cover,
+                "none" => UiObjectFit::None,
+                "scale-down" => UiObjectFit::ScaleDown,
             }),
             initial "fill",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
@@ -31,9 +31,9 @@ macro_rules! rows_image {
         // beside the fitting rows instead of among the background ones.
         212, "image-rendering", ImageRendering -> image_rendering,
             grammar keywords!(CssProperty::ImageRendering {
-                "auto" => ImageRendering::Smooth,
-                "smooth" => ImageRendering::Smooth,
-                "pixelated" => ImageRendering::Pixelated,
+                "auto" => UiImageSampler::Smooth,
+                "smooth" => UiImageSampler::Smooth,
+                "pixelated" => UiImageSampler::Pixelated,
             }),
             initial "auto",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;

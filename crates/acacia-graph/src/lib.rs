@@ -35,10 +35,10 @@ pub use descriptor::{
     PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyChoiceSource, PropertyDescriptor, descriptor,
     exact_type_connection, refuse_self_connection,
 };
-pub use diagnostics::{DiagnosticSeverity, GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
+pub use diagnostics::{GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
 pub use document::{
     GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphEndpoint, GraphGroup,
-    GraphNode, GraphNote, GraphPort, GraphVariable, PortCapacity, PortDirection, VariableScope,
+    GraphNode, GraphNote, GraphPort, GraphVariable,
 };
 pub use ids::{EdgeId, GraphElementId, GraphId, GroupId, NodeId, NoteId, PortId, TransactionId, VariableId};
 pub use registry::{

@@ -395,13 +395,13 @@ fn parse_edge_offset_background_position(tokens: &[BackgroundPositionToken]) -> 
 pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
     let repeat = if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
         BackgroundRepeat {
-            x: BackgroundRepeatStyle::Repeat,
-            y: BackgroundRepeatStyle::NoRepeat,
+            x: UiBackgroundRepeatStyle::Repeat,
+            y: UiBackgroundRepeatStyle::NoRepeat,
         }
     } else if input.try_parse(|i| i.expect_ident_matching("repeat-y")).is_ok() {
         BackgroundRepeat {
-            x: BackgroundRepeatStyle::NoRepeat,
-            y: BackgroundRepeatStyle::Repeat,
+            x: UiBackgroundRepeatStyle::NoRepeat,
+            y: UiBackgroundRepeatStyle::Repeat,
         }
     } else {
         let x = parse_background_repeat_style(input)?;
@@ -411,13 +411,13 @@ pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<Back
     background_value_complete(input).then_some(repeat).ok_or(())
 }
 
-fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeatStyle, ()> {
+fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgroundRepeatStyle, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
-        "repeat" => Ok(BackgroundRepeatStyle::Repeat),
-        "no-repeat" => Ok(BackgroundRepeatStyle::NoRepeat),
-        "space" => Ok(BackgroundRepeatStyle::Space),
-        "round" => Ok(BackgroundRepeatStyle::Round),
+        "repeat" => Ok(UiBackgroundRepeatStyle::Repeat),
+        "no-repeat" => Ok(UiBackgroundRepeatStyle::NoRepeat),
+        "space" => Ok(UiBackgroundRepeatStyle::Space),
+        "round" => Ok(UiBackgroundRepeatStyle::Round),
         _ => Err(()),
     }
 }

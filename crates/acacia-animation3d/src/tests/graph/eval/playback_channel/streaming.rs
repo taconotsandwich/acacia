@@ -1,9 +1,9 @@
 use super::*;
 use crate::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use crate::clip_source::{ClipSamplingContext, ClipSamplingScratch};
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetState};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
-use acacia_loader::{HandleState, TomlCatalog};
+use acacia_loader::TomlCatalog;
 
 #[test]
 fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
@@ -39,7 +39,7 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
         .unwrap(),
     );
     let pending = server.load_from_bytes::<ClipSegment>(first.id, &first.bytes);
-    assert_eq!(pending.state(), HandleState::Loading);
+    assert_eq!(pending.state(), AssetState::Loading);
     crate::test_assets::add_asset_catalog(
         &mut server,
         &[("project://second.acaciadata", second.id, ClipSegment::TYPE_NAME)],
@@ -62,7 +62,7 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     player.play(2, 0, 0.0);
     close(step_streamed(&mut player, &mut scratch), 0.0);
     close(player.cursor(id), DT);
-    assert_eq!(pending.state(), HandleState::Loading);
+    assert_eq!(pending.state(), AssetState::Loading);
 }
 
 fn step_streamed(player: &mut Player, scratch: &mut ClipSamplingScratch) -> f32 {

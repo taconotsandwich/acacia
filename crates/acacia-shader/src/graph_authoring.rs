@@ -2,10 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use acacia_core::{PortDirection, VariableScope};
 use acacia_graph::{
     DescriptorRef, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostic,
-    GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue, NodeId as SourceNodeId, PortDirection,
-    PortId as SourcePortId, VariableId, VariableScope, descriptor, validate_core,
+    GraphDiagnostics, GraphDocument, GraphElementId, GraphNode, GraphValue, NodeId as SourceNodeId,
+    PortId as SourcePortId, VariableId, descriptor, validate_core,
 };
 
 use crate::graph_compiler::{

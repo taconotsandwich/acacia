@@ -38,7 +38,7 @@ public abstract partial class AcaciaRendererAsset {
                     continue;
 
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP109",
                     $"Feature '{feature.FeatureId}' requires missing slot '{FormatSlot(requiredSlot)}'."));
             }

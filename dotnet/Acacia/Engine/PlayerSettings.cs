@@ -2,19 +2,9 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-/// <summary>Fullscreen mode for the application window.</summary>
-public enum FullscreenMode
-{
-    Windowed,
-    Borderless,
-    Exclusive,
-}
-#endif
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 /// <summary>Color space used by the rendering pipeline.</summary>
-public enum ColorSpaceMode
+public enum ColorSpace
 {
     Linear,
     Gamma,
@@ -34,7 +24,7 @@ public class PlayerSettings : AcaciaData
     public int default_height = 1080;
 
     /// <summary>Fullscreen mode for the application window.</summary>
-    public FullscreenMode fullscreen_mode = FullscreenMode.Windowed;
+    public WindowMode fullscreen_mode = WindowMode.Windowed;
 
     /// <summary>Whether the window is resizable.</summary>
     public bool resizable = true;
@@ -57,7 +47,7 @@ public class PlayerSettings : AcaciaData
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Color space used by the rendering pipeline.</summary>
-    public ColorSpaceMode color_space = ColorSpaceMode.Linear;
+    public ColorSpace color_space = ColorSpace.Linear;
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW

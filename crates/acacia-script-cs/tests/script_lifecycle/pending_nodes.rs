@@ -153,7 +153,8 @@ struct PendingSpawnFixture {
 /// `SerializedNodeSpawner`. `body` borrows the bound world, so its managed
 /// calls cross back into it through `cross_world`.
 fn with_pending_spawn_fixture(body: impl FnOnce(&mut World, &PendingSpawnFixture)) {
-    use acacia_loader::{AssetServer, HandleState};
+    use acacia_core::AssetState;
+    use acacia_loader::AssetServer;
     use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
 
@@ -210,7 +211,7 @@ scale = [1.0, 1.0, 1.0]
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
     let handle = server.load_from_bytes::<acacia_node::NodeAsset>(asset_id, &packed);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     world.insert_resource(server);
 
     enter_world(&mut world, |scope| {

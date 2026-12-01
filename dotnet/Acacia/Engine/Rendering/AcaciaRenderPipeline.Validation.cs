@@ -150,7 +150,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (string.IsNullOrWhiteSpace(assetId))
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP101",
                     $"Renderer feature_assets[{i}] is empty."));
                 continue;
@@ -159,7 +159,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (!seenAssetIds.Add(assetId))
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP102",
                     $"Renderer feature asset '{assetId}' is listed more than once."));
             }
@@ -167,7 +167,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (!AssetRef<AcaciaRendererFeatureAsset>.TryParse(assetId, out var featureRef))
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP103",
                     $"Renderer feature asset '{assetId}' is not a valid asset reference."));
                 continue;
@@ -178,7 +178,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             {
                 var error = handle.Error ?? "Unknown asset load failure.";
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP103",
                     $"Renderer feature asset '{assetId}' failed to load: {error}"));
                 continue;
@@ -187,7 +187,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (handle.Asset.order < 0)
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP104",
                     $"Renderer feature asset '{assetId}' has a negative order value."));
             }
@@ -220,7 +220,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
                 continue;
 
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                RenderPipelineDiagnosticSeverity.Error,
                 "ACRP113",
                 $"Renderer feature asset '{item.AssetId}' is {incompatibleDomainLabel} and cannot be used by {RendererAssetTypeName}."));
         }
@@ -245,7 +245,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (featureId.IsEmpty)
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP105",
                     $"Renderer feature asset '{item.AssetId}' has an empty feature ID."));
                 continue;
@@ -254,14 +254,14 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (!IsKnownFeatureId(featureId))
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP106",
                     $"Renderer feature asset '{item.AssetId}' uses unknown feature ID '{featureId}'."));
             }
             else if (item.Feature.enabled && !IsNativeBackedFeatureId(featureId))
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP112",
                     $"Renderer feature asset '{item.AssetId}' uses unsupported feature '{featureId}'."));
             }
@@ -269,7 +269,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             if (!seenFeatureIds.Add(featureId))
             {
                 diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    RenderPipelineDiagnosticSeverity.Error,
                     "ACRP107",
                     $"Renderer feature ID '{featureId}' is listed more than once."));
             }
@@ -291,7 +291,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
                 continue;
 
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                RenderPipelineDiagnosticSeverity.Error,
                 "ACRP108",
                 $"Renderer '{RendererAssetTypeName}' requires enabled feature '{requiredFeatureId}'."));
         }
@@ -387,7 +387,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             return;
 
         diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-            AcaciaRenderPipelineDiagnosticSeverity.Error,
+            RenderPipelineDiagnosticSeverity.Error,
             "ACRP109",
             $"Feature '{before}' must be ordered before '{after}' in the Acacia render pipeline."));
     }

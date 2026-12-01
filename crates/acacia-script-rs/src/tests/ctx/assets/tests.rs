@@ -2,10 +2,7 @@
 //!
 //! The routing tests here stand in for a plugin's view of the host: the sink
 //! seam answers out of a table of its own and records what it was asked, which
-//! is exactly what an installed seam looks like from the calling image. The
-//! mirror test pins [`AssetState`] against the `acacia_loader::HandleState` it
-//! stands for; `acacia-loader` reaches this crate as a dev-dependency, so that
-//! pin runs in every configuration rather than only under the `assets` feature.
+//! is exactly what an installed seam looks like from the calling image.
 
 #[cfg(not(feature = "std"))]
 use crate::test_prelude::*;
@@ -13,15 +10,13 @@ use alloc::vec;
 use core::cell::RefCell;
 use std::thread_local;
 
-use acacia_loader::HandleState;
-
 use super::*;
 
 /// The handle the sink treats as carrying no load error.
 const MESSAGELESS_HANDLE: u64 = 41;
 
 /// One call, as the far side saw it. Deliberately not an `AssetOpError` or a
-/// `HandleState`: those are the types that cannot cross, which is why the seam
+/// `AssetState`: those are the types that cannot cross, which is why the seam
 /// names operations at all.
 #[derive(Debug, PartialEq)]
 enum Asked {
@@ -128,39 +123,6 @@ fn sink_seam() -> AssetSeam {
             out.extend_from_slice(b"type = \"Weapon\"");
             Ok(())
         },
-    }
-}
-
-/// The mirror is only worth carrying if it agrees with what it mirrors, and the
-/// agreement is the discriminants, not the names: `state` hands the raw
-/// `HandleState` across as an [`AssetState`], so a renumbered loader state would
-/// silently turn `Loaded` into `Failed`. The match is exhaustive, so a *new*
-/// loader state fails to compile here rather than reaching a script as a wrong
-/// one.
-#[test]
-fn asset_state_mirrors_handle_state() {
-    fn mirror(state: HandleState) -> AssetState {
-        match state {
-            HandleState::NotLoaded => AssetState::NotLoaded,
-            HandleState::Loading => AssetState::Loading,
-            HandleState::Loaded => AssetState::Loaded,
-            HandleState::Failed => AssetState::Failed,
-            HandleState::Missing => AssetState::Missing,
-        }
-    }
-
-    for state in [
-        HandleState::NotLoaded,
-        HandleState::Loading,
-        HandleState::Loaded,
-        HandleState::Failed,
-        HandleState::Missing,
-    ] {
-        assert_eq!(
-            mirror(state) as u8,
-            state as u8,
-            "{state:?} and its mirror must share a discriminant"
-        );
     }
 }
 

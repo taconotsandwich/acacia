@@ -12,8 +12,9 @@ use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, e
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue, PlayInput,
     PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
-    PlayViewport, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    PlayViewport, RenderedFrame, ScriptReloadResult,
 };
+use acacia_scripting_core::ScriptReloadMode;
 
 const REQUEST_ID: u64 = 41;
 

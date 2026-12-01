@@ -1,3 +1,4 @@
+use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
 use bitflags::bitflags;
 use serde::{Deserialize, Serialize};
 
@@ -383,34 +384,13 @@ pub struct AdapterInfo {
     pub capabilities: GraphicsCapabilities,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DevicePreference {
-    #[default]
-    Auto,
-    Performance,
-    Efficiency,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SoftwareAdapterPolicy {
-    #[default]
-    Forbid,
-    Require,
-    /// Either class: hardware ranks first, software is the fallback.
-    Allow,
-}
-
-impl SoftwareAdapterPolicy {
-    /// Whether this policy admits an adapter of `class`.
-    #[must_use]
-    pub fn admits(self, class: DeviceClass) -> bool {
-        match self {
-            Self::Forbid => class != DeviceClass::Software,
-            Self::Require => class == DeviceClass::Software,
-            Self::Allow => true,
-        }
+/// Whether `policy` admits an adapter of `class`.
+#[must_use]
+pub const fn software_adapter_admits(policy: SoftwareAdapterPolicy, class: DeviceClass) -> bool {
+    match policy {
+        SoftwareAdapterPolicy::Forbid => !matches!(class, DeviceClass::Software),
+        SoftwareAdapterPolicy::Require => matches!(class, DeviceClass::Software),
+        SoftwareAdapterPolicy::Allow => true,
     }
 }
 

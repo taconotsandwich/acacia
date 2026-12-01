@@ -112,9 +112,9 @@ fn captures_authoring_mutations_and_undo_from_each_scoped_viewport() {
                     fixture: "fixture".into(),
                     presentation: TestPresentation::Offscreen,
                     gpu_adapter: match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
-                        acacia_gpu::SoftwareAdapterPolicy::Forbid => Some(acacia_test::TestGpuAdapter::Hardware),
-                        acacia_gpu::SoftwareAdapterPolicy::Require => Some(acacia_test::TestGpuAdapter::Software),
-                        acacia_gpu::SoftwareAdapterPolicy::Allow => None,
+                        acacia_core::SoftwareAdapterPolicy::Forbid => Some(acacia_test::TestGpuAdapter::Hardware),
+                        acacia_core::SoftwareAdapterPolicy::Require => Some(acacia_test::TestGpuAdapter::Software),
+                        acacia_core::SoftwareAdapterPolicy::Allow => None,
                     },
                     ..Default::default()
                 },

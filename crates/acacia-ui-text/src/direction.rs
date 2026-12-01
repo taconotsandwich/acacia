@@ -1,21 +1,6 @@
-use crate::prepared_text::{PreparedText, PreparedTextBuilder};
+use acacia_ui_style::Direction;
 
-/// The base direction the paragraphs of one text are laid out in.
-///
-/// This is the shaper's vocabulary for CSS `direction`. `Auto` is what the
-/// shaper does with untagged text: it reads the base direction of every
-/// paragraph from the first strong character in it, which is the Unicode
-/// bidirectional algorithm's own rule.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Direction {
-    /// The direction each paragraph states for itself.
-    #[default]
-    Auto,
-    /// Left to right, whatever the text states.
-    Ltr,
-    /// Right to left, whatever the text states.
-    Rtl,
-}
+use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 
 /// U+200E LEFT-TO-RIGHT MARK: a strong left-to-right character with no width.
 const LEFT_TO_RIGHT_MARK: char = '\u{200e}';

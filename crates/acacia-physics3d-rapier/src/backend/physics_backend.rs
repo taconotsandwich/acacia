@@ -62,9 +62,9 @@ impl PhysicsBackend3D for RapierBackend3D {
             if let Some(collider_shape) = collider {
                 let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
                 let is_trimesh_on_dynamic = matches!(collider_shape, EcsCollider::TriMesh { .. })
-                    && rb.body_type != BodyType3D::Static;
+                    && rb.body_type != BodyType::Static;
 
-                if is_heightfield && rb.body_type != BodyType3D::Static {
+                if is_heightfield && rb.body_type != BodyType::Static {
                     tracing::error!(
                         "Heightfield colliders require a Static body (entity {:?})",
                         entity
@@ -217,7 +217,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                     self.pending_collision_events.push(CollisionEvent3D {
                         entity_a: ea,
                         entity_b: eb,
-                        kind: CollisionEventKind3D::Exit,
+                        kind: PhysicsEventPhase::Exit,
                         contact_points: SmallVec::new(),
                         total_normal_impulse: 0.0,
                         total_tangent_impulse: Vec3::ZERO,
@@ -235,7 +235,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                     self.pending_trigger_events.push(TriggerEvent3D {
                         entity_a: ea,
                         entity_b: eb,
-                        kind: TriggerEventKind3D::Exit,
+                        kind: PhysicsEventPhase::Exit,
                     });
                     false
                 } else {

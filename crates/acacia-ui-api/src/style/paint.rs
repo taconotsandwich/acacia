@@ -26,10 +26,12 @@ crate::abi_record! {
 
 crate::abi_enum! {
     /// Shape of a radial gradient.
+    #[derive(Default, serde::Serialize, serde::Deserialize)]
     pub enum UiRadialGradientShape {
         /// A circle.
         Circle = 0,
         /// An ellipse.
+        #[default]
         Ellipse = 1,
     }
 }
@@ -104,11 +106,64 @@ crate::abi_record! {
 
 crate::abi_enum! {
     /// How a polygon clip decides which points are inside.
+    #[derive(Default, serde::Serialize, serde::Deserialize)]
     pub enum UiFillRule {
         /// Nonzero winding.
+        #[default]
         NonZero = 0,
         /// Even-odd winding.
         EvenOdd = 1,
+    }
+}
+
+/// How a CSS background image tiles along one axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum UiBackgroundRepeatStyle {
+    Repeat,
+    NoRepeat,
+    Space,
+    Round,
+}
+
+/// How a replaced element's own image is sized inside its box.
+///
+/// `Fill` is what every image in this engine drew before fitting existed, so a
+/// document that says nothing about fitting keeps the geometry it had.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum UiObjectFit {
+    /// Stretch to the box, ignoring the source's own proportions.
+    #[default]
+    Fill,
+    /// The largest box with the source's proportions that fits inside.
+    Contain,
+    /// The smallest box with the source's proportions that covers the box.
+    Cover,
+    /// The source's own pixel size, neither scaled up nor down.
+    None,
+    /// Whichever of `None` and `Contain` makes the image smaller.
+    ScaleDown,
+}
+
+/// How an image batch filters the texels it samples.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum UiImageSampler {
+    /// Linear filtering.
+    #[default]
+    Smooth,
+    /// Nearest-texel filtering, so an enlarged image shows square pixels.
+    Pixelated,
+}
+
+impl UiImageSampler {
+    /// The two policies in the order the per-source bind groups are stored in.
+    pub const ALL: [Self; 2] = [Self::Smooth, Self::Pixelated];
+
+    /// This policy's index into a source's bind groups.
+    pub fn index(self) -> usize {
+        match self {
+            Self::Smooth => 0,
+            Self::Pixelated => 1,
+        }
     }
 }
 

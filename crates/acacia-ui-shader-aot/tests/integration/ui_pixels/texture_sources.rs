@@ -4,6 +4,7 @@ use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_pr
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
 use acacia_render::feature::RenderFeature;
+use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::*;
 
 const OUTPUT: TextureFormat = TextureFormat::Rgba8Unorm;

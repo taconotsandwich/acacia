@@ -31,35 +31,35 @@ fn tile_centre_xz_at_origin_is_grid_relative() {
 #[test]
 fn unloaded_inside_load_radius_begins_loading() {
     let cfg = config_at(100.0, 20.0);
-    let t = evaluate_tile_transition(TileState::Unloaded, 50.0, HandleState::NotLoaded, &cfg);
+    let t = evaluate_tile_transition(TileState::Unloaded, 50.0, AssetState::NotLoaded, &cfg);
     assert_eq!(t, Some(TileTransition::BeginLoading));
 }
 
 #[test]
 fn unloaded_outside_load_radius_does_nothing() {
     let cfg = config_at(100.0, 20.0);
-    let t = evaluate_tile_transition(TileState::Unloaded, 150.0, HandleState::NotLoaded, &cfg);
+    let t = evaluate_tile_transition(TileState::Unloaded, 150.0, AssetState::NotLoaded, &cfg);
     assert_eq!(t, None);
 }
 
 #[test]
 fn loading_promotes_when_handle_finishes() {
     let cfg = config_at(100.0, 20.0);
-    let t = evaluate_tile_transition(TileState::Loading, 50.0, HandleState::Loaded, &cfg);
+    let t = evaluate_tile_transition(TileState::Loading, 50.0, AssetState::Loaded, &cfg);
     assert_eq!(t, Some(TileTransition::Promote(TileState::Loaded)));
 }
 
 #[test]
 fn loading_past_unload_radius_cancels() {
     let cfg = config_at(100.0, 20.0);
-    let t = evaluate_tile_transition(TileState::Loading, 150.0, HandleState::Loading, &cfg);
+    let t = evaluate_tile_transition(TileState::Loading, 150.0, AssetState::Loading, &cfg);
     assert_eq!(t, Some(TileTransition::Unload));
 }
 
 #[test]
 fn loaded_inside_load_radius_promotes_to_active() {
     let cfg = config_at(100.0, 20.0);
-    let t = evaluate_tile_transition(TileState::Loaded, 50.0, HandleState::Loaded, &cfg);
+    let t = evaluate_tile_transition(TileState::Loaded, 50.0, AssetState::Loaded, &cfg);
     assert_eq!(t, Some(TileTransition::Promote(TileState::Active)));
 }
 
@@ -67,14 +67,14 @@ fn loaded_inside_load_radius_promotes_to_active() {
 fn active_inside_band_stays_put() {
     let cfg = config_at(100.0, 20.0);
     // Inside unload radius (load + hysteresis = 120).
-    let t = evaluate_tile_transition(TileState::Active, 115.0, HandleState::Loaded, &cfg);
+    let t = evaluate_tile_transition(TileState::Active, 115.0, AssetState::Loaded, &cfg);
     assert_eq!(t, None);
 }
 
 #[test]
 fn active_past_unload_radius_unloads() {
     let cfg = config_at(100.0, 20.0);
-    let t = evaluate_tile_transition(TileState::Active, 125.0, HandleState::Loaded, &cfg);
+    let t = evaluate_tile_transition(TileState::Active, 125.0, AssetState::Loaded, &cfg);
     assert_eq!(t, Some(TileTransition::Unload));
 }
 
@@ -130,20 +130,20 @@ fn hysteresis_band_prevents_oscillation() {
     let cfg = config_at(100.0, 20.0);
 
     // Step 1: just inside load radius -> begins loading.
-    let s1 = evaluate_tile_transition(TileState::Unloaded, 99.0, HandleState::NotLoaded, &cfg);
+    let s1 = evaluate_tile_transition(TileState::Unloaded, 99.0, AssetState::NotLoaded, &cfg);
     assert_eq!(s1, Some(TileTransition::BeginLoading));
 
     // Step 2: just past load radius but still inside hysteresis band -> no unload.
     // Tile is now Active (assume the load/promote happened off-screen).
-    let s2 = evaluate_tile_transition(TileState::Active, 101.0, HandleState::Loaded, &cfg);
+    let s2 = evaluate_tile_transition(TileState::Active, 101.0, AssetState::Loaded, &cfg);
     assert_eq!(s2, None);
 
     // Step 3: still inside unload band (load + margin - 1 = 119) -> no unload.
-    let s3 = evaluate_tile_transition(TileState::Active, 119.0, HandleState::Loaded, &cfg);
+    let s3 = evaluate_tile_transition(TileState::Active, 119.0, AssetState::Loaded, &cfg);
     assert_eq!(s3, None);
 
     // Step 4: past unload radius -> unload.
-    let s4 = evaluate_tile_transition(TileState::Active, 121.0, HandleState::Loaded, &cfg);
+    let s4 = evaluate_tile_transition(TileState::Active, 121.0, AssetState::Loaded, &cfg);
     assert_eq!(s4, Some(TileTransition::Unload));
 }
 

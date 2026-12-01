@@ -1,11 +1,11 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_audio_voice::voice::source::VoiceState;
 
@@ -49,8 +49,8 @@ fn capacity_eviction_of_a_pending_destination_cancels_it_and_retires_its_old_sou
     h.engine.advance_clock(1);
     h.engine.drain_reclaims();
     h.tick();
-    assert_eq!(replacement.read().state, PlaybackState::Evicted);
-    assert_eq!(original.read().state, PlaybackState::Stopped);
+    assert_eq!(replacement.read().state, AudioRenderState::Evicted);
+    assert_eq!(original.read().state, AudioRenderState::Stopped);
     assert_eq!(h.events.state(id), EventState::Stopped);
     assert_eq!(
         h.events.transition_status(id).unwrap().unwrap().phase,
@@ -109,7 +109,10 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 .unwrap();
             h.render(1);
             h.tick();
-            assert!(old.iter().all(|voice| voice.read().state == PlaybackState::Virtualized));
+            assert!(
+                old.iter()
+                    .all(|voice| voice.read().state == AudioRenderState::Virtualized)
+            );
             h.events.trigger_transition(id, "to-chorus", None).unwrap();
             h.tick();
             while let Ok(command) = h.receiver.try_recv() {
@@ -127,13 +130,13 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
             let status = h.events.transition_status(id).unwrap().unwrap();
             assert_eq!(status.phase, TransitionPhase::Started);
             assert_eq!(status.start_sample, Some(start));
-            assert!(old.iter().all(|voice| voice.read().state == PlaybackState::Stopped));
+            assert!(old.iter().all(|voice| voice.read().state == AudioRenderState::Stopped));
             let voices = &h.events.instance(id).unwrap().voices;
             assert_eq!(voices.len(), if layered { 2 } else { 1 });
             assert!(
                 voices
                     .iter()
-                    .all(|voice| voice.monitor.read().state == PlaybackState::Virtualized)
+                    .all(|voice| voice.monitor.read().state == AudioRenderState::Virtualized)
             );
             let position = 0.75 + (273 - start) as f64 / 48_000.0;
             assert!((h.events.timeline_position(id) - position).abs() < 1e-8);
@@ -159,7 +162,7 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                     .unwrap()
                     .voices
                     .iter()
-                    .filter(|voice| voice.monitor.read().state == PlaybackState::Playing)
+                    .filter(|voice| voice.monitor.read().state == AudioRenderState::Playing)
                     .count(),
                 1
             );

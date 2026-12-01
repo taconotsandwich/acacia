@@ -135,7 +135,7 @@ fn lighting_shader_binds_ibl_in_the_lighting_group() {
 #[test]
 fn lighting_depth_test_keeps_to_drawn_surfaces() {
     let state = deferred::lighting_depth_stencil(acacia_gpu::api::TextureFormat::Depth32Float);
-    assert_eq!(state.depth_compare, Some(acacia_gpu::api::CompareFunction::Greater));
+    assert_eq!(state.depth_compare, Some(acacia_core::CompareFunction::Greater));
     assert_eq!(state.depth_write_enabled, Some(false));
 }
 

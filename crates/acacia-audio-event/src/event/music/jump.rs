@@ -10,7 +10,8 @@ use acacia_audio_event_model::transition::TransitionDestinationInternal as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 
 use super::boundary::music_boundary;
 use super::instrument::{destination_start, instrument_ready};
@@ -397,7 +398,7 @@ impl AudioEvents {
             jump.pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);
         }
         let handle = jump.pending.as_ref().expect("resolved destination");
-        if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+        if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
             return Err(unavailable(handle.error().map_or_else(
                 || "the event asset is missing".into(),
                 |error| error.to_string(),

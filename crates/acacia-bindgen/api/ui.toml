@@ -4,7 +4,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 rust_module = "ui"
-public = true
+public = false
 variants = ["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
 
 [[types]]
@@ -13,7 +13,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 rust_module = "ui"
-public = true
+public = false
 variants = ["ConstantPixelSize", "ScaleWithScreenSize", "ConstantPhysicalSize"]
 
 [[types]]
@@ -22,7 +22,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 rust_module = "ui"
-public = true
+public = false
 variants = ["MatchWidthOrHeight", "Expand", "Shrink"]
 
 [[types]]

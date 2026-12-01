@@ -19,9 +19,10 @@
 //! Gated on `acacia-physics3d`: the events a script may read are the physics
 //! ones, allowlisted behind that feature.
 
+use acacia_core::BodyType;
 use acacia_ecs::{Entity, LocalTransform3D, World};
 use acacia_physics3d::events::CollisionEvent3D;
-use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_script_fields::PendingScriptFields;
 use acacia_scripting_core::glam::Vec3;
@@ -85,7 +86,7 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     app.world.insert(
         floor,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );

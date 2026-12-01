@@ -89,7 +89,7 @@ pub fn launch_project(
 /// launcher itself inherited never decides it. It also finds Rustup's `cargo`
 /// when the launcher was opened from the desktop, whose `PATH` leaves it out,
 /// since plugin and script builds run `cargo` and `rustc` from `PATH`.
-pub(crate) fn editor_command(plan: &EditorLaunchPlan, graphics: GraphicsBackend) -> Command {
+pub(crate) fn editor_command(plan: &EditorLaunchPlan, graphics: GraphicsBackendPreference) -> Command {
     let mut command = Command::new(&plan.executable);
     command
         .env("ACACIA_EDITOR_PROJECT", &plan.project_path)

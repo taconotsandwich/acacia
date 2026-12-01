@@ -1,12 +1,12 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Region;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::source::VoiceState;
 
 fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
@@ -177,7 +177,7 @@ fn superseded_queued_requests_cancel_after_install_without_touching_unrelated_ad
         h.tick();
         assert_eq!(
             h.audio.voice_monitor(unrelated).unwrap().read().state,
-            PlaybackState::Playing
+            AudioRenderState::Playing
         );
     }
 }

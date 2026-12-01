@@ -58,11 +58,14 @@ use crate::mask::Callback;
 // macro, so linkme's own generated code resolves through this re-export too.
 pub use crate::registry::records::{
     AccessList, AccessName, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus,
-    CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk, FieldAttribute, FieldContainer,
-    FieldKind, FieldMeta, InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk,
-    SCRIPT_ABI_REVISION, ScriptPresentation, ScriptRecord,
+    CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk, FieldAttribute, FieldMeta,
+    InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION,
+    ScriptPresentation, ScriptRecord,
 };
 pub use ::linkme;
+#[cfg(feature = "plugin")]
+pub use acacia_script_manifest::editor::EditorWindowInstances;
+pub use acacia_script_manifest::{FieldContainer, FieldKind};
 
 // The authored-value tree and its binary encoding, re-exported so a plugin
 // crate that builds authored fields by hand (the editor gizmo bridge) names them

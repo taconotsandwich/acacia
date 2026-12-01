@@ -17,7 +17,7 @@ fn texture_atlas_default_is_empty() {
     assert_eq!(atlas.width, 0);
     assert_eq!(atlas.height, 0);
     assert_eq!(atlas.filter_mode, FilterMode::Linear);
-    assert_eq!(atlas.alpha_mode, AlphaMode::Premultiplied);
+    assert_eq!(atlas.alpha_mode, SpriteAlphaEncoding::Premultiplied);
     assert_eq!(atlas.key, "");
 }
 
@@ -62,10 +62,10 @@ fn stored_sprite_toml_round_trip() {
         mesh: None,
         physics_shape: None,
         normal_map: None,
-        color_space: ColorSpace::Srgb,
+        color_space: TextureColorSpace::Srgb,
         premultiplied: true,
-        filter: SpriteFilter::Nearest,
-        wrap: SpriteWrap::Clamp,
+        filter: FilterMode::Nearest,
+        wrap: TextureWrapMode::Clamp,
     };
     let toml = toml::to_string(&stored).expect("serialize");
     let parsed: StoredSprite = toml::from_str(&toml).expect("deserialize");
@@ -89,7 +89,7 @@ fn stored_texture_atlas_toml_round_trip() {
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
-        alpha_mode: AlphaMode::Straight,
+        alpha_mode: SpriteAlphaEncoding::Straight,
     };
     let toml = toml::to_string(&stored).expect("serialize");
     let parsed: StoredTextureAtlas = toml::from_str(&toml).expect("deserialize");
@@ -99,7 +99,7 @@ fn stored_texture_atlas_toml_round_trip() {
     assert_eq!(parsed.sprites[0].name, "frame_0");
     assert_eq!(parsed.sprites[0].sprite_id, sprite_id);
     assert_eq!(parsed.filter_mode, FilterMode::Nearest);
-    assert_eq!(parsed.alpha_mode, AlphaMode::Straight);
+    assert_eq!(parsed.alpha_mode, SpriteAlphaEncoding::Straight);
 }
 
 #[test]

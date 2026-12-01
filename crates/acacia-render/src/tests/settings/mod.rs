@@ -1,4 +1,5 @@
 use super::*;
+use crate::{DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat};
 use acacia_gpu::TextureFormat;
 
 #[test]
@@ -58,9 +59,18 @@ sample_count = 4
     .unwrap();
     let settings = RenderPipelineSettings::from_value_table(&table).unwrap();
     assert_eq!(settings.render_target.render_scale, Some(0.5));
-    assert_eq!(settings.render_target.hdr_format.as_deref(), Some("rgba32_float"));
-    assert_eq!(settings.render_target.ldr_format.as_deref(), Some("bgra8_unorm"));
-    assert_eq!(settings.render_target.depth_format.as_deref(), Some("depth24_plus"));
+    assert_eq!(
+        settings.render_target.hdr_format,
+        Some(HdrRenderTargetFormat::Rgba32Float)
+    );
+    assert_eq!(
+        settings.render_target.ldr_format,
+        Some(LdrRenderTargetFormat::Bgra8Unorm)
+    );
+    assert_eq!(
+        settings.render_target.depth_format,
+        Some(DepthRenderTargetFormat::Depth24Plus)
+    );
     assert_eq!(settings.render_target.sample_count, Some(4));
 
     let serialized = settings.to_value_table().unwrap();

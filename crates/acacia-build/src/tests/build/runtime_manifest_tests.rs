@@ -89,7 +89,7 @@ format_version = 1
     assert_eq!(manifest.engine_packages, vec!["acacia-core".to_string()]);
     assert_eq!(
         manifest.graphics.device_preference,
-        GraphicsPreference::Auto
+        DevicePreference::Auto
     );
     assert_eq!(
         manifest.graphics.software_adapter,
@@ -122,7 +122,7 @@ software_adapter = "require"
     let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(
         manifest.graphics.device_preference,
-        GraphicsPreference::Performance
+        DevicePreference::Performance
     );
     assert_eq!(
         manifest.graphics.software_adapter,
@@ -173,7 +173,7 @@ format_version = 1
     );
     assert_eq!(
         manifest.graphics.device_preference,
-        GraphicsPreference::Auto
+        DevicePreference::Auto
     );
     assert_eq!(
         manifest.graphics.software_adapter,

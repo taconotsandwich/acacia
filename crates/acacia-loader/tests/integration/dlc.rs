@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::AssetState;
+use acacia_core::{Asset, AssetId, PackCompression, Resource};
 use acacia_loader::server::{AssetEvent, AssetServer};
 use acacia_loader::{
-    AssetError, AssetLoader, BinaryCatalog, Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor,
-    GroupId, Handle, HandleState, LoadContext, MemoryProvider, TomlCatalog,
+    AssetError, AssetLoader, BinaryCatalog, Catalog, CatalogEntry, ComposableCatalog, GroupDescriptor, GroupId, Handle,
+    LoadContext, MemoryProvider, TomlCatalog,
 };
 
 // ---------------------------------------------------------------------------
@@ -63,7 +64,7 @@ fn make_group(id: u32) -> GroupDescriptor {
     GroupDescriptor {
         id: GroupId(id),
         file: format!("group_{id}.bin"),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     }
 }
@@ -71,11 +72,7 @@ fn make_group(id: u32) -> GroupDescriptor {
 fn entries_to_toml(entries: &[CatalogEntry], groups: &[GroupDescriptor]) -> String {
     let mut s = String::from("schema = 1\n\n");
     for g in groups {
-        let comp = match g.compression {
-            Compression::None => "none",
-            Compression::Lz4 => "lz4",
-            Compression::Zstd => "zstd",
-        };
+        let comp = g.compression.as_str();
         s.push_str(&format!(
             "[[groups]]\nid = {}\nfile = \"{}\"\ncompression = \"{}\"\n\n",
             g.id.0, g.file, comp,
@@ -107,10 +104,10 @@ fn wait_for_handle_loaded<T: Asset>(handle: &Handle<T>) {
     let start = std::time::Instant::now();
     loop {
         let state = handle.state();
-        if state == HandleState::Loaded {
+        if state == AssetState::Loaded {
             return;
         }
-        if state == HandleState::Failed {
+        if state == AssetState::Failed {
             panic!(
                 "handle entered Failed state: {:?}",
                 handle.error().map(|e| e.to_string())

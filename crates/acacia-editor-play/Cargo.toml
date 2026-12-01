@@ -26,6 +26,7 @@ acacia-paths = { path = "../acacia-paths" }
 # The memory of the shared textures Play presents into, which the child takes
 # over a channel of its own.
 acacia-rhi = { path = "../acacia-rhi" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-window = { path = "../acacia-window" }
 memmap2.workspace = true
 serde.workspace = true

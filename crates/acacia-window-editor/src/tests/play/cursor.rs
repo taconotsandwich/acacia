@@ -2,7 +2,8 @@
 
 use acacia_core::CursorLockMode;
 use acacia_editor_play::{PlayCursor, PlayInput};
-use acacia_runtime::{ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
+use acacia_runtime::ManagedPlayScriptReloadReport;
+use acacia_scripting_core::ScriptReloadMode;
 use acacia_window::{CursorIcon, WindowCommands, WindowState};
 
 use super::*;
@@ -124,7 +125,7 @@ fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
 /// the game's window for nothing as they start.
 fn reload_quietly(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
     Ok(ManagedPlayScriptReloadReport {
-        mode: ManagedPlayScriptReloadMode::Full,
+        mode: ScriptReloadMode::Full,
         patch_requested_without_deltas: false,
         detached_scripts: 0,
         reattached_scripts: 0,

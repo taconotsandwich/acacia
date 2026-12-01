@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_app::FullscreenMode;
+use acacia_app::WindowMode;
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
@@ -235,7 +235,7 @@ pub struct WindowDescriptor {
     pub click_through: bool,
     pub fit_primary_monitor: bool,
     pub always_on_top: bool,
-    pub fullscreen: FullscreenMode,
+    pub fullscreen: WindowMode,
     pub vsync: bool,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
@@ -253,7 +253,7 @@ impl Default for WindowDescriptor {
             click_through: false,
             fit_primary_monitor: false,
             always_on_top: false,
-            fullscreen: FullscreenMode::Windowed,
+            fullscreen: WindowMode::Windowed,
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
@@ -314,7 +314,7 @@ pub struct WindowState {
     pub presentation_wait_seconds: f64,
     pub close_requested: bool,
     pub resized: bool,
-    pub fullscreen: FullscreenMode,
+    pub fullscreen: WindowMode,
     pub resizable: bool,
     pub transparent: bool,
     pub decorations: bool,
@@ -361,7 +361,7 @@ impl Default for WindowState {
             presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,
-            fullscreen: FullscreenMode::Windowed,
+            fullscreen: WindowMode::Windowed,
             resizable: true,
             transparent: false,
             decorations: true,

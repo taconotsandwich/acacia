@@ -112,7 +112,7 @@ pub(super) fn create_decal_pipeline(
         }),
         primitive: acacia_gpu::api::PrimitiveState {
             topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-            front_face: acacia_gpu::api::FrontFace::Ccw,
+            front_face: acacia_core::FrontFace::Ccw,
             cull_mode: Some(acacia_gpu::api::Face::Front),
             ..Default::default()
         },

@@ -153,9 +153,11 @@ acacia-water = [
 acacia-shader = { path = "../acacia-shader", optional = true }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 
 [build-dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups", optional = true }

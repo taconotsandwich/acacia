@@ -6,11 +6,13 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_core::AssetId;
+use acacia_core::AssetState;
+use acacia_core::RectInt;
+use acacia_core::{AssetId, BodyType, FilterMode};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
-use acacia_physics2d::{BodyType2D, Rigidbody2D};
-use acacia_render2d::{AlphaMode, FilterMode, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
+use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
+use acacia_physics2d::Rigidbody2D;
+use acacia_render2d::{SpriteAlphaEncoding, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
 use acacia_tilemap::{TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
 use glam::{IVec2, Vec2};
 use serde::Serialize;
@@ -82,7 +84,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
-        alpha_mode: AlphaMode::Straight,
+        alpha_mode: SpriteAlphaEncoding::Straight,
     });
     let tileset_bytes = encode_fixture(&FixtureTileset {
         atlas: atlas_id,
@@ -134,19 +136,19 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
 
     let tileset = app.world.resource::<AssetServer>().load::<Tileset>(tileset_id);
     let deadline = Instant::now() + Duration::from_secs(5);
-    while tileset.state() == HandleState::Loading {
+    while tileset.state() == AssetState::Loading {
         assert!(Instant::now() < deadline, "tileset dependency load timed out");
         app.world.resource::<AssetServer>().process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(tileset.state(), HandleState::Loaded, "{:?}", tileset.error());
+    assert_eq!(tileset.state(), AssetState::Loaded, "{:?}", tileset.error());
 
     {
         let server = app.world.resource::<AssetServer>();
         let atlas = server
             .get_handle::<TextureAtlas>(atlas_id)
             .expect("atlas dependency must have a typed handle");
-        assert_eq!(atlas.state(), HandleState::Loaded);
+        assert_eq!(atlas.state(), AssetState::Loaded);
         let atlas = atlas.get().unwrap();
         assert_eq!(atlas.source_texture, texture_id);
         assert_eq!(atlas.width, 16);
@@ -156,7 +158,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
                 .get_untyped_handle(texture_id)
                 .expect("source texture dependency must be tracked")
                 .state(),
-            HandleState::Loaded,
+            AssetState::Loaded,
         );
     }
 
@@ -172,7 +174,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );

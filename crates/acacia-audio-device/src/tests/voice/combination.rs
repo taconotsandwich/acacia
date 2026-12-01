@@ -4,10 +4,10 @@ use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_voice::voice::modulation::Modulator;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 fn point(value: f32) -> [AutomationPoint; 1] {
     [AutomationPoint {
@@ -178,7 +178,7 @@ fn composed_delay_bounds_keep_the_entire_tail() {
         for (frame, value) in output.iter().enumerate() {
             assert_eq!(*value, f32::from(frame == 30));
         }
-        assert_eq!(monitor.read().state, PlaybackState::Finished);
+        assert_eq!(monitor.read().state, AudioRenderState::Finished);
         assert_eq!(monitor.read().dsp_sample, 31);
     }
 }

@@ -12,9 +12,10 @@ use std::{
 };
 
 use acacia_dylib::{EDITOR_FAILED, EditorCommandFn, EditorEventFn, EditorV1, PLUGIN_OK};
+use acacia_editor_protocol::events::EditorEventKind;
 use acacia_script_manifest::editor::{CommandDeclaration, ManagedEditorDeclarations, MenuItemDeclaration};
 
-use crate::editor_events::{EDITOR_EVENT_KINDS, EditorEvent};
+use crate::editor_events::EditorEvent;
 
 static EDITOR: EditorV1 = EditorV1 {
     subscribe,
@@ -225,7 +226,7 @@ unsafe extern "C" fn subscribe(kind: *const c_char, callback: Option<EditorEvent
     registration(|| {
         // SAFETY: the plugin's contract for this call.
         let kind = unsafe { text(kind, "event kind") }?;
-        if !EDITOR_EVENT_KINDS.contains(&kind) {
+        if EditorEventKind::from_wire(kind).is_none() {
             return Err(format!("'{kind}' is not an editor event"));
         }
         let callback = callback.ok_or("The event callback is missing")?;

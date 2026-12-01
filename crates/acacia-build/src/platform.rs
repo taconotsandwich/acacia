@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use acacia_asset::ImportTarget;
+use acacia_core::ShaderBackend;
 use acacia_project::manifest::ProjectKind;
 
 mod resolved_target;
@@ -71,13 +72,6 @@ pub enum TargetPlatform {
     Bare,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum GraphicsBackend {
-    Wgpu,
-    Metal,
-    Ash,
-}
-
 impl FromStr for TargetPlatform {
     type Err = PlatformError;
 
@@ -100,25 +94,25 @@ impl FromStr for TargetPlatform {
 }
 
 impl TargetPlatform {
-    pub(crate) const fn graphics_backend(self) -> GraphicsBackend {
+    pub(crate) const fn graphics_backend(self) -> ShaderBackend {
         match self {
-            Self::MacOS => GraphicsBackend::Metal,
+            Self::MacOS => ShaderBackend::Metal,
             // Native Vulkan is the player default on desktop Linux and Windows;
             // `acacia-gpu` only links wgpu there behind an opt-in feature, so the
             // AOT shader packer must bake SPIR-V (not WGSL) for these targets.
-            Self::Windows | Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => GraphicsBackend::Ash,
-            Self::Android | Self::Ios | Self::IosSimulator | Self::Web | Self::Bare => GraphicsBackend::Wgpu,
+            Self::Windows | Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => ShaderBackend::Ash,
+            Self::Android | Self::Ios | Self::IosSimulator | Self::Web | Self::Bare => ShaderBackend::Wgpu,
         }
     }
 
     /// Every backend a project of `kind` links for this target. A player links
     /// exactly its target's backend; a desktop tool also links wgpu next to
     /// the native one, so whoever launches it can choose either.
-    pub(crate) fn linked_graphics_backends(self, kind: ProjectKind) -> Vec<GraphicsBackend> {
+    pub(crate) fn linked_graphics_backends(self, kind: ProjectKind) -> Vec<ShaderBackend> {
         let native = self.graphics_backend();
         match (kind, native) {
-            (ProjectKind::Tool, GraphicsBackend::Metal | GraphicsBackend::Ash) => {
-                vec![native, GraphicsBackend::Wgpu]
+            (ProjectKind::Tool, ShaderBackend::Metal | ShaderBackend::Ash) => {
+                vec![native, ShaderBackend::Wgpu]
             }
             _ => vec![native],
         }
@@ -293,16 +287,18 @@ impl BuildProfile {
     }
 }
 
-/// The managed-runtime selection requested by `[scripting].runtime` in
-/// `acacia.toml`. Parsed and validated separately from resolution so an unknown
-/// value fails loudly (naming the offender) instead of falling back silently.
+/// How the compiled C# is hosted at runtime, as requested by `[scripting].runtime` /
+/// `--managed-mode` or resolved from target and profile. `CoreClr` covers both the
+/// framework-dependent dev build and the self-contained ReadyToRun release publish;
+/// `NativeAot` is the ILC-compiled shared library (desktop/Android) or static archive
+/// (iOS).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ManagedRuntimeRequest {
+pub enum ManagedHostMode {
     CoreClr,
     NativeAot,
 }
 
-impl FromStr for ManagedRuntimeRequest {
+impl FromStr for ManagedHostMode {
     type Err = PlatformError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -314,7 +310,7 @@ impl FromStr for ManagedRuntimeRequest {
     }
 }
 
-impl ManagedRuntimeRequest {
+impl ManagedHostMode {
     /// Canonical lowercase token for the runtime, as accepted by `--managed-mode`
     /// and `[scripting].runtime`. Used in diagnostics that echo the request back.
     pub fn as_str(&self) -> &'static str {
@@ -323,16 +319,6 @@ impl ManagedRuntimeRequest {
             Self::NativeAot => "nativeaot",
         }
     }
-}
-
-/// How the compiled C# is hosted at runtime, as resolved from the target,
-/// profile, and requested runtime. `CoreClr` covers both the framework-dependent
-/// dev build and the self-contained ReadyToRun release publish; `NativeAot` is
-/// the ILC-compiled shared library (desktop/Android) or static archive (iOS).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ManagedHostMode {
-    CoreClr,
-    NativeAot,
 }
 
 /// Resolve which managed runtime hosts the compiled C# for a `target`/`profile`,
@@ -354,7 +340,7 @@ pub enum ManagedHostMode {
 pub fn resolve_managed_host_mode(
     target: TargetPlatform,
     profile: BuildProfile,
-    requested: Option<ManagedRuntimeRequest>,
+    requested: Option<ManagedHostMode>,
     host: TargetPlatform,
 ) -> Result<ManagedHostMode, PlatformError> {
     if target == TargetPlatform::Web {
@@ -366,9 +352,9 @@ pub fn resolve_managed_host_mode(
     if profile == BuildProfile::Dev {
         return Ok(ManagedHostMode::CoreClr);
     }
-    match requested.unwrap_or(ManagedRuntimeRequest::CoreClr) {
-        ManagedRuntimeRequest::CoreClr => Ok(ManagedHostMode::CoreClr),
-        ManagedRuntimeRequest::NativeAot => {
+    match requested.unwrap_or(ManagedHostMode::CoreClr) {
+        ManagedHostMode::CoreClr => Ok(ManagedHostMode::CoreClr),
+        ManagedHostMode::NativeAot => {
             if target.os_family() != host.os_family() {
                 return Err(PlatformError::CrossOsNativeAot {
                     host: host.package_token().to_string(),
@@ -396,7 +382,7 @@ pub fn resolve_managed_host_mode(
 pub fn validate_managed_mode_override(
     target: TargetPlatform,
     profile: BuildProfile,
-    requested: ManagedRuntimeRequest,
+    requested: ManagedHostMode,
 ) -> Result<(), PlatformError> {
     if target == TargetPlatform::Web || target.requires_nativeaot() {
         return Err(PlatformError::ManagedModeTargetFixed {
@@ -419,13 +405,13 @@ pub fn validate_managed_mode_override(
 /// override is present. Returning `None` lets the resolver apply its own
 /// default, so this never forks the runtime decision.
 pub fn resolve_requested_runtime(
-    cli_override: Option<ManagedRuntimeRequest>,
+    cli_override: Option<ManagedHostMode>,
     manifest_runtime: Option<&str>,
-) -> Result<Option<ManagedRuntimeRequest>, PlatformError> {
+) -> Result<Option<ManagedHostMode>, PlatformError> {
     if let Some(mode) = cli_override {
         return Ok(Some(mode));
     }
-    manifest_runtime.map(ManagedRuntimeRequest::from_str).transpose()
+    manifest_runtime.map(ManagedHostMode::from_str).transpose()
 }
 
 #[cfg(test)]

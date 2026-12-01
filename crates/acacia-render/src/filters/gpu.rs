@@ -6,14 +6,15 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 
+use acacia_core::FilterMode;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferSize, ColorTargetState, Extent3d, FilterMode,
-    FragmentState, MipmapFilterMode, Origin3d, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor,
-    RenderPipeline, RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor,
-    TexelCopyBufferLayout, TexelCopyTextureInfo, Texture, TextureAspect, TextureDescriptor, TextureSampleType,
-    TextureView, TextureViewDescriptor, TextureViewDimension, VertexState,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferSize, ColorTargetState, Extent3d,
+    FragmentState, Origin3d, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TexelCopyBufferLayout,
+    TexelCopyTextureInfo, Texture, TextureAspect, TextureDescriptor, TextureSampleType, TextureView,
+    TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
     AddressMode, BufferUsages, ColorWrites, GpuDevice, GpuDeviceId, GpuError, MultisampleState, PrimitiveState,
@@ -139,7 +140,7 @@ impl FilterGpu {
                 address_mode_w: AddressMode::ClampToEdge,
                 mag_filter: FilterMode::Linear,
                 min_filter: FilterMode::Linear,
-                mipmap_filter: MipmapFilterMode::Nearest,
+                mipmap_filter: FilterMode::Nearest,
                 ..Default::default()
             })
             .map_err(|error| format!("create filter linear sampler: {error}"))?;

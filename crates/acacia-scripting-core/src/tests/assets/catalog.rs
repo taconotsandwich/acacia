@@ -1,6 +1,7 @@
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
+use acacia_loader::{AssetServer, Text, TextLoader};
 
 use super::support::TestCatalog;
 use crate::assets::{
@@ -77,7 +78,7 @@ fn asset_resident_count_rises_on_load_and_falls_on_release() {
     let ids: Vec<AssetId> = (0..3).map(|_| AssetId::new()).collect();
     for id in &ids {
         let handle = server.load_from_bytes::<Text>(*id, b"x");
-        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.state(), AssetState::Loaded);
     }
     world.insert_resource(server);
 

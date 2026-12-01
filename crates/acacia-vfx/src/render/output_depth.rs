@@ -105,7 +105,7 @@ impl VfxOutputDepthGpu {
             depth_stencil: Some(DepthStencilState {
                 format,
                 depth_write_enabled: Some(true),
-                depth_compare: Some(CompareFunction::Always),
+                depth_compare: Some(acacia_core::CompareFunction::Always),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
