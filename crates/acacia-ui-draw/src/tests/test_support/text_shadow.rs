@@ -102,6 +102,40 @@ pub fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
     assert!((draw_list.text_instances[2].color[3] - 0.5).abs() < 1e-5);
 }
 
+pub(crate) fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UiTextInstance> {
+    world.resource::<UiDrawList>().text_instances.clone()
+}
+
+pub(crate) fn assert_cast(
+    shadow: &acacia_ui_paint::UiTextInstance,
+    cast: &acacia_ui_paint::UiTextInstance,
+    (dx, dy): (f32, f32),
+) {
+    let moved = [
+        shadow.position[0] - cast.position[0],
+        shadow.position[1] - cast.position[1],
+    ];
+    assert!(
+        (moved[0] - dx).abs() < 1e-3 && (moved[1] - dy).abs() < 1e-3,
+        "the shadow sits ({dx}, {dy}) from what casts it: {shadow:?} from {cast:?}"
+    );
+    assert_eq!(shadow.size, cast.size);
+    assert_eq!(shadow.uv_min, cast.uv_min, "the shadow reuses the bitmap");
+    assert_eq!(shadow.uv_max, cast.uv_max);
+}
+
+/// A hard shadow is every glyph's bitmap again, moved by its offset and drawn first.
+pub fn a_shadow_is_every_glyph_again_moved_and_drawn_first() {
+    let quads = painted_glyphs(&shadowed_canvas("Ag", "text-shadow: 2px 3px #00ff00;"));
+    assert_eq!(quads.len(), 4, "a shadow and a fill per glyph: {quads:?}");
+    let (shadows, fills) = quads.split_at(2);
+    assert!(shadows.iter().all(|quad| quad.color == GREEN), "{shadows:?}");
+    assert!(fills.iter().all(|quad| quad.color == RED), "{fills:?}");
+    for (shadow, fill) in shadows.iter().zip(fills) {
+        assert_cast(shadow, fill, (2.0, 3.0));
+    }
+}
+
 pub(crate) const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
 pub(crate) const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];

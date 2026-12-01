@@ -15,8 +15,7 @@ include!("window_views.rs");
 include!("window_routing.rs");
 #[cfg(test)]
 pub(crate) mod layout_events;
-#[cfg(test)]
-pub(crate) mod motion_events;
+pub mod motion_events;
 pub mod scroll_rest;
 include!("focus_scopes.rs");
 include!("focus_navigation.rs");
@@ -41,8 +40,7 @@ include!("white_space.rs");
 include!("letter_spacing.rs");
 include!("word_spacing.rs");
 include!("text_overflow.rs");
-#[cfg(test)]
-pub(crate) mod font_size_fit;
+pub mod font_size_fit;
 include!("text_direction.rs");
 include!("text_transform.rs");
 include!("font_style.rs");

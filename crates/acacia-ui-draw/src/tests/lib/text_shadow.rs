@@ -7,36 +7,11 @@ use crate::test_support::text_shadow::*;
 
 use super::*;
 
-fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UiTextInstance> {
-    world.resource::<UiDrawList>().text_instances.clone()
-}
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
-
-/// `shadow` is `cast` moved by (`dx`, `dy`): the same bitmap, the same size.
-fn assert_cast(shadow: &acacia_ui_paint::UiTextInstance, cast: &acacia_ui_paint::UiTextInstance, (dx, dy): (f32, f32)) {
-    let moved = [
-        shadow.position[0] - cast.position[0],
-        shadow.position[1] - cast.position[1],
-    ];
-    assert!(
-        (moved[0] - dx).abs() < 1e-3 && (moved[1] - dy).abs() < 1e-3,
-        "the shadow sits ({dx}, {dy}) from what casts it: {shadow:?} from {cast:?}"
-    );
-    assert_eq!(shadow.size, cast.size);
-    assert_eq!(shadow.uv_min, cast.uv_min, "the shadow reuses the bitmap");
-    assert_eq!(shadow.uv_max, cast.uv_max);
-}
 
 #[test]
 fn a_shadow_is_every_glyph_again_moved_and_drawn_first() {
-    let quads = painted_glyphs(&shadowed_canvas("Ag", "text-shadow: 2px 3px #00ff00;"));
-    assert_eq!(quads.len(), 4, "a shadow and a fill per glyph: {quads:?}");
-    let (shadows, fills) = quads.split_at(2);
-    assert!(shadows.iter().all(|quad| quad.color == GREEN), "{shadows:?}");
-    assert!(fills.iter().all(|quad| quad.color == RED), "{fills:?}");
-    for (shadow, fill) in shadows.iter().zip(fills) {
-        assert_cast(shadow, fill, (2.0, 3.0));
-    }
+    crate::test_support::text_shadow::a_shadow_is_every_glyph_again_moved_and_drawn_first();
 }
 
 #[test]

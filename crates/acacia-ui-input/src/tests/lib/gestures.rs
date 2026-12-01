@@ -7,47 +7,6 @@
 // decide, and what each decision publishes.
 // -----------------------------------------------------------------------
 
-/// A 160px surface holding an 80px child, so a contact can land on either and
-/// a pair spanning both is owned by the surface.
-fn gesture_canvas(surface_css: &str, inner_css: &str) -> (World, acacia_core::Entity) {
-    let doc = format!(
-        r#"<html><head><style>
-html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
-#surface {{ position: absolute; left: 0; top: 0; width: 160px; height: 160px; {surface_css} }}
-#inner {{ position: absolute; left: 0; top: 0; width: 80px; height: 80px; {inner_css} }}
-</style></head><body><div id="surface"><div id="inner"></div></div></body></html>"#
-    );
-    input_canvas(&doc, 200, 200)
-}
-
-/// Drive this frame's touch contacts: each entry moves a contact to a position
-/// and states whether it is still touching. A contact keeps its identity across
-/// frames, so a frame that reports one as lifted is its release.
-fn drive_contacts(world: &mut World, contacts: &[(u64, [f32; 2], bool)]) {
-    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
-    frames.begin_frame();
-    for &(slot, position, touching) in contacts {
-        let pointer = acacia_window::PointerId(slot);
-        let event = |kind| acacia_window::WindowEvent {
-            id: PRIMARY_WINDOW_ID,
-            kind,
-        };
-        frames.ingest(&event(acacia_window::WindowEventKind::PointerMoved {
-            pointer,
-            kind: acacia_window::PointerKind::Touch,
-            x: position[0],
-            y: position[1],
-            pressure: Some(0.5),
-        }));
-        frames.ingest(&event(acacia_window::WindowEventKind::PointerButton {
-            pointer,
-            kind: acacia_window::PointerKind::Touch,
-            button: acacia_window::PointerButton::Left,
-            pressed: touching,
-        }));
-    }
-}
-
 /// The elements this frame completed a click on with a pointer of `pointer`,
 /// in order. A click by touch is a tap; one by mouse is not.
 fn frame_clicks(world: &World, pointer: UiPointerType) -> Vec<u32> {
@@ -66,20 +25,6 @@ fn frame_clicks(world: &World, pointer: UiPointerType) -> Vec<u32> {
         .collect()
 }
 
-/// The node and pointer facts of this frame's first action of `kind`.
-fn frame_pan(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
-    let stream = world.resource::<UiActionStream>();
-    let record = stream
-        .current_frame_actions()
-        .iter()
-        .find(|record| record.event.what() == kind)
-        .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
-    match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pointer(facts)) => (record.node, facts),
-        other => panic!("a pan action must carry pointer facts, got {other:?}"),
-    }
-}
-
 /// The node and pinch this frame's first action of `kind` reports.
 fn frame_pinch(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiActionPinch) {
     let stream = world.resource::<UiActionStream>();
@@ -92,22 +37,6 @@ fn frame_pinch(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_u
         Ok(UiActionPayloadData::Pinch(pinch)) => (record.node, pinch),
         other => panic!("a pinch action must carry a pinch, got {other:?}"),
     }
-}
-
-/// Whether dragging one contact from `from` to `to` starts a pan, on a canvas
-/// whose surface and child carry the authored declarations given.
-fn drag_starts_pan(
-    surface_css: &str,
-    inner_css: &str,
-    from: [f32; 2],
-    to: [f32; 2],
-) -> Vec<(UiEventId, UiEventPhase)> {
-    let (mut world, _entity) = gesture_canvas(surface_css, inner_css);
-    drive_contacts(&mut world, &[(1, from, true)]);
-    route_frame(&mut world);
-    drive_contacts(&mut world, &[(1, to, true)]);
-    route_frame(&mut world);
-    frame_kinds(&world)
 }
 
 #[test]
@@ -273,26 +202,7 @@ fn an_element_that_permits_no_gesture_never_pans() {
 
 #[test]
 fn a_pan_is_confined_to_the_axis_the_element_permits() {
-    let (mut world, _entity) = gesture_canvas("touch-action: pan-y;", "");
-
-    drive_contacts(&mut world, &[(1, [100.0, 20.0], true)]);
-    route_frame(&mut world);
-    drive_contacts(&mut world, &[(1, [140.0, 60.0], true)]);
-    route_frame(&mut world);
-    let kinds = frame_kinds(&world);
-    assert!(
-        kinds.contains(&(UiEventId::Pan, UiEventPhase::Start)),
-        "travel along the permitted axis starts the pan, got {kinds:?}"
-    );
-
-    drive_contacts(&mut world, &[(1, [100.0, 100.0], true)]);
-    route_frame(&mut world);
-    let (_node, moved) = frame_pan(&world, (UiEventId::Pan, UiEventPhase::Update));
-    assert_eq!(
-        [moved.delta_x, moved.delta_y],
-        [0.0, 40.0],
-        "`touch-action: pan-y` reports no horizontal movement"
-    );
+    crate::test_support::a_pan_is_confined_to_the_axis_the_element_permits();
 }
 
 #[test]

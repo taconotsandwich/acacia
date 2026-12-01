@@ -98,3 +98,36 @@ fn a_conic_mask_shows_the_sector_before_its_hard_stop() {
         }
     }
 }
+
+/// A radial gradient measures normalised distance outward from its authored
+/// centre to its ending shape, so a hard stop fills an inner disc and shifts
+/// cleanly with `at <position>`.
+#[test]
+fn a_radial_gradient_draws_its_centre_and_edge_stops_radially() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Centered in 64x64: farthest-corner radius is 32*sqrt(2) ~= 45.25px, so 50% is ~22.6px.
+    let centered = authored(
+        &gpu,
+        "#radial { position: absolute; left: 0; top: 0; width: 64px; height: 64px; \
+         background-image: radial-gradient(circle, rgb(255,0,0) 50%, rgb(0,0,255) 50%); }",
+        "<div id=\"radial\"></div>",
+    );
+    assert_pixel(&centered, [32, 32], RED, 1);
+    assert_pixel(&centered, [32, 48], RED, 1);
+    assert_pixel(&centered, [32, 60], BLUE, 1);
+    assert_pixel(&centered, [8, 8], BLUE, 1);
+
+    // `at 25% 50%` shifts center to (16, 32); farthest-corner (64, 0) is ~57.7px, 25% is ~14.4px.
+    let shifted = authored(
+        &gpu,
+        "#radial { position: absolute; left: 0; top: 0; width: 64px; height: 64px; \
+         background-image: radial-gradient(circle at 25% 50%, rgb(255,0,0) 25%, rgb(0,0,255) 25%); }",
+        "<div id=\"radial\"></div>",
+    );
+    assert_pixel(&shifted, [16, 32], RED, 1);
+    assert_pixel(&shifted, [24, 32], RED, 1);
+    assert_pixel(&shifted, [36, 32], BLUE, 1);
+    assert_pixel(&shifted, [16, 56], BLUE, 1);
+}

@@ -119,24 +119,6 @@ fn content_reaches_as_far_as_the_descendants_that_cut_nothing_off() {
     );
 }
 
-/// Two nested scroll containers where only the outer one has room: the inner
-/// box holds 20px of content in 50px, the outer 360px in 100px.
-fn nested_scroll_canvas(inner_css: &str) -> (World, acacia_core::Entity) {
-    let doc = format!(
-        r#"<html><head><style>
-html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
-div {{ position: absolute; left: 0; }}
-#outer {{ top: 0; width: 100px; height: 100px; overflow-y: scroll; }}
-#inner {{ top: 0; width: 100px; height: 50px; overflow-y: scroll; {inner_css} }}
-#short {{ top: 0; width: 100px; height: 20px; }}
-#tall {{ top: 60px; width: 100px; height: 300px; }}
-</style></head><body>
-  <div id="outer"><div id="inner"><div id="short"></div></div><div id="tall"></div></div>
-</body></html>"#
-    );
-    input_canvas(&doc, 200, 200)
-}
-
 #[test]
 fn a_scroll_the_nearest_box_has_no_room_for_carries_on_to_the_box_above() {
     let (mut world, entity) = nested_scroll_canvas("");
@@ -159,28 +141,7 @@ fn a_scroll_the_nearest_box_has_no_room_for_carries_on_to_the_box_above() {
 
 #[test]
 fn a_box_that_contains_its_overscroll_ends_the_scroll_at_itself() {
-    for behavior in ["contain", "none"] {
-        let (mut world, entity) =
-            nested_scroll_canvas(&format!("overscroll-behavior-y: {behavior};"));
-
-        wheel_at(&mut world, [20.0, 10.0], [0.0, -20.0]);
-
-        assert_eq!(
-            offset_of(&world, entity, "#inner"),
-            [0.0, 0.0],
-            "`overscroll-behavior-y: {behavior}` still leaves the box nothing to scroll to"
-        );
-        assert_eq!(
-            offset_of(&world, entity, "#outer"),
-            [0.0, 0.0],
-            "`overscroll-behavior-y: {behavior}` keeps the movement off the box above"
-        );
-        assert_eq!(
-            frame_scrolls(&world),
-            vec![],
-            "`overscroll-behavior-y: {behavior}` leaves nothing scrolled to publish"
-        );
-    }
+    crate::test_support::a_box_that_contains_its_overscroll_ends_the_scroll_at_itself();
 }
 
 #[test]
