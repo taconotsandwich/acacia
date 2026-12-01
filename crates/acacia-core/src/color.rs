@@ -1,7 +1,8 @@
 use glam::Vec4;
+use serde::{Deserialize, Serialize};
 
 /// An authored RGBA color with sRGB-encoded floating-point channels in `0..=1`.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Color {
     pub r: f32,
     pub g: f32,

@@ -5997,6 +5997,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-value"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "acacia-vfx"
 version = "0.1.0"
 dependencies = [
