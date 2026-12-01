@@ -7,6 +7,7 @@ mod server_identity;
 mod server_removal;
 mod server_send;
 mod state;
+pub(crate) mod validation;
 
 use acacia_ecs::{Phase, ResMut};
 
