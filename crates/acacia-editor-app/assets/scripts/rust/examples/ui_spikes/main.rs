@@ -31,7 +31,9 @@ use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_host::{render_coordinator::tick::ProfilerPanelUpdate, viewport_input::DragMode};
 use acacia_editor_ui::{dock::EditorDock, profiler::EditorProfiler};
-use acacia_profiler::{FrameDetail, FrameSummary, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming};
+use acacia_profiler::{
+    PhaseTimings, ProfilerFrame, ProfilerFrameSummary, ProfilerSnapshot, ProfilerTarget, SpanRecord, SystemTiming,
+};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames};
 use std::time::Instant;
 use support::{host_frame, run_until_idle, service_fixture_with};
@@ -115,7 +117,7 @@ struct Session {
     thread: SessionThread,
     canvas: acacia_core::Entity,
     /// The frames the profiler captured, oldest first.
-    captured: std::collections::VecDeque<FrameSummary>,
+    captured: std::collections::VecDeque<ProfilerFrameSummary>,
     next_frame: u64,
     profiler_shown: bool,
     /// The correctness fixture shortens each window by this divisor.
@@ -177,7 +179,7 @@ impl Session {
             self.captured.pop_front();
         }
         let total_us = elapsed_ms * 1000.0;
-        self.captured.push_back(FrameSummary {
+        self.captured.push_back(ProfilerFrameSummary {
             frame_number: self.next_frame,
             total_us,
         });
@@ -186,8 +188,9 @@ impl Session {
             return;
         }
         let snapshot = ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: self.captured.iter().cloned().collect(),
-            selected_detail: Some(detail(self.next_frame - 1, total_us)),
+            selected_frame: Some(detail(self.next_frame - 1, total_us)),
         };
         self.app
             .world
@@ -234,7 +237,7 @@ impl Session {
 
 /// One frame's detail as the panel lists it: a fixed number of systems and
 /// nested spans that share the frame's time.
-fn detail(frame_number: u64, total_us: f64) -> FrameDetail {
+fn detail(frame_number: u64, total_us: f64) -> ProfilerFrame {
     const SYSTEMS: usize = 48;
     const SPANS: usize = 96;
     let phases = [
@@ -245,16 +248,19 @@ fn detail(frame_number: u64, total_us: f64) -> FrameDetail {
         "Render",
         "PostRender",
     ];
-    FrameDetail {
+    ProfilerFrame {
         frame_number,
         total_us,
+        dropped_spans: 0,
         phases: PhaseTimings::default(),
         systems: (0..SYSTEMS)
             .map(|index| SystemTiming {
                 name: format!("system {index}"),
                 phase: phases[index % phases.len()].into(),
+                start_us: total_us * index as f64 / SYSTEMS as f64,
                 duration_us: total_us / SYSTEMS as f64,
                 thread_index: 0,
+                exclusive: false,
             })
             .collect(),
         spans: (0..SPANS)
@@ -266,6 +272,8 @@ fn detail(frame_number: u64, total_us: f64) -> FrameDetail {
                 thread_id: 0,
             })
             .collect(),
+        counters: vec![],
+        gauges: vec![],
         gpu_passes: vec![],
     }
 }

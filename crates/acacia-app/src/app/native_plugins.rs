@@ -17,7 +17,12 @@ mod profiler_service {
 
     use acacia_dylib::ProfilerV1;
 
-    static PROFILER: ProfilerV1 = ProfilerV1 { begin_scope, end_scope };
+    static PROFILER: ProfilerV1 = ProfilerV1 {
+        begin_scope,
+        end_scope,
+        counter,
+        gauge,
+    };
 
     /// # Safety
     /// `name` must be null or a valid NUL-terminated string.
@@ -33,6 +38,34 @@ mod profiler_service {
 
     unsafe extern "C" fn end_scope() {
         acacia_profiler::end();
+    }
+
+    /// # Safety
+    /// `name` must be null or a valid NUL-terminated string.
+    unsafe extern "C" fn counter(name: *const c_char, delta: i64) {
+        if name.is_null() || !acacia_profiler::scope::is_enabled() {
+            return;
+        }
+        // SAFETY: `name` is non-null, and this function's `# Safety` section
+        // requires it to be NUL-terminated; it is copied before this returns.
+        let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
+        if !name.trim().is_empty() {
+            acacia_profiler::counter(&name, delta);
+        }
+    }
+
+    /// # Safety
+    /// `name` must be null or a valid NUL-terminated string.
+    unsafe extern "C" fn gauge(name: *const c_char, value: f64) {
+        if name.is_null() || !acacia_profiler::scope::is_enabled() {
+            return;
+        }
+        // SAFETY: `name` is non-null, and this function's `# Safety` section
+        // requires it to be NUL-terminated; it is copied before this returns.
+        let name = unsafe { CStr::from_ptr(name) }.to_string_lossy();
+        if !name.trim().is_empty() {
+            acacia_profiler::gauge(&name, value);
+        }
     }
 
     pub(super) fn offer() {

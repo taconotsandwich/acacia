@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [features]
+default = ["profiler"]
+profiler = ["dep:acacia-profiler"]
 test-support = []
 dimension-2d = [
     "acacia-ecs/dimension-2d",
@@ -36,7 +38,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-console = { path = "../acacia-console" }
-acacia-profiler = { path = "../acacia-profiler" }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
 dashmap.workspace = true
 glam.workspace = true

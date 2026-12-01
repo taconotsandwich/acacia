@@ -3,6 +3,7 @@ source: crates/acacia-profiler/src/tests/snapshot/mod.rs
 expression: snapshot
 ---
 {
+  "target": "editorViewport",
   "summaries": [
     {
       "frameNumber": 100,
@@ -17,9 +18,10 @@ expression: snapshot
       "totalUs": 18200.0
     }
   ],
-  "selectedDetail": {
+  "selectedFrame": {
     "frameNumber": 101,
     "totalUs": 15500.0,
+    "droppedSpans": 0,
     "phases": {
       "earlyUpdateUs": 50.0,
       "fixedUpdateUs": 3000.0,
@@ -34,20 +36,26 @@ expression: snapshot
       {
         "name": "physics_step",
         "phase": "FixedUpdate",
+        "startUs": 50.0,
         "durationUs": 2800.0,
-        "threadIndex": 0
+        "threadIndex": 0,
+        "exclusive": true
       },
       {
         "name": "movement",
         "phase": "Update",
+        "startUs": 3050.0,
         "durationUs": 1500.0,
-        "threadIndex": 0
+        "threadIndex": 0,
+        "exclusive": false
       },
       {
         "name": "animation",
         "phase": "Update",
+        "startUs": 4550.0,
         "durationUs": 2000.0,
-        "threadIndex": 0
+        "threadIndex": 0,
+        "exclusive": false
       }
     ],
     "spans": [
@@ -66,6 +74,8 @@ expression: snapshot
         "threadId": 0
       }
     ],
+    "counters": [],
+    "gauges": [],
     "gpuPasses": [
       {
         "name": "shadow_pass",

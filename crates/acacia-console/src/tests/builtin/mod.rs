@@ -112,3 +112,16 @@ fn set_time_scale() {
     assert!(matches!(result, CommandResult::Ok(Some(ref msg)) if msg.contains("0.5")));
     assert_eq!(reg.get_var("time.scale"), Some(&ConsoleVarType::Float(0.5)));
 }
+
+#[test]
+fn profiler_overlay_command_and_var_are_removed() {
+    let mut reg = CommandRegistry::new();
+    register_builtin_commands(&mut reg);
+
+    assert_eq!(reg.get_var("profiler.overlay"), None);
+    let result = reg.execute("profiler.overlay");
+    assert!(matches!(result, CommandResult::Error(_)));
+    if let CommandResult::Ok(Some(text)) = reg.execute("help") {
+        assert!(!text.contains("profiler.overlay"));
+    }
+}

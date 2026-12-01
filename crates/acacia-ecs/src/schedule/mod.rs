@@ -89,12 +89,38 @@ impl Resource for FixedTimestep {}
 // Frame timing data (profiler integration)
 // ---------------------------------------------------------------------------
 
+/// Profiling granularity enforced by the scheduler.
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ProfilingDetailLevel {
+    /// Phase totals and fixed-update counts only.
+    Minimal,
+    /// Phase totals plus per-system timings without worker span collection.
+    Standard,
+    /// Per-system timings and full worker span/counter/gauge collection.
+    #[default]
+    Detailed,
+}
+
+#[cfg(feature = "profiler")]
+impl From<acacia_profiler::ProfilerDetailLevel> for ProfilingDetailLevel {
+    fn from(value: acacia_profiler::ProfilerDetailLevel) -> Self {
+        match value {
+            acacia_profiler::ProfilerDetailLevel::Minimal => Self::Minimal,
+            acacia_profiler::ProfilerDetailLevel::Standard => Self::Standard,
+            acacia_profiler::ProfilerDetailLevel::Detailed => Self::Detailed,
+        }
+    }
+}
+
 /// Timing for a single system within a phase.
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 #[derive(Debug, Clone)]
 pub struct SystemTimingEntry {
     pub name: String,
     pub phase: String,
+    /// Frame-relative start offset in microseconds.
+    pub start_us: f64,
     pub duration_us: f64,
     /// The thread the system ran on: 0 for the schedule thread, otherwise one
     /// more than the rayon worker's index.
@@ -112,6 +138,8 @@ pub struct FrameTimingData {
     /// Per-phase durations in microseconds, indexed by phase order
     /// (EarlyUpdate=0 .. PostRender=6).
     pub phase_us: [f64; 7],
+    /// Number of fixed-update iterations executed this frame.
+    pub fixed_update_iterations: u32,
     /// Per-system timing entries collected during this frame.
     pub system_timings: Vec<SystemTimingEntry>,
 }
@@ -119,6 +147,7 @@ pub struct FrameTimingData {
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 thread_local! {
     static PROFILING_ENABLED: RefCell<bool> = const { RefCell::new(false) };
+    static PROFILING_DETAIL: RefCell<ProfilingDetailLevel> = const { RefCell::new(ProfilingDetailLevel::Detailed) };
     static FRAME_TIMINGS: RefCell<Option<FrameTimingData>> = const { RefCell::new(None) };
 }
 
@@ -126,6 +155,12 @@ thread_local! {
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 pub fn enable_profiling(enabled: bool) {
     PROFILING_ENABLED.with(|f| *f.borrow_mut() = enabled);
+}
+
+/// Configure scheduler profiling detail granularity for the current thread.
+#[cfg(any(feature = "profiler", all(test, feature = "std")))]
+pub fn set_profiling_detail(detail: impl Into<ProfilingDetailLevel>) {
+    PROFILING_DETAIL.with(|d| *d.borrow_mut() = detail.into());
 }
 
 /// Take the most recent frame's timing data, if any. Clears the stored value.

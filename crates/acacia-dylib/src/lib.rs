@@ -37,6 +37,7 @@ pub(crate) mod loader;
 pub mod native_importer;
 #[cfg(feature = "importer-validation")]
 pub mod prebuilt_library;
+pub mod profiler;
 #[cfg(feature = "loader")]
 pub mod registry;
 #[cfg(feature = "hot-reload")]

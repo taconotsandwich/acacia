@@ -72,8 +72,8 @@ expression: parsed
     "name": "physics",
     "ph": "X",
     "pid": 1,
-    "tid": 1,
-    "ts": 699972.0
+    "tid": 10,
+    "ts": 700032.0
   },
   {
     "cat": "system",
@@ -81,7 +81,47 @@ expression: parsed
     "name": "movement",
     "ph": "X",
     "pid": 1,
-    "tid": 1,
-    "ts": 702772.0
+    "tid": 12,
+    "ts": 703072.0
+  },
+  {
+    "cat": "scope",
+    "dur": 400.0,
+    "name": "ai_tick",
+    "ph": "X",
+    "pid": 1,
+    "tid": 102,
+    "ts": 703172.0
+  },
+  {
+    "cat": "gpu",
+    "dur": 4200.0,
+    "name": "main_pass",
+    "ph": "X",
+    "pid": 2,
+    "tid": 0,
+    "ts": 699972.0
+  },
+  {
+    "args": {
+      "value": 12
+    },
+    "cat": "counter",
+    "name": "tween_playbacks",
+    "ph": "C",
+    "pid": 1,
+    "tid": 0,
+    "ts": 699972.0
+  },
+  {
+    "args": {
+      "value": 64.0
+    },
+    "cat": "gauge",
+    "name": "gpu.pso_hits",
+    "ph": "C",
+    "pid": 1,
+    "tid": 0,
+    "ts": 699972.0
   }
 ]

@@ -32,3 +32,11 @@ fn a_3d_runtime_installs_zone3d() {
     assert!(registers(&app, "Zone3D"));
     assert!(app.world.get_resource::<acacia_zone::ZoneOverrideRegistry>().is_some());
 }
+
+#[cfg(feature = "profiler")]
+#[test]
+fn runtime_with_profiler_feature_installs_profiler_plugin() {
+    let app = core_app();
+    assert!(app.world.get_resource::<acacia_app::ProfilerConfigRes>().is_some());
+    assert!(app.world.get_resource::<acacia_app::ProfilerStateRes>().is_some());
+}

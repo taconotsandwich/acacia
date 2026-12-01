@@ -46,6 +46,7 @@ pub unsafe fn run_plugin_load(host: *const PluginHost, load: impl FnOnce(&Plugin
     // engine's host table, which outlives the call to `load`.
     let host = unsafe { &*host };
     crate::last_error::connect_host(host.set_error);
+    crate::profiler::connect_host(host);
     match guard_entry_point("load", || load(host)) {
         Ok(Ok(())) => PLUGIN_OK,
         Ok(Err(message)) => {

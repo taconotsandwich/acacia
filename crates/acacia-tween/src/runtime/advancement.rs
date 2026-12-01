@@ -89,8 +89,8 @@ fn traced(world: &mut World, advance: impl FnOnce(&mut World) -> Result<(), Twee
     #[cfg(feature = "profiler")]
     {
         let live = super::active_count(world);
-        acacia_profiler::scope::counter("tween_playbacks", u64::from(live));
-        acacia_profiler::scope::counter("tween_retirements", u64::from(initial.saturating_sub(live)));
+        acacia_profiler::scope::gauge_static("tween_playbacks", f64::from(live));
+        acacia_profiler::scope::counter_static("tween_retirements", i64::from(initial.saturating_sub(live)));
     }
     result
 }

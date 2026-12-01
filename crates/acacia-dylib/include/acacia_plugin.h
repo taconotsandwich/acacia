@@ -100,6 +100,8 @@ typedef struct acacia_log_v1 {
 typedef struct acacia_profiler_v1 {
     void (*begin_scope)(const char* name);
     void (*end_scope)(void);
+    void (*counter)(const char* name, int64_t delta);
+    void (*gauge)(const char* name, double value);
 } acacia_profiler_v1;
 
 /* The editor service, version 1. Only the editor process offers it, for plugins

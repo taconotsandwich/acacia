@@ -8,7 +8,7 @@ use acacia_editor::session::{EditorSession, PlayFrame};
 use acacia_editor::state::ToolId;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::NodeFile;
-use acacia_profiler::ProfilerSnapshot;
+use acacia_profiler::{ProfilerSnapshot, ProfilerTarget};
 
 use crate::viewport_contract::ImportedAssetRefresh;
 use crate::world_view::WorldView;
@@ -215,8 +215,9 @@ impl RenderCoordinator {
         match self.state().views.as_ref() {
             Some(views) => views.viewport.profiler_snapshot(selected),
             None => ProfilerSnapshot {
+                target: ProfilerTarget::EditorViewport,
                 summaries: Vec::new(),
-                selected_detail: None,
+                selected_frame: None,
             },
         }
     }

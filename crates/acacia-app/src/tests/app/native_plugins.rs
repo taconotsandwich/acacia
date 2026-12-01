@@ -258,6 +258,7 @@ fn managed_plugin_without_reload_loads_from_read_only_directory() {
 #[test]
 #[cfg(feature = "profiler")]
 fn a_plugin_loaded_through_the_app_can_profile() {
+    let _guard = crate::profiler_plugin::lock_profiler_for_test(true);
     let (_directory, path) = build_plugin(
         r#"
 use acacia_dylib::{export_plugin, PluginHost, ProfilerV1, PROFILER_SERVICE};
@@ -267,9 +268,11 @@ fn on_load(host: &PluginHost) -> Result<(), String> {
     let table = unsafe { (host.get_service)(PROFILER_SERVICE.as_ptr(), 1) };
     // SAFETY: a host that offers the service offers a `'static` `ProfilerV1`.
     let profiler = unsafe { table.cast::<ProfilerV1>().as_ref() }.ok_or("no profiler service")?;
-    // SAFETY: both are the host's own functions, and the name is a C string.
+    // SAFETY: all callbacks are the host's own functions, and names are C strings.
     unsafe {
         (profiler.begin_scope)(c"plugin_scope".as_ptr());
+        (profiler.counter)(c"plugin_counter".as_ptr(), 4);
+        (profiler.gauge)(c"plugin_gauge".as_ptr(), 12.5);
         (profiler.end_scope)();
     }
     Ok(())
@@ -286,11 +289,20 @@ export_plugin! {
 
     App::new().load_dylib_plugin("profiled", &path).unwrap();
 
-    let spans = acacia_profiler::take_spans();
+    let samples = acacia_profiler::scope::take_thread_samples();
     assert!(
-        spans.iter().any(|span| span.name == "plugin_scope"),
-        "the plugin's scope should reach the engine's profiler: {spans:?}"
+        samples.spans.iter().any(|span| span.name == "plugin_scope"),
+        "the plugin's scope should reach the engine's profiler: {:?}",
+        samples.spans
     );
+    assert!(samples.counters.contains(&acacia_profiler::CounterRecord {
+        name: "plugin_counter".to_string(),
+        value: 4,
+    }));
+    assert!(samples.gauges.contains(&acacia_profiler::GaugeRecord {
+        name: "plugin_gauge".to_string(),
+        value: 12.5,
+    }));
 }
 
 #[test]

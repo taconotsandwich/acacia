@@ -1,5 +1,7 @@
 use serde::Serialize;
+use serde_json::{Map, Value, json};
 
+use crate::snapshot::ProfilerFrameRange;
 use crate::state::ProfilerState;
 
 #[derive(Serialize)]
@@ -8,20 +10,34 @@ struct TraceEvent {
     cat: String,
     ph: &'static str,
     ts: f64,
-    dur: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dur: Option<f64>,
     pid: u32,
     tid: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    args: Option<Map<String, Value>>,
+}
+
+fn counter_args(value: Value) -> Map<String, Value> {
+    let mut args = Map::new();
+    args.insert("value".to_string(), value);
+    args
 }
 
 /// Export profiler data as a Chrome Trace Format JSON string.
 ///
-/// Each phase becomes a duration event (ph: "X") on tid 0.
-/// Each system becomes a duration event on tid 1.
-/// Custom spans use their original thread_id.
-pub fn export_chrome_trace(state: &ProfilerState) -> String {
+/// The resulting JSON is an array of trace events loadable in Chrome
+/// `about:tracing` and Perfetto (`ui.perfetto.dev`). When `range` is `Some`,
+/// only frames within `[start_frame, end_frame]` inclusive are exported.
+pub fn export_chrome_trace(state: &ProfilerState, range: Option<ProfilerFrameRange>) -> String {
     let mut events: Vec<TraceEvent> = Vec::new();
 
     for frame in state.frames() {
+        if let Some(range) = range
+            && (frame.frame_number < range.start_frame || frame.frame_number > range.end_frame)
+        {
+            continue;
+        }
         let base_us = frame.frame_number as f64 * frame.total_us;
 
         let mut phase_offset = 0.0;
@@ -32,26 +48,26 @@ pub fn export_chrome_trace(state: &ProfilerState) -> String {
                     cat: "phase".to_string(),
                     ph: "X",
                     ts: base_us + phase_offset,
-                    dur: duration_us,
+                    dur: Some(duration_us),
                     pid: 1,
                     tid: 0,
+                    args: None,
                 });
             }
             phase_offset += duration_us;
         }
 
-        let mut sys_offset = 0.0;
         for system in &frame.systems {
             events.push(TraceEvent {
                 name: system.name.clone(),
                 cat: "system".to_string(),
                 ph: "X",
-                ts: base_us + sys_offset,
-                dur: system.duration_us,
+                ts: base_us + system.start_us,
+                dur: Some(system.duration_us),
                 pid: 1,
-                tid: 1,
+                tid: 10 + (system.thread_index as u32),
+                args: None,
             });
-            sys_offset += system.duration_us;
         }
 
         for span in &frame.spans {
@@ -60,9 +76,53 @@ pub fn export_chrome_trace(state: &ProfilerState) -> String {
                 cat: "scope".to_string(),
                 ph: "X",
                 ts: base_us + span.start_us,
-                dur: span.duration_us,
+                dur: Some(span.duration_us),
                 pid: 1,
-                tid: 2 + (span.thread_id % 16) as u32,
+                tid: 100 + (span.thread_id % 64) as u32,
+                args: None,
+            });
+        }
+
+        let mut gpu_offset = 0.0;
+        for pass in &frame.gpu_passes {
+            if pass.duration_us > 0.0 {
+                events.push(TraceEvent {
+                    name: pass.name.clone(),
+                    cat: "gpu".to_string(),
+                    ph: "X",
+                    ts: base_us + gpu_offset,
+                    dur: Some(pass.duration_us),
+                    pid: 2,
+                    tid: 0,
+                    args: None,
+                });
+            }
+            gpu_offset += pass.duration_us;
+        }
+
+        for counter in &frame.counters {
+            events.push(TraceEvent {
+                name: counter.name.clone(),
+                cat: "counter".to_string(),
+                ph: "C",
+                ts: base_us,
+                dur: None,
+                pid: 1,
+                tid: 0,
+                args: Some(counter_args(json!(counter.value))),
+            });
+        }
+
+        for gauge in &frame.gauges {
+            events.push(TraceEvent {
+                name: gauge.name.clone(),
+                cat: "gauge".to_string(),
+                ph: "C",
+                ts: base_us,
+                dur: None,
+                pid: 1,
+                tid: 0,
+                args: Some(counter_args(json!(gauge.value))),
             });
         }
     }
