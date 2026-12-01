@@ -2,6 +2,10 @@ use acacia_app::App;
 
 use crate::RuntimeConfig;
 
+#[cfg(all(feature = "acacia-ui", feature = "acacia-audio", not(feature = "server")))]
+#[path = "tail/audio_cues.rs"]
+mod audio_cues;
+
 pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
@@ -13,6 +17,10 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT
         };
         app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(target));
+        #[cfg(feature = "acacia-audio")]
+        if config.has_package("acacia-audio") {
+            audio_cues::install(app);
+        }
     }
     // GraphView projects immutable baked graph assets through ordinary UI, so
     // its loader and projection system are installed only after UiPlugin has
@@ -39,6 +47,10 @@ pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
         app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
         ));
+        #[cfg(feature = "acacia-audio")]
+        if config.has_package("acacia-audio") {
+            audio_cues::install(app);
+        }
     }
     #[cfg(feature = "acacia-graph")]
     if config.has_package("acacia-graph") {
@@ -58,4 +70,26 @@ fn add_window_output(app: &mut App, config: &RuntimeConfig) {
         crate::PlayerOutput::Window => app.add_plugin(acacia_winit::WinitPlugin),
         crate::PlayerOutput::Offscreen(screen) => app.add_plugin(crate::OffscreenScreenPlugin(screen)),
     };
+}
+
+#[cfg(all(test, feature = "acacia-ui", not(feature = "server")))]
+mod ui_audio_cue_isolation_tests {
+    use acacia_app::{App, MinimalPlugins};
+    use acacia_ui::UiAudioCuePlayer;
+
+    use super::*;
+
+    #[test]
+    fn omitting_audio_package_from_runtime_config_leaves_ui_cue_port_unwired() {
+        let config = RuntimeConfig {
+            engine_packages: ["acacia-core", "acacia-input", "acacia-window", "acacia-ui"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..RuntimeConfig::default()
+        };
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        add_platform_tail_plugins(&mut app, &config);
+        assert!(!app.world.resource::<UiAudioCuePlayer>().has_port());
+    }
 }

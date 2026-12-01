@@ -258,7 +258,36 @@ fn damage_classes_match_documented_css_behavior() {
             "scrollbar-button-step",
             "scrollbar-track-press",
             "scrollbar-transition",
-            "hit-test-alpha"
+            "hit-test-alpha",
+            "audio-cue-hover-start",
+            "audio-cue-hover-end",
+            "audio-cue-press-start",
+            "audio-cue-press-end",
+            "audio-cue-press-cancel",
+            "audio-cue-click",
+            "audio-cue-focus-start",
+            "audio-cue-focus-end",
+            "audio-cue-submit",
+            "audio-cue-submit-cancel",
+            "audio-cue-change",
+            "audio-cue-command",
+            "audio-cue-popup-start",
+            "audio-cue-popup-end",
+            "audio-cue-drag-start",
+            "audio-cue-drag-end",
+            "audio-cue-drag-cancel",
+            "audio-cue-drag-over-start",
+            "audio-cue-drag-over-end",
+            "audio-cue-drag-over-cancel",
+            "audio-cue-scroll-end",
+            "audio-cue-mount-start",
+            "audio-cue-transition-start",
+            "audio-cue-transition-end",
+            "audio-cue-transition-cancel",
+            "audio-cue-animation-start",
+            "audio-cue-animation-end",
+            "audio-cue-animation-cancel",
+            "audio-cue-volume"
         ],
         "a property that rebuilds nothing must be deliberate"
     );
@@ -348,6 +377,7 @@ fn inheritance_matches_documented_css_behavior() {
             "text-shadow",
             "font-size-fit",
             "text-rendering",
+            "audio-cue-volume",
         ]
     );
 }

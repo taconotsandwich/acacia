@@ -8,6 +8,7 @@
 use acacia_api_desc::DescriptorKey;
 use acacia_ui_api::abi::AbiEnum;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringFragment, UiEventId};
+use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
 
 use crate::compiled::binding_attributes;
 
@@ -52,6 +53,9 @@ const SLOT_SCENARIO: &str = "ui_slots";
 
 /// Coverage owner of the collection projection surface.
 const COLLECTION_SCENARIO: &str = "ui_collections";
+
+/// Coverage owner of the declarative UI audio cue surface.
+const AUDIO_CUE_SCENARIO: &str = "ui_audio_cues";
 
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
@@ -356,6 +360,23 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
             .core_entry(UiAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
             .expect("binding attribute names are descriptor keys");
     }
+    for slot in AUDIO_CUE_SLOTS {
+        fragment = fragment
+            .core_entry(UiAuthoringEntryKind::Attribute, slot.css_name, AUDIO_CUE_SCENARIO)
+            .expect("audio cue attribute names are descriptor keys");
+        if let Some(shorthand) = slot.shorthand {
+            fragment = fragment
+                .core_entry(UiAuthoringEntryKind::Attribute, shorthand, AUDIO_CUE_SCENARIO)
+                .expect("audio cue shorthand attribute names are descriptor keys");
+        }
+    }
+    fragment = fragment
+        .core_entry(
+            UiAuthoringEntryKind::Attribute,
+            AUDIO_CUE_VOLUME_PROPERTY,
+            AUDIO_CUE_SCENARIO,
+        )
+        .expect("audio cue volume attribute name is a descriptor key");
     fragment
 }
 

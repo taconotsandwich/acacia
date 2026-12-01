@@ -455,6 +455,17 @@ impl FromStyleValue for MaterialSource {
     }
 }
 
+impl FromStyleValue for AudioCue {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            TypedValue::Asset(id) => Some(Self::asset(*id)),
+            TypedValue::Text(url) if !url.is_empty() => Some(Self::url(*url)),
+            _ if value.is_keyword("none") => Some(Self::NONE),
+            _ => None,
+        }
+    }
+}
+
 impl FromStyleValue for BackgroundPosition {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         let TypedValue::Position(position) = value else {

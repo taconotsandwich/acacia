@@ -8,15 +8,15 @@ use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
-    BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, Cursor,
-    Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent,
-    GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    MaskMode, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
-    PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
-    TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, AudioCues, BackgroundBox, BackgroundImage, BackgroundPosition,
+    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent,
+    ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontSizeFit,
+    FontStyle, GeneratedContent, GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, MaskMode, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll,
+    PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility,
+    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering,
+    TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -391,6 +391,8 @@ pub struct ComputedStyle {
     pub material: MaterialSource,
     /// CSS `material-*`: authored custom material property overrides.
     pub material_properties: MaterialPropertyMap,
+    /// CSS `audio-cue-*`: declarative per-event, per-phase audio cues and volume multiplier.
+    pub audio_cues: AudioCues,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -547,6 +549,7 @@ impl Default for ComputedStyle {
             mix_blend_mode: UiBlendMode::Normal,
             material: MaterialSource::None,
             material_properties: MaterialPropertyMap::new(),
+            audio_cues: AudioCues::default(),
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

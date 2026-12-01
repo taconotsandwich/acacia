@@ -333,6 +333,20 @@ impl ToStyleValue for MaterialSource {
     }
 }
 
+impl ToStyleValue for AudioCue {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        if (self.volume - 1.0).abs() > f32::EPSILON && !self.is_none() {
+            // Non-unity gain is not encoded in a single asset/string scalar.
+            return None;
+        }
+        match &self.source {
+            AudioCueSource::None => Some(keyword("none")),
+            AudioCueSource::Url(url) => Some(TypedValue::Text(url)),
+            AudioCueSource::Asset(id) => Some(TypedValue::Asset(*id)),
+        }
+    }
+}
+
 impl ToStyleValue for BackgroundPosition {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match (self.x, self.y) {

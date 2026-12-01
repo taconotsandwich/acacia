@@ -129,6 +129,25 @@ macro_rules! pixels {
     };
 }
 
+/// A grammar whose declaration stores a finite non-negative gain number.
+macro_rules! non_negative_number {
+    ($parse:path => $wrap:path) => {
+        $crate::property::registry::UiGrammar {
+            parse: |input| $parse(input).map($wrap),
+            keywords: &[],
+            from_value: |value| {
+                <f32 as $crate::property::from_value::FromStyleValue>::from_typed_value(value)
+                    .filter(|number| number.is_finite() && *number >= 0.0)
+                    .map($wrap)
+            },
+            to_value: |declaration| match declaration {
+                $wrap(number) => Some($crate::property::from_value::TypedValue::Number(f64::from(*number))),
+                _ => None,
+            },
+        }
+    };
+}
+
 /// The write half of a row: assign the declaration's payload to its field,
 /// unless the row states how to write it.
 macro_rules! apply_fn {
