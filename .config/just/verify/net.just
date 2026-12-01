@@ -189,25 +189,25 @@ net-managed-browser: net-managed-native-ffi
 [private, group("network-integration")]
 [metadata("id=net.clr-node-spawn", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-node-spawn:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle serialized_asset_ref_nodeasset_loads_and_instantiates -- --exact
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-core,dimension-2d,dimension-3d --test script_lifecycle serialized_asset_ref_nodeasset_loads_and_instantiates -- --exact
 
 # compiled C# reparent under a node spawned in the same callback
 [private, group("network-integration")]
 [metadata("id=net.clr-node-reparent", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-node-reparent:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing -- --exact
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-core,dimension-2d,dimension-3d --test script_lifecycle reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing -- --exact
 
 # compiled C# clone under a node spawned in the same callback
 [private, group("network-integration")]
 [metadata("id=net.clr-node-clone", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-node-clone:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone -- --exact
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-core,dimension-2d,dimension-3d --test script_lifecycle clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone -- --exact
 
 # compiled C# asset replication and hydrated Awake state
 [private, group("network-integration")]
-[metadata("id=net.clr-asset-replication", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
+[metadata("id=net.clr-asset-replication", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet", "packages=acacia-networking")]
 net-clr-asset-replication:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-networking,dimension-2d,dimension-3d,acacia-collections,test-support --test script_lifecycle network::compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-networking,dimension-2d,dimension-3d,test-support --test script_lifecycle network::compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
 
 # authority
 [private, group("network-integration")]
@@ -320,4 +320,4 @@ net-native-script-field-codec:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.managed-reparent-2d", "timeout=600", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-managed-reparent-2d:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle reparent_2d_under_a_general_node_keeps_the_world_pose -- --exact
+    cargo test --locked -p acacia-script-cs --no-default-features --features dotnet,acacia-core,dimension-2d,dimension-3d --test script_lifecycle reparent_2d_under_a_general_node_keeps_the_world_pose -- --exact

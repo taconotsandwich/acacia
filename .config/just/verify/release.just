@@ -52,6 +52,6 @@ release-cli-full-build:
 
 # release editor shell build
 [private, group("release")]
-[metadata("id=release.editor-shell-build", "timeout=1800", "host=dev-only-host")]
+[metadata("id=release.editor-shell-build", "timeout=1800", "host=dev-only-host", "packages=every")]
 release-editor-shell-build:
     cargo build -p acacia-editor-app --release --locked

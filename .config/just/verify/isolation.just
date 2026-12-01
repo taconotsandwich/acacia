@@ -1,18 +1,18 @@
 # import CLI default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=dev-only-host")]
+[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=dev-only-host", "packages=every")]
 isolation-import-cli-default-check:
     cargo check --all-targets -p acacia-import-cli --locked
 
 # import CLI default-feature unsupported-format negative test
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=dev-only-host", "kind=libtest")]
+[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=dev-only-host", "kind=libtest", "packages=every")]
 isolation-import-cli-default-negative-test:
     cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension --locked -- --exact
 
 # import default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-default-check", "timeout=600", "host=dev-only-host")]
+[metadata("id=isolation.import-default-check", "timeout=600", "host=dev-only-host", "packages=every")]
 isolation-import-default-check:
     cargo check --all-targets -p acacia-import --locked
 
@@ -24,7 +24,7 @@ isolation-editor-default-check:
 
 # editor shell default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-only-host")]
+[metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-only-host", "packages=every")]
 isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-app --locked
 
@@ -126,13 +126,13 @@ isolation-physics3d-ffi-build:
 
 # editor Play runtime 2D-only physics check, as the play child composes it
 [private, group("feature-isolation")]
-[metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-only-host")]
+[metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-only-host", "packages=acacia-physics2d")]
 isolation-editor-runtime-2d-check:
     cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-physics2d --locked
 
 # editor Play runtime 3D-only physics check, as the play child composes it
 [private, group("feature-isolation")]
-[metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-only-host")]
+[metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-only-host", "packages=acacia-physics3d")]
 isolation-editor-runtime-3d-check:
     cargo check -p acacia-play-child --no-default-features --features play-backend,editor-package-acacia-editor,editor-package-acacia-physics3d --locked
 
