@@ -1,7 +1,7 @@
 //! The event document's general panel and its checks.
 
 use acacia_audio::{AudioEventDefinition, Instrument};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, bus_reference_diagnostics, parse_valid,
@@ -65,7 +65,7 @@ impl AudioPanel for EventPanel {
         host.set_text(CLIP, clip)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };

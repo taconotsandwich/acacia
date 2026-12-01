@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::{
     fields::Fields,
-    geometry::{Pose, Ray, Segment},
+    geometry::{Pose, Ray},
     gizmo::{self, Gizmo},
     handle::{Drag, FieldValue, Handle, pick},
     scene, source,
@@ -55,13 +55,6 @@ pub(super) fn handle<'a>(gizmo: &'a Gizmo, path: &str) -> &'a Handle {
 
 pub(super) fn near(a: Vec3, b: Vec3) -> bool {
     a.distance(b) < 1e-3
-}
-
-/// Every segment's ends are `radius` from `center`.
-pub(super) fn all_on_sphere(segments: &[Segment], center: Vec3, radius: f32) -> bool {
-    segments.iter().all(|segment| {
-        (segment.from.distance(center) - radius).abs() < 1e-3 && (segment.to.distance(center) - radius).abs() < 1e-3
-    })
 }
 
 #[test]

@@ -2,8 +2,9 @@
 //! that owns it. A module adds a panel by adding its file and its document,
 //! and no shared list changes.
 
+use acacia_editor_rs::UiPresentation;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiPropertyId, UiValueData};
-use acacia_editor_rs::{UiAction, UiPresentation};
 
 use super::session::DocumentSession;
 
@@ -34,7 +35,7 @@ pub trait AudioPanel {
 
     /// Handle an action of an element the registration lists. The deck shows
     /// an error returned here as a diagnostic, and the window stays usable.
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String>;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String>;
 
     /// What work of the panel's that runs apart from the window has to say:
     /// the element to show it on, and the text. The deck asks on every update
@@ -103,7 +104,7 @@ pub fn panels_for(data_type: &str) -> Vec<&'static PanelRegistration> {
 }
 
 /// The text an action carries, when it is a field's text changing.
-pub fn action_text(action: &UiAction<'_>) -> Result<Option<String>, String> {
+pub fn action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String> {
     if action.event.changed() != Some(UiPropertyId::TEXT) {
         return Ok(None);
     }

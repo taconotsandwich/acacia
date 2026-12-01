@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use acacia_audio::{AudioEventDefinition, Automation, ParameterDefinition};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -230,7 +230,7 @@ impl AudioPanel for BindingsPanel {
         host.set_text(LIVE, &self.live)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
         if let Some(value) = action_text(&action)? {
             self.typed.insert(id, value);

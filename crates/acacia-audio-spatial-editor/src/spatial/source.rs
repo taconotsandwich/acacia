@@ -2,11 +2,12 @@
 //! spheres and its cone two rings around its forward axis, the node's Z, the
 //! same axis the runtime's cone reads.
 
+use acacia_editor_protocol::viewport::ToolShape;
 use glam::Vec3;
 
 use super::{
     fields::Fields,
-    geometry::{Color, Pose, Segment, circle, wire_sphere},
+    geometry::{Color, Pose},
     gizmo::Gizmo,
     handle::{Drag, Handle},
 };
@@ -32,8 +33,20 @@ pub(crate) fn source(fields: &Fields, pose: Pose) -> Gizmo {
     let mut gizmo = Gizmo::default();
     let min = fields.scalar("MinDistance");
     let max = fields.scalar("MaxDistance");
-    wire_sphere(pose.position, pose, min, MIN_COLOR, &mut gizmo.segments);
-    wire_sphere(pose.position, pose, max, MAX_COLOR, &mut gizmo.segments);
+    gizmo.shapes.push(ToolShape::WireSphere {
+        center: pose.position.to_array(),
+        rotation: Some(pose.rotation.to_array()),
+        radius: min,
+        color: MIN_COLOR,
+        overlay: true,
+    });
+    gizmo.shapes.push(ToolShape::WireSphere {
+        center: pose.position.to_array(),
+        rotation: Some(pose.rotation.to_array()),
+        radius: max,
+        color: MAX_COLOR,
+        overlay: true,
+    });
     let axis = pose.direction(Vec3::X);
     let distance = |path: &str, at: f32, min: f32, max: f32| Handle {
         component: SOURCE,
@@ -65,12 +78,19 @@ fn cone(fields: &Fields, pose: Pose, gizmo: &mut Gizmo) {
         let half = (angle * 0.5).to_radians();
         let center = pose.position + forward * (half.cos() * length);
         let radius = half.sin() * length;
-        circle(center, side, up, radius, color, &mut gizmo.segments);
+        gizmo.shapes.push(ToolShape::WireDisc {
+            center: center.to_array(),
+            normal: forward.to_array(),
+            radius,
+            color,
+            overlay: true,
+        });
         for edge in [side, up, -side, -up] {
-            gizmo.segments.push(Segment {
-                from: pose.position,
-                to: center + edge * radius,
+            gizmo.shapes.push(ToolShape::Line {
+                from: pose.position.to_array(),
+                to: (center + edge * radius).to_array(),
                 color,
+                overlay: true,
             });
         }
         gizmo.handles.push(Handle {
@@ -93,13 +113,14 @@ fn cone(fields: &Fields, pose: Pose, gizmo: &mut Gizmo) {
 /// A listener's forward and up. Its fields are a mix index, a weight and a
 /// volume, with no place in the scene to drag.
 pub(crate) fn listener(pose: Pose) -> Gizmo {
-    let axis = |direction: Vec3, color: Color| Segment {
-        from: pose.position,
-        to: pose.point(direction * AXIS_LENGTH),
+    let axis = |direction: Vec3, color: Color| ToolShape::Line {
+        from: pose.position.to_array(),
+        to: pose.point(direction * AXIS_LENGTH).to_array(),
         color,
+        overlay: true,
     };
     Gizmo {
-        segments: vec![axis(Vec3::Z, FORWARD_COLOR), axis(Vec3::Y, UP_COLOR)],
+        shapes: vec![axis(Vec3::Z, FORWARD_COLOR), axis(Vec3::Y, UP_COLOR)],
         handles: Vec::new(),
     }
 }

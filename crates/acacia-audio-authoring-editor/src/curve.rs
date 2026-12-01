@@ -4,10 +4,9 @@
 
 use acacia_audio::{AudioEventDefinition, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_editor_rs::{
-    CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, UiAction, UiPresentation,
-};
+use acacia_editor_rs::{CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, UiPresentation};
 
 /// How far a built-in without an upper bound shows until a point lies further.
 const OPEN_RANGE: f64 = 100.0;
@@ -158,7 +157,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Answer the action of the element `id`, as the window-bound control would.
-    pub(crate) fn action(&mut self, id: &str, action: &UiAction<'_>) -> Result<CurveOutcome, String> {
+    pub(crate) fn action(&mut self, id: &str, action: &UiActionEvent<'_>) -> Result<CurveOutcome, String> {
         let (Some(part), Some(editor)) = (
             id.strip_prefix(D::ID).and_then(|id| id.strip_prefix('-')),
             self.editor.as_mut(),
@@ -196,7 +195,7 @@ fn pooled(part: &str, pool: &str) -> Option<usize> {
 
 fn gesture<D: PanelCurveDomain>(
     editor: &mut CurveEditor<D>,
-    action: &UiAction<'_>,
+    action: &UiActionEvent<'_>,
     press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
 ) -> CurveOutcome {
     let what = action.event.what();
@@ -228,7 +227,11 @@ fn gesture<D: PanelCurveDomain>(
 }
 
 /// Follow a press on the surface itself: its travel slides the view.
-fn pan<D: PanelCurveDomain>(editor: &mut CurveEditor<D>, panning: &mut bool, action: &UiAction<'_>) -> CurveOutcome {
+fn pan<D: PanelCurveDomain>(
+    editor: &mut CurveEditor<D>,
+    panning: &mut bool,
+    action: &UiActionEvent<'_>,
+) -> CurveOutcome {
     match action.event.what() {
         (UiEventId::Press, UiEventPhase::Start) => *panning = true,
         (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {

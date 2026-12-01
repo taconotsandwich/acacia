@@ -6,8 +6,9 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_editor_rs::{EditorGui, EditorWindow, UiAction};
+use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text};
@@ -169,7 +170,7 @@ pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), String> 
 }
 
 /// The number a slider's action carries.
-fn action_number(action: &UiAction<'_>) -> Option<f64> {
+fn action_number(action: &UiActionEvent<'_>) -> Option<f64> {
     let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data() else {
         return None;
     };
@@ -262,7 +263,7 @@ impl AudioPanel for ConsolePanel {
         host.set_text(STATUS, &status)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
         let changed = action.event.changed();
         match action.event.what() {

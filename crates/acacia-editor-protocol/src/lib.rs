@@ -313,6 +313,16 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
         r#"{"value":null,"error":{"kind":"HostFailure","message":"Failed to encode editor response."},"message":"","refreshHints":[]}"#.to_string()
     })
 }
+
+/// Joins non-empty provider or callback failure messages with newlines.
+pub fn join_failures(failures: Vec<String>) -> Result<(), String> {
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("\n"))
+    }
+}
+
 pub mod agentic;
 
 #[cfg(test)]

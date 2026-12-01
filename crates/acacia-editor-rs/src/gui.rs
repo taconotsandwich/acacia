@@ -3,10 +3,10 @@ use crate::{
     native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiActionReadErrorData, UiCommandCanvas, UiCommandError,
-    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetValue, UiDirectResult, UiElementId,
-    UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData,
+    UiActionBatch, UiActionCursor, UiActionReadErrorData, UiCommandCanvas, UiCommandError, UiCommandFindElement,
+    UiCommandId, UiCommandResultValueData, UiCommandTargetValue, UiDirectResult, UiElementId, UiMessage,
+    UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData, presentation::UiActionEvent,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -14,14 +14,10 @@ use std::{
 };
 
 mod owner;
-mod records;
 mod writes;
 pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
-pub use records::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, PresentationValue, StyleValue,
-};
 
 type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 
@@ -42,21 +38,7 @@ impl GuiState {
     }
 }
 
-/// The action and its validated arena, borrowed for this callback.
-#[derive(Clone, Copy)]
-pub struct UiAction<'a> {
-    pub event: UiActionEvent,
-    pub message: UiMessage<'a>,
-}
-impl UiAction<'_> {
-    pub fn authored_id(&self) -> Result<&str, String> {
-        self.message
-            .string(self.event.authored_id)
-            .map_err(|error| error.to_string())
-    }
-}
-
-type ActionHandler<T> = Rc<dyn Fn(&mut T, &EditorGui<T>, UiAction<'_>) -> Result<(), String>>;
+type ActionHandler<T> = Rc<dyn Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), String>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
 
 pub struct EditorGui<T: 'static> {
@@ -130,7 +112,7 @@ impl<T: 'static> EditorGui<T> {
     pub fn on_action(
         &self,
         element: &str,
-        handler: impl Fn(&mut T, &EditorGui<T>, UiAction<'_>) -> Result<(), String> + 'static,
+        handler: impl Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), String> + 'static,
     ) -> Result<(), String> {
         self.owner.check()?;
         if element.trim().is_empty() {
@@ -142,7 +124,7 @@ impl<T: 'static> EditorGui<T> {
     pub fn request_repaint(&self) -> Result<(), String> {
         self.owner.repaint()
     }
-    pub(crate) fn dispatch(&self, window: &mut T, action: UiAction<'_>) -> Result<(), String> {
+    pub(crate) fn dispatch(&self, window: &mut T, action: UiActionEvent<'_>) -> Result<(), String> {
         self.owner.check()?;
         let id = action.authored_id()?;
         let handlers: Vec<_> = self
@@ -292,7 +274,7 @@ pub(crate) fn read_actions(
     state: &GuiState,
     read: impl Fn(u64) -> Result<Vec<u8>, String>,
     live: impl Fn() -> bool,
-    mut deliver: impl FnMut(UiAction<'_>) -> Result<(), String>,
+    mut deliver: impl FnMut(UiActionEvent<'_>) -> Result<(), String>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
     let reading: Result<(), String> = (|| {
@@ -354,13 +336,13 @@ fn action_batch(bytes: &[u8]) -> Result<(UiMessage<'_>, UiActionBatch), String> 
     Ok((message, batch))
 }
 
-fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiAction<'_>>), String> {
+fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiActionEvent<'_>>), String> {
     let (message, batch) = action_batch(bytes)?;
     let events = message
         .list(batch.events)
         .map_err(|error| error.to_string())?
         .into_iter()
-        .map(|event| UiAction { event, message })
+        .map(|event| UiActionEvent { event, message })
         .collect();
     Ok((batch.next_cursor.get(), events))
 }

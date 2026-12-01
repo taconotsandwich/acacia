@@ -53,6 +53,15 @@ fn extension_scope(services: &Rc<EditorServices>) -> ExtensionScope<'_> {
 }
 
 impl EditorServices {
+    pub(super) fn extension_providers(&self) -> Vec<ExtensionProvider> {
+        let mut providers = Vec::new();
+        if self.extension_invocations.borrow().uses_coreclr() {
+            providers.push(ExtensionProvider::CoreClr);
+        }
+        providers.extend(self.rust_providers());
+        providers
+    }
+
     #[cfg(any(test, feature = "test-support"))]
     pub fn extension_scope(self: &Rc<Self>) -> ExtensionScope<'_> {
         extension_scope(self)

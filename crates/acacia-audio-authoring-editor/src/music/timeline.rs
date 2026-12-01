@@ -4,8 +4,9 @@
 
 use acacia_audio::{AudioEventDefinition, Instrument, TimeStretchQuality};
 use acacia_audio_effects::CurveShape;
+use acacia_editor_rs::CurveEdit;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{CurveEdit, UiAction};
 
 use crate::curve::CurveOutcome;
 use crate::event::instrument_kind;
@@ -200,7 +201,7 @@ impl AudioPanel for TimelinePanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {

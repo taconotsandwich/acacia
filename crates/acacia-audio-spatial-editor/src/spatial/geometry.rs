@@ -3,9 +3,6 @@
 use acacia_core::NodePose3D;
 use glam::{Mat4, Quat, Vec3};
 
-/// Segments drawn for each circle.
-const CIRCLE_SEGMENTS: usize = 48;
-
 pub(crate) type Color = [f32; 4];
 
 /// A pointer's ray through the scene.
@@ -71,7 +68,12 @@ impl Pose {
     /// the scene view composes them.
     pub(crate) fn composed(chain: impl IntoIterator<Item = NodePose3D>) -> Self {
         let matrix = chain.into_iter().fold(Mat4::IDENTITY, |matrix, local| {
-            Mat4::from_scale_rotation_translation(local.scale, local.rotation.normalize(), local.position) * matrix
+            NodePose3D {
+                rotation: local.rotation.normalize(),
+                ..local
+            }
+            .to_mat4()
+                * matrix
         });
         let (_, rotation, position) = matrix.to_scale_rotation_translation();
         Self { position, rotation }
@@ -97,48 +99,6 @@ pub(crate) struct Segment {
     pub(crate) from: Vec3,
     pub(crate) to: Vec3,
     pub(crate) color: Color,
-}
-
-/// The circle of `radius` around `center` in the plane of the unit vectors
-/// `u` and `v`.
-pub(crate) fn circle(center: Vec3, u: Vec3, v: Vec3, radius: f32, color: Color, out: &mut Vec<Segment>) {
-    let point = |step: usize| {
-        let angle = step as f32 / CIRCLE_SEGMENTS as f32 * std::f32::consts::TAU;
-        center + (u * angle.cos() + v * angle.sin()) * radius
-    };
-    out.extend((0..CIRCLE_SEGMENTS).map(|step| Segment {
-        from: point(step),
-        to: point(step + 1),
-        color,
-    }));
-}
-
-/// Three circles of `radius` around `center`, across the pose's axes.
-pub(crate) fn wire_sphere(center: Vec3, pose: Pose, radius: f32, color: Color, out: &mut Vec<Segment>) {
-    let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| pose.direction(axis));
-    for (u, v) in [(x, y), (x, z), (y, z)] {
-        circle(center, u, v, radius, color, out);
-    }
-}
-
-/// The twelve edges of a box of `half_extents` around `center`, turned by
-/// `rotation`.
-pub(crate) fn wire_box(center: Vec3, half_extents: Vec3, rotation: Quat, color: Color, out: &mut Vec<Segment>) {
-    let corner = |index: usize| {
-        let sign = |bit: usize| if index & bit == 0 { -1.0 } else { 1.0 };
-        center + rotation * (half_extents * Vec3::new(sign(1), sign(2), sign(4)))
-    };
-    for from in 0..8 {
-        for bit in [1, 2, 4] {
-            if from & bit == 0 {
-                out.push(Segment {
-                    from: corner(from),
-                    to: corner(from | bit),
-                    color,
-                });
-            }
-        }
-    }
 }
 
 /// A small cross at `at`, of the size a handle `eye` away reads at.

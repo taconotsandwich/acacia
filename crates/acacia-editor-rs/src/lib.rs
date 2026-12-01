@@ -40,10 +40,7 @@ pub use curve::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, CurveView, bind_curve,
 };
 #[cfg(feature = "plugin")]
-pub use gui::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui, PresentationValue,
-    StyleValue, UiAction, UiPresentation,
-};
+pub use gui::{EditorGui, UiPresentation};
 #[cfg(feature = "plugin")]
 pub use window::{
     DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances, EditorWindowRegistry,

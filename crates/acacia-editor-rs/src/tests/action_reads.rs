@@ -6,11 +6,11 @@ use crate::ui::{
     UiActionBatch, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionModifiers, UiActionPayload,
     UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiElementId, UiEventId, UiEventPhase,
     UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiSliceRef, UiUnitScalar,
+    UiPointerId, UiPointerType, UiSliceRef, UiUnitScalar, presentation,
 };
 use crate::{
-    ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, UiAction, Value,
-    component_editor, editor_window, json,
+    ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, Value, component_editor,
+    editor_window, json,
 };
 use std::{cell::RefCell, rc::Rc};
 
@@ -20,7 +20,7 @@ thread_local! {
     static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-fn hear(action: UiAction<'_>) -> Result<(), String> {
+fn hear(action: presentation::UiActionEvent<'_>) -> Result<(), String> {
     let id = action.authored_id()?.to_string();
     let refused = id == "refused";
     HEARD.with(|heard| heard.borrow_mut().push(id));

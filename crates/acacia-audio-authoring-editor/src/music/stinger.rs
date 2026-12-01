@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use acacia_audio::{AudioEventDefinition, Instrument};
 use acacia_audio_event_model::{Timeline, stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use crate::event::{instrument_kind, referenced_asset};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -227,7 +227,7 @@ impl AudioPanel for StingerPanel {
         show_note(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };

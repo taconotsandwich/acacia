@@ -12,10 +12,7 @@ use acacia_editor::session::{
 };
 use glam::Vec3;
 
-use super::{
-    ManagedEditorInvokeError, bootstrap, invoke_startup_json, live_host::DetachedHostScope, paths::resolve_dotnet_dir,
-    required_file_for_invoke, shared_managed_editor_host,
-};
+use super::{EditorBinding, ManagedEditorInvokeError, invoke_startup_json, live_host::DetachedHostScope};
 
 type InvokeComponentEditorFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 
@@ -216,21 +213,15 @@ pub(crate) fn section_guis(
 }
 
 fn invoke(request: &str) -> Result<String, ManagedEditorInvokeError> {
-    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
-    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
+    let binding = EditorBinding::bind()?;
     let request_len = i32::try_from(request.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let host = shared_managed_editor_host(&runtime_config)?;
     // SAFETY: `EditorPluginBootstrap.InvokeComponentEditor` takes a request
     // and a reply buffer with their lengths and returns `int`.
-    let invoke: InvokeComponentEditorFn = unsafe {
-        host.runtime()
-            .get_function_pointer(&editor_dll, bootstrap::BOOTSTRAP_TYPE, "InvokeComponentEditor")
-    }?;
+    let invoke: InvokeComponentEditorFn = unsafe { binding.fn_ptr("InvokeComponentEditor") }?;
     let failed = |code| ManagedEditorInvokeError::BootstrapFailed {
         code,
         detail: if code == -2 {
-            bootstrap::read_error(host.runtime(), &editor_dll)
+            binding.read_error()
         } else {
             "no component editor reply is waiting".into()
         },

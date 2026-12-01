@@ -4,17 +4,9 @@ use serde_json::{Value, json};
 use std::rc::Rc;
 
 impl EditorServices {
-    fn panel_providers(&self) -> Vec<ExtensionProvider> {
-        let mut providers = vec![];
-        if self.extension_invocations.borrow().uses_coreclr() {
-            providers.push(ExtensionProvider::CoreClr);
-        }
-        providers.extend(self.rust_providers());
-        providers
-    }
     pub(super) fn overlay_operation(&self, viewport: &str, open: bool) -> Result<(), String> {
         let mut failures = vec![];
-        for provider in self.panel_providers() {
+        for provider in self.extension_providers() {
             let result = match provider {
                 ExtensionProvider::CoreClr => if open {
                     managed_editor::open_viewport(viewport)
@@ -32,7 +24,7 @@ impl EditorServices {
             };
             failures.extend(result.err());
         }
-        joined(failures)
+        acacia_editor_protocol::join_failures(failures)
     }
     pub(super) fn register_rust_overlays(&self) -> Result<(), String> {
         let providers = self.rust_providers();
@@ -63,7 +55,7 @@ impl EditorServices {
     }
     pub(super) fn provider_overlay_snapshot(&self) -> Result<Vec<ViewportOverlayState>, String> {
         let mut live = vec![];
-        for provider in self.panel_providers() {
+        for provider in self.extension_providers() {
             let state: Vec<ViewportOverlayState> = match provider {
                 ExtensionProvider::CoreClr => managed_editor::viewport_overlays().map_err(|error| error.to_string())?,
                 provider => serde_json::from_value(self.call_rust_editor(provider, "overlaySnapshot", Value::Null)?)
@@ -92,7 +84,7 @@ impl EditorServices {
         if let Some(provider) = wanted_owner {
             failures.extend(self.settings_show(provider, wanted).err());
         }
-        joined(failures)
+        acacia_editor_protocol::join_failures(failures)
     }
     fn settings_show(&self, provider: ExtensionProvider, path: Option<&str>) -> Result<(), String> {
         match provider {
@@ -120,7 +112,7 @@ impl EditorServices {
     ) -> Result<(), String> {
         let _scope = self.extension_scope();
         let mut failures = vec![];
-        for provider in self.panel_providers() {
+        for provider in self.extension_providers() {
             let canvases = canvases
                 .iter()
                 .map(|(viewport, overlays)| {
@@ -149,7 +141,7 @@ impl EditorServices {
             failures.extend(result.err());
         }
         self.refresh_viewport_overlays();
-        joined(failures)
+        acacia_editor_protocol::join_failures(failures)
     }
     pub(crate) fn present_extension_settings(
         self: &Rc<Self>,
@@ -175,13 +167,5 @@ impl EditorServices {
         };
         self.refresh_settings_page();
         result
-    }
-}
-
-fn joined(failures: Vec<String>) -> Result<(), String> {
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(failures.join("\n"))
     }
 }

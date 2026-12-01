@@ -7,7 +7,9 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_script_fields::ScriptReferenceField;
-use acacia_script_manifest::{FieldContainer, FieldJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson};
+use acacia_script_manifest::{
+    FieldContainer, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
+};
 
 use super::{document_script_reference_fields, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
@@ -144,6 +146,42 @@ fn a_parsed_document_projects_the_node_reference_fields() {
         ]),
         "a value under a renamed field's former key moves to the field's key"
     );
+}
+
+#[test]
+fn every_field_kind_renders_and_parses_through_manifest() {
+    const KINDS: [FieldKind; 21] = [
+        FieldKind::Bool,
+        FieldKind::I8,
+        FieldKind::I16,
+        FieldKind::I32,
+        FieldKind::I64,
+        FieldKind::U8,
+        FieldKind::U16,
+        FieldKind::U32,
+        FieldKind::U64,
+        FieldKind::F32,
+        FieldKind::F64,
+        FieldKind::Char,
+        FieldKind::String,
+        FieldKind::Vec2,
+        FieldKind::Vec3,
+        FieldKind::Vec4,
+        FieldKind::Quat,
+        FieldKind::NodeRef,
+        FieldKind::AssetRef,
+        FieldKind::Table,
+        FieldKind::Enum,
+    ];
+    for kind in KINDS {
+        assert_eq!(
+            FieldKind::from_name(kind.as_str()),
+            Some(kind),
+            "{} must map back to its kind",
+            kind.as_str()
+        );
+    }
+    assert_eq!(KINDS.len(), FieldKind::ALL.len());
 }
 
 /// A minimal script entry carrying `fields`, given as `(name, kind)` pairs.

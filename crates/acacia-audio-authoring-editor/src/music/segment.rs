@@ -4,7 +4,7 @@
 
 use acacia_audio::{AudioEventDefinition, Quantization};
 use acacia_audio_event_model::{Timeline, tempo::SegmentCues, tempo::TimelineTempo};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -208,7 +208,7 @@ impl AudioPanel for SegmentPanel {
         show_readouts(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {

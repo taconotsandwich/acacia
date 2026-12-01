@@ -3,14 +3,13 @@
 //! refuses live reads, so a write answers whether it was taken and the world's
 //! own verdict stays on the thread that applies it.
 
-use super::{
-    BindingWrite, CollectionChange, CollectionRecord, PresentationValue, StyleValue, UiPresentation, records::push_str,
-};
+use super::UiPresentation;
 use acacia_ui_api::{
     UiBool, UiCollectionId, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
     UiCommandCollectionRecords, UiCommandId, UiCommandResultValueData, UiCommandStateName, UiCommandTargetClass,
     UiCommandTargetProperty, UiCommandTargetStateFlag, UiCommandTargetValue, UiElementId, UiMessageWriter,
     UiPresentationCommandData, UiPropertyId, UiStateId,
+    presentation::{UiBindingWrite, UiCollectionChange, UiCollectionRecord, UiPropertyValue, UiValue, push_str},
 };
 
 impl UiPresentation {
@@ -62,7 +61,7 @@ impl UiPresentation {
     /// Write one property: a style longhand, which
     /// `acacia_ui_style::longhand_id` names by its CSS name, or element state
     /// such as [`UiPropertyId::TEXT`].
-    pub fn set(&self, element: UiElementId, property: UiPropertyId, value: &StyleValue) -> Result<bool, String> {
+    pub fn set(&self, element: UiElementId, property: UiPropertyId, value: &UiPropertyValue) -> Result<bool, String> {
         self.write(|writer| {
             Ok(UiPresentationCommandData::TrySet(UiCommandTargetValue {
                 command: UiCommandId::new(1),
@@ -86,7 +85,7 @@ impl UiPresentation {
     }
 
     /// Write the slot an authored binding name derives.
-    pub fn set_binding(&self, binding: &str, value: impl Into<PresentationValue>) -> Result<bool, String> {
+    pub fn set_binding(&self, binding: &str, value: impl Into<UiValue>) -> Result<bool, String> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -102,7 +101,7 @@ impl UiPresentation {
     }
 
     /// Write many binding slots as one transaction.
-    pub fn apply_bindings(&self, updates: &[BindingWrite]) -> Result<bool, String> {
+    pub fn apply_bindings(&self, updates: &[UiBindingWrite]) -> Result<bool, String> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -120,7 +119,7 @@ impl UiPresentation {
     }
 
     /// Replace everything the collection an authored name derives holds.
-    pub fn replace_collection(&self, collection: &str, records: &[CollectionRecord]) -> Result<bool, String> {
+    pub fn replace_collection(&self, collection: &str, records: &[UiCollectionRecord]) -> Result<bool, String> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -142,7 +141,7 @@ impl UiPresentation {
 
     /// Apply an ordered diff to a collection as one transaction: a change
     /// naming a record the fold does not hold refuses the whole diff.
-    pub fn apply_collection_diff(&self, collection: &str, changes: &[CollectionChange]) -> Result<bool, String> {
+    pub fn apply_collection_diff(&self, collection: &str, changes: &[UiCollectionChange]) -> Result<bool, String> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -163,18 +162,18 @@ impl UiPresentation {
     }
 
     pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, String> {
-        self.set(element, UiPropertyId::VALUE, &StyleValue::Number(number))
+        self.set(element, UiPropertyId::VALUE, &UiPropertyValue::Number(number))
     }
 
     pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, String> {
-        self.set(element, UiPropertyId::CHECKED, &StyleValue::Boolean(checked))
+        self.set(element, UiPropertyId::CHECKED, &UiPropertyValue::Boolean(checked))
     }
 
     pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, String> {
-        self.set(element, UiPropertyId::ENABLED, &StyleValue::Boolean(enabled))
+        self.set(element, UiPropertyId::ENABLED, &UiPropertyValue::Boolean(enabled))
     }
 
     pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, String> {
-        self.set(element, UiPropertyId::VISIBLE, &StyleValue::Boolean(visible))
+        self.set(element, UiPropertyId::VISIBLE, &UiPropertyValue::Boolean(visible))
     }
 }

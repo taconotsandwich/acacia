@@ -8,7 +8,7 @@ use std::str::FromStr;
 
 use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -106,7 +106,7 @@ impl AudioPanel for OutputPanel {
         host.set_text(CHECK, &check)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
         if let Some(text) = action_text(&action)? {
             self.inputs.insert(id, text);

@@ -5,9 +5,10 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use acacia_editor_rs::ui::presentation::{UiActionEvent, UiCollectionField, UiCollectionRecord};
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_editor_rs::{CollectionField, CollectionRecord};
-use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, UiAction};
+
+use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow};
 use acacia_editor_rs::{UiPresentation, WindowHandle};
 
 use super::check::Diagnostic;
@@ -376,7 +377,7 @@ impl DocumentDeck {
         gui.request_repaint()
     }
 
-    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiAction<'_>) {
+    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiActionEvent<'_>) {
         // A document mounts between callbacks, and its controls can answer before
         // the next update: presenting after an action would take back what it set.
         if self.pending {
@@ -413,7 +414,7 @@ fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted
     let records: Vec<_> = panels
         .iter()
         .enumerate()
-        .map(|(index, panel)| CollectionRecord::new(index as i64, vec![CollectionField::new("title", panel.title)]))
+        .map(|(index, panel)| UiCollectionRecord::new(index as i64, vec![UiCollectionField::new("title", panel.title)]))
         .collect();
     presentation.replace_collection(PANELS, &records)?;
     let current = panels

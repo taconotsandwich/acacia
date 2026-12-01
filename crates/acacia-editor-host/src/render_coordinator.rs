@@ -10,8 +10,9 @@ use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
-use crate::viewport_contract::{ImportedAssetRefresh, ToolShape, ToolView};
+use crate::viewport_contract::ImportedAssetRefresh;
 use crate::world_view::WorldView;
+use acacia_editor_protocol::viewport::{ToolShape, ToolView};
 
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::viewport_preview_key::ViewportPreviewKey;

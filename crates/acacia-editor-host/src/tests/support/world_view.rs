@@ -9,10 +9,10 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
-    ViewportViewMode,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
 use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
+use acacia_editor_protocol::viewport::{ToolShape, ToolView};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use super::{ManagedEditorInvokeError, required_file_for_invoke, shared_managed_editor_host};
+use super::{EditorBinding, ManagedEditorInvokeError};
 
 /// One live overlay of one open viewport, with what its `Visible` reads now
 /// and what its panel content presents.
@@ -88,35 +88,5 @@ pub fn settings_page() -> Result<Option<SettingsPageState>, ManagedEditorInvokeE
 }
 
 fn read_snapshot<T: DeserializeOwned>(entry_point: &str, what: &str) -> Result<T, ManagedEditorInvokeError> {
-    let directory = super::paths::resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let config = required_file_for_invoke(directory.join("Acacia.Editor.runtimeconfig.json"))?;
-    let assembly = required_file_for_invoke(directory.join("Acacia.Editor.dll"))?;
-    let host = shared_managed_editor_host(&config)?;
-    super::live_host::bind(host.runtime(), &assembly)?;
-    // SAFETY: every `entry_point` passed here is an `EditorPluginBootstrap`
-    // snapshot reader taking a byte buffer and its capacity.
-    let read: unsafe extern "C" fn(*mut u8, i32) -> i32 = unsafe {
-        host.runtime()
-            .get_function_pointer(&assembly, super::bootstrap::BOOTSTRAP_TYPE, entry_point)
-    }?;
-    // SAFETY: with a null buffer and no capacity the reader writes nothing.
-    let size = unsafe { read(std::ptr::null_mut(), 0) };
-    if !(1..=16 * 1024 * 1024).contains(&size) {
-        return Err(ManagedEditorInvokeError::BootstrapFailed {
-            code: size,
-            detail: super::bootstrap::read_error(host.runtime(), &assembly),
-        });
-    }
-    let mut bytes = vec![0; size as usize];
-    // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
-    if unsafe { read(bytes.as_mut_ptr(), size) } != size {
-        return Err(ManagedEditorInvokeError::BootstrapFailed {
-            code: -1,
-            detail: format!("Managed {what} snapshot changed during transfer"),
-        });
-    }
-    serde_json::from_slice(&bytes).map_err(|error| ManagedEditorInvokeError::BootstrapFailed {
-        code: -1,
-        detail: format!("Invalid managed {what} snapshot: {error}"),
-    })
+    EditorBinding::bind()?.read_snapshot_json(entry_point, what)
 }

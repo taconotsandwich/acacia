@@ -126,7 +126,7 @@ impl Panels {
                 failures.push(format!("Rust overlay '{id}': {error}"));
             }
         }
-        joined(failures)
+        acacia_editor_protocol::join_failures(failures)
     }
     pub(super) fn close(&self, viewport: &str) -> Result<(), String> {
         let panels = self.viewports.borrow_mut().remove(viewport).unwrap_or_default();
@@ -141,7 +141,7 @@ impl Panels {
                 .err(),
             );
         }
-        joined(failures)
+        acacia_editor_protocol::join_failures(failures)
     }
     pub(super) fn show(&self, path: Option<&str>) -> Result<(), String> {
         if self.shown.borrow().as_ref().is_some_and(|panel| matches!(&panel.surface.target, GuiTarget::SettingsPage { path: current } if Some(current.as_str()) == path)) { return Ok(()); }
@@ -176,7 +176,7 @@ impl Panels {
             })();
             failures.extend(result.err());
         }
-        joined(failures)
+        acacia_editor_protocol::join_failures(failures)
     }
     pub fn retire(&self) -> Vec<String> {
         if self.stopped.replace(true) {
@@ -209,13 +209,5 @@ impl Panels {
         }
         failures.extend(std::mem::take(&mut *self.failures.borrow_mut()));
         failures
-    }
-}
-
-fn joined(failures: Vec<String>) -> Result<(), String> {
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(failures.join("\n"))
     }
 }

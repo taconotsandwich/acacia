@@ -274,7 +274,7 @@ pub struct ViewportRenderer {
     extension_gizmos: Vec<acacia_editor_host::viewport_contract::GizmoLine>,
     extension_gizmo_points: Vec<acacia_editor_host::viewport_contract::GizmoPoint>,
     /// The shapes the active editor tool drew for the next frames.
-    tool_shapes: Vec<acacia_editor_host::viewport_contract::ToolShape>,
+    tool_shapes: Vec<acacia_editor_protocol::viewport::ToolShape>,
     /// The imported meshes tools drew, read on first use; `None` when the
     /// import store has none under that id.
     tool_meshes: HashMap<acacia_core::AssetId, Option<tool_overlay::ToolMesh>>,

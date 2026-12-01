@@ -15,7 +15,7 @@ use acacia_audio::{AudioEventDefinition, Instrument, ParameterKind};
 use acacia_audio_event_model::{
     Timeline, child_options::ChildOptions, music_switch::MusicSwitchContainer, stinger::StingerTable,
 };
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use crate::event::{
@@ -291,7 +291,7 @@ impl AudioPanel for MatrixPanel {
         self.show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         let text = action_text(&action)?;
         let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);

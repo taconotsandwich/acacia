@@ -1,17 +1,13 @@
 //! What the tool draws and offers for one component.
 
-use super::{
-    emitter,
-    fields::Fields,
-    geometry::{Pose, Segment},
-    handle::Handle,
-    room, source,
-};
+use acacia_editor_protocol::viewport::ToolShape;
 
-/// The lines and handles of one component.
+use super::{emitter, fields::Fields, geometry::Pose, handle::Handle, room, source};
+
+/// The wireframe shapes and handles of one component.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Gizmo {
-    pub(crate) segments: Vec<Segment>,
+    pub(crate) shapes: Vec<ToolShape>,
     pub(crate) handles: Vec<Handle>,
 }
 

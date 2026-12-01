@@ -8,11 +8,12 @@ use crate::ui::{
     UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiElementId,
     UiLengthPercentageUnit, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommandData, UiPropertyId,
     UiPropertyValueData, UiStateId, UiValueData,
+    presentation::{
+        UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord, UiPropertyValue,
+        UiValue,
+    },
 };
-use crate::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui, EditorPluginSession,
-    EditorWindow, PresentationValue, StyleValue, UiPresentation, editor_window, json,
-};
+use crate::{EditorGui, EditorPluginSession, EditorWindow, UiPresentation, editor_window, json};
 use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
@@ -38,40 +39,43 @@ fn presentation() -> UiPresentation {
     GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap())
 }
 
-fn row(key: impl Into<CollectionKey>, label: &str) -> CollectionRecord {
-    CollectionRecord::new(key, vec![CollectionField::new("label", label)])
+fn row(key: impl Into<UiCollectionKey>, label: &str) -> UiCollectionRecord {
+    UiCollectionRecord::new(key, vec![UiCollectionField::new("label", label)])
 }
 
 #[acacia_script_rs::editor::menu_item("Tests/Presentation Writes")]
 fn writes() {
     let outcome = (|| {
         let ui = presentation();
-        assert!(ui.set(ELEMENT, WIDTH, &StyleValue::Pixels(137.0))?);
+        assert!(ui.set(ELEMENT, WIDTH, &UiPropertyValue::Pixels(137.0))?);
         assert!(ui.clear(ELEMENT, WIDTH)?);
         assert!(ui.set_class(ELEMENT, "armed", true)?);
         let state = ui.resolve_state("hot")?;
         assert_eq!(state, UiStateId::new(5));
         assert!(ui.set_state(ELEMENT, state, true)?);
         assert!(ui.set_binding("caption", "managed title")?);
-        assert!(ui.apply_bindings(&[BindingWrite::new("first", 3_i64), BindingWrite::new("second", "two"),])?);
+        assert!(ui.apply_bindings(&[
+            UiBindingWrite::new("first", 3_i64),
+            UiBindingWrite::new("second", "two"),
+        ])?);
         assert!(ui.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?);
         assert!(ui.apply_collection_diff(
             "rows",
             &[
-                CollectionChange::Insert {
+                UiCollectionChange::Insert {
                     record: row("new", "inserted"),
                     after: Some(4_i64.into()),
                 },
-                CollectionChange::Update {
+                UiCollectionChange::Update {
                     key: "text".into(),
-                    fields: vec![CollectionField::new("label", "updated")],
+                    fields: vec![UiCollectionField::new("label", "updated")],
                 },
-                CollectionChange::Move {
+                UiCollectionChange::Move {
                     key: "new".into(),
                     after: None,
                 },
-                CollectionChange::Remove(4_i64.into()),
-                CollectionChange::Clear,
+                UiCollectionChange::Remove(4_i64.into()),
+                UiCollectionChange::Clear,
             ],
         )?);
         assert!(ui.set_number(ELEMENT, 0.5)?);
@@ -89,7 +93,7 @@ fn refusals() {
         let ui = presentation();
         assert!(!ui.set_text(ELEMENT, "refused")?);
         assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
-        assert!(!ui.set(ELEMENT, WIDTH, &StyleValue::Number(7.0))?);
+        assert!(!ui.set(ELEMENT, WIDTH, &UiPropertyValue::Number(7.0))?);
         assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
         assert!(ui.resolve_state("hot").is_err());
         Ok(())
@@ -102,14 +106,14 @@ fn bad_arguments() {
     let outcome = {
         let ui = presentation();
         assert!(ui.set_number(ELEMENT, f64::NAN).is_err());
-        assert!(ui.set(ELEMENT, WIDTH, &StyleValue::Pixels(f32::INFINITY)).is_err());
+        assert!(ui.set(ELEMENT, WIDTH, &UiPropertyValue::Pixels(f32::INFINITY)).is_err());
         assert!(ui.set_binding("caption", f64::NAN).is_err());
         assert!(
             ui.replace_collection(
                 "rows",
-                &[CollectionRecord::new(
+                &[UiCollectionRecord::new(
                     1_i64,
-                    vec![CollectionField::new("value", f64::INFINITY)],
+                    vec![UiCollectionField::new("value", f64::INFINITY)],
                 )],
             )
             .is_err()
@@ -125,9 +129,9 @@ fn unmounted() {
     let outcome = (|| {
         let ui = presentation();
         assert!(!ui.set_binding("caption", true)?);
-        assert!(!ui.apply_bindings(&[BindingWrite::new("first", true)])?);
+        assert!(!ui.apply_bindings(&[UiBindingWrite::new("first", true)])?);
         assert!(!ui.replace_collection("rows", &[])?);
-        assert!(!ui.apply_collection_diff("rows", &[CollectionChange::Clear])?);
+        assert!(!ui.apply_collection_diff("rows", &[UiCollectionChange::Clear])?);
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -361,10 +365,10 @@ fn document_writes_on_an_unmounted_canvas_are_refused() {
 
 #[test]
 fn owned_values_convert_from_their_plain_spellings() {
-    assert_eq!(PresentationValue::from("text"), PresentationValue::Text("text".into()));
-    assert_eq!(CollectionKey::from(3_i64), CollectionKey::Integer(3));
+    assert_eq!(UiValue::from("text"), UiValue::Text("text".into()));
+    assert_eq!(UiCollectionKey::from(3_i64), UiCollectionKey::Integer(3));
     assert_eq!(
-        CollectionKey::from("key".to_string()),
-        CollectionKey::Text("key".into())
+        UiCollectionKey::from("key".to_string()),
+        UiCollectionKey::Text("key".into())
     );
 }

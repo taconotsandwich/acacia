@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use acacia_audio::ConcurrencySettings;
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -137,7 +137,7 @@ impl AudioPanel for ConcurrencyPanel {
         host.set_text(PROBLEMS, &problems)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
         if let Some(value) = action_text(&action)? {
             self.typed.insert(id, value);

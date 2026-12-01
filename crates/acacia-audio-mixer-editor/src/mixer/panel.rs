@@ -1,7 +1,7 @@
 //! The mixer panel: the declared buses, and the commands that change them.
 
 use acacia_audio::{AudioEventDefinition, SnapshotData};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -63,7 +63,7 @@ impl AudioPanel for MixerPanel {
         host.set_text(BUSES, &buses)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
         if let Some(text) = action_text(&action)? {
             match id.as_str() {

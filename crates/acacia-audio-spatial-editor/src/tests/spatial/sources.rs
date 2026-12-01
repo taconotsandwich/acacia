@@ -1,9 +1,10 @@
 use std::f32::consts::FRAC_PI_2;
 
+use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec3};
 
-use super::{all_on_sphere, at, double, fields, handle, near, ray_through};
+use super::{at, double, fields, handle, near, ray_through};
 use crate::spatial::{
     fields::Fields,
     geometry::{Pose, Ray},
@@ -34,9 +35,16 @@ fn a_source_draws_its_distances_and_offers_them_as_handles() {
     let center = Vec3::new(1.0, 2.0, 3.0);
     let gizmo = source::source(&audio_source(false), at(center));
     assert_eq!(gizmo.handles.len(), 2, "a closed cone offers no handles");
-    let (near_sphere, far_sphere) = gizmo.segments.split_at(gizmo.segments.len() / 2);
-    assert!(all_on_sphere(near_sphere, center, 2.0));
-    assert!(all_on_sphere(far_sphere, center, 10.0));
+    assert!(matches!(
+        gizmo.shapes.as_slice(),
+        [
+            ToolShape::WireSphere { center: c1, radius: r1, .. },
+            ToolShape::WireSphere { center: c2, radius: r2, .. },
+        ] if near(Vec3::from_array(*c1), center)
+            && (*r1 - 2.0).abs() < 1e-3
+            && near(Vec3::from_array(*c2), center)
+            && (*r2 - 10.0).abs() < 1e-3
+    ));
     assert!(near(handle(&gizmo, "MinDistance").at, center + Vec3::X * 2.0));
     assert!(near(handle(&gizmo, "MaxDistance").at, center + Vec3::X * 10.0));
 }
@@ -120,8 +128,14 @@ fn a_listener_draws_forward_and_up_and_offers_no_handle() {
     };
     let gizmo = gizmo::of(LISTENER, &Fields::default(), pose).unwrap();
     assert!(gizmo.handles.is_empty());
-    assert_eq!(gizmo.segments.len(), 2);
-    assert!(near(gizmo.segments[0].to, Vec3::X * 2.0), "forward");
-    assert!(near(gizmo.segments[1].to, Vec3::new(1.0, 1.0, 0.0)), "up");
+    assert_eq!(gizmo.shapes.len(), 2);
+    assert!(
+        matches!(gizmo.shapes[0], ToolShape::Line { to, .. } if near(Vec3::from_array(to), Vec3::X * 2.0)),
+        "forward"
+    );
+    assert!(
+        matches!(gizmo.shapes[1], ToolShape::Line { to, .. } if near(Vec3::from_array(to), Vec3::new(1.0, 1.0, 0.0))),
+        "up"
+    );
     assert!(gizmo::of(SOURCE, &audio_source(true), pose).is_some());
 }

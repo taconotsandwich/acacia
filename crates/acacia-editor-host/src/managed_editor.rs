@@ -330,17 +330,10 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let _load = bootstrap::STARTUP_LOAD_GATE
         .lock()
         .unwrap_or_else(|error| error.into_inner());
-    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
-    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let host = shared_managed_editor_host(&runtime_config)?;
-    live_host::bind(host.runtime(), &editor_dll)?;
+    let binding = EditorBinding::bind()?;
     // SAFETY: `EditorPluginBootstrap.ShutdownStartupSession` takes no
     // arguments and returns a status code.
-    let shutdown: StartupShutdownFn = unsafe {
-        host.runtime()
-            .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "ShutdownStartupSession")
-    }?;
+    let shutdown: StartupShutdownFn = unsafe { binding.fn_ptr("ShutdownStartupSession") }?;
     match shutdown() {
         0 => Ok(()),
         code => Err(ManagedEditorInvokeError::BootstrapFailed {
@@ -363,17 +356,14 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
 fn invoke_startup_code(method: &str, value: &str) -> Result<i32, ManagedEditorInvokeError> {
     let bytes = value.as_bytes();
     let bytes_len = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let (host, editor_dll) = bound_editor_host()?;
+    let binding = EditorBinding::bind()?;
     // SAFETY: every `method` passed here is an `EditorPluginBootstrap` method
     // that takes one UTF-8 string and returns `int`.
-    let invoke: StartupStringFn = unsafe { host.runtime().get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, method) }?;
+    let invoke: StartupStringFn = unsafe { binding.fn_ptr(method) }?;
     // SAFETY: `bytes` is live for `bytes_len` bytes.
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc < 0 {
-        return Err(ManagedEditorInvokeError::BootstrapFailed {
-            code: rc,
-            detail: bootstrap::read_error(host.runtime(), &editor_dll),
-        });
+        return Err(binding.failed(rc));
     }
 
     Ok(rc)
@@ -381,14 +371,105 @@ fn invoke_startup_code(method: &str, value: &str) -> Result<i32, ManagedEditorIn
 
 /// The shared editor runtime, with the live host bound, and the editor
 /// assembly its entry points are resolved from.
+#[derive(Clone)]
+pub(super) struct EditorBinding {
+    pub(super) host: &'static acacia_script_cs::hosting::bridge::CoreClrHost,
+    pub(super) assembly: PathBuf,
+}
+
+impl EditorBinding {
+    pub(super) fn bind() -> Result<Self, ManagedEditorInvokeError> {
+        let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+        let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+        let assembly = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
+        let host = shared_managed_editor_host(&runtime_config)?;
+        live_host::bind(host.runtime(), &assembly)?;
+        Ok(Self { host, assembly })
+    }
+
+    /// Resolves a managed entry point by name on `EditorPluginBootstrap`.
+    ///
+    /// # Safety
+    /// The caller must supply the exact ABI signature of `method`.
+    pub(super) unsafe fn fn_ptr<F: acacia_script_cs::hosting::managed_fn::ManagedFn>(
+        &self,
+        method: &str,
+    ) -> Result<F, acacia_script_cs::hosting::runtime::ScriptingError> {
+        // SAFETY: Forwarded to CoreClrRuntime with the caller's ABI guarantee.
+        unsafe {
+            self.host
+                .runtime()
+                .get_function_pointer(&self.assembly, BOOTSTRAP_TYPE, method)
+        }
+    }
+
+    pub(super) fn read_error(&self) -> String {
+        bootstrap::read_error(self.host.runtime(), &self.assembly)
+    }
+
+    pub(super) fn failed(&self, code: i32) -> ManagedEditorInvokeError {
+        ManagedEditorInvokeError::BootstrapFailed {
+            code,
+            detail: self.read_error(),
+        }
+    }
+
+    pub(super) fn exchange_json<Req: serde::Serialize, Resp: serde::de::DeserializeOwned>(
+        &self,
+        entry: &str,
+        what: &str,
+        request: &Req,
+    ) -> Result<Resp, ManagedEditorInvokeError> {
+        let request = serde_json::to_vec(request).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+        // SAFETY: `entry` follows the two-phase `(ptr, len, out, cap) -> i32` protocol.
+        let dispatch: unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32 = unsafe { self.fn_ptr(entry) }?;
+        // SAFETY: `dispatch` follows the two-phase exchange contract.
+        let bytes =
+            unsafe { acacia_editor_protocol::callback::exchange_bytes(&request, |r, l, o, c| dispatch(r, l, o, c)) }
+                .map_err(|error| self.map_exchange_error(error, what))?;
+        serde_json::from_slice(&bytes).map_err(|error| ManagedEditorInvokeError::BootstrapFailed {
+            code: -1,
+            detail: format!("Invalid {what}: {error}"),
+        })
+    }
+
+    pub(super) fn read_snapshot_json<Resp: serde::de::DeserializeOwned>(
+        &self,
+        entry: &str,
+        what: &str,
+    ) -> Result<Resp, ManagedEditorInvokeError> {
+        // SAFETY: `entry` follows the two-phase `(out, cap) -> i32` reader protocol.
+        let read: unsafe extern "C" fn(*mut u8, i32) -> i32 = unsafe { self.fn_ptr(entry) }?;
+        // SAFETY: `read` follows the two-phase reader contract.
+        let bytes = unsafe { acacia_editor_protocol::callback::read_bytes(|o, c| read(o, c)) }
+            .map_err(|error| self.map_exchange_error(error, what))?;
+        serde_json::from_slice(&bytes).map_err(|error| ManagedEditorInvokeError::BootstrapFailed {
+            code: -1,
+            detail: format!("Invalid managed {what} snapshot: {error}"),
+        })
+    }
+
+    pub(super) fn map_exchange_error(
+        &self,
+        error: acacia_editor_protocol::callback::ExchangeError,
+        what: &str,
+    ) -> ManagedEditorInvokeError {
+        use acacia_editor_protocol::callback::ExchangeError;
+        match error {
+            ExchangeError::RequestTooLarge => ManagedEditorInvokeError::InvalidInput,
+            ExchangeError::InvalidSize(code) => self.failed(code),
+            ExchangeError::ChangedDuringCopy(_) => ManagedEditorInvokeError::BootstrapFailed {
+                code: -1,
+                detail: format!("{what} changed during transfer"),
+            },
+        }
+    }
+}
+
 fn bound_editor_host()
 -> Result<(&'static acacia_script_cs::hosting::bridge::CoreClrHost, PathBuf), ManagedEditorInvokeError> {
-    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
-    let runtime_config = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
-    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let host = shared_managed_editor_host(&runtime_config)?;
-    live_host::bind(host.runtime(), &editor_dll)?;
-    Ok((host, editor_dll))
+    let binding = EditorBinding::bind()?;
+    Ok((binding.host, binding.assembly))
 }
 
 fn required_file(path: PathBuf) -> Result<PathBuf, ManagedEditorLoadError> {

@@ -15,11 +15,13 @@ use acacia_editor_host::{
         fixture::{build_fixture_assembly, managed_editor_dir},
     },
     session_thread::SessionThread,
-    viewport_contract::{ToolShape, ViewportViewMode},
+    viewport_contract::ViewportViewMode,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
-use acacia_editor_protocol::EditorHostRequest;
-use acacia_editor_protocol::viewport::ToolModifiers;
+use acacia_editor_protocol::{
+    EditorHostRequest,
+    viewport::{ToolModifiers, ToolShape},
+};
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, outline};

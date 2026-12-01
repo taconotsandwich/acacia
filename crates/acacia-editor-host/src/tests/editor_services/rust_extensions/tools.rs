@@ -1,14 +1,13 @@
 use super::*;
 use crate::{
     input_focus::InputContext,
-    viewport_contract::ToolShape,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor::{
     dock::controller::DockWindow,
     state::{BuiltinTool, NodeDimension, ToolId},
 };
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerButton};
+use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerButton, ToolShape};
 use std::io::Write;
 
 fn source(fixture: &Fixture, revision: &str) {

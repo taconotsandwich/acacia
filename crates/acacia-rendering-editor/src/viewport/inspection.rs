@@ -56,7 +56,7 @@ impl ViewportRenderer {
 
     /// The shapes the active editor tool last handed the view to draw.
     #[doc(hidden)]
-    pub fn tool_shapes(&self) -> &[acacia_editor_host::viewport_contract::ToolShape] {
+    pub fn tool_shapes(&self) -> &[acacia_editor_protocol::viewport::ToolShape] {
         &self.tool_shapes
     }
 
