@@ -1,6 +1,7 @@
-use super::{Color, Color32, RangeInt, Rect, RectInt};
+use super::{RangeInt, Rect, RectInt};
 use crate::leaves::tests::{read, written};
 use acacia_binary::Value;
+use acacia_core::{Color, Color32};
 use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;

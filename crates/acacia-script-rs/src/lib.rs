@@ -242,6 +242,9 @@ pub use storage::{ScriptStorageError, register_script_components};
 pub use teardown::{detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown};
 pub use transitions::install_native_script_activity_observer;
 
+// Re-exported so scripts name the engine's canonical color types at the crate root.
+pub use acacia_core::{Color, Color32};
+
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.
 pub use acacia_scripting_core::ScriptTypeId;

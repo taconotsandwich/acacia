@@ -364,13 +364,13 @@ public static class AnimationCurveExtensions
         return curve.Interpolation switch
         {
             InterpolationMode.Step => curve.SampleStep(time),
-            InterpolationMode.Linear => LinearColor.ToColor(
-                Vector4.Lerp(LinearColor.FromColor(a), LinearColor.FromColor(b), alpha)),
-            InterpolationMode.CubicSpline => LinearColor.ToColor(CatmullRom(
-                LinearColor.FromColor(idx > 0 ? kfs[idx - 1].Value : a),
-                LinearColor.FromColor(a),
-                LinearColor.FromColor(b),
-                LinearColor.FromColor(idx + 2 < kfs.Count ? kfs[idx + 2].Value : b),
+            InterpolationMode.Linear => Color.FromLinear(
+                Vector4.Lerp(a.ToLinear(), b.ToLinear(), alpha)),
+            InterpolationMode.CubicSpline => Color.FromLinear(CatmullRom(
+                (idx > 0 ? kfs[idx - 1].Value : a).ToLinear(),
+                a.ToLinear(),
+                b.ToLinear(),
+                (idx + 2 < kfs.Count ? kfs[idx + 2].Value : b).ToLinear(),
                 alpha)),
             _ => a,
         };
@@ -418,42 +418,5 @@ public static class AnimationCurveExtensions
             + (-p0 + p2) * t
             + (p0 * 2f - p1 * 5f + p2 * 4f - p3) * t2
             + (-p0 + p1 * 3f - p2 * 3f + p3) * t3) * 0.5f;
-    }
-}
-
-/// <summary>
-/// The space curve interpolation and timeline blending mix <see cref="Color"/> values in.
-/// The component colors a property track can bind (<c>SpriteRenderer.Color</c>,
-/// <c>TextRenderer.Color</c>) are authored sRGB-encoded and decoded to linear by the renderer,
-/// so RGB is decoded to linear light before any weighting and encoded back afterwards; alpha
-/// is already linear and passes through. One conversion shared by both paths keeps a sampled
-/// curve and a blend of such samples in agreement.
-/// </summary>
-internal static class LinearColor
-{
-    /// <summary>Decode an sRGB-encoded color to linear-light RGB with alpha in W.</summary>
-    internal static Vector4 FromColor(Color color) =>
-        new(Decode(color.R), Decode(color.G), Decode(color.B), color.A);
-
-    /// <summary>
-    /// Encode linear-light RGB back to sRGB. Channels are clamped to [0, 1] first so cubic
-    /// overshoot and float rounding stay inside the range <see cref="Color"/> accepts.
-    /// </summary>
-    internal static Color ToColor(Vector4 linear) =>
-        new(Encode(linear.X), Encode(linear.Y), Encode(linear.Z), Math.Clamp(linear.W, 0f, 1f));
-
-    // IEC 61966-2-1 transfer functions, the ones the renderer decodes with. Evaluated in double
-    // so a decode/encode round trip stays within one ulp and white stays exactly 1; float math
-    // drifts by several ulps and encodes 1 as 0.99999994.
-    private static float Decode(float encoded)
-    {
-        double c = encoded;
-        return (float)(c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4));
-    }
-
-    private static float Encode(float linear)
-    {
-        double c = Math.Clamp(linear, 0f, 1f);
-        return (float)(c <= 0.0031308 ? c * 12.92 : 1.055 * Math.Pow(c, 1.0 / 2.4) - 0.055);
     }
 }

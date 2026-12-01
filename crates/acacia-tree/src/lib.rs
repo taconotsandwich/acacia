@@ -36,7 +36,7 @@ pub use codec::{TreeCodec, TreeKey, TreeObject, read_new_object, read_object, si
 pub use collections::TreeSetElement;
 pub use enums::{TreeEnum, decode_enum_key, encode_enum_key, read_enum, write_enum};
 pub use error::TreeError;
-pub use math::{Color, Color32, RangeInt, Rect, RectInt};
+pub use math::{RangeInt, Rect, RectInt};
 pub use reader::{
     DATA_TYPE_KEY, LoadMode, TreeReader, array_of, duplicate, integer_key, lookup, narrow_key, string_key, table_of,
     uint64_key,

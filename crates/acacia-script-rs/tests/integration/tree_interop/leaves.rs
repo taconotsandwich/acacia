@@ -1,8 +1,8 @@
 use super::types::{TreeAction, TreeDamage};
 use crate::support::tree_fixture;
 use acacia_core::{AssetRef, Entity, Resource};
-use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, Color, Color32, LoadMode, RangeInt, Rect, RectInt};
+use acacia_script_rs::tree::{self, LoadMode, RangeInt, Rect, RectInt};
+use acacia_script_rs::{Color, Color32, serializable};
 use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
