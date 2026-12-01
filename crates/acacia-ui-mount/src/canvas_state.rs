@@ -89,6 +89,10 @@ impl UiDocumentAssets {
     pub fn get(&self, id: AssetId) -> Option<&Arc<CompiledUiDocument>> {
         self.documents.get(&id)
     }
+
+    pub fn remove(&mut self, id: AssetId) -> Option<Arc<CompiledUiDocument>> {
+        self.documents.remove(&id)
+    }
 }
 
 impl Default for UiDocumentAssets {

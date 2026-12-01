@@ -7,6 +7,7 @@ fn context(font_size: f32, root_font_size: f32) -> Context {
         root_font_size,
         viewport: Viewport::ZERO,
         safe_area: SafeArea::ZERO,
+        ..Context::default()
     }
 }
 

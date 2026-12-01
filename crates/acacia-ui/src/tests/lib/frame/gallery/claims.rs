@@ -135,6 +135,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "checked"),
             (Attribute, "disabled"),
             (Attribute, "indeterminate"),
+            (Attribute, "inputmode"),
             (Attribute, "label"),
             (Attribute, "max"),
             (Attribute, "maxlength"),
@@ -198,6 +199,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::draw_lists,
         entries: &[(Element, "ui-draw")],
+    },
+    Scenario {
+        assert: core::input_prompts,
+        entries: &[(Element, "input-prompt"), (Attribute, "action"), (Attribute, "scheme")],
     },
     Scenario {
         assert: core::document_images,

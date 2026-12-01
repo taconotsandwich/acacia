@@ -107,6 +107,7 @@ pub(crate) fn ui_keyboard_arbitration(
                     | SystemContextRole::UiFocus { .. }
                     | SystemContextRole::UiTextInput { .. }
                     | SystemContextRole::UiModal { .. }
+                    | SystemContextRole::UiScreen { .. }
                     | SystemContextRole::ScriptCursor { .. }
             )
         ) {

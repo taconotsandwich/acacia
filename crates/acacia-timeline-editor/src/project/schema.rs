@@ -57,6 +57,7 @@ pub const BUILTIN_TRACK_TYPES: &[&str] = &[
     "CameraCut",
     "CameraBlend",
     "Playable",
+    "UiProperty",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -222,6 +223,15 @@ fn builtin_track_schema(type_name: &str) -> TrackSchema {
         "Transform2DRotation" => curve(Float, Nodes2D),
         "AnimationOverride" => TrackSchema {
             track: const { &[required("parameter", "Parameter", FieldKind::Text)] },
+            ..curve(Float, AnyNode)
+        },
+        "UiProperty" => TrackSchema {
+            track: const {
+                &[
+                    required("element", "Element", FieldKind::Text),
+                    required("property", "Property", FieldKind::Text),
+                ]
+            },
             ..curve(Float, AnyNode)
         },
         "Activation" => event(

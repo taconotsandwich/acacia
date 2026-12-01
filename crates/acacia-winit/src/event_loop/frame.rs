@@ -220,6 +220,10 @@ impl AcaciaApp {
                 | WindowCommand::SetCursorImage { id, .. } => {
                     self.apply_pointer_command(event_loop, id, &cmd)
                 }
+                WindowCommand::SetTextInputPurpose { id, purpose } => {
+                    self.update_window_state(id, |state| state.text_input_purpose = purpose);
+                    self.apply_text_capture(id);
+                }
                 WindowCommand::SetTextInputEnabled { id, enabled } => {
                     self.update_window_state(id, |state| state.text_input_enabled = enabled);
                     self.apply_text_capture(id);

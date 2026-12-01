@@ -119,3 +119,11 @@ target_component = "Transform2D"
 target_property = "scale"
 value_type = "Vec2"
 binder = "Transform2DScaleBinder"
+
+# -- UI property tracks -----------------------------------------------------
+
+[[track_types]]
+name = "UiProperty"
+target_component = "UICanvas"
+builtin = true
+binder = "UiPropertyBinder"

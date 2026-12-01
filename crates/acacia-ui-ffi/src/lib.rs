@@ -39,6 +39,17 @@ pub use render_texture::{acacia_ui_element_render_texture_set, acacia_ui_element
 mod direct;
 pub use direct::{acacia_ui_presentation_execute, acacia_ui_presentation_result_release};
 
+#[path = "ui/timeline.rs"]
+mod timeline;
+pub use helpers::FfiUiElementTarget;
+pub use timeline::{acacia_ui_timeline_override_set, acacia_ui_timeline_resolve_element, acacia_ui_timeline_value_set};
+
+#[path = "ui/screen_flow.rs"]
+mod screen_flow;
+pub use screen_flow::{
+    acacia_ui_screen_depth, acacia_ui_screen_pop, acacia_ui_screen_push, acacia_ui_screen_replace, acacia_ui_screen_top,
+};
+
 #[path = "ui/text_renderer.rs"]
 mod text_renderer;
 pub use text_renderer::{
@@ -85,6 +96,14 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_element_texture_set,
         acacia_ui_presentation_execute,
         acacia_ui_presentation_result_release,
+        acacia_ui_timeline_resolve_element,
+        acacia_ui_timeline_override_set,
+        acacia_ui_timeline_value_set,
+        acacia_ui_screen_push,
+        acacia_ui_screen_replace,
+        acacia_ui_screen_pop,
+        acacia_ui_screen_depth,
+        acacia_ui_screen_top,
         acacia_ui_text_renderer_add,
         acacia_ui_text_renderer_get,
         acacia_ui_text_renderer_remove,

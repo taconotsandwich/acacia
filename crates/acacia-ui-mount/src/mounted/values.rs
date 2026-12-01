@@ -174,7 +174,19 @@ impl MountedUiInstance {
         self.set_image_source_at(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
     }
 
-    pub(crate) fn set_image_source_at(&mut self, idx: u32, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
+    /// Write or clear an element's runtime display text override directly.
+    pub fn set_runtime_text_at(&mut self, idx: u32, text: Option<&str>) -> bool {
+        let next = text.map(str::to_owned);
+        if self.nodes[idx as usize].text == next {
+            return false;
+        }
+        self.nodes[idx as usize].text = next;
+        self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        true
+    }
+
+    pub fn set_image_source_at(&mut self, idx: u32, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
         if self.nodes[idx as usize].image_source == source {
             return false;
         }

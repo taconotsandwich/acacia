@@ -1041,6 +1041,8 @@ files = [
   "Timeline/TimelineTomlReaders.cs",
   "Timeline/TimelineTomlText.cs",
   "Timeline/TimelineTrack.cs",
+  "Timeline/TimelineUiPropertyClip.cs",
+  "Timeline/UiPropertyBinder.cs",
   "Timeline/TimelineValidator.Clips.cs",
   "Timeline/TimelineValidator.cs",
   "Timeline/TrackGroup.cs",
@@ -1088,6 +1090,12 @@ requirements = [["acacia-tweening"], ["acacia-rendering3d"]]
 files = ["Tweening/TweenTargets.Material.cs"]
 
 [[projects.groups]]
+requirements = [["acacia-timeline"], ["acacia-ui"]]
+files = [
+  "Timeline/UiPropertyBinder.UI.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-ui"]]
 files = [
   "Tweening/Tween.UI.cs",
@@ -1121,6 +1129,7 @@ files = [
   "UI/UIPresentationFocus.cs",
   "UI/UIPresentationScroll.cs",
   "UI/UIPresentationTree.cs",
+  "UI/UIScreenStack.cs",
   "UI/UIWorldPlacement.cs",
   "UI/UiAbi.g.cs",
   "UI/UiKeywordId.g.cs",

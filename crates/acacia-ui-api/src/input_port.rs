@@ -233,6 +233,55 @@ pub struct UiInputKeyTransition {
     pub modifiers: UiActionModifiers,
 }
 
+/// Semantic purpose of a claimed text input field, mirrored from `acacia-window`.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UiTextInputPurpose {
+    #[default]
+    Text = 0,
+    Number = 1,
+    Decimal = 2,
+    Email = 3,
+    Url = 4,
+    Password = 5,
+    Search = 6,
+    Phone = 7,
+}
+
+/// High-level category of the active UI-driving input device.
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UiInputDeviceKind {
+    #[default]
+    KeyboardMouse = 0,
+    Gamepad = 1,
+    Touch = 2,
+    Other = 3,
+}
+
+/// Screen flow entry published to the input crate to maintain `ContextStack` entries.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UiScreenContextClaim {
+    pub screen_id: u64,
+    pub priority: i32,
+    pub name: String,
+    pub map: String,
+    pub modal: bool,
+}
+
+/// Resolved binding display label and glyph asset for an authored `<input-prompt>` element.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UiInputPromptInfo {
+    pub action: String,
+    pub scheme: Option<String>,
+    pub active_scheme: Option<String>,
+    pub device_id: Option<u32>,
+    pub device_kind: UiInputDeviceKind,
+    pub control_path: Option<String>,
+    pub display_name: String,
+    pub glyph_asset_id: Option<[u8; 16]>,
+}
+
 /// One keyboard/action step filled by `acacia-input` for a window.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct UiInputKeyStep {
@@ -259,6 +308,7 @@ pub struct UiInputKeyStep {
     pub pressed_keys: Vec<UiInputKeyPress>,
     /// Key transitions (`Start`, `End`, `Cancel`) to publish via `UiEventId::Key`.
     pub key_events: Vec<UiInputKeyTransition>,
+    pub submit_from_keyboard: bool,
 }
 
 /// Complete per-window input snapshot built by `acacia-input` for UI routing.
@@ -271,6 +321,8 @@ pub struct UiInputWindowFrame {
     pub start: UiInputPointerStep,
     pub pointer_steps: Vec<UiInputPointerStep>,
     pub key_steps: Vec<UiInputKeyStep>,
+    pub active_device_kind: UiInputDeviceKind,
+    pub active_scheme: Option<String>,
 }
 
 /// Per-contact input handed from UI hit-testing into `acacia-input`'s shared
@@ -397,6 +449,8 @@ pub struct UiWindowReport {
     pub claimed_keys: Vec<String>,
     pub owns_pointer: bool,
     pub cursor_request: Option<UiCursorRequest>,
+    pub text_input_purpose: UiTextInputPurpose,
+    pub screens: Vec<UiScreenContextClaim>,
 }
 
 /// The shared ECS resource mediating `acacia-input` and `acacia-ui-input`.
@@ -406,6 +460,10 @@ pub struct UiInputPort {
     pub pending_forget_nodes: Vec<(u64, Vec<u32>)>,
     pub backend_installed: bool,
     gesture_port: Box<dyn UiGesturePort>,
+    pub prompts: Vec<UiInputPromptInfo>,
+    pub active_scheme: Option<String>,
+    pub active_device_kind: UiInputDeviceKind,
+    pub native_touch_osk_active: bool,
 }
 
 impl Default for UiInputPort {
@@ -416,6 +474,10 @@ impl Default for UiInputPort {
             pending_forget_nodes: Vec::new(),
             backend_installed: false,
             gesture_port: Box::new(NoopGesturePort),
+            prompts: Vec::new(),
+            active_scheme: None,
+            active_device_kind: UiInputDeviceKind::KeyboardMouse,
+            native_touch_osk_active: false,
         }
     }
 }
@@ -470,5 +532,63 @@ impl UiInputPort {
         for (canvas_key, nodes) in self.pending_forget_nodes.drain(..) {
             self.gesture_port.forget_nodes(canvas_key, &nodes);
         }
+    }
+}
+
+impl UiInputPort {
+    /// Publish resolved control prompt entries and active scheme/device category for `<input-prompt>`.
+    pub fn set_prompts(
+        &mut self,
+        active_scheme: Option<String>,
+        active_device_kind: UiInputDeviceKind,
+        prompts: Vec<UiInputPromptInfo>,
+    ) {
+        self.active_scheme = active_scheme;
+        self.active_device_kind = active_device_kind;
+        self.prompts = prompts;
+    }
+
+    /// Resolve prompt display name and glyph metadata for `action` (and optional explicit `scheme`).
+    pub fn resolve_prompt(&self, action: &str, scheme: Option<&str>) -> Option<&UiInputPromptInfo> {
+        let requested = scheme.map(str::trim).filter(|s| !s.is_empty());
+        if let Some(target_scheme) = requested {
+            return self
+                .prompts
+                .iter()
+                .find(|entry| entry.action == action && entry.scheme.as_deref() == Some(target_scheme))
+                .or_else(|| {
+                    self.prompts.iter().find(|entry| {
+                        entry.action == action
+                            && entry
+                                .scheme
+                                .as_deref()
+                                .is_some_and(|s| s.eq_ignore_ascii_case(target_scheme))
+                    })
+                });
+        }
+        self.prompts
+            .iter()
+            .find(|entry| entry.action == action && entry.scheme.is_none())
+            .or_else(|| self.prompts.iter().find(|entry| entry.action == action))
+    }
+
+    pub fn set_native_touch_osk_active(&mut self, active: bool) {
+        self.native_touch_osk_active = active;
+    }
+
+    pub fn native_touch_osk_active(&self) -> bool {
+        self.native_touch_osk_active
+    }
+
+    pub fn active_device_kind(&self) -> UiInputDeviceKind {
+        self.active_device_kind
+    }
+
+    pub fn active_scheme(&self) -> Option<&str> {
+        self.active_scheme.as_deref()
+    }
+
+    pub fn prompts(&self) -> &[UiInputPromptInfo] {
+        &self.prompts
     }
 }

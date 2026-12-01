@@ -1,0 +1,483 @@
+//! In-engine modal-screen on-screen keyboard fallback for gamepad/controller text entry.
+//!
+//! When a non-keyboard controller activates an editable text control and no
+//! platform native touch OSK is active, this opens a modal screen onto
+//! [`UiScreenStack`] with layout/character sets tailored to [`UiTextInputPurpose`],
+//! publishes [`UiKeyboardInsets`] so CSS `env(keyboard-inset-bottom)` responds,
+//! supports `UI/Navigate`, `UI/Submit`, and `UI/Cancel`, and commits edited text
+//! back into the claimed input field while restoring focus on close.
+
+use std::collections::HashMap;
+
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{Resource, World};
+use acacia_loader::Handle;
+use acacia_ui_api::input_port::{UiInputPort, UiTextInputPurpose};
+use acacia_ui_api::{UiActionModifiers, UiElementId};
+use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_mount::action_events::{UiActionSink, UiActionSource};
+use acacia_ui_mount::canvas::{
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, register_canvas_components,
+};
+use acacia_ui_mount::canvas_state::UiDocumentAssets;
+use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenDescriptor, UiScreenStack};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::controls::{field_edit, field_variant};
+use acacia_ui_mount::systems::{push_text_changed, push_ui_event};
+use acacia_ui_text::{TextEditKeys, TextFieldOp};
+use acacia_window::{WindowId, WindowState, Windows};
+
+/// Bottom inset (in layout pixels) reserved when the modal fallback OSK is active.
+pub const OSK_KEYBOARD_INSET_HEIGHT: f32 = 220.0;
+
+const OSK_TEXT_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_text.uic"));
+const OSK_EMAIL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_email.uic"));
+const OSK_URL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_url.uic"));
+const OSK_NUMBER_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_number.uic"));
+const OSK_DECIMAL_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_decimal.uic"));
+const OSK_PHONE_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/osk_phone.uic"));
+
+const SYMBOL_BANK: &[char] = &[
+    '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '!', '@', '#', '$', '%', '&', '*', '(', ')', '-', '_', '=', '+',
+    '/', '?', ':', ';', ',',
+];
+
+#[derive(Clone, Debug)]
+struct ActiveOskSession {
+    screen_id: u64,
+    canvas: Entity,
+    doc_id: AssetId,
+    target_canvas: Entity,
+    target_element: UiElementId,
+    purpose: UiTextInputPurpose,
+    draft: String,
+    shift: bool,
+    symbols: bool,
+    alpha_slots: Vec<(u32, String)>,
+}
+
+/// Manages active per-window modal on-screen keyboard sessions.
+#[derive(Debug, Default)]
+pub struct UiOnScreenKeyboard {
+    sessions: HashMap<WindowId, ActiveOskSession>,
+}
+
+impl Resource for UiOnScreenKeyboard {}
+
+impl UiOnScreenKeyboard {
+    pub fn is_open_on(&self, window: WindowId) -> bool {
+        self.sessions.contains_key(&window)
+    }
+
+    pub fn active_canvas(&self, window: WindowId) -> Option<Entity> {
+        self.sessions.get(&window).map(|s| s.canvas)
+    }
+
+    pub fn active_purpose(&self, window: WindowId) -> Option<UiTextInputPurpose> {
+        self.sessions.get(&window).map(|s| s.purpose)
+    }
+
+    pub fn active_draft(&self, window: WindowId) -> Option<&str> {
+        self.sessions.get(&window).map(|s| s.draft.as_str())
+    }
+}
+
+/// Whether the platform backend reported a native touch on-screen keyboard active on `window`.
+pub fn is_native_touch_osk_active(world: &World, window: WindowId, port: &UiInputPort) -> bool {
+    if port.native_touch_osk_active() {
+        return true;
+    }
+    if world
+        .get_resource::<Windows>()
+        .is_some_and(|w| w.get(window).is_some_and(|ws| ws.native_touch_osk_active))
+    {
+        return true;
+    }
+    world
+        .get_resource::<WindowState>()
+        .is_some_and(|ws| ws.id == window && ws.native_touch_osk_active)
+}
+
+/// Open the modal gamepad OSK on `window` bound to `target_element` in `target_canvas`.
+pub fn open_for_field(
+    world: &mut World,
+    window: WindowId,
+    target_canvas: Entity,
+    target_element: UiElementId,
+    target_node: u32,
+    purpose: UiTextInputPurpose,
+) {
+    if world
+        .get_resource::<UiOnScreenKeyboard>()
+        .is_some_and(|osk| osk.is_open_on(window))
+    {
+        return;
+    }
+    let initial_draft = world
+        .get_resource::<UiDocumentStore>()
+        .and_then(|store| {
+            store
+                .get(target_canvas)
+                .and_then(|state| state.direct_text_content(target_node))
+        })
+        .unwrap_or_default();
+
+    let bytes = template_bytes_for_purpose(purpose);
+    let doc = CompiledUiDocument::from_bytes(bytes).expect("embedded OSK document decodes cleanly");
+    let doc_id = AssetId::new();
+    register_canvas_components(world);
+    if !world.resources().contains::<UiDocumentAssets>() {
+        world.insert_resource(UiDocumentAssets::default());
+    }
+    if !world.resources().contains::<UiDocumentStore>() {
+        world.insert_resource(UiDocumentStore::new());
+    }
+    let handle = Handle::new(doc_id);
+    let _ = handle.set_loading();
+    let _ = handle.set_loaded(doc.clone());
+    world.resource_mut::<UiDocumentAssets>().insert(doc_id, doc.clone());
+
+    if !world.resources().contains::<UiKeyboardInsets>() {
+        world.insert_resource(UiKeyboardInsets::default());
+    }
+    if !world.resources().contains::<UiOnScreenKeyboard>() {
+        world.insert_resource(UiOnScreenKeyboard::default());
+    }
+
+    let ui_canvas = UICanvas {
+        document: handle,
+        mode: RenderMode::ScreenSpaceOverlay,
+        scale_mode: CanvasScaleMode::ConstantPixelSize,
+        target_window: window,
+        sort_layer: u8::MAX,
+        sort_order: i16::MAX,
+        target_camera: None,
+        world_placement: None,
+        reference_resolution: [960.0, 540.0],
+        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: true,
+        face_camera: false,
+        clock: None,
+    };
+    let build_cfg = UICanvasBuildConfig {
+        target_window: window,
+        ..UICanvasBuildConfig::from_canvas(&ui_canvas)
+    };
+    let osk_canvas = world.spawn();
+    world.insert(osk_canvas, ui_canvas);
+    let mounted = build_canvas_state_from_doc(&doc, None, build_cfg);
+    world.resource_mut::<UiDocumentStore>().insert(osk_canvas, mounted);
+
+    let screen_id = UiScreenStack::push_screen(
+        world,
+        UiScreenDescriptor {
+            canvas: osk_canvas,
+            modal: true,
+            cancel_pops: true,
+            context_map: None,
+            priority: 10,
+            name: Some(format!("ui.osk.{}", window.0)),
+            manage_visibility: true,
+        },
+    );
+
+    world
+        .resource_mut::<UiKeyboardInsets>()
+        .0
+        .insert(window, OSK_KEYBOARD_INSET_HEIGHT);
+
+    UiScreenStack::seat_pending_initial_focus(world);
+
+    let alpha_slots = collect_alpha_slots(world, osk_canvas);
+    world.resource_mut::<UiOnScreenKeyboard>().sessions.insert(
+        window,
+        ActiveOskSession {
+            screen_id,
+            canvas: osk_canvas,
+            doc_id,
+            target_canvas,
+            target_element,
+            purpose,
+            draft: initial_draft,
+            shift: false,
+            symbols: false,
+            alpha_slots,
+        },
+    );
+    sync_draft_preview(world, window);
+}
+
+/// Handle one invoked OSK button action (`data-osk-key`) on `window`.
+pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
+    enum Outcome {
+        Updated,
+        ToggleLabels { shift: bool, symbols: bool },
+        Done,
+        Cancel,
+    }
+
+    let outcome = {
+        let Some(osk) = world.get_resource_mut::<UiOnScreenKeyboard>() else {
+            return;
+        };
+        let Some(session) = osk.sessions.get_mut(&window) else {
+            return;
+        };
+        match key_attr {
+            "space" => {
+                session.draft.push(' ');
+                Outcome::Updated
+            }
+            "backspace" => {
+                session.draft.pop();
+                Outcome::Updated
+            }
+            "shift" => {
+                session.shift = !session.shift;
+                session.symbols = false;
+                Outcome::ToggleLabels {
+                    shift: session.shift,
+                    symbols: session.symbols,
+                }
+            }
+            "symbols" => {
+                session.symbols = !session.symbols;
+                Outcome::ToggleLabels {
+                    shift: session.shift,
+                    symbols: session.symbols,
+                }
+            }
+            "done" => Outcome::Done,
+            "cancel" => Outcome::Cancel,
+            other => {
+                let Some(text) = other.strip_prefix("char:") else {
+                    return;
+                };
+                for ch in text.chars() {
+                    if session.shift && !session.symbols && ch.is_ascii_alphabetic() {
+                        session.draft.push(ch.to_ascii_uppercase());
+                    } else {
+                        session.draft.push(ch);
+                    }
+                }
+                Outcome::Updated
+            }
+        }
+    };
+
+    match outcome {
+        Outcome::Updated => sync_draft_preview(world, window),
+        Outcome::ToggleLabels { shift, symbols } => apply_key_mode_labels(world, window, shift, symbols),
+        Outcome::Done => close_session(world, window, true, true),
+        Outcome::Cancel => close_session(world, window, false, true),
+    }
+}
+
+/// Clean up any active OSK session whose screen was popped externally (e.g. via `UI/Cancel`).
+pub fn reconcile_closed_screens(world: &mut World) {
+    let closed_windows: Vec<WindowId> = {
+        let Some(osk) = world.get_resource::<UiOnScreenKeyboard>() else {
+            return;
+        };
+        let stack = world.get_resource::<UiScreenStack>();
+        osk.sessions
+            .iter()
+            .filter_map(|(&window, session)| {
+                let alive_on_stack = stack
+                    .as_deref()
+                    .is_some_and(|s| s.find_by_id(session.screen_id).is_some());
+                (!alive_on_stack).then_some(window)
+            })
+            .collect()
+    };
+    for window in closed_windows {
+        close_session(world, window, false, false);
+    }
+}
+
+fn close_session(world: &mut World, window: WindowId, commit: bool, pop_screen: bool) {
+    let Some(session) = world
+        .get_resource_mut::<UiOnScreenKeyboard>()
+        .and_then(|osk| osk.sessions.remove(&window))
+    else {
+        return;
+    };
+
+    if commit {
+        commit_draft_to_target(world, window, &session);
+    }
+
+    if pop_screen {
+        let _ = UiScreenStack::pop_screen(world, window);
+    }
+
+    if let Some(insets) = world.get_resource_mut::<UiKeyboardInsets>() {
+        insets.0.remove(&window);
+    }
+    if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
+        store.remove(session.canvas);
+    }
+    if let Some(assets) = world.get_resource_mut::<UiDocumentAssets>() {
+        assets.remove(session.doc_id);
+    }
+    let _ = world.despawn(session.canvas);
+}
+
+fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveOskSession) {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        return;
+    };
+    let Some(state) = store.get_mut(session.target_canvas) else {
+        return;
+    };
+    let Ok(control) = state.resolve(session.target_element) else {
+        return;
+    };
+
+    field_edit::apply_op(state, control, TextFieldOp::SelectAll);
+    let committed = if session.draft.is_empty() {
+        field_edit::edit(
+            state,
+            control,
+            TextFieldOp::Keys(TextEditKeys {
+                backspace: true,
+                ..Default::default()
+            }),
+        )
+        .unwrap_or_default()
+    } else {
+        field_edit::edit(state, control, TextFieldOp::Commit(&session.draft)).unwrap_or_else(|| session.draft.clone())
+    };
+    if field_variant::is_numeric(state.view(), control) {
+        field_variant::finish_number(state, control);
+    }
+
+    let final_text = state.direct_text_content(control).unwrap_or(committed);
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
+    if let Some(sink) = stream.as_mut() {
+        push_text_changed(
+            sink,
+            session.target_canvas,
+            UiActionSource::new(state, control),
+            window,
+            UiActionModifiers::EMPTY,
+            &final_text,
+        );
+    }
+    push_ui_event(
+        stream.as_mut(),
+        session.target_canvas,
+        UiActionSource::new(state, control),
+        window,
+        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
+        UiActionModifiers::EMPTY,
+        acacia_ui_api::UiActionPayloadData::Command(acacia_ui_api::UiActionCommand {
+            action: acacia_ui_mount::action_id_for_node(state.dom(), control)
+                .unwrap_or(acacia_ui_api::UiActionId::ZERO),
+            argument: acacia_ui_api::UiOptionValue::none(),
+        }),
+    );
+}
+
+fn sync_draft_preview(world: &mut World, window: WindowId) {
+    let Some((canvas, preview_text)) = world.get_resource::<UiOnScreenKeyboard>().and_then(|osk| {
+        osk.sessions.get(&window).map(|session| {
+            let shown = if session.purpose == UiTextInputPurpose::Password {
+                "*".repeat(session.draft.chars().count())
+            } else if session.draft.is_empty() {
+                " ".to_owned()
+            } else {
+                session.draft.clone()
+            };
+            (session.canvas, shown)
+        })
+    }) else {
+        return;
+    };
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    let Some(state) = store.get_mut(canvas) else {
+        return;
+    };
+    let Some(draft_idx) = state.dom().query_selector("#osk-draft") else {
+        return;
+    };
+    let _ = state.write_text_at(draft_idx, &preview_text);
+}
+
+fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
+    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        return Vec::new();
+    };
+    let Some(state) = store.get(canvas) else {
+        return Vec::new();
+    };
+    let mut slots = Vec::new();
+    for (idx, _) in state.dom().nodes.iter().enumerate() {
+        let node_idx = idx as u32;
+        if let Some(key) = state.view().value(node_idx, "data-osk-key")
+            && let Some(suffix) = key.strip_prefix("char:")
+            && suffix.len() == 1
+            && suffix.chars().all(|c| c.is_ascii_alphabetic())
+        {
+            slots.push((node_idx, suffix.to_owned()));
+        }
+    }
+    slots
+}
+
+fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbols: bool) {
+    let Some((canvas, alpha_slots)) = world
+        .get_resource::<UiOnScreenKeyboard>()
+        .and_then(|osk| osk.sessions.get(&window).map(|s| (s.canvas, s.alpha_slots.clone())))
+    else {
+        return;
+    };
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    let Some(state) = store.get_mut(canvas) else {
+        return;
+    };
+
+    for idx in 0..state.node_count() {
+        let node_idx = idx as u32;
+        if state.dom().nodes[idx].tag != "button" {
+            continue;
+        }
+        if state.view().value(node_idx, "data-osk-key") == Some("symbols") {
+            let label = if symbols { "ABC" } else { "123" };
+            let _ = state.write_text_at(node_idx, label);
+        }
+    }
+    for (slot_pos, (node_idx, base)) in alpha_slots.iter().enumerate() {
+        let next_ch = if symbols {
+            SYMBOL_BANK[slot_pos % SYMBOL_BANK.len()].to_string()
+        } else if shift {
+            base.to_ascii_uppercase()
+        } else {
+            base.to_ascii_lowercase()
+        };
+        let next_key = format!("char:{next_ch}");
+        state.set_value_at(*node_idx, "data-osk-key", &next_key);
+        let _ = state.write_text_at(*node_idx, &next_ch);
+    }
+}
+
+fn template_bytes_for_purpose(purpose: UiTextInputPurpose) -> &'static [u8] {
+    match purpose {
+        UiTextInputPurpose::Number => OSK_NUMBER_BYTES,
+        UiTextInputPurpose::Decimal => OSK_DECIMAL_BYTES,
+        UiTextInputPurpose::Phone => OSK_PHONE_BYTES,
+        UiTextInputPurpose::Email => OSK_EMAIL_BYTES,
+        UiTextInputPurpose::Url => OSK_URL_BYTES,
+        UiTextInputPurpose::Text | UiTextInputPurpose::Password | UiTextInputPurpose::Search => OSK_TEXT_BYTES,
+    }
+}

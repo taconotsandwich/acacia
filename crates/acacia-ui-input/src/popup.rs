@@ -237,12 +237,13 @@ pub(super) fn dismiss(
     presses: &PressWitness,
     keyboard: &UiInputKeyStep,
     takes_keys: bool,
-) {
+) -> bool {
     let escaped = takes_keys && keyboard.cancel;
     let away = presses.away();
     if !escaped && !away {
-        return;
+        return false;
     }
+    let mut closed_by_escape = false;
     for frame in &stack.frames {
         let by_escape = escaped && frame.behavior.dismiss_on_escape;
         let by_press = away && frame.behavior.dismiss_on_click_away;
@@ -253,6 +254,7 @@ pub(super) fn dismiss(
             break;
         }
         let reason = if by_escape {
+            closed_by_escape = true;
             UiPopupReason::Escape
         } else {
             UiPopupReason::ClickAway
@@ -263,6 +265,7 @@ pub(super) fn dismiss(
             break;
         }
     }
+    closed_by_escape
 }
 
 /// Close one popup, say why it closed, and settle the focus it was holding.

@@ -156,6 +156,8 @@ public static partial class TimelineTomlLoader
                     BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry),
                 "AnimationOverride" =>
                     BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
+                "UiProperty" =>
+                    BuildUiPropertyClip(id, startTime, duration, trackEntry, clipEntry),
                 "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),
                 "Control" => BuildControlClip(id, startTime, duration, clipEntry),
                 "NestedTimeline" => BuildNestedTimelineClip(id, startTime, duration, clipEntry),
@@ -333,6 +335,63 @@ public static partial class TimelineTomlLoader
         string parameterName = ReadString(trackEntry, "parameter");
         return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }
+
+    private static TimelineClip BuildUiPropertyClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> trackEntry,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        string elementSelector = ReadString(trackEntry, "element");
+        string propertyName = ReadString(trackEntry, "property");
+        var keyframes = ReadTableList(clipEntry, "keyframes");
+        if (keyframes.Count == 0)
+        {
+            return new TimelineUiPropertyClip<float>(
+                id,
+                startTime,
+                duration,
+                elementSelector,
+                propertyName,
+                new Curve<float>(Array.Empty<CurveKey<float>>(), ReadInterpolationMode(clipEntry)));
+        }
+
+        if (!keyframes[0].TryGetValue("value", out var firstValue) || firstValue is null)
+            throw new FormatException("timeline TOML: UiProperty keyframe is missing required key 'value'");
+
+        if (firstValue is System.Collections.IEnumerable enumerable && firstValue is not string)
+        {
+            int count = 0;
+            foreach (var _ in enumerable) count++;
+            return count switch
+            {
+                2 => new TimelineUiPropertyClip<Vector2>(
+                    id, startTime, duration, elementSelector, propertyName,
+                    BuildCurveClip<Vector2>(TimelineTomlReaders.ReadVector2, id, startTime, duration, clipEntry).Curve),
+                3 => new TimelineUiPropertyClip<Vector3>(
+                    id, startTime, duration, elementSelector, propertyName,
+                    BuildCurveClip<Vector3>(TimelineTomlReaders.ReadVector3, id, startTime, duration, clipEntry).Curve),
+                4 when IsUiColorProperty(propertyName) => new TimelineUiPropertyClip<Color>(
+                    id, startTime, duration, elementSelector, propertyName,
+                    BuildCurveClip<Color>(TimelineTomlReaders.ReadColor, id, startTime, duration, clipEntry).Curve),
+                4 => new TimelineUiPropertyClip<Vector4>(
+                    id, startTime, duration, elementSelector, propertyName,
+                    BuildCurveClip<Vector4>(TimelineTomlReaders.ReadVector4, id, startTime, duration, clipEntry).Curve),
+                _ => throw new FormatException(
+                    $"timeline TOML: unsupported UiProperty vector length {count} for '{propertyName}'"),
+            };
+        }
+
+        return new TimelineUiPropertyClip<float>(
+            id, startTime, duration, elementSelector, propertyName,
+            BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry).Curve);
+    }
+
+    private static bool IsUiColorProperty(string propertyName) =>
+        propertyName.Equals("color", StringComparison.Ordinal)
+        || propertyName.EndsWith("-color", StringComparison.Ordinal)
+        || propertyName.Contains("color", StringComparison.OrdinalIgnoreCase);
 
     private static TimelineAudioClip BuildAudioClip(
         TimelineClipId id,

@@ -2,7 +2,10 @@ use acacia_app::WindowMode;
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
-use crate::{CursorIcon, PRIMARY_WINDOW_ID, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor, WindowId};
+use crate::{
+    CursorIcon, PRIMARY_WINDOW_ID, TextInputPurpose, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
+    WindowId,
+};
 
 /// Commands the engine can issue to the window backend.
 #[derive(Debug, Clone, PartialEq)]
@@ -69,6 +72,10 @@ pub enum WindowCommand {
     SetTextInputEnabled {
         id: WindowId,
         enabled: bool,
+    },
+    SetTextInputPurpose {
+        id: WindowId,
+        purpose: TextInputPurpose,
     },
     /// Where this window's platform candidate window belongs, or `None` to
     /// forget the last position.
@@ -197,6 +204,10 @@ impl WindowCommands {
 
     pub fn set_text_input_enabled_for(&mut self, id: WindowId, enabled: bool) {
         self.queue.push(WindowCommand::SetTextInputEnabled { id, enabled });
+    }
+
+    pub fn set_text_input_purpose_for(&mut self, id: WindowId, purpose: TextInputPurpose) {
+        self.queue.push(WindowCommand::SetTextInputPurpose { id, purpose });
     }
 
     pub fn set_ime_candidate_area(&mut self, area: Option<Rect>) {

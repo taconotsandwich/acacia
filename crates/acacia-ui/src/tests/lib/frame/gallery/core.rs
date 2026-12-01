@@ -145,6 +145,23 @@ pub(super) fn controls() {
     native_slider_click_on_track_sets_value();
     native_slider_keys_step_the_value();
     native_text_input_focus_type_and_edit();
+    {
+        let (world, entity) = input_canvas(
+            concat!(
+                r#"<html><body>"#,
+                r#"<input id="pin" type="text" inputmode="numeric">"#,
+                r#"<input id="dec" inputmode="decimal">"#,
+                r#"</body></html>"#,
+            ),
+            200,
+            100,
+        );
+        let state = canvas(&world, entity);
+        let pin = node_index(&world, entity, "#pin");
+        let dec = node_index(&world, entity, "#dec");
+        assert_eq!(state.value_at(pin, "inputmode"), Some("numeric"));
+        assert_eq!(state.value_at(dec, "inputmode"), Some("decimal"));
+    }
     numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface();
     password_concealment_keeps_source_caret_and_semantic_value_separate();
     search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
@@ -286,6 +303,59 @@ pub(super) fn bindings() {
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
+}
+
+pub(super) fn input_prompts() {
+    use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiInputPromptInfo};
+    use acacia_ui_paint::UiImageSource;
+
+    let (mut world, entity) = input_canvas(
+        r#"<html><body>
+            <input-prompt id="active" action="UI/Submit" />
+            <input-prompt id="ps" action="UI/Submit" scheme="PlayStation" />
+        </body></html>"#,
+        300,
+        120,
+    );
+    let xbox_glyph = uuid::Uuid::new_v4();
+    let ps_glyph = uuid::Uuid::new_v4();
+    world.insert_resource(UiInputPort::default());
+    world.resource_mut::<UiInputPort>().set_prompts(
+        Some("Xbox".to_owned()),
+        UiInputDeviceKind::Gamepad,
+        vec![
+            UiInputPromptInfo {
+                action: "UI/Submit".to_owned(),
+                scheme: None,
+                active_scheme: Some("Xbox".to_owned()),
+                device_id: Some(1),
+                display_name: "A".to_owned(),
+                control_path: Some("Gamepad/South".to_owned()),
+                glyph_asset_id: Some(*xbox_glyph.as_bytes()),
+                device_kind: UiInputDeviceKind::Gamepad,
+            },
+            UiInputPromptInfo {
+                action: "UI/Submit".to_owned(),
+                scheme: Some("PlayStation".to_owned()),
+                active_scheme: Some("PlayStation".to_owned()),
+                device_id: Some(2),
+                display_name: "Cross".to_owned(),
+                control_path: Some("Gamepad/South".to_owned()),
+                glyph_asset_id: Some(*ps_glyph.as_bytes()),
+                device_kind: UiInputDeviceKind::Gamepad,
+            },
+        ],
+    );
+    acacia_ui_mount::systems::prompt::ui_input_prompt_sync_system(&mut world);
+    let state = canvas(&world, entity);
+    let active = node_index(&world, entity, "#active");
+    let ps = node_index(&world, entity, "#ps");
+    assert_eq!(state.direct_text_content(active).as_deref(), Some("A"));
+    assert_eq!(state.direct_text_content(ps).as_deref(), Some("Cross"));
+    assert_eq!(
+        state.view().image_source(ps),
+        Some(&UiImageSource::Asset(ps_glyph.to_string()))
+    );
 }
 
 pub(super) fn widgets() {

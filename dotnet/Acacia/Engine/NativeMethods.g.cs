@@ -40514,6 +40514,198 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Resolve an authored selector or local id on a mounted UICanvas to an element handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_timeline_resolve_element")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_timeline_resolve_element_native(Entity canvas_entity, IntPtr selector, int selector_len, IntPtr out_element);
+
+    internal static StatusCode acacia_ui_timeline_resolve_element(Entity canvas_entity, IntPtr selector, int selector_len, IntPtr out_element)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_timeline_resolve_element_native(canvas_entity, selector, selector_len, out_element);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_timeline_resolve_element_native(canvas_entity, selector, selector_len, out_element);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_timeline_resolve_element", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Acquire or release timeline property priority for a UI element target.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_timeline_override_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_timeline_override_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, IntPtr property, int property_len, byte active);
+
+    internal static StatusCode acacia_ui_timeline_override_set(Entity canvas_entity, ulong element_slot, uint element_generation, IntPtr property, int property_len, byte active)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_timeline_override_set_native(canvas_entity, element_slot, element_generation, property, property_len, active);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_timeline_override_set_native(canvas_entity, element_slot, element_generation, property, property_len, active);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_timeline_override_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write a sampled value into the Timeline layer for a UI element target.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_timeline_value_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_timeline_value_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, IntPtr property, int property_len, byte value_kind, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_ui_timeline_value_set(Entity canvas_entity, ulong element_slot, uint element_generation, IntPtr property, int property_len, byte value_kind, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_timeline_value_set_native(canvas_entity, element_slot, element_generation, property, property_len, value_kind, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_timeline_value_set_native(canvas_entity, element_slot, element_generation, property, property_len, value_kind, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_timeline_value_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Push a UICanvas onto its window screen stack, saving underlying focus and seating initial focus.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_push")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_screen_push_native(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id);
+
+    internal static StatusCode acacia_ui_screen_push(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_screen_push_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_screen_push_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_push", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Replace the top screen on a UICanvas window screen stack (or push when empty).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_replace")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_screen_replace_native(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id);
+
+    internal static StatusCode acacia_ui_screen_replace(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_screen_replace_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_screen_replace_native(canvas_entity, modal, cancel_pops, manage_visibility, priority, context_map, context_map_len, name, name_len, out_screen_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_replace", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Pop the top screen from a window's UI screen stack and restore underlying focus.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_pop")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_screen_pop_native(ulong window_id, IntPtr out_popped);
+
+    internal static StatusCode acacia_ui_screen_pop(ulong window_id, IntPtr out_popped)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_screen_pop_native(window_id, out_popped);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_screen_pop_native(window_id, out_popped);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_pop", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read the number of screens currently on a window's UI screen stack.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_depth")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_screen_depth_native(ulong window_id, IntPtr out_depth);
+
+    internal static StatusCode acacia_ui_screen_depth(ulong window_id, IntPtr out_depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_screen_depth_native(window_id, out_depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_screen_depth_native(window_id, out_depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_depth", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Read the top screen's canvas entity and screen id on a window, or zeros when empty.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_top")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_screen_top_native(ulong window_id, IntPtr out_canvas_entity, IntPtr out_screen_id);
+
+    internal static StatusCode acacia_ui_screen_top(ulong window_id, IntPtr out_canvas_entity, IntPtr out_screen_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_screen_top_native(window_id, out_canvas_entity, out_screen_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_screen_top_native(window_id, out_canvas_entity, out_screen_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_screen_top", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
     /// <summary>Read the WaterSurface component of an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_water_surface_get")]

@@ -96,6 +96,11 @@ pub(super) fn restyle_surface_readers(
         previous.map(|previous| previous.safe_area),
         media.safe_area,
     );
+    restyle_keyboard_inset_readers(
+        &mut state.nodes,
+        previous.map(|previous| previous.keyboard_inset_bottom),
+        media.keyboard_inset_bottom,
+    );
     // A canvas that was never resolved against any surface is being read in
     // full already, so which conditions flipped is not a question yet.
     let Some(previous) = previous else {
@@ -153,6 +158,17 @@ fn restyle_safe_area_readers(nodes: &mut [MountedNode], previous: Option<SafeAre
     }
     for node in nodes.iter_mut() {
         if node.computed_style.unit_dependencies.safe_area() {
+            node.dirty |= DirtyFlags::STYLE_DIRTY;
+        }
+    }
+}
+
+fn restyle_keyboard_inset_readers(nodes: &mut [MountedNode], previous: Option<f32>, keyboard_inset: f32) {
+    if previous == Some(keyboard_inset) {
+        return;
+    }
+    for node in nodes.iter_mut() {
+        if node.computed_style.unit_dependencies.keyboard_inset() {
             node.dirty |= DirtyFlags::STYLE_DIRTY;
         }
     }

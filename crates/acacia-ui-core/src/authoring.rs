@@ -33,6 +33,9 @@ const CONTROL_SCENARIO: &str = "ui_controls";
 /// Coverage owner of the semantic action surface.
 const ACTION_SCENARIO: &str = "ui_actions";
 
+/// Scenarios showing active device/scheme action prompts (`<input-prompt>`).
+const INPUT_PROMPT_SCENARIO: &str = "ui_input_prompt";
+
 /// Coverage owner of the binding surface.
 const BINDING_SCENARIO: &str = "ui_bindings";
 
@@ -134,6 +137,12 @@ const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
 /// Attributes the image surface reads.
 const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 
+/// Authored element displaying an active input control name and glyph.
+const INPUT_PROMPT_ELEMENTS: &[&str] = &["input-prompt"];
+
+/// Attributes the input prompt element reads.
+const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["action", "scheme"];
+
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,
 /// and the kinds a drop target accepts.
@@ -179,6 +188,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "indeterminate",
     "expanded",
     "orientation",
+    "inputmode",
     SELECTION_MODE_ATTRIBUTE,
 ];
 
@@ -317,6 +327,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (&["vector-path"][..], IMAGE_SCENARIO),
         (&["ui-draw"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
+        (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),
         (POPUP_ELEMENTS, POPUP_SCENARIO),
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
         (SLOT_ELEMENTS, SLOT_SCENARIO),
@@ -343,6 +354,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
         (&["d", "stroke-width"][..], IMAGE_SCENARIO),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
+        (INPUT_PROMPT_ATTRIBUTES, INPUT_PROMPT_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
         (EVENT_ATTRIBUTES, ACTION_SCENARIO),
         (POPUP_ATTRIBUTES, POPUP_SCENARIO),

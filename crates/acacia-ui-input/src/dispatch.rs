@@ -2,6 +2,9 @@
 //! happened on: what each pointer is over, what the primary pointer does
 //! there, and what the keys do.
 
+use acacia_ui_api::input_port::{UiInputDeviceKind, UiTextInputPurpose};
+use acacia_ui_mount::screen_flow::UiScreenStack;
+
 use super::publish::invoke_pointer;
 use super::reduce;
 use super::routing::RoutedFrame;
@@ -28,6 +31,7 @@ pub(super) fn route_step(
         pointers,
         keyboard,
         takes_keys,
+        active_device_kind,
     } = step;
     let scale = frame_context.window_scale(window);
     let pointer = pointers.primary_frame();
@@ -48,6 +52,10 @@ pub(super) fn route_step(
         cursor_request: None,
         focus_took: None,
         hover_stale: false,
+        text_input_purpose: UiTextInputPurpose::default(),
+        cancel_unconsumed: false,
+        osk_keys: Vec::new(),
+        osk_open: None,
     };
     let mut cursor_stated = false;
     let mut focus_holder: Option<acacia_core::Entity> = None;
@@ -63,11 +71,18 @@ pub(super) fn route_step(
         let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
         let mut store = resources.borrow_mut::<UiDocumentStore>()?;
         let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
+        let screens = resources.borrow::<UiScreenStack>();
+        let osk = resources.borrow::<super::osk::UiOnScreenKeyboard>();
+        let screens_ref = screens.as_deref();
+        let active_osk_canvas = osk.as_deref().and_then(|res| res.active_canvas(window));
+        let allow_gamepad_osk = (active_device_kind == UiInputDeviceKind::Gamepad
+            || port.active_device_kind() == UiInputDeviceKind::Gamepad)
+            && !super::osk::is_native_touch_osk_active(world, window, port);
 
-        let claimed = claimed_by_focus(&store, canvases, keyboard);
-        let key_recipient = navigate::answering_canvas(&store, canvases);
-        let navigating = navigate::plan(&store, canvases, keyboard.navigation.filter(|_| !claimed));
-        let commanding = shortcut::answering_canvas(&store, canvases, keyboard);
+        let claimed = claimed_by_focus(&store, screens_ref, canvases, keyboard);
+        let key_recipient = navigate::answering_canvas_with_screens(&store, screens_ref, canvases);
+        let navigating = navigate::plan(&store, screens_ref, canvases, keyboard.navigation.filter(|_| !claimed));
+        let commanding = shortcut::answering_canvas(&store, screens_ref, canvases, keyboard);
         let keys = keys::Keys {
             keyboard,
             key_recipient,
@@ -75,6 +90,8 @@ pub(super) fn route_step(
             navigating,
             commanding,
             time,
+            allow_gamepad_osk,
+            active_osk_canvas,
         };
         let popups = popup::stack(&store, canvases);
         let mut presses = popup::PressWitness::default();
@@ -82,7 +99,7 @@ pub(super) fn route_step(
         let mut carried = super::scrolling::Carried::new();
 
         for &entity in canvases {
-            let covered = focus::settle::covered(&store, entity);
+            let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
@@ -190,7 +207,7 @@ pub(super) fn route_step(
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
             let dragged = drag::recognize(state, stream.as_mut(), &routed, port);
-            pointer::release(
+            let clicked_node = pointer::release(
                 state,
                 stream.as_mut(),
                 &routed,
@@ -198,8 +215,22 @@ pub(super) fn route_step(
                 dragged == Some(pointer.pointer),
                 captures.disclosure_on(window, pointer.pointer, entity),
             );
+            if active_osk_canvas == Some(entity)
+                && let Some(node) = clicked_node
+                && let Some(osk_key) = state.view().value(node, "data-osk-key")
+            {
+                answer.osk_keys.push(osk_key.to_owned());
+            }
 
-            let panned = recognize_canvas_gestures(state, stream.as_mut(), &routed, port, dragged);
+            let mut tapped_nodes = Vec::new();
+            let panned = recognize_canvas_gestures(state, stream.as_mut(), &routed, port, dragged, &mut tapped_nodes);
+            if active_osk_canvas == Some(entity) {
+                for node in tapped_nodes {
+                    if let Some(osk_key) = state.view().value(node, "data-osk-key") {
+                        answer.osk_keys.push(osk_key.to_owned());
+                    }
+                }
+            }
 
             if takes_keys {
                 let typed = keys::route(
@@ -215,6 +246,14 @@ pub(super) fn route_step(
                 if typed.navigated {
                     focus_holder = Some(entity);
                 }
+                if let Some(osk_key) = typed.osk_key {
+                    answer.osk_keys.push(osk_key);
+                }
+                if let Some((focused, purpose)) = typed.open_osk
+                    && answer.osk_open.is_none()
+                {
+                    answer.osk_open = Some((entity, state.identify(focused), focused, purpose));
+                }
             }
 
             reduce::refresh_pseudo_states(
@@ -229,6 +268,9 @@ pub(super) fn route_step(
             if let Some(focused) = state.focused_node
                 && control_kind(state.view(), focused) == Some(ControlKind::TextInput)
             {
+                if !answer.any_focused_input {
+                    answer.text_input_purpose = crate::text_edit::element_text_input_purpose(state.view(), focused);
+                }
                 answer.any_focused_input = true;
                 answer.candidate_area = answer.candidate_area.or_else(|| {
                     text_edit::candidate_area(
@@ -250,7 +292,7 @@ pub(super) fn route_step(
             }
         }
 
-        popup::dismiss(
+        let popup_closed_by_escape = popup::dismiss(
             &mut store,
             &mut stream.as_mut(),
             &popups,
@@ -258,14 +300,24 @@ pub(super) fn route_step(
             keyboard,
             takes_keys && !field_escape_consumed,
         );
+        if takes_keys && keyboard.cancel && !field_escape_consumed && !popup_closed_by_escape {
+            answer.cancel_unconsumed = true;
+        }
     }
 
     answer.focus_took = focus_holder;
     Some(answer)
 }
 
-fn claimed_by_focus(store: &UiDocumentStore, canvases: &[acacia_core::Entity], keyboard: &UiInputKeyStep) -> bool {
-    let Some(state) = navigate::answering_canvas(store, canvases).and_then(|canvas| store.get(canvas)) else {
+fn claimed_by_focus(
+    store: &UiDocumentStore,
+    screens: Option<&UiScreenStack>,
+    canvases: &[acacia_core::Entity],
+    keyboard: &UiInputKeyStep,
+) -> bool {
+    let Some(state) =
+        navigate::answering_canvas_with_screens(store, screens, canvases).and_then(|canvas| store.get(canvas))
+    else {
         return false;
     };
     let view = state.view();
@@ -321,6 +373,7 @@ fn recognize_canvas_gestures(
     frame: &RoutedFrame<'_>,
     port: &mut UiInputPort,
     dragged: Option<UiPointerId>,
+    tapped_nodes: &mut Vec<u32>,
 ) -> UiPanned {
     let mut contacts = Vec::new();
     for pointer in frame.pointers {
@@ -399,7 +452,7 @@ fn recognize_canvas_gestures(
                     frame.modifiers,
                     UiActionPayloadData::Pointer(facts),
                 );
-                invoke_pointer(
+                if invoke_pointer(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
@@ -408,7 +461,9 @@ fn recognize_canvas_gestures(
                     node,
                     frame.position(facts.pointer),
                     disclosure,
-                );
+                ) {
+                    tapped_nodes.push(node);
+                }
             }
         }
     }

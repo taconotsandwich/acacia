@@ -114,6 +114,8 @@ pub struct MediaEnvironment {
     /// free to be read, which the safe-area conditions measure and which
     /// `env(safe-area-inset-*)` is worth.
     pub safe_area: SafeArea,
+    /// Bottom inset reserved for an active on-screen keyboard, in layout pixels.
+    pub keyboard_inset_bottom: f32,
     /// The display's density in physical pixels per layout pixel.
     pub resolution: f32,
     /// What the reader points with.
@@ -132,6 +134,7 @@ impl Default for MediaEnvironment {
         Self {
             viewport: Viewport::ZERO,
             safe_area: SafeArea::ZERO,
+            keyboard_inset_bottom: 0.0,
             resolution: 1.0,
             pointer: PointerPrecision::default(),
             hover: HoverKind::default(),
@@ -160,6 +163,10 @@ impl MediaEnvironment {
         // The four insets are one report from the surface, so they are one
         // fact: a platform that moves the notch moves them together.
         facts.set(MediaFacts::SAFE_AREA, self.safe_area != other.safe_area);
+        facts.set(
+            MediaFacts::KEYBOARD_INSET,
+            self.keyboard_inset_bottom != other.keyboard_inset_bottom,
+        );
         facts
     }
 }
@@ -186,6 +193,8 @@ bitflags::bitflags! {
         const REDUCED_MOTION = 1 << 5;
         /// The strips of the box the surface draws over, all four at once.
         const SAFE_AREA = 1 << 6;
+        /// The bottom inset occupied by an on-screen keyboard.
+        const KEYBOARD_INSET = 1 << 7;
     }
 }
 

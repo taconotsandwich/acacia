@@ -60,6 +60,8 @@ pub(crate) mod popup_tooltip;
 include!("inline_layout.rs");
 include!("accessibility.rs");
 include!("panels.rs");
+include!("screen_flow.rs");
+include!("on_screen_keyboard.rs");
 
 use acacia_ecs::World;
 

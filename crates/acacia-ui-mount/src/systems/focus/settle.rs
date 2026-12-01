@@ -23,9 +23,28 @@ use super::{
 };
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
+    crate::screen_flow::UiScreenStack::seat_pending_initial_focus(world);
     settle(world);
     let order = routing_order(world);
     settle_owners(world, &order, &[]);
+}
+
+/// Whether `canvas` is covered either by a host modal focus trap or by a modal screen on `screens`.
+pub fn covered_with_screens(
+    store: &UiDocumentStore,
+    screens: Option<&crate::screen_flow::UiScreenStack>,
+    canvas: acacia_core::Entity,
+) -> bool {
+    if covered(store, canvas) {
+        return true;
+    }
+    let Some(screens) = screens else {
+        return false;
+    };
+    let Some(window) = store.get(canvas).map(|st| st.target_window) else {
+        return false;
+    };
+    screens.is_canvas_covered(window, canvas, store)
 }
 
 /// Settle every canvas's focus against the modal scopes it now has, before this

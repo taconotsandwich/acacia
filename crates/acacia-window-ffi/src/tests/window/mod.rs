@@ -50,6 +50,7 @@ fn setup_world() -> World {
         text_input_enabled: false,
         ime_candidate_area: None,
         safe_area: WindowSafeArea::NONE,
+        ..WindowState::default()
     });
     world.insert_resource(WindowCommands::default());
     world

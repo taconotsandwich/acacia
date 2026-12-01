@@ -60,6 +60,38 @@ pub fn ui_input_system(world: &mut World) {
         .collect();
     focus::settle::settle_owners(world, &order, &took);
 
+    let mut topology_changed = false;
+    for answer in &answers {
+        for key in &answer.osk_keys {
+            osk::invoke_key(world, answer.window, key);
+            topology_changed = true;
+        }
+        if answer.cancel_unconsumed
+            && acacia_ui_mount::screen_flow::UiScreenStack::pop_if_cancel_allowed(world, answer.window).is_some()
+        {
+            topology_changed = true;
+        }
+    }
+    osk::reconcile_closed_screens(world);
+    for answer in &answers {
+        if let Some((target_canvas, target_element, target_node, purpose)) = answer.osk_open {
+            osk::open_for_field(
+                world,
+                answer.window,
+                target_canvas,
+                target_element,
+                target_node,
+                purpose,
+            );
+            topology_changed = true;
+        }
+    }
+    let order = if topology_changed {
+        acacia_ui_mount::systems::mount::routing_order(world)
+    } else {
+        order
+    };
+
     let still_held: Vec<(WindowId, &[UiPointerId])> = answers
         .iter()
         .map(|answer| (answer.window, answer.held.as_slice()))
@@ -81,7 +113,13 @@ pub fn ui_input_system(world: &mut World) {
     }
 
     for answer in &answers {
-        text_edit::sync_window_text_input(world, answer.window, answer.any_focused_input, answer.candidate_area);
+        text_edit::sync_window_text_input(
+            world,
+            answer.window,
+            answer.any_focused_input,
+            answer.candidate_area,
+            answer.text_input_purpose,
+        );
     }
 
     let reports = build_window_reports(world, &order);
@@ -108,22 +146,35 @@ fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Enti
         return Vec::new();
     };
     let cursors = world.get_resource::<window::UiReportedCursors>();
+    let screen_stack = world.get_resource::<acacia_ui_mount::screen_flow::UiScreenStack>();
+    let osk_res = world.get_resource::<osk::UiOnScreenKeyboard>();
     order
         .iter()
         .map(|(window, canvases)| {
             let popups = popup::stack(&store, canvases);
-            let modal_active = popups.has_modal();
-            let answering = navigate::answering_canvas(&store, canvases).and_then(|canvas| store.get(canvas));
+            let screens = screen_stack
+                .as_deref()
+                .map(|stack| stack.claims_for_window(*window))
+                .unwrap_or_default();
+            let modal_active = popups.has_modal() || screens.iter().any(|s| s.modal);
+            let answering = navigate::answering_canvas_with_screens(&store, screen_stack.as_deref(), canvases)
+                .and_then(|canvas| store.get(canvas));
             let focused = answering.is_some_and(|state| {
                 state
                     .focused_node
                     .is_some_and(|node| focus::is_focusable(state.view(), node))
             });
-            let text_input_claimed = store.canvases_iter_for(canvases).any(|state| {
-                state.focused_node.is_some_and(|focused| {
-                    control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused)
+            let focused_input = store.canvases_iter_for(canvases).find_map(|state| {
+                state.focused_node.and_then(|focused| {
+                    (control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused))
+                        .then_some((state, focused))
                 })
             });
+            let text_input_claimed = focused_input.is_some();
+            let text_input_purpose = focused_input
+                .map(|(state, node)| text_edit::element_text_input_purpose(state.view(), node))
+                .or_else(|| osk_res.as_deref().and_then(|o| o.active_purpose(*window)))
+                .unwrap_or_default();
             let (claims_all_keys, claimed_keys) = focused_key_claims(answering);
             let (owns_pointer, cursor_request) = cursors.as_deref().map_or((false, None), |map| map.get(*window));
             UiWindowReport {
@@ -135,6 +186,8 @@ fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Enti
                 claimed_keys,
                 owns_pointer,
                 cursor_request,
+                text_input_purpose,
+                screens,
             }
         })
         .collect()
@@ -209,4 +262,13 @@ pub(super) struct WindowAnswer {
     pub(super) cursor_request: Option<UiCursorRequest>,
     pub(super) focus_took: Option<acacia_core::Entity>,
     pub(super) hover_stale: bool,
+    pub(super) text_input_purpose: acacia_ui_api::input_port::UiTextInputPurpose,
+    pub(super) cancel_unconsumed: bool,
+    pub(super) osk_keys: Vec<String>,
+    pub(super) osk_open: Option<(
+        acacia_core::Entity,
+        acacia_ui_api::UiElementId,
+        u32,
+        acacia_ui_api::input_port::UiTextInputPurpose,
+    )>,
 }

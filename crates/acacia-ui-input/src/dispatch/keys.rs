@@ -22,6 +22,8 @@ pub(super) struct Keys<'k> {
     /// invokes and the modifiers the command carries.
     pub(super) commanding: Option<(acacia_core::Entity, u32, UiActionModifiers)>,
     pub(super) time: Option<&'k acacia_app::Time>,
+    pub(super) allow_gamepad_osk: bool,
+    pub(super) active_osk_canvas: Option<acacia_core::Entity>,
 }
 
 /// What the keys did on this canvas that the window's answer reads.
@@ -31,6 +33,10 @@ pub(super) struct Typed {
     pub(super) escape_consumed: bool,
     /// Focus navigation moved focus onto this canvas.
     pub(super) navigated: bool,
+    /// Invoked `data-osk-key` inside an active modal OSK canvas.
+    pub(super) osk_key: Option<String>,
+    /// Request to open the modal OSK fallback for a focused text field.
+    pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UiTextInputPurpose)>,
 }
 
 /// Route the keys through this canvas's focused element: semantic Key events,
@@ -66,10 +72,24 @@ pub(super) fn route(
         let is_editable =
             control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused);
         if is_editable {
+            let readonly = state.view().value(focused, "readonly").is_some();
+            let trigger_osk = keys.allow_gamepad_osk && !readonly && keyboard.submit && !keyboard.submit_from_keyboard;
+            let field_step = if trigger_osk {
+                typed.open_osk = Some((
+                    focused,
+                    crate::text_edit::element_text_input_purpose(state.view(), focused),
+                ));
+                let mut suppressed = keyboard.clone();
+                suppressed.submit = false;
+                suppressed.submit_activate = false;
+                std::borrow::Cow::Owned(suppressed)
+            } else {
+                std::borrow::Cow::Borrowed(keyboard)
+            };
             typed.escape_consumed = field_input::keyboard(
                 state,
                 focused,
-                keyboard,
+                field_step.as_ref(),
                 stream.as_deref_mut(),
                 entity,
                 window,
@@ -118,7 +138,12 @@ pub(super) fn route(
         typed.navigated = navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
-    command(state, stream, routed, keys);
+    if let Some(target) = command(state, stream, routed, keys)
+        && keys.active_osk_canvas == Some(entity)
+        && let Some(osk_key) = state.view().value(target, "data-osk-key")
+    {
+        typed.osk_key = Some(osk_key.to_owned());
+    }
     typed
 }
 
@@ -161,14 +186,17 @@ fn command(
     stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
-) {
+) -> Option<u32> {
     let (entity, window) = (routed.canvas, routed.window);
     if let Some((_, target, command_modifiers)) = keys.commanding.filter(|&(canvas, _, _)| canvas == entity) {
         invoke(state, stream, entity, window, command_modifiers, target);
+        return Some(target);
     } else if keys.commanding.is_none()
         && !keys.claimed
         && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
     {
         invoke(state, stream, entity, window, key_modifiers, target);
+        return Some(target);
     }
+    None
 }

@@ -62,6 +62,7 @@ use interaction::{DragState, PendingTextSelection, SplitGrab, TypedField};
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
 pub use node::MountedNode;
+pub(crate) use node::TimelineStyleOverride;
 pub use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UiSelectionKey};
 

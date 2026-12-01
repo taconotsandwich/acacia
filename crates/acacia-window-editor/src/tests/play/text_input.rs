@@ -44,6 +44,7 @@ fn the_text_input_is_the_one_the_game_asks_its_window_for() {
                 width: 0.0,
                 height: 18.0,
             }),
+            ..Default::default()
         }),
     );
     backend.step(1).unwrap();

@@ -63,21 +63,22 @@ pub(super) fn invoke_pointer(
     target: u32,
     position: Option<[f32; 2]>,
     pressed_disclosure: bool,
-) {
+) -> bool {
     if controls::split::is_split(state.view(), target) {
-        return;
+        return false;
     }
     let disclosure = position.and_then(|point| super::tree::disclosure(state, target, point));
     if disclosure.is_some() != pressed_disclosure {
-        return;
+        return false;
     }
     if let Some(root) = disclosure {
         if let Some(expanded) = super::tree::invoke(state, root) {
             tree_expansion(state, stream, canvas, window, modifiers, root, expanded);
         }
-        return;
+        return false;
     }
     invoke(state, stream, canvas, window, modifiers, target);
+    true
 }
 
 /// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.

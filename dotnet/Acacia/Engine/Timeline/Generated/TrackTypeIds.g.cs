@@ -42,6 +42,8 @@ public enum BuiltinTrackTypeId : uint
     Transform2DRotation = 14,
     /// <summary>Drives `Transform2D.scale` (Vec2) on the resolved target.</summary>
     Transform2DScale = 15,
+    /// <summary>Built-in UiProperty binder.</summary>
+    UiProperty = 16,
 }
 
 /// <summary>Convenience conversions between the generated enum and the typed handle.</summary>

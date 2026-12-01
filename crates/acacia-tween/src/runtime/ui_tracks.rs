@@ -104,6 +104,9 @@ impl UiMotionHost for TweenUiMotionHost {
         if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
             runtime.ui_tracks.clear_canvas(canvas);
         }
+        if let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) {
+            backend.clear_timeline_overrides(world, canvas);
+        }
     }
 
     fn prune_element(&self, world: &mut World, canvas: Entity, element: UiElementId) {
@@ -126,8 +129,13 @@ impl UiMotionHost for TweenUiMotionHost {
         target: &UiAnimTarget,
         active: bool,
     ) {
-        if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
-            runtime.ui_tracks.set_timeline_override(canvas, element, target, active);
+        let edge = world
+            .get_resource_mut::<TweenRuntime>()
+            .and_then(|runtime| runtime.ui_tracks.set_timeline_override(canvas, element, target, active));
+        if let Some(active_edge) = edge
+            && let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend())
+        {
+            backend.set_timeline_override(world, canvas, element, target, active_edge);
         }
     }
 }
@@ -370,8 +378,9 @@ impl UiTrackBank {
         element: UiElementId,
         target: &UiAnimTarget,
         active: bool,
-    ) {
-        let key = (element_key(element), target.clone());
+    ) -> Option<bool> {
+        let el_key = element_key(element);
+        let key = (el_key, target.clone());
         if active {
             let entry = self
                 .canvases
@@ -381,15 +390,26 @@ impl UiTrackBank {
                 .entry(key)
                 .or_default();
             *entry += 1;
-        } else if let Some(tracks) = self.canvases.get_mut(&canvas)
+            return (*entry == 1).then_some(true);
+        }
+        if let Some(tracks) = self.canvases.get_mut(&canvas)
             && let Some(count) = tracks.timeline_overrides.get_mut(&key)
         {
             if *count <= 1 {
                 tracks.timeline_overrides.remove(&key);
+                if let Some(anims) = tracks.animations.get_mut(&el_key) {
+                    for anim in anims.iter_mut() {
+                        if anim.tracks.iter().any(|track| &track.target == target) {
+                            anim.needs_flush = true;
+                        }
+                    }
+                }
+                return Some(false);
             } else {
                 *count -= 1;
             }
         }
+        None
     }
 
     pub(crate) fn append_custom_clocks(&self, out: &mut smallvec::SmallVec<[ClockId; 4]>) {

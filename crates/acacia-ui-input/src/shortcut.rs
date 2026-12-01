@@ -48,11 +48,14 @@ struct Chord<'a> {
 /// none: the scope owns the keys.
 pub(super) fn answering_canvas(
     store: &UiDocumentStore,
+    screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
     canvases: &[acacia_core::Entity],
     keyboard: &UiInputKeyStep,
 ) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
-        let state = store.get(entity).filter(|_| !focus::settle::covered(store, entity))?;
+        let state = store
+            .get(entity)
+            .filter(|_| !focus::settle::covered_with_screens(store, screens, entity))?;
         let node = commanded(state, keyboard)?;
         let chord = state.view().value(node, SHORTCUT).and_then(parse)?;
         Some((entity, node, chord.modifiers))
