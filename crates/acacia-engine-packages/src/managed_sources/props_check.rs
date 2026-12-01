@@ -101,18 +101,18 @@ fn parse_props_groups(props_text: &str) -> Result<Vec<ParsedItemGroup<'_>>, Stri
                 files: Vec::new(),
             });
         } else if line == "</ItemGroup>" {
-            if let Some(group) = current.take() {
-                if !group.files.is_empty() {
-                    groups.push(group);
-                }
+            if let Some(group) = current.take()
+                && !group.files.is_empty()
+            {
+                groups.push(group);
             }
-        } else if let Some(group) = current.as_mut() {
-            if let Some(rest) = line.strip_prefix("<Compile Include=\"") {
-                let end = rest
-                    .find('"')
-                    .ok_or_else(|| format!("unterminated Compile Include in `{line}`"))?;
-                group.files.push(&rest[..end]);
-            }
+        } else if let Some(group) = current.as_mut()
+            && let Some(rest) = line.strip_prefix("<Compile Include=\"")
+        {
+            let end = rest
+                .find('"')
+                .ok_or_else(|| format!("unterminated Compile Include in `{line}`"))?;
+            group.files.push(&rest[..end]);
         }
     }
     Ok(groups)
