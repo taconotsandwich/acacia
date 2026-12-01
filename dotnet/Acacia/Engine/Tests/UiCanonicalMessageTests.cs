@@ -253,4 +253,20 @@ public class UiCanonicalMessageTests
     }
     private static uint U32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
     private static float F32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes[offset..]);
+
+    [Fact]
+    public void MaterialValueCommandsAndVectorUiValuesEncodeCanonicalLayout()
+    {
+        using var builder = new UiMessageBuilder();
+        byte[] args = new byte[UiAbi.UiCommandTargetMaterialValue.Size];
+        UiMessageBuilder.U64(args, UiAbi.UiCommandTargetMaterialValue.command, 1);
+        UiMessageBuilder.Element(args, UiAbi.UiCommandTargetMaterialValue.element, new(4, 2));
+        builder.Text(args, UiAbi.UiCommandTargetMaterialValue.property, "offset");
+        var vec3 = new System.Numerics.Vector3(1.0f, 2.0f, 3.0f);
+        builder.Value(args, UiAbi.UiCommandTargetMaterialValue.value, new UiValue.Vec3(vec3));
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetMaterialProperty, args);
+        var encoded = Arguments(message);
+        Assert.Equal((uint)UiValueKind.Vec3, U32(encoded, UiAbi.UiCommandTargetMaterialValue.value));
+        Assert.Equal(ValueShape.Vec3, new UiValue.Vec3(vec3).ValueShape);
+    }
 }

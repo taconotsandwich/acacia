@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_core::{AssetId, AssetRef, TextureColorSpace};
-use acacia_material::{
+use acacia_render::material::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialProperty,
     MaterialShader,
 };

@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use crate::MaterialSource;
+
 use acacia_curve::Ease;
 use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
@@ -19,6 +21,87 @@ use crate::property::{
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
+
+/// Sorted map of authored custom material properties (`material-<prop>`).
+/// Supports reserving key slots so immediate runtime drivers can update or
+/// clear entries without heap allocations once prepared.
+#[derive(Debug, Clone, Default)]
+pub struct MaterialPropertyMap {
+    entries: Vec<(String, Option<acacia_value::Value>)>,
+}
+
+impl MaterialPropertyMap {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn index_of(&self, key: &str) -> Result<usize, usize> {
+        self.entries.binary_search_by(|(k, _)| k.as_str().cmp(key))
+    }
+
+    pub fn reserve_slot(&mut self, key: &str) {
+        if let Err(pos) = self.index_of(key) {
+            self.entries.insert(pos, (key.to_owned(), None));
+        }
+    }
+
+    pub fn get(&self, key: &str) -> Option<&acacia_value::Value> {
+        let pos = self.index_of(key).ok()?;
+        self.entries[pos].1.as_ref()
+    }
+
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut acacia_value::Value> {
+        let pos = self.index_of(key).ok()?;
+        self.entries[pos].1.as_mut()
+    }
+
+    pub fn contains_key(&self, key: &str) -> bool {
+        self.get(key).is_some()
+    }
+
+    pub fn insert(&mut self, key: String, value: acacia_value::Value) -> Option<acacia_value::Value> {
+        match self.index_of(&key) {
+            Ok(pos) => self.entries[pos].1.replace(value),
+            Err(pos) => {
+                self.entries.insert(pos, (key, Some(value)));
+                None
+            }
+        }
+    }
+
+    pub fn insert_in_place(&mut self, key: &str, value: acacia_value::Value) -> Option<acacia_value::Value> {
+        match self.index_of(key) {
+            Ok(pos) => self.entries[pos].1.replace(value),
+            Err(pos) => {
+                self.entries.insert(pos, (key.to_owned(), Some(value)));
+                None
+            }
+        }
+    }
+
+    pub fn remove(&mut self, key: &str) -> Option<acacia_value::Value> {
+        let pos = self.index_of(key).ok()?;
+        self.entries[pos].1.take()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &acacia_value::Value)> {
+        self.entries.iter().filter_map(|(k, v)| v.as_ref().map(|val| (k, val)))
+    }
+
+    pub fn keys(&self) -> impl Iterator<Item = &String> {
+        self.iter().map(|(k, _)| k)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.iter().all(|(_, v)| v.is_none())
+    }
+}
+
+impl PartialEq for MaterialPropertyMap {
+    fn eq(&self, other: &Self) -> bool {
+        self.iter().eq(other.iter())
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComputedStyle {
@@ -304,6 +387,10 @@ pub struct ComputedStyle {
     /// CSS `mix-blend-mode`: how this box's drawn subtree, filtered and
     /// masked, is laid onto what lies beneath it.
     pub mix_blend_mode: UiBlendMode,
+    /// CSS `material`: optional custom material asset applied to this element.
+    pub material: MaterialSource,
+    /// CSS `material-*`: authored custom material property overrides.
+    pub material_properties: MaterialPropertyMap,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -458,6 +545,8 @@ impl Default for ComputedStyle {
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: UiBlendMode::Normal,
+            material: MaterialSource::None,
+            material_properties: MaterialPropertyMap::new(),
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

@@ -17,6 +17,7 @@ use super::{
     TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
     TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
+use crate::MaterialSource;
 
 mod compound;
 
@@ -290,6 +291,9 @@ fn format_property(property: &CssProperty) -> String {
                     .map(|target| match target {
                         crate::transition::TransitionTarget::All => "all".to_string(),
                         crate::transition::TransitionTarget::Longhands(ids) => fmt_transition_longhands(ids),
+                        crate::transition::TransitionTarget::MaterialProperty(name) => {
+                            format!("material-{name}")
+                        }
                     })
                     .collect::<Vec<_>>()
                     .join(", ")
@@ -468,6 +472,11 @@ fn format_property(property: &CssProperty) -> String {
             UiBlendMode::PlusLighter => "plus-lighter",
         }
         .to_string(),
+        CssProperty::Material(source) => match source {
+            MaterialSource::None => "none".to_string(),
+            MaterialSource::Url(url) => format!("url({})", fmt_quoted_string(url)),
+            MaterialSource::Asset(id) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        },
         CssProperty::TextShadow(shadow) => match shadow {
             TextShadow::None => "none".to_string(),
             TextShadow::Offset { x, y, blur, color } => format!(

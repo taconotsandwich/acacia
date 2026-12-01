@@ -31,7 +31,7 @@ fn color_val(c: Color) -> Value {
 
 fn segment(css_name: &str, start: Value, end: Value) -> Segment {
     Segment {
-        property: longhand(css_name),
+        target: longhand(css_name).into(),
         start,
         end,
         duration_secs: 1.0,
@@ -223,7 +223,7 @@ fn a_promoted_property_costs_nothing_until_it_stops() {
 fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
     let mut style = ComputedStyle::default();
     let unknown = Segment {
-        property: UiPropertyId::new(60_000),
+        target: UiPropertyId::new(60_000).into(),
         start: Value::Float(0.0),
         end: Value::Float(1.0),
         duration_secs: 1.0,

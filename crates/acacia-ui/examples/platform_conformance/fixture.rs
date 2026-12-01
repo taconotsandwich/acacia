@@ -208,6 +208,7 @@ fn canvas(document: Handle<CompiledUiDocument>, target_window: WindowId) -> UICa
         target_window,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: None,
         world_placement: None,

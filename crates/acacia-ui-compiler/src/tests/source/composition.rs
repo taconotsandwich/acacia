@@ -186,3 +186,44 @@ fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
     .unwrap_err();
     assert!(errors.to_string().contains("load linked component files"));
 }
+
+#[test]
+fn imported_component_rebases_material_attribute_and_compiles_css_material() {
+    let dir = tempfile::tempdir().unwrap();
+    write(
+        dir.path(),
+        "main.html",
+        concat!(
+            "<link rel=ui-component href=components/card.html>",
+            "<style>.panel { material: url(\"shaders/fx.acaciadata\"); material-mix: 0.5; }</style>",
+            "<ui-use component=card></ui-use><div class=panel></div>",
+        ),
+    );
+    write(
+        dir.path(),
+        "components/card.html",
+        "<ui-component name=card><div material=shaders/card.acaciadata></div></ui-component>",
+    );
+    let document = compile(dir.path()).expect("material attributes and css compile");
+    let card_div = document
+        .nodes()
+        .iter()
+        .filter_map(|node| match &node.kind {
+            acacia_ui_core::compiled::CompiledNodeKind::Element(el) => Some(el),
+            _ => None,
+        })
+        .find(|el| {
+            el.attributes
+                .iter()
+                .any(|attr| document.string(attr.name) == "material")
+        })
+        .expect("compiled element keeps material attribute");
+    let mat_attr = card_div
+        .attributes
+        .iter()
+        .find(|attr| document.string(attr.name) == "material")
+        .unwrap();
+    assert_eq!(document.string(mat_attr.value), "components/shaders/card.acaciadata");
+    assert_eq!(document.rules().len(), 1);
+    assert_eq!(document.rules()[0].declarations.len(), 2);
+}

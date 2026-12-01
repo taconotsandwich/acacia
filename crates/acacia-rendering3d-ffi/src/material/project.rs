@@ -1,6 +1,7 @@
 use acacia_core::AssetRef;
 use acacia_image::Texture;
-use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialPropertyKind};
+use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore};
+use acacia_render::material::MaterialPropertyKind;
 use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};

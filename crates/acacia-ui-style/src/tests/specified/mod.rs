@@ -222,3 +222,72 @@ fn a_refused_runtime_shorthand_override_names_the_longhand_it_was_setting() {
          written at a runtime style override"
     );
 }
+
+#[test]
+fn material_longhand_and_material_properties_parse_and_cascade() {
+    use acacia_value::Value;
+
+    let stylesheet = crate::parse_stylesheet(
+        r#"
+        .card {
+            --glow: 0.75;
+            material: url("materials/glow.acaciadata");
+            material-enabled: true;
+            material-intensity: var(--glow);
+            material-offset: vec2(0.25, 0.5);
+            material-axes: vec3(1.0, 2.0, 3.0);
+            material-bounds: 1 2 3 4;
+            material-tint: #ff0000;
+            material-tex: url("textures/spark.png");
+        }
+        "#,
+    )
+    .expect("material stylesheet parses");
+    let mut style = crate::ComputedStyle::default();
+    let deps_ctx = crate::units::Context::default();
+    let mut declared = std::collections::BTreeMap::new();
+    for rule in &stylesheet.rules {
+        for decl in &rule.declarations {
+            if let Some(name) = decl.value.custom_property() {
+                declared.insert(name, &decl.value);
+            }
+        }
+    }
+    let env = crate::custom::environment(&CustomProperties::none(), &declared);
+    for rule in &stylesheet.rules {
+        for decl in &rule.declarations {
+            if decl.value.custom_property().is_none() {
+                decl.value
+                    .apply_to_style(&env, &deps_ctx, &mut style)
+                    .expect("declaration applies cleanly");
+            }
+        }
+    }
+    assert_eq!(
+        style.material,
+        crate::MaterialSource::Url("materials/glow.acaciadata".to_owned())
+    );
+    assert_eq!(style.material_properties.get("enabled"), Some(&Value::Bool(true)));
+    assert_eq!(style.material_properties.get("intensity"), Some(&Value::Float(0.75)));
+    assert_eq!(
+        style.material_properties.get("offset"),
+        Some(&Value::Vec2(glam::Vec2::new(0.25, 0.5)))
+    );
+    assert_eq!(
+        style.material_properties.get("axes"),
+        Some(&Value::Vec3(glam::Vec3::new(1.0, 2.0, 3.0)))
+    );
+    assert_eq!(
+        style.material_properties.get("bounds"),
+        Some(&Value::Vec4(glam::Vec4::new(1.0, 2.0, 3.0, 4.0)))
+    );
+    assert_eq!(
+        style.material_properties.get("tint"),
+        Some(&Value::Color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)))
+    );
+    assert_eq!(
+        style.material_properties.get("tex"),
+        Some(&Value::String("textures/spark.png".to_owned()))
+    );
+    assert!(presentation_declarations("material-", "1.0").is_err());
+}

@@ -163,6 +163,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (301, "scrollbar-track-press", "drag"),
     (302, "scrollbar-transition", "thumb-size 150ms ease-out 150ms"),
     (320, "mix-blend-mode", "multiply"),
+    (321, "material", "url(\"glow.acaciadata\")"),
     (340, "fill", "#00ff00"),
     (341, "fill-rule", "evenodd"),
     (360, "text-stroke-width", "2px"),

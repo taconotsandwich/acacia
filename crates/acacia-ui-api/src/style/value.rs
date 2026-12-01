@@ -8,6 +8,7 @@
 
 use acacia_core::{AssetId, Color};
 use acacia_value::{Value, ValueShape};
+use glam::{Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use crate::abi::{AbiPayload8, UiBool, UiBool8};
@@ -100,6 +101,12 @@ crate::abi_union! {
             Range = 23 (range: UiRange),
             /// An ordered list of text spans.
             RangeList = 24 (ranges: UiSliceRef<UiRange>),
+            /// A 2-component float vector.
+            Vec2 = 25 (value: [f32; 2]),
+            /// A 3-component float vector.
+            Vec3 = 26 (value: [f32; 3]),
+            /// A 4-component float vector.
+            Vec4 = 27 (value: [f32; 4]),
         }
     }
 }
@@ -123,6 +130,9 @@ impl UiPropertyValue {
             UiValueData::AssetId(asset) => P::AssetId(asset),
             UiValueData::CollectionKey(key) => P::CollectionKey(key),
             UiValueData::CollectionKeys(keys) => P::CollectionKeyList(keys),
+            UiValueData::Vec2(v) => P::Vec2(v),
+            UiValueData::Vec3(v) => P::Vec3(v),
+            UiValueData::Vec4(v) => P::Vec4(v),
         };
         Some(Self::new(data))
     }
@@ -140,6 +150,9 @@ impl UiPropertyValue {
             P::AssetId(asset) => UiValueData::AssetId(asset),
             P::CollectionKey(key) => UiValueData::CollectionKey(key),
             P::CollectionKeyList(keys) => UiValueData::CollectionKeys(keys),
+            P::Vec2(v) => UiValueData::Vec2(v),
+            P::Vec3(v) => UiValueData::Vec3(v),
+            P::Vec4(v) => UiValueData::Vec4(v),
             _ => return None,
         };
         Some(UiValue::new(data))
@@ -184,6 +197,9 @@ impl UiPropertyValue {
                 .map(|key| key.to_canonical_value(arena))
                 .collect::<Option<Vec<_>>>()
                 .map(Value::List),
+            P::Vec2(v) => Some(Value::Vec2(Vec2::from_array(v))),
+            P::Vec3(v) => Some(Value::Vec3(Vec3::from_array(v))),
+            P::Vec4(v) => Some(Value::Vec4(Vec4::from_array(v))),
             P::Position2(_)
             | P::TrackList(_)
             | P::TransformList(_)
@@ -210,6 +226,9 @@ impl UiPropertyValueKind {
             Self::Color => Some(ValueShape::Color),
             Self::AssetId => Some(ValueShape::Asset),
             Self::String => Some(ValueShape::String),
+            Self::Vec2 => Some(ValueShape::Vec2),
+            Self::Vec3 => Some(ValueShape::Vec3),
+            Self::Vec4 => Some(ValueShape::Vec4),
             Self::PropertyIdList | Self::AnimationNameList | Self::CollectionKeyList => Some(ValueShape::List),
             Self::LengthPercentage
             | Self::Position2

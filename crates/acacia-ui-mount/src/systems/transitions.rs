@@ -76,7 +76,11 @@ pub fn tick_transitions_for_canvas(state: &mut MountedUiInstance, time_secs: f64
         let mut heard = None;
 
         transitions.retain_mut(|active| {
-            if node.immediate_styles.contains(&active.segment.property) {
+            let held = match &active.segment.target {
+                acacia_ui_style::AnimationTarget::Longhand(id) => node.immediate_styles.contains(id),
+                acacia_ui_style::AnimationTarget::MaterialProperty(name) => node.holds_material_property(name),
+            };
+            if held {
                 return active.elapsed(time_secs) < active.segment.duration_secs;
             }
             // A held movement has not begun for anyone watching: it begins on
@@ -102,7 +106,10 @@ pub fn tick_transitions_for_canvas(state: &mut MountedUiInstance, time_secs: f64
             let edges = [(begins, UiEventPhase::Start), (!sample.running, UiEventPhase::End)];
             for (crossed, phase) in edges {
                 if crossed && *heard.get_or_insert_with(|| motion_events::heard(dom, node_idx, UiEventId::Transition)) {
-                    owed.push((node_idx, UiEventKey::transition(active.segment.property, phase)));
+                    owed.push((
+                        node_idx,
+                        UiEventKey::transition(active.segment.target.event_property(), phase),
+                    ));
                 }
             }
             sample.running

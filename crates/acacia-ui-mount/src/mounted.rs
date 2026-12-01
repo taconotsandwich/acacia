@@ -23,12 +23,13 @@ pub mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
 mod node;
+pub(crate) use node::ImmediateMaterialOverride;
 pub mod project;
 mod recycle;
 mod select;
 mod selection;
 mod style_storage;
-pub use style_storage::{UiStyleReservation, UiStyleSnapshot};
+pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReservation, UiStyleSnapshot};
 mod table;
 pub mod tree;
 mod values;
@@ -241,7 +242,8 @@ pub struct MountedUiInstance {
     /// drawn on, which `ConstantPhysicalSize` divides its viewport by.
     pub physical_size_scale: f32,
     pub target_window: acacia_window::WindowId,
-    pub sort_order: i32,
+    pub sort_layer: u8,
+    pub sort_order: i16,
     /// Camera entity for `ScreenSpaceCamera` mode.
     pub target_camera: Option<acacia_core::Entity>,
     /// Placement entity for `WorldSpace` mode.
@@ -406,6 +408,7 @@ impl MountedUiInstance {
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             physical_size_scale: 1.0,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

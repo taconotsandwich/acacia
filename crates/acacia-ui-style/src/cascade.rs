@@ -444,12 +444,11 @@ fn apply_declaration(
     dependencies: &mut units::Dependencies,
     diagnostics: &mut Vec<StyleDiagnostic>,
 ) {
-    match value.compute(environment, context) {
-        Ok(computed) => {
-            *dependencies = dependencies.union(computed.dependencies);
-            registry::apply(style, &computed.value);
+    match value.apply_to_style(environment, context, style) {
+        Ok(decl_deps) => {
+            *dependencies = dependencies.union(decl_deps);
         }
-        Err(diagnostic) => diagnostics.push(diagnostic),
+        Err(diagnostic) => diagnostics.push(*diagnostic),
     }
 }
 

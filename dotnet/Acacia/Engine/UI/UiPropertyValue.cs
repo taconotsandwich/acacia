@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace Acacia.Engine.UI;
 
@@ -38,6 +39,9 @@ public readonly partial struct UiPropertyValue
         UiPropertyValueKind.CollectionKey =>
             TryGetKey(out var key) ? key.ValueShape : null,
         UiPropertyValueKind.CollectionKeyList => global::Acacia.Engine.ValueShape.List,
+        UiPropertyValueKind.Vec2 => global::Acacia.Engine.ValueShape.Vec2,
+        UiPropertyValueKind.Vec3 => global::Acacia.Engine.ValueShape.Vec3,
+        UiPropertyValueKind.Vec4 => global::Acacia.Engine.ValueShape.Vec4,
         _ => null,
     };
 
@@ -115,6 +119,30 @@ public readonly partial struct UiPropertyValue
             UiPropertyValueKind.Color,
             PackFloats(red, green),
             PackFloats(blue, alpha));
+
+    /// <summary>A two-component float vector.</summary>
+    public static UiPropertyValue Vec2(float x, float y) =>
+        new(UiPropertyValueKind.Vec2, PackFloats(x, y), 0);
+
+    /// <summary>A two-component float vector.</summary>
+    public static UiPropertyValue Vec2(Vector2 value) => Vec2(value.X, value.Y);
+
+    /// <summary>A three-component float vector.</summary>
+    public static UiPropertyValue Vec3(float x, float y, float z)
+    {
+        ThrowIfNotFinite(z, nameof(z));
+        return new(UiPropertyValueKind.Vec3, PackFloats(x, y), BitConverter.SingleToUInt32Bits(z));
+    }
+
+    /// <summary>A three-component float vector.</summary>
+    public static UiPropertyValue Vec3(Vector3 value) => Vec3(value.X, value.Y, value.Z);
+
+    /// <summary>A four-component float vector.</summary>
+    public static UiPropertyValue Vec4(float x, float y, float z, float w) =>
+        new(UiPropertyValueKind.Vec4, PackFloats(x, y), PackFloats(z, w));
+
+    /// <summary>A four-component float vector.</summary>
+    public static UiPropertyValue Vec4(Vector4 value) => Vec4(value.X, value.Y, value.Z, value.W);
 
     /// <summary>A two-axis position, such as a background position.</summary>
     public static UiPropertyValue Position(

@@ -751,6 +751,7 @@
     <Compile Include="Rendering/Renderer.cs" />
     <Compile Include="Enablement/Renderer.g.cs" />
     <Compile Include="Rendering/ScreenCapture.cs" />
+    <Compile Include="Rendering/SortLayerSettings.cs" />
     <Compile Include="Rendering/Texture.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">

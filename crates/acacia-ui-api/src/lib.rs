@@ -65,9 +65,10 @@ pub use command::{
     UiCommandCollectionChanges, UiCommandCollectionFocus, UiCommandCollectionRecords, UiCommandDrawList,
     UiCommandError, UiCommandFindAll, UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor,
     UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind, UiCommandStateName,
-    UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
-    UiCommandTargetStateFlag, UiCommandTargetText, UiCommandTargetValue, UiCommandTreeKey, UiCommandTreeKeyFlag,
-    UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiDrawKind, UiDrawRecord, UiPresentationCommand,
+    UiCommandTarget, UiCommandTargetClass, UiCommandTargetMaterialProperty, UiCommandTargetMaterialValue,
+    UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandTargetText, UiCommandTargetValue, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
+    UiCommandWindowDirection, UiDirectResult, UiDrawKind, UiDrawRecord, UiPresentationCommand,
     UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};

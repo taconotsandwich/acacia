@@ -115,6 +115,7 @@ pub fn ui_paint_system(world: &mut World) {
         let entry = UiCanvasDrawEntry {
             entity: *entity,
             target_window: state.target_window,
+            sort_layer: state.sort_layer,
             sort_order: state.sort_order,
             target_camera: state.target_camera,
             world_placement: state.world_placement,
@@ -171,12 +172,12 @@ pub fn ui_paint_system(world: &mut World) {
     }
 
     if let Some(list) = overlay_list.as_deref_mut() {
-        list.entries.sort_by_key(|entry| entry.sort_order);
+        list.entries.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
     }
     if let Some(list) = camera_list.as_deref_mut() {
-        list.entries.sort_by_key(|entry| entry.sort_order);
+        list.entries.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
     }
     if let Some(list) = world_list.as_deref_mut() {
-        list.entries.sort_by_key(|entry| entry.sort_order);
+        list.entries.sort_by_key(|entry| (entry.sort_layer, entry.sort_order));
     }
 }

@@ -12,7 +12,10 @@ use acacia_render3d::MaterialId;
 use acacia_shader::Shader;
 use acacia_value::Value;
 
-use crate::{MaterialInstance, MaterialPropertyKind, MaterialShader};
+use acacia_render::material::{
+    MaterialInstance, MaterialProperty, MaterialPropertyKind, MaterialShader, material_binding_signature,
+    material_property_key,
+};
 
 pub use gpu::{
     AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialPipelines, prepare_authored_material_gpu,
@@ -88,7 +91,7 @@ impl AuthoredMaterialAsset {
     }
 
     pub fn binding_signature(&self) -> u64 {
-        crate::material_binding_signature(&self.shader.properties)
+        material_binding_signature(&self.shader.properties)
     }
 
     pub fn runtime_revision(&self) -> u64 {
@@ -226,12 +229,12 @@ impl AuthoredMaterialAsset {
         Ok(())
     }
 
-    fn property(&self, key: u64) -> Result<&crate::MaterialProperty, String> {
+    fn property(&self, key: u64) -> Result<&MaterialProperty, String> {
         let mut matches = self
             .shader
             .properties
             .iter()
-            .filter(|property| crate::material_property_key(property.name()) == key);
+            .filter(|property| material_property_key(property.name()) == key);
         let property = matches
             .next()
             .ok_or_else(|| format!("material shader has no property with key {key:#018x}"))?;
@@ -250,7 +253,7 @@ impl AuthoredMaterialAsset {
     }
 }
 
-fn uniform_layout(property: &crate::MaterialProperty) -> Option<(usize, usize)> {
+fn uniform_layout(property: &MaterialProperty) -> Option<(usize, usize)> {
     let words = property.kind.uniform_word_count()?;
     Some(((property.offset / 4) as usize, words))
 }

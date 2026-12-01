@@ -8,17 +8,15 @@ use acacia_core::{Asset, AssetId};
 use acacia_ecs::{GlobalTransform3D, IncludeInactive};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId};
-use acacia_material::{
-    CameraUniformBuffer, Material, MaterialInstance, MaterialInstanceDescriptor, MaterialShader,
-    MaterialShaderDescriptor, SkyboxPipelineRes,
-};
+use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
 use acacia_mesh::primitives::cube_mesh;
+use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, MaterialShader, MaterialShaderDescriptor};
 use acacia_render::{
     CameraClearMode, RenderPipeline, RenderPipelineSettings, RenderTargetConfig, RenderTargetSettings,
 };
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
-use acacia_rendering3d_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
+use acacia_rendering_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, SURFACE_SHADER_IMPORT, build_player_shader_library};
 use glam::{Quat, Vec3};

@@ -267,7 +267,7 @@ impl ApiModel {
                         && param.web_buffer_release.is_none()
                         && func.params.iter().any(|candidate| {
                             candidate.name == *length
-                                && matches!(candidate.ty.as_str(), "i32" | "u32" | "usize" | "u16" | "u8")
+                                && matches!(candidate.ty.as_str(), "i16" | "i32" | "u32" | "usize" | "u16" | "u8")
                         });
                     if !valid {
                         return Err(LoadError::InvalidWebLength {
@@ -303,7 +303,7 @@ impl ApiModel {
                         && !param.web_single_value
                         && func.params.iter().any(|candidate| {
                             candidate.name == *multiplier
-                                && matches!(candidate.ty.as_str(), "i32" | "u32" | "usize" | "u16" | "u8")
+                                && matches!(candidate.ty.as_str(), "i16" | "i32" | "u32" | "usize" | "u16" | "u8")
                         });
                     if !valid {
                         return Err(LoadError::InvalidWebLengthMultiplier {

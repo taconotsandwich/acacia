@@ -24,6 +24,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

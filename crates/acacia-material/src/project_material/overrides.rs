@@ -7,7 +7,7 @@ use acacia_image::Texture;
 use acacia_render3d::MaterialId;
 use acacia_value::Value;
 
-use crate::MaterialPropertyKind;
+use acacia_render::material::MaterialPropertyKind;
 
 #[derive(Clone, Debug)]
 pub struct AuthoredMaterialOverrideSet {

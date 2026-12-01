@@ -34,6 +34,8 @@ pub enum DeclarationTarget {
     /// A custom property, which has neither: it holds the token stream a
     /// `var()` puts into a declaration that does.
     Custom(String),
+    /// A custom material property (`material-<name>`), holding an `acacia_value::Value`.
+    MaterialProperty(String),
 }
 
 /// Where a specified value was written.
@@ -111,6 +113,8 @@ enum Reading {
     /// The component values are read when this declaration wins, and not
     /// before.
     Deferred,
+    /// A custom material property parsed eagerly where written.
+    MaterialValue(acacia_value::Value),
 }
 
 impl SpecifiedValue {
@@ -150,22 +154,61 @@ impl SpecifiedValue {
         &self.target
     }
 
-    /// The longhand this value sets, or `None` when it declares a custom
-    /// property.
-    pub fn longhand(&self) -> Option<UiPropertyId> {
-        match self.target {
-            DeclarationTarget::Longhand(property) => Some(property),
-            DeclarationTarget::Custom(_) => None,
+    fn material_here(
+        written_as: &str,
+        property: &str,
+        css: &str,
+        origin: SpecifiedOrigin,
+        value: acacia_value::Value,
+    ) -> Self {
+        Self {
+            target: DeclarationTarget::MaterialProperty(property.to_owned()),
+            shorthand: Some(written_as.to_owned()),
+            css: css.trim().to_owned(),
+            origin,
+            reading: Reading::MaterialValue(value),
+            references: Vec::new(),
         }
     }
 
-    /// The custom property this value declares, or `None` when it sets a
-    /// longhand.
+    /// The longhand this value sets, or `None` when it declares a custom
+    /// or material property.
+    pub fn longhand(&self) -> Option<UiPropertyId> {
+        match self.target {
+            DeclarationTarget::Longhand(property) => Some(property),
+            DeclarationTarget::Custom(_) | DeclarationTarget::MaterialProperty(_) => None,
+        }
+    }
+
+    /// The custom property this value declares, or `None` otherwise.
     pub fn custom_property(&self) -> Option<&str> {
         match &self.target {
             DeclarationTarget::Custom(name) => Some(name),
-            DeclarationTarget::Longhand(_) => None,
+            DeclarationTarget::Longhand(_) | DeclarationTarget::MaterialProperty(_) => None,
         }
+    }
+
+    /// The material property name (`material-<name>` stripped), or `None` otherwise.
+    pub fn material_property(&self) -> Option<&str> {
+        match &self.target {
+            DeclarationTarget::MaterialProperty(name) => Some(name),
+            DeclarationTarget::Longhand(_) | DeclarationTarget::Custom(_) => None,
+        }
+    }
+
+    /// Update this declaration's material value in place when it already targets a
+    /// material property, returning whether the value changed.
+    pub fn set_material_value_in_place(&mut self, value: acacia_value::Value) -> bool {
+        let DeclarationTarget::MaterialProperty(_) = &self.target else {
+            return false;
+        };
+        if let Reading::MaterialValue(slot) = &mut self.reading
+            && *slot == value
+        {
+            return false;
+        }
+        self.reading = Reading::MaterialValue(value);
+        true
     }
 
     /// The component values, as written.
@@ -189,6 +232,7 @@ impl SpecifiedValue {
         match (&self.shorthand, &self.target) {
             (Some(shorthand), _) => shorthand,
             (None, DeclarationTarget::Custom(name)) => name,
+            (None, DeclarationTarget::MaterialProperty(name)) => name,
             (None, DeclarationTarget::Longhand(property)) => {
                 registry::longhand_css_name(*property).expect("a specified value sets a canonical longhand")
             }
@@ -200,13 +244,13 @@ impl SpecifiedValue {
     pub fn parsed(&self) -> Option<&CssProperty> {
         match &self.reading {
             Reading::Parsed(parsed) => Some(parsed),
-            Reading::Deferred => None,
+            Reading::Deferred | Reading::MaterialValue(_) => None,
         }
     }
 
     /// The component values with every `var()` replaced by the token stream
     /// its custom property stands for.
-    pub fn substituted(&self, environment: &CustomProperties) -> Result<Cow<'_, str>, StyleDiagnostic> {
+    pub fn substituted(&self, environment: &CustomProperties) -> Result<Cow<'_, str>, Box<StyleDiagnostic>> {
         if self.references.is_empty() {
             return Ok(Cow::Borrowed(&self.css));
         }
@@ -231,32 +275,87 @@ impl SpecifiedValue {
     /// stand for an `env()`, and an `env()` may answer with a font-relative or
     /// viewport-relative length, so each step reads what the one before it
     /// wrote.
+    fn resolve_deferred(
+        &self,
+        environment: &CustomProperties,
+        context: &units::Context,
+    ) -> Result<(String, units::Dependencies), Box<StyleDiagnostic>> {
+        let substituted = self.substituted(environment)?;
+        let (answered, read_safe_area) =
+            env::substitute(&substituted, context.safe_area).map_err(|error| match error {
+                EnvError::Unknown(name) => self.refused(StyleRefusal::UnknownEnvironmentValue(name)),
+                EnvError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
+            })?;
+        let (css, dependencies) =
+            units::resolve(&answered, context).map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
+        Ok((css.into_owned(), dependencies.with_safe_area(read_safe_area)))
+    }
+
     pub fn compute(
         &self,
         environment: &CustomProperties,
         context: &units::Context,
-    ) -> Result<ComputedValue<'_>, StyleDiagnostic> {
+    ) -> Result<ComputedValue<'_>, Box<StyleDiagnostic>> {
         match &self.reading {
             Reading::Parsed(parsed) => Ok(ComputedValue {
                 value: Cow::Borrowed(parsed),
                 dependencies: units::Dependencies::default(),
             }),
             Reading::Deferred => {
-                let substituted = self.substituted(environment)?;
-                let (answered, read_safe_area) =
-                    env::substitute(&substituted, context.safe_area).map_err(|error| match error {
-                        EnvError::Unknown(name) => self.refused(StyleRefusal::UnknownEnvironmentValue(name)),
-                        EnvError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
-                    })?;
-                let (css, dependencies) =
-                    units::resolve(&answered, context).map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
+                let (css, dependencies) = self.resolve_deferred(environment, context)?;
                 self.read(&css)
                     .map(|value| ComputedValue {
                         value: Cow::Owned(value),
-                        dependencies: dependencies.with_safe_area(read_safe_area),
+                        dependencies,
                     })
                     .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))
             }
+            Reading::MaterialValue(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
+        }
+    }
+
+    /// Resolve a `material-<prop>` declaration's property name and runtime value.
+    pub fn compute_material_property(
+        &self,
+        environment: &CustomProperties,
+        context: &units::Context,
+    ) -> Result<(&str, Cow<'_, acacia_value::Value>, units::Dependencies), Box<StyleDiagnostic>> {
+        let Some(property) = self.material_property() else {
+            return Err(self.refused(StyleRefusal::UnsupportedValue));
+        };
+        match &self.reading {
+            Reading::MaterialValue(value) => Ok((property, Cow::Borrowed(value), units::Dependencies::default())),
+            Reading::Deferred => {
+                let (css, dependencies) = self.resolve_deferred(environment, context)?;
+                crate::parser::advanced::parse_material_property_css(&css)
+                    .map(|value| (property, Cow::Owned(value), dependencies))
+                    .map_err(|()| self.refused(StyleRefusal::UnsupportedValue))
+            }
+            Reading::Parsed(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
+        }
+    }
+
+    /// Resolve and apply this declaration directly onto `style`.
+    pub fn apply_to_style(
+        &self,
+        environment: &CustomProperties,
+        context: &units::Context,
+        style: &mut crate::computed::ComputedStyle,
+    ) -> Result<units::Dependencies, Box<StyleDiagnostic>> {
+        match &self.target {
+            DeclarationTarget::Longhand(_) => {
+                let computed = self.compute(environment, context)?;
+                registry::apply(style, &computed.value);
+                Ok(computed.dependencies)
+            }
+            DeclarationTarget::MaterialProperty(_) => {
+                let (property, value, dependencies) = self.compute_material_property(environment, context)?;
+                style
+                    .material_properties
+                    .insert(property.to_owned(), value.into_owned());
+                Ok(dependencies)
+            }
+            DeclarationTarget::Custom(_) => Ok(units::Dependencies::default()),
         }
     }
 
@@ -271,14 +370,14 @@ impl SpecifiedValue {
     }
 
     /// This value, as the diagnostic that says the cascade refused it.
-    fn refused(&self, refusal: StyleRefusal) -> StyleDiagnostic {
-        StyleDiagnostic {
+    fn refused(&self, refusal: StyleRefusal) -> Box<StyleDiagnostic> {
+        Box::new(StyleDiagnostic {
             target: self.target.clone(),
             written_as: self.written_as().to_owned(),
             value: self.css.clone(),
             origin: self.origin,
             refusal,
-        }
+        })
     }
 }
 
@@ -312,6 +411,17 @@ pub(crate) fn declarations(
     if name.starts_with("--") {
         let target = DeclarationTarget::Custom(name.to_owned());
         let value = SpecifiedValue::deferred(target, css, origin, None, references);
+        return Ok(vec![Declaration { value, important }]);
+    }
+    if let Some(property) = strip_material_property(name) {
+        if references.is_empty() && !asks_the_surface && !units::dependencies(css).any() {
+            let parsed = crate::parser::advanced::parse_material_property_css(css)
+                .map_err(|()| PropertyError::UnsupportedValue)?;
+            let value = SpecifiedValue::material_here(name, property, css, origin, parsed);
+            return Ok(vec![Declaration { value, important }]);
+        }
+        let target = DeclarationTarget::MaterialProperty(property.to_owned());
+        let value = SpecifiedValue::deferred(target, css, origin, Some(name), references);
         return Ok(vec![Declaration { value, important }]);
     }
     let shorthand = registry::is_shorthand(name).then_some(name);
@@ -348,6 +458,16 @@ pub(crate) fn declarations(
             important,
         })
         .collect())
+}
+
+/// Extract `<prop>` from `material-<prop>` when present and non-empty.
+pub(crate) fn strip_material_property(name: &str) -> Option<&str> {
+    let prefix = name.get(..9)?;
+    if !prefix.eq_ignore_ascii_case("material-") {
+        return None;
+    }
+    let suffix = &name[9..];
+    (!suffix.is_empty()).then_some(suffix)
 }
 
 /// Why a runtime style override wrote nothing.
@@ -400,6 +520,20 @@ pub enum StyleRefusal {
 pub fn presentation_declaration(property: CssProperty) -> Declaration {
     Declaration {
         value: SpecifiedValue::read_here("", SpecifiedOrigin::Presentation, None, property),
+        important: false,
+    }
+}
+
+/// The declaration a runtime surface writes for a custom material property override.
+pub fn presentation_material_declaration(property: &str, value: acacia_value::Value) -> Declaration {
+    Declaration {
+        value: SpecifiedValue::material_here(
+            &format!("material-{property}"),
+            property,
+            "",
+            SpecifiedOrigin::Presentation,
+            value,
+        ),
         important: false,
     }
 }

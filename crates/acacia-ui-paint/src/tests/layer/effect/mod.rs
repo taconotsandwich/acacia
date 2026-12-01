@@ -286,3 +286,21 @@ fn a_blend_reaches_the_shader_by_its_place_in_the_specification() {
     assert_eq!(UiBlendMode::Luminosity.shader_code(), 15.0);
     assert_eq!(UiBlendMode::PlusLighter.shader_code(), 16.0);
 }
+
+#[test]
+fn shader_pass_keeps_order_before_filters_and_is_not_folded() {
+    let spec = UiShaderEffect {
+        material: UiMaterialRef::Key("fx.mat".to_string()),
+        element_rect: [10.0, 20.0, 64.0, 32.0],
+        opacity: 0.75,
+        properties: vec![("mix".to_string(), acacia_value::Value::Float(0.5))],
+    };
+    let (passes, composite) = UiEffectPass::ordered(&[
+        UiEffect::Shader(spec.clone()),
+        UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+        UiEffect::Blend(UiBlendMode::Multiply),
+    ]);
+    assert_eq!(passes, vec![UiEffectPass::Shader(spec)]);
+    assert_eq!(composite.alpha, 0.5);
+    assert_eq!(composite.blend, UiBlendMode::Multiply);
+}

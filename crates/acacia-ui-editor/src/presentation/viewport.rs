@@ -126,6 +126,7 @@ fn ui_document_preview_world(
         acacia_binary::Value::String("ScaleWithScreenSize".to_string()),
     );
     canvas.insert("TargetWindow".to_string(), acacia_binary::Value::Integer(0));
+    canvas.insert("SortLayer".to_string(), acacia_binary::Value::Integer(1));
     canvas.insert("SortOrder".to_string(), acacia_binary::Value::Integer(0));
     canvas.insert(
         "ReferenceResolution".to_string(),

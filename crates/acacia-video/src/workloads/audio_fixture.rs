@@ -61,6 +61,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

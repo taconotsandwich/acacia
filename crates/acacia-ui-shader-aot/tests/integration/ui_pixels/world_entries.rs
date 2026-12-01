@@ -45,7 +45,8 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
                     text: "HI".into(),
                     font_size: 24.0,
                     pixels_per_unit: 32.0,
-                    sorting_order: if text_first { -1 } else { 1 },
+                    sort_layer: 1,
+                    sort_order: if text_first { -1 } else { 1 },
                     color: [0.0, 1.0, 0.0, 0.5],
                     ..Default::default()
                 },
@@ -77,6 +78,7 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
+                    sort_layer: 1,
                     sort_order: 0,
                     target_camera: None,
                     world_placement: Some(canvas),
@@ -153,4 +155,94 @@ fn empty_world_canvas_layers_stay_with_their_entry_in_both_sort_orders() {
             "empty same-node layers changed pixels at text_first={text_first}"
         );
     }
+}
+
+#[test]
+fn sort_layers_and_sort_orders_interleave_world_canvases() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let doc_with = |color: &str| {
+        let html = format!(
+            r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
+div {{ width: 100%; height: 100%; background-color: {color}; }}
+</style></head><body><div></div></body></html>"#
+        );
+        acacia_ui_compiler::compile_ui_document("sort-canvas.html", &html, &manifest).unwrap()
+    };
+    let red_doc = doc_with("rgb(255, 0, 0)");
+    let blue_doc = doc_with("rgb(0, 0, 255)");
+
+    let render_order = |red_layer: &str, red_order: i16, blue_layer: &str, blue_order: i16| -> Vec<u8> {
+        render_configured(
+            &gpu,
+            UiDrawList::new(),
+            TextureFormat::Rgba8Unorm,
+            CanvasMode::World {
+                projection: glam::Mat4::IDENTITY,
+                depth_test: false,
+                depth_attachment: false,
+            },
+            |world| {
+                let mut app = acacia_app::App::new();
+                app.world = std::mem::replace(world, World::new());
+                let layers = acacia_render::SortLayers(vec!["Background".into(), "Gameplay".into(), "Overlay".into()]);
+                app.world.insert_resource(layers.clone());
+                UiPlugin.build(&mut app);
+                app.world.insert_resource(WindowState {
+                    width: SIZE,
+                    height: SIZE,
+                    scale_factor: 1.0,
+                    ..Default::default()
+                });
+                let mut spawn_world_canvas =
+                    |doc: &acacia_ui_core::CompiledUiDocument, layer_name: &str, order: i16| {
+                        let e = app.world.spawn();
+                        app.world.add_component(e, GlobalTransform2D::identity());
+                        let sort_layer = layers.lookup_or_warn(layer_name);
+                        let state = build_canvas_state_from_doc(
+                            doc,
+                            None,
+                            UICanvasBuildConfig {
+                                mode: RenderMode::WorldSpace,
+                                scale_mode: CanvasScaleMode::ConstantPixelSize,
+                                target_window: PRIMARY_WINDOW_ID,
+                                sort_layer,
+                                sort_order: order,
+                                target_camera: None,
+                                world_placement: Some(e),
+                                reference_resolution: [SIZE as f32; 2],
+                                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                                match_width_or_height: 0.5,
+                                pixels_per_unit: 32.0,
+                                world_size: [2.0; 2],
+                                depth_test: false,
+                                face_camera: false,
+                                clock: acacia_core::ClockId::GAME,
+                            },
+                        );
+                        app.world.resource_mut::<UiDocumentStore>().insert(e, state);
+                    };
+                // Spawn blue first so ties would keep blue beneath red unless layer/order flips it.
+                spawn_world_canvas(&blue_doc, blue_layer, blue_order);
+                spawn_world_canvas(&red_doc, red_layer, red_order);
+                ui_frame_context_system(&mut app.world);
+                ui_style_resolution_system(&mut app.world);
+                ui_layout_system(&mut app.world);
+                ui_text_shaping_system(&mut app.world);
+                ui_paint_system(&mut app.world);
+                *world = app.world;
+            },
+        )
+    };
+
+    // Higher SortLayers index ("Overlay" > "Background") wins even with smaller sort_order.
+    let blue_on_top = render_order("Background", 50, "Overlay", -50);
+    super::assert_pixel(&blue_on_top, [32, 32], [0, 0, 255, 255], 1);
+
+    // Same SortLayer uses sort_order tie-breaker deterministically.
+    let red_on_top = render_order("Gameplay", 10, "Gameplay", -10);
+    super::assert_pixel(&red_on_top, [32, 32], [255, 0, 0, 255], 1);
 }

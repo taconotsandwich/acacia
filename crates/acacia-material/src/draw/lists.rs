@@ -278,7 +278,7 @@ impl DrawLists {
         match command.phase {
             MaterialPassPhase::Opaque => self.authored_opaque.push(command),
             MaterialPassPhase::Transparent => self.authored_transparent.push(command),
-            MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly => {}
+            MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly | MaterialPassPhase::Ui => {}
         }
     }
 }

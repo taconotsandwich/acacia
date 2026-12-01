@@ -164,7 +164,8 @@ pub struct UiCanvasInspection {
     pub generation: u32,
     pub render_mode: UiCanvasRenderMode,
     pub scale_mode: UiCanvasScaleMode,
-    pub sort_order: i32,
+    pub sort_layer: u8,
+    pub sort_order: i16,
     pub target_window: u64,
     pub document_asset: Option<Uuid>,
     pub document_path: Option<String>,
@@ -181,7 +182,8 @@ pub struct UiCanvasInspection {
 /// Component metadata passed alongside a [`MountedUiInstance`] when snapshotting a canvas.
 #[derive(Clone, Debug, Default)]
 pub struct UiCanvasSnapshotContext {
-    pub sort_order: i32,
+    pub sort_layer: u8,
+    pub sort_order: i16,
     pub document_asset: Option<Uuid>,
     pub document_path: Option<String>,
     pub pressed_node: Option<u32>,
@@ -272,6 +274,7 @@ pub fn snapshot_mounted_canvas(
         generation: instance.generation(),
         render_mode: instance.render_mode.into(),
         scale_mode: instance.scale_mode.into(),
+        sort_layer: context.sort_layer,
         sort_order: context.sort_order,
         target_window: instance.target_window.0,
         document_asset: context.document_asset,

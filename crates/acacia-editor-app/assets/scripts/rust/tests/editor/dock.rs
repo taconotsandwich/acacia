@@ -207,6 +207,7 @@ fn open_panel_window(
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: window,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

@@ -24,6 +24,7 @@ selectors = { workspace = true }
 precomputed-hash = "=0.1.1"
 serde = { workspace = true }
 thiserror = { workspace = true }
+uuid = { workspace = true }
 bitflags = { workspace = true }
 
 [dev-dependencies]

@@ -55,6 +55,14 @@ pub(crate) fn collect(
                         }
                     }
                 }
+                for attribute in &element.attributes {
+                    if document.string(attribute.name) == "material" {
+                        let value = document.string(attribute.value).trim();
+                        if !value.is_empty() && !value.starts_with('$') && !value.eq_ignore_ascii_case("none") {
+                            references.push(value.to_owned());
+                        }
+                    }
+                }
                 declarations(&element.inline_style, &mut references);
             }
             for rule in document.rules() {
@@ -96,7 +104,17 @@ pub(crate) fn collect(
 
 fn declarations(values: &[acacia_ui_style::Declaration], references: &mut Vec<String>) {
     for declaration in values {
-        urls(&mut Parser::new(declaration.value.css()), references);
+        let mut parser = Parser::new(declaration.value.css());
+        urls(&mut parser, references);
+        if declaration.value.written_as() == "material" {
+            let mut string_parser = Parser::new(declaration.value.css());
+            if let Ok(url) = string_parser.expect_url_or_string() {
+                let value = url.as_ref().trim();
+                if !value.is_empty() && !value.eq_ignore_ascii_case("none") {
+                    references.push(value.to_owned());
+                }
+            }
+        }
     }
 }
 

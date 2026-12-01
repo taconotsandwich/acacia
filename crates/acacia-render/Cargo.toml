@@ -39,6 +39,8 @@ acacia-asset = { path = "../acacia-asset", default-features = false, optional = 
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-image = { path = "../acacia-image", default-features = false }
+acacia-value = { path = "../acacia-value" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
@@ -55,6 +57,7 @@ tracing.workspace = true
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 smallvec.workspace = true
 half.workspace = true
+xxhash-rust.workspace = true
 rayon = { workspace = true, optional = true }
 
 [build-dependencies]
@@ -70,6 +73,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 insta.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
+serde_json.workspace = true
 
 [lints]
 workspace = true

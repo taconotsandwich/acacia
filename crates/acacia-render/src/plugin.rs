@@ -1,6 +1,7 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_ecs::Phase;
+use acacia_loader::AssetServer;
 
 use crate::camera::CameraViewportProviders;
 use crate::depth_resolve::prepare_depth_resolve_gpu;
@@ -8,8 +9,10 @@ use crate::filters::prepare_filter_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::{ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu};
+use crate::material::{MaterialInstanceLoader, MaterialShaderLoader};
 use crate::screen_capture::install_screen_capture;
 use crate::settings::RenderPipelineSettings;
+use crate::sort_layers::{SortLayerSettings, SortLayers};
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewHistoryStore, end_view_history_frame};
 use acacia_ecs::TransformMotionResets;
@@ -27,6 +30,11 @@ impl Plugin for RenderCorePlugin {
         app.register_settings::<RenderPipelineSettings>();
         if let Some(target_settings) = target_settings {
             app.add_resource(target_settings);
+        }
+        let sort_layers = app.world.remove_resource::<SortLayers>();
+        app.register_settings::<SortLayerSettings>();
+        if let Some(sort_layers) = sort_layers {
+            app.add_resource(sort_layers);
         }
         app.add_resource(RenderGraph::new(0, 0));
         app.add_resource(ViewHistoryStore::default());
@@ -58,6 +66,14 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(RenderTargetSettings::default());
         }
         install_screen_capture(&mut app.world);
+        if app.world.get_resource::<AssetServer>().is_none() {
+            app.add_resource(AssetServer::new());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(MaterialShaderLoader);
+            server.register_loader(MaterialInstanceLoader);
+        }
     }
 }
 

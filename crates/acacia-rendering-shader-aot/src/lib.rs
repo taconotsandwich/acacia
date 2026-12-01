@@ -2,6 +2,25 @@
 
 #![forbid(unsafe_code)]
 
+mod material_instance;
+mod material_shader;
+
+pub fn compile_material_instance_descriptor(
+    descriptor: &acacia_render::material::MaterialInstanceDescriptor,
+    shader_id: acacia_core::AssetId,
+    shader: &acacia_render::material::MaterialShader,
+) -> Result<acacia_render::material::MaterialInstance, String> {
+    material_instance::compile(descriptor, shader_id, shader)
+}
+
+pub fn compile_material_shader_descriptor(
+    descriptor: &acacia_render::material::MaterialShaderDescriptor,
+    shader: &acacia_shader_aot::ProjectShaderSource,
+    imports: &std::collections::BTreeMap<String, String>,
+) -> Result<acacia_render::material::MaterialShader, String> {
+    material_shader::compile(descriptor, shader, imports)
+}
+
 #[cfg(test)]
 mod tests;
 

@@ -96,6 +96,9 @@ fn parse_transition_target<'i>(input: &mut Parser<'i>) -> Result<TransitionTarge
     if name.eq_ignore_ascii_case("all") {
         return Ok(TransitionTarget::All);
     }
+    if let Some(prop) = crate::specified::strip_material_property(&name) {
+        return Ok(TransitionTarget::MaterialProperty(prop.to_owned()));
+    }
     if let Some(id) = crate::property::registry::longhand_id(&name) {
         return Ok(TransitionTarget::Longhands(vec![id]));
     }

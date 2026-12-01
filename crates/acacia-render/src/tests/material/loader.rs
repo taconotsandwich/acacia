@@ -3,7 +3,10 @@ use acacia_rhi::ShaderStages;
 use acacia_shader::Shader;
 
 use super::*;
-use crate::{MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialShader, MaterialTextureBinding};
+use acacia_core::AssetId;
+use acacia_loader::loader::{AssetLoader, LoadContext};
+
+use super::{MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialShader, MaterialTextureBinding};
 
 fn bake_asset<T: serde::Serialize>(value: T) -> Vec<u8> {
     let value = acacia_binary::to_value(value).unwrap();

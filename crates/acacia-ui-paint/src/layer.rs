@@ -23,6 +23,7 @@ mod surface;
 
 pub use effect::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,
+    UiMaterialRef, UiShaderEffect,
 };
 pub use plan::{
     UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,

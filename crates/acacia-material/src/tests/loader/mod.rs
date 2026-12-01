@@ -10,7 +10,6 @@ fn bake(source: &[u8]) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-mod authored;
 mod core;
 mod extensions;
 mod models;

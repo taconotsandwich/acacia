@@ -45,9 +45,9 @@ use crate::parallax::ParallaxOffset;
 use crate::pipeline::SpriteTargetSpace;
 use crate::renderer::SpriteRenderer;
 use crate::sort::sprite_sort_key;
-use crate::sort_key::MAX_ATLAS_INDEX;
 use crate::sprite_asset::{Sprite, TextureAtlas};
 use acacia_ecs::Active;
+use acacia_render::sort_key::MAX_ATLAS_INDEX;
 
 mod contributor;
 pub(crate) mod motion;

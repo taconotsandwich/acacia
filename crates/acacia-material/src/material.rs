@@ -11,7 +11,6 @@ use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
 use acacia_rhi::Handle as GpuHandle;
-use serde::{Deserialize, Serialize};
 
 use crate::lighting_group::LightingLayouts;
 
@@ -22,7 +21,7 @@ pub use store::{MaterialIdentity, MaterialStore};
 pub use textures::{
     AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources, MaterialTextureBindings,
     MaterialTextureSources, PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, StylizedTextureBindings,
-    StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
+    StylizedTextureSources, UnlitTextureBindings, UnlitTextureSources,
 };
 
 /// The bind-group layout handles every lit pipeline binds: camera (group

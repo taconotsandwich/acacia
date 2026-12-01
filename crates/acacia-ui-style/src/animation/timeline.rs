@@ -13,31 +13,30 @@
 use std::sync::Arc;
 
 use acacia_curve::{CurveKey, Ease, ValueCurve};
-use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
 
-use crate::animation::Segment;
+use crate::animation::{AnimationTarget, Segment};
 use crate::property::{FillMode, IterationCount, PlaybackDirection};
 
 /// One longhand's compiled keys, in the order a run passes through them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
-    property: UiPropertyId,
+    target: AnimationTarget,
     curve: ValueCurve,
 }
 
 impl Track {
-    /// A track moving `property` through `keys`.
+    /// A track moving `target` through `keys`.
     ///
     /// The keys are put in offset order here, so no reader has to trust the
     /// order they were authored in. `None` for a track with no keys at all: a
     /// track with nothing to say is not one.
-    pub fn new(property: UiPropertyId, keys: Vec<CurveKey<Value>>) -> Option<Self> {
+    pub fn new(target: impl Into<AnimationTarget>, keys: Vec<CurveKey<Value>>) -> Option<Self> {
         if keys.is_empty() {
             return None;
         }
         Some(Self {
-            property,
+            target: target.into(),
             curve: ValueCurve::from_keys(keys),
         })
     }
@@ -53,9 +52,9 @@ impl Track {
         }
     }
 
-    /// The longhand this track moves.
-    pub fn property(&self) -> UiPropertyId {
-        self.property
+    /// What this track moves.
+    pub fn target(&self) -> &AnimationTarget {
+        &self.target
     }
 
     /// Underlying canonical curve storing keys and per-key timing.
@@ -81,7 +80,7 @@ impl Track {
         let start = &keys[index];
         let end = keys.get(index + 1).unwrap_or(start);
         let segment = Segment {
-            property: self.property,
+            target: self.target.clone(),
             start: start.value.clone(),
             end: end.value.clone(),
             duration_secs: (end.time - start.time).max(0.0) * run_secs,

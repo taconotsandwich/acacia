@@ -97,8 +97,12 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(FontSystem::new());
     app.add_resource(GlyphAtlas::new());
     app.add_resource(UiGpuBuffers::default());
+    app.add_resource(acacia_ui_paint::UiMaterialGpuCache::default());
     app.add_resource(UiScreenCameraDrawList::new());
     app.add_resource(UiWorldSpaceDrawList::new());
+    if app.world.get_resource::<acacia_render::SortLayers>().is_none() {
+        app.add_resource(acacia_render::SortLayers::defaults());
+    }
     app.add_resource(UiFrameContext::default());
     // Routing reads the pointers a window reports. A host assembled without a
     // window backend still owns the frame, so an injected pointer -- the
@@ -166,6 +170,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(CssLoader);
         server.register_loader(acacia_ui_core::UiVectorImageLoader);
         server.register_loader(acacia_ui_text::FontLoader);
+        server.register_loader(acacia_render::material::MaterialShaderLoader);
+        server.register_loader(acacia_render::material::MaterialInstanceLoader);
     }
 
     acacia_ui_mount::canvas::register_canvas_components(&mut app.world);
@@ -260,6 +266,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
                 "acacia::ui_world_space",
                 "acacia::ui_screen_camera",
                 "acacia::ui_overlay",
+                "acacia::sprites",
             ],
             ui_gpu_upload_system,
         );

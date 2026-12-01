@@ -20,6 +20,7 @@ path = "tests/integration/main.rs"
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
@@ -38,6 +39,9 @@ acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-ui-draw = { path = "../acacia-ui-draw" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-paint = { path = "../acacia-ui-paint", features = ["dimension-2d", "dimension-3d"] }
+acacia-ui-script = { path = "../acacia-ui-script" }
+acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-value = { path = "../acacia-value" }
 acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-window = { path = "../acacia-window" }
 glam.workspace = true

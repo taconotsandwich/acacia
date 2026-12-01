@@ -1,5 +1,184 @@
-use super::*;
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use acacia_ecs::RenderLayers;
+use acacia_render::CameraViewportPixels;
+
+use super::*;
+
+/// Prepared world-space UI layer passes and draw entries for one view.
+#[derive(Clone)]
+pub struct PreparedWorldUi {
+    pub plans: Arc<Vec<UiLayerPlan>>,
+    pub entries: Vec<UiCanvasDrawEntry>,
+    pub read_surfaces: Vec<String>,
+}
+
+/// Collect world-space UI entries visible to the active camera, declare their
+/// offscreen layer passes on `graph`, and return the entries and root layer
+/// surfaces that the caller's draw pass must read.
+pub fn prepare_world_ui_passes(
+    graph: &mut RenderGraph,
+    world: &World,
+    target: &str,
+    format: acacia_rhi::TextureFormat,
+) -> Option<PreparedWorldUi> {
+    let plans = Arc::new(ui_frame_layer_plans(world));
+    let culling_mask = world
+        .get_resource::<CurrentRenderCamera>()
+        .map_or(u32::MAX, |camera| camera.culling_mask);
+    let entries = world
+        .get_resource::<UiWorldSpaceDrawList>()
+        .map(|list| {
+            list.entries
+                .iter()
+                .filter(|entry| {
+                    world
+                        .get_component::<RenderLayers>(entry.entity)
+                        .map_or(RenderLayers::DEFAULT, |layers| *layers)
+                        .intersects(culling_mask)
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if entries.is_empty() {
+        return None;
+    }
+    let draw_list = world.get_resource::<UiDrawList>()?;
+    let mut read_surfaces = Vec::new();
+    for entry in &entries {
+        let canvas = entry.id();
+        let entry_plans = Arc::new(
+            plans
+                .iter()
+                .filter(|plan| plan.canvas == canvas)
+                .cloned()
+                .collect::<Vec<_>>(),
+        );
+        add_ui_layer_passes("world", target, format, graph, &entry_plans, &draw_list.layers, entry);
+        for plan in entry_plans
+            .iter()
+            .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
+        {
+            read_surfaces.extend(layer::ui_layer_reads("world", plan));
+        }
+    }
+    Some(PreparedWorldUi {
+        plans,
+        entries,
+        read_surfaces,
+    })
+}
+
+/// Record one world-space UI canvas or `TextRenderer` entry onto an active
+/// render pass whose viewport has been resolved for the current view.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_world_ui_entry(
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    world: &World,
+    res: &acacia_render::context::RenderResources<'_>,
+    plans: &[UiLayerPlan],
+    entry: &UiCanvasDrawEntry,
+    format: acacia_rhi::TextureFormat,
+    viewport: CameraViewportPixels,
+    depth_attachment: bool,
+) {
+    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+        return;
+    };
+    let Some(pipeline_res) = pipelines.for_format(format) else {
+        return;
+    };
+    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+        return;
+    };
+    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+        return;
+    };
+    if !entry_targets_render_window(entry, current_render_window(world)) {
+        return;
+    }
+    let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
+        return;
+    };
+    let Some(matrix) = world_canvas_matrix(entry, world, &current_view) else {
+        return;
+    };
+    if !projected_canvas_is_stable(entry, matrix, &current_view) {
+        return;
+    }
+    let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
+    pass.set_viewport(
+        viewport.x as f32,
+        viewport.y as f32,
+        viewport.width as f32,
+        viewport.height as f32,
+        0.0,
+        1.0,
+    );
+    let view_index = entry.view_index as usize;
+    let matrix_cols = matrix.to_cols_array();
+    gpu_buffers.record_view_matrix_at(pass, view_index, &matrix_cols);
+    let start = entry.batch_start.min(draw_list.batches.len());
+    let end = start.saturating_add(entry.batch_count).min(draw_list.batches.len());
+    record_transform_views(
+        pass,
+        &gpu_buffers,
+        &draw_list.batches[start..end],
+        view_index,
+        &matrix_cols,
+    );
+    let depth_test = entry.depth_test && depth_attachment;
+    for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id()) {
+        match step {
+            UiLayerStep::Composite(layer) => {
+                pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+                composite_ui_layer(
+                    pass,
+                    res,
+                    layer,
+                    UiLayerCompositeInput {
+                        pipeline_res,
+                        gpu_buffers: &gpu_buffers,
+                        clips: &draw_list.clips,
+                        target: "world",
+                        plans,
+                        base: &matrix_cols,
+                        attachment: CompositeTarget::Depth {
+                            test: entry.depth_test,
+                            attached: depth_attachment,
+                        },
+                    },
+                );
+            }
+            UiLayerStep::Batches(range) => render_ui_batches(
+                pass,
+                &draw_list.batches[range],
+                UiBatchRenderInput {
+                    clips: &draw_list.clips,
+                    pipeline_res,
+                    gpu_buffers: &gpu_buffers,
+                    view_base: view_index,
+                    depth_test,
+                    depth_attachment,
+                    stencil: false,
+                    target_rect: Some([
+                        viewport.x as i32,
+                        viewport.y as i32,
+                        viewport.width as i32,
+                        viewport.height as i32,
+                    ]),
+                    render_target: Some(rect),
+                    layout_size: entry.layout_size,
+                    clip_origin: [0.0, 0.0],
+                    clip_stop: crate::ClipId::ROOT,
+                    clip_scale: [1.0; 2],
+                },
+            ),
+        }
+    }
+}
 
 /// World UI and text share a layer after scene geometry. A pure 2D target
 /// carries no scene depth; a 3D target may test against its depth attachment.
@@ -49,53 +228,27 @@ impl RenderFeature for UiWorldSpaceFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if graph.is_world_ui_interleaved() {
+            return;
+        }
         let target = self.target;
         let native = graph.native_output_rect();
         let depth_attachment = self.depth_attachment;
         let ldr_format = ui_target_format(world, target);
-
-        let plans = Arc::new(ui_frame_layer_plans(world));
-        // The canvases on a layer the camera sees, as for a mesh or a sprite.
-        // A canvas without `RenderLayers` sits on the default layer.
-        let culling_mask = world
-            .get_resource::<CurrentRenderCamera>()
-            .map_or(u32::MAX, |camera| camera.culling_mask);
-        let entries = world
-            .get_resource::<UiWorldSpaceDrawList>()
-            .map(|list| {
-                list.entries
-                    .iter()
-                    .filter(|entry| {
-                        world
-                            .get_component::<RenderLayers>(entry.entity)
-                            .map_or(RenderLayers::DEFAULT, |layers| *layers)
-                            .intersects(culling_mask)
-                    })
-                    .cloned()
-                    .collect::<Vec<_>>()
-            })
-            .unwrap_or_default();
-        let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+        let Some(prepared) = prepare_world_ui_passes(graph, world, target, ldr_format) else {
             return;
         };
-        for entry in entries {
+        for entry in prepared.entries {
             let canvas = entry.id();
-            let plans = Arc::new(
-                plans
-                    .iter()
-                    .filter(|plan| plan.canvas == canvas)
-                    .cloned()
-                    .collect::<Vec<_>>(),
-            );
-            add_ui_layer_passes("world", target, ldr_format, graph, &plans, &draw_list.layers, &entry);
+            let plans = Arc::clone(&prepared.plans);
+            let top_level: Vec<String> = plans
+                .iter()
+                .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
+                .flat_map(|plan| layer::ui_layer_reads("world", plan))
+                .collect();
             graph.add_pass("ui_world_space", |b| {
-                for plan in plans
-                    .iter()
-                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-                {
-                    for surface in layer::ui_layer_reads("world", plan) {
-                        b.read(&surface);
-                    }
+                for surface in top_level {
+                    b.read(&surface);
                 }
                 b.read(target);
                 if depth_attachment {
@@ -103,21 +256,6 @@ impl RenderFeature for UiWorldSpaceFeature {
                 }
                 b.write_color(target, ldr_format);
                 b.set_execute_with_world(move |ctx, world, res| {
-                    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
-                        return;
-                    };
-                    let Some(pipeline_res) = pipelines.for_format(ldr_format) else {
-                        return;
-                    };
-                    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-                        return;
-                    };
-                    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-                        return;
-                    };
-                    if !entry_targets_render_window(&entry, current_render_window(world)) {
-                        return;
-                    }
                     let Some(current_view) = world.get_resource::<CurrentRenderView>() else {
                         return;
                     };
@@ -132,7 +270,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                         .entity
                         .and_then(|entity| viewports.get(&entity).copied())
                         .map(|viewport| viewport.pixel_rect(output_width, output_height))
-                        .unwrap_or(acacia_render::CameraViewportPixels {
+                        .unwrap_or(CameraViewportPixels {
                             x: native.0,
                             y: native.1,
                             width: native.2,
@@ -142,83 +280,16 @@ impl RenderFeature for UiWorldSpaceFeature {
                     let Some(viewport) = acacia_render::camera_pass_rect(camera, native, intermediate) else {
                         return;
                     };
-                    let rect = [viewport.x, viewport.y, viewport.width, viewport.height];
-
-                    let pass = ctx.pass();
-                    pass.set_viewport(
-                        viewport.x as f32,
-                        viewport.y as f32,
-                        viewport.width as f32,
-                        viewport.height as f32,
-                        0.0,
-                        1.0,
+                    draw_world_ui_entry(
+                        ctx.pass(),
+                        world,
+                        res,
+                        &plans,
+                        &entry,
+                        ldr_format,
+                        viewport,
+                        depth_attachment,
                     );
-                    let Some(matrix) = world_canvas_matrix(&entry, world, &current_view) else {
-                        return;
-                    };
-                    if !projected_canvas_is_stable(&entry, matrix, &current_view) {
-                        return;
-                    };
-                    let view_index = entry.view_index as usize;
-                    let matrix_cols = matrix.to_cols_array();
-                    gpu_buffers.record_view_matrix_at(pass, view_index, &matrix_cols);
-                    let start = entry.batch_start.min(draw_list.batches.len());
-                    let end = start.saturating_add(entry.batch_count).min(draw_list.batches.len());
-                    record_transform_views(
-                        pass,
-                        &gpu_buffers,
-                        &draw_list.batches[start..end],
-                        view_index,
-                        &matrix_cols,
-                    );
-                    for step in ui_canvas_steps(&draw_list.layers, &plans, start..end, entry.id()) {
-                        match step {
-                            UiLayerStep::Composite(layer) => {
-                                pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-                                composite_ui_layer(
-                                    pass,
-                                    res,
-                                    layer,
-                                    UiLayerCompositeInput {
-                                        pipeline_res,
-                                        gpu_buffers: &gpu_buffers,
-                                        clips: &draw_list.clips,
-                                        target: "world",
-                                        plans: &plans,
-                                        base: &matrix_cols,
-                                        attachment: CompositeTarget::Depth {
-                                            test: entry.depth_test,
-                                            attached: depth_attachment,
-                                        },
-                                    },
-                                );
-                            }
-                            UiLayerStep::Batches(range) => render_ui_batches(
-                                pass,
-                                &draw_list.batches[range],
-                                UiBatchRenderInput {
-                                    clips: &draw_list.clips,
-                                    pipeline_res,
-                                    gpu_buffers: &gpu_buffers,
-                                    view_base: view_index,
-                                    depth_test: entry.depth_test && depth_attachment,
-                                    depth_attachment,
-                                    stencil: false,
-                                    target_rect: Some([
-                                        viewport.x as i32,
-                                        viewport.y as i32,
-                                        viewport.width as i32,
-                                        viewport.height as i32,
-                                    ]),
-                                    render_target: Some(rect),
-                                    layout_size: entry.layout_size,
-                                    clip_origin: [0.0, 0.0],
-                                    clip_stop: crate::ClipId::ROOT,
-                                    clip_scale: [1.0; 2],
-                                },
-                            ),
-                        }
-                    }
                 });
             });
         }

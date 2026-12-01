@@ -379,3 +379,194 @@ fn a_direct_answer_owns_what_the_property_it_carries_names() {
         "the text is in the answer itself, not in the arena the command ran with"
     );
 }
+
+#[test]
+fn custom_material_properties_read_defaults_and_overrides_write_vectors_and_clear() {
+    use acacia_core::{Asset, AssetId, AssetRef};
+    use acacia_loader::{AssetServer, DevelopmentCatalog, MemoryProvider};
+    use acacia_render::material::{
+        MaterialInstance, MaterialInstanceLoader, MaterialProperty, MaterialPropertyKind, MaterialShader,
+        MaterialShaderLoader,
+    };
+    use acacia_value::Value;
+
+    let wgsl_id = AssetId::new();
+    let shader_id = AssetId::new();
+    let instance_id = AssetId::new();
+    let instance_key = "project://assets/fx.acaciadata";
+
+    let mut wgsl_bytes = Vec::new();
+    wgsl_bytes.extend_from_slice(b"ACSA");
+    wgsl_bytes.extend_from_slice(&1u32.to_le_bytes());
+    wgsl_bytes.extend_from_slice(&2u32.to_le_bytes());
+    wgsl_bytes.extend_from_slice(b"fx");
+    wgsl_bytes.extend_from_slice(&0u32.to_le_bytes());
+    wgsl_bytes.push(0);
+
+    let shader = MaterialShader {
+        shader: AssetRef::new(wgsl_id),
+        abi_digest: [1; 32],
+        interface_digest: [2; 32],
+        descriptor_digest: [3; 32],
+        uniform_size: 48,
+        uniform_visibility: acacia_rhi::ShaderStages::FRAGMENT,
+        properties: vec![
+            MaterialProperty::uniform("mix", MaterialPropertyKind::Float, 0, Value::Float(0.25)),
+            MaterialProperty::uniform(
+                "tint",
+                MaterialPropertyKind::Color,
+                16,
+                Value::Color(acacia_core::Color::WHITE),
+            ),
+            MaterialProperty::uniform(
+                "uv_scale",
+                MaterialPropertyKind::Vec2,
+                32,
+                Value::Vec2(glam::Vec2::new(2.0, 3.0)),
+            ),
+        ],
+        samplers: Vec::new(),
+        passes: Vec::new(),
+    };
+    let instance = MaterialInstance {
+        shader: AssetRef::new(shader_id),
+        shader_descriptor_digest: [3; 32],
+        value_digest: [4; 32],
+        uniform_words: vec![
+            0.5f32.to_bits(), 0, 0, 0,
+            1.0f32.to_bits(), 1.0f32.to_bits(), 1.0f32.to_bits(), 1.0f32.to_bits(),
+            2.0f32.to_bits(), 3.0f32.to_bits(), 0, 0,
+        ],
+        textures: Vec::new(),
+    };
+
+    let shader_val = acacia_binary::to_value(&shader).unwrap();
+    let instance_val = acacia_binary::to_value(&instance).unwrap();
+    let shader_bytes = acacia_binary::binary_value::encode(&shader_val).expect("encodes shader");
+    let instance_bytes = acacia_binary::binary_value::encode(&instance_val).expect("encodes instance");
+
+    let mut catalog = DevelopmentCatalog::new();
+    catalog.register(
+        wgsl_id,
+        acacia_shader::Shader::TYPE_NAME,
+        "fx.shader",
+        None,
+    );
+    catalog.register(shader_id, MaterialShader::TYPE_NAME, "fx.shader.acaciadata", None);
+    catalog.register(
+        instance_id,
+        MaterialInstance::TYPE_NAME,
+        "fx.acaciadata",
+        Some(instance_key),
+    );
+    let mut provider = MemoryProvider::new();
+    provider.insert(wgsl_id, wgsl_bytes);
+    provider.insert(shader_id, shader_bytes);
+    provider.insert(instance_id, instance_bytes);
+
+    let mut server = AssetServer::new();
+    server.register_loader(acacia_shader::ShaderLoader);
+    server.register_loader(MaterialShaderLoader);
+    server.register_loader(MaterialInstanceLoader);
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+    let _wgsl = server.load::<acacia_shader::Shader>(wgsl_id);
+    let _shader_handle = server.load::<MaterialShader>(shader_id);
+    let inst_handle = server.load_key::<MaterialInstance>(instance_key).unwrap();
+    for _ in 0..2000 {
+        server.process_dependencies();
+        if !server.has_loads_in_flight()
+            && !matches!(inst_handle.state(), acacia_core::AssetState::Loading | acacia_core::AssetState::NotLoaded)
+        {
+            break;
+        }
+        std::thread::yield_now();
+    }
+    assert!(inst_handle.get().is_some(), "instance error: {:?}", inst_handle.error());
+
+    let html = format!(
+        concat!(
+            r#"<html><body><div id="card" material="{key}" "#,
+            r#"style="width: 40px; height: 40px; material-tint: rgb(255, 0, 0);"></div></body></html>"#,
+        ),
+        key = instance_key,
+    );
+    let (mut world, canvas) = world(&html);
+    world.insert_resource(server);
+    let card = element(&world, canvas, "card");
+
+    let (initial_mix, initial_tint, initial_scale, bad_empty) = queue(&mut world, |commands| {
+        (
+            commands.get_material_property(card, "mix"),
+            commands.get_material_property(card, "tint"),
+            commands.get_material_property(card, "uv_scale"),
+            commands.set_material_property(card, "", UiValue::new(UiValueData::Number(1.0))),
+        )
+    });
+    frame(&mut world);
+
+    assert_eq!(served_value(&world, initial_mix), UiValueData::Number(0.5));
+    assert_eq!(
+        served_value(&world, initial_tint),
+        UiValueData::Color([1.0, 0.0, 0.0, 1.0])
+    );
+    assert_eq!(served_value(&world, initial_scale), UiValueData::Vec2([2.0, 3.0]));
+    assert_eq!(refused(&world, bad_empty), UiCommandError::UnknownProperty);
+
+    let (set_mix, set_vec3, set_vec4, same_frame_mix) = queue(&mut world, |commands| {
+        (
+            commands.set_material_property(card, "mix", UiValue::new(UiValueData::Number(0.9))),
+            commands.set_material_property(card, "offset", UiValue::new(UiValueData::Vec3([1.0, 2.0, 3.0]))),
+            commands.set_material_property(
+                card,
+                "bounds",
+                UiValue::new(UiValueData::Vec4([0.1, 0.2, 0.3, 0.4])),
+            ),
+            commands.get_material_property(card, "mix"),
+        )
+    });
+    frame(&mut world);
+    assert_eq!(served(&world, set_mix), UiCommandResultValueData::None);
+    assert_eq!(served(&world, set_vec3), UiCommandResultValueData::None);
+    assert_eq!(served(&world, set_vec4), UiCommandResultValueData::None);
+    assert_eq!(served_value(&world, same_frame_mix), UiValueData::Number(0.5));
+
+    let (read_mix, read_vec3, read_vec4, clear) = queue(&mut world, |commands| {
+        (
+            commands.get_material_property(card, "mix"),
+            commands.get_material_property(card, "offset"),
+            commands.get_material_property(card, "bounds"),
+            commands.clear_material_property(card, "mix"),
+        )
+    });
+    frame(&mut world);
+    assert_eq!(served_value(&world, read_mix), UiValueData::Number(0.9));
+    assert_eq!(
+        served_value(&world, read_vec3),
+        UiValueData::Vec3([1.0, 2.0, 3.0])
+    );
+    assert_eq!(
+        served_value(&world, read_vec4),
+        UiValueData::Vec4([0.1, 0.2, 0.3, 0.4])
+    );
+    assert_eq!(served(&world, clear), UiCommandResultValueData::None);
+
+    let read_restored = batch(|arena| {
+        let prop = arena.push_str("mix").expect("pushes property name");
+        vec![acacia_ui_api::UiPresentationCommandData::TryGetMaterialProperty(
+            acacia_ui_api::UiCommandTargetMaterialProperty {
+                command: UiCommandId::new(1),
+                element: card,
+                property: prop,
+            },
+        )]
+    });
+    let answer = crate::execute_presentation_message(&world, &read_restored).expect("direct batch decodes");
+    let message = acacia_ui_api::UiMessage::parse(&answer).expect("answer decodes");
+    let root: acacia_ui_api::UiDirectResult = message.root().expect("direct result");
+    let result = message.element(root.results, 0).expect("one result");
+    let UiCommandResultValueData::Value(val) = result.value.data().expect("value decodes") else {
+        panic!("expected direct UiValue result");
+    };
+    assert_eq!(val.data().expect("data decodes"), UiValueData::Number(0.5));
+}

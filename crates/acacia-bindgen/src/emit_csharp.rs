@@ -269,6 +269,7 @@ fn out_param_type(ty: &str, name: &str) -> Option<&'static str> {
     match inner {
         "f32" => Some("float"),
         "f64" => Some("double"),
+        "i16" => Some("short"),
         "i32" => Some("int"),
         "i64" => Some("long"),
         "u16" => Some("ushort"),
@@ -292,6 +293,7 @@ fn rust_type_to_csharp(ty: &str) -> &str {
         "u16" => "ushort",
         "u32" => "uint",
         "u64" => "ulong",
+        "i16" => "short",
         "i32" => "int",
         "i64" => "long",
         "usize" => "UIntPtr",
@@ -307,6 +309,7 @@ fn enum_repr_to_csharp(repr: &str) -> &'static str {
         "u16" => "ushort",
         "u32" => "uint",
         "u64" => "ulong",
+        "i16" => "short",
         "i32" => "int",
         _ => "int",
     }

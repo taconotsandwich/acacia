@@ -14,6 +14,7 @@ pub fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> M
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
@@ -33,7 +34,7 @@ pub fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> M
 pub fn finished_fade() -> transition::TransitionState {
     transition::TransitionState::new(
         transition::Segment {
-            property: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand"),
+            target: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand").into(),
             start: acacia_value::Value::Float(0.0),
             end: acacia_value::Value::Float(1.0),
             duration_secs: 0.1,

@@ -1,48 +1,9 @@
 use super::*;
 
 #[test]
-fn default_sort_layers_match_spec() {
-    let s = SortLayers::defaults();
-    assert_eq!(s.0, vec!["Default".to_string(), "UI".to_string()]);
-    assert_eq!(s.name(0), Some("Default"));
-    assert_eq!(s.name(1), Some("UI"));
-    assert_eq!(s.name(2), None);
-}
-
-#[test]
 fn parallax_default_scroll_factor_is_one_one() {
     let p = ParallaxLayer::default();
     assert_eq!(p.scroll_factor, Vec2::ONE);
-}
-
-#[test]
-fn index_of_returns_layer_index() {
-    let s = SortLayers::defaults();
-    assert_eq!(s.index_of("Default"), Some(0));
-    assert_eq!(s.index_of("UI"), Some(1));
-}
-
-#[test]
-fn index_of_returns_none_for_unknown_name() {
-    let s = SortLayers::defaults();
-    assert_eq!(s.index_of("missing"), None);
-    assert_eq!(s.index_of(""), None);
-}
-
-#[test]
-fn try_index_of_errors_on_miss() {
-    let s = SortLayers::defaults();
-    assert!(s.try_index_of("Default").is_ok());
-    let err = s.try_index_of("missing").unwrap_err();
-    assert_eq!(err.name, "missing");
-}
-
-#[test]
-fn lookup_or_warn_returns_zero_on_miss() {
-    let s = SortLayers::defaults();
-    assert_eq!(s.lookup_or_warn("Default"), 0);
-    assert_eq!(s.lookup_or_warn("UI"), 1);
-    assert_eq!(s.lookup_or_warn("typo"), 0);
 }
 
 #[test]

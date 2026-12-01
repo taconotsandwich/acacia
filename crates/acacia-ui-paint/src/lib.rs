@@ -15,6 +15,7 @@ pub mod instance;
 pub use image_coverage::{UiCoverageMask, UiCoverageMasks, UiImageCoverage};
 pub use image_metrics::UiImageMetrics;
 pub mod layer;
+pub mod material;
 pub mod paint_list;
 pub mod painter;
 pub mod path;
@@ -39,8 +40,9 @@ pub use dynamic_source::{
     UiDynamicTextureFrame,
 };
 pub use feature::{
-    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget,
-    UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
+    PreparedWorldUi, UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
+    UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
+    draw_world_ui_entry, prepare_world_ui_passes,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{
@@ -56,9 +58,10 @@ pub use instance::{
 };
 pub use layer::{
     COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite, UiLayerId,
-    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, padded_surface_size, ui_canvas_steps, ui_layer_plan,
-    ui_layer_plans, ui_layer_steps, ui_layer_view_end,
+    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, UiMaterialRef, UiShaderEffect, padded_surface_size,
+    ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
+pub use material::UiMaterialGpuCache;
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
 pub use path::UiPathVertex;

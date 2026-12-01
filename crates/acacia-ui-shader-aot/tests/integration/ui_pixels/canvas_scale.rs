@@ -214,6 +214,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPhysicalSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

@@ -12,6 +12,7 @@ test-fixtures = [
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-paint",
     "dep:acacia-ui-style",
+    "dep:acacia-value",
     "acacia-ui-compiler/authoring",
 ]
 test-support = [
@@ -36,6 +37,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-ui-style = { path = "../acacia-ui-style", optional = true }
+acacia-value = { path = "../acacia-value", optional = true }
 acacia-window = { path = "../acacia-window" }
 uuid.workspace = true
 

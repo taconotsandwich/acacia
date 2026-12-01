@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::{FilterMode, TextureWrapMode};
+use acacia_render::material::TextureSampler;
 
 #[test]
 fn unlit_sampler_defaults_when_absent() {

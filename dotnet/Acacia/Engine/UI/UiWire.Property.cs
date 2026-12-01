@@ -19,7 +19,7 @@ internal static partial class UiWire
         ReadOnlySpan<byte> record)
     {
         var kind = (UiPropertyValueKind)ReadEnum(
-            record, 0, UiAbi.UiPropertyValue.RangeList, "property value kind");
+            record, 0, UiAbi.UiPropertyValue.Vec4, "property value kind");
         RequireZero(record[4..UiAbi.UiPropertyValue.Payload], "property value reserved bytes");
         ReadOnlySpan<byte> wire = record[UiAbi.UiPropertyValue.Payload..];
         int used = UiPropertyValueLayout.PayloadBytes(kind);

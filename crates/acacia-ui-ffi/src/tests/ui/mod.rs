@@ -27,6 +27,7 @@ fn default_ffi_canvas() -> FfiUiCanvas {
         render_mode: 0,
         scale_mode: 0,
         target_window: 0,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: 0,
         world_placement: 0,

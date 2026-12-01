@@ -24,7 +24,8 @@ fn data() -> FfiTextRenderer {
             b: 1.0,
             a: 1.0,
         },
-        sorting_order: 0,
+        sort_layer: 1,
+        sort_order: 0,
         visible: 1,
         pixels_per_unit: 100.0,
         max_width: 0.0,
@@ -88,7 +89,7 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
         );
         assert_eq!(bytes, text.as_bytes());
         config.color.a = 0.5;
-        config.sorting_order = -4;
+        config.sort_order = -4;
         assert_eq!(acacia_ui_text_renderer_set(entity, Some(&config)), StatusCode::Ok);
         config.pixels_per_unit = 0.0;
         assert_eq!(
@@ -98,7 +99,7 @@ fn world_text_runtime_lifecycle_preserves_unicode_and_rejects_invalid_updates() 
         config = renderer_of(entity).expect("the renderer reads back");
         assert_eq!(config.pixels_per_unit, 100.0);
         assert_eq!(config.color.a, 0.5);
-        assert_eq!(config.sorting_order, -4);
+        assert_eq!(config.sort_order, -4);
         assert_eq!(
             // SAFETY: `bytes` is writable for `len` bytes.
             unsafe { acacia_ui_text_renderer_text_read(entity, bytes.as_mut_ptr(), len) },
@@ -160,11 +161,11 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
                 StatusCode::Ok
             );
             config.color.a = 0.25;
-            config.sorting_order = 7;
+            config.sort_order = 7;
             assert_eq!(acacia_ui_text_renderer_set(entity, Some(&config)), StatusCode::Ok);
             config = renderer_of(entity).expect("the renderer reads back");
             assert_eq!(config.color.a, 0.25);
-            assert_eq!(config.sorting_order, 7);
+            assert_eq!(config.sort_order, 7);
             let mut output = [0; 8];
             assert_eq!(
                 // SAFETY: `output` is writable for its 8 bytes.
@@ -197,7 +198,8 @@ fn world_text_deferred_sequence_reads_its_pending_component_before_flushing() {
                 .unwrap();
             assert_eq!(result.text, "new");
             assert_eq!(result.color, [1.0; 4]);
-            assert_eq!(result.sorting_order, 0);
+            assert_eq!(result.sort_layer, 1);
+            assert_eq!(result.sort_order, 0);
         });
     })
     .expect("no world is bound");

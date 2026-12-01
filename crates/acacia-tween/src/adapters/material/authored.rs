@@ -1,9 +1,9 @@
 use crate::{TweenError, TweenOutcome, value_ops};
 use acacia_ecs::World;
 use acacia_material::{
-    AuthoredMaterialIdentity, AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideStore,
-    AuthoredMaterialStore, MaterialProperty, MaterialPropertyKind as PropertyKind, material_property_key,
+    AuthoredMaterialIdentity, AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideStore, AuthoredMaterialStore,
 };
+use acacia_render::material::{MaterialProperty, MaterialPropertyKind as PropertyKind, material_property_key};
 use acacia_render3d::MaterialId;
 use acacia_value::{Value, ValueShape};
 

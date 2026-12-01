@@ -10,10 +10,11 @@
 use std::collections::HashMap;
 
 use acacia_ui_api::UiEventPhase;
+use acacia_ui_style::ComputedStyle;
+use acacia_ui_style::animation::AnimationTarget;
 use acacia_ui_style::animation::timeline::Timeline;
 use acacia_ui_style::property::PlayState;
 use acacia_ui_style::property::registry;
-use acacia_ui_style::{ComputedStyle, UiPropertyId};
 use acacia_value::Value;
 
 /// One animation running on one node.
@@ -26,7 +27,7 @@ pub struct AnimationState {
     pub timeline: Timeline,
     /// The value the cascade gave every longhand the timeline moves, as it
     /// stood when the animation was last mounted.
-    underlying: Vec<(UiPropertyId, Value)>,
+    underlying: Vec<(AnimationTarget, Option<Value>)>,
     /// When the animation was started, on the clock the animation tick reads.
     start_time_secs: f64,
     /// Where the clock stopped, for as long as the animation is paused.
@@ -69,8 +70,17 @@ impl AnimationState {
             .tracks
             .iter()
             .filter_map(|track| {
-                let descriptor = registry::descriptor(track.property())?;
-                Some((track.property(), descriptor.animatable_value(style)?))
+                let target = track.target().clone();
+                match &target {
+                    AnimationTarget::Longhand(id) => {
+                        let descriptor = registry::descriptor(*id)?;
+                        Some((target, Some(descriptor.animatable_value(style)?)))
+                    }
+                    AnimationTarget::MaterialProperty(name) => {
+                        let value = style.material_properties.get(name).cloned();
+                        Some((target, value))
+                    }
+                }
             })
             .collect();
         self
@@ -86,14 +96,25 @@ impl AnimationState {
         self.restore_where(style, |_| true);
     }
 
-    /// Restore only properties the caller allows this animation to own.
-    pub fn restore_where(&self, style: &mut ComputedStyle, accepts: impl Fn(UiPropertyId) -> bool) {
-        for (property, value) in &self.underlying {
-            if !accepts(*property) {
+    /// Restore only targets the caller allows this animation to own.
+    pub fn restore_where(&self, style: &mut ComputedStyle, accepts: impl Fn(&AnimationTarget) -> bool) {
+        for (target, value) in &self.underlying {
+            if !accepts(target) {
                 continue;
             }
-            if let Some(descriptor) = registry::descriptor(*property) {
-                descriptor.set_animatable_value(style, value);
+            match (target, value) {
+                (AnimationTarget::Longhand(id), Some(value)) => {
+                    if let Some(descriptor) = registry::descriptor(*id) {
+                        descriptor.set_animatable_value(style, value);
+                    }
+                }
+                (AnimationTarget::Longhand(_), None) => {}
+                (AnimationTarget::MaterialProperty(name), Some(value)) => {
+                    style.material_properties.insert(name.clone(), value.clone());
+                }
+                (AnimationTarget::MaterialProperty(name), None) => {
+                    style.material_properties.remove(name);
+                }
             }
         }
     }

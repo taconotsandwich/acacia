@@ -426,5 +426,5 @@ fn is_length_name(name: &str) -> bool {
 }
 
 fn is_integer_type(ty: &str) -> bool {
-    matches!(ty, "i32" | "u32" | "usize" | "u16" | "u8")
+    matches!(ty, "i16" | "i32" | "u32" | "usize" | "u16" | "u8")
 }

@@ -154,6 +154,29 @@ pub fn clear_presentation_style(
     state.clear_style_at(node, property).map_err(Into::into)
 }
 
+/// Write one custom material property override onto an element.
+pub fn set_presentation_material_property(
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    property: &str,
+    value: acacia_value::Value,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state
+        .write_material_property_at(node, property, value)
+        .map_err(Into::into)
+}
+
+/// Clear one custom material property override on an element.
+pub fn clear_presentation_material_property(
+    state: &mut MountedUiInstance,
+    element: UiElementId,
+    property: &str,
+) -> Result<bool, UiCommandError> {
+    let node = element_of(state, element)?;
+    state.clear_material_property_at(node, property).map_err(Into::into)
+}
+
 /// Add or remove one class on an element.
 ///
 /// Returns whether the mutation changed anything.

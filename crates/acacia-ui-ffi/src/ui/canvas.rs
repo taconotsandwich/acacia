@@ -18,6 +18,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
             render_mode: render_mode_to_u8(canvas.mode),
             scale_mode: scale_mode_to_u8(canvas.scale_mode),
             target_window: canvas.target_window.0,
+            sort_layer: canvas.sort_layer,
             sort_order: canvas.sort_order,
             target_camera: optional_entity_to_bits(canvas.target_camera),
             world_placement: optional_entity_to_bits(canvas.world_placement),
@@ -100,6 +101,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanv
                 canvas.mode = mode;
                 canvas.scale_mode = scale_mode;
                 canvas.target_window = target_window;
+                canvas.sort_layer = ffi.sort_layer;
                 canvas.sort_order = ffi.sort_order;
                 canvas.target_camera = target_camera;
                 canvas.world_placement = world_placement;
@@ -193,6 +195,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
             mode,
             scale_mode,
             target_window,
+            sort_layer: ffi.sort_layer,
             sort_order: ffi.sort_order,
             target_camera,
             world_placement,

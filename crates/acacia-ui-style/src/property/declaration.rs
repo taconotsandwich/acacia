@@ -289,6 +289,8 @@ pub enum CssProperty {
     /// `mix-blend-mode`: how the box's drawn subtree is laid onto what lies
     /// beneath it.
     MixBlendMode(UiBlendMode),
+    /// `material`: optional custom UI material asset reference.
+    Material(MaterialSource),
 
     /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
     /// outline, in pixels. Zero draws none.

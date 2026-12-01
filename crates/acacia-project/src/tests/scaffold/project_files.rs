@@ -464,6 +464,12 @@ fn settings_files_have_type_field() {
             .unwrap();
     assert!(layers.starts_with("type = \"RenderLayerSettings\""));
 
+    let sort_layers =
+        std::fs::read_to_string(project_path.join("settings/project/sort_layers.acaciadata"))
+            .unwrap();
+    assert!(sort_layers.starts_with("type = \"SortLayerSettings\""));
+    assert!(sort_layers.contains("layers = [\"Default\", \"UI\"]"));
+
     // Scaffolds author no renderer: the plugin-assembled default pipeline is
     // the default, and renderer authoring is a deliberate editor act.
     assert_starts_in_automatic_exposure(&project_path);
@@ -508,6 +514,13 @@ fn only_projects_that_draw_3d_author_an_exposure_mode() {
             !project
                 .join("settings/project/render_pipeline.acaciadata")
                 .exists(),
+            "{name}"
+        );
+        assert_eq!(
+            project
+                .join("settings/project/sort_layers.acaciadata")
+                .exists(),
+            name == "only-2d",
             "{name}"
         );
     }

@@ -124,6 +124,22 @@ fn apply_one(
             arena,
         )),
         Command::TryClear(args) => changed(property::clear(store, args.element, args.property)),
+        Command::TryGetMaterialProperty(args) => {
+            property::get_material_property(world, store, args.element, args.property, arena, out)
+        }
+        Command::TrySetMaterialProperty(args) => changed(property::set_material_property(
+            store,
+            args.element,
+            args.property,
+            &args.value,
+            arena,
+        )),
+        Command::TryClearMaterialProperty(args) => changed(property::clear_material_property(
+            store,
+            args.element,
+            args.property,
+            arena,
+        )),
         Command::TryFocusCollectionItem(args) => collection_focus::focus(store, stream, args, arena),
         Command::TryReplaceSelection(args) => text_selection::replace(store, stream, args, arena),
         Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
@@ -216,13 +232,13 @@ fn write<T>(
 /// over the others first. A window command therefore reaches the same canvas a
 /// click on that window would.
 fn window_canvases(store: &UiDocumentStore, window: u64) -> Vec<Entity> {
-    let mut canvases: Vec<(i32, Entity)> = store
+    let mut canvases: Vec<(u8, i16, Entity)> = store
         .iter()
         .filter(|(_, state)| state.target_window.0 == window)
-        .map(|(&canvas, state)| (state.sort_order, canvas))
+        .map(|(&canvas, state)| (state.sort_layer, state.sort_order, canvas))
         .collect();
     canvases.sort_by(|left, right| right.cmp(left));
-    canvases.into_iter().map(|(_, canvas)| canvas).collect()
+    canvases.into_iter().map(|(_, _, canvas)| canvas).collect()
 }
 
 /// Focus the element, publishing the focus change on the stream.

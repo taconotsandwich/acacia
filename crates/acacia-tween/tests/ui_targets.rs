@@ -464,3 +464,96 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
         TweenError::InvalidValue
     );
 }
+
+#[test]
+fn ui_material_targets_animate_restore_and_make_zero_allocations_during_playback() {
+    use acacia_value::Value;
+    let mut world = World::new();
+    let (canvas, first, second) = scene::install(&mut world);
+    let mix = TweenTarget::ui_material_float(canvas, first, "mix").unwrap();
+    let uv = TweenTarget::ui_material_vector2(canvas, first, "uv_scale").unwrap();
+    let offset = TweenTarget::ui_material_vector3(canvas, first, "offset").unwrap();
+    let bounds = TweenTarget::ui_material_vector4(canvas, first, "bounds").unwrap();
+    let tint = TweenTarget::ui_material_color(canvas, first, "tint").unwrap();
+    let missing_clip = TweenClip::to(
+        TweenTarget::ui_material_float(canvas, second, "missing").unwrap(),
+        1.,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    assert_eq!(missing_clip.play(&mut world).unwrap_err(), TweenError::MissingBinding);
+
+    let preview_clip = TweenClip::to(mix.clone(), 0.8, 1., Default::default()).unwrap();
+    {
+        let mut preview = TweenPreview::begin(&mut world, &preview_clip, &Default::default()).unwrap();
+        preview.seek(0.5).unwrap();
+    }
+    {
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let state = store.get(canvas).unwrap();
+        let idx = state.resolve(first).unwrap();
+        assert_eq!(
+            state.material_property_in_world(idx, &world, "mix"),
+            Some(Value::from_f32(0.2))
+        );
+    }
+
+    let wrong_type = TweenClip::to(
+        TweenTarget::ui_material_float(canvas, first, "uv_scale").unwrap(),
+        1.,
+        1.,
+        Default::default(),
+    )
+    .unwrap();
+    assert_eq!(wrong_type.play(&mut world).unwrap_err(), TweenError::TypeMismatch);
+
+    let clip = TweenClip::delay(0.5)
+        .unwrap()
+        .append(
+            TweenClip::to(mix, 0.8, 1., Default::default())
+                .unwrap()
+                .join(TweenClip::to(uv, Vec2::new(6., 7.), 1., Default::default()).unwrap())
+                .unwrap()
+                .join(TweenClip::to(offset, glam::Vec3::new(3., 4., 5.), 1., Default::default()).unwrap())
+                .unwrap()
+                .join(TweenClip::to(bounds, Vec4::new(0.5, 0.6, 0.7, 0.8), 1., Default::default()).unwrap())
+                .unwrap()
+                .join(TweenClip::to(tint, acacia_core::Color::CLEAR, 1., Default::default()).unwrap())
+                .unwrap(),
+        )
+        .unwrap()
+        .play(&mut world)
+        .unwrap();
+
+    let (_, allocs) = allocations_during(|| {
+        for _ in 0..128 {
+            tick(&mut world, 1.5 / 128.);
+        }
+    });
+    assert_eq!(allocs, 0);
+    assert!(!clip.is_active(&world));
+    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let state = store.get(canvas).unwrap();
+    let idx = state.resolve(first).unwrap();
+    let Some(Value::Float(final_mix)) = state.material_property_in_world(idx, &world, "mix") else {
+        panic!();
+    };
+    assert!((final_mix - 0.8).abs() < 1e-4);
+    assert_eq!(
+        state.material_property_in_world(idx, &world, "uv_scale"),
+        Some(Value::Vec2(Vec2::new(6., 7.)))
+    );
+    assert_eq!(
+        state.material_property_in_world(idx, &world, "offset"),
+        Some(Value::Vec3(glam::Vec3::new(3., 4., 5.)))
+    );
+    assert_eq!(
+        state.material_property_in_world(idx, &world, "bounds"),
+        Some(Value::Vec4(Vec4::new(0.5, 0.6, 0.7, 0.8)))
+    );
+    assert_eq!(
+        state.material_property_in_world(idx, &world, "tint"),
+        Some(Value::Color(acacia_core::Color::CLEAR))
+    );
+}

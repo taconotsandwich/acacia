@@ -1,7 +1,8 @@
 use super::UiPresentationCommands;
 use acacia_ui_api::{
-    UiCommandId, UiCommandTargetProperty, UiCommandTargetValue, UiElementId, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, UiRange,
+    UiCommandId, UiCommandTargetMaterialProperty, UiCommandTargetMaterialValue, UiCommandTargetProperty,
+    UiCommandTargetValue, UiElementId, UiPresentationCommandData, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UiRange, UiValue,
 };
 use std::ops::Range;
 
@@ -59,6 +60,49 @@ impl UiPresentationCommands {
         self.push(
             command,
             UiPresentationCommandData::TryClear(UiCommandTargetProperty {
+                command,
+                element,
+                property,
+            }),
+        )
+    }
+
+    /// Read one custom material property of an element.
+    pub fn get_material_property(&mut self, element: UiElementId, property: &str) -> UiCommandId {
+        let command = self.claim();
+        let property = self.arena.push_str(property);
+        self.push(
+            command,
+            UiPresentationCommandData::TryGetMaterialProperty(UiCommandTargetMaterialProperty {
+                command,
+                element,
+                property,
+            }),
+        )
+    }
+
+    /// Write one custom material property of an element.
+    pub fn set_material_property(&mut self, element: UiElementId, property: &str, value: UiValue) -> UiCommandId {
+        let command = self.claim();
+        let property = self.arena.push_str(property);
+        self.push(
+            command,
+            UiPresentationCommandData::TrySetMaterialProperty(UiCommandTargetMaterialValue {
+                command,
+                element,
+                property,
+                value,
+            }),
+        )
+    }
+
+    /// Hand one custom material property of an element back to its stylesheet or asset default.
+    pub fn clear_material_property(&mut self, element: UiElementId, property: &str) -> UiCommandId {
+        let command = self.claim();
+        let property = self.arena.push_str(property);
+        self.push(
+            command,
+            UiPresentationCommandData::TryClearMaterialProperty(UiCommandTargetMaterialProperty {
                 command,
                 element,
                 property,

@@ -119,7 +119,7 @@ fn a_reader_who_asked_for_less_motion_is_given_the_value() {
         let moving = state.transitions.get(&panel).is_some_and(|active| {
             active
                 .iter()
-                .any(|state| state.segment.property == mounted_longhand("opacity"))
+                .any(|state| state.segment.target.longhand() == Some(mounted_longhand("opacity")))
         });
         assert_eq!(
             moving, !reduced_motion,

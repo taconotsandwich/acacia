@@ -37,7 +37,7 @@ fn pick_terrain(renderer: &WorldViewContext<'_>, world_pt: Vec2) -> Option<(Worl
                 .unwrap_or_default();
             if terrain2d_world_hit(world_pt, &transform, &cache.mesh) {
                 consider(
-                    acacia_render2d::sort_key::encode(terrain.sort_layer, true, terrain.sort_order, 0.0, 0, 0),
+                    acacia_render::sort_key::encode(terrain.sort_layer, true, terrain.sort_order, 0.0, 0, 0),
                     entity,
                 );
             }

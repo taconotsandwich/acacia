@@ -4,9 +4,13 @@ use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 
-use crate::{MaterialInstance, MaterialShader};
+use super::{MaterialInstance, MaterialShader};
 
-use super::decode_material_definition;
+fn decode_material_definition<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, AssetError> {
+    let value =
+        acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
+    acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
+}
 
 pub struct MaterialShaderLoader;
 

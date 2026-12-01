@@ -121,6 +121,14 @@ internal sealed partial class UiMessageBuilder : IDisposable
             case UiValue.AssetId v: UuidConvert.ToBigEndian(v.Value, target.Slice(offset, 16)); break;
             case UiValue.CollectionKey v: Key(target, offset, v.Value); break;
             case UiValue.CollectionKeys v: Keys(target, offset, v.Values); break;
+            case UiValue.Vec2 v:
+                F32(target, offset, v.Value.X); F32(target, offset + 4, v.Value.Y); break;
+            case UiValue.Vec3 v:
+                F32(target, offset, v.Value.X); F32(target, offset + 4, v.Value.Y);
+                F32(target, offset + 8, v.Value.Z); break;
+            case UiValue.Vec4 v:
+                F32(target, offset, v.Value.X); F32(target, offset + 4, v.Value.Y);
+                F32(target, offset + 8, v.Value.Z); F32(target, offset + 12, v.Value.W); break;
             default: throw new ArgumentOutOfRangeException(nameof(value));
         }
     }

@@ -80,6 +80,9 @@ fn every_property_value_kind_round_trips() {
             class: UiStringRef::EMPTY,
         }),
         UiPropertyValueData::RangeList(UiSliceRef::new(64, 3)),
+        UiPropertyValueData::Vec2([1.0, 2.0]),
+        UiPropertyValueData::Vec3([1.0, 2.0, 3.0]),
+        UiPropertyValueData::Vec4([1.0, 2.0, 3.0, 4.0]),
     ];
     assert_eq!(values.len(), UiPropertyValueKind::ALL.len());
     for data in values {
@@ -312,6 +315,9 @@ fn the_kinds_a_value_gained_keep_the_numbers_they_were_appended_at() {
     assert_eq!(K::Rect as u32, 22);
     assert_eq!(K::Range as u32, 23);
     assert_eq!(K::RangeList as u32, 24);
+    assert_eq!(K::Vec2 as u32, 25);
+    assert_eq!(K::Vec3 as u32, 26);
+    assert_eq!(K::Vec4 as u32, 27);
 }
 
 #[test]
@@ -327,6 +333,9 @@ fn every_scalar_becomes_the_property_value_that_says_the_same_and_back() {
         (UiValue::text(text), UiPropertyValueKind::String),
         (UiValue::color([0.0, 1.0, 0.0, 1.0]), UiPropertyValueKind::Color),
         (UiValue::asset([4u8; 16]), UiPropertyValueKind::AssetId),
+        (UiValue::vec2([0.25, 0.75]), UiPropertyValueKind::Vec2),
+        (UiValue::vec3([0.1, 0.2, 0.3]), UiPropertyValueKind::Vec3),
+        (UiValue::vec4([1.0, 2.0, 3.0, 4.0]), UiPropertyValueKind::Vec4),
         (
             UiValue::new(crate::value::UiValueData::CollectionKey(UiCollectionKey::integer(9))),
             UiPropertyValueKind::CollectionKey,
@@ -378,6 +387,15 @@ fn ui_values_project_onto_canonical_acacia_value_shapes() {
     assert_eq!(
         UiValue::color([0.1, 0.2, 0.3, 1.0]).value_shape(),
         Some(ValueShape::Color)
+    );
+    assert_eq!(
+        UiValue::vec2([0.5, 1.5]).to_canonical_value(&arena),
+        Some(Value::Vec2(glam::Vec2::new(0.5, 1.5)))
+    );
+    assert_eq!(UiValue::vec3([0.5, 1.5, 2.5]).value_shape(), Some(ValueShape::Vec3));
+    assert_eq!(
+        UiPropertyValue::new(UiPropertyValueData::Vec4([1.0, 2.0, 3.0, 4.0])).to_canonical_value(&arena),
+        Some(Value::Vec4(glam::Vec4::new(1.0, 2.0, 3.0, 4.0)))
     );
 
     let text_key = UiValue::new(crate::value::UiValueData::CollectionKey(UiCollectionKey::text(alpha)));

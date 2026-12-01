@@ -29,3 +29,5 @@ mod render2d_frame;
 mod render3d_bindings;
 #[cfg(all(feature = "gpu-timings", feature = "acacia-rendering3d"))]
 mod render_pass_scenes;
+#[cfg(all(feature = "acacia-tilemap", feature = "acacia-ui"))]
+mod ui_sort_interleaving;

@@ -23,8 +23,6 @@ pub mod lit;
 pub mod lit_plugin;
 pub mod loader;
 pub mod material;
-pub mod material_instance;
-pub mod material_shader;
 pub mod object_motion;
 pub mod pbr;
 pub mod pbr_features;
@@ -90,16 +88,7 @@ pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
-    MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore, TextureSampler,
-};
-pub use material_instance::{
-    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture,
-};
-pub use material_shader::{
-    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
-    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialSampler,
-    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
-    material_binding_signature, material_property_key,
+    MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore,
 };
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,

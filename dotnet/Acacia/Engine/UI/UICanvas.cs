@@ -68,7 +68,8 @@ public sealed partial class UICanvas : Component
         CanvasScreenMatchMode screenMatchMode,
         float matchWidthOrHeight,
         WindowId? targetWindow = null,
-        int sortOrder = 0,
+        byte sortLayer = 1,
+        short sortOrder = 0,
         CameraRef? targetCamera = null,
         UIWorldPlacement? worldPlacement = null)
     {
@@ -92,6 +93,7 @@ public sealed partial class UICanvas : Component
             data.RenderMode = (byte)mode;
             data.ScaleMode = (byte)scaleMode;
             data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
+            data.SortLayer = sortLayer;
             data.SortOrder = sortOrder;
             data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Inner.Bits : 0;
             data.WorldPlacement = worldPlacement.HasValue ? worldPlacement.Value.Inner.Inner.Bits : 0;
@@ -190,17 +192,24 @@ public sealed partial class UICanvas : Component
         }
     }
 
-    /// <summary>
-    /// Get or set the sort order. Higher values render on top of lower values
-    /// for canvases using the same render mode.
-    /// </summary>
-    public int SortOrder
+    /// <summary>Engine-wide sort layer index. Higher layers render after lower layers.</summary>
+    public byte SortLayer
     {
-        get
+        get => ReadData().SortLayer;
+        set
         {
             var data = ReadData();
-            return data.SortOrder;
+            data.SortLayer = value;
+            WriteData(data);
         }
+    }
+
+    /// <summary>
+    /// Get or set the sort order within <see cref="SortLayer"/>. Higher values render on top of lower values.
+    /// </summary>
+    public short SortOrder
+    {
+        get => ReadData().SortOrder;
         set
         {
             var data = ReadData();

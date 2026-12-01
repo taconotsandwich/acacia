@@ -323,6 +323,16 @@ impl ToStyleValue for BackgroundImage {
     }
 }
 
+impl ToStyleValue for MaterialSource {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self {
+            Self::None => Some(keyword("none")),
+            Self::Url(url) => Some(TypedValue::Text(url)),
+            Self::Asset(id) => Some(TypedValue::Asset(*id)),
+        }
+    }
+}
+
 impl ToStyleValue for BackgroundPosition {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         match (self.x, self.y) {

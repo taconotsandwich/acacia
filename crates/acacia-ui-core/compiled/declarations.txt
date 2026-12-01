@@ -307,6 +307,7 @@ schema_version 1
 320 mix-blend-mode c0020e color
 320 mix-blend-mode c0020f luminosity
 320 mix-blend-mode c00210 plus-lighter
+321 material c10200 none
 340 fill d40200000000000000000000000000000000 transparent
 341 fill-rule d50200 nonzero
 341 fill-rule d50201 evenodd

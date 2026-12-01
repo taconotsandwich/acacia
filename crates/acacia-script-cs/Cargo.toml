@@ -232,6 +232,7 @@ test-fixtures = [
     "dep:acacia-binary",
     "acacia-binary/authoring",
     "dep:acacia-loader",
+    "dep:acacia-render",
     "acacia-loader/authoring",
     "acacia-navigation3d-ffi?/test-fixtures",
 ]
@@ -257,6 +258,7 @@ acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, opt
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
+acacia-render = { path = "../acacia-render", default-features = false, optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 uuid = { workspace = true, optional = true }
 crossbeam-channel = { workspace = true, optional = true }

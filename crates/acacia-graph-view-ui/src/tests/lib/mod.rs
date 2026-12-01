@@ -287,6 +287,7 @@ fn overlay_canvas() -> UICanvas {
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: None,
         world_placement: None,

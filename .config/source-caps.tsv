@@ -284,7 +284,6 @@ crates/acacia-build/src/build/particle_validation.rs	-	1
 crates/acacia-build/src/build/release_profile.rs	-	4
 crates/acacia-build/src/build/runtime_manifest.rs	-	1
 crates/acacia-build/src/build/runtime_toolchain.rs	-	3
-crates/acacia-build/src/build/shader_validation.rs	-	2
 crates/acacia-build/src/build/web_bridge.rs	-	1
 crates/acacia-build/src/build/web_bundle.rs	-	7
 crates/acacia-build/src/bundle/ios.rs	-	2
@@ -667,7 +666,6 @@ crates/acacia-rendering-ffi/src/tests/catalog.rs	-	1
 crates/acacia-rendering3d-editor/src/lighting.rs	-	1
 crates/acacia-rendering3d-ffi/src/tests/catalog.rs	-	2
 crates/acacia-rendering3d-ffi/src/tests/render_pipeline/configuration.rs	-	1
-crates/acacia-rendering3d-shader-aot/src/material_shader.rs	-	3
 crates/acacia-rendering3d-shader-aot/src/subsurface.rs	-	2
 crates/acacia-rendering3d-shader-aot/src/tests/pbr_shading.rs	-	3
 crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/deferred/split.rs	-	1
@@ -1651,7 +1649,6 @@ dotnet/Acacia/Engine/Tweening/TweenSettings.cs	-	3
 dotnet/Acacia/Engine/Tweening/TweenTarget.cs	-	18
 dotnet/Acacia/Engine/Tweening/TweenTargets.Camera.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenTargets.Material.cs	-	1
-dotnet/Acacia/Engine/Tweening/TweenTargets.UI.cs	-	4
 dotnet/Acacia/Engine/UI/TextRenderer.cs	-	7
 dotnet/Acacia/Engine/UI/UIActionBatchDecoder.cs	-	2
 dotnet/Acacia/Engine/UI/UICanvas.cs	-	3

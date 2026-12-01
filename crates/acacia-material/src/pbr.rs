@@ -13,10 +13,11 @@ use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::Handle as GpuHandle;
 
+use acacia_render::material::TextureSampler;
+
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature,
     MaterialTextureBindings, MaterialTextureSources, PBR_TEXTURE_BASE_COLOR, PBR_TEXTURE_SLOT_COUNT, PbrTextureSources,
-    TextureSampler,
 };
 
 mod bind_group;

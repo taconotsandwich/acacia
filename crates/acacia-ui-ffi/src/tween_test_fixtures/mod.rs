@@ -108,6 +108,32 @@ pub extern "C" fn acacia_test_tween_ui_value(canvas: u64, slot: u64, generation:
                         _ => f32::NAN,
                     }
                 }
+                18 => match style.material_properties.get("mix") {
+                    Some(acacia_value::Value::Float(v)) => *v as f32,
+                    _ => f32::NAN,
+                },
+                19 | 20 => match style.material_properties.get("uv_scale") {
+                    Some(acacia_value::Value::Vec2(v)) => {
+                        if field == 19 {
+                            v.x
+                        } else {
+                            v.y
+                        }
+                    }
+                    _ => f32::NAN,
+                },
+                21..=23 => match style.material_properties.get("offset") {
+                    Some(acacia_value::Value::Vec3(v)) => v.to_array()[(field - 21) as usize],
+                    _ => f32::NAN,
+                },
+                24..=27 => match style.material_properties.get("bounds") {
+                    Some(acacia_value::Value::Vec4(v)) => v.to_array()[(field - 24) as usize],
+                    _ => f32::NAN,
+                },
+                28..=31 => match style.material_properties.get("tint") {
+                    Some(acacia_value::Value::Color(c)) => [c.r, c.g, c.b, c.a][(field - 28) as usize],
+                    _ => f32::NAN,
+                },
                 _ => return None,
             })
         })

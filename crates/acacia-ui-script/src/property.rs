@@ -23,18 +23,19 @@ use acacia_value::Value;
 
 use super::{owner, read, write};
 use crate::arena::{UiMessageArena, arena_slice, arena_str};
-use crate::value::{binding_value, collection_key};
+use crate::value::{binding_value, canonical_material_value, collection_key, wire_material_value};
 use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
-    UiBindingValue, clear_presentation_style, element_of, presentation_checked, presentation_element_rect,
-    presentation_enabled, presentation_focus_within, presentation_number, presentation_selected_index,
-    presentation_selected_key, presentation_selected_keys, presentation_text, presentation_text_selection,
-    presentation_visible, set_presentation_checked, set_presentation_enabled, set_presentation_number,
-    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
-    set_presentation_style, set_presentation_text, set_presentation_text_ranges, set_presentation_text_selection,
-    set_presentation_visible, try_presentation_set_scroll_offset,
+    UiBindingValue, clear_presentation_material_property, clear_presentation_style, element_of, presentation_checked,
+    presentation_element_rect, presentation_enabled, presentation_focus_within, presentation_number,
+    presentation_selected_index, presentation_selected_key, presentation_selected_keys, presentation_text,
+    presentation_text_selection, presentation_visible, set_presentation_checked, set_presentation_enabled,
+    set_presentation_material_property, set_presentation_number, set_presentation_selected_index,
+    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style, set_presentation_text,
+    set_presentation_text_ranges, set_presentation_text_selection, set_presentation_visible,
+    try_presentation_set_scroll_offset,
 };
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind};
 
@@ -293,6 +294,63 @@ fn is_text_input(state: &acacia_ui_mount::MountedUiInstance, node: u32) -> bool 
 /// Scrolling is measured in the pixels the content is laid out in; a
 /// percentage or a font-relative length would need a reference this command
 /// does not carry.
+/// Read one custom material property of `element`.
+pub(super) fn get_material_property(
+    world: &World,
+    store: &UiDocumentStore,
+    element: UiElementId,
+    property: acacia_ui_api::UiStringRef,
+    arena: &[u8],
+    out: &mut UiMessageArena,
+) -> Result<UiCommandResultValue, UiCommandError> {
+    let property = arena_str(arena, property).ok_or(UiCommandError::WrongValueKind)?;
+    if property.is_empty() {
+        return Err(UiCommandError::UnknownProperty);
+    }
+    let value = read(store, element, |state| {
+        let node = element_of(state, element)?;
+        Ok(state.material_property_in_world(node, world, property))
+    })?;
+    Ok(match value {
+        Some(value) => UiCommandResultValue::new(UiCommandResultValueData::Value(wire_material_value(&value, out))),
+        None => UiCommandResultValue::none(),
+    })
+}
+
+/// Write one custom material property override on `element`.
+pub(super) fn set_material_property(
+    store: &mut UiDocumentStore,
+    element: UiElementId,
+    property: acacia_ui_api::UiStringRef,
+    value: &acacia_ui_api::UiValue,
+    arena: &[u8],
+) -> Result<bool, UiCommandError> {
+    let property = arena_str(arena, property).ok_or(UiCommandError::WrongValueKind)?;
+    if property.is_empty() {
+        return Err(UiCommandError::UnknownProperty);
+    }
+    let canonical = canonical_material_value(*value, arena)?;
+    write(store, element, |state| {
+        set_presentation_material_property(state, element, property, canonical)
+    })
+}
+
+/// Clear one custom material property override on `element`.
+pub(super) fn clear_material_property(
+    store: &mut UiDocumentStore,
+    element: UiElementId,
+    property: acacia_ui_api::UiStringRef,
+    arena: &[u8],
+) -> Result<bool, UiCommandError> {
+    let property = arena_str(arena, property).ok_or(UiCommandError::WrongValueKind)?;
+    if property.is_empty() {
+        return Err(UiCommandError::UnknownProperty);
+    }
+    write(store, element, |state| {
+        clear_presentation_material_property(state, element, property)
+    })
+}
+
 fn local_pixels(length: UiLengthPercentage) -> Result<f32, UiCommandError> {
     match length.unit {
         UiLengthPercentageUnit::Px => Ok(length.value),

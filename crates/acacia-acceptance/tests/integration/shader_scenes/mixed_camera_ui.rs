@@ -79,6 +79,7 @@ fn show(app: &mut App, canvas: Canvas, layout_size: [f32; 2], position: [f32; 2]
     let mut entry = UiCanvasDrawEntry {
         entity: acacia_core::Entity::new(500, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: None,
         world_placement: None,

@@ -3,6 +3,7 @@
 
 use acacia_core::{AssetId, Color};
 use acacia_value::{Value, ValueShape};
+use glam::{Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
 use crate::abi::{AbiError, AbiPayload8, UiBool8};
@@ -117,6 +118,12 @@ crate::abi_union! {
             CollectionKey = 7 (value: UiCollectionKey),
             /// An ordered list of collection keys.
             CollectionKeys = 8 (value: UiSliceRef<UiCollectionKey>),
+            /// A 2-component float vector.
+            Vec2 = 9 (value: [f32; 2]),
+            /// A 3-component float vector.
+            Vec3 = 10 (value: [f32; 3]),
+            /// A 4-component float vector.
+            Vec4 = 11 (value: [f32; 4]),
         }
     }
 }
@@ -157,6 +164,21 @@ impl UiValue {
         Self::new(UiValueData::AssetId(value))
     }
 
+    /// A 2-component float vector.
+    pub fn vec2(value: [f32; 2]) -> Self {
+        Self::new(UiValueData::Vec2(value))
+    }
+
+    /// A 3-component float vector.
+    pub fn vec3(value: [f32; 3]) -> Self {
+        Self::new(UiValueData::Vec3(value))
+    }
+
+    /// A 4-component float vector.
+    pub fn vec4(value: [f32; 4]) -> Self {
+        Self::new(UiValueData::Vec4(value))
+    }
+
     /// Canonical `acacia-value` shape carried by this value, or `None` when empty or malformed.
     pub fn value_shape(&self) -> Option<ValueShape> {
         match self.data().ok()? {
@@ -181,6 +203,9 @@ impl UiValue {
                 .map(|key| key.to_canonical_value(arena))
                 .collect::<Option<Vec<_>>>()
                 .map(Value::List),
+            UiValueData::Vec2(v) => Some(Value::Vec2(Vec2::from_array(v))),
+            UiValueData::Vec3(v) => Some(Value::Vec3(Vec3::from_array(v))),
+            UiValueData::Vec4(v) => Some(Value::Vec4(Vec4::from_array(v))),
         }
     }
 }
@@ -199,6 +224,9 @@ impl UiValueKind {
             Self::Color => Some(ValueShape::Color),
             Self::AssetId => Some(ValueShape::Asset),
             Self::CollectionKeys => Some(ValueShape::List),
+            Self::Vec2 => Some(ValueShape::Vec2),
+            Self::Vec3 => Some(ValueShape::Vec3),
+            Self::Vec4 => Some(ValueShape::Vec4),
         }
     }
 }

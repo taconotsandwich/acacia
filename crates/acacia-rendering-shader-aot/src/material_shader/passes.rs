@@ -1,17 +1,42 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_material::{MaterialBlendMode, MaterialPass, MaterialPassDescriptor, MaterialPassPhase};
+use acacia_render::material::{MaterialBlendMode, MaterialPass, MaterialPassDescriptor, MaterialPassPhase};
 use acacia_rhi::ShaderStage;
-
 use acacia_shader_aot::PreparedVariant;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum MaterialShaderDomain {
+    Scene3D,
+    Ui,
+}
+
+impl MaterialShaderDomain {
+    pub(super) fn material_group(self) -> u32 {
+        match self {
+            Self::Scene3D => 3,
+            Self::Ui => 1,
+        }
+    }
+}
 
 pub(super) fn compile_passes(
     descriptors: &[MaterialPassDescriptor],
     prepared: &PreparedVariant,
-) -> Result<Vec<MaterialPass>, String> {
+) -> Result<(MaterialShaderDomain, Vec<MaterialPass>), String> {
     if descriptors.is_empty() {
         return Err("material shader must declare at least one pass".to_string());
     }
+    let has_ui = descriptors.iter().any(|pass| pass.phase == MaterialPassPhase::Ui);
+    let has_3d = descriptors.iter().any(|pass| pass.phase != MaterialPassPhase::Ui);
+    if has_ui && has_3d {
+        return Err("material shader cannot mix ui passes with 3D render passes".to_string());
+    }
+    let domain = if has_ui {
+        MaterialShaderDomain::Ui
+    } else {
+        MaterialShaderDomain::Scene3D
+    };
+
     let entries = prepared
         .entries
         .iter()
@@ -27,11 +52,17 @@ pub(super) fn compile_passes(
         require_entry(&entries, &pass.vertex_entry, ShaderStage::Vertex)?;
         if let Some(fragment) = &pass.fragment_entry {
             require_entry(&entries, fragment, ShaderStage::Fragment)?;
-        } else if matches!(pass.phase, MaterialPassPhase::Opaque | MaterialPassPhase::Transparent) {
+        } else if matches!(
+            pass.phase,
+            MaterialPassPhase::Opaque | MaterialPassPhase::Transparent | MaterialPassPhase::Ui
+        ) {
             return Err(format!(
                 "{:?} material pass '{}' requires a fragment entry point",
                 pass.phase, pass.name
             ));
+        }
+        if pass.phase == MaterialPassPhase::Ui && pass.depth_write == Some(true) {
+            return Err(format!("ui material pass '{}' cannot enable depth writes", pass.name));
         }
         validate_pass_blend(pass)?;
         compiled.push(MaterialPass {
@@ -46,7 +77,7 @@ pub(super) fn compile_passes(
             blend: pass.blend,
         });
     }
-    Ok(compiled)
+    Ok((domain, compiled))
 }
 
 fn require_entry(entries: &HashMap<&str, ShaderStage>, name: &str, expected: ShaderStage) -> Result<(), String> {
@@ -73,6 +104,10 @@ fn validate_pass_blend(pass: &MaterialPassDescriptor) -> Result<(), String> {
                 pass.phase, pass.name
             ))
         }
-        _ => Ok(()),
+        MaterialPassPhase::Transparent
+        | MaterialPassPhase::Ui
+        | MaterialPassPhase::Opaque
+        | MaterialPassPhase::Shadow
+        | MaterialPassPhase::DepthOnly => Ok(()),
     }
 }

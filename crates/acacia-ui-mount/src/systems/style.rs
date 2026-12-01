@@ -336,6 +336,15 @@ fn resolve_dirty_styles(state: &mut MountedUiInstance, media: MediaEnvironment, 
         if state.popups.is_open(idx) {
             computed.position = Position::Absolute;
         }
+        for entry in &state.nodes[i].immediate_material_properties {
+            if let Some(value) = &entry.active_value {
+                computed
+                    .material_properties
+                    .insert_in_place(&entry.property, value.clone());
+            } else {
+                computed.material_properties.reserve_slot(&entry.property);
+            }
+        }
 
         // Detect transitions before overwriting the style. A style that
         // declares no movement is still asked about a node that is moving,
@@ -348,7 +357,12 @@ fn resolve_dirty_styles(state: &mut MountedUiInstance, media: MediaEnvironment, 
                 &mut active,
                 time_secs,
                 media.reduced_motion,
-                |id| !state.nodes[i].immediate_styles.contains(&id),
+                |target| match target {
+                    acacia_ui_style::AnimationTarget::Longhand(id) => !state.nodes[i].immediate_styles.contains(id),
+                    acacia_ui_style::AnimationTarget::MaterialProperty(name) => {
+                        !state.nodes[i].holds_material_property(name)
+                    }
+                },
             );
             if !active.is_empty() {
                 state.transitions.insert(idx, active);
@@ -356,13 +370,18 @@ fn resolve_dirty_styles(state: &mut MountedUiInstance, media: MediaEnvironment, 
             // A movement that began is over once a restyle stops it: it ended
             // if it had reached its end value, and was cancelled if not.
             for movement in stopped.iter().filter(|movement| movement.begun()) {
-                let held = state.nodes[i].immediate_styles.contains(&movement.segment.property);
+                let held = match &movement.segment.target {
+                    acacia_ui_style::AnimationTarget::Longhand(id) => state.nodes[i].immediate_styles.contains(id),
+                    acacia_ui_style::AnimationTarget::MaterialProperty(name) => {
+                        state.nodes[i].holds_material_property(name)
+                    }
+                };
                 if !held && motion_events::heard(state.dom(), idx, UiEventId::Transition) {
                     let phase = match movement.finished(time_secs) {
                         true => UiEventPhase::End,
                         false => UiEventPhase::Cancel,
                     };
-                    let key = UiEventKey::transition(movement.segment.property, phase);
+                    let key = UiEventKey::transition(movement.segment.target.event_property(), phase);
                     motion_events::owe(state, idx, key);
                 }
             }

@@ -61,6 +61,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
+                    sort_layer: 1,
                     sort_order: 0,
                     target_camera: None,
                     world_placement: Some(canvas),
@@ -84,7 +85,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     font_size: 24.0,
                     pixels_per_unit: 32.0,
                     color: [0.0, 1.0, 0.0, 1.0],
-                    sorting_order: 1,
+                    sort_layer: 1,
+                    sort_order: 1,
                     ..Default::default()
                 },
             );

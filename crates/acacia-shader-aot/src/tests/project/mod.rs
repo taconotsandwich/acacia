@@ -160,3 +160,37 @@ fn unknown_public_module_has_specific_diagnostic() {
 fn public_shader_abi_digest_is_nonzero() {
     assert_ne!(project_shader_abi_digest(), [0; 32]);
 }
+
+#[test]
+fn public_ui_material_module_composes_into_project_shader() {
+    let source = format!(
+        r#"#import "{UI_MATERIAL_SHADER_IMPORT}"
+
+@vertex
+fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {{
+    return acacia_ui_vertex(vertex_index);
+}}
+
+@fragment
+fn fs_main(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
+    let cov = acacia_ui_coverage(input);
+    let base = vec4<f32>(input.uv.x, input.uv.y, 0.5, max(cov.a, 0.5));
+    return acacia_ui_masked_output(input, base);
+}}
+"#
+    );
+    let composed = compose_project_shader(
+        &ProjectShaderSource {
+            library_key: "project://ui_effect".to_string(),
+            virtual_path: "assets/shaders/ui_effect.wgsl".to_string(),
+            source,
+        },
+        &no_imports(),
+    )
+    .expect("public UI material ABI module should compose");
+
+    assert!(!composed.wgsl.contains("#import"));
+    assert!(composed.wgsl.contains("struct AcaciaUiUniforms"));
+    assert!(composed.wgsl.contains("fn acacia_ui_vertex"));
+    assert!(composed.wgsl.contains("fn acacia_ui_masked_output"));
+}

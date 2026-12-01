@@ -18,6 +18,7 @@ acacia-curve = { path = "../acacia-curve" }
 acacia-events = { path = "../acacia-events", default-features = false }
 acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window", optional = true }
+glam = { workspace = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }

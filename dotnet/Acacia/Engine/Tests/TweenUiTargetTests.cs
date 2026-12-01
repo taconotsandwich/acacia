@@ -226,6 +226,44 @@ public sealed class TweenUiTargetTests
         });
     }
 
+    [Fact]
+    public void UiMaterialTargetsAnimateReadAndRestoreInPreview()
+    {
+        WithCanvas((canvas, first, _) =>
+        {
+            var mix = TweenTargets.UiMaterialFloat(canvas, first, "mix");
+            var uv = TweenTargets.UiMaterialVector2(canvas, first, "uv_scale");
+            var offset = TweenTargets.UiMaterialVector3(canvas, first, "offset");
+            var bounds = TweenTargets.UiMaterialVector4(canvas, first, "bounds");
+            var tint = TweenTargets.UiMaterialColor(canvas, first, "tint");
+            var previewClip = TweenClip.To(mix, 0.8f, 1, Manual);
+            using (var preview = TweenPreview.Begin(previewClip))
+            {
+                preview.Seek(0.5);
+                Assert.Equal(0.5f, Value(canvas, first, 18), 4);
+            }
+            Assert.Equal(0.2f, Value(canvas, first, 18), 4);
+
+            TweenClip.To(mix, 0.8f, 1)
+                .Join(TweenClip.To(uv, new Vector2(6f, 7f), 1))
+                .Join(TweenClip.To(offset, new Vector3(3f, 4f, 5f), 1))
+                .Join(TweenClip.To(bounds, new Vector4(0.5f, 0.6f, 0.7f, 0.8f), 1))
+                .Join(TweenClip.To(tint, new Color(0, 0, 0, 0), 1))
+                .With(Manual).Play();
+            TweenPlugin.Advance(0.5);
+            Assert.Equal(0.5f, Value(canvas, first, 18), 4);
+            Assert.Equal(4f, Value(canvas, first, 19), 4);
+            Assert.Equal(5f, Value(canvas, first, 20), 4);
+            Assert.Equal(2f, Value(canvas, first, 21), 4);
+            Assert.Equal(3f, Value(canvas, first, 22), 4);
+            Assert.Equal(4f, Value(canvas, first, 23), 4);
+            Assert.Equal(0.3f, Value(canvas, first, 24), 4);
+            Assert.Equal(0.6f, Value(canvas, first, 27), 4);
+            Assert.Equal(0.735357f, Value(canvas, first, 28), 5);
+            Assert.Equal(0.5f, Value(canvas, first, 31), 4);
+        });
+    }
+
     private static float Value(EntityRef canvas, UiElementId element, byte field) => NativeTestFixtures.acacia_test_tween_ui_value(canvas.Inner.Bits, element.Slot, element.Generation, field);
     private static void Change(EntityRef canvas, byte change) => Assert.Equal((byte)1, NativeTestFixtures.acacia_test_tween_ui_change(canvas.Inner.Bits, change));
     private static void WithCanvas(Action<EntityRef, UiElementId, UiElementId> action)

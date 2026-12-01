@@ -124,7 +124,7 @@ pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)>
     let Some(store) = world.get_resource::<UiDocumentStore>() else {
         return Vec::new();
     };
-    let mut windows: BTreeMap<WindowId, Vec<(i32, acacia_core::Entity)>> = BTreeMap::new();
+    let mut windows: BTreeMap<WindowId, Vec<(u8, i16, acacia_core::Entity)>> = BTreeMap::new();
     // The placed canvases mounted in each host.
     let mut mounted: BTreeMap<acacia_core::Entity, Vec<acacia_core::Entity>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
@@ -138,7 +138,7 @@ pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)>
             None => windows
                 .entry(state.target_window)
                 .or_default()
-                .push((state.sort_order, entity)),
+                .push((state.sort_layer, state.sort_order, entity)),
         }
     }
     drop(store);
@@ -147,7 +147,7 @@ pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)>
         .map(|(window, mut canvases)| {
             canvases.sort_by(|left, right| right.cmp(left));
             let mut order = Vec::new();
-            for (_, entity) in canvases {
+            for (_, _, entity) in canvases {
                 push_with_mounted(&mounted, entity, &mut order);
             }
             (window, order)

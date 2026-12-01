@@ -1,6 +1,6 @@
 use super::*;
 use crate::compile_material_shader_descriptor;
-use acacia_material::{
+use acacia_render::material::{
     MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialPropertyDescriptor, MaterialPropertyKind,
     MaterialShaderDescriptor,
 };
@@ -92,7 +92,10 @@ fn descriptor() -> MaterialShaderDescriptor {
     .unwrap()
 }
 
-fn compile(descriptor: &MaterialShaderDescriptor, source: String) -> Result<acacia_material::MaterialShader, String> {
+fn compile(
+    descriptor: &MaterialShaderDescriptor,
+    source: String,
+) -> Result<acacia_render::material::MaterialShader, String> {
     compile_material_shader_descriptor(
         descriptor,
         &ProjectShaderSource {
@@ -205,4 +208,99 @@ fn compiler_rejects_undescribed_material_resources() {
     );
     let error = compile(&descriptor(), source).unwrap_err();
     assert!(error.contains("has no property or sampler descriptor"), "{error}");
+}
+
+#[test]
+fn ui_material_shader_compiles_with_ui_abi_and_group1_resources() {
+    let source = format!(
+        r#"#import "{}"
+
+struct UiMaterialParams {{
+    tint: vec4<f32>,
+    mix_amount: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
+}};
+
+@group(1) @binding(0)
+var<uniform> material: UiMaterialParams;
+@group(1) @binding(1)
+var pattern_texture: texture_2d<f32>;
+@group(1) @binding(2)
+var pattern_sampler: sampler;
+
+@vertex
+fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {{
+    return acacia_ui_vertex(vertex_index);
+}}
+
+@fragment
+fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
+    let texel = textureSample(pattern_texture, pattern_sampler, input.uv);
+    let color = mix(material.tint, texel * material.tint, material.mix_amount);
+    return acacia_ui_masked_output(input, color);
+}}
+"#,
+        acacia_shader_aot::UI_MATERIAL_SHADER_IMPORT
+    );
+    let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
+        "schema": 2,
+        "shader": SHADER_ID,
+        "properties": [
+            {
+                "kind": "color",
+                "name": "tint",
+                "default": {"color": {"r": 1.0, "g": 0.25, "b": 0.5, "a": 1.0}}
+            },
+            { "kind": "float", "name": "mix_amount", "default": {"float": 0.5} },
+            {
+                "kind": "texture",
+                "name": "pattern_texture",
+                "sampler": "pattern_sampler",
+                "color_space": "srgb",
+                "default": {"asset": "00000000-0000-0000-0000-000000000000"}
+            }
+        ],
+        "samplers": [{ "name": "pattern_sampler", "state": {} }],
+        "passes": [
+            {
+                "name": "ui",
+                "phase": "ui",
+                "vertex_entry": "vs_ui",
+                "fragment_entry": "fs_ui"
+            }
+        ]
+    }))
+    .unwrap();
+
+    let compiled = compile(&descriptor, source.clone()).unwrap();
+    assert_eq!(compiled.uniform_size, 32);
+    assert_eq!(compiled.uniform_visibility, acacia_rhi::ShaderStages::FRAGMENT);
+    assert_eq!(compiled.passes[0].phase, MaterialPassPhase::Ui);
+    assert!(!compiled.passes[0].depth_write);
+    assert_eq!(compiled.properties[2].texture.unwrap().binding, 1);
+    assert_eq!(compiled.properties[2].texture.unwrap().sampler_binding, 2);
+
+    let mut depth_write = descriptor.clone();
+    depth_write.passes[0].depth_write = Some(true);
+    let error = compile(&depth_write, source.clone()).unwrap_err();
+    assert!(error.contains("cannot enable depth writes"), "{error}");
+
+    let mut mixed = descriptor.clone();
+    mixed.passes.push(
+        serde_json::from_value(serde_json::json!({
+            "name": "opaque",
+            "phase": "opaque",
+            "vertex_entry": "vs_ui",
+            "fragment_entry": "fs_ui"
+        }))
+        .unwrap(),
+    );
+    let error = compile(&mixed, source.clone()).unwrap_err();
+    assert!(error.contains("cannot mix ui passes"), "{error}");
+
+    let wrong_group = source.replace("@group(1)", "@group(3)");
+    let error = compile(&descriptor, wrong_group).unwrap_err();
+    assert!(error.contains("outside the project material group"), "{error}");
 }

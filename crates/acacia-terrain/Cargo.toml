@@ -78,6 +78,7 @@ render-2d = [
     "dep:acacia-gpu",
     "dep:acacia-rhi",
     "dep:acacia-image",
+    "dep:acacia-render",
     "dep:acacia-shader",
     "dep:bytemuck",
     "acacia-render2d/render",

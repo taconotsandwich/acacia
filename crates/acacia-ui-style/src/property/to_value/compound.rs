@@ -33,6 +33,7 @@ impl TypedValue<'_> {
             Self::Length(value) => Data::LengthPercentage(*value),
             Self::Color(value) => Data::Color(*value),
             Self::Position(value) => Data::Position2(*value),
+            Self::Asset(id) => Data::AssetId(*id.uuid().as_bytes()),
             Self::Text(text) => Data::String(out.push_str(text)),
             Self::Angle(angle) => Data::Angle(UiAngle {
                 radians: angle.radians(),

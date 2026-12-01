@@ -111,3 +111,45 @@ fn immediate_style_does_not_start_or_sample_css_transitions() {
         "suppressed transitions still retire"
     );
 }
+
+#[test]
+fn immediate_material_property_suppresses_and_retires_css_transitions() {
+    use acacia_ui_core::transition::{Segment, TransitionState};
+    use acacia_ui_style::AnimationTarget;
+    let document = crate::test_support::document(
+        "<div id='box' style='material-mix: 1; transition: material-mix 1s linear'></div>",
+    );
+    let mut state = build_test_state(&document, None);
+    let element = state.element_handle("box").unwrap();
+    let index = state.resolve(element).unwrap();
+    resolve_styles_for_canvas(&mut state, acacia_ui_style::MediaEnvironment::default(), 0.);
+    state.transitions.clear();
+    let _lease = state.reserve_material_property(element, "mix").unwrap();
+    state
+        .write_material_property_now(element, "mix", acacia_value::Value::Float(0.4))
+        .unwrap();
+    resolve_styles_for_canvas(&mut state, acacia_ui_style::MediaEnvironment::default(), 0.25);
+    assert!(state.transitions.is_empty());
+    state.transitions.insert(
+        index,
+        vec![TransitionState::new(
+            Segment {
+                target: AnimationTarget::MaterialProperty("mix".to_owned()),
+                start: acacia_value::Value::Float(1.),
+                end: acacia_value::Value::Float(0.),
+                duration_secs: 1.,
+                timing: acacia_curve::Ease::Linear,
+            },
+            0.,
+            0.,
+        )],
+    );
+    let mut scratch = Vec::new();
+    tick_transitions_for_canvas(&mut state, 0.5, &mut scratch);
+    assert_eq!(
+        state.style(index).material_properties.get("mix"),
+        Some(&acacia_value::Value::Float(0.4))
+    );
+    tick_transitions_for_canvas(&mut state, 2., &mut scratch);
+    assert!(state.transitions.is_empty());
+}

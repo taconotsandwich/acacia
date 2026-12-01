@@ -1,4 +1,5 @@
-use acacia_material::{AuthoredMaterialOverrideStore, MaterialPropertyKind};
+use acacia_material::AuthoredMaterialOverrideStore;
+use acacia_render::material::MaterialPropertyKind;
 
 use super::*;
 

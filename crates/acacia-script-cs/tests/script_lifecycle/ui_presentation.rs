@@ -71,6 +71,7 @@ fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) 
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

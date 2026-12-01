@@ -42,16 +42,16 @@ struct SurfaceDraw {
     behind: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct LayerTargets {
     prefix: &'static str,
-    root: &'static str,
+    root: String,
     format: acacia_rhi::TextureFormat,
 }
 
 pub(super) fn add_ui_layer_passes(
     target: &'static str,
-    root_target: &'static str,
+    root_target: &str,
     format: acacia_rhi::TextureFormat,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
@@ -60,18 +60,18 @@ pub(super) fn add_ui_layer_passes(
 ) {
     let targets = LayerTargets {
         prefix: target,
-        root: root_target,
+        root: root_target.to_owned(),
         format,
     };
     for (index, plan) in plans.iter().enumerate() {
         if plan.parent == UiLayerId::ROOT && plan.canvas == entry.id() {
-            add_layer(targets, graph, plans, layers, entry, index);
+            add_layer(&targets, graph, plans, layers, entry, index);
         }
     }
 }
 
 fn add_layer(
-    targets: LayerTargets,
+    targets: &LayerTargets,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
     layers: &crate::UiLayerTree,
@@ -88,14 +88,14 @@ fn add_layer(
     // behind the layer, drawn the way a backdrop filter's surface is.
     if let Some(backdrop) = ui_layer_backdrop_name(targets.prefix, plan) {
         let draw = SurfaceDraw { index, behind: true };
-        add_surface_pass(targets, graph, plans, layers, entry, draw, backdrop);
+        add_surface_pass(targets.clone(), graph, plans, layers, entry, draw, backdrop);
     }
     let surface = ui_layer_surface_name(targets.prefix, plan.layer);
     let draw = SurfaceDraw {
         index,
         behind: plan.backdrop,
     };
-    add_surface_pass(targets, graph, plans, layers, entry, draw, surface);
+    add_surface_pass(targets.clone(), graph, plans, layers, entry, draw, surface);
     add_ui_filter_passes(targets, graph, plans, index);
 }
 
@@ -132,7 +132,7 @@ fn add_surface_pass(
             b.read(&child);
         }
         if capture {
-            b.read(targets.root);
+            b.read(&targets.root);
         }
         b.write_color_fixed(&surface, targets.format, width, height);
         b.write_depth_region(
@@ -154,13 +154,14 @@ fn add_surface_pass(
     });
 }
 
-fn add_ui_filter_passes(targets: LayerTargets, graph: &mut RenderGraph, plans: &Arc<Vec<UiLayerPlan>>, index: usize) {
+fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: &Arc<Vec<UiLayerPlan>>, index: usize) {
     let plan = &plans[index];
     for stage in 0..plan.passes.len() {
         let from = ui_layer_filter_name(targets.prefix, plan, stage);
         let to = ui_layer_filter_name(targets.prefix, plan, stage + 1);
         let (width, height) = plan.surface;
         let pass_plans = Arc::clone(plans);
+        let pass_targets = targets.clone();
         let pass_name = to.clone();
         let under = match plan.passes[stage] {
             UiEffectPass::Shadow { source, .. } if source != stage => {
@@ -175,7 +176,7 @@ fn add_ui_filter_passes(targets: LayerTargets, graph: &mut RenderGraph, plans: &
             }
             b.write_color_fixed_with_clear(&to, targets.format, width, height, acacia_rhi::Color::TRANSPARENT);
             b.set_execute_with_world(move |ctx, world, res| {
-                draw_ui_layer_filter(ctx, world, res, targets, &pass_plans, index, stage);
+                draw_ui_layer_filter(ctx, world, res, pass_targets, &pass_plans, index, stage);
             });
         });
     }
@@ -232,7 +233,7 @@ fn draw_ui_layer(
     pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
     if draw.behind && plan.parent == UiLayerId::ROOT {
-        super::backdrop::capture_root(pass, res, pipeline_res, &gpu_buffers, root_target, entry, plan);
+        super::backdrop::capture_root(pass, res, pipeline_res, &gpu_buffers, &root_target, entry, plan);
     }
 
     gpu_buffers.record_view_matrix_at(pass, plan.view_base, &base);
@@ -303,19 +304,38 @@ fn draw_ui_layer_filter(
     let Some(plan) = plans.get(index) else {
         return;
     };
-    let Some(filters) = world.get_resource::<FilterGpu>() else {
-        return;
-    };
-    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-        return;
-    };
     let source = ui_layer_filter_name(targets.prefix, plan, stage);
     let Some(view) = graph_texture_view(res, &source) else {
         return;
     };
-    let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
     let result = match &plan.passes[stage] {
+        UiEffectPass::Shader(spec) => {
+            let Some(material_cache) = world.get_resource::<crate::UiMaterialGpuCache>() else {
+                return;
+            };
+            let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                return;
+            };
+            crate::material::draw_ui_material_pass(
+                ctx,
+                res.gpu,
+                &material_cache,
+                &draw_list,
+                plans,
+                plan,
+                stage,
+                targets.format,
+                view,
+                spec,
+            )
+        }
         UiEffectPass::Blur { axis, sigma } => {
+            let (Some(filters), Some(gpu_buffers)) =
+                (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
+            else {
+                return;
+            };
+            let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
             let blur_axis = match axis {
                 crate::UiBlurAxis::Across => BlurAxis::Horizontal,
                 crate::UiBlurAxis::Down => BlurAxis::Vertical,
@@ -328,6 +348,12 @@ fn draw_ui_layer_filter(
             record_separable_blur(ctx, res.gpu, &filters, &slot, targets.format, 1, view, None, &spec)
         }
         UiEffectPass::Color(effect) => {
+            let (Some(filters), Some(gpu_buffers)) =
+                (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
+            else {
+                return;
+            };
+            let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
             let extent = [
                 plan.content.0 as f32 / plan.raster_scale[0],
                 plan.content.1 as f32 / plan.raster_scale[1],
@@ -355,6 +381,12 @@ fn draw_ui_layer_filter(
         // The shadow's coverage is the stage just written; what lands on top is
         // the stage before the blur.
         UiEffectPass::Shadow { offset, color, source } => {
+            let (Some(filters), Some(gpu_buffers)) =
+                (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
+            else {
+                return;
+            };
+            let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
             let Some(above) = graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source)) else {
                 return;
             };

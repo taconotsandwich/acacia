@@ -96,6 +96,32 @@ crate::abi_record! {
 }
 
 crate::abi_record! {
+    /// A command naming one custom material property of its target.
+    pub struct UiCommandTargetMaterialProperty {
+        /// Identity of this command.
+        pub command: UiCommandId,
+        /// Element the command addresses.
+        pub element: UiElementId,
+        /// Material property name in the owning message arena.
+        pub property: UiStringRef,
+    }
+}
+
+crate::abi_record! {
+    /// A command writing one custom material property of its target.
+    pub struct UiCommandTargetMaterialValue {
+        /// Identity of this command.
+        pub command: UiCommandId,
+        /// Element the command addresses.
+        pub element: UiElementId,
+        /// Material property name in the owning message arena.
+        pub property: UiStringRef,
+        /// Typed value to write.
+        pub value: UiValue,
+    }
+}
+
+crate::abi_record! {
     /// A command naming only its target window.
     pub struct UiCommandWindow {
         /// Identity of this command.
@@ -282,6 +308,12 @@ crate::abi_union! {
             TryReplaceSelection = 27 (arguments: UiCommandTargetText),
             /// Find every element of one document that matches a selector list.
             FindAll = 28 (arguments: UiCommandFindAll),
+            /// Read one custom material property of the target.
+            TryGetMaterialProperty = 29 (arguments: UiCommandTargetMaterialProperty),
+            /// Write one custom material property of the target.
+            TrySetMaterialProperty = 30 (arguments: UiCommandTargetMaterialValue),
+            /// Return one custom material property of the target to its stylesheet or asset default.
+            TryClearMaterialProperty = 31 (arguments: UiCommandTargetMaterialProperty),
         }
     }
 }
@@ -311,6 +343,8 @@ const _: () = {
     assert!(starts_with_command(UiCommandTargetClass::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetProperty::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandTargetMaterialProperty::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandTargetMaterialValue::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindow::ABI_FIELDS));
     assert!(starts_with_command(UiCommandWindowDirection::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetScroll::ABI_FIELDS));

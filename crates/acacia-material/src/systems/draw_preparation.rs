@@ -114,7 +114,7 @@ impl AuthoredDrawSource {
         &self,
         prepared: &PreparedAuthoredDraw,
         pipelines: Arc<[acacia_gpu::GpuRenderPipelineId]>,
-        phase: crate::MaterialPassPhase,
+        phase: acacia_render::material::MaterialPassPhase,
         sort_key: SortKey,
     ) -> AuthoredDrawCommand {
         AuthoredDrawCommand {
@@ -145,7 +145,7 @@ pub(super) fn push_authored_draws(
         draw_lists.push_authored(source.command(
             &prepared,
             prepared.pipelines.opaque.clone(),
-            crate::MaterialPassPhase::Opaque,
+            acacia_render::material::MaterialPassPhase::Opaque,
             SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
         ));
     }
@@ -153,7 +153,7 @@ pub(super) fn push_authored_draws(
         draw_lists.push_authored(source.command(
             &prepared,
             prepared.pipelines.transparent.clone(),
-            crate::MaterialPassPhase::Transparent,
+            acacia_render::material::MaterialPassPhase::Transparent,
             SortKey::encode_transparent(
                 source.sort_layer,
                 source.sort_order,
