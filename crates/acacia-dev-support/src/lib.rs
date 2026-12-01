@@ -12,6 +12,7 @@ pub mod cargo_target;
 pub mod dev_tools;
 mod environment;
 pub mod git_source_files;
+pub mod host_telemetry;
 pub mod kani_setup;
 pub mod process;
 pub mod process_helpers;

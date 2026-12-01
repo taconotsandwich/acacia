@@ -16,6 +16,14 @@ _worker-attempt:
     mkdir "$directory"
     output_init
     started=$(now)
+    unpack_started=$started
+    unpack_seconds=0
+    plan_started=
+    plan_seconds=0
+    workload_started=
+    workload_seconds=0
+    artifacts_started=
+    artifacts_seconds=0
     until=$((SECONDS + $(jq -r .deadline <<<"$spec")))
     outcome=infrastructure-failed
     error=null
@@ -26,6 +34,22 @@ _worker-attempt:
     readers=()
     interrupted=false
     root=$workspace/source
+    phase_elapsed() {
+        jq -n --argjson a "$1" --argjson b "$2" '($b - $a) | if . < 0 then 0 else . end'
+    }
+    read_psi() {
+        local file=/sys/fs/cgroup/$1.pressure
+        if [[ ! -r $file ]]; then printf '\n'; return; fi
+        awk '
+            $1 == "some" { for (i = 2; i <= NF; i++) if (sub(/^total=/, "", $i)) some = $i }
+            $1 == "full" { for (i = 2; i <= NF; i++) if (sub(/^total=/, "", $i)) full = $i }
+            END {
+                if (some != "") printf "%.0f %s\n", some, (full != "" ? sprintf("%.0f", full) : "null")
+            }' "$file"
+    }
+    psi_cpu_start=$(read_psi cpu)
+    psi_memory_start=$(read_psi memory)
+    psi_io_start=$(read_psi io)
     cpu_accounting() {
         local usage quota period memory boot
         if [[ ! -r /sys/fs/cgroup/cpu.stat || ! -r /sys/fs/cgroup/cpu.max || ! -r /sys/fs/cgroup/memory.max ]]; then printf 'null\n'; return; fi
@@ -33,6 +57,48 @@ _worker-attempt:
         if ! read -r quota period </sys/fs/cgroup/cpu.max || ! read -r memory </sys/fs/cgroup/memory.max || ! read -r boot </proc/sys/kernel/random/boot_id; then printf 'null\n'; return; fi
         jq -n --arg usage "$usage" --arg quota "$quota" --arg period "$period" --arg memory "$memory" --arg boot "$boot" --arg jobs "${CARGO_BUILD_JOBS:-}" \
             'try {usage_usec:($usage|tonumber),quota_usec:($quota|tonumber),period_usec:($period|tonumber),memory_max_bytes:($memory|tonumber),jobs:($jobs|tonumber),boot_id:$boot} catch null'
+    }
+    io_accounting() {
+        if [[ ! -r /sys/fs/cgroup/io.stat ]]; then printf 'null\n'; return; fi
+        local row rb wb ri wi
+        row=$(awk '
+            BEGIN { rb = 0; wb = 0; ri = 0; wi = 0 }
+            {
+                for (i = 2; i <= NF; i++) {
+                    split($i, kv, "=")
+                    if (kv[1] == "rbytes") rb += kv[2]
+                    else if (kv[1] == "wbytes") wb += kv[2]
+                    else if (kv[1] == "rios") ri += kv[2]
+                    else if (kv[1] == "wios") wi += kv[2]
+                }
+            }
+            END { printf "%.0f %.0f %.0f %.0f\n", rb, wb, ri, wi }' /sys/fs/cgroup/io.stat) || { printf 'null\n'; return; }
+        read -r rb wb ri wi <<<"$row"
+        jq -n --arg rb "$rb" --arg wb "$wb" --arg ri "$ri" --arg wi "$wi" \
+            'try {rbytes:($rb|tonumber),wbytes:($wb|tonumber),rios:($ri|tonumber),wios:($wi|tonumber)} catch null'
+    }
+    psi_delta() {
+        local resource=$1 start_line=$2 end_line s_some s_full e_some e_full
+        end_line=$(read_psi "$resource")
+        if [[ -z $start_line || -z $end_line ]]; then printf 'null\n'; return; fi
+        read -r s_some s_full <<<"$start_line"
+        read -r e_some e_full <<<"$end_line"
+        jq -n --arg ss "$s_some" --arg sf "$s_full" --arg es "$e_some" --arg ef "$e_full" '
+          try {
+            some_total_usec: (($es | tonumber) - ($ss | tonumber) | if . < 0 then 0 else . end),
+            full_total_usec: (if $sf == "null" or $ef == "null" then null else (($ef | tonumber) - ($sf | tonumber) | if . < 0 then 0 else . end) end)
+          } catch null'
+    }
+    pressure_accounting() {
+        local c m i
+        c=$(psi_delta cpu "$psi_cpu_start")
+        m=$(psi_delta memory "$psi_memory_start")
+        i=$(psi_delta io "$psi_io_start")
+        if [[ $c == null && $m == null && $i == null ]]; then
+            printf 'null\n'
+        else
+            jq -n --argjson cpu "$c" --argjson memory "$m" --argjson io "$i" '{cpu:$cpu,memory:$memory,io:$io}'
+        fi
     }
     trap 'interrupted=true; [[ -z $child ]] || kill -TERM -- "-$child" 2>/dev/null || true' TERM INT
     finish() {
@@ -47,6 +113,11 @@ _worker-attempt:
             outcome=infrastructure-failed
             error='"worker exceeded its memory limit"'
         fi
+        finish_at=$(now)
+        if [[ -n $unpack_started ]]; then unpack_seconds=$(phase_elapsed "$unpack_started" "$finish_at"); unpack_started=; fi
+        if [[ -n $plan_started ]]; then plan_seconds=$(phase_elapsed "$plan_started" "$finish_at"); plan_started=; fi
+        if [[ -n $workload_started ]]; then workload_seconds=$(phase_elapsed "$workload_started" "$finish_at"); workload_started=; fi
+        artifacts_started=$(now)
         artifacts=null
         retain_step_logs
         # Reserve the archive's actual on-disk bytes, in addition to the
@@ -70,6 +141,8 @@ _worker-attempt:
                 fi
             fi
         fi
+        artifacts_seconds=$(phase_elapsed "$artifacts_started" "$(now)")
+        artifacts_started=
         if command -v sccache >/dev/null; then
             timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache.json" || true
             timeout --foreground --kill-after=1 10 sccache --stop-server 2>&1 | capture_output "$directory/sccache.log" || true
@@ -79,10 +152,13 @@ _worker-attempt:
         disk_bytes=$(disk_usage)
         if ((disk_bytes + metadata_reserve > $(jq -r .disk_mib <<<"$spec") * 1048576)); then outcome=infrastructure-failed; error='"worker exceeded its disk budget"'; fi
         if [[ -f $output_control/exceeded ]] || (( $(du -sb "$directory" | cut -f1) + metadata_reserve > output_limit )); then output_failure; fi
+        phases=$(jq -n --argjson u "$unpack_seconds" --argjson p "$plan_seconds" --argjson w "$workload_seconds" --argjson a "$artifacts_seconds" \
+            '{unpack_seconds:$u,plan_seconds:$p,workload_seconds:$w,artifacts_seconds:$a}')
         jq -n --arg input_sha256 "${ACACIA_CONTRACT:?}" --argjson spec "$spec" --arg attempt "$attempt" --arg outcome "$outcome" --argjson started "$started" --argjson finished "$(now)" \
             --argjson metrics "$metrics" --argjson error "$error" --argjson peak "$peak" --argjson disk "$disk_bytes" --argjson artifacts "$artifacts" --argjson cpu "$(cpu_accounting)" \
+            --argjson io "$(io_accounting)" --argjson pressure "$(pressure_accounting)" --argjson phases "$phases" \
             '{schema: 1, input_sha256:$input_sha256, run: $spec.id, attempt: $attempt, source: $spec.source, image: $spec.image, outcome: $outcome, started: $started, finished: $finished,
-              metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts, cpu_accounting:$cpu}' >"$output_control/result.json"
+              metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts, cpu_accounting:$cpu, io_accounting:$io, pressure_accounting:$pressure, phases:$phases}' >"$output_control/result.json"
         if (( $(stat -c %s "$output_control/result.json") > metadata_reserve / 2 )); then
             jq '.metrics=[] | .outcome="infrastructure-failed" | .error="result metadata exceeded its reservation"' "$output_control/result.json" >"$output_control/small.json"
             mv "$output_control/small.json" "$output_control/result.json"
@@ -111,6 +187,8 @@ _worker-attempt:
         git config --global --add safe.directory "$root"
     fi
     cd "$root"
+    unpack_seconds=$(phase_elapsed "$unpack_started" "$(now)")
+    unpack_started=
     read_benchmark_status() {
         local code=$1 file=$2 token=$3
         if [[ ! -f $file || -L $file ]] || (( $(stat -c %s "$file") > 4096 )); then printf 'null\n'; return; fi
@@ -230,7 +308,10 @@ _worker-attempt:
     selection=()
     mapfile -d '' -t selection < <(jq -j '.tiers[], (.skip_tiers[] | "--skip-tier", .), (.only[] | "--only", .) | ., "\u0000"' <<<"$spec")
     if ((${#command[@]} == 0)); then
+        plan_started=$(now)
         execute "$directory/plan.json" "$directory/plan.log" just plan "${selection[@]}" --json
+        plan_seconds=$(phase_elapsed "$plan_started" "$(now)")
+        plan_started=
         if [[ $outcome != passed ]]; then
             [[ $outcome == cancelled || $outcome == timed-out ]] || outcome=infrastructure-failed
             exit 1
@@ -240,6 +321,7 @@ _worker-attempt:
             outcome=infrastructure-failed; die "verification plan contains no steps"
         fi
     fi
+    workload_started=$(now)
     for ((index=0; index<$(jq -r .iterations <<<"$spec"); index++)); do
         # A worker's disk holds only what its tier still needs: each build
         # group's test executables go once the group's steps have ended.
@@ -251,6 +333,8 @@ _worker-attempt:
         fi
         [[ $outcome == passed ]] || exit 1
     done
+    workload_seconds=$(phase_elapsed "$workload_started" "$(now)")
+    workload_started=
 
 [private]
 _artifacts root destination limit paths:

@@ -126,6 +126,23 @@ fn a_check_removes_the_test_executables_each_group_listed() {
             && stale.ends_with(&format!("removed {}/target/debug/deps/stale-0123\n", state.display())),
         "{stale}"
     );
+    let steps_json: Value = serde_json::from_str(&fs::read_to_string(logs.join("steps.json")).unwrap()).unwrap();
+    let step_group = |id: &str| {
+        steps_json["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == id)
+            .unwrap()["build_group"]
+            .clone()
+    };
+    assert_eq!(step_group("free.first"), json!("F"));
+    assert_eq!(step_group("free.lane"), Value::Null);
+    assert_eq!(step_group("free.stale"), json!("G"));
+    let bg = steps_json["build_groups"].as_array().unwrap();
+    let group_entry = |name: &str| bg.iter().find(|g| g["group"] == name).unwrap();
+    assert_eq!(group_entry("F")["freed_executables"], 2);
+    assert_eq!(group_entry("G")["freed_executables"], 1);
 }
 
 /// A step given --env builds under the caller's variables, so the check keeps

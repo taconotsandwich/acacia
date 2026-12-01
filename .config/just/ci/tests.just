@@ -228,7 +228,16 @@ test:
     export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/plan-workspace
     worker
     result=("$ACACIA_RESULTS"/*/result.json)
-    check jq -e '.outcome == "passed" and .artifacts.missing == []' "${result[0]}"
+    check jq -e '
+        .outcome == "passed" and .artifacts.missing == [] and
+        (.phases | .unpack_seconds >= 0 and .plan_seconds >= 0 and .workload_seconds >= 0 and .artifacts_seconds >= 0) and
+        (.io_accounting == null or (.io_accounting | has("rbytes") and has("wbytes") and has("rios") and has("wios"))) and
+        (.pressure_accounting == null or (.pressure_accounting | has("cpu") and has("memory") and has("io")))
+    ' "${result[0]}"
+    if [[ -r /sys/fs/cgroup/io.stat ]]; then check jq -e '.io_accounting != null' "${result[0]}"; fi
+    if [[ -r /sys/fs/cgroup/cpu.pressure || -r /sys/fs/cgroup/memory.pressure || -r /sys/fs/cgroup/io.pressure ]]; then
+        check jq -e '.pressure_accounting != null' "${result[0]}"
+    fi
     plans=("$ACACIA_RESULTS"/*/plan.json)
     check jq -e '.steps == [1]' "${plans[0]}"
     errors=("$ACACIA_RESULTS"/*/plan.log)
