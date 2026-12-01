@@ -1,3 +1,5 @@
+#import "../common/gbuffer_output.wgsl"
+#import "../common/material.wgsl"
 #import "shading/surface.wgsl"
 
 const PBR_TEXTURE_BASE_COLOR: u32 = 1u;
@@ -17,21 +19,6 @@ const MATERIAL_SHEEN: u32 = 4u;
 const MATERIAL_TRANSMISSION: u32 = 8u;
 const MATERIAL_SPECULAR: u32 = 16u;
 const MATERIAL_ANISOTROPY: u32 = 32u;
-
-// The encoding is pbr/gbuffer_encode.wgsl's.
-struct GBufferOutput {
-    // alpha is the encoded dielectric F0.
-    @location(0) albedo: vec4<u32>,
-    // alpha is the occlusion.
-    @location(1) normal: vec4<u32>,
-    @location(2) metallic_roughness: vec2<u32>,
-    // alpha is the extension slab's T.
-    @location(3) emissive: vec4<f32>,
-    @location(4) model: vec4<u32>,
-#ifdef ALPHA_TO_COVERAGE
-    @builtin(sample_mask) coverage: u32,
-#endif
-};
 
 struct PbrMaterialUniforms {
     base_color:      vec4<f32>,
@@ -96,76 +83,30 @@ struct PbrMaterialUniforms {
 @group(3) @binding(14) var emissive_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
-    return (material.texture_flags.x & flag) != 0u;
+    return has_texture_flag(material.texture_flags.x, flag);
 }
 
 fn material_double_sided() -> bool {
-    return (material.texture_flags.y & MATERIAL_DOUBLE_SIDED) != 0u;
+    return has_texture_flag(material.texture_flags.y, MATERIAL_DOUBLE_SIDED);
 }
 
 fn surface_uv(in: VertexOutput) -> vec2<f32> {
-    // glTF KHR_texture_transform composition (matrix = translation * rotation *
-    // scale, applied to the uv coordinate): scale by tiling first, then rotate
-    // about the uv-space origin (0,0), then translate by offset. Rotation uses
-    // the KHR matrix R = [[c, -s], [s, c]] (u' = c*u - s*v, v' = s*u + c*v), i.e.
-    // WGSL mat2x2(c, s, -s, c) * uv. At uv_rotation 0.0 this is exact identity
-    // (c = 1, s = 0), so the default path stays byte-identical.
-    let scaled = in.uv * material.tiling;
-    let c = cos(material.uv_rotation);
-    let s = sin(material.uv_rotation);
-    let rotated = vec2<f32>(c * scaled.x - s * scaled.y, s * scaled.x + c * scaled.y);
-    return rotated + material.offset;
+    return transform_uv(in.uv, material.tiling, material.offset, material.uv_rotation);
 }
 
-struct UvTangentBasis {
-    t:     vec3<f32>,
-    b:     vec3<f32>,
-    valid: bool,
-};
-
 fn uv_tangent_basis(in: VertexOutput) -> UvTangentBasis {
-    let n = normalize(in.world_normal);
-    let source_t = normalize(in.world_tangent.xyz - n * dot(n, in.world_tangent.xyz));
-    let source_b = normalize(cross(n, source_t)) * in.world_tangent.w;
-    let sx = material.tiling.x;
-    let sy = material.tiling.y;
-    let safe_sx = select(1.0, sx, abs(sx) > 1e-6);
-    let safe_sy = select(1.0, sy, abs(sy) > 1e-6);
-    let c = cos(material.uv_rotation);
-    let s = sin(material.uv_rotation);
-    let t_raw = source_t * (c / safe_sx) - source_b * (s / safe_sy);
-    let b_raw = source_t * (s / safe_sx) + source_b * (c / safe_sy);
-    let t_len = length(t_raw);
-    let b_len = length(b_raw);
-    let valid = abs(sx) > 1e-6 && abs(sy) > 1e-6 && t_len > 1e-6 && b_len > 1e-6;
-    return UvTangentBasis(t_raw / max(t_len, 1e-6), b_raw / max(b_len, 1e-6), valid);
+    return uv_tangent_basis_for(in.world_normal, in.world_tangent, material.tiling, material.uv_rotation);
 }
 
 fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     var tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
     tangent_normal = vec3<f32>(tangent_normal.xy * material.normal_scale, tangent_normal.z);
-    let basis = uv_tangent_basis(in);
-    if (!basis.valid) {
-        return normalize(in.world_normal);
-    }
-    return normalize(
-        basis.t * tangent_normal.x
-        + basis.b * tangent_normal.y
-        + normalize(in.world_normal) * tangent_normal.z
-    );
+    return apply_tangent_normal(in.world_normal, uv_tangent_basis(in), tangent_normal);
 }
 
 fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
     let tangent_normal = textureSample(clearcoat_normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
-    let basis = uv_tangent_basis(in);
-    if (!basis.valid) {
-        return normalize(in.world_normal);
-    }
-    return normalize(
-        basis.t * tangent_normal.x
-        + basis.b * tangent_normal.y
-        + normalize(in.world_normal) * tangent_normal.z
-    );
+    return apply_tangent_normal(in.world_normal, uv_tangent_basis(in), tangent_normal);
 }
 
 // How far in texture coordinates the view through a cornea of `normal`

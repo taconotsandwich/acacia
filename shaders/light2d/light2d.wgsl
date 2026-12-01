@@ -24,6 +24,8 @@
 
 // -- 2D light types --------------------------------------------------------
 
+#import "../fullscreen.wgsl"
+#import "../common/color.wgsl"
 #import "types.wgsl"
 
 // -- Bindings --------------------------------------------------------------
@@ -50,31 +52,7 @@ struct LightViewUniform {
 
 #import "evaluate.wgsl"
 
-// -- Vertex stage ----------------------------------------------------------
-
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-};
-
-@vertex
-fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
-    var out: VertexOutput;
-    let x = f32(i32(vertex_index & 1u) * 4 - 1);
-    let y = f32(i32(vertex_index & 2u) * 2 - 1);
-    out.position = vec4<f32>(x, y, 0.0, 1.0);
-    out.uv = vec2<f32>((x + 1.0) * 0.5, (1.0 - y) * 0.5);
-    return out;
-}
-
 // -- Fragment stage --------------------------------------------------------
-
-fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.0031308);
-    let srgb_lo = c * 12.92;
-    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(srgb_hi, srgb_lo, c <= cutoff);
-}
 
 // `color`, premultiplied linear light, as the target stores it. A target that
 // does not encode on store gets the encoded colour, premultiplied again so the
@@ -102,7 +80,7 @@ fn over_background(color: vec4<f32>) -> vec4<f32> {
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let sprite = textureSample(sprite_color_texture, sprite_color_sampler, in.uv);
     let count = light_buffer.count;
     if (count == 0u || sprite.a <= 0.0) {

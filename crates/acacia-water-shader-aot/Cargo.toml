@@ -8,8 +8,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
+acacia-water = { path = "../acacia-water", features = ["shader-authoring"] }
 
 [lints]
 workspace = true
@@ -33,8 +33,9 @@ acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
 acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"] }
 acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot" }
 acacia-rendering3d-shader-aot = { path = "../acacia-rendering3d-shader-aot" }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot", features = ["test-support"] }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
-acacia-water = { path = "../acacia-water", features = ["runtime-render"] }
+acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"] }
 glam.workspace = true
 pollster.workspace = true

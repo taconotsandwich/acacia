@@ -64,7 +64,7 @@ pub(super) fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
         ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
         ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
         ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
-        ("acacia-environment", acacia_environment3d_shader_aot::VARIANT_SETS),
+        ("acacia-environment", acacia_environment::shader_registry::VARIANT_SETS),
     ]);
     acacia_shader_test_support::shared_library(&registry, shader_backend(gpu))
 }

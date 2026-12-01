@@ -8,15 +8,6 @@
 // This is the shader the Phase Gate "LOD color visualization
 // snapshot" test (slice 5c) renders.
 
-struct RingPushConstants {
-    world_offset: vec2<f32>,
-    cell_scale: f32,
-    lod_level: u32,
-    heightmap_uv_offset: vec2<f32>,
-    heightmap_uv_scale: vec2<f32>,
-    base_resolution: u32,
-};
-
 struct DebugVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) lod_level: f32,

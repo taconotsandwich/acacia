@@ -3,6 +3,7 @@
 enable wgpu_binding_array;
 #endif
 #import "../common/math.wgsl"
+#import "../common/material.wgsl"
 #import "../common/uniforms.wgsl"
 #import "../common/vertex.wgsl"
 #import "../light/types.wgsl"
@@ -35,15 +36,6 @@ struct LitMaterialUniforms {
 // DIFFERENT base colours / tiling / offset / alpha cutoff / shininess -- each
 // instance reads its own record here. Matches the shared `MaterialParams`
 // `#[repr(C)]` struct on the Rust side (and the unlit shader's copy).
-struct MaterialParams {
-    base_color:   vec4<f32>,
-    tiling:       vec2<f32>,
-    offset:       vec2<f32>,
-    alpha_cutoff: f32,
-    has_texture:  u32,
-    shininess:    f32,
-    _pad:         f32,
-};
 @group(3) @binding(2) var<storage, read> material_params: array<MaterialParams>;
 #else
 @group(3) @binding(0) var<uniform> material: LitMaterialUniforms;
@@ -79,11 +71,7 @@ fn blinn_phong_directional(
 }
 
 fn attenuation(distance: f32, range: f32) -> f32 {
-    let ratio = distance / range;
-    let ratio2 = ratio * ratio;
-    let ratio4 = ratio2 * ratio2;
-    let falloff = saturate(1.0 - ratio4);
-    return (falloff * falloff) / max(distance * distance, EPSILON);
+    return light_attenuation(distance, range);
 }
 
 fn blinn_phong_point(

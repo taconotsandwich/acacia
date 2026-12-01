@@ -18,15 +18,6 @@
 // §15 is still deferred — distant cascades reuse the same clipmap
 // geometry as the GBuffer pass for now.
 
-struct RingPushConstants {
-    world_offset: vec2<f32>,
-    cell_scale: f32,
-    lod_level: u32,
-    heightmap_uv_offset: vec2<f32>,
-    heightmap_uv_scale: vec2<f32>,
-    base_resolution: u32,
-};
-
 struct LightViewUniform {
     view_projection: mat4x4<f32>,
 };

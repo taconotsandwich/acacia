@@ -43,22 +43,14 @@ fn compression_lock() -> &'static Mutex<()> {
 
 /// Convert a single sRGB byte to a normalized linear-space float in `[0, 1]`.
 pub fn srgb_to_linear(value: u8) -> f32 {
-    let v = value as f32 / 255.0;
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
-    }
+    acacia_core::Color::new(value as f32 / 255.0, 0.0, 0.0, 1.0)
+        .to_linear()
+        .x
 }
 
 /// Encode a linear-space float in `[0, 1]` back into an sRGB byte.
 pub fn linear_to_srgb(value: f32) -> u8 {
-    let clamped = value.clamp(0.0, 1.0);
-    let encoded = if clamped <= 0.0031308 {
-        clamped * 12.92
-    } else {
-        1.055 * clamped.powf(1.0 / 2.4) - 0.055
-    };
+    let encoded = acacia_core::Color::from_linear(glam::Vec4::new(value, 0.0, 0.0, 1.0)).r;
     (encoded * 255.0).round().clamp(0.0, 255.0) as u8
 }
 

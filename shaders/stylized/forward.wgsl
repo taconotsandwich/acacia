@@ -1,5 +1,6 @@
 // stylized/forward.wgsl - Acacia stylized toon material shader
 #import "../common/uniforms.wgsl"
+#import "../common/material.wgsl"
 #import "../common/vertex.wgsl"
 #import "../light/types.wgsl"
 
@@ -55,28 +56,16 @@ struct StylizedMaterialUniforms {
 @group(3) @binding(16) var outline_mask_sampler: sampler;
 
 fn has_texture(flag: u32) -> bool {
-    return (material.texture_flags & flag) != 0u;
+    return has_texture_flag(material.texture_flags, flag);
 }
 
 fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
-    let world_normal = normalize(in.world_normal);
     if (!has_texture(TEX_NORMAL)) {
-        return world_normal;
+        return normalize(in.world_normal);
     }
-    if (abs(material.tiling.x) <= 1e-6 || abs(material.tiling.y) <= 1e-6) {
-        return world_normal;
-    }
-
-    let u_sign = select(-1.0, 1.0, material.tiling.x >= 0.0);
-    let v_sign = select(-1.0, 1.0, material.tiling.y >= 0.0);
-    let source_tangent = normalize(
-        in.world_tangent.xyz - world_normal * dot(world_normal, in.world_tangent.xyz)
-    );
-    let tangent = source_tangent * u_sign;
-    let bitangent = normalize(cross(world_normal, source_tangent)) * in.world_tangent.w * v_sign;
-    let tbn = mat3x3<f32>(tangent, bitangent, world_normal);
+    let basis = uv_tangent_basis_for(in.world_normal, in.world_tangent, material.tiling, 0.0);
     let sampled = textureSample(normal_texture, normal_sampler, uv).xyz * 2.0 - vec3<f32>(1.0);
-    return normalize(tbn * sampled);
+    return apply_tangent_normal(in.world_normal, basis, sampled);
 }
 
 fn matcap_uv(normal: vec3<f32>) -> vec2<f32> {

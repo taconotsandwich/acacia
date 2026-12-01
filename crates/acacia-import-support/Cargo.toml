@@ -15,6 +15,7 @@ sprite = [
 texture = [
     "dep:acacia-image",
     "dep:ctt",
+    "dep:glam",
 ]
 
 [dependencies]

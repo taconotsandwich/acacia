@@ -1,6 +1,4 @@
-struct ViewUniform {
-    view_projection: mat4x4<f32>,
-};
+#import "../common/view_uniform.wgsl"
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
 

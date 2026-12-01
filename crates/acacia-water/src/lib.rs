@@ -24,6 +24,8 @@ pub mod plugin;
 mod query;
 mod random;
 pub mod sample;
+#[cfg(any(feature = "shader-authoring", all(test, feature = "runtime-render")))]
+pub mod shader_registry;
 pub mod spectrum;
 #[cfg(feature = "runtime")]
 pub mod surface;

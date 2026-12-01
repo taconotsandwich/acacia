@@ -51,6 +51,7 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/math.wgsl"),
+        include_pair!("shaders/common/material.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
@@ -84,6 +85,7 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/unlit/unlit.wgsl",
     root_source: embedded!("shaders/unlit/unlit.wgsl"),
     includes: &[
+        include_pair!("shaders/common/material.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
@@ -120,9 +122,12 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
+        include_pair!("shaders/common/material.wgsl"),
+        include_pair!("shaders/common/gbuffer_output.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/common/gbuffer_codec.wgsl"),
+        include_pair!("shaders/light/shadow_types.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
@@ -198,6 +203,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/brdf.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/common/gbuffer_codec.wgsl"),
+        include_pair!("shaders/light/shadow_types.wgsl"),
         include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/common/gbuffer_header.wgsl"),
         include_pair!("shaders/pbr/shading/surface.wgsl"),
@@ -216,6 +222,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/lightmaps.wgsl"),
         include_pair!("shaders/pbr/shading/sky.wgsl"),
         include_pair!("shaders/common/sh_l2.wgsl"),
+        include_pair!("shaders/common/fullscreen.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
     define_sets: &[
@@ -242,6 +249,7 @@ pub const SUBSURFACE: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
+        include_pair!("shaders/common/fullscreen.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
     define_sets: &[&[], &["MULTISAMPLED"]],
@@ -253,6 +261,7 @@ pub const STYLIZED_FORWARD: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/stylized/forward.wgsl",
     root_source: embedded!("shaders/stylized/forward.wgsl"),
     includes: &[
+        include_pair!("shaders/common/material.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
@@ -341,7 +350,10 @@ pub const SHADOW_DEPTH: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth",
     root_path: "shaders/light/shadow_depth.wgsl",
     root_source: embedded!("shaders/light/shadow_depth.wgsl"),
-    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    includes: &[
+        include_pair!("shaders/light/shadow_depth_common.wgsl"),
+        include_pair!("shaders/common/instance.wgsl"),
+    ],
     define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
@@ -350,7 +362,10 @@ pub const SHADOW_DEPTH_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth_multiview",
     root_path: "shaders/light/shadow_depth_multiview.wgsl",
     root_source: embedded!("shaders/light/shadow_depth_multiview.wgsl"),
-    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    includes: &[
+        include_pair!("shaders/light/shadow_depth_common.wgsl"),
+        include_pair!("shaders/common/instance.wgsl"),
+    ],
     define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
@@ -359,7 +374,10 @@ pub const SHADOW_DEPTH_CUBE_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth_cube_multiview",
     root_path: "shaders/light/shadow_depth_cube_multiview.wgsl",
     root_source: embedded!("shaders/light/shadow_depth_cube_multiview.wgsl"),
-    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    includes: &[
+        include_pair!("shaders/light/shadow_depth_common.wgsl"),
+        include_pair!("shaders/common/instance.wgsl"),
+    ],
     define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
@@ -368,7 +386,10 @@ pub const SHADOW_DEPTH_SPOT_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
     name: "shadow_depth_spot_multiview",
     root_path: "shaders/light/shadow_depth_spot_multiview.wgsl",
     root_source: embedded!("shaders/light/shadow_depth_spot_multiview.wgsl"),
-    includes: &[include_pair!("shaders/common/instance.wgsl")],
+    includes: &[
+        include_pair!("shaders/light/shadow_depth_common.wgsl"),
+        include_pair!("shaders/common/instance.wgsl"),
+    ],
     define_sets: &[&[], &["STORAGE_INSTANCES"]],
 };
 
@@ -403,6 +424,7 @@ pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/motion.wgsl"),
+        include_pair!("shaders/common/screen_uv.wgsl"),
     ],
     define_sets: &[&[], &["GPU_DRIVEN_INSTANCING"]],
 };

@@ -22,6 +22,7 @@
 
 #import "../common/screen_uv.wgsl"
 #import "../common/constants.wgsl"
+#import "../common/hiz.wgsl"
 #import "../common/gbuffer_codec.wgsl"
 
 struct SsrParams {
@@ -51,9 +52,7 @@ struct SsrParams {
 @group(0) @binding(8) var<storage, read> hiz_pyramid: array<f32>;
 
 fn reconstruct_view_pos(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
-    let view = params.inv_proj * ndc;
-    return view.xyz / view.w;
+    return unproject_pos(params.inv_proj, uv, depth);
 }
 
 fn project_to_uv(view_pos: vec3<f32>) -> vec3<f32> {
@@ -66,33 +65,14 @@ fn saturate_f32(x: f32) -> f32 {
     return clamp(x, 0.0, 1.0);
 }
 
-// Dimensions of HiZ mip `m`: max(base >> m, 1). Mirrors mip_dims() in
-// acacia-post::hiz and sample_hiz() in shaders/cull/gpu_cull.wgsl.
-fn hiz_mip_dims(mip: u32) -> vec2<u32> {
-    let base = vec2<u32>(textureDimensions(depth_tex));
-    return vec2<u32>(max(base.x >> mip, 1u), max(base.y >> mip, 1u));
-}
-
-// Element offset of mip `m` in the flat pyramid: summed element count of all
-// preceding mips. Mirrors mip_offset_elements()/sample_hiz().
-fn hiz_mip_offset(mip: u32) -> u32 {
-    let base = vec2<u32>(textureDimensions(depth_tex));
-    var offset = 0u;
-    for (var i = 0u; i < mip; i = i + 1u) {
-        let w = max(base.x >> i, 1u);
-        let h = max(base.y >> i, 1u);
-        offset = offset + w * h;
-    }
-    return offset;
-}
-
 // Min (nearest) stored depth of the cell containing integer cell coord `cell`
 // at mip `mip`. `cell` is clamped to the mip extent.
 fn hiz_load(cell: vec2<i32>, mip: u32) -> f32 {
-    let dims = hiz_mip_dims(mip);
+    let base = vec2<u32>(textureDimensions(depth_tex));
+    let dims = hiz_mip_dims(base, mip);
     let x = u32(clamp(cell.x, 0, i32(dims.x) - 1));
     let y = u32(clamp(cell.y, 0, i32(dims.y) - 1));
-    return hiz_pyramid[hiz_mip_offset(mip) + y * dims.x + x];
+    return hiz_pyramid[hiz_mip_offset(base, mip) + y * dims.x + x];
 }
 
 // Sample the environment map in the reflected direction, transforming the
@@ -239,7 +219,7 @@ fn trace_hiz(q0: vec3<f32>, q1: vec3<f32>, origin: vec3<f32>, normal: vec3<f32>)
         }
 
         let mip_u = u32(mip);
-        let mdims = vec2<f32>(hiz_mip_dims(mip_u));
+        let mdims = vec2<f32>(hiz_mip_dims(vec2<u32>(base), mip_u));
         // Nudge the cell lookup half a base-texel along travel so positions
         // landing exactly on a cell boundary resolve to the forward cell
         // consistently (avoids GPU/CPU floor() boundary divergence and

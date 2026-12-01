@@ -16,9 +16,7 @@
 //   output_tex    (binding 4) - resolved AO, half-res (storage)
 //   params        (binding 5) - reprojection uniforms
 
-#import "../common/screen_uv.wgsl"
-
-const EPSILON: f32 = 1e-6;
+#import "temporal_common.wgsl"
 
 struct SsaoTemporalParams {
     // Current frame view*projection (kept for completeness; the resolve uses
@@ -50,17 +48,6 @@ struct SsaoTemporalParams {
 @group(0) @binding(4) var output_tex: texture_storage_2d<r32float, write>;
 @group(0) @binding(5) var<uniform> params: SsaoTemporalParams;
 
-/// Unproject a UV + NDC depth into world space using the supplied inverse
-/// view-projection matrix. `uv_to_ndc` here and `ndc_to_uv` in the
-/// reprojection are the mapping `reconstruct_view_pos` in ssao.wgsl and
-/// the shared Rust temporal math (`reproject_to_prev_uv` /
-/// `unproject_to_world`) use too.
-fn unproject(inv_vp: mat4x4<f32>, uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
-    let world = inv_vp * ndc;
-    return world.xyz / world.w;
-}
-
 @compute @workgroup_size(8, 8, 1)
 fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let out_dims = textureDimensions(output_tex);
@@ -78,54 +65,24 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let uv = (vec2<f32>(full_coord) + 0.5) / vec2<f32>(depth_dims);
     let depth = textureLoad(depth_tex, full_coord, 0).r;
 
-    // Sky / background: nothing meaningful to reproject, keep current AO.
-    if depth >= 1.0 || depth <= 0.0 {
-        textureStore(output_tex, coord, vec4<f32>(current_ao, 0.0, 0.0, 0.0));
-        return;
-    }
-
-    // Reconstruct the current-frame world position and reproject it into the
-    // previous frame to find where this surface point was last frame.
-    let world_pos = unproject(params.inv_view_proj, uv, depth);
-    let prev_clip = params.prev_view_proj * vec4<f32>(world_pos, 1.0);
-    if prev_clip.w <= 0.0 {
-        // Behind the previous camera: reject.
-        textureStore(output_tex, coord, vec4<f32>(current_ao, 0.0, 0.0, 0.0));
-        return;
-    }
-    let prev_ndc = prev_clip.xyz / prev_clip.w;
-    let prev_uv = ndc_to_uv(prev_ndc.xy);
-
-    // Off-screen reprojection: no valid history, reject.
-    if prev_uv.x < 0.0 || prev_uv.x > 1.0 || prev_uv.y < 0.0 || prev_uv.y > 1.0 {
-        textureStore(output_tex, coord, vec4<f32>(current_ao, 0.0, 0.0, 0.0));
-        return;
-    }
-
-    // Disocclusion test: sample the stored previous depth at the reprojected
-    // UV, reconstruct the previous world position, and reject history if it
-    // disagrees with the current world position beyond a scale-relative
-    // tolerance (a different surface now occupies that texel).
-    let prev_full = vec2<i32>(prev_uv * vec2<f32>(depth_dims));
-    let prev_d = textureLoad(prev_depth_tex, prev_full, 0).r;
-    if prev_d >= 1.0 || prev_d <= 0.0 {
-        textureStore(output_tex, coord, vec4<f32>(current_ao, 0.0, 0.0, 0.0));
-        return;
-    }
-    let prev_world = unproject(params.inv_prev_view_proj, prev_uv, prev_d);
-    let disp = length(world_pos - prev_world);
-    // Scale-relative tolerance: reject when the reprojected and stored previous
-    // world positions differ by more than `depth_reject` of the current point's
-    // distance from the camera. EPSILON guards a point exactly at the origin.
-    let tolerance = params.depth_reject * max(length(world_pos), EPSILON);
-    if disp > tolerance {
+    let reprojected = temporal_reproject_uv(
+        params.inv_view_proj,
+        params.prev_view_proj,
+        params.inv_prev_view_proj,
+        uv,
+        depth,
+        depth_dims,
+        params.depth_reject,
+        prev_depth_tex,
+    );
+    if reprojected.z < 0.5 {
         textureStore(output_tex, coord, vec4<f32>(current_ao, 0.0, 0.0, 0.0));
         return;
     }
 
     // Accept: sample history at the reprojected half-res texel and blend.
     let hist_dims = textureDimensions(history_tex);
-    let hist_coord = vec2<i32>(prev_uv * vec2<f32>(hist_dims));
+    let hist_coord = vec2<i32>(reprojected.xy * vec2<f32>(hist_dims));
     let history_ao = textureLoad(history_tex, hist_coord, 0).r;
 
     let weight = clamp(params.history_weight, 0.0, 0.999);

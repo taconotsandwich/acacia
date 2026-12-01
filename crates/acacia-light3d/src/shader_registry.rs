@@ -20,6 +20,8 @@
 use acacia_shader::ShaderVariantSet;
 
 const CUBE_FACE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/cube_face.wgsl"));
+const COMMON_CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
+const IBL_SAMPLING: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/sampling.wgsl"));
 
 const IBL_BRDF_LUT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/brdf_lut.wgsl"));
 const IBL_PREFILTER_ENV: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ibl/prefilter_env.wgsl"));
@@ -28,7 +30,10 @@ pub const IBL_BRDF_LUT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_brdf_lut",
     root_path: "shaders/ibl/brdf_lut.wgsl",
     root_source: IBL_BRDF_LUT,
-    includes: &[],
+    includes: &[
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/ibl/sampling.wgsl", IBL_SAMPLING),
+    ],
     define_sets: &[&[]],
 };
 
@@ -36,7 +41,11 @@ pub const IBL_PREFILTER_ENV_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ibl_prefilter_env",
     root_path: "shaders/ibl/prefilter_env.wgsl",
     root_source: IBL_PREFILTER_ENV,
-    includes: &[("shaders/common/cube_face.wgsl", CUBE_FACE)],
+    includes: &[
+        ("shaders/common/cube_face.wgsl", CUBE_FACE),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/ibl/sampling.wgsl", IBL_SAMPLING),
+    ],
     define_sets: &[&[]],
 };
 

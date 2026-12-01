@@ -1,4 +1,5 @@
 #import "../common/gbuffer_codec.wgsl"
+#import "../common/gbuffer_output.wgsl"
 // Terrain fragment stage — writes the GBuffer.
 //
 // Spec the design notes §11.3. Samples up to 4 splatmaps (16 layers
@@ -526,13 +527,6 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     return out;
 }
 
-struct GBufferOutput {
-    @location(0) albedo: vec4<u32>,
-    @location(1) normal: vec4<u32>,
-    @location(2) metallic_roughness: vec2<u32>,
-    @location(3) emissive: vec4<f32>,
-    @location(4) model: vec4<u32>,
-};
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
     let surface = terrain_surface(in);

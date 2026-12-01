@@ -31,7 +31,10 @@ pub const IMMEDIATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "immediate",
     root_path: "shaders/debug/immediate.wgsl",
     root_source: IMMEDIATE,
-    includes: &[],
+    includes: &[(
+        "shaders/common/view_uniform.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/view_uniform.wgsl")),
+    )],
     define_sets: &[&[]],
 };
 
@@ -71,10 +74,16 @@ pub const DEPTH_RESOLVE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: crate::depth_resolve::DEPTH_RESOLVE_SHADER,
     root_path: "shaders/render/depth_resolve.wgsl",
     root_source: DEPTH_RESOLVE,
-    includes: &[(
-        "shaders/common/gbuffer_header.wgsl",
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_header.wgsl")),
-    )],
+    includes: &[
+        (
+            "shaders/common/fullscreen.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/fullscreen.wgsl")),
+        ),
+        (
+            "shaders/common/gbuffer_header.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_header.wgsl")),
+        ),
+    ],
     define_sets: &[
         &[],
         &[crate::depth_resolve::MOTION_DEFINE],

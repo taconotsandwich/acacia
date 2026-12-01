@@ -16,6 +16,9 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
     name: "line",
     root_path: "crates/acacia-line/src/gpu.rs",
     root_source: LINE_SHADER,
-    includes: &[],
+    includes: &[(
+        "shaders/common/view_uniform.wgsl",
+        include_str!("../../../shaders/common/view_uniform.wgsl"),
+    )],
     define_sets: &[&[]],
 }];

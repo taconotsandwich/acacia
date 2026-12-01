@@ -1,22 +1,6 @@
 // Shadow data - the lighting group (group 1) at bindings 4-9 and 18
 #ifdef HAS_SHADOWS
-struct ShadowUniforms {
-    light_vp:           array<mat4x4<f32>, 4>,
-    cascade_uv_rects:   array<vec4<f32>, 4>,
-    split_depths:       vec4<f32>,
-    cascade_count:      u32,
-    local_shadow_count: u32,
-    bias:               f32,
-    normal_bias:        f32,
-    filter_mode:      u32,
-    // 1 = directional cascades live in `shadow_cascades` (one per array layer,
-    // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).
-    use_cascade_array:  u32,
-    _padding0:         u32,
-    _padding1:         u32,
-    local_light_vp:     array<mat4x4<f32>, 64>,
-    local_uv_rects:     array<vec4<f32>, 64>,
-};
+#import "../light/shadow_types.wgsl"
 
 @group(1) @binding(4) var<uniform> shadow_uniforms: ShadowUniforms;
 @group(1) @binding(5) var shadow_atlas: texture_depth_2d;
@@ -84,21 +68,15 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
     if shadow_uniforms.cascade_count == 0u {
         return 1.0;
     }
-    var layer = 0u;
-    for (var i = 0u; i < shadow_uniforms.cascade_count; i = i + 1u) {
-        if view_depth > shadow_uniforms.split_depths[i] {
-            layer = i + 1u;
-        }
-    }
-    layer = min(layer, shadow_uniforms.cascade_count - 1u);
+    let layer = shadow_cascade_index(shadow_uniforms.split_depths, shadow_uniforms.cascade_count, view_depth);
     let vp = shadow_uniforms.light_vp[layer];
     let clip = vp * vec4<f32>(shadow_sample_position(world_pos, normal), 1.0);
-    let ndc = clip.xyz / clip.w;
-    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
-    if clip.w <= 0.0 || ndc.z < 0.0 || ndc.z > 1.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) {
+    let projected = shadow_project_clip(clip);
+    if !projected.valid {
         return 1.0;
     }
-    let depth = ndc.z - shadow_uniforms.bias;
+    let uv = projected.uv;
+    let depth = projected.depth - shadow_uniforms.bias;
     if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && angular_radius <= 0.0) {
         return select(0.0, 1.0, depth <= cascade_depth(uv, layer));
     }
@@ -139,34 +117,10 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
     return visibility / 16.0;
 }
 
-fn shadow_slot_start(light: GpuLight3D) -> u32 {
-    return u32(max(light.spot_angles.z, 0.0));
-}
-
-fn local_shadow_enabled(light: GpuLight3D, required_slots: u32) -> bool {
-    return light.spot_angles.z >= 0.0 && u32(light.spot_angles.w) >= required_slots;
-}
-
-// Near plane shared by every local (point/spot) shadow projection. Must match
-// `LOCAL_SHADOW_NEAR_PLANE` in `acacia-light3d/src/shadow.rs`.
-const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
-
-// Local maps store perspective depth; blocker distances must be linear
-// before deriving a penumbra from the source radius in metres.
-fn local_project_depth(distance: f32, range: f32) -> f32 {
-    let near = LOCAL_SHADOW_NEAR_PLANE;
-    let far = max(range, near + 0.001);
-    return far * (1.0 - near / max(distance, near)) / (far - near);
-}
-
 fn local_linear_depth(depth: f32, range: f32) -> f32 {
     let near = LOCAL_SHADOW_NEAR_PLANE;
     let far = max(range, near + 0.001);
     return near * far / max(far - depth * (far - near), 0.000001);
-}
-
-fn cube_axis_distance(dir: vec3<f32>) -> f32 {
-    return max(max(abs(dir.x), abs(dir.y)), abs(dir.z));
 }
 
 // A wide filter sees the receiver at different depths. Intersect each tap's

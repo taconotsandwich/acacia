@@ -11,14 +11,7 @@
 #import "../diffusion_profile.wgsl"
 
 fn distance_attenuation(distance: f32, range: f32) -> f32 {
-    if (range <= 0.0) {
-        return 1.0;
-    }
-    let ratio = distance / range;
-    let ratio2 = ratio * ratio;
-    let ratio4 = ratio2 * ratio2;
-    let falloff = saturate(1.0 - ratio4);
-    return (falloff * falloff) / max(distance * distance, EPSILON);
+    return light_attenuation(distance, range);
 }
 
 fn spot_attenuation(cos_angle: f32, cos_inner: f32, cos_outer: f32) -> f32 {

@@ -14,3 +14,10 @@ fn uv_to_ndc(uv: vec2<f32>) -> vec2<f32> {
 fn ndc_to_uv(ndc: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
 }
+
+/// Unproject a screen UV and NDC depth using `inv_matrix` (view or world space).
+fn unproject_pos(inv_matrix: mat4x4<f32>, uv: vec2<f32>, depth: f32) -> vec3<f32> {
+    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
+    let pos = inv_matrix * ndc;
+    return pos.xyz / pos.w;
+}

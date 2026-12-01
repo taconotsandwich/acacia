@@ -154,6 +154,10 @@ fn find_master(graph: &GraphIR) -> Result<NodeId, CompileError> {
 fn common_provider() -> InMemorySourceProvider {
     let mut provider = InMemorySourceProvider::new();
     provider.insert(
+        "shaders/common/color.wgsl",
+        include_str!("../../../../shaders/common/color.wgsl"),
+    );
+    provider.insert(
         "shaders/common/uniforms.wgsl",
         include_str!("../../../../shaders/common/uniforms.wgsl"),
     );

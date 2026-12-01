@@ -22,6 +22,7 @@
 use acacia_shader::ShaderVariantSet;
 
 const GPU_CULL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/gpu_cull.wgsl"));
+const COMMON_HIZ: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/hiz.wgsl"));
 const COMMON_INSTANCE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
 const CULL_HIZ_TEST: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl"));
 const SKINNED_DEFORM: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/skinning/deform.wgsl"));
@@ -31,6 +32,7 @@ pub const GPU_CULL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/cull/gpu_cull.wgsl",
     root_source: GPU_CULL,
     includes: &[
+        ("shaders/common/hiz.wgsl", COMMON_HIZ),
         ("shaders/common/instance.wgsl", COMMON_INSTANCE),
         ("shaders/cull/hiz_test.wgsl", CULL_HIZ_TEST),
     ],

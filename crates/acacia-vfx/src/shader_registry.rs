@@ -75,6 +75,13 @@ vfx_shader_source!(
     "draw_gpu.wgsl"
 );
 
+const COMMON_CONSTANTS_PATH: &str = "common/constants.wgsl";
+const COMMON_CONSTANTS_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
+const COMMON_SCREEN_UV_PATH: &str = "common/screen_uv.wgsl";
+const COMMON_SCREEN_UV_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"));
+const COMMON_FULLSCREEN_PATH: &str = "common/fullscreen.wgsl";
+const COMMON_FULLSCREEN_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/fullscreen.wgsl"));
+
 /// Canonical import paths of the shared sources, as the kernels `#import`
 /// them relative to `vfx/`.
 const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
@@ -82,21 +89,45 @@ const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
 const PARTICLE_VALUES_PATH: &str = "vfx/particle_values.wgsl";
 /// See [`PARTICLE_COMMON_PATH`].
 const PARTICLE_SHAPE_PATH: &str = "vfx/particle_shape.wgsl";
+const PARTICLE_SPAWN_COMMON_PATH: &str = "vfx/particle_spawn_common.wgsl";
+const PARTICLE_SPAWN_COMMON_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/particle_spawn_common.wgsl"));
+const DRAW_COMMON_PATH: &str = "vfx/draw_common.wgsl";
+const DRAW_COMMON_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/draw_common.wgsl"));
 
 /// The shared definitions only.
-const COMMON: &[(&str, &str)] = &[(PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC)];
+const COMMON: &[(&str, &str)] = &[
+    (COMMON_CONSTANTS_PATH, COMMON_CONSTANTS_SRC),
+    (PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC),
+];
 
 /// The shared definitions and value evaluation.
 const COMMON_VALUES: &[(&str, &str)] = &[
+    (COMMON_CONSTANTS_PATH, COMMON_CONSTANTS_SRC),
     (PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC),
     (PARTICLE_VALUES_PATH, PARTICLE_VALUES_SRC),
 ];
 
 /// The shared definitions, value evaluation and shape sampling.
 const COMMON_VALUES_SHAPE: &[(&str, &str)] = &[
+    (COMMON_CONSTANTS_PATH, COMMON_CONSTANTS_SRC),
     (PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC),
     (PARTICLE_VALUES_PATH, PARTICLE_VALUES_SRC),
     (PARTICLE_SHAPE_PATH, PARTICLE_SHAPE_SRC),
+    (PARTICLE_SPAWN_COMMON_PATH, PARTICLE_SPAWN_COMMON_SRC),
+];
+
+const COLLISION_INCLUDES: &[(&str, &str)] = &[
+    (COMMON_CONSTANTS_PATH, COMMON_CONSTANTS_SRC),
+    (COMMON_SCREEN_UV_PATH, COMMON_SCREEN_UV_SRC),
+    (PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC),
+];
+
+const DRAW_GPU_INCLUDES: &[(&str, &str)] = &[
+    (COMMON_CONSTANTS_PATH, COMMON_CONSTANTS_SRC),
+    (PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC),
+    (PARTICLE_VALUES_PATH, PARTICLE_VALUES_SRC),
+    (DRAW_COMMON_PATH, DRAW_COMMON_SRC),
 ];
 
 /// A module compiled once with no defines.
@@ -156,28 +187,31 @@ pub const PARTICLE_COLLISION: ShaderVariantSet = single(
     "vfx_particle_collision",
     "vfx/particle_collision.wgsl",
     PARTICLE_COLLISION_SRC,
-    COMMON,
+    COLLISION_INCLUDES,
 );
 
 /// GPU particle draws (`vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*`).
-pub const DRAW_GPU: ShaderVariantSet = single("vfx_draw_gpu", "vfx/draw_gpu.wgsl", DRAW_GPU_SRC, COMMON_VALUES);
+pub const DRAW_GPU: ShaderVariantSet = single("vfx_draw_gpu", "vfx/draw_gpu.wgsl", DRAW_GPU_SRC, DRAW_GPU_INCLUDES);
 
-/// CPU-instanced billboard and geometry shader; raw static WGSL, no imports.
+/// CPU-instanced billboard and geometry shader.
 pub const BILLBOARD: ShaderVariantSet = single(
     "vfx_billboard",
     "vfx/billboard.wgsl",
     crate::render::BILLBOARD_SHADER_SRC,
-    &[],
+    &[(DRAW_COMMON_PATH, DRAW_COMMON_SRC)],
 );
 
 const OUTPUT_DEPTH: ShaderVariantSet = ShaderVariantSet {
     name: "vfx_output_depth",
     root_path: "vfx/output_depth.wgsl",
     root_source: include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/output_depth.wgsl")),
-    includes: &[(
-        "fullscreen.wgsl",
-        include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl")),
-    )],
+    includes: &[
+        (
+            "fullscreen.wgsl",
+            include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl")),
+        ),
+        (COMMON_FULLSCREEN_PATH, COMMON_FULLSCREEN_SRC),
+    ],
     define_sets: &[&[], &["CLEAR_OUTPUT_DEPTH"]],
 };
 

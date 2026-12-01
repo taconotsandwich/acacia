@@ -52,9 +52,7 @@ fn cube_position(index: u32) -> vec3<f32> {
 
 fn reconstruct_world_position(pixel: vec2<f32>, depth: f32, dims: vec2<u32>) -> vec3<f32> {
     let uv = pixel / vec2<f32>(f32(dims.x), f32(dims.y));
-    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
-    let world = camera.inv_view_proj * ndc;
-    return world.xyz / world.w;
+    return unproject_pos(camera.inv_view_proj, uv, depth);
 }
 
 @vertex

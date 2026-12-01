@@ -1,6 +1,5 @@
-struct ViewUniform {
-    view_projection: mat4x4<f32>,
-};
+#import "shaders/common/view_uniform.wgsl"
+#import "shaders/common/color.wgsl"
 
 struct ShapeUniform {
     model: mat4x4<f32>,
@@ -39,18 +38,6 @@ fn safe_direction(direction: vec2<f32>, fallback: vec2<f32>) -> vec2<f32> {
         return fallback;
     }
     return direction * inverseSqrt(squared);
-}
-
-fn srgb_to_linear(color: vec3<f32>) -> vec3<f32> {
-    let low = color / 12.92;
-    let high = pow((color + 0.055) / 1.055, vec3<f32>(2.4));
-    return select(high, low, color <= vec3<f32>(0.04045));
-}
-
-fn linear_to_srgb(color: vec3<f32>) -> vec3<f32> {
-    let low = color * 12.92;
-    let high = 1.055 * pow(max(color, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(high, low, color <= vec3<f32>(0.0031308));
 }
 
 @vertex

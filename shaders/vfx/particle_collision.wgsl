@@ -18,6 +18,7 @@
 //
 // Four storage buffers: particles, alive_indices, indirect_args, events.
 
+#import "../common/screen_uv.wgsl"
 #import "particle_common.wgsl"
 
 // Must match `GpuCollisionStep` in `render_gpu/collision.rs`.
@@ -82,9 +83,7 @@ fn world_vector_to_stored(vector: vec3<f32>) -> vec3<f32> {
 // The world point under `pixel` at NDC depth `ndc_depth`.
 fn unproject(pixel: vec2<i32>, size: vec2<f32>, ndc_depth: f32) -> vec3<f32> {
     let uv = (vec2<f32>(pixel) + vec2<f32>(0.5, 0.5)) / size;
-    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, ndc_depth, 1.0);
-    let world = collision.inverse_view_projection * ndc;
-    return world.xyz / world.w;
+    return unproject_pos(collision.inverse_view_projection, uv, ndc_depth);
 }
 
 // The surface point beside `pixel` along `step`, whichever neighbour lies
@@ -138,7 +137,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let size = vec2<f32>(textureDimensions(depth));
-    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    let uv = ndc_to_uv(ndc.xy);
     let pixel = clamp(
         vec2<i32>(uv * size),
         vec2<i32>(0, 0),

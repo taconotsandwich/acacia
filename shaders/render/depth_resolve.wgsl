@@ -1,4 +1,5 @@
 // Resolve depth, motion and integer material data from the same nearest sample.
+#import "../common/fullscreen.wgsl"
 #import "../common/gbuffer_header.wgsl"
 @group(0) @binding(0) var source: texture_depth_multisampled_2d;
 
@@ -19,9 +20,7 @@ struct Resolved {
 
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
-    let x = f32(i32(vertex_index & 1u) * 4 - 1);
-    let y = f32(i32(vertex_index & 2u) * 2 - 1);
-    return vec4<f32>(x, y, 0.0, 1.0);
+    return fullscreen_position(vertex_index, 0.0);
 }
 
 // The first of equally nearest samples wins, including uncovered pixels.

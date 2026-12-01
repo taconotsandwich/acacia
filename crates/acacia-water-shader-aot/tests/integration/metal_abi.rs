@@ -1,6 +1,6 @@
 use acacia_shader_aot::{package::metal::emit_variant, prepare_variant};
 use acacia_shader_test_support::threadgroup_argument_count;
-use acacia_water_shader_aot::VARIANT_SETS;
+use acacia_water::shader_registry::VARIANT_SETS;
 
 #[test]
 fn water_fft_abi_allocates_every_threadgroup_argument() {

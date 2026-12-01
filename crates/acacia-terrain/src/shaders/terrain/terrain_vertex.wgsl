@@ -15,20 +15,6 @@
 //    not pop discontinuously as the camera moves between LOD levels.
 // 5. Outputs clip position + interpolators for the fragment stage.
 
-struct RingPushConstants {
-    world_offset: vec2<f32>,
-    cell_scale: f32,
-    lod_level: u32,
-    heightmap_uv_offset: vec2<f32>,
-    heightmap_uv_scale: vec2<f32>,
-    base_resolution: u32,
-    // 1u when this is the outermost (coarsest) clipmap ring — the
-    // LOD transition blend skips for it because there is no
-    // next-coarser ring to mix toward. 0u otherwise. Spec §5 "LOD
-    // Transition Blending".
-    is_outermost: u32,
-};
-
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) world_position: vec3<f32>,

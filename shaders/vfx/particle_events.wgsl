@@ -22,6 +22,7 @@
 #import "particle_common.wgsl"
 #import "particle_values.wgsl"
 #import "particle_shape.wgsl"
+#import "particle_spawn_common.wgsl"
 
 @group(0) @binding(0) var<uniform> program: GpuProgram;
 @group(0) @binding(1) var<uniform> step: GpuStep;
@@ -78,39 +79,18 @@ fn cs_release(@builtin(global_invocation_id) gid: vec3<u32>) {
     let basis = release_basis(direction);
     let shape = sample_shape(seed);
     let speed = finite_or_zero(value_scalar(program.initial.y, 0.0, seed, CHANNEL_SPEED));
-    var inherit = 0.0;
-    for (var k = 0u; k < min(program.counts.w, MAX_INHERIT); k = k + 1u) {
-        let factor = program.inherit[k];
-        inherit = inherit + value_scalar(factor.x, 0.0, seed, factor.y);
-    }
-    let raw_lifetime = value_scalar(program.initial.x, 0.0, seed, CHANNEL_LIFETIME);
-    var lifetime = 0.0;
-    if (is_finite_f32(raw_lifetime)) {
-        lifetime = max(raw_lifetime, 0.0);
-    }
-    let color = finite_color(value_eval(program.counts.y, 0.0, seed, CHANNEL_COLOR));
-    let size = finite_or_zero(value_scalar(program.initial.z, 0.0, seed, CHANNEL_SIZE));
-    let rotation = finite_or_zero(value_scalar(program.initial.w, 0.0, seed, CHANNEL_ROTATION));
-    let spin = finite_or_zero(
-        value_scalar(program.counts.x, 0.0, seed, CHANNEL_ANGULAR_VELOCITY),
+    let inherit = eval_inherit_factor(program, seed);
+    let init = eval_initial_channels(program, 0.0, seed);
+    particles[slot] = build_new_particle(
+        quat_rotate(basis, shape.position) + at,
+        quat_rotate(basis, shape.direction) * speed + direction * inherit,
+        init.lifetime,
+        init.color,
+        init.size,
+        init.rotation,
+        init.spin,
+        seed,
     );
-
-    var p: Particle;
-    p.position = quat_rotate(basis, shape.position) + at;
-    p.age = 0.0;
-    p.velocity = quat_rotate(basis, shape.direction) * speed + direction * finite_or_zero(inherit);
-    p.lifetime = lifetime;
-    p.color = color;
-    p.start_color = color;
-    p.size = size;
-    p.start_size = size;
-    p.rotation = rotation;
-    p.start_rotation = rotation;
-    p.angular_velocity = spin;
-    p.frame = 0.0;
-    p.seed = seed;
-    p.flags = PARTICLE_ALIVE | PARTICLE_NEW;
-    particles[slot] = p;
 }
 
 // Drop the slots `cs_release` took from the child's free list. One thread.

@@ -18,19 +18,7 @@
 
 #import "particle_common.wgsl"
 #import "particle_values.wgsl"
-
-struct ViewUniform {
-    view_projection: mat4x4<f32>,
-    camera_right: vec4<f32>,
-    camera_up: vec4<f32>,
-    params: vec4<f32>,
-};
-
-struct DrawUniform {
-    // x = stretch length scale, y = stretch velocity scale, z = 1 for a
-    // stretched billboard (0 otherwise), w reserved.
-    stretch: vec4<f32>,
-};
+#import "draw_common.wgsl"
 
 // One GPU emitter's draw state. Must match `GpuDrawEmitter` in
 // `gpu/program.rs`.
@@ -44,10 +32,6 @@ struct DrawEmitter {
     sheet: vec4<u32>,
 };
 
-@group(0) @binding(0) var<uniform> view: ViewUniform;
-@group(1) @binding(0) var particle_texture: texture_2d<f32>;
-@group(1) @binding(1) var particle_sampler: sampler;
-@group(2) @binding(0) var<uniform> draw: DrawUniform;
 @group(3) @binding(0) var<uniform> emitter: DrawEmitter;
 @group(3) @binding(1) var<storage, read> particles: array<Particle>;
 @group(3) @binding(2) var<storage, read> alive_indices: array<u32>;
@@ -56,12 +40,6 @@ struct DrawEmitter {
 @group(3) @binding(5) var luts: texture_2d<f32>;
 
 const TRAIL_SAMPLES: u32 = 8u;
-
-struct VertexOutput {
-    @builtin(position) clip_position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) tint: vec4<f32>,
-};
 
 fn particle_for(instance: u32) -> Particle {
     return particles[alive_indices[instance]];
@@ -112,31 +90,7 @@ fn vs_billboard(in: QuadInput) -> VertexOutput {
     let p = particle_for(in.instance);
     let position = to_world_point(p.position);
     let velocity = to_world_vector(p.velocity);
-    let centered = in.corner - vec2<f32>(0.5, 0.5);
-    let right = view.camera_right.xyz;
-    let up = view.camera_up.xyz;
-    var offset: vec3<f32>;
-    if (draw.stretch.z > 0.5) {
-        let planar = vec2<f32>(dot(velocity, right), dot(velocity, up));
-        let planar_length = length(planar);
-        var along = up;
-        var across = right;
-        if (planar_length > 1e-6) {
-            let direction = planar / planar_length;
-            along = right * direction.x + up * direction.y;
-            across = right * direction.y - up * direction.x;
-        }
-        let extent = p.size * (draw.stretch.x + length(velocity) * draw.stretch.y);
-        offset = across * (centered.x * p.size) + along * (centered.y * extent);
-    } else {
-        let cos_r = cos(p.rotation);
-        let sin_r = sin(p.rotation);
-        let rotated = vec2<f32>(
-            centered.x * cos_r - centered.y * sin_r,
-            centered.x * sin_r + centered.y * cos_r,
-        );
-        offset = right * (rotated.x * p.size) + up * (rotated.y * p.size);
-    }
+    let offset = billboard_offset(in.corner, p.size, p.rotation, velocity);
     let rect = uv_rect(p.frame);
     var out: VertexOutput;
     out.clip_position = view.view_projection * vec4<f32>(position + offset, 1.0);
@@ -155,14 +109,7 @@ struct MeshInput {
 @vertex
 fn vs_mesh(in: MeshInput) -> VertexOutput {
     let p = particle_for(in.instance);
-    let scaled = in.position * p.size;
-    let cos_r = cos(p.rotation);
-    let sin_r = sin(p.rotation);
-    let rotated = vec3<f32>(
-        scaled.x * cos_r + scaled.z * sin_r,
-        scaled.y,
-        -scaled.x * sin_r + scaled.z * cos_r,
-    );
+    let rotated = mesh_particle_offset(in.position, p.size, p.rotation);
     let rect = uv_rect(p.frame);
     var out: VertexOutput;
     out.clip_position = view.view_projection * vec4<f32>(to_world_point(p.position) + rotated, 1.0);
@@ -228,21 +175,4 @@ fn vs_trail(in: TrailInput) -> VertexOutput {
     return out;
 }
 
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let sampled = textureSample(particle_texture, particle_sampler, in.uv);
-    return sampled * in.tint;
-}
 
-@fragment
-fn fs_premultiplied(in: VertexOutput) -> @location(0) vec4<f32> {
-    let sampled = textureSample(particle_texture, particle_sampler, in.uv);
-    let tint = vec4<f32>(in.tint.rgb * in.tint.a, in.tint.a);
-    return sampled * tint;
-}
-
-@fragment
-fn fs_multiply(in: VertexOutput) -> @location(0) vec4<f32> {
-    let color = textureSample(particle_texture, particle_sampler, in.uv) * in.tint;
-    return vec4<f32>(color.rgb * color.a, color.a);
-}
