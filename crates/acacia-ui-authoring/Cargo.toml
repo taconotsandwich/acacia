@@ -4,17 +4,18 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
-# One feature per engine package with an authoring fragment, all off by
-# default: the importer and the editor turn them on from their own package
-# features, so building UI authoring selects no package.
+# Package crates register their authoring fragments through `UiAuthoringRegistry`
+# (and `register_ui_authoring_fragment`) at their importer / editor / tooling
+# composition roots so building UI authoring selects no package crate directly.
 [features]
 default = []
-acacia-video = ["dep:acacia-video", "acacia-video/authoring"]
 
 [dependencies]
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
-acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+
+[dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
 
 [lints]
 workspace = true

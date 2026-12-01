@@ -11,6 +11,7 @@ use acacia_import_core::worker_request_hooks::{WorkerRequestHook, WorkerRequestH
 pub use video_importer::VideoImporter;
 
 pub fn register(registry: &mut impl ImporterRegistry) {
+    acacia_ui_authoring::register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
     registry.register_builtin(VideoImporter);
 }
 

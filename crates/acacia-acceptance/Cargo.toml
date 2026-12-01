@@ -497,7 +497,6 @@ acacia-video = [
     "dep:acacia-video-import",
     "dep:acacia-video",
     "dep:acacia-ui-authoring",
-    "acacia-ui-authoring/acacia-video",
 ]
 acacia-physics2d = [
     "acacia-core",

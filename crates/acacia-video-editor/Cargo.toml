@@ -23,7 +23,8 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
-acacia-video = { path = "../acacia-video", default-features = false }
+acacia-ui-authoring = { path = "../acacia-ui-authoring" }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["authoring"] }
 # The inspector and the thumbnails preview whatever is in the project,
 # including media no engine backend plays. Editor-only, and no game reaches it.
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }

@@ -1818,6 +1818,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-style",
+ "acacia-video",
  "cargo_metadata",
  "serde",
  "serde-saphyr",
@@ -2961,7 +2962,6 @@ dependencies = [
  "acacia-terrain3d-import",
  "acacia-tilemap-import",
  "acacia-tilemap3d-import",
- "acacia-ui-authoring",
  "acacia-ui-core",
  "acacia-ui-import",
  "acacia-video-import",
@@ -5684,9 +5684,9 @@ dependencies = [
 name = "acacia-ui-authoring"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-ui-api",
  "acacia-ui-compiler",
- "acacia-video",
 ]
 
 [[package]]
@@ -6127,6 +6127,7 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
+ "acacia-ui-authoring",
  "acacia-video",
  "acacia-video-ffmpeg",
  "image",
@@ -6179,6 +6180,7 @@ dependencies = [
  "acacia-import-core",
  "acacia-import-test-support",
  "acacia-loader",
+ "acacia-ui-authoring",
  "acacia-video",
  "acacia-video-ffmpeg",
  "serde",

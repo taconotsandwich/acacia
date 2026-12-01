@@ -1,35 +1,104 @@
-//! The authoring surface this build selected.
+//! The authoring surface contributed by registered engine packages.
 //!
-//! An engine package contributes its authoring fragment only when the project
-//! selected it, and the selection is the build's Cargo features. This crate
-//! is where that translation happens; everything downstream reads the merged
-//! manifest and never asks which packages exist.
+//! Optional engine packages register their UI authoring fragments through
+//! [`UiAuthoringContributor`] and [`register_ui_authoring_fragment`] without
+//! requiring this crate to name or link any package crate. Everything downstream
+//! reads the assembled manifest and never asks which packages exist.
 
 #![forbid(unsafe_code)]
+
+use std::sync::{Arc, RwLock};
 
 use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError};
 use acacia_ui_compiler::assemble_authoring_manifest;
 
-/// Every package fragment this build selected, in catalog order.
+/// A package contributor that supplies a UI authoring fragment.
+pub trait UiAuthoringContributor: Send + Sync {
+    /// Returns the authoring fragment contributed by this package.
+    fn fragment(&self) -> UiAuthoringFragment;
+}
+
+impl<F> UiAuthoringContributor for F
+where
+    F: Fn() -> UiAuthoringFragment + Send + Sync,
+{
+    fn fragment(&self) -> UiAuthoringFragment {
+        self()
+    }
+}
+
+/// Collects package UI authoring fragments and merges them with the core UI
+/// surface in deterministic owner order.
+#[derive(Default)]
+pub struct UiAuthoringRegistry {
+    contributors: Vec<Arc<dyn UiAuthoringContributor>>,
+}
+
+impl UiAuthoringRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register(&mut self, contributor: impl UiAuthoringContributor + 'static) {
+        self.contributors.push(Arc::new(contributor));
+    }
+
+    pub fn register_fragment(&mut self, provider: fn() -> UiAuthoringFragment) {
+        self.register(provider);
+    }
+
+    /// Returns every registered fragment sorted deterministically by owner and
+    /// schema version, deduplicating identical registrations.
+    pub fn fragments(&self) -> Vec<UiAuthoringFragment> {
+        let mut fragments: Vec<UiAuthoringFragment> = self
+            .contributors
+            .iter()
+            .map(|contributor| contributor.fragment())
+            .collect();
+        fragments.sort_by(|left, right| {
+            left.owner()
+                .as_str()
+                .cmp(right.owner().as_str())
+                .then_with(|| left.schema_version().cmp(&right.schema_version()))
+        });
+        fragments.dedup();
+        fragments
+    }
+
+    /// Merges the registered package fragments with the core UI surface.
+    pub fn manifest(&self) -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
+        assemble_authoring_manifest(&self.fragments())
+    }
+}
+
+static GLOBAL_REGISTRY: RwLock<Vec<Arc<dyn UiAuthoringContributor>>> = RwLock::new(Vec::new());
+
+/// Registers a contributor with the process-wide UI authoring registry.
+pub fn register_ui_authoring_contributor(contributor: impl UiAuthoringContributor + 'static) {
+    let Ok(mut contributors) = GLOBAL_REGISTRY.write() else {
+        return;
+    };
+    contributors.push(Arc::new(contributor));
+}
+
+/// Registers a fragment provider function with the process-wide UI authoring registry.
+pub fn register_ui_authoring_fragment(provider: fn() -> UiAuthoringFragment) {
+    register_ui_authoring_contributor(provider);
+}
+
+/// Every registered package fragment, sorted deterministically by owner.
 pub fn selected_ui_authoring_fragments() -> Vec<UiAuthoringFragment> {
-    let mut fragments = Vec::new();
-    fragments.extend(video_fragment());
-    fragments
+    let contributors = match GLOBAL_REGISTRY.read() {
+        Ok(guard) => guard.clone(),
+        Err(_) => return Vec::new(),
+    };
+    let registry = UiAuthoringRegistry { contributors };
+    registry.fragments()
 }
 
 /// The manifest a document imported by this build is compiled against.
 pub fn ui_authoring_manifest() -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
     assemble_authoring_manifest(&selected_ui_authoring_fragments())
-}
-
-#[cfg(feature = "acacia-video")]
-fn video_fragment() -> Option<UiAuthoringFragment> {
-    Some(acacia_video::video_authoring_fragment())
-}
-
-#[cfg(not(feature = "acacia-video"))]
-fn video_fragment() -> Option<UiAuthoringFragment> {
-    None
 }
 
 #[cfg(test)]

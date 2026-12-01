@@ -2,10 +2,11 @@
 //! against the `<video>` element.
 
 use acacia_ui_api::UiAuthoringEntryKind;
-use acacia_ui_authoring::ui_authoring_manifest;
+use acacia_ui_authoring::{register_ui_authoring_fragment, ui_authoring_manifest};
 
 #[test]
 fn selecting_the_video_package_declares_its_element() {
+    register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
     let manifest = ui_authoring_manifest().expect("the selected fragments merge");
     let entry = manifest
         .entry(UiAuthoringEntryKind::Element, "video")
