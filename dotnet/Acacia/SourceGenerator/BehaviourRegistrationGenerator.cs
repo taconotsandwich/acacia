@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
@@ -21,22 +22,6 @@ namespace Acacia.SourceGenerator
     {
         private const string BehaviourName = "AcaciaScript";
         private const int ManifestSchemaV1 = 1;
-
-        private static readonly Dictionary<string, string> InterfaceConstraints = new Dictionary<string, string>
-        {
-            { "IAwake", "AcaciaScript" },
-            { "IStart", "AcaciaScript" },
-            { "IUpdate", "AcaciaScript" },
-            { "IFixedUpdate", "AcaciaScript" },
-            { "ILateUpdate", "AcaciaScript" },
-            { "IOnDestroy", "AcaciaScript" },
-            { "IOnEnable", "AcaciaScript" },
-            { "IOnDisable", "AcaciaScript" },
-            { "IOnApplicationQuit", "AcaciaScript" },
-            { "IOnApplicationFocusGained", "AcaciaScript" },
-            { "IOnApplicationFocusLost", "AcaciaScript" },
-            { "IHandle", "AcaciaScript" },
-        };
 
         private static readonly DiagnosticDescriptor InterfaceMisuseRule = new DiagnosticDescriptor(
             id: "ACACIA001",

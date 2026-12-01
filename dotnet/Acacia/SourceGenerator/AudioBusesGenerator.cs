@@ -99,123 +99,81 @@ namespace Acacia.SourceGenerator
                 return new ParseResult(path, ImmutableArray<Bus>.Empty, null);
             }
 
+            TomlTable root;
+            try
+            {
+                root = GeneratorToml.Parse(text);
+            }
+            catch (FormatException error)
+            {
+                return new ParseResult(path, ImmutableArray<Bus>.Empty, error.Message);
+            }
+
             var declared = new List<DeclaredBus>();
             var retired = new HashSet<long>();
-            Section section = Section.Root;
             bool busesDeclared = false;
-            string? name = null;
-            long? id = null;
 
-            string? CloseSection()
+            if (root.TryGetValue(BusTable, out object? busObj))
             {
-                Section closing = section;
-                string? closingName = name?.Trim();
-                long? closingId = id;
-                section = Section.Other;
-                name = null;
-                id = null;
-
-                if (closing == Section.Bus)
+                if (!(busObj is List<object> busEntries))
                 {
-                    if (string.IsNullOrEmpty(closingName))
-                    {
-                        return $"every [[{BusTable}]] table requires a string 'name'";
-                    }
-                    declared.Add(new DeclaredBus(closingName!, closingId));
+                    return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(BusTable));
                 }
-                else if (closing == Section.RetiredBus)
+                if (root.IsInlineArray(BusTable) && busEntries.Count > 0)
                 {
-                    if (closingId == null)
-                    {
-                        return $"every [[{RetiredBusTable}]] table requires an integer 'id'";
-                    }
-                    retired.Add(closingId.Value);
+                    return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(BusTable));
                 }
-                return null;
-            }
-
-            foreach (string line in text.Split('\n'))
-            {
-                string trimmed = line.Trim();
-                if (GeneratorToml.TryReadTableHeader(trimmed, out string? table, out bool isArrayElement))
+                busesDeclared = true;
+                foreach (object item in busEntries)
                 {
-                    string? error = CloseSection();
-                    if (error != null)
+                    if (!(item is TomlTable table))
                     {
-                        return new ParseResult(path, ImmutableArray<Bus>.Empty, error);
+                        return new ParseResult(
+                            path,
+                            ImmutableArray<Bus>.Empty,
+                            $"every [[{BusTable}]] table requires a string 'name'");
                     }
-                    if (isArrayElement && table == BusTable)
+                    string? busName = table.OptionalString("name")?.Trim();
+                    if (string.IsNullOrEmpty(busName))
                     {
-                        section = Section.Bus;
-                        busesDeclared = true;
+                        return new ParseResult(
+                            path,
+                            ImmutableArray<Bus>.Empty,
+                            $"every [[{BusTable}]] table requires a string 'name'");
                     }
-                    else if (isArrayElement && table == RetiredBusTable)
-                    {
-                        section = Section.RetiredBus;
-                    }
-                    continue;
-                }
-                if (section == Section.Root)
-                {
-                    if (TryReadInlineArray(trimmed, BusTable, out bool busesEmpty))
-                    {
-                        if (!busesEmpty)
-                        {
-                            return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(BusTable));
-                        }
-                        busesDeclared = true;
-                    }
-                    else if (TryReadInlineArray(trimmed, RetiredBusTable, out bool retiredEmpty) && !retiredEmpty)
-                    {
-                        return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(RetiredBusTable));
-                    }
-                }
-                else if (section == Section.Bus
-                    && GeneratorToml.TryReadStringAssignment(trimmed, "name", out string? parsedName))
-                {
-                    name = parsedName;
-                }
-                else if (section != Section.Other
-                    && GeneratorToml.TryReadIntegerAssignment(trimmed, "id", out long parsedId))
-                {
-                    id = parsedId;
+                    declared.Add(new DeclaredBus(busName!, table.OptionalInt64("id")));
                 }
             }
 
-            string? closeError = CloseSection();
-            if (closeError != null)
+            if (root.TryGetValue(RetiredBusTable, out object? retiredObj))
             {
-                return new ParseResult(path, ImmutableArray<Bus>.Empty, closeError);
+                if (!(retiredObj is List<object> retiredEntries))
+                {
+                    return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(RetiredBusTable));
+                }
+                if (root.IsInlineArray(RetiredBusTable) && retiredEntries.Count > 0)
+                {
+                    return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(RetiredBusTable));
+                }
+                foreach (object item in retiredEntries)
+                {
+                    long? retiredId = item is TomlTable table ? table.OptionalInt64("id") : null;
+                    if (retiredId == null)
+                    {
+                        return new ParseResult(
+                            path,
+                            ImmutableArray<Bus>.Empty,
+                            $"every [[{RetiredBusTable}]] table requires an integer 'id'");
+                    }
+                    retired.Add(retiredId.Value);
+                }
             }
+
             if (!busesDeclared)
             {
                 declared.AddRange(DefaultBusNames.Select(static bus => new DeclaredBus(bus, null)));
             }
             return Resolve(path, declared, retired);
-        }
-
-        /// <summary>
-        /// Whether a line assigns <paramref name="key"/> an array in place, and
-        /// whether that array is empty. An empty one is how a settings writer
-        /// spells a list with no entries; anything else would need a TOML value
-        /// parser this line reader does not have.
-        /// </summary>
-        private static bool TryReadInlineArray(string line, string key, out bool isEmpty)
-        {
-            isEmpty = false;
-            int equals = line.IndexOf('=');
-            if (equals < 0 || line.Substring(0, equals).Trim() != key)
-            {
-                return false;
-            }
-            string value = line.Substring(equals + 1);
-            int comment = value.IndexOf('#');
-            if (comment >= 0)
-            {
-                value = value.Substring(0, comment);
-            }
-            isEmpty = value.Replace(" ", string.Empty).Replace("\t", string.Empty) == "[]";
-            return true;
         }
 
         private static string InlineArrayError(string table) => $"write '{table}' as [[{table}]] tables";
@@ -405,14 +363,6 @@ namespace Acacia.SourceGenerator
             (character >= '0' && character <= '9')
             || (character >= 'a' && character <= 'z')
             || (character >= 'A' && character <= 'Z');
-
-        private enum Section
-        {
-            Root,
-            Bus,
-            RetiredBus,
-            Other,
-        }
 
         private sealed class DeclaredBus
         {

@@ -18,33 +18,29 @@ public sealed partial class Tier1FieldWeavePass
             return false;
         }
 
-        List<ManifestType> inheritableBases = ReadInheritableBases(module);
+        IReadOnlyList<CanonicalTypeMetadata> inheritableBases = ReadInheritableBases(module);
 
-        ParsedManifest manifest = ParseManifest(module, manifestJson);
-        List<ManifestType> manifestTypes = manifest.ScriptTypes;
-        Dictionary<string, OwnerLayoutMetadata> ownerLayoutMetadata =
-            BuildOwnerLayoutMetadata(
-                module,
-                manifest.ScriptTypes,
-                manifest.ReferenceTypes);
+        CanonicalAssemblyMetadata manifest = ShippedMetadataCanonicalizer.Parse(
+            manifestJson,
+            module.Assembly.Name.FullName,
+            enforceShippedContracts: false);
+        ValidateManifestTypesAgainstModule(module, manifest, inheritableBases);
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes = manifest.ScriptTypes;
+        ValidateResolvedLayoutOwners(
+            module,
+            manifest.ScriptTypes,
+            manifest.ReferenceTypes);
         EmbedOwnerLayoutMetadata(
             module,
             manifest.ScriptTypes,
-            manifest.ReferenceTypes,
-            ownerLayoutMetadata);
+            manifest.ReferenceTypes);
         PatchGeneratedLayoutPlaceholders(
             module,
             manifest.ScriptTypes,
-            manifest.ReferenceTypes,
-            ownerLayoutMetadata);
-        foreach (ManifestType inheritableBase in inheritableBases)
-        {
-            ownerLayoutMetadata[inheritableBase.FullName] =
-                ComputeScriptPacketLayoutMetadata(inheritableBase);
-        }
+            manifest.ReferenceTypes);
 
-        List<ManifestType> scriptsAndBases = manifestTypes.Concat(inheritableBases).ToList();
-        ValidateInheritedLayouts(module, scriptsAndBases, ownerLayoutMetadata);
+        List<CanonicalTypeMetadata> scriptsAndBases = manifestTypes.Concat(inheritableBases).ToList();
+        ValidateInheritedLayouts(module, scriptsAndBases);
         List<ReferenceObjectWeavePlan> referenceObjectPlans =
             BuildReferenceObjectPlans(module, manifest.ReferenceTypes);
         if (scriptsAndBases.Count == 0 && referenceObjectPlans.Count == 0)
@@ -245,9 +241,31 @@ public sealed partial class Tier1FieldWeavePass
         StampWovenFieldAttributes(
             module,
             api,
-            ownerLayoutMetadata,
             scriptsAndBases.Concat(manifest.ReferenceTypes).ToArray());
         return true;
+    }
+
+    private static string? ReadManifestJson(ModuleDefinition module, string constName = ManifestConstName)
+    {
+        TypeDefinition? manifestType = module.GetType(ManifestTypeFullName);
+        FieldDefinition? jsonField = manifestType?.Fields
+            .FirstOrDefault(f => f.Name == constName && f.IsLiteral);
+        return jsonField?.Constant as string;
+    }
+
+    /// <summary>
+    /// Abstract bases this assembly weaves for scripts deriving from them. They have no
+    /// registration or packet layout of their own, so they stay out of the main manifest.
+    /// </summary>
+    private static IReadOnlyList<CanonicalTypeMetadata> ReadInheritableBases(ModuleDefinition module)
+    {
+        string? json = ReadManifestJson(module, InheritableBasesConstName);
+        return json is null
+            ? Array.Empty<CanonicalTypeMetadata>()
+            : ShippedMetadataCanonicalizer.Parse(
+                json,
+                module.Assembly.Name.FullName + " (inheritable bases)",
+                enforceShippedContracts: false).ScriptTypes;
     }
 
     private static void ExpandShortBranches(IEnumerable<MethodDefinition> methods)

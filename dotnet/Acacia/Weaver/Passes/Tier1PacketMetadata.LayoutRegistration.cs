@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -7,18 +8,71 @@ namespace Acacia.Weaver.Passes;
 public sealed partial class Tier1FieldWeavePass
 {
 
+    private static void ValidateResolvedLayoutOwners(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
+    {
+        var scriptDefinitions = new HashSet<TypeDefinition>();
+        var scriptSignatures = new Dictionary<ulong, byte[]>();
+        foreach (CanonicalTypeMetadata type in scriptTypes)
+        {
+            TypeDefinition definition = ResolveLocalManifestTypeDefinition(module, type);
+            RecordLayoutSignature(scriptSignatures, type, "script packet");
+            if (!scriptDefinitions.Add(definition) && TotalGenericArity(definition) == 0)
+            {
+                throw new WeaverException(
+                    $"managed type '{definition.FullName}' has more than one script packet layout identity.");
+            }
+        }
+
+        var referenceDefinitions = new HashSet<TypeDefinition>();
+        var referenceSignatures = new Dictionary<ulong, byte[]>();
+        foreach (CanonicalTypeMetadata type in referenceTypes)
+        {
+            TypeDefinition definition = ResolveLocalManifestTypeDefinition(module, type);
+            RecordLayoutSignature(referenceSignatures, type, "reference");
+            if (scriptDefinitions.Contains(definition))
+            {
+                throw new WeaverException(
+                    $"managed type '{definition.FullName}' has colliding script/reference layout identities.");
+            }
+            if (!referenceDefinitions.Add(definition) && TotalGenericArity(definition) == 0)
+            {
+                throw new WeaverException(
+                    $"managed type '{definition.FullName}' has more than one reference layout identity.");
+            }
+        }
+    }
+
+    private static void RecordLayoutSignature(
+        Dictionary<ulong, byte[]> signatures,
+        CanonicalTypeMetadata type,
+        string kind)
+    {
+        if (signatures.TryGetValue(type.LayoutFingerprint, out byte[]? existing))
+        {
+            if (!existing.AsSpan().SequenceEqual(type.LayoutSignature))
+            {
+                throw new WeaverException(
+                    $"distinct {kind} layouts collide at 0x{type.LayoutFingerprint:X16} ({type.FullName}).");
+            }
+            return;
+        }
+        signatures.Add(type.LayoutFingerprint, type.LayoutSignature);
+    }
+
     private static void EmbedOwnerLayoutMetadata(
         ModuleDefinition module,
-        IReadOnlyList<ManifestType> scriptTypes,
-        IReadOnlyList<ManifestType> referenceTypes,
-        IReadOnlyDictionary<string, OwnerLayoutMetadata> metadata)
+        IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
     {
         TypeDefinition scriptBase = WeaveApi.ResolveEngineType(module, AcaciaScriptFullName, out _);
         MethodDefinition scriptLayoutGetter = scriptBase.Methods.FirstOrDefault(method =>
             method.Name == "get_WovenScriptLayoutId" && method.Parameters.Count == 0)
             ?? throw new WeaverException(
                 $"'{AcaciaScriptFullName}' has no WovenScriptLayoutId getter.");
-        foreach (IGrouping<TypeDefinition, ManifestType> group in scriptTypes
+        foreach (IGrouping<TypeDefinition, CanonicalTypeMetadata> group in scriptTypes
                      .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type)))
         {
             TypeDefinition definition = group.Key;
@@ -26,7 +80,7 @@ public sealed partial class Tier1FieldWeavePass
                 .OrderBy(type => type.FullName, StringComparer.Ordinal)
                 .Select(type => (
                     ResolveManifestType(module, type.FullName).ClosedType,
-                    metadata[type.FullName].LayoutId))
+                    type.LayoutFingerprint))
                 .ToArray();
             ValidateClosedVariantIdentities(
                 definition,
@@ -41,18 +95,14 @@ public sealed partial class Tier1FieldWeavePass
             }
         }
 
-        foreach (IGrouping<TypeDefinition, ManifestType> group in referenceTypes
+        foreach (IGrouping<TypeDefinition, CanonicalTypeMetadata> group in referenceTypes
                      .GroupBy(type => ResolveLocalManifestTypeDefinition(module, type)))
         {
             TypeDefinition definition = group.Key;
-            (ManifestType Manifest, TypeReference ClosedType, OwnerLayoutMetadata Metadata)[] variants =
+            (CanonicalTypeMetadata Manifest, TypeReference ClosedType)[] variants =
                 group
                     .OrderBy(type => type.FullName, StringComparer.Ordinal)
-                    .Select(type =>
-                    {
-                        ResolvedManifestType resolved = ResolveWovenManifestType(module, type);
-                        return (type, resolved.ClosedType, metadata[type.FullName]);
-                    })
+                    .Select(type => (type, ResolveWovenManifestType(module, type).ClosedType))
                     .ToArray();
             ValidateClosedVariantIdentities(
                 definition,
@@ -69,7 +119,7 @@ public sealed partial class Tier1FieldWeavePass
                     module,
                     definition,
                     "AcaciaReferenceLayoutId",
-                    variants[0].Metadata.LayoutId);
+                    variants[0].Manifest.LayoutFingerprint);
                 continue;
             }
             AddDispatchedConstantProperty(
@@ -81,7 +131,8 @@ public sealed partial class Tier1FieldWeavePass
                 module,
                 definition,
                 "AcaciaReferenceLayoutId",
-                variants.Select(variant => (variant.ClosedType, variant.Metadata.LayoutId)).ToArray());
+                variants.Select(variant => (variant.ClosedType, variant.Manifest.LayoutFingerprint))
+                    .ToArray());
         }
     }
 
@@ -100,13 +151,12 @@ public sealed partial class Tier1FieldWeavePass
 
     private static void PatchGeneratedLayoutPlaceholders(
         ModuleDefinition module,
-        IReadOnlyList<ManifestType> scriptTypes,
-        IReadOnlyList<ManifestType> referenceTypes,
-        IReadOnlyDictionary<string, OwnerLayoutMetadata> metadata)
+        IReadOnlyList<CanonicalTypeMetadata> scriptTypes,
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
     {
         Dictionary<ulong, ulong> expected = scriptTypes.Concat(referenceTypes).ToDictionary(
             type => type.TypeId,
-            type => metadata[type.FullName].LayoutId);
+            type => type.LayoutFingerprint);
         if (expected.Count == 0)
             return;
         TypeDefinition[] owners = new[]
@@ -398,20 +448,5 @@ public sealed partial class Tier1FieldWeavePass
         {
             GetMethod = getter,
         });
-    }
-
-    private sealed class Utf8OrdinalComparer : IComparer<string>
-    {
-        internal static Utf8OrdinalComparer Instance { get; } = new();
-
-        public int Compare(string? left, string? right)
-        {
-            if (ReferenceEquals(left, right)) return 0;
-            if (left is null) return -1;
-            if (right is null) return 1;
-            byte[] leftBytes = Encoding.UTF8.GetBytes(left);
-            byte[] rightBytes = Encoding.UTF8.GetBytes(right);
-            return leftBytes.AsSpan().SequenceCompareTo(rightBytes);
-        }
     }
 }

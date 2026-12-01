@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Numerics;
+
 namespace Acacia.Engine.Particles;
 
 /// <summary>
@@ -230,6 +233,41 @@ internal abstract class ParticleSystemNative
         return Math.Min(live, destination.Length);
     }
 
+    internal delegate T FromFfiParticle<out T>(in FfiParticle particle);
+
+    internal delegate FfiParticle ToFfiParticle<T>(in T particle);
+
+    internal int GetParticles<T>(Span<T> destination, FromFfiParticle<T> fromFfi)
+    {
+        FfiParticle[] buffer = ArrayPool<FfiParticle>.Shared.Rent(destination.Length);
+        try
+        {
+            int copied = GetParticles(buffer.AsSpan(0, destination.Length));
+            for (int i = 0; i < copied; i++)
+                destination[i] = fromFfi(in buffer[i]);
+            return copied;
+        }
+        finally
+        {
+            ArrayPool<FfiParticle>.Shared.Return(buffer);
+        }
+    }
+
+    internal int SetParticles<T>(ReadOnlySpan<T> particles, ToFfiParticle<T> toFfi)
+    {
+        FfiParticle[] buffer = ArrayPool<FfiParticle>.Shared.Rent(particles.Length);
+        try
+        {
+            for (int i = 0; i < particles.Length; i++)
+                buffer[i] = toFfi(in particles[i]);
+            return SetParticles(buffer.AsSpan(0, particles.Length));
+        }
+        finally
+        {
+            ArrayPool<FfiParticle>.Shared.Return(buffer);
+        }
+    }
+
     /// <summary>Replace the live particles.</summary>
     /// <returns>How many particles the system kept.</returns>
     internal unsafe int SetParticles(ReadOnlySpan<FfiParticle> particles)
@@ -316,5 +354,76 @@ internal static class EmitFlags
             data.AngularVelocity = RuntimeReferenceGuards.RequireFinite(spin, "AngularVelocity");
             flags |= AngularVelocity;
         }
+    }
+
+    internal static FfiParticle PackParticle(
+        Vector3 position,
+        Vector3 velocity,
+        Vector4 color,
+        float age,
+        float lifetime,
+        float size,
+        float rotation,
+        float angularVelocity)
+    {
+        RuntimeReferenceGuards.RequireFinite(position, "Position");
+        RuntimeReferenceGuards.RequireFinite(velocity, "Velocity");
+        RuntimeReferenceGuards.RequireFinite(color, "Color");
+        RuntimeReferenceGuards.RequireNonNegative(age, "Age");
+        RuntimeReferenceGuards.RequireNonNegative(lifetime, "Lifetime");
+        RuntimeReferenceGuards.RequireNonNegative(size, "Size");
+        RuntimeReferenceGuards.RequireFinite(rotation, "Rotation");
+        RuntimeReferenceGuards.RequireFinite(angularVelocity, "AngularVelocity");
+        return new FfiParticle
+        {
+            Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z },
+            Velocity = new Vec3 { X = velocity.X, Y = velocity.Y, Z = velocity.Z },
+            Color = new FfiColor { R = color.X, G = color.Y, B = color.Z, A = color.W },
+            Age = age,
+            Lifetime = lifetime,
+            Size = size,
+            Rotation = rotation,
+            AngularVelocity = angularVelocity,
+        };
+    }
+
+    internal static FfiParticleEmitParams PackEmitParams(
+        Vector3? position,
+        Vector3? velocity,
+        float? lifetime,
+        float? size,
+        float? rotation,
+        float? angularVelocity,
+        Vector4? color,
+        bool applyShapeToPosition)
+    {
+        FfiParticleEmitParams data = new()
+        {
+            Color = new FfiColor { R = 1f, G = 1f, B = 1f, A = 1f },
+        };
+        uint flags = 0;
+        if (position is Vector3 pos)
+        {
+            RuntimeReferenceGuards.RequireFinite(pos, "Position");
+            data.Position = new Vec3 { X = pos.X, Y = pos.Y, Z = pos.Z };
+            flags |= Position;
+        }
+        if (velocity is Vector3 vel)
+        {
+            RuntimeReferenceGuards.RequireFinite(vel, "Velocity");
+            data.Velocity = new Vec3 { X = vel.X, Y = vel.Y, Z = vel.Z };
+            flags |= Velocity;
+        }
+        Scalars(lifetime, size, rotation, angularVelocity, ref data, ref flags);
+        if (color is Vector4 col)
+        {
+            RuntimeReferenceGuards.RequireFinite(col, "Color");
+            data.Color = new FfiColor { R = col.X, G = col.Y, B = col.Z, A = col.W };
+            flags |= Color;
+        }
+        if (applyShapeToPosition)
+            flags |= ApplyShape;
+        data.Flags = flags;
+        return data;
     }
 }

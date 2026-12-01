@@ -12,13 +12,17 @@ fn package_rust_outputs_are_checked_in_their_owning_crates() {
         std::fs::write(path, content).unwrap();
     }
     let generated_dir = Path::new(ENGINE_CSHARP_DIR);
-    assert!(binding_drift(root.path(), &expected, generated_dir).unwrap().is_empty());
+    assert!(
+        binding_drift_in_dirs(root.path(), &expected, &[generated_dir])
+            .unwrap()
+            .is_empty()
+    );
 
     let missing = "crates/acacia-audio-ffi/src/ffi_types_audio/part_1.rs";
     let changed = "crates/acacia-input-ffi/src/ffi_types_input.rs";
     std::fs::remove_file(root.path().join(missing)).unwrap();
     std::fs::write(root.path().join(changed), "stale").unwrap();
-    let mut drift = binding_drift(root.path(), &expected, generated_dir).unwrap();
+    let mut drift = binding_drift_in_dirs(root.path(), &expected, &[generated_dir]).unwrap();
     drift.sort();
     assert_eq!(
         drift,
@@ -60,7 +64,7 @@ fn drift_of(committed: Option<&str>, emitted: &str, extra: &[&str]) -> Vec<Strin
         std::fs::write(path, "// generated\n").unwrap();
     }
     let expected = [(PathBuf::from("Engine/A.g.cs"), emitted.to_string())];
-    binding_drift(root.path(), &expected, Path::new("Engine")).unwrap()
+    binding_drift_in_dirs(root.path(), &expected, &[Path::new("Engine")]).unwrap()
 }
 
 #[test]
@@ -102,7 +106,7 @@ fn drift_labels_use_project_separators_for_all_diagnostics() {
         (Path::new("Engine").join("Sub/Missing.g.cs"), "new".to_owned()),
     ];
     assert_eq!(
-        binding_drift(root.path(), &expected, Path::new("Engine")).unwrap(),
+        binding_drift_in_dirs(root.path(), &expected, &[Path::new("Engine")]).unwrap(),
         [
             "Engine/Sub/Changed.g.cs (content differs)",
             "Engine/Sub/Missing.g.cs (missing)",

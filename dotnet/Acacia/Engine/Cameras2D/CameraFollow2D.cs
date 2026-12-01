@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Cameras;
 
 namespace Acacia.Engine.Cameras2D;
 
@@ -22,17 +23,8 @@ public sealed partial class CameraFollow2D : AcaciaScript2D, ILateUpdate
     {
         RuntimeReferenceGuards.RequireFinite(current, nameof(current));
         RuntimeReferenceGuards.RequireFinite(target, nameof(target));
-        RuntimeReferenceGuards.RequireFinite(deltaTime, nameof(deltaTime));
-        RuntimeReferenceGuards.RequireFinite(damping, nameof(damping));
-        if (deltaTime < 0.0f)
-            throw new ArgumentOutOfRangeException(nameof(deltaTime), deltaTime, "Delta time must be non-negative.");
-        if (damping < 0.0f)
-            throw new ArgumentOutOfRangeException(nameof(damping), damping, "Damping must be non-negative.");
-
-        if (damping == 0.0f)
-            return target;
-
-        var alpha = 1.0f - MathF.Exp(-damping * deltaTime);
-        return Vector2.Lerp(current, target, alpha);
+        return CameraBrainCore.TryDampingAlpha(deltaTime, damping, out float alpha)
+            ? Vector2.Lerp(current, target, alpha)
+            : target;
     }
 }

@@ -1439,6 +1439,7 @@ dependencies = [
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-audio-plugin-api",
  "acacia-editor-protocol",
  "acacia-ui-api",
@@ -4806,6 +4807,7 @@ dependencies = [
 name = "acacia-script-manifest"
 version = "0.1.0"
 dependencies = [
+ "acacia-scripting-tools",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4848,6 +4850,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-script-manifest",
+ "acacia-scripting-tools",
  "proc-macro2",
  "quote",
  "syn 3.0.9",

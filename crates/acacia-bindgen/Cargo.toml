@@ -18,6 +18,7 @@ path = "src/main.rs"
 required-features = ["ui"]
 
 [dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api" }

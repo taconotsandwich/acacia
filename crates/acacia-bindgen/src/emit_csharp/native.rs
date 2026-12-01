@@ -362,17 +362,17 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
                 let unsafe_struct = ty
                     .fields
                     .iter()
-                    .any(|field| parse_fixed_array_type(field.ty.as_str()).is_some());
+                    .any(|field| crate::type_size::parse_fixed_array(field.ty.as_str()).is_some());
                 let unsafe_prefix = if unsafe_struct { "unsafe " } else { "" };
                 writeln!(out, "{visibility} {unsafe_prefix}struct {cs_name}").unwrap();
                 out.push_str("{\n");
                 for field in &ty.fields {
-                    if let Some((element, len)) = parse_fixed_array_type(field.ty.as_str()) {
+                    if let Some((element, len)) = crate::type_size::parse_fixed_array(field.ty.as_str()) {
                         let cs_type = rust_type_to_csharp(element);
                         writeln!(
                             out,
                             "    public fixed {cs_type} {}[{len}];",
-                            to_pascal_case(field.name.as_str())
+                            crate::type_size::pascal_case_on(field.name.as_str(), &['_', '-'])
                         )
                         .unwrap();
                         continue;
@@ -380,7 +380,12 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
 
                     let base_type = rust_type_to_csharp(field.ty.as_str());
                     let cs_type = ffi_type_name(base_type, &comp_names);
-                    writeln!(out, "    public {cs_type} {};", to_pascal_case(field.name.as_str())).unwrap();
+                    writeln!(
+                        out,
+                        "    public {cs_type} {};",
+                        crate::type_size::pascal_case_on(field.name.as_str(), &['_', '-'])
+                    )
+                    .unwrap();
                 }
                 out.push_str("}\n\n");
             }

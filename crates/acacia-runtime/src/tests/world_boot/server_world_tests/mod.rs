@@ -87,7 +87,7 @@ fn additive_node_loads_use_the_server_presentation_policy() {
 fn presentation_filter_matches_canonical_descriptor_keys() {
     for component in PRESENTATION_COMPONENTS {
         assert_eq!(
-            acacia_node::default_descriptor_key_for_component(component.name).as_str(),
+            acacia_api_desc::default_descriptor_key_for_component(component.name).as_str(),
             component.descriptor_key,
             "presentation component {} drifted from the canonical descriptor registry",
             component.name

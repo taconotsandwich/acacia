@@ -1,22 +1,32 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Text.Json;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
 internal static partial class ShippedMetadataCanonicalizer
 {
-    private static string BuildFieldTable(
+    private static (string Table, Dictionary<string, uint> FieldIds) BuildFieldTableAndIds(
+        string ownerFullName,
         IReadOnlyList<CanonicalFixedField> fixedFields,
         IReadOnlyList<CanonicalDynamicField> dynamicFields,
         CanonicalStructLayout layout)
     {
-        var records = new List<string>(fixedFields.Count + dynamicFields.Count);
+        int total = checked(fixedFields.Count + dynamicFields.Count);
+        var records = new List<string>(total);
+        var fieldIds = new Dictionary<string, uint>(total, StringComparer.Ordinal);
         uint fieldId = 1;
         foreach (CanonicalFieldLayout field in layout.Fields
                      .OrderBy(field => field.Offset)
                      .ThenBy(field => field.Field.Name, StringComparer.Ordinal)
                      .ThenBy(field => field.Field.TypeTag))
         {
+            if (!fieldIds.TryAdd(field.Field.Name, fieldId))
+            {
+                throw new WeaverException(
+                    $"layout '{ownerFullName}' repeats canonical field '{field.Field.Name}'.");
+            }
             records.Add(
                 $"{fieldId++}:{field.Field.Name}:{field.Offset}:{field.Field.Size}:{field.Field.TypeTag}");
         }
@@ -26,16 +36,22 @@ internal static partial class ShippedMetadataCanonicalizer
         {
             byte tag = field.Kind switch
             {
-                0 => field.ValueTag,
-                1 => 240,
-                2 => 241,
-                3 => 242,
-                4 => 243,
+                ScriptFieldTagContract.DynamicScalarKind => field.ValueTag,
+                ScriptFieldTagContract.DynamicArrayKind or
+                ScriptFieldTagContract.DynamicListKind or
+                ScriptFieldTagContract.DynamicDictionaryKind or
+                ScriptFieldTagContract.DynamicSetKind =>
+                    ScriptFieldTagContract.WovenTableTagForDynamicKind(field.Kind),
                 _ => throw new WeaverException($"unsupported dynamic kind {field.Kind}."),
             };
+            if (!fieldIds.TryAdd(field.Name, fieldId))
+            {
+                throw new WeaverException(
+                    $"layout '{ownerFullName}' repeats canonical field '{field.Name}'.");
+            }
             records.Add($"{fieldId++}:{field.Name}:0:0:{tag}");
         }
-        return string.Join(';', records);
+        return (string.Join(';', records), fieldIds);
     }
 
     private static void PushPacketDynamicLayout(List<byte> bytes, CanonicalDynamicField field)
@@ -88,15 +104,15 @@ internal static partial class ShippedMetadataCanonicalizer
         byte tag,
         IReadOnlyList<CanonicalAggregateLeaf> layout)
     {
-        if (tag == ReferenceRidTag)
+        if (tag == ScriptFieldTagContract.ReferenceRid)
         {
             PushPacketRole(bytes, role, string.Empty);
             return;
         }
-        if (tag != AggregateTag)
+        if (tag != ScriptFieldTagContract.Aggregate)
             return;
         foreach (CanonicalAggregateLeaf leaf in layout
-                     .Where(leaf => leaf.Tag == ReferenceRidTag)
+                     .Where(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid)
                      .OrderBy(leaf => leaf.Path, StringComparer.Ordinal))
         {
             PushPacketRole(bytes, role, leaf.Path);
@@ -171,14 +187,15 @@ internal static partial class ShippedMetadataCanonicalizer
         CanonicalReferenceContract? directContract,
         string fieldName)
     {
-        if (tag == ReferenceRidTag)
+        if (tag == ScriptFieldTagContract.ReferenceRid)
         {
             PushString(bytes, RequireContract(directContract, fieldName));
             return;
         }
-        if (tag != AggregateTag)
+        if (tag != ScriptFieldTagContract.Aggregate)
             return;
-        foreach (CanonicalAggregateLeaf leaf in layout.Where(leaf => leaf.Tag == ReferenceRidTag))
+        foreach (CanonicalAggregateLeaf leaf in layout
+            .Where(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid))
         {
             PushString(bytes, RequireContract(leaf.ReferenceContract, $"{fieldName}:{leaf.Path}"));
         }
@@ -221,22 +238,76 @@ internal static partial class ShippedMetadataCanonicalizer
         IReadOnlyList<CanonicalFixedField> fixedFields,
         IReadOnlyList<CanonicalDynamicField> dynamicFields)
     {
-        var accepted = new HashSet<string>(StringComparer.Ordinal);
-        foreach (string name in fixedFields
-                     .Select(field => field.Name)
-                     .Concat(dynamicFields.Select(field => field.Name)))
+        string[] paths = fixedFields
+            .Select(field => field.Name)
+            .Concat(dynamicFields.Select(field => field.Name))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+        for (int index = 0; index < paths.Length; index++)
         {
-            if (!accepted.Add(name))
-                throw new WeaverException($"type '{owner}' repeats field name '{name}'.");
+            string path = paths[index];
+            if (string.Equals(path, GeneratedTypeNaming.ReservedScriptMetadataPath, StringComparison.Ordinal) ||
+                path.StartsWith(GeneratedTypeNaming.ReservedScriptMetadataPath + ".", StringComparison.Ordinal))
+            {
+                throw new WeaverException(
+                    $"ECS stored fields in {owner} contain path '{path}' in the reserved " +
+                    $"script metadata namespace '{GeneratedTypeNaming.ReservedScriptMetadataPath}'.");
+            }
+            if (index > 0)
+            {
+                string previous = paths[index - 1];
+                if (string.Equals(previous, path, StringComparison.Ordinal))
+                    throw new WeaverException($"type '{owner}' repeats field name '{path}'.");
+                if (IsDottedPathPrefix(previous, path))
+                {
+                    throw new WeaverException(
+                        $"ECS stored fields in {owner} contains duplicate or prefix-conflicting " +
+                        $"paths '{previous}' and '{path}'.");
+                }
+            }
         }
     }
 
-    private static void ValidateMemberPath(string[]? memberPath, string name, string owner)
+    private static IReadOnlyList<string> ValidateMemberPath(
+        string[]? memberPath,
+        string name,
+        string owner)
     {
-        if (memberPath is null || memberPath.Length == 0 || memberPath.Any(string.IsNullOrEmpty))
-            throw new WeaverException($"field '{owner}.{name}' has an invalid memberPath.");
-        if (!string.Equals(string.Join('.', memberPath), name, StringComparison.Ordinal))
-            throw new WeaverException($"field '{owner}.{name}' memberPath is not canonical.");
+        if (memberPath is null || memberPath.Length == 0)
+        {
+            throw new WeaverException($"ECS field '{owner}.{name}' has an empty memberPath.");
+        }
+        foreach (string segment in memberPath)
+        {
+            if (string.IsNullOrEmpty(segment) ||
+                segment.Contains('.', StringComparison.Ordinal))
+            {
+                throw new WeaverException(
+                    $"ECS field '{owner}.{name}' contains an empty or dot-qualified memberPath " +
+                    "segment; every segment must name exactly one CLR field.");
+            }
+        }
+        string joined = string.Join('.', memberPath);
+        if (!string.Equals(joined, name, StringComparison.Ordinal))
+        {
+            throw new WeaverException(
+                $"ECS field '{owner}.{name}' requires name to equal its exact memberPath '{joined}'.");
+        }
+        return memberPath;
+    }
+
+    private static void ValidateReferenceDefault(
+        JsonElement value,
+        bool isReference,
+        string site,
+        bool requireNull)
+    {
+        if (!isReference)
+            return;
+        bool isZero = value.ValueKind == JsonValueKind.Number &&
+            value.TryGetUInt64(out ulong number) && number == 0;
+        if (value.ValueKind != JsonValueKind.Null && (requireNull || !isZero))
+            throw new WeaverException($"{site} reference declaration default must be null.");
     }
 
     private static void RegisterTypeId(Dictionary<ulong, string> registered, ulong id, string owner)
@@ -261,24 +332,12 @@ internal static partial class ShippedMetadataCanonicalizer
     private static byte CheckedByte(int value, string context)
     {
         if (value is < byte.MinValue or > byte.MaxValue)
-            throw new WeaverException($"{context} is outside the byte range: {value}.");
+        {
+            throw new WeaverException(
+                $"{context} must be an integer from 0 through 255 (found {value}).");
+        }
         return (byte)value;
     }
 
     private static bool IsPowerOfTwo(int value) => (value & (value - 1)) == 0;
-
-    private sealed class Utf8OrdinalComparer : IComparer<string>
-    {
-        internal static Utf8OrdinalComparer Instance { get; } = new();
-
-        public int Compare(string? left, string? right)
-        {
-            if (ReferenceEquals(left, right)) return 0;
-            if (left is null) return -1;
-            if (right is null) return 1;
-            byte[] leftBytes = Encoding.UTF8.GetBytes(left);
-            byte[] rightBytes = Encoding.UTF8.GetBytes(right);
-            return leftBytes.AsSpan().SequenceCompareTo(rightBytes);
-        }
-    }
 }

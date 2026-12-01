@@ -86,7 +86,7 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
 
     void ICollection.CopyTo(Array array, int index)
     {
-        ValidateNonGenericCopyTo(array, index, Count);
+        ScriptCollectionComparer.ValidateNonGenericCopyTo(array, index, Count);
         if (array is T[] typed)
         {
             try
@@ -266,20 +266,6 @@ public sealed class AcaciaScriptHashSet<T> : ISet<T>, IReadOnlySet<T>, ICollecti
         var snapshot = new T[count];
         CopyTo(snapshot);
         return snapshot;
-    }
-
-    private static void ValidateNonGenericCopyTo(Array? array, int index, int count)
-    {
-        if (array == null)
-            throw new ArgumentNullException(nameof(array));
-        if (array.Rank != 1)
-            throw new ArgumentException("Only single-dimensional arrays are supported.", nameof(array));
-        if (array.GetLowerBound(0) != 0)
-            throw new ArgumentException("Non-zero lower-bound arrays are not supported.", nameof(array));
-        if (index < 0)
-            throw new ArgumentOutOfRangeException(nameof(index));
-        if (array.Length - index < count)
-            throw new ArgumentException("Destination array is not long enough.", nameof(array));
     }
 
     public struct Enumerator : IEnumerator<T>

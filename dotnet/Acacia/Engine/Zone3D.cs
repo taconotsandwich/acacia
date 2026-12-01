@@ -125,21 +125,11 @@ public sealed partial class Zone3D : Component3D
         }
     }
 
-    private unsafe FfiZone3D ReadData()
-    {
-        FfiZone3D data;
-        ThrowIfFailed(NativeMethods.acacia_zone3d_get(Entity.Inner, (nint)(&data)));
-        return data;
-    }
+    private const string FailureMessage = "Native Zone3D call failed";
 
-    private unsafe void WriteData(FfiZone3D data)
-    {
-        ThrowIfFailed(NativeMethods.acacia_zone3d_set(Entity.Inner, (nint)(&data)));
-    }
+    private FfiZone3D ReadData() =>
+        ZoneInterop.ReadData<FfiZone3D>(Entity.Inner, NativeMethods.acacia_zone3d_get, FailureMessage);
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native Zone3D call failed", status));
-    }
+    private void WriteData(FfiZone3D data) =>
+        ZoneInterop.WriteData(Entity.Inner, data, NativeMethods.acacia_zone3d_set, FailureMessage);
 }

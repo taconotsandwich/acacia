@@ -109,7 +109,7 @@ pub use plugin::{load_node_into_world, save_world_node};
 pub use policy::NodeLoadPolicy;
 pub use registry::{
     AssetDependencyFn, DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, add_default_component,
-    default_descriptor_key_for_component, default_descriptor_ref_for_component, has_component_by_key,
+    has_component_by_key,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use registry::{DefaultFn, SerializeFn};

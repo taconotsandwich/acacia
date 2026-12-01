@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -42,7 +43,7 @@ public sealed partial class ImportSafetyTests
         Assert.Equal(Weaver.V1, Weaver.Inspect(woven));
         using var assembly = AssemblyDefinition.ReadAssembly(woven);
         var facade = Assert.Single(
-            assembly.MainModule.Types, t => t.Name == ImportFacadeNaming.TypeName);
+            assembly.MainModule.Types, t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
         Assert.Contains(facade.Methods, m => m.Name == "RegistrationSentinel");
     }
 
@@ -240,8 +241,8 @@ public sealed partial class ImportSafetyTests
         if (addExistingFacade)
         {
             var facade = new TypeDefinition(
-                ImportFacadeNaming.Namespace(module.Assembly.Name.Name),
-                ImportFacadeNaming.TypeName,
+                GeneratedTypeNaming.ModuleFacadeNamespace(module.Assembly.Name.Name),
+                GeneratedTypeNaming.ModuleFacadeTypeName,
                 TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed |
                 TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
                 module.TypeSystem.Object);
@@ -347,8 +348,8 @@ public sealed partial class ImportSafetyTests
         if (includeFacade)
         {
             var facade = new TypeDefinition(
-                ImportFacadeNaming.Namespace(module.Assembly.Name.Name),
-                ImportFacadeNaming.TypeName,
+                GeneratedTypeNaming.ModuleFacadeNamespace(module.Assembly.Name.Name),
+                GeneratedTypeNaming.ModuleFacadeTypeName,
                 TypeAttributes.Class | TypeAttributes.Public | TypeAttributes.Abstract |
                     TypeAttributes.Sealed,
                 module.TypeSystem.Object);

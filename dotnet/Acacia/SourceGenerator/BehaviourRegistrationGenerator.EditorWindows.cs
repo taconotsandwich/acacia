@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -52,7 +53,7 @@ namespace Acacia.SourceGenerator
                 : null;
             string? error = EditorClassDeclarationError(
                 compilation, type, windowBase, "[EditorWindow] class", EditorWindowsNamespace + ".EditorWindow");
-            if (error is null && EditorIdError(id, "window id") is string idError)
+            if (error is null && EditorDeclarationValidation.EditorIdError(id, "window id") is string idError)
                 error = $"[EditorWindow] class '{name}': {idError}";
             if (error is null && !ids.Add(id!))
                 error = $"[EditorWindow] class '{name}': window id '{id}' is already declared in this assembly.";

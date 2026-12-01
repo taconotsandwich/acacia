@@ -1,4 +1,5 @@
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Engine;
 
@@ -97,22 +98,23 @@ public abstract partial class AcaciaScript {
 
         if (encode != null || decode != null)
             throw new InvalidOperationException($"Non-aggregate dictionary tag {tag} cannot carry aggregate codec delegates.");
-        if (tag == 17)
+        if (tag == ScriptFieldTagContract.AssetRef)
         {
             if (!typeof(T).IsGenericType || typeof(T).GetGenericTypeDefinition() != typeof(AssetRef<>))
             {
                 throw new InvalidOperationException(
-                    $"Dynamic dictionary tag 17 requires AssetRef<T>, not {typeof(T).FullName}.");
+                    $"Dynamic dictionary tag {ScriptFieldTagContract.AssetRef} requires " +
+                    $"AssetRef<T>, not {typeof(T).FullName}.");
             }
             return ScriptCollectionCodec<T>.CreateReference(
-                17,
+                ScriptFieldTagContract.AssetRef,
                 GuidToAssetRef<T>,
                 AssetRefToGuid<T>);
         }
-        if (tag == 18 && typeof(Node).IsAssignableFrom(typeof(T)))
+        if (tag == ScriptFieldTagContract.WorldRef && typeof(Node).IsAssignableFrom(typeof(T)))
         {
             return ScriptCollectionCodec<T>.CreateReference(
-                18,
+                ScriptFieldTagContract.WorldRef,
                 id => id == Guid.Empty
                     ? default!
                     : World.TryGetNode(new NodeId(id), out Node? node) && node is T typed
@@ -121,7 +123,7 @@ public abstract partial class AcaciaScript {
                 value => value is Node { IsAlive: true } node ? node.Id.Value : Guid.Empty,
                 requireResolvedHashReferences: isHashRole);
         }
-        if (tag == 18 && typeof(Component).IsAssignableFrom(typeof(T)))
+        if (tag == ScriptFieldTagContract.WorldRef && typeof(Component).IsAssignableFrom(typeof(T)))
         {
             System.Reflection.MethodInfo resolveMethod = typeof(AcaciaScript)
                 .GetMethod(
@@ -130,7 +132,7 @@ public abstract partial class AcaciaScript {
                 .MakeGenericMethod(typeof(T));
             var resolve = (Func<Guid, T>)resolveMethod.CreateDelegate(typeof(Func<Guid, T>));
             return ScriptCollectionCodec<T>.CreateReference(
-                18,
+                ScriptFieldTagContract.WorldRef,
                 resolve,
                 value => value is Component { IsAlive: true } component
                     ? component.Node.Id.Value

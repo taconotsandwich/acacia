@@ -13,15 +13,14 @@ public sealed partial class Tier1FieldWeavePass
     /// </summary>
     private static void ValidateInheritedLayouts(
         ModuleDefinition module,
-        IReadOnlyList<ManifestType> scriptTypes,
-        IReadOnlyDictionary<string, OwnerLayoutMetadata> ownerMetadata)
+        IReadOnlyList<CanonicalTypeMetadata> scriptTypes)
     {
         Dictionary<string, string[]> localTables = scriptTypes.ToDictionary(
             type => type.FullName,
-            type => SplitWovenTable(BuildWovenFieldTable(type, ownerMetadata[type.FullName])),
+            type => SplitWovenTable(type.WovenFieldTable),
             StringComparer.Ordinal);
 
-        foreach (ManifestType script in scriptTypes)
+        foreach (CanonicalTypeMetadata script in scriptTypes)
         {
             TypeDefinition type = ResolveLocalManifestTypeDefinition(module, script);
             var ownRecords = new HashSet<string>(localTables[script.FullName], StringComparer.Ordinal);

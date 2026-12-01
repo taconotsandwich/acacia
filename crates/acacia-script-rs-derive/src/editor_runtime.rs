@@ -1,51 +1,31 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Expr, ExprLit, ItemImpl, Lit, parse::Parser};
+use syn::{Expr, ItemImpl, parse::Parser};
 
-use crate::editor::{Args, declaration, named_argument, order_value, string_value};
+use crate::editor::{Args, declaration, named_argument, string_value};
+use crate::syn_ext::{expand_keeping_item, non_empty_trimmed_str_lit, order_value, parse_concrete_impl};
 
 pub fn tool(attr: TokenStream, item: TokenStream) -> TokenStream {
-    let result = tool_registration(attr, &item);
-    match result {
-        Ok(registration) => quote!(#item #registration),
-        Err(error) => {
-            let error = error.to_compile_error();
-            quote!(#error #item)
-        }
-    }
+    expand_keeping_item(&item, || {
+        let registration = tool_registration(attr, &item)?;
+        Ok(quote!(#item #registration))
+    })
 }
 
 pub(crate) fn implementation(item: &TokenStream, expected: &str) -> syn::Result<ItemImpl> {
-    let input: ItemImpl = syn::parse2(item.clone())?;
-    if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
-        return Err(syn::Error::new_spanned(
-            &input.generics,
-            "Editor extensions must not be generic",
-        ));
-    }
-    if !input
-        .trait_
-        .as_ref()
-        .is_some_and(|(path, _)| path.segments.last().is_some_and(|part| part.ident == expected))
-    {
-        return Err(syn::Error::new_spanned(
-            &input.self_ty,
-            format!("This attribute belongs on an impl {expected} for Type"),
-        ));
-    }
-    Ok(input)
+    parse_concrete_impl(
+        item,
+        expected,
+        &format!("This attribute belongs on a non-generic impl {expected} for Type"),
+    )
 }
 
 fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let input = implementation(item, "EditorTool")?;
     let ty = &input.self_ty;
     let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
-    let id = match args.next() {
-        Some(Expr::Lit(ExprLit { lit: Lit::Str(id), .. }))
-            if !id.value().trim().is_empty() && id.value().trim() == id.value() =>
-        {
-            id
-        }
+    let id = match args.next().as_ref().and_then(non_empty_trimmed_str_lit) {
+        Some(id) => id,
         _ => {
             return Err(syn::Error::new_spanned(
                 attr.clone(),
@@ -78,7 +58,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
                 let mut values = Vec::new();
                 for value in &array.elems {
                     let text = string_value("dimensions", value)?;
-                    if !matches!(text.as_str(), "general" | "2d" | "3d") {
+                    if !acacia_script_manifest::editor::EDITOR_DIMENSIONS.contains(&text.as_str()) {
                         return Err(syn::Error::new_spanned(
                             value,
                             "Tool dimensions must be general, 2d or 3d",
@@ -131,26 +111,18 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
 }
 
 pub fn graph_schema(attr: TokenStream, item: TokenStream) -> TokenStream {
-    match graph_schema_registration(attr, &item) {
-        Ok(registration) => quote!(#item #registration),
-        Err(error) => {
-            let error = error.to_compile_error();
-            quote!(#error #item)
-        }
-    }
+    expand_keeping_item(&item, || {
+        let registration = graph_schema_registration(attr, &item)?;
+        Ok(quote!(#item #registration))
+    })
 }
 
 fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let input = implementation(item, "GraphSchemaProvider")?;
     let ty = &input.self_ty;
     let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
-    let domain = match (args.next(), args.next()) {
-        (
-            Some(Expr::Lit(ExprLit {
-                lit: Lit::Str(domain), ..
-            })),
-            None,
-        ) if !domain.value().trim().is_empty() && domain.value().trim() == domain.value() => domain,
+    let domain = match (args.next().as_ref().and_then(non_empty_trimmed_str_lit), args.next()) {
+        (Some(domain), None) => domain,
         _ => {
             return Err(syn::Error::new_spanned(
                 attr,
@@ -175,25 +147,18 @@ fn graph_schema_registration(attr: TokenStream, item: &TokenStream) -> syn::Resu
 }
 
 pub fn asset_preview_provider(attr: TokenStream, item: TokenStream) -> TokenStream {
-    match preview_provider_registration(attr, &item) {
-        Ok(registration) => quote!(#item #registration),
-        Err(error) => {
-            let error = error.to_compile_error();
-            quote!(#error #item)
-        }
-    }
+    expand_keeping_item(&item, || {
+        let registration = preview_provider_registration(attr, &item)?;
+        Ok(quote!(#item #registration))
+    })
 }
 
 fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
     let input = implementation(item, "AssetPreviewProvider")?;
     let ty = &input.self_ty;
     let mut args = Args::parse_terminated.parse2(attr.clone())?.into_iter();
-    let id = match args.next() {
-        Some(Expr::Lit(ExprLit { lit: Lit::Str(id), .. }))
-            if !id.value().trim().is_empty() && id.value().trim() == id.value() =>
-        {
-            id
-        }
+    let id = match args.next().as_ref().and_then(non_empty_trimmed_str_lit) {
+        Some(id) => id,
         _ => {
             return Err(syn::Error::new_spanned(
                 attr,
@@ -275,7 +240,7 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
 }
 
 pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
-    let expanded = (|| {
+    expand_keeping_item(&item, || {
         let input = implementation(&item, trait_name)?;
         let ty = &input.self_ty;
         let mut order = None;
@@ -314,13 +279,6 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
         } else {
             quote!(AssetPostprocessor(::acacia_script_rs::editor::EditorAssetPostprocessor { type_name: #type_name }))
         });
-        Ok::<_, syn::Error>(quote!(#data #(#callbacks)*))
-    })();
-    match expanded {
-        Ok(registration) => quote!(#item #registration),
-        Err(error) => {
-            let error = error.to_compile_error();
-            quote!(#error #item)
-        }
-    }
+        Ok(quote!(#item #data #(#callbacks)*))
+    })
 }

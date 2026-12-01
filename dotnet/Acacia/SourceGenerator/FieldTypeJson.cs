@@ -1,4 +1,5 @@
 using System;
+using Acacia.Shared;
 
 namespace Acacia.SourceGenerator
 {
@@ -89,6 +90,6 @@ namespace Acacia.SourceGenerator
         /// </summary>
         internal static string ForAssetRef(string key, Func<string, string> jsonString) =>
             "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
-                jsonString(DescriptorKeys.DescriptorId(key)) + ",\"key\":" + jsonString(key) + "}}";
+                jsonString(DescriptorIdContract.DescriptorId(key)) + ",\"key\":" + jsonString(key) + "}}";
     }
 }

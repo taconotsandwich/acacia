@@ -58,6 +58,10 @@ fn invalid_ownership_cannot_be_generated() {
     );
     catalog.projects[0].groups[1].files = vec!["../Outside.cs".into()];
     assert!(ManagedSourceCatalog::parse(&encode(&catalog)).is_err());
+    catalog.projects[0].groups[1].files = vec!["../Shared/XxHash64.cs".into()];
+    let parsed = ManagedSourceCatalog::parse(&encode(&catalog)).unwrap();
+    let props = parsed.projects[0].generated_props();
+    assert!(props.contains("<Compile Include=\"../Shared/XxHash64.cs\" Link=\"Shared/XxHash64.cs\" />"));
 }
 
 fn encode(catalog: &ManagedSourceCatalog) -> String {

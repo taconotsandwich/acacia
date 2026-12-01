@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
@@ -464,7 +465,7 @@ public static partial class ShippedMetadataCompiler
 
     private static string RustFieldIdentifier(string canonicalName)
     {
-        string snake = ToSnakeCase(canonicalName);
+        string snake = AcaciaNaming.ToSnakeCase(canonicalName);
         var builder = new StringBuilder(snake.Length + 8);
         foreach (char character in snake)
         {
@@ -514,29 +515,6 @@ public static partial class ShippedMetadataCompiler
     {
         int dot = fullName.LastIndexOf('.');
         return (dot >= 0 ? fullName[(dot + 1)..] : fullName).Replace('+', '_');
-    }
-
-    private static string ToSnakeCase(string name)
-    {
-        var builder = new StringBuilder(name.Length + 4);
-        for (int index = 0; index < name.Length; index++)
-        {
-            char character = name[index];
-            if (char.IsUpper(character))
-            {
-                if (index > 0 && char.IsLetterOrDigit(name[index - 1]) && !char.IsUpper(name[index - 1]))
-                    builder.Append('_');
-                else if (index > 0 && index + 1 < name.Length && char.IsUpper(name[index - 1]) &&
-                         char.IsLower(name[index + 1]))
-                    builder.Append('_');
-                builder.Append(char.ToLowerInvariant(character));
-            }
-            else
-            {
-                builder.Append(character);
-            }
-        }
-        return builder.ToString();
     }
 
     private static bool IsRustKeyword(string value) => value is

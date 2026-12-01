@@ -14,21 +14,21 @@ public sealed class PrismaticJoint2D : Joint2D
     /// <summary>The translation axis in local space.</summary>
     public Vector2 Axis
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return new Vector2(data.AxisX, data.AxisY); } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.AxisX = value.X; data.AxisY = value.Y; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get { FfiJoint2D data = ReadJoint(); return new Vector2(data.AxisX, data.AxisY); }
+        set => UpdateJoint((ref FfiJoint2D data) => { data.AxisX = value.X; data.AxisY = value.Y; });
     }
 
     /// <summary>The minimum translation along the axis. Setting also enables limits.</summary>
     public float MinDistance
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.MinLimit; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.MinLimit = value; data.HasLimits = 1; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MinLimit;
+        set => UpdateJoint((ref FfiJoint2D data) => { data.MinLimit = value; data.HasLimits = 1; });
     }
 
     /// <summary>The maximum translation along the axis. Setting also enables limits.</summary>
     public float MaxDistance
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.MaxLimit; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.MaxLimit = value; data.HasLimits = 1; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MaxLimit;
+        set => UpdateJoint((ref FfiJoint2D data) => { data.MaxLimit = value; data.HasLimits = 1; });
     }
 }

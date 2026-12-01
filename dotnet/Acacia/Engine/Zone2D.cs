@@ -125,21 +125,11 @@ public sealed partial class Zone2D : Component2D
         }
     }
 
-    private unsafe FfiZone2D ReadData()
-    {
-        FfiZone2D data;
-        ThrowIfFailed(NativeMethods.acacia_zone2d_get(Entity.Inner, (nint)(&data)));
-        return data;
-    }
+    private const string FailureMessage = "Native Zone2D call failed";
 
-    private unsafe void WriteData(FfiZone2D data)
-    {
-        ThrowIfFailed(NativeMethods.acacia_zone2d_set(Entity.Inner, (nint)(&data)));
-    }
+    private FfiZone2D ReadData() =>
+        ZoneInterop.ReadData<FfiZone2D>(Entity.Inner, NativeMethods.acacia_zone2d_get, FailureMessage);
 
-    private static void ThrowIfFailed(StatusCode status)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native Zone2D call failed", status));
-    }
+    private void WriteData(FfiZone2D data) =>
+        ZoneInterop.WriteData(Entity.Inner, data, NativeMethods.acacia_zone2d_set, FailureMessage);
 }

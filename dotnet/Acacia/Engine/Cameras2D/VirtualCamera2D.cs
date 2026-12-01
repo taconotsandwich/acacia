@@ -10,8 +10,7 @@ namespace Acacia.Engine.Cameras2D;
 [Icon(EditorIcons.Camera)]
 public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisable, IOnDestroy
 {
-    private static readonly List<VirtualCamera2D> s_all = new();
-    private static readonly object s_lock = new();
+    private static readonly VirtualCameraRegistry<VirtualCamera2D> s_registry = new();
 
     /// <summary>Higher priority wins. Ties break by lowest entity index.</summary>
     public int Priority;
@@ -26,7 +25,7 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     public Vector4 Background = new(0f, 0f, 0f, 1f);
 
     /// <summary>All currently enabled 2D virtual cameras.</summary>
-    public static IReadOnlyList<VirtualCamera2D> All => s_all;
+    public static IReadOnlyList<VirtualCamera2D> All => s_registry.All;
 
     /// <summary>A stable per-entity sort key used to break priority ties.</summary>
     public ulong EntityIndex
@@ -40,48 +39,15 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     }
 
     /// <inheritdoc/>
-    public void OnEnable()
-    {
-        lock (s_lock)
-        {
-            if (!s_all.Contains(this))
-                s_all.Add(this);
-        }
-    }
+    public void OnEnable() => s_registry.Register(this);
 
     /// <inheritdoc/>
-    public void OnDisable()
-    {
-        Deregister();
-    }
+    public void OnDisable() => s_registry.Deregister(this);
 
     /// <inheritdoc/>
-    public void OnDestroy()
-    {
-        // A VCam can be destroyed while still enabled (OnDisable is not guaranteed to
-        // run first), so deregister here too to avoid leaking a stale entry in All.
-        Deregister();
-    }
+    public void OnDestroy() => s_registry.Deregister(this);
 
-    /// <summary>
-    /// Remove this VCam from the process-wide registry. Idempotent: removing when
-    /// already absent is safe and a no-op.
-    /// </summary>
-    private void Deregister()
-    {
-        lock (s_lock)
-        {
-            s_all.Remove(this);
-        }
-    }
-
-    internal static void ResetForPlayExit()
-    {
-        lock (s_lock)
-        {
-            s_all.Clear();
-        }
-    }
+    internal static void ResetForPlayExit() => s_registry.Reset();
 
     /// <summary>Compute this VCam's current 2D camera state.</summary>
     public CameraState2D Evaluate()

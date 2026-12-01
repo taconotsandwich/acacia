@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using EditorIcons = Acacia.Tooling.EditorIcons;
 
@@ -57,7 +58,7 @@ namespace Acacia.SourceGenerator
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
-                    string? reason = MenuPathError(path);
+                    string? reason = EditorDeclarationValidation.MenuPathError(path);
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(
@@ -86,7 +87,7 @@ namespace Acacia.SourceGenerator
                     attr.ConstructorArguments.Length == 1)
                 {
                     string? url = attr.ConstructorArguments[0].Value as string;
-                    if (IsAbsoluteHttpUrl(url))
+                    if (EditorDeclarationValidation.IsAbsoluteHttpUrl(url))
                     {
                         helpUrl = url;
                     }
@@ -103,7 +104,7 @@ namespace Acacia.SourceGenerator
                 {
                     string? path = attr.ConstructorArguments[0].Value as string;
                     string? reason = path != null && EditorIcons.Name(path) != null
-                        ? null : ProjectAssetPathError(path);
+                        ? null : EditorDeclarationValidation.ProjectAssetPathError(path);
                     if (reason != null)
                     {
                         violations.Add(new ClassAttributeViolation(
@@ -159,74 +160,6 @@ namespace Acacia.SourceGenerator
                 }
             }
             return required;
-        }
-
-        /// <summary>
-        /// Why <paramref name="path"/> is not an Add Component menu path (one or
-        /// more <c>/</c>-separated segments, each nonempty and unpadded), or null
-        /// when it is one. The Rust <c>#[script(menu = ...)]</c> applies the same rule.
-        /// </summary>
-        private static string? MenuPathError(string? path)
-        {
-            if (path == null)
-                return "it must be a string";
-            string[] segments = path.Split('/');
-            if (segments.Any(segment => segment.Trim().Length == 0))
-                return "every '/'-separated segment must be nonempty";
-            if (segments.Any(segment => segment.Trim() != segment))
-                return "segments must not start or end with whitespace";
-            return null;
-        }
-
-        /// <summary>
-        /// Whether <paramref name="url"/> is <c>http://</c> or <c>https://</c>
-        /// followed by a host, with no whitespace or control character. The
-        /// component descriptor and the Rust <c>#[script(help_url = ...)]</c>
-        /// apply the same rule.
-        /// </summary>
-        private static bool IsAbsoluteHttpUrl(string? url)
-        {
-            if (url == null)
-                return false;
-            string? rest = url.StartsWith("https://", StringComparison.Ordinal)
-                ? url.Substring("https://".Length)
-                : url.StartsWith("http://", StringComparison.Ordinal)
-                    ? url.Substring("http://".Length)
-                    : null;
-            if (rest == null)
-                return false;
-            int hostEnd = rest.IndexOfAny(new[] { '/', '?', '#' });
-            return (hostEnd < 0 ? rest.Length : hostEnd) > 0 &&
-                !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
-        }
-
-        /// <summary>
-        /// Why <paramref name="path"/> is not a project asset path
-        /// (<c>assets/</c> then one or more segments, forward slashes, no
-        /// <c>.</c> or <c>..</c>), or null when it is one. The component
-        /// descriptor and the Rust <c>#[script(icon = ...)]</c> apply the same
-        /// rule; whether the asset exists is checked when the editor loads the
-        /// script.
-        /// </summary>
-        private static string? ProjectAssetPathError(string? path)
-        {
-            if (path == null)
-                return "it must be a string";
-            if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) ||
-                path.Trim() != path)
-            {
-                return "it has padding or control characters";
-            }
-            if (path.IndexOf('\\') >= 0)
-                return "it must use forward slashes";
-            if (!path.StartsWith("assets/", StringComparison.Ordinal))
-                return "it must start with assets/";
-            if (path.Substring("assets/".Length).Split('/')
-                .Any(segment => segment.Length == 0 || segment == "." || segment == ".."))
-            {
-                return "it must name a file without empty, . or .. segments";
-            }
-            return null;
         }
 
         private static Location? AttributeLocation(AttributeData attr) =>

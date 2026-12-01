@@ -20,53 +20,29 @@ internal static class ParticleEventDispatcher2D
             NativeMethods.acacia_particle_finished2d_events_read, DispatchNativeFinished, "2D finished");
     }
 
-    internal static void DispatchNativeDeaths(ReadOnlySpan<FfiParticleDeathEvent> events)
-    {
-        foreach (var native in events)
-        {
-            ParticleEventDispatcher.RequireDimension(native.Dimension, ParticleSystemNative.Dimension2D);
-            Vector3 position = ParticleEventDispatcher.ToVector3(native.Position);
-            Vector3 velocity = ParticleEventDispatcher.ToVector3(native.Velocity);
-            RuntimeReferenceGuards.RequireFinite(position, nameof(ParticleDeathEvent2D.Position));
-            RuntimeReferenceGuards.RequireFinite(velocity, nameof(ParticleDeathEvent2D.Velocity));
-            RuntimeReferenceGuards.RequireFinite(native.Lifetime, nameof(ParticleDeathEvent2D.Lifetime));
-            if (native.Lifetime < 0f)
-                throw new InvalidOperationException("Particle death event lifetime must be non-negative.");
+    internal static void DispatchNativeDeaths(ReadOnlySpan<FfiParticleDeathEvent> events) =>
+        ParticleEventDispatcher.DispatchDeaths(
+            events,
+            ParticleSystemNative.Dimension2D,
+            static (emitter, position, velocity, lifetime) => new ParticleDeathEvent2D(
+                emitter,
+                ParticleEventDispatcher.ToVector2(position),
+                ParticleEventDispatcher.ToVector2(velocity),
+                lifetime));
 
-            Events.Send(new ParticleDeathEvent2D(
-                ParticleEventDispatcher.NodeOf(native.Emitter),
-                ToVector2(position),
-                ToVector2(velocity),
-                native.Lifetime));
-        }
-    }
+    internal static void DispatchNativeCollisions(ReadOnlySpan<FfiParticleCollisionEvent> events) =>
+        ParticleEventDispatcher.DispatchCollisions(
+            events,
+            ParticleSystemNative.Dimension2D,
+            static (emitter, position, normal, collidedNode) => new ParticleCollisionEvent2D(
+                emitter,
+                ParticleEventDispatcher.ToVector2(position),
+                ParticleEventDispatcher.ToVector2(normal),
+                collidedNode));
 
-    internal static void DispatchNativeCollisions(ReadOnlySpan<FfiParticleCollisionEvent> events)
-    {
-        foreach (var native in events)
-        {
-            ParticleEventDispatcher.RequireDimension(native.Dimension, ParticleSystemNative.Dimension2D);
-            Vector3 position = ParticleEventDispatcher.ToVector3(native.Position);
-            Vector3 normal = ParticleEventDispatcher.ToVector3(native.Normal);
-            RuntimeReferenceGuards.RequireFinite(position, nameof(ParticleCollisionEvent2D.Position));
-            RuntimeReferenceGuards.RequireFinite(normal, nameof(ParticleCollisionEvent2D.Normal));
-
-            Events.Send(new ParticleCollisionEvent2D(
-                ParticleEventDispatcher.NodeOf(native.Emitter),
-                ToVector2(position),
-                ToVector2(normal),
-                ParticleEventDispatcher.NodeOf(native.CollidedEntity)));
-        }
-    }
-
-    internal static void DispatchNativeFinished(ReadOnlySpan<FfiParticleSystemFinishedEvent> events)
-    {
-        foreach (var native in events)
-        {
-            ParticleEventDispatcher.RequireDimension(native.Dimension, ParticleSystemNative.Dimension2D);
-            Events.Send(new ParticleSystemFinishedEvent2D(ParticleEventDispatcher.NodeOf(native.Emitter)));
-        }
-    }
-
-    private static Vector2 ToVector2(Vector3 value) => new(value.X, value.Y);
+    internal static void DispatchNativeFinished(ReadOnlySpan<FfiParticleSystemFinishedEvent> events) =>
+        ParticleEventDispatcher.DispatchFinished(
+            events,
+            ParticleSystemNative.Dimension2D,
+            static emitter => new ParticleSystemFinishedEvent2D(emitter));
 }

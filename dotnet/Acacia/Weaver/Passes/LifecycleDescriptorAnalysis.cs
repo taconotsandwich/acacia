@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -21,7 +22,7 @@ internal static class LifecycleDescriptorAnalysis
             script,
             out IReadOnlyList<ulong> managedStateTypeIds);
         ulong typeId = LifecycleManagedStateKeys.TypeId(script);
-        foreach (LifecycleCallback callback in LifecycleDescriptorModel.Callbacks)
+        foreach (LifecycleCallback callback in LifecycleCallbackContract.Callbacks)
         {
             MethodDefinition? method = LifecycleCallbackResolver.Resolve(script, callback);
             if (method is null)
@@ -33,7 +34,7 @@ internal static class LifecycleDescriptorAnalysis
                 script,
                 method,
                 typeId,
-                callback.Bit,
+                callback.CallbackBit,
                 mode,
                 managedStateTypeIds));
         }

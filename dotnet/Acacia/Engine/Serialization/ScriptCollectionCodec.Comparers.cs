@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Serialization;
 
@@ -164,22 +165,22 @@ internal sealed partial class ScriptCollectionCodec<T>
 
     private static Type ClrTypeForTag(byte tag) => tag switch
     {
-        0 => typeof(float),
-        1 => typeof(int),
-        2 => typeof(bool),
-        3 => typeof(double),
-        4 => typeof(long),
-        5 => typeof(short),
-        6 => typeof(uint),
-        7 => typeof(ulong),
-        8 => typeof(Vector2),
-        9 => typeof(Vector3),
-        10 => typeof(Vector4),
-        11 => typeof(Quaternion),
-        12 => typeof(byte),
-        14 => typeof(sbyte),
-        15 => typeof(ushort),
-        16 => typeof(char),
+        ScriptFieldTagContract.F32 => typeof(float),
+        ScriptFieldTagContract.I32 => typeof(int),
+        ScriptFieldTagContract.Bool => typeof(bool),
+        ScriptFieldTagContract.F64 => typeof(double),
+        ScriptFieldTagContract.I64 => typeof(long),
+        ScriptFieldTagContract.I16 => typeof(short),
+        ScriptFieldTagContract.U32 => typeof(uint),
+        ScriptFieldTagContract.U64 => typeof(ulong),
+        ScriptFieldTagContract.Vector2 => typeof(Vector2),
+        ScriptFieldTagContract.Vector3 => typeof(Vector3),
+        ScriptFieldTagContract.Vector4 => typeof(Vector4),
+        ScriptFieldTagContract.Quaternion => typeof(Quaternion),
+        ScriptFieldTagContract.U8 => typeof(byte),
+        ScriptFieldTagContract.I8 => typeof(sbyte),
+        ScriptFieldTagContract.U16 => typeof(ushort),
+        ScriptFieldTagContract.Char => typeof(char),
         _ => throw new ArgumentOutOfRangeException(nameof(tag), tag, "Unsupported dynamic collection scalar tag."),
     };
 

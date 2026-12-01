@@ -2,6 +2,7 @@ using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
+using Acacia.Shared;
 
 namespace Acacia.Editor;
 
@@ -10,8 +11,8 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterPreviewProvider(EditorHostRequest request)
     {
-        var providerType = RequiredArgument<Type>(request, "providerType");
-        var factory = RequiredArgument<Delegate>(request, "factory");
+        var providerType = request.RequiredArgument<Type>("providerType");
+        var factory = request.RequiredArgument<Delegate>("factory");
         if (!typeof(AssetPreviewProvider).IsAssignableFrom(providerType))
         {
             return EditorHostResponse.Failure(
@@ -85,7 +86,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         RequireId(descriptor.Id, "editor tool id");
         RequireText(descriptor.DisplayName, "editor tool display name");
-        if (BuiltinToolIds.Contains(descriptor.Id))
+        if (EditorDeclarationValidation.IsBuiltinToolId(descriptor.Id))
         {
             throw new ArgumentException(
                 $"Editor tool id '{descriptor.Id}' is a built-in tool id; built-in tools are not declared.");
@@ -100,14 +101,6 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static readonly string[] BuiltinToolIds =
-    {
-        ViewportTool.Select.Id,
-        ViewportTool.Move.Id,
-        ViewportTool.Rotate.Id,
-        ViewportTool.Scale.Id,
-    };
-
     /// <summary>
     /// Requires <paramref name="path"/> to be a project asset path
     /// (<c>assets/</c> then one or more segments, forward slashes, no
@@ -117,26 +110,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     private static void ValidateProjectAssetPath(string path, string label)
     {
         RequireText(path, label);
-        string? reason = null;
-        if (path.Any(c => (char.IsWhiteSpace(c) && c != ' ') || char.IsControl(c)) || path.Trim() != path)
-        {
-            reason = "it has padding or control characters";
-        }
-        else if (path.Contains('\\'))
-        {
-            reason = "it must use forward slashes";
-        }
-        else if (!path.StartsWith("assets/", StringComparison.Ordinal))
-        {
-            reason = "it must start with assets/";
-        }
-        else if (path.Substring("assets/".Length).Split('/')
-            .Any(segment => segment.Length == 0 || segment == "." || segment == ".."))
-        {
-            reason = "it must name a file without empty, . or .. segments";
-        }
-
-        if (reason != null)
+        if (EditorDeclarationValidation.ProjectAssetPathError(path) is string reason)
         {
             throw new ArgumentException($"{label} '{path}' is not a project asset path: {reason}.");
         }
@@ -274,7 +248,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     private static void RequirePath(string path, string label)
     {
         RequireId(path, label);
-        if (path.Split('/').Any(segment => string.IsNullOrWhiteSpace(segment)))
+        if (EditorDeclarationValidation.HasEmptyPathSegment(path))
         {
             throw new ArgumentException($"{label} must not contain empty path segments.");
         }
@@ -303,24 +277,8 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (!request.Arguments.TryGetValue(name, out var value))
-        {
-            throw new ArgumentException($"Editor host route '{request.Api}' requires argument '{name}'.");
-        }
-
-        if (value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
-    }
-
     private static string RequiredString(EditorHostRequest request, string name) =>
-        RequiredArgument<string>(request, name);
+        request.RequiredArgument<string>(name);
 
     private static EditorHostResponse Duplicate(string kind, string id) =>
         EditorHostResponse.Failure(

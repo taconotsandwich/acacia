@@ -15,7 +15,7 @@ public static class NavAreaCosts
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         uint area = NavigationGuards.RequireAreaIndex(areaIndex, nameof(areaIndex));
         NavigationGuards.RequireAreaCost(cost, nameof(cost));
-        ThrowIfFailed(
+        NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_set_area_cost(agent, area, cost),
             "Area cost write failed");
     }
@@ -28,11 +28,5 @@ public static class NavAreaCosts
         float cost = NativeMethods.acacia_nav_get_area_cost(agent, area);
         NavigationGuards.RequireAreaCost(cost, nameof(Get));
         return cost;
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

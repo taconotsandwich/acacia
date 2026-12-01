@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -12,7 +14,7 @@ public sealed partial class Tier1FieldWeavePass
         WovenAggregateField aggregate,
         AggregateRootLeaf leaf,
         FieldDefinition synthetic,
-        ManifestDynamicField manifest,
+        CanonicalDynamicField manifest,
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
@@ -88,7 +90,7 @@ public sealed partial class Tier1FieldWeavePass
         WovenAggregateField aggregate,
         AggregateRootLeaf leaf,
         FieldDefinition synthetic,
-        ManifestDynamicField manifest,
+        CanonicalDynamicField manifest,
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
@@ -165,7 +167,7 @@ public sealed partial class Tier1FieldWeavePass
         WovenAggregateField aggregate,
         AggregateRootLeaf leaf,
         FieldDefinition synthetic,
-        ManifestDynamicField manifest,
+        CanonicalDynamicField manifest,
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,
@@ -194,7 +196,7 @@ public sealed partial class Tier1FieldWeavePass
             manifest.ValueTag,
             valueType,
             manifest.ValueLayout);
-        if (manifest.KeyTag != AggregateCollectionTypeTag &&
+        if (manifest.KeyTag != ScriptFieldTagContract.Aggregate &&
             ScalarTagForType(keyType) != manifest.KeyTag)
         {
             throw new WeaverException(
@@ -275,7 +277,7 @@ public sealed partial class Tier1FieldWeavePass
         WovenAggregateField aggregate,
         AggregateRootLeaf leaf,
         FieldDefinition synthetic,
-        ManifestDynamicField manifest,
+        CanonicalDynamicField manifest,
         ReferenceAggregateRuntimeApi runtime,
         TypeReference valueWriterType,
         MethodReference valueWriterWriteCollectionValue,

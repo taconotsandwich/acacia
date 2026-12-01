@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -22,7 +23,7 @@ namespace Acacia.Weaver.Passes;
 /// the same typeIds, names, callback masks, execution orders, required
 /// components, and disallow-multiple flags — and exposes them behind a public
 /// facade whose namespace, type name, and four method names match the generator
-/// exactly (<see cref="ImportFacadeNaming"/>). The entry assembly's source
+/// exactly (<see cref="GeneratedTypeNaming"/>). The entry assembly's source
 /// generator then discovers and drives this facade identically to a source-built
 /// library, with no reflection and no per-assembly <c>internal</c> access.
 /// </para>
@@ -40,7 +41,8 @@ namespace Acacia.Weaver.Passes;
 /// </remarks>
 public sealed partial class ImportFacadePass : IWeaverPass
 {
-    private static readonly ulong FieldlessScriptLayoutId = ComputeFieldlessScriptLayoutId();
+    private static readonly ulong FieldlessScriptLayoutId =
+        ShippedMetadataCanonicalizer.FieldlessScriptLayoutId;
     private static readonly string SystemAssemblyName =
         typeof(NonSerializedAttribute).Assembly.GetName().Name!;
     private const string EngineAssemblyName = "Acacia.Engine";
@@ -53,17 +55,6 @@ public sealed partial class ImportFacadePass : IWeaverPass
         ManagedTypeNames.ExecutionOrderAttribute;
     private const string RequireComponentAttributeFullName =
         ManagedTypeNames.RequireComponentAttribute;
-    private const ushort CbAwake = 1 << 0;
-    private const ushort CbStart = 1 << 1;
-    private const ushort CbUpdate = 1 << 2;
-    private const ushort CbFixed = 1 << 3;
-    private const ushort CbLate = 1 << 4;
-    private const ushort CbOnEnable = 1 << 5;
-    private const ushort CbOnDisable = 1 << 6;
-    private const ushort CbDestroy = 1 << 7;
-    private const ushort CbApplicationQuit = 1 << 8;
-    private const ushort CbApplicationFocusGained = 1 << 9;
-    private const ushort CbApplicationFocusLost = 1 << 10;
 
     public string Name => "import-facade";
 
@@ -76,9 +67,11 @@ public sealed partial class ImportFacadePass : IWeaverPass
     {
         foreach (TypeDefinition type in EnumerateTypes(module.Types))
         {
-            if (type.Name == ImportFacadeNaming.TypeName &&
+            if (type.Name == GeneratedTypeNaming.ModuleFacadeTypeName &&
                 type.IsPublic &&
-                type.Namespace.StartsWith(ImportFacadeNaming.RootNamespace + ".", System.StringComparison.Ordinal))
+                type.Namespace.StartsWith(
+                    GeneratedTypeNaming.ModuleFacadeRootNamespace + ".",
+                    System.StringComparison.Ordinal))
             {
                 return true;
             }
@@ -254,11 +247,15 @@ public sealed partial class ImportFacadePass : IWeaverPass
                     continue;
                 }
                 string requiredName = requiredType.FullName.Replace('/', '.');
-                bool isScript = TryResolve(requiredType) is { } definition &&
-                    InheritsEngineType(definition, ManagedTypeNames.AcaciaScript);
+                TypeDefinition? resolved = TryResolve(requiredType);
+                bool isScript = resolved is not null &&
+                    InheritsEngineType(resolved, ManagedTypeNames.AcaciaScript);
+                bool isEngineComponent =
+                    resolved?.Module.Assembly.Name.Name == EngineAssemblyName ||
+                    requiredType.Scope.Name == EngineAssemblyName;
                 string key = isScript
                     ? "script://GameAssembly/" + requiredName
-                    : DefaultDescriptorKeyForComponent(requiredType.Name);
+                    : ComponentDescriptorKeys.DescriptorKeyForComponent(requiredType.Name, isEngineComponent);
                 if (!keys.Add(key))
                     continue;
                 required.Add(new RequiredComponent(

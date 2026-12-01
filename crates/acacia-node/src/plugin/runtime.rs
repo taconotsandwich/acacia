@@ -73,7 +73,7 @@ fn lookup_node_dimension_code(world: &World, entity: Entity) -> Option<u8> {
 macro_rules! transform_descriptor {
     ($name:literal, $classification:ident, $dimension:ident) => {
         desc::component_descriptor!(
-            crate::registry::default_descriptor_key_for_component($name),
+            desc::default_descriptor_key_for_component($name),
             $name,
             $name,
             desc::ComponentCategory::Custom("node".into()),

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_api_desc::{default_descriptor_key_for_component, default_descriptor_ref_for_component};
 use acacia_ecs::World;
 use alloc::collections::BTreeMap;
 use alloc::sync::Arc;

@@ -53,17 +53,16 @@ public sealed class TweenPreview : IDisposable
         finally { _lease.Dispose(); _restored = true; }
     }
 
-    private sealed class PreviewLease : SafeHandle
+    private sealed class PreviewLease : NativeTweenHandle
     {
-        internal PreviewLease(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
-        public override bool IsInvalid => handle == IntPtr.Zero;
+        internal PreviewLease(IntPtr pointer) : base(pointer) { }
         protected override bool ReleaseHandle() => NativeMethods.acacia_tween_preview_release(handle) == StatusCode.Ok;
         internal void Control(bool restore, double time)
         {
             bool retained = false;
             try
             {
-                DangerousAddRef(ref retained);
+                Acquire(out retained);
                 TweenLease.Check(restore
                     ? NativeMethods.acacia_tween_preview_restore(DangerousGetHandle())
                     : NativeMethods.acacia_tween_preview_seek(DangerousGetHandle(), time));

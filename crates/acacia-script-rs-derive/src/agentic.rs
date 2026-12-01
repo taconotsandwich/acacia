@@ -10,7 +10,7 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
         args.next()
             .ok_or_else(|| syn::Error::new(proc_macro2::Span::call_site(), "agentic_tool requires a name"))?,
     )?;
-    if name.is_empty() || name.len() > 160 || !name.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c)) {
+    if !acacia_scripting_tools::is_valid_name(&name) {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
             "Invalid agentic tool name",
@@ -42,10 +42,10 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
     let description = description.unwrap_or_default();
     let function: ItemFn = syn::parse2(item)?;
     let sig = &function.sig;
-    if matches!(sig.safety, syn::Safety::Unsafe(_))
-        || sig.abi.is_some()
+    if sig.abi.is_some()
         || sig.variadic.is_some()
-        || !sig.generics.params.is_empty()
+        || crate::syn_ext::reject_generics(&sig.generics, "").is_err()
+        || matches!(sig.safety, syn::Safety::Unsafe(_))
     {
         return Err(syn::Error::new_spanned(
             sig,

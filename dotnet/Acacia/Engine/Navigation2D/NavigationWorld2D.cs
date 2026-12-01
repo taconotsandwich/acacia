@@ -15,9 +15,9 @@ public static class NavigationWorld2D
     public static void BakeScene(int agentTypeId = 0)
     {
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
-        StatusCode status = NativeMethods.acacia_nav2d_bake_scene(agent);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("NavigationWorld2D.BakeScene failed", status));
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav2d_bake_scene(agent),
+            "NavigationWorld2D.BakeScene failed");
     }
 
     /// <summary>
@@ -30,51 +30,22 @@ public static class NavigationWorld2D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
-        unsafe
-        {
-            var ffiStart = ToVec2(start);
-            var ffiGoal = ToVec2(goal);
-
-            uint capacity = 64;
-            while (capacity > 0)
-            {
-                var buffer = new Vec2[capacity];
-                uint count = 0;
-                byte isComplete = 0;
-                float totalLength = 0f;
-                int written;
-                fixed (Vec2* ptr = buffer)
-                {
-                    written = NativeMethods.acacia_nav2d_find_path(
-                        ffiStart,
-                        ffiGoal,
-                        agent,
-                        (IntPtr)ptr,
-                        capacity,
-                        (IntPtr)(&count),
-                        (IntPtr)(&isComplete),
-                        (IntPtr)(&totalLength));
-                }
-                if (written == NavigationGuards.TruncatedCode)
-                {
-                    capacity = GrowCapacity(capacity);
-                    continue;
-                }
-                if (written < 0)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe($"NavigationWorld2D.FindPath failed (rc={written})"));
-                if (count == 0)
-                    return NavPath2D.Empty;
-
-                NavigationGuards.RequireNonNegative(totalLength, nameof(FindPath));
-                return ToPath2D(
-                    buffer,
-                    written,
-                    NavigationGuards.ReadBoolByte(isComplete, nameof(FindPath)),
-                    totalLength);
-            }
-            return NavPath2D.Empty;
-        }
+        Vec2 ffiStart = ToVec2(start);
+        Vec2 ffiGoal = ToVec2(goal);
+        return NavigationGuards.ReadPath<Vec2, NavPath2D>(
+            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav2d_find_path(
+                ffiStart,
+                ffiGoal,
+                agent,
+                ptr,
+                cap,
+                count,
+                complete,
+                totalLen),
+            NavPath2D.Empty,
+            ToPath2D,
+            "NavigationWorld2D.FindPath failed",
+            nameof(FindPath));
     }
 
     /// <summary>
@@ -94,36 +65,12 @@ public static class NavigationWorld2D
             ToVec2(start),
             ToVec2(goal),
             agent);
-        if (handle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Asynchronous nav path request failed"));
-
-        var tcs = new TaskCompletionSource<NavPath2D>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var pending = new PendingContinuation(
-            predicate: () =>
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    NativeMethods.acacia_nav2d_path_handle_destroy(handle);
-                    tcs.TrySetCanceled(cancellationToken);
-                    return true;
-                }
-                return NavigationGuards.ReadBoolByte(
-                    NativeMethods.acacia_nav2d_path_handle_is_complete(handle),
-                    nameof(NativeMethods.acacia_nav2d_path_handle_is_complete));
-            },
-            entityBits: 0,
-            ct: cancellationToken);
-        pending.Register(() =>
-        {
-            if (tcs.Task.IsCompleted)
-                return;
-            NavPath2D path = TakePathFromHandle(handle);
-            NativeMethods.acacia_nav2d_path_handle_destroy(handle);
-            tcs.TrySetResult(path);
-        });
-        ContinuationScheduler.Add(pending);
-        return tcs.Task;
+        return NavigationGuards.FindPathAsync(
+            handle,
+            static h => NativeMethods.acacia_nav2d_path_handle_is_complete(h),
+            TakePathFromHandle,
+            static h => NativeMethods.acacia_nav2d_path_handle_destroy(h),
+            cancellationToken);
     }
 
     /// <summary>
@@ -202,55 +149,21 @@ public static class NavigationWorld2D
         }
     }
 
-    private static uint GrowCapacity(uint capacity)
-    {
-        if (capacity > uint.MaxValue / 2)
-            throw new InvalidOperationException("Nav path capacity exceeded uint range.");
-        return capacity * 2;
-    }
+    private static NavPath2D TakePathFromHandle(ulong handle) =>
+        NavigationGuards.ReadPath<Vec2, NavPath2D>(
+            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav2d_path_handle_try_take(
+                handle,
+                ptr,
+                cap,
+                count,
+                complete,
+                totalLen),
+            NavPath2D.Empty,
+            ToPath2D,
+            "NavigationWorld2D async path read failed",
+            nameof(TakePathFromHandle));
 
-    private static unsafe NavPath2D TakePathFromHandle(ulong handle)
-    {
-        uint capacity = 64;
-        while (capacity > 0)
-        {
-            var buffer = new Vec2[capacity];
-            uint count = 0;
-            byte isComplete = 0;
-            float totalLength = 0f;
-            int written;
-            fixed (Vec2* ptr = buffer)
-            {
-                written = NativeMethods.acacia_nav2d_path_handle_try_take(
-                    handle,
-                    (IntPtr)ptr,
-                    capacity,
-                    (IntPtr)(&count),
-                    (IntPtr)(&isComplete),
-                    (IntPtr)(&totalLength));
-            }
-            if (written == NavigationGuards.TruncatedCode)
-            {
-                capacity = GrowCapacity(capacity);
-                continue;
-            }
-            if (written < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"NavigationWorld2D async path read failed (rc={written})"));
-            if (count == 0)
-                return NavPath2D.Empty;
-
-            NavigationGuards.RequireNonNegative(totalLength, nameof(TakePathFromHandle));
-            return ToPath2D(
-                buffer,
-                written,
-                NavigationGuards.ReadBoolByte(isComplete, nameof(TakePathFromHandle)),
-                totalLength);
-        }
-        return NavPath2D.Empty;
-    }
-
-    private static NavPath2D ToPath2D(Vec2[] buffer, int written, bool isComplete, float totalLength)
+    internal static NavPath2D ToPath2D(Vec2[] buffer, int written, bool isComplete, float totalLength)
     {
         var waypoints = new Vector2[written];
         for (int i = 0; i < written; i++)

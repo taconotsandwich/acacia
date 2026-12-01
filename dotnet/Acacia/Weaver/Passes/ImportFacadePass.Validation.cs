@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
 using System.Text;
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -169,23 +169,12 @@ public sealed partial class ImportFacadePass
         ushort mask = 0;
         foreach (string name in interfaceNames)
         {
-            switch (name)
+            if (name.StartsWith(LifecycleCallbackContract.EngineInterfacePrefix, StringComparison.Ordinal) &&
+                LifecycleCallbackContract.TryGetCallbackBit(
+                    name.Substring(LifecycleCallbackContract.EngineInterfacePrefix.Length),
+                    out ushort bit))
             {
-                case ManagedTypeNames.IStart: mask |= CbStart; break;
-                case ManagedTypeNames.IUpdate: mask |= CbUpdate; break;
-                case ManagedTypeNames.IFixedUpdate: mask |= CbFixed; break;
-                case ManagedTypeNames.ILateUpdate: mask |= CbLate; break;
-                case ManagedTypeNames.IOnDestroy: mask |= CbDestroy; break;
-                case ManagedTypeNames.IAwake: mask |= CbAwake; break;
-                case ManagedTypeNames.IOnEnable: mask |= CbOnEnable; break;
-                case ManagedTypeNames.IOnDisable: mask |= CbOnDisable; break;
-                case ManagedTypeNames.IOnApplicationQuit: mask |= CbApplicationQuit; break;
-                case ManagedTypeNames.IOnApplicationFocusGained:
-                    mask |= CbApplicationFocusGained;
-                    break;
-                case ManagedTypeNames.IOnApplicationFocusLost:
-                    mask |= CbApplicationFocusLost;
-                    break;
+                mask |= bit;
             }
         }
         return mask;
@@ -342,30 +331,6 @@ public sealed partial class ImportFacadePass
                     $"'{ScriptRuntimeFullName}' has no '{name}' overload matching the import weaver's " +
                     "expected shape; the referenced engine assembly is incompatible with this weaver.");
             return module.ImportReference(method);
-        }
-    }
-
-    private static ulong ComputeFieldlessScriptLayoutId()
-    {
-        var bytes = new List<byte>();
-        byte[] marker = Encoding.UTF8.GetBytes("acacia-script-packet-layout-v1");
-        AddUInt32(bytes, checked((uint)marker.Length));
-        bytes.AddRange(marker);
-        bytes.Add(0);
-        AddUInt32(bytes, 0);
-        AddUInt32(bytes, 1);
-        AddUInt32(bytes, 0);
-        AddUInt32(bytes, 0);
-        ulong layoutId = XxHash64.Hash(bytes.ToArray());
-        if (layoutId == 0)
-            throw new InvalidOperationException("The fieldless script layout ID is reserved zero.");
-        return layoutId;
-
-        static void AddUInt32(List<byte> target, uint value)
-        {
-            Span<byte> encoded = stackalloc byte[sizeof(uint)];
-            BinaryPrimitives.WriteUInt32LittleEndian(encoded, value);
-            target.AddRange(encoded.ToArray());
         }
     }
 }

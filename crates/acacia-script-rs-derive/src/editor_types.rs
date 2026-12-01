@@ -38,7 +38,7 @@ pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &Toke
             opens = Some(window_opens(entries, USAGE)?);
             continue;
         }
-        let Some((key, Lit::Str(value))) = named_argument(arg) else {
+        let Some((key, Lit::Str(value))) = crate::syn_ext::named_lit_argument(arg) else {
             return Err(syn::Error::new_spanned(arg, USAGE));
         };
         if !matches!(key.as_str(), "id" | "title" | "category" | "dock" | "instances")
@@ -50,7 +50,7 @@ pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &Toke
     let id = values
         .remove("id")
         .ok_or_else(|| syn::Error::new_spanned(call_site, USAGE))?;
-    if let Some(error) = id_error(&id.value(), "window id") {
+    if let Some(error) = acacia_script_manifest::editor::editor_id_error(&id.value(), "window id") {
         return Err(syn::Error::new_spanned(id, error));
     }
     let id = id.value();
@@ -66,10 +66,7 @@ pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &Toke
     let dock = values
         .remove("dock")
         .unwrap_or_else(|| LitStr::new("Right", name.span()));
-    if !matches!(
-        dock.value().as_str(),
-        "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating"
-    ) {
+    if !acacia_script_manifest::editor::EDITOR_DOCK_AREAS.contains(&dock.value().as_str()) {
         return Err(syn::Error::new_spanned(dock, USAGE));
     }
     let policy = values
@@ -156,7 +153,7 @@ pub(crate) fn overlay_declaration(
     let mut title = None;
     let mut default_display = None;
     for arg in &args {
-        let Some((key, lit)) = named_argument(arg) else {
+        let Some((key, lit)) = crate::syn_ext::named_lit_argument(arg) else {
             return Err(syn::Error::new_spanned(arg, USAGE));
         };
         match (key.as_str(), lit) {
@@ -170,7 +167,7 @@ pub(crate) fn overlay_declaration(
         return Err(syn::Error::new_spanned(call_site, USAGE));
     };
     let value = id.value();
-    if let Some(error) = id_error(&value, "overlay id") {
+    if let Some(error) = acacia_script_manifest::editor::editor_id_error(&value, "overlay id") {
         return Err(syn::Error::new_spanned(id, format!("{LABEL} on `{name}`: {error}")));
     }
     let title = title
@@ -221,7 +218,7 @@ pub(crate) fn settings_declaration(
     let mut scope = None;
     let mut keywords = None;
     for arg in args {
-        match named_argument(&arg) {
+        match crate::syn_ext::named_lit_argument(&arg) {
             Some((key, Lit::Str(value))) if key == "scope" && scope.is_none() => scope = Some(value.clone()),
             None if keywords.is_none() => match keyword_array(&arg) {
                 Some(values) => keywords = Some(values),
@@ -231,7 +228,7 @@ pub(crate) fn settings_declaration(
         }
     }
     let value = path.value();
-    if let Some(error) = settings_path_error(&value) {
+    if let Some(error) = acacia_script_manifest::editor::settings_path_error(&value) {
         return Err(syn::Error::new_spanned(path, format!("{LABEL} on `{name}`: {error}")));
     }
     let scope = match scope {
@@ -271,14 +268,10 @@ fn expand(
     item: TokenStream,
     declarations: impl FnOnce(Args, &DeriveInput) -> syn::Result<TokenStream>,
 ) -> TokenStream {
-    let expanded = syn::parse2::<DeriveInput>(item.clone()).and_then(|input| {
-        if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
-            let name = &input.ident;
-            return Err(syn::Error::new_spanned(
-                &input.generics,
-                format!("{label} type `{name}` must not be generic"),
-            ));
-        }
+    crate::syn_ext::expand_keeping_item(&item, || {
+        let input: DeriveInput = syn::parse2(item.clone())?;
+        let name = &input.ident;
+        crate::syn_ext::reject_generics(&input.generics, format!("{label} type `{name}` must not be generic"))?;
         let args = Args::parse_terminated.parse2(attr)?;
         let declarations = declarations(args, &input)?;
         Ok(quote! {
@@ -288,25 +281,7 @@ fn expand(
                 #declarations
             };
         })
-    });
-    expanded.unwrap_or_else(|error| {
-        let error = error.to_compile_error();
-        quote! { #error #item }
     })
-}
-
-/// The name and literal value of a `name = <literal>` argument.
-fn named_argument(arg: &Expr) -> Option<(String, &Lit)> {
-    let Expr::Assign(assign) = arg else {
-        return None;
-    };
-    let Expr::Path(path) = assign.left.as_ref() else {
-        return None;
-    };
-    let Expr::Lit(ExprLit { lit, .. }) = assign.right.as_ref() else {
-        return None;
-    };
-    Some((path.path.get_ident()?.to_string(), lit))
 }
 
 /// The string literals of a `keywords = ["..", ..]` argument.
@@ -332,34 +307,6 @@ fn keyword_array(arg: &Expr) -> Option<Vec<LitStr>> {
             _ => None,
         })
         .collect()
-}
-
-/// The C# settings path rules: not empty, no surrounding whitespace, no
-/// empty segments.
-fn settings_path_error(path: &str) -> Option<String> {
-    if path.trim().is_empty() {
-        return Some("the settings path must not be empty".to_owned());
-    }
-    if path.trim() != path {
-        return Some(format!(
-            "settings path '{path}' must not have leading or trailing whitespace"
-        ));
-    }
-    if path.split('/').any(|segment| segment.trim().is_empty()) {
-        return Some(format!("settings path '{path}' must not contain empty segments"));
-    }
-    None
-}
-
-/// The C# id rules: not empty, no surrounding whitespace.
-fn id_error(id: &str, label: &str) -> Option<String> {
-    if id.trim().is_empty() {
-        return Some(format!("the {label} must not be empty"));
-    }
-    if id.trim() != id {
-        return Some(format!("{label} '{id}' must not have leading or trailing whitespace"));
-    }
-    None
 }
 
 #[cfg(test)]

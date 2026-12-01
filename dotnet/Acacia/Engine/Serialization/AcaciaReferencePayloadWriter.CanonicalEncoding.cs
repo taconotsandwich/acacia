@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Serialization;
 
@@ -380,27 +381,27 @@ internal sealed record ScriptReferenceCapturedDynamicField(
 
 internal static class ScriptReferenceWireEncoding
 {
-    internal const byte FixedTagF32 = 0;
-    internal const byte FixedTagI32 = 1;
-    internal const byte FixedTagBool = 2;
-    internal const byte FixedTagF64 = 3;
-    internal const byte FixedTagI64 = 4;
-    internal const byte FixedTagI16 = 5;
-    internal const byte FixedTagU32 = 6;
-    internal const byte FixedTagU64 = 7;
-    internal const byte FixedTagVector2 = 8;
-    internal const byte FixedTagVector3 = 9;
-    internal const byte FixedTagVector4 = 10;
-    internal const byte FixedTagQuaternion = 11;
-    internal const byte FixedTagU8 = 12;
-    internal const byte DynamicTagString = 13;
-    internal const byte FixedTagI8 = 14;
-    internal const byte FixedTagU16 = 15;
-    internal const byte FixedTagChar = 16;
-    internal const byte FixedTagAssetReference = 17;
-    internal const byte FixedTagNodeReference = 18;
-    internal const byte DynamicTagAggregate = 19;
-    internal const byte FixedTagReferenceRid = 20;
+    internal const byte FixedTagF32 = ScriptFieldTagContract.F32;
+    internal const byte FixedTagI32 = ScriptFieldTagContract.I32;
+    internal const byte FixedTagBool = ScriptFieldTagContract.Bool;
+    internal const byte FixedTagF64 = ScriptFieldTagContract.F64;
+    internal const byte FixedTagI64 = ScriptFieldTagContract.I64;
+    internal const byte FixedTagI16 = ScriptFieldTagContract.I16;
+    internal const byte FixedTagU32 = ScriptFieldTagContract.U32;
+    internal const byte FixedTagU64 = ScriptFieldTagContract.U64;
+    internal const byte FixedTagVector2 = ScriptFieldTagContract.Vector2;
+    internal const byte FixedTagVector3 = ScriptFieldTagContract.Vector3;
+    internal const byte FixedTagVector4 = ScriptFieldTagContract.Vector4;
+    internal const byte FixedTagQuaternion = ScriptFieldTagContract.Quaternion;
+    internal const byte FixedTagU8 = ScriptFieldTagContract.U8;
+    internal const byte DynamicTagString = ScriptFieldTagContract.String;
+    internal const byte FixedTagI8 = ScriptFieldTagContract.I8;
+    internal const byte FixedTagU16 = ScriptFieldTagContract.U16;
+    internal const byte FixedTagChar = ScriptFieldTagContract.Char;
+    internal const byte FixedTagAssetReference = ScriptFieldTagContract.AssetRef;
+    internal const byte FixedTagNodeReference = ScriptFieldTagContract.WorldRef;
+    internal const byte DynamicTagAggregate = ScriptFieldTagContract.Aggregate;
+    internal const byte FixedTagReferenceRid = ScriptFieldTagContract.ReferenceRid;
 
     /// <summary>A new four-byte <c>-1</c> length prefix: the wire form of a null string or collection.</summary>
     internal static byte[] NullPayload() => [0xFF, 0xFF, 0xFF, 0xFF];
@@ -425,23 +426,8 @@ internal static class ScriptReferenceWireEncoding
     /// The byte width of a fixed-width serialized type tag. False for the string, aggregate and RID
     /// tags and for unknown tags.
     /// </summary>
-    internal static bool TryGetFixedWidth(byte serializedTypeTag, out int width)
-    {
-        width = serializedTypeTag switch
-        {
-            FixedTagBool or FixedTagU8 or FixedTagI8 => 1,
-            FixedTagI16 or FixedTagU16 or FixedTagChar => 2,
-            FixedTagF32 or FixedTagI32 or FixedTagU32 => 4,
-            FixedTagF64 or FixedTagI64 or FixedTagU64 or FixedTagVector2 => 8,
-            FixedTagVector3 => 12,
-            FixedTagVector4 or
-                FixedTagQuaternion or
-                FixedTagAssetReference or
-                FixedTagNodeReference => 16,
-            _ => 0,
-        };
-        return width != 0;
-    }
+    internal static bool TryGetFixedWidth(byte serializedTypeTag, out int width) =>
+        ScriptFieldTagContract.TryGetWireFixedWidth(serializedTypeTag, out width);
 
     internal static byte[] EncodeUnmanaged<T>(T value, byte serializedTypeTag)
         where T : unmanaged

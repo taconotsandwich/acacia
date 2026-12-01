@@ -47,82 +47,37 @@ namespace Acacia.SourceGenerator
 
         private static ParseResult Parse(string path, string? text)
         {
-            if (text == null)
+            TomlTable? root = GeneratorToml.TryParseTypedDocument(text, MorphBindingType, out string? parseError);
+            if (parseError != null)
             {
-                return new ParseResult(path, null, null);
+                return new ParseResult(path, null, parseError);
             }
-
-            string? type = null;
-            string? className = null;
-            var targets = new List<Target>();
-            string? targetName = null;
-            bool inTarget = false;
-            string? error = null;
-
-            void FlushTarget()
-            {
-                if (!inTarget)
-                {
-                    return;
-                }
-                if (targetName == null)
-                {
-                    error ??= "every [[targets]] table requires a string 'name' field";
-                }
-                else
-                {
-                    targets.Add(new Target(targetName, GeneratorNaming.ManagedPropertyName(targetName)));
-                }
-                targetName = null;
-                inTarget = false;
-            }
-
-            foreach (string line in text.Split('\n'))
-            {
-                string trimmed = line.Trim();
-                if (trimmed == "[[targets]]")
-                {
-                    FlushTarget();
-                    inTarget = true;
-                    continue;
-                }
-                if (trimmed.StartsWith("[[", StringComparison.Ordinal))
-                {
-                    FlushTarget();
-                    continue;
-                }
-
-                if (inTarget)
-                {
-                    if (GeneratorToml.TryReadStringAssignment(trimmed, "name", out string? name))
-                    {
-                        targetName = name;
-                    }
-                    continue;
-                }
-
-                if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? parsedType))
-                {
-                    type = parsedType;
-                }
-                else if (GeneratorToml.TryReadStringAssignment(trimmed, "class_name", out string? parsedClassName))
-                {
-                    className = parsedClassName;
-                }
-            }
-
-            FlushTarget();
-
             // Material descriptors share the .acaciadata extension, so anything that is
             // not a morph binding belongs to another generator and is left untouched.
-            if (type != MorphBindingType)
+            if (root == null)
             {
                 return new ParseResult(path, null, null);
             }
-            if (error != null)
+
+            var targets = new List<Target>();
+            if (root.TryGetValue("targets", out object? targetsValue))
             {
-                return new ParseResult(path, null, error);
+                if (!(targetsValue is List<object> targetTables))
+                {
+                    return new ParseResult(path, null, "'targets' must be a list of [[targets]] tables");
+                }
+                foreach (object item in targetTables)
+                {
+                    string? targetName = item is TomlTable table ? table.OptionalString("name") : null;
+                    if (targetName == null)
+                    {
+                        return new ParseResult(path, null, "every [[targets]] table requires a string 'name' field");
+                    }
+                    targets.Add(new Target(targetName, GeneratorNaming.ManagedPropertyName(targetName)));
+                }
             }
+
+            string? className = root.OptionalString("class_name");
             if (className == null)
             {
                 return new ParseResult(path, null, "a string 'class_name' field is required");

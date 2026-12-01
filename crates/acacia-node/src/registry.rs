@@ -8,7 +8,7 @@ use acacia_core::__private::collections::HashMap;
 use acacia_api_desc::{ComponentCategory, ComponentClassification};
 use acacia_api_desc::{
     ComponentDescriptor, ComponentDimension, DescriptorId, DescriptorKey, DescriptorRef, FieldDescriptor, FieldId,
-    FieldType,
+    FieldType, default_descriptor_key_for_component, default_descriptor_ref_for_component,
 };
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{Resource, World};
@@ -468,10 +468,6 @@ fn serde_default_descriptor<T: 'static + NodeRegistrationComponent + Default>(
     };
     descriptor
 }
-
-mod default_keys;
-
-pub use default_keys::{default_descriptor_key_for_component, default_descriptor_ref_for_component};
 
 fn find_field_path_by_id(
     component_key: &DescriptorKey,

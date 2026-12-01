@@ -240,3 +240,18 @@ fn multi_namespace_model() -> ApiModel {
 }
 
 include!("package_tests.rs");
+
+#[test]
+fn component_descriptor_keys_cover_every_canonical_entry_within_width_limit() {
+    let emitted = emit_csharp_component_descriptor_keys();
+    assert!(emitted.contains("namespace Acacia.Shared"));
+    assert!(emitted.contains("internal static string DefaultDescriptorKeyForComponent(string name)"));
+    for &(component, key) in acacia_api_desc::DEFAULT_COMPONENT_DESCRIPTOR_KEYS {
+        assert!(emitted.contains(component), "missing component {component}");
+        assert!(emitted.contains(key), "missing key {key}");
+    }
+    assert!(
+        emitted.lines().all(|line| line.chars().count() <= 120),
+        "ComponentDescriptorKeys.g.cs exceeded 120 cols"
+    );
+}

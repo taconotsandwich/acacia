@@ -80,28 +80,33 @@ internal sealed record CanonicalTypeMetadata(
     ulong TypeId,
     IReadOnlyList<CanonicalFixedField> FixedFields,
     IReadOnlyList<CanonicalDynamicField> DynamicFields,
+    IReadOnlyList<CanonicalAggregateField> AggregateFields,
     CanonicalStructLayout Layout,
     ulong LayoutFingerprint,
     ulong NetworkSchemaId,
     byte[] LayoutSignature,
     string WovenFieldTable,
+    IReadOnlyDictionary<string, uint> FieldIds,
     bool IsReferenceType);
 
 internal sealed record CanonicalFixedField(
     string Name,
     string RustType,
+    IReadOnlyList<string> MemberPath,
     int Size,
     int Align,
     byte TypeTag,
     bool Replicated,
     bool Predict,
     bool Interpolate,
+    bool HasInitializer,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract,
     IReadOnlyList<string> FormerNames);
 
 internal sealed record CanonicalDynamicField(
     string Name,
+    IReadOnlyList<string> MemberPath,
     byte Kind,
     byte ElementTag,
     byte KeyTag,
@@ -109,6 +114,7 @@ internal sealed record CanonicalDynamicField(
     bool Replicated,
     bool Predict,
     bool Interpolate,
+    bool HasInitializer,
     JsonElement DefaultValue,
     CanonicalReferenceContract? ReferenceContract,
     IReadOnlyList<CanonicalAggregateLeaf> ElementLayout,
@@ -120,7 +126,16 @@ internal sealed record CanonicalAggregateLeaf(
     string Path,
     byte Tag,
     CanonicalReferenceContract? ReferenceContract,
-    IReadOnlyList<string> FormerNames);
+    IReadOnlyList<string> FormerNames)
+{
+    internal string[] PathSegments { get; } = Path.Split('.');
+}
+
+internal sealed record CanonicalAggregateField(
+    string Name,
+    IReadOnlyList<string> MemberPath,
+    string TypeName,
+    bool IsValueType);
 
 internal sealed record CanonicalReferenceContract(
     string DeclaredType,
@@ -138,6 +153,7 @@ internal sealed record CanonicalStructLayout(
 internal sealed class ManifestDocument
 {
     [JsonPropertyName("schemaVersion")]
+    [JsonRequired]
     public int SchemaVersion { get; init; }
 
     [JsonPropertyName("types")]
@@ -153,6 +169,7 @@ internal sealed class ManifestType
     public string? FullName { get; init; }
 
     [JsonPropertyName("typeId")]
+    [JsonRequired]
     public ulong TypeId { get; init; }
 
     [JsonPropertyName("factoryEligible")]
@@ -165,7 +182,23 @@ internal sealed class ManifestType
     public ManifestDynamicField[]? DynamicFields { get; init; }
 
     [JsonPropertyName("aggregateFields")]
-    public JsonElement[]? AggregateFields { get; init; }
+    public ManifestAggregateField[]? AggregateFields { get; init; }
+}
+
+internal sealed class ManifestAggregateField
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("memberPath")]
+    public string[]? MemberPath { get; init; }
+
+    [JsonPropertyName("typeName")]
+    public string? TypeName { get; init; }
+
+    [JsonPropertyName("isValueType")]
+    [JsonRequired]
+    public bool IsValueType { get; init; }
 }
 
 internal sealed class ManifestFixedField
@@ -177,12 +210,15 @@ internal sealed class ManifestFixedField
     public string? RustType { get; init; }
 
     [JsonPropertyName("size")]
+    [JsonRequired]
     public int Size { get; init; }
 
     [JsonPropertyName("align")]
+    [JsonRequired]
     public int Align { get; init; }
 
     [JsonPropertyName("typeTag")]
+    [JsonRequired]
     public int TypeTag { get; init; }
 
     [JsonPropertyName("replicated")]
@@ -198,6 +234,7 @@ internal sealed class ManifestFixedField
     public bool Interpolate { get; init; }
 
     [JsonPropertyName("hasInitializer")]
+    [JsonRequired]
     public bool HasInitializer { get; init; }
 
     [JsonPropertyName("defaultValue")]
@@ -219,15 +256,19 @@ internal sealed class ManifestDynamicField
     public string? Name { get; init; }
 
     [JsonPropertyName("kind")]
+    [JsonRequired]
     public int Kind { get; init; }
 
     [JsonPropertyName("elementTag")]
+    [JsonRequired]
     public int ElementTag { get; init; }
 
     [JsonPropertyName("keyTag")]
+    [JsonRequired]
     public int KeyTag { get; init; }
 
     [JsonPropertyName("valueTag")]
+    [JsonRequired]
     public int ValueTag { get; init; }
 
     [JsonPropertyName("replicated")]
@@ -243,6 +284,7 @@ internal sealed class ManifestDynamicField
     public bool Interpolate { get; init; }
 
     [JsonPropertyName("hasInitializer")]
+    [JsonRequired]
     public bool HasInitializer { get; init; }
 
     [JsonPropertyName("defaultValue")]
@@ -273,6 +315,7 @@ internal sealed class ManifestAggregateLeaf
     public string? Path { get; init; }
 
     [JsonPropertyName("tag")]
+    [JsonRequired]
     public int Tag { get; init; }
 
     [JsonPropertyName("referenceContract")]
@@ -297,5 +340,6 @@ internal sealed class ManifestReferenceImplementer
     public string? FullName { get; init; }
 
     [JsonPropertyName("typeId")]
+    [JsonRequired]
     public ulong TypeId { get; init; }
 }

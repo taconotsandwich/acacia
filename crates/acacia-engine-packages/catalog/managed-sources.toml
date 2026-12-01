@@ -169,6 +169,8 @@ files = [
   "ReloadBridge.Testing.cs",
   "RequireComponentAttribute.cs",
   "RuntimeReferenceGuards.cs",
+  "../Shared/AcaciaNaming.cs",
+  "../Shared/ScriptFieldTagContract.cs",
   "ScriptBlobNativeMethods.cs",
   "ScriptBridge.Lifecycle.cs",
   "ScriptBridge.Methods.cs",
@@ -263,6 +265,7 @@ files = [
   "Enablement/Zone2D.g.cs",
   "Zone3D.cs",
   "Enablement/Zone3D.g.cs",
+  "ZoneInterop.cs",
   "ZoneLayerMask.cs",
   "ZoneProfile.cs",
 ]
@@ -512,6 +515,7 @@ files = [
 requirements = [["acacia-cameras"]]
 files = [
   "Cameras/CameraChannel.cs",
+  "Cameras/CameraCore.cs",
   "Cameras/CinemachineGuards.cs",
 ]
 
@@ -607,7 +611,7 @@ files = [
   "InputHandlerInfo.cs",
   "InputIntentReads.cs",
   "InputHandlerTable.cs",
-  "InputKeyHash.cs",
+  "../Shared/XxHash64.cs",
   "InputSession.cs",
   "InputDeviceProvider.cs",
   "InputProviderRuntime.cs",
@@ -1193,8 +1197,9 @@ files = [
   "ProjectTestEditorHost.cs",
   "Properties/AssemblyInfo.cs",
   "Reflection.cs",
-  "Shared/EditorShortcutChord.cs",
-  "Shared/EditorToolIcon.cs",
+  "../Shared/EditorDeclarationValidation.cs",
+  "../Shared/EditorShortcutChord.cs",
+  "../Shared/EditorToolIcon.cs",
   "World.cs",
 ]
 

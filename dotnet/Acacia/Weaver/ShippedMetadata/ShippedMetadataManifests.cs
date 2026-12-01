@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
@@ -188,7 +189,7 @@ public static partial class ShippedMetadataCompiler
                 "displayName",
                 assembly.AssemblyIdentity,
                 "descriptor");
-            if (!string.Equals(id, DescriptorIdForKey(key), StringComparison.Ordinal) ||
+            if (!string.Equals(id, DescriptorIdContract.DescriptorId(key), StringComparison.Ordinal) ||
                 !string.Equals(name, SimpleName(ownerName), StringComparison.Ordinal))
             {
                 throw new WeaverException(

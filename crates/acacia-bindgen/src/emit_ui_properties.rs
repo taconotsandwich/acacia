@@ -37,15 +37,7 @@ pub const CSHARP_KEYWORD_IDS_PATH: &str = "Engine/UI/UiKeywordId.g.cs";
 /// A keyword spelled as several words joins them the same way, so `row dense`
 /// is `RowDense`.
 pub(crate) fn pascal_case(css_name: &str) -> String {
-    let mut out = String::with_capacity(css_name.len());
-    for word in css_name.split(['-', ' ']) {
-        let mut chars = word.chars();
-        if let Some(first) = chars.next() {
-            out.extend(first.to_uppercase());
-            out.push_str(chars.as_str());
-        }
-    }
-    out
+    crate::type_size::pascal_case_on(css_name, &['-', ' '])
 }
 
 /// Every property identifier with the name managed code spells it by, in

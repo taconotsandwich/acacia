@@ -11,8 +11,6 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorSettingsPageHost
 {
-    private static long nextInstance;
-
     private readonly Dictionary<string, Func<SettingsPage>> factories = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SettingsPage> pages = new(StringComparer.Ordinal);
     private ShownPage? shown;
@@ -81,31 +79,11 @@ internal sealed class ManagedEditorSettingsPageHost
             return;
         }
 
-        try
-        {
-            if (entry.Canvas != canvas)
-            {
-                entry.Canvas = canvas;
-                entry.Cursor = null;
-                entry.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
-            }
-
-            var actions = EditorActionReads.Unread(
-                entry.Gui.Presentation.ReadActions,
-                entry.Cursor,
-                failure => EditorReports.Error($"Acacia editor settings page '{entry.Path}': {failure}"));
-            entry.Cursor = actions.NextCursor;
-            foreach (var action in actions.Events)
-            {
-                if (!ReferenceEquals(shown, entry))
-                    break;
-                entry.Gui.Dispatch(action);
-            }
-        }
-        catch (Exception error)
-        {
-            EditorReports.Error($"Acacia editor settings page '{entry.Path}' presentation failed: {error}");
-        }
+        entry.Session.PresentAndDispatch(
+            canvas,
+            $"Acacia editor settings page '{entry.Path}'",
+            $"Acacia editor settings page '{entry.Path}' presentation failed",
+            () => ReferenceEquals(shown, entry));
     }
 
     private void Enter(string path, List<string> failures)
@@ -170,17 +148,14 @@ internal sealed class ManagedEditorSettingsPageHost
         {
             Path = path;
             Page = page;
-            Gui = new EditorGui(() => Repaints++);
+            Session = new EditorSurfaceSession(new EditorGui(() => Repaints++));
         }
 
         public string Path { get; }
         public SettingsPage Page { get; }
-        public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
-        public EditorGui Gui { get; }
-        public ulong Canvas { get; set; }
-
-        /// <summary>Where the page stopped reading its canvas's actions; null before its first read.</summary>
-        public UiActionCursor? Cursor { get; set; }
+        public EditorSurfaceSession Session { get; }
+        public ulong Instance => Session.Instance;
+        public EditorGui Gui => Session.Gui;
         public ulong Repaints { get; private set; }
     }
 }

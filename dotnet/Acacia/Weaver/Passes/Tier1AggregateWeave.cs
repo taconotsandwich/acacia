@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -11,7 +13,7 @@ public sealed partial class Tier1FieldWeavePass
             string manifestTypeName,
             TypeDefinition declaringType,
             FieldDefinition field,
-            ManifestAggregateField manifest,
+            CanonicalAggregateField manifest,
             IReadOnlyList<AggregateRootLeaf> leaves,
             IReadOnlyList<AggregateNode> nodes)
         {
@@ -26,7 +28,7 @@ public sealed partial class Tier1FieldWeavePass
         public string ManifestTypeName { get; }
         public TypeDefinition DeclaringType { get; }
         public FieldDefinition Field { get; }
-        public ManifestAggregateField Manifest { get; }
+        public CanonicalAggregateField Manifest { get; }
         public IReadOnlyList<AggregateRootLeaf> Leaves { get; }
         public IReadOnlyList<AggregateNode> Nodes { get; }
         public MethodDefinition Getter { get; set; } = null!;
@@ -42,9 +44,9 @@ public sealed partial class Tier1FieldWeavePass
         public AggregateRootLeaf(
             string storageName,
             IReadOnlyList<ResolvedAggregateSegment> segments,
-            ManifestField? fixedField,
+            CanonicalFixedField? fixedField,
             int fixedOffset,
-            ManifestDynamicField? dynamicField)
+            CanonicalDynamicField? dynamicField)
         {
             StorageName = storageName;
             Segments = segments;
@@ -57,9 +59,9 @@ public sealed partial class Tier1FieldWeavePass
         public uint FieldId { get; set; }
         public IReadOnlyList<ResolvedAggregateSegment> Segments { get; }
         public TypeReference ValueType => Segments[^1].ValueType;
-        public ManifestField? FixedField { get; }
+        public CanonicalFixedField? FixedField { get; }
         public int FixedOffset { get; }
-        public ManifestDynamicField? DynamicField { get; }
+        public CanonicalDynamicField? DynamicField { get; }
         public MethodDefinition Getter { get; set; } = null!;
         public MethodDefinition Setter { get; set; } = null!;
         public WovenArrayField? Array { get; set; }
@@ -81,11 +83,11 @@ public sealed partial class Tier1FieldWeavePass
 
     private static Dictionary<FieldDefinition, WovenAggregateField> BuildAggregatePlan(
         ModuleDefinition module,
-        IReadOnlyList<ManifestType> manifestTypes)
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var plan = new Dictionary<FieldDefinition, WovenAggregateField>();
 
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             TypeDefinition scriptType;
             try
@@ -97,16 +99,16 @@ public sealed partial class Tier1FieldWeavePass
                 continue;
             }
 
-            int[] offsets = ComputeLayout(manifestType.FixedFields);
-            var fixedOffsets = new Dictionary<ManifestField, int>();
-            for (int index = 0; index < manifestType.FixedFields.Count; index++)
+            var fixedOffsets = new Dictionary<CanonicalFixedField, int>();
+            for (int index = 0; index < manifestType.Layout.Fields.Count; index++)
             {
-                fixedOffsets.Add(manifestType.FixedFields[index], offsets[index]);
+                CanonicalFieldLayout layoutField = manifestType.Layout.Fields[index];
+                fixedOffsets.Add(layoutField.Field, layoutField.Offset);
             }
 
-            var aggregateByPath = new Dictionary<string, ManifestAggregateField>(
+            var aggregateByPath = new Dictionary<string, CanonicalAggregateField>(
                 System.StringComparer.Ordinal);
-            foreach (ManifestAggregateField aggregate in manifestType.AggregateFields)
+            foreach (CanonicalAggregateField aggregate in manifestType.AggregateFields)
             {
                 string key = string.Join("\u001f", aggregate.MemberPath);
                 if (!aggregateByPath.TryAdd(key, aggregate))
@@ -117,10 +119,10 @@ public sealed partial class Tier1FieldWeavePass
                 }
             }
             var consumedAggregatePaths = new HashSet<string>(System.StringComparer.Ordinal);
-            var consumedFixedFields = new HashSet<ManifestField>();
-            var consumedDynamicFields = new HashSet<ManifestDynamicField>();
+            var consumedFixedFields = new HashSet<CanonicalFixedField>();
+            var consumedDynamicFields = new HashSet<CanonicalDynamicField>();
 
-            foreach (ManifestAggregateField rootManifest in manifestType.AggregateFields.Where(
+            foreach (CanonicalAggregateField rootManifest in manifestType.AggregateFields.Where(
                          aggregate => aggregate.MemberPath.Count == 1))
             {
                 consumedAggregatePaths.Add(string.Join("\u001f", rootManifest.MemberPath));
@@ -145,7 +147,7 @@ public sealed partial class Tier1FieldWeavePass
                 var leaves = new List<AggregateRootLeaf>();
                 var nodes = new Dictionary<string, AggregateNode>(System.StringComparer.Ordinal);
 
-                foreach (ManifestField fixedField in manifestType.FixedFields.Where(field =>
+                foreach (CanonicalFixedField fixedField in manifestType.FixedFields.Where(field =>
                              IsNestedUnder(field.MemberPath, rootName)))
                 {
                     consumedFixedFields.Add(fixedField);
@@ -155,7 +157,7 @@ public sealed partial class Tier1FieldWeavePass
                         rootField.FieldType,
                         relativePath,
                         $"aggregate root '{rootField.FullName}' fixed leaf '{fixedField.Name}'");
-                    if (fixedField.Tag == SerializedReferenceRidTypeTag)
+                    if (fixedField.TypeTag == ScriptFieldTagContract.ReferenceRid)
                     {
                         _ = ClassifyAggregateFixedLeaf(
                             fixedField,
@@ -170,11 +172,11 @@ public sealed partial class Tier1FieldWeavePass
                         fixedOffsets[fixedField],
                         null)
                     {
-                        FieldId = CanonicalFieldId(manifestType, fixedField.Name),
+                        FieldId = manifestType.FieldIds[fixedField.Name],
                     });
                 }
 
-                foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields.Where(field =>
+                foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields.Where(field =>
                              IsNestedUnder(field.MemberPath, rootName)))
                 {
                     consumedDynamicFields.Add(dynamicField);
@@ -200,7 +202,7 @@ public sealed partial class Tier1FieldWeavePass
                         0,
                         dynamicField)
                     {
-                        FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                        FieldId = manifestType.FieldIds[dynamicField.Name],
                     });
                 }
 
@@ -213,7 +215,7 @@ public sealed partial class Tier1FieldWeavePass
                 foreach (AggregateNode node in nodes.Values)
                 {
                     string fullKey = rootName + "\u001f" + node.Key;
-                    if (!aggregateByPath.TryGetValue(fullKey, out ManifestAggregateField? manifestNode))
+                    if (!aggregateByPath.TryGetValue(fullKey, out CanonicalAggregateField? manifestNode))
                     {
                         throw new WeaverException(
                             $"aggregate root '{rootField.FullName}' is missing aggregateFields metadata " +
@@ -247,7 +249,7 @@ public sealed partial class Tier1FieldWeavePass
                 plan.Add(rootField, candidate);
             }
 
-            ManifestAggregateField? staleAggregate = manifestType.AggregateFields.FirstOrDefault(
+            CanonicalAggregateField? staleAggregate = manifestType.AggregateFields.FirstOrDefault(
                 aggregate => !consumedAggregatePaths.Contains(
                     string.Join("\u001f", aggregate.MemberPath)));
             if (staleAggregate is not null)
@@ -258,9 +260,9 @@ public sealed partial class Tier1FieldWeavePass
                     "and compiled assembly are out of step; rebuild.");
             }
 
-            ManifestField? orphanFixed = manifestType.FixedFields.FirstOrDefault(field =>
+            CanonicalFixedField? orphanFixed = manifestType.FixedFields.FirstOrDefault(field =>
                 field.MemberPath.Count > 1 && !consumedFixedFields.Contains(field));
-            ManifestDynamicField? orphanDynamic = manifestType.DynamicFields.FirstOrDefault(field =>
+            CanonicalDynamicField? orphanDynamic = manifestType.DynamicFields.FirstOrDefault(field =>
                 field.MemberPath.Count > 1 && !consumedDynamicFields.Contains(field));
             if (orphanFixed is not null || orphanDynamic is not null)
             {

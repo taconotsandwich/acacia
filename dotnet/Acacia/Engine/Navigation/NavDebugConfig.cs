@@ -47,7 +47,7 @@ public static class NavDebugConfig
         get => _enabled;
         set
         {
-            ThrowIfFailed(
+            NavigationGuards.ThrowIfFailed(
                 NativeMethods.acacia_nav_debug_set_enabled(value ? (byte)1 : (byte)0),
                 "Navigation debug enabled change failed");
             _enabled = value;
@@ -66,7 +66,7 @@ public static class NavDebugConfig
             unsafe
             {
                 uint bits;
-                ThrowIfFailed(
+                NavigationGuards.ThrowIfFailed(
                     NativeMethods.acacia_nav_debug_get_flags((IntPtr)(&bits)),
                     "Navigation debug flags read failed");
                 _flags = (NavDebugFlags)bits;
@@ -75,7 +75,7 @@ public static class NavDebugConfig
         }
         set
         {
-            ThrowIfFailed(
+            NavigationGuards.ThrowIfFailed(
                 NativeMethods.acacia_nav_debug_set_flags((uint)value),
                 "Navigation debug flags change failed");
             _flags = value;
@@ -93,7 +93,7 @@ public static class NavDebugConfig
             unsafe
             {
                 float native;
-                ThrowIfFailed(
+                NavigationGuards.ThrowIfFailed(
                     NativeMethods.acacia_nav_debug_get_overlay_alpha((IntPtr)(&native)),
                     "Navigation debug overlay alpha read failed");
                 NavigationGuards.RequireFinite(native, nameof(OverlayAlpha));
@@ -106,16 +106,10 @@ public static class NavDebugConfig
         set
         {
             NavigationGuards.RequireFinite(value, nameof(value));
-            ThrowIfFailed(
+            NavigationGuards.ThrowIfFailed(
                 NativeMethods.acacia_nav_debug_set_overlay_alpha(value),
                 "Navigation debug overlay alpha change failed");
             _overlayAlpha = Math.Clamp(value, 0f, 1f);
         }
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

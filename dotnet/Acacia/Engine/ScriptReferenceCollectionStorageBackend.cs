@@ -158,23 +158,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend : IScriptC
         ReplaceSequence(fieldId, fieldName, current.Payload, values, codec);
     }
 
-    internal T ReadDynamicValue<T>(string fieldName, ScriptCollectionCodec<T> codec)
-    {
-        byte[] payload = ReadPayload(fieldName);
-        int length;
-        try
-        {
-            length = codec.GetStandaloneLength(payload);
-        }
-        catch (Exception error) when (error is InvalidOperationException or OverflowException)
-        {
-            throw Malformed(fieldName, "dynamic value payload is invalid", error);
-        }
-        if (length != payload.Length)
-            throw Malformed(fieldName, "dynamic value payload contains trailing bytes");
-        return Decode(codec, payload, fieldName, ReferenceFieldRole.DynamicValue);
-    }
-
     internal T ReadDynamicValue<T>(
         uint fieldId,
         string fieldName,
@@ -205,15 +188,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend : IScriptC
     }
 
     internal void WriteDynamicValue<T>(
-        string fieldName,
-        T value,
-        ScriptCollectionCodec<T> codec)
-    {
-        byte[] current = ReadPayload(fieldName);
-        ApplyMutation(fieldName, current, writer => codec.WriteDetachedValue(writer, value));
-    }
-
-    internal void WriteDynamicValue<T>(
         uint fieldId,
         string fieldName,
         T value,
@@ -229,60 +203,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend : IScriptC
             current,
             codec.RequiresReferenceContext,
             writer => codec.WriteDetachedValue(writer, value));
-    }
-
-    internal int ReadArrayLength<T>(string fieldName, ScriptCollectionCodec<T> codec)
-        => RequirePresentArray(ParseSequence(fieldName, codec), fieldName).Count;
-
-    internal T ReadArrayElement<T>(
-        string fieldName,
-        int index,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence array = RequirePresentArray(ParseSequence(fieldName, codec), fieldName);
-        RequireArrayIndex(index, array.Count);
-        return Decode(codec, array.Elements[index], fieldName, ReferenceFieldRole.DynamicElement);
-    }
-
-    internal void WriteArrayElement<T>(
-        string fieldName,
-        int index,
-        T value,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence array = RequirePresentArray(ParseSequence(fieldName, codec), fieldName);
-        RequireArrayIndex(index, array.Count);
-        T[] values = DecodeSequence(array, codec, fieldName, ReferenceFieldRole.DynamicElement);
-        values[index] = value!;
-        ReplaceSequence(fieldName, array.Payload, values, codec);
-    }
-
-    internal void ReplaceWholeArray<T>(
-        string fieldName,
-        T[]? values,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence current = ParseSequence(fieldName, codec);
-        if (values is null)
-        {
-            ReplaceWithNull(fieldName, current.Payload);
-            return;
-        }
-        ReplaceSequence(fieldName, current.Payload, values, codec);
-    }
-
-    internal T[]? ReadWholeArray<T>(
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence current = ParseSequence(fieldName, codec);
-        return current.IsNull
-            ? null
-            : DecodeSequence(
-                current,
-                codec,
-                fieldName,
-                ReferenceFieldRole.DynamicElement);
     }
 
     internal T[]? ReadWholeArray<T>(
@@ -302,45 +222,12 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend : IScriptC
     }
 
     internal List<T>? ReadWholeList<T>(
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
-    {
-        T[]? values = ReadWholeArray(fieldName, codec);
-        return values is null ? null : new List<T>(values);
-    }
-
-    internal List<T>? ReadWholeList<T>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<T> codec)
     {
         T[]? values = ReadWholeArray(fieldId, fieldName, codec);
         return values is null ? null : new List<T>(values);
-    }
-
-    internal Dictionary<TKey, TValue>? ReadWholeDictionary<TKey, TValue>(
-        string fieldName,
-        ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-    {
-        ParsedDictionary current = ParseDictionary(fieldName, keyCodec, valueCodec);
-        if (current.IsNull)
-            return null;
-        var result = new Dictionary<TKey, TValue>(
-            current.Count,
-            keyCodec.Comparer);
-        foreach (ParsedDictionaryEntry entry in current.Entries)
-        {
-            result.Add(
-                keyCodec.Decode(entry.Key),
-                Decode(
-                    valueCodec,
-                    entry.Value,
-                    fieldName,
-                    ReferenceFieldRole.DynamicValue));
-        }
-        return result;
     }
 
     internal Dictionary<TKey, TValue>? ReadWholeDictionary<TKey, TValue>(
@@ -372,28 +259,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend : IScriptC
     }
 
     internal HashSet<T>? ReadWholeSet<T>(
-        string fieldName,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence current = ParseSet(fieldName, codec);
-        if (current.IsNull)
-            return null;
-        var result = new HashSet<T>(codec.Comparer);
-        foreach (byte[] element in current.Elements)
-        {
-            if (!result.Add(Decode(
-                    codec,
-                    element,
-                    fieldName,
-                    ReferenceFieldRole.DynamicElement)))
-            {
-                throw Malformed(fieldName, "set elements are duplicates after managed resolution");
-            }
-        }
-        return result;
-    }
-
-    internal HashSet<T>? ReadWholeSet<T>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<T> codec)
@@ -416,20 +281,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend : IScriptC
             }
         }
         return result;
-    }
-
-    internal void ReplaceWholeList<T>(
-        string fieldName,
-        IReadOnlyList<T>? values,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence current = ParseSequence(fieldName, codec);
-        if (values is null)
-        {
-            ReplaceWithNull(fieldName, current.Payload);
-            return;
-        }
-        ReplaceSequence(fieldName, current.Payload, values, codec);
     }
 
     internal void ReplaceWholeList<T>(

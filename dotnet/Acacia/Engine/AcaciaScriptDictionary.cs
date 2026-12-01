@@ -208,7 +208,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
 
     void ICollection.CopyTo(Array array, int index)
     {
-        ValidateNonGenericCopyTo(array, index, Count);
+        ScriptCollectionComparer.ValidateNonGenericCopyTo(array, index, Count);
         if (array is KeyValuePair<TKey, TValue>[] pairs)
         {
             CopyTo(pairs, index);

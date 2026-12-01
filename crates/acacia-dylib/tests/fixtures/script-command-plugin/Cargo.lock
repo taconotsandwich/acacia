@@ -186,6 +186,7 @@ dependencies = [
 name = "acacia-script-manifest"
 version = "0.1.0"
 dependencies = [
+ "acacia-scripting-tools",
  "serde",
  "serde_json",
  "thiserror",
@@ -219,6 +220,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-script-manifest",
+ "acacia-scripting-tools",
  "proc-macro2",
  "quote",
  "syn 3.0.9",
@@ -244,6 +246,14 @@ dependencies = [
  "acacia-script-time",
  "glam",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-scripting-tools"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

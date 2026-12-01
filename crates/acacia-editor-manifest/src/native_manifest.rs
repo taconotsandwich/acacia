@@ -194,7 +194,7 @@ fn required_ref(name: &str) -> Option<DescriptorRef> {
     let identifier = !name.is_empty()
         && !name.starts_with(|c: char| c.is_ascii_digit())
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    identifier.then(|| acacia_node::default_descriptor_ref_for_component(name))
+    identifier.then(|| acacia_api_desc::default_descriptor_ref_for_component(name))
 }
 
 /// The category and display name a script's menu path places it under:

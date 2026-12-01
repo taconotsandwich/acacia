@@ -4,29 +4,8 @@ namespace Acacia.Engine;
 
 public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
 
-    private static void ValidateCopyTo<T>(T[]? array, int index, int count)
-    {
-        if (array == null)
-            throw new ArgumentNullException(nameof(array));
-        if (index < 0)
-            throw new ArgumentOutOfRangeException(nameof(index));
-        if (array.Length - index < count)
-            throw new ArgumentException("Destination array is not long enough.", nameof(array));
-    }
-
-    private static void ValidateNonGenericCopyTo(Array? array, int index, int count)
-    {
-        if (array == null)
-            throw new ArgumentNullException(nameof(array));
-        if (array.Rank != 1)
-            throw new ArgumentException("Only single-dimensional arrays are supported.", nameof(array));
-        if (array.GetLowerBound(0) != 0)
-            throw new ArgumentException("Non-zero lower-bound arrays are not supported.", nameof(array));
-        if (index < 0)
-            throw new ArgumentOutOfRangeException(nameof(index));
-        if (array.Length - index < count)
-            throw new ArgumentException("Destination array is not long enough.", nameof(array));
-    }
+    private static void ValidateCopyTo<T>(T[]? array, int index, int count) =>
+        Serialization.ScriptCollectionComparer.ValidateCopyTo(array, index, count);
 
     public struct Enumerator : IEnumerator<KeyValuePair<TKey, TValue>>, IDictionaryEnumerator
     {
@@ -156,7 +135,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
 
         void ICollection.CopyTo(Array array, int index)
         {
-            ValidateNonGenericCopyTo(array, index, Count);
+            Serialization.ScriptCollectionComparer.ValidateNonGenericCopyTo(array, index, Count);
             if (array is TKey[] keys)
             {
                 try
@@ -266,7 +245,7 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> {
 
         void ICollection.CopyTo(Array array, int index)
         {
-            ValidateNonGenericCopyTo(array, index, Count);
+            Serialization.ScriptCollectionComparer.ValidateNonGenericCopyTo(array, index, Count);
             if (array is TValue[] values)
             {
                 try

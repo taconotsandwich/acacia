@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -42,7 +43,7 @@ public sealed partial class ShippedMetadataTests
                 string name = script.FullName[(script.FullName.LastIndexOf('.') + 1)..];
                 return new
                 {
-                    id = ShippedMetadataCompiler.DescriptorIdForKey(key),
+                    id = DescriptorIdContract.DescriptorId(key),
                     key,
                     name,
                     displayName = name,
@@ -355,7 +356,7 @@ public sealed partial class ShippedMetadataTests
             {
                 new JsonObject
                 {
-                    ["id"] = ShippedMetadataCompiler.DescriptorIdForKey(key),
+                    ["id"] = DescriptorIdContract.DescriptorId(key),
                     ["key"] = key,
                     ["name"] = name,
                     ["displayName"] = name,

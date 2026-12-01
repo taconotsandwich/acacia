@@ -3,35 +3,18 @@ use quote::quote;
 use syn::parse::Parser;
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream, overlay: bool) -> TokenStream {
-    match registration(attr, &item, overlay) {
-        Ok(output) => output,
-        Err(error) => {
-            let error = error.to_compile_error();
-            quote!(#error #item)
-        }
-    }
+    crate::syn_ext::expand_keeping_item(&item, || registration(attr, &item, overlay))
 }
 
 fn registration(attr: TokenStream, item: &TokenStream, overlay: bool) -> syn::Result<TokenStream> {
-    let input: syn::ItemImpl = syn::parse2(item.clone())?;
     let expected = if overlay { "EditorOverlay" } else { "SettingsPage" };
-    if !input
-        .trait_
-        .as_ref()
-        .is_some_and(|(path, _)| path.segments.last().is_some_and(|part| part.ident == expected))
-        || !input.generics.params.is_empty()
-        || input.generics.where_clause.is_some()
-    {
-        return Err(syn::Error::new_spanned(
-            &input,
-            format!("This attribute requires a concrete impl {expected} for Type"),
-        ));
-    }
+    let input = crate::syn_ext::parse_concrete_impl(
+        item,
+        expected,
+        &format!("This attribute requires a concrete impl {expected} for Type"),
+    )?;
     let ty = &input.self_ty;
-    let syn::Type::Path(path) = ty.as_ref() else {
-        return Err(syn::Error::new_spanned(ty, "A panel needs a concrete type"));
-    };
-    let name = &path.path.segments.last().unwrap().ident;
+    let name = crate::syn_ext::concrete_type_ident(ty.as_ref(), "A panel needs a concrete type")?;
     let create = if overlay {
         quote!(create_overlay::<#ty>)
     } else {

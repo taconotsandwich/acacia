@@ -43,11 +43,13 @@ public sealed partial class ShippedMetadataTests
             ForeignReferenceId,
             [],
             [],
+            [],
             new CanonicalStructLayout(0, 1, []),
             fingerprint,
             0,
             signature,
             string.Empty,
+            new Dictionary<string, uint>(StringComparer.Ordinal),
             true);
 
     private static ShippedAssemblyMetadata ForeignReferenceConsumer(

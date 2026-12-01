@@ -1,5 +1,6 @@
 using System.IO.Hashing;
 using Xunit;
+using SharedXxHash64 = Acacia.Shared.XxHash64;
 
 namespace Acacia.Engine.Tests;
 
@@ -15,14 +16,14 @@ public sealed class InputKeyHashTests
         for (int length = 0; length <= bytes.Length; length++)
         {
             ReadOnlySpan<byte> data = bytes.AsSpan(0, length);
-            Assert.Equal(XxHash64.HashToUInt64(data), InputKeyHash.Of(data));
+            Assert.Equal(XxHash64.HashToUInt64(data), SharedXxHash64.Hash(data));
         }
     }
 
     [Fact]
     public void HashesTheKeyAsUtf8()
     {
-        Assert.Equal(XxHash64.HashToUInt64("Gameplay/Jump"u8), InputKeyHash.Of("Gameplay/Jump"));
+        Assert.Equal(XxHash64.HashToUInt64("Gameplay/Jump"u8), SharedXxHash64.HashUtf8("Gameplay/Jump"));
         Assert.Equal(XxHash64.HashToUInt64("Gamepad"u8), ControlScheme.FromName("Gamepad").Id);
     }
 }

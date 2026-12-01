@@ -81,8 +81,13 @@ pub fn empty_arguments() -> Value {
     json!({})
 }
 
+/// Whether `name` contains 1–160 ASCII letters, digits, dots, underscores or hyphens.
+pub fn is_valid_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 160 && name.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+}
+
 pub fn validate_name(name: &str) -> Result<(), AgenticError> {
-    if name.is_empty() || name.len() > 160 || !name.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c)) {
+    if !is_valid_name(name) {
         return Err(AgenticError::new(
             "invalid_name",
             "Tool names must contain 1–160 ASCII letters, digits, dots, underscores or hyphens",

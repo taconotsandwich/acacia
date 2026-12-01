@@ -117,9 +117,21 @@ pub fn to_snake_case(s: &str) -> String {
         if ch.is_uppercase() && i > 0 {
             result.push('_');
         }
-        result.push(ch.to_lowercase().next().unwrap());
+        result.extend(ch.to_lowercase());
     }
     result
+}
+
+pub(crate) fn pascal_case_on(name: &str, separators: &[char]) -> String {
+    let mut out = String::with_capacity(name.len());
+    for word in name.split(separators) {
+        let mut chars = word.chars();
+        if let Some(first) = chars.next() {
+            out.extend(first.to_uppercase());
+            out.push_str(chars.as_str());
+        }
+    }
+    out
 }
 
 pub fn to_screaming_snake_case(s: &str) -> String {

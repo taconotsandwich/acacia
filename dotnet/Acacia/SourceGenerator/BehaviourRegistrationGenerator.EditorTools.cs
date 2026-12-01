@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -15,9 +16,6 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string EditorAuthoringNamespace = EditorNamespace + ".Authoring";
-
-        // The editor's own tools, which a plugin cannot declare.
-        private static readonly string[] BuiltinEditorToolIds = { "select", "move", "rotate", "scale" };
 
         // EditorTargetDimensions.General | D2 | D3.
         private const int AllEditorTargetDimensions = 7;
@@ -70,7 +68,7 @@ namespace Acacia.SourceGenerator
                 ? attribute.ConstructorArguments[0].Value as string
                 : null;
             if (error is null)
-                error = EditorToolIdError(id);
+                error = EditorDeclarationValidation.EditorToolIdError(id);
 
             string name = type.Name;
             string icon = string.Empty;
@@ -110,8 +108,12 @@ namespace Acacia.SourceGenerator
                 error = "the tool needs an Icon, a project asset path such as assets/icons/tool.png.";
             bool builtinIcon = SymbolEqualityComparer.Default.Equals(compilation.Assembly, toolBase.ContainingAssembly)
                 && Acacia.Shared.EditorToolIcon.IsBuiltin(icon);
-            if (error is null && !builtinIcon && ProjectAssetPathError(icon) is string iconError)
+            if (error is null &&
+                !builtinIcon &&
+                EditorDeclarationValidation.ProjectAssetPathError(icon) is string iconError)
+            {
                 error = $"icon '{icon}' is not a project asset path: {iconError}.";
+            }
             if (error is null && !toolIds.Add(id!))
                 error = $"editor tool id '{id}' is already declared in this assembly.";
 
@@ -144,17 +146,6 @@ namespace Acacia.SourceGenerator
                 return "the class must be visible to its assembly; it cannot be a private or protected nested type.";
             bool creatable = GeneratorTypes.HasCallableParameterlessConstructor(type, compilation);
             return creatable ? null : "the class must have a parameterless constructor its assembly can call.";
-        }
-
-        private static string? EditorToolIdError(string? id)
-        {
-            if (id is null || string.IsNullOrWhiteSpace(id))
-                return "the tool id must not be empty.";
-            if (id.Trim() != id)
-                return $"tool id '{id}' must not have leading or trailing whitespace.";
-            if (Array.IndexOf(BuiltinEditorToolIds, id) >= 0)
-                return $"tool id '{id}' is a built-in tool id.";
-            return null;
         }
 
         private static void AppendEditorTools(StringBuilder sb, EditorDeclarationScan scan)

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Acacia.Engine;
 using WindowState = Acacia.Editor.EditorPluginBootstrap.EditorWindowState;
 
 namespace Acacia.Editor;
@@ -13,7 +14,7 @@ internal sealed class EditorWindowStateStore
     private const ushort CodecVersion = 1;
     private const int MaximumBytes = 16 * 1024 * 1024;
     private const int MaximumWindows = 4096;
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+    private static readonly Encoding StrictUtf8 = RuntimeReferenceGuards.StrictUtf8;
     private readonly string projectIdentity;
     private readonly string file;
 

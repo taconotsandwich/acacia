@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -15,12 +17,12 @@ public sealed partial class Tier1FieldWeavePass
 
     private static List<ReferenceObjectWeavePlan> BuildReferenceObjectPlans(
         ModuleDefinition module,
-        IReadOnlyList<ManifestType> referenceTypes)
+        IReadOnlyList<CanonicalTypeMetadata> referenceTypes)
     {
         Dictionary<FieldDefinition, WovenAggregateField> aggregatePlan =
             BuildAggregatePlan(module, referenceTypes);
         var plans = new List<ReferenceObjectWeavePlan>(referenceTypes.Count);
-        foreach (ManifestType manifestType in referenceTypes)
+        foreach (CanonicalTypeMetadata manifestType in referenceTypes)
         {
             ResolvedManifestType resolvedType = ResolveWovenManifestType(module, manifestType);
             TypeDefinition type = resolvedType.Definition;
@@ -34,11 +36,11 @@ public sealed partial class Tier1FieldWeavePass
                     $"reference implementation '{manifestType.FullName}' collides with Weaver-owned " +
                     "attachment or payload-capture members.");
             }
-            int[] offsets = ComputeLayout(manifestType.FixedFields);
-            var fields = new List<ReferenceScratchFieldPlan>(manifestType.FixedFields.Count);
-            for (int index = 0; index < manifestType.FixedFields.Count; index++)
+            var fields = new List<ReferenceScratchFieldPlan>(manifestType.Layout.Fields.Count);
+            for (int index = 0; index < manifestType.Layout.Fields.Count; index++)
             {
-                ManifestField manifestField = manifestType.FixedFields[index];
+                CanonicalFieldLayout entry = manifestType.Layout.Fields[index];
+                CanonicalFixedField manifestField = entry.Field;
                 if (manifestField.MemberPath.Count != 1)
                     continue;
                 (TypeDefinition Declaring, FieldDefinition Field)? located =
@@ -68,15 +70,15 @@ public sealed partial class Tier1FieldWeavePass
                 var woven = new WovenField(
                     located.Value.Declaring,
                     located.Value.Field,
-                    offsets[index],
+                    entry.Offset,
                     manifestField.Size,
-                    manifestField.Tag,
+                    manifestField.TypeTag,
                     kind,
                     referenceElement,
                     manifestField.HasInitializer)
                 {
                     StorageName = manifestField.Name,
-                    FieldId = CanonicalFieldId(manifestType, manifestField.Name),
+                    FieldId = manifestType.FieldIds[manifestField.Name],
                 };
                 fields.Add(new ReferenceScratchFieldPlan(woven, effectiveFieldType));
             }
@@ -87,7 +89,7 @@ public sealed partial class Tier1FieldWeavePass
             var dictionaries = new List<ReferenceDictionaryFieldPlan>();
             var sets = new List<ReferenceSetFieldPlan>();
             var dynamicFields = new HashSet<FieldDefinition>();
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields.Where(
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields.Where(
                          field => field.MemberPath.Count == 1))
             {
                 (TypeDefinition Declaring, FieldDefinition Field)? located =
@@ -114,9 +116,9 @@ public sealed partial class Tier1FieldWeavePass
                     definition.FieldType);
                 switch (dynamicField.Kind)
                 {
-                    case DynamicScalarKind:
+                    case ScriptFieldTagContract.DynamicScalarKind:
                         {
-                            if (dynamicField.ValueTag != DynamicStringTypeTag ||
+                            if (dynamicField.ValueTag != ScriptFieldTagContract.String ||
                                 effectiveFieldType.FullName != StringFullName)
                             {
                                 throw UnsupportedReferenceCollectionRole(
@@ -129,20 +131,20 @@ public sealed partial class Tier1FieldWeavePass
                                 definition,
                                 0,
                                 0,
-                                DynamicStringTypeTag,
+                                ScriptFieldTagContract.String,
                                 FieldWeaveKind.StringDynamic,
                                 null,
                                 dynamicField.HasInitializer)
                             {
                                 StorageName = dynamicField.Name,
-                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                                FieldId = manifestType.FieldIds[dynamicField.Name],
                             };
                             dynamicStrings.Add(
                                 new ReferenceDynamicStringFieldPlan(dynamicField, woven));
                             break;
                         }
 
-                    case DynamicArrayKind:
+                    case ScriptFieldTagContract.DynamicArrayKind:
                         {
                             if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                             {
@@ -188,13 +190,13 @@ public sealed partial class Tier1FieldWeavePass
                             {
                                 AggregateCodec = aggregateCodec,
                                 PreserveConstructorScratch = true,
-                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                                FieldId = manifestType.FieldIds[dynamicField.Name],
                             };
                             arrays.Add(new ReferenceArrayFieldPlan(dynamicField, woven));
                             break;
                         }
 
-                    case DynamicListKind:
+                    case ScriptFieldTagContract.DynamicListKind:
                         {
                             if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                             {
@@ -240,13 +242,13 @@ public sealed partial class Tier1FieldWeavePass
                             {
                                 AggregateCodec = aggregateCodec,
                                 PreserveConstructorScratch = true,
-                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                                FieldId = manifestType.FieldIds[dynamicField.Name],
                             };
                             lists.Add(new ReferenceListFieldPlan(dynamicField, woven));
                             break;
                         }
 
-                    case DynamicDictionaryKind:
+                    case ScriptFieldTagContract.DynamicDictionaryKind:
                         {
                             if (!IsSupportedDictionaryKeyTag(dynamicField.KeyTag) ||
                                 !IsDefinedCollectionElementTag(dynamicField.ValueTag))
@@ -284,7 +286,7 @@ public sealed partial class Tier1FieldWeavePass
                                 dynamicField.ValueTag,
                                 valueType,
                                 dynamicField.ValueLayout);
-                            if (dynamicField.KeyTag != AggregateCollectionTypeTag)
+                            if (dynamicField.KeyTag != ScriptFieldTagContract.Aggregate)
                             {
                                 byte? compiledKeyTag = ScalarTagForType(keyType);
                                 if (compiledKeyTag != dynamicField.KeyTag)
@@ -323,13 +325,13 @@ public sealed partial class Tier1FieldWeavePass
                                 KeyAggregateCodec = keyCodec,
                                 ValueAggregateCodec = valueCodec,
                                 PreserveConstructorScratch = true,
-                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                                FieldId = manifestType.FieldIds[dynamicField.Name],
                             };
                             dictionaries.Add(new ReferenceDictionaryFieldPlan(dynamicField, woven));
                             break;
                         }
 
-                    case DynamicSetKind:
+                    case ScriptFieldTagContract.DynamicSetKind:
                         {
                             if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                             {
@@ -375,7 +377,7 @@ public sealed partial class Tier1FieldWeavePass
                             {
                                 AggregateCodec = aggregateCodec,
                                 PreserveConstructorScratch = true,
-                                FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                                FieldId = manifestType.FieldIds[dynamicField.Name],
                             };
                             sets.Add(new ReferenceSetFieldPlan(dynamicField, woven));
                             break;
@@ -390,7 +392,7 @@ public sealed partial class Tier1FieldWeavePass
                 }
             }
             var aggregates = new List<WovenAggregateField>();
-            foreach (ManifestAggregateField aggregateManifest in manifestType.AggregateFields.Where(
+            foreach (CanonicalAggregateField aggregateManifest in manifestType.AggregateFields.Where(
                          aggregate => aggregate.MemberPath.Count == 1))
             {
                 (TypeDefinition Declaring, FieldDefinition Field)? located =

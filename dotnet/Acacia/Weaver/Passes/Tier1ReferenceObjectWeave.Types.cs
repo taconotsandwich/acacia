@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -173,7 +175,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             if (leaf.FixedField is not null)
             {
-                ManifestField manifest = leaf.FixedField;
+                CanonicalFixedField manifest = leaf.FixedField;
                 (FieldWeaveKind kind, TypeReference? referenceType) =
                     ClassifyAggregateFixedLeaf(manifest, leaf.ValueType, synthetic);
                 if (kind is not FieldWeaveKind.Value and not FieldWeaveKind.SerializedReference)
@@ -187,7 +189,7 @@ public sealed partial class Tier1FieldWeavePass
                     synthetic,
                     leaf.FixedOffset,
                     manifest.Size,
-                    manifest.Tag,
+                    manifest.TypeTag,
                     kind,
                     referenceType,
                     manifest.HasInitializer)
@@ -205,10 +207,10 @@ public sealed partial class Tier1FieldWeavePass
                 return;
             }
 
-            ManifestDynamicField dynamic = leaf.DynamicField!;
-            if (dynamic.Kind == DynamicScalarKind)
+            CanonicalDynamicField dynamic = leaf.DynamicField!;
+            if (dynamic.Kind == ScriptFieldTagContract.DynamicScalarKind)
             {
-                if (dynamic.ValueTag != DynamicStringTypeTag ||
+                if (dynamic.ValueTag != ScriptFieldTagContract.String ||
                     leaf.ValueType.FullName != StringFullName)
                 {
                     throw new WeaverException(
@@ -219,7 +221,7 @@ public sealed partial class Tier1FieldWeavePass
                     synthetic,
                     0,
                     0,
-                    DynamicStringTypeTag,
+                    ScriptFieldTagContract.String,
                     FieldWeaveKind.StringDynamic,
                     null,
                     dynamic.HasInitializer)
@@ -237,7 +239,7 @@ public sealed partial class Tier1FieldWeavePass
 
             switch (dynamic.Kind)
             {
-                case DynamicArrayKind:
+                case ScriptFieldTagContract.DynamicArrayKind:
                     CreateReferenceAggregateArrayLeaf(
                         module,
                         api,
@@ -251,7 +253,7 @@ public sealed partial class Tier1FieldWeavePass
                         valueWriterWriteCollectionValue,
                         valueWriterWriteReferenceAggregateCollectionValue);
                     break;
-                case DynamicListKind:
+                case ScriptFieldTagContract.DynamicListKind:
                     CreateReferenceAggregateListLeaf(
                         module,
                         api,
@@ -265,7 +267,7 @@ public sealed partial class Tier1FieldWeavePass
                         valueWriterWriteCollectionValue,
                         valueWriterWriteReferenceAggregateCollectionValue);
                     break;
-                case DynamicDictionaryKind:
+                case ScriptFieldTagContract.DynamicDictionaryKind:
                     CreateReferenceAggregateDictionaryLeaf(
                         module,
                         api,
@@ -279,7 +281,7 @@ public sealed partial class Tier1FieldWeavePass
                         valueWriterWriteCollectionValue,
                         valueWriterWriteReferenceAggregateCollectionValue);
                     break;
-                case DynamicSetKind:
+                case ScriptFieldTagContract.DynamicSetKind:
                     CreateReferenceAggregateSetLeaf(
                         module,
                         api,

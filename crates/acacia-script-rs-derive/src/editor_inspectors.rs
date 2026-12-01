@@ -15,27 +15,16 @@ pub(crate) fn field_drawer(attr: TokenStream, item: TokenStream) -> TokenStream 
     expand_kind(attr, item, Kind::TypedDrawer)
 }
 fn expand_kind(attr: TokenStream, item: TokenStream, kind: Kind) -> TokenStream {
-    registration(attr, &item, kind).unwrap_or_else(|error| {
-        let error = error.to_compile_error();
-        quote!(#error #item)
-    })
+    crate::syn_ext::expand_keeping_item(&item, || registration(attr, &item, kind))
 }
 fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Result<TokenStream> {
-    let input: syn::ItemImpl = syn::parse2(item.clone())?;
     let drawer = !matches!(kind, Kind::Component);
     let expected = if drawer { "FieldDrawer" } else { "ComponentEditor" };
-    if !input
-        .trait_
-        .as_ref()
-        .is_some_and(|(path, _)| path.segments.last().is_some_and(|part| part.ident == expected))
-        || !input.generics.params.is_empty()
-        || input.generics.where_clause.is_some()
-    {
-        return Err(syn::Error::new_spanned(
-            &input,
-            format!("This attribute requires a concrete impl {expected} for Type"),
-        ));
-    }
+    let input = crate::syn_ext::parse_concrete_impl(
+        item,
+        expected,
+        &format!("This attribute requires a concrete impl {expected} for Type"),
+    )?;
     let key = if matches!(kind, Kind::TypedDrawer) {
         let attribute: syn::Type = syn::parse2(attr)?;
         quote!(<#attribute as ::acacia_script_rs::InspectorAttribute>::NAME)

@@ -2,6 +2,13 @@ namespace Acacia.Engine;
 
 internal static class EnumGuards
 {
+    internal static TEnum RequireDefined<TEnum>(TEnum value, string paramName)
+        where TEnum : struct, Enum
+    {
+        ThrowIfUndefined(value, paramName);
+        return value;
+    }
+
     internal static void ThrowIfUndefined<TEnum>(TEnum value, string paramName)
         where TEnum : struct, Enum
     {

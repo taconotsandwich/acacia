@@ -122,8 +122,8 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterCommand(EditorHostRequest request)
     {
-        var descriptor = RequiredArgument<CommandDescriptor>(request, "descriptor");
-        var handler = RequiredArgument<Delegate>(request, "handler");
+        var descriptor = request.RequiredArgument<CommandDescriptor>("descriptor");
+        var handler = request.RequiredArgument<Delegate>("handler");
         ValidateCommand(descriptor);
         if (commands.ContainsKey(descriptor.Id))
         {
@@ -177,7 +177,7 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterMenuItem(EditorHostRequest request)
     {
-        var descriptor = RequiredArgument<MenuItemDescriptor>(request, "descriptor");
+        var descriptor = request.RequiredArgument<MenuItemDescriptor>("descriptor");
         ValidateMenuItem(descriptor);
         if (!commands.ContainsKey(descriptor.CommandId))
         {
@@ -203,7 +203,7 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterShortcut(EditorHostRequest request)
     {
-        var shortcut = RequiredArgument<ShortcutBinding>(request, "shortcut");
+        var shortcut = request.RequiredArgument<ShortcutBinding>("shortcut");
         ValidateShortcut(shortcut);
         if (!commands.ContainsKey(shortcut.CommandId))
         {
@@ -236,7 +236,7 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterCreateEntry(EditorHostRequest request)
     {
-        var descriptor = RequiredArgument<NodeCreationDescriptor>(request, "descriptor");
+        var descriptor = request.RequiredArgument<NodeCreationDescriptor>("descriptor");
         ValidateCreateDescriptor(descriptor);
         if (createEntries.ContainsKey(descriptor.Id))
         {
@@ -255,7 +255,7 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterTool(EditorHostRequest request)
     {
-        var descriptor = RequiredArgument<EditorToolDescriptor>(request, "descriptor");
+        var descriptor = request.RequiredArgument<EditorToolDescriptor>("descriptor");
         ValidateToolDescriptor(descriptor);
         if (tools.ContainsKey(descriptor.Id))
         {
@@ -274,8 +274,8 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterAssetAction(EditorHostRequest request)
     {
-        var descriptor = RequiredArgument<AssetActionDescriptor>(request, "descriptor");
-        var handler = RequiredArgument<Delegate>(request, "handler");
+        var descriptor = request.RequiredArgument<AssetActionDescriptor>("descriptor");
+        var handler = request.RequiredArgument<Delegate>("handler");
         ValidateAssetActionDescriptor(descriptor);
         if (assetActions.ContainsKey(descriptor.Id))
         {
@@ -288,7 +288,7 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse ExecuteAssetAction(EditorHostRequest request)
     {
-        var context = RequiredArgument<AssetActionContext>(request, "context");
+        var context = request.RequiredArgument<AssetActionContext>("context");
         if (!assetActions.TryGetValue(context.ActionId, out var registration))
         {
             return EditorHostResponse.Failure(

@@ -1,38 +1,11 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
 public static partial class ShippedMetadataCompiler
 {
-    internal static string DescriptorIdForKey(string key)
-    {
-        byte[] descriptorNamespace =
-        [
-            0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1,
-            0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8,
-        ];
-        byte[] name = Encoding.UTF8.GetBytes("acacia://descriptor/" + key);
-        byte[] input = new byte[descriptorNamespace.Length + name.Length];
-        descriptorNamespace.CopyTo(input, 0);
-        name.CopyTo(input, descriptorNamespace.Length);
-        byte[] hash = SHA1.HashData(input);
-        hash[6] = (byte)((hash[6] & 0x0f) | 0x50);
-        hash[8] = (byte)((hash[8] & 0x3f) | 0x80);
-        return string.Create(36, hash, static (span, bytes) =>
-        {
-            const string hex = "0123456789abcdef";
-            int output = 0;
-            for (int index = 0; index < 16; index++)
-            {
-                if (index is 4 or 6 or 8 or 10)
-                    span[output++] = '-';
-                span[output++] = hex[bytes[index] >> 4];
-                span[output++] = hex[bytes[index] & 0x0f];
-            }
-        });
-    }
 
     private static string FieldRoot(string name)
     {

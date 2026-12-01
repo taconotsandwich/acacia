@@ -145,10 +145,9 @@ internal sealed class TweenPreparedClip : IDisposable
 
     public void Dispose() => _definition.Dispose();
 
-    private sealed class DefinitionLease : SafeHandle
+    private sealed class DefinitionLease : NativeTweenHandle
     {
-        internal DefinitionLease(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
-        public override bool IsInvalid => handle == IntPtr.Zero;
+        internal DefinitionLease(IntPtr pointer) : base(pointer) { }
         protected override bool ReleaseHandle() =>
             NativeMethods.acacia_tween_definition_release(handle) == StatusCode.Ok;
     }

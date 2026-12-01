@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -27,18 +29,18 @@ public sealed partial class Tier1FieldWeavePass
             {
                 return false;
             }
-            if (first.FixedField is ManifestField firstFixed &&
-                second.FixedField is ManifestField secondFixed)
+            if (first.FixedField is CanonicalFixedField firstFixed &&
+                second.FixedField is CanonicalFixedField secondFixed)
             {
                 if (firstFixed.Size != secondFixed.Size || firstFixed.Align != secondFixed.Align ||
-                    firstFixed.Tag != secondFixed.Tag)
+                    firstFixed.TypeTag != secondFixed.TypeTag)
                 {
                     return false;
                 }
                 continue;
             }
-            if (first.DynamicField is not ManifestDynamicField firstDynamic ||
-                second.DynamicField is not ManifestDynamicField secondDynamic ||
+            if (first.DynamicField is not CanonicalDynamicField firstDynamic ||
+                second.DynamicField is not CanonicalDynamicField secondDynamic ||
                 firstDynamic.Kind != secondDynamic.Kind ||
                 firstDynamic.ValueTag != secondDynamic.ValueTag ||
                 firstDynamic.ElementTag != secondDynamic.ElementTag ||
@@ -85,8 +87,8 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static bool AggregateLayoutsEquivalent(
-        IReadOnlyList<ManifestLayoutLeaf> left,
-        IReadOnlyList<ManifestLayoutLeaf> right)
+        IReadOnlyList<CanonicalAggregateLeaf> left,
+        IReadOnlyList<CanonicalAggregateLeaf> right)
     {
         if (left.Count != right.Count)
         {
@@ -95,7 +97,7 @@ public sealed partial class Tier1FieldWeavePass
         for (int index = 0; index < left.Count; index++)
         {
             if (left[index].Tag != right[index].Tag ||
-                !left[index].Path.SequenceEqual(right[index].Path, StringComparer.Ordinal))
+                !string.Equals(left[index].Path, right[index].Path, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -105,7 +107,7 @@ public sealed partial class Tier1FieldWeavePass
 
     private static void ValidateAggregateNodeShape(
         TypeReference compiledType,
-        ManifestAggregateField manifest,
+        CanonicalAggregateField manifest,
         string site)
     {
         bool compiledValueType = IsValueType(compiledType);
@@ -265,12 +267,12 @@ public sealed partial class Tier1FieldWeavePass
     private static void ValidateAggregateDynamicReferenceLeafPlan(
         ModuleDefinition module,
         FieldDefinition site,
-        ManifestDynamicField manifest,
+        CanonicalDynamicField manifest,
         TypeReference compiledType)
     {
         switch (manifest.Kind)
         {
-            case DynamicArrayKind when compiledType is ArrayType { Rank: 1 } array:
+            case ScriptFieldTagContract.DynamicArrayKind when compiledType is ArrayType { Rank: 1 } array:
                 ValidateAggregateReferenceCollectionRole(
                     module,
                     site,
@@ -280,7 +282,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.ElementLayout,
                     manifest.ReferenceContract);
                 return;
-            case DynamicListKind when compiledType is GenericInstanceType list &&
+            case ScriptFieldTagContract.DynamicListKind when compiledType is GenericInstanceType list &&
                                       list.ElementType.FullName == ListOpenTypeFullName &&
                                       list.GenericArguments.Count == 1:
                 ValidateAggregateReferenceCollectionRole(
@@ -292,7 +294,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.ElementLayout,
                     manifest.ReferenceContract);
                 return;
-            case DynamicSetKind when compiledType is GenericInstanceType set &&
+            case ScriptFieldTagContract.DynamicSetKind when compiledType is GenericInstanceType set &&
                                      set.ElementType.FullName == HashSetOpenTypeFullName &&
                                      set.GenericArguments.Count == 1:
                 ValidateAggregateReferenceCollectionRole(
@@ -304,9 +306,10 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.ElementLayout,
                     manifest.ReferenceContract);
                 return;
-            case DynamicDictionaryKind when compiledType is GenericInstanceType dictionary &&
-                                            dictionary.ElementType.FullName == DictionaryOpenTypeFullName &&
-                                            dictionary.GenericArguments.Count == 2:
+            case ScriptFieldTagContract.DynamicDictionaryKind
+                when compiledType is GenericInstanceType dictionary &&
+                     dictionary.ElementType.FullName == DictionaryOpenTypeFullName &&
+                     dictionary.GenericArguments.Count == 2:
                 ValidateAggregateReferenceCollectionRole(
                     module,
                     site,
@@ -337,8 +340,8 @@ public sealed partial class Tier1FieldWeavePass
         string role,
         byte tag,
         TypeReference compiledType,
-        IReadOnlyList<ManifestLayoutLeaf> layout,
-        ManifestReferenceContract? referenceContract)
+        IReadOnlyList<CanonicalAggregateLeaf> layout,
+        CanonicalReferenceContract? referenceContract)
     {
         _ = ValidateAggregateRole(module, site, role, tag, compiledType, layout);
         _ = ClassifyElement(tag, compiledType, site, referenceContract);
@@ -407,26 +410,27 @@ public sealed partial class Tier1FieldWeavePass
                 return;
             }
 
-            ManifestDynamicField dynamic = leaf.DynamicField!;
+            CanonicalDynamicField dynamic = leaf.DynamicField!;
             switch (dynamic.Kind)
             {
-                case DynamicScalarKind when dynamic.ValueTag == DynamicStringTypeTag:
+                case ScriptFieldTagContract.DynamicScalarKind
+                    when dynamic.ValueTag == ScriptFieldTagContract.String:
                     CreateAggregateStringLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf);
                     break;
-                case DynamicArrayKind:
+                case ScriptFieldTagContract.DynamicArrayKind:
                     CreateAggregateArrayLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
-                case DynamicListKind:
+                case ScriptFieldTagContract.DynamicListKind:
                     CreateAggregateListLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
-                case DynamicDictionaryKind:
+                case ScriptFieldTagContract.DynamicDictionaryKind:
                     CreateAggregateDictionaryLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
-                case DynamicSetKind:
+                case ScriptFieldTagContract.DynamicSetKind:
                     CreateAggregateSetLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
@@ -449,7 +453,7 @@ public sealed partial class Tier1FieldWeavePass
         FieldDefinition synthetic,
         AggregateRootLeaf leaf)
     {
-        ManifestField manifest = leaf.FixedField!;
+        CanonicalFixedField manifest = leaf.FixedField!;
         (FieldWeaveKind kind, TypeReference? referenceType) =
             ClassifyAggregateFixedLeaf(manifest, leaf.ValueType, synthetic);
         var scalar = new WovenField(
@@ -457,7 +461,7 @@ public sealed partial class Tier1FieldWeavePass
             synthetic,
             leaf.FixedOffset,
             manifest.Size,
-            manifest.Tag,
+            manifest.TypeTag,
             kind,
             referenceType,
             manifest.HasInitializer)
@@ -470,42 +474,41 @@ public sealed partial class Tier1FieldWeavePass
 
     private static (FieldWeaveKind Kind, TypeReference? ReferenceType)
         ClassifyAggregateFixedLeaf(
-            ManifestField manifest,
+            CanonicalFixedField manifest,
             TypeReference valueType,
             FieldDefinition site)
     {
-        if (manifest.Tag <= MaxCoreValueTypeTag ||
-            manifest.Tag is >= FirstExtendedValueTypeTag and <= LastExtendedValueTypeTag)
+        if (ScriptFieldTagContract.IsValueTag(manifest.TypeTag))
         {
             byte? compiledTag = ScalarTagForType(valueType);
-            if (compiledTag != manifest.Tag)
+            if (compiledTag != manifest.TypeTag)
             {
                 throw new WeaverException(
-                    $"aggregate fixed leaf '{manifest.Name}' carries tag {manifest.Tag}, but compiled " +
+                    $"aggregate fixed leaf '{manifest.Name}' carries tag {manifest.TypeTag}, but compiled " +
                     $"type '{valueType.FullName}' maps to " +
                     $"{(compiledTag is null ? "no scalar tag" : $"tag {compiledTag.Value}")}.");
             }
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.Value, null);
         }
-        if (manifest.Tag == AssetRefTypeTag && valueType is GenericInstanceType asset &&
+        if (manifest.TypeTag == ScriptFieldTagContract.AssetRef && valueType is GenericInstanceType asset &&
             IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) &&
             asset.GenericArguments.Count == 1)
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.AssetRef, asset.GenericArguments[0]);
         }
-        if (manifest.Tag == WorldRefTypeTag && InheritsFrom(valueType, NodeFullName))
+        if (manifest.TypeTag == ScriptFieldTagContract.WorldRef && InheritsFrom(valueType, NodeFullName))
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.NodeRef, valueType);
         }
-        if (manifest.Tag == WorldRefTypeTag && InheritsFrom(valueType, ComponentFullName))
+        if (manifest.TypeTag == ScriptFieldTagContract.WorldRef && InheritsFrom(valueType, ComponentFullName))
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.ComponentRef, valueType);
         }
-        if (manifest.Tag == SerializedReferenceRidTypeTag)
+        if (manifest.TypeTag == ScriptFieldTagContract.ReferenceRid)
         {
             ValidateCompiledReferenceContract(
                 valueType,
@@ -515,7 +518,7 @@ public sealed partial class Tier1FieldWeavePass
             return (FieldWeaveKind.SerializedReference, valueType);
         }
         throw new WeaverException(
-            $"aggregate fixed leaf '{manifest.Name}' carries tag {manifest.Tag}, which does not match " +
+            $"aggregate fixed leaf '{manifest.Name}' carries tag {manifest.TypeTag}, which does not match " +
             $"compiled type '{valueType.FullName}' at '{site.FullName}'.");
     }
 
@@ -537,7 +540,7 @@ public sealed partial class Tier1FieldWeavePass
             synthetic,
             0,
             0,
-            DynamicStringTypeTag,
+            ScriptFieldTagContract.String,
             FieldWeaveKind.StringDynamic,
             null,
             leaf.DynamicField!.HasInitializer)

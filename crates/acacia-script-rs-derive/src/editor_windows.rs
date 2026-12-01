@@ -4,13 +4,7 @@ use quote::quote;
 use syn::{Expr, ImplItem, parse::Parser};
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
-    match registration(attr, &item) {
-        Ok(output) => output,
-        Err(error) => {
-            let error = error.to_compile_error();
-            quote!(#error #item)
-        }
-    }
+    crate::syn_ext::expand_keeping_item(&item, || registration(attr, &item))
 }
 
 fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStream> {
@@ -25,14 +19,8 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
             "This attribute belongs on an impl EditorWindow for Type",
         ));
     }
-    let syn::Type::Path(path) = input.self_ty.as_ref() else {
-        return Err(syn::Error::new_spanned(
-            &input.self_ty,
-            "A window needs a concrete type",
-        ));
-    };
-    let name = &path.path.segments.last().unwrap().ident;
     let ty = input.self_ty.clone();
+    let name = crate::syn_ext::concrete_type_ident(ty.as_ref(), "A window needs a concrete type")?;
     let args = Args::parse_terminated.parse2(attr.clone())?;
     let mut metadata = Args::new();
     let mut fields = None;
@@ -68,12 +56,7 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
         }
     }
     let declaration = if id.is_some() {
-        if !input.generics.params.is_empty() || input.generics.where_clause.is_some() {
-            return Err(syn::Error::new_spanned(
-                &input.generics,
-                "Declared editor windows must not be generic",
-            ));
-        }
+        crate::syn_ext::reject_generics(&input.generics, "Declared editor windows must not be generic")?;
         crate::editor_types::window_declaration(metadata, name, &attr)?
     } else {
         if !metadata.is_empty() {

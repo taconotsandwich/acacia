@@ -6,7 +6,6 @@ namespace Acacia.Editor.Inspection;
 
 internal sealed partial class ComponentEditorRegistry
 {
-    private static long nextInstance;
     private readonly Dictionary<string, ShownSection> shown = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -74,34 +73,11 @@ internal sealed partial class ComponentEditorRegistry
                 continue;
             }
 
-            try
-            {
-                if (open.Canvas != canvas)
-                {
-                    open.Canvas = canvas;
-                    open.Cursor = null;
-                    open.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
-                }
-
-                var actions = EditorActionReads.Unread(
-                    open.Gui.Presentation.ReadActions,
-                    open.Cursor,
-                    failure => EditorReports.Error($"The inspector GUI of '{id}': {failure}"));
-                open.Cursor = actions.NextCursor;
-                foreach (var action in actions.Events)
-                {
-                    if (!shown.TryGetValue(id, out var current) || !ReferenceEquals(current, open))
-                    {
-                        break;
-                    }
-
-                    open.Gui.Dispatch(action);
-                }
-            }
-            catch (Exception error)
-            {
-                EditorReports.Error($"The inspector GUI of '{id}' failed to present: {error}");
-            }
+            open.Session.PresentAndDispatch(
+                canvas,
+                $"The inspector GUI of '{id}'",
+                $"The inspector GUI of '{id}' failed to present",
+                () => shown.TryGetValue(id, out var current) && ReferenceEquals(current, open));
         }
     }
 
@@ -200,16 +176,13 @@ internal sealed partial class ComponentEditorRegistry
     {
         public ComponentEditorSection Section { get; } = section;
 
-        public EditorGui Gui { get; } = gui;
+        public EditorSurfaceSession Session { get; } = new(gui);
+
+        public EditorGui Gui => Session.Gui;
 
         public ComponentEditor? Editor { get; } = editor;
 
-        public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
-
-        public ulong Canvas { get; set; }
-
-        /// <summary>Where the section stopped reading its canvas's actions; null before its first read.</summary>
-        public UiActionCursor? Cursor { get; set; }
+        public ulong Instance => Session.Instance;
     }
 }
 

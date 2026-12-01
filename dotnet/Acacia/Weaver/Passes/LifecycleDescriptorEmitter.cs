@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -42,9 +43,9 @@ internal static class LifecycleDescriptorEmitter
 
         return module.GetTypes()
             .Where(type =>
-                type.Name == ImportFacadeNaming.TypeName &&
+                type.Name == GeneratedTypeNaming.ModuleFacadeTypeName &&
                 type.Namespace.StartsWith(
-                    ImportFacadeNaming.RootNamespace + ".",
+                    GeneratedTypeNaming.ModuleFacadeRootNamespace + ".",
                     StringComparison.Ordinal))
             .SelectMany(type => type.Methods)
             .Where(method =>

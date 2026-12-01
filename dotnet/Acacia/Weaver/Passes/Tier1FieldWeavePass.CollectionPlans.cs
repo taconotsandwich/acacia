@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -57,7 +59,9 @@ public sealed partial class Tier1FieldWeavePass
     /// accessors; the backing array field is removed and its element loads/stores,
     /// length reads, and whole-array assignments are rewritten to forwarders.
     /// </summary>
-    private static Dictionary<FieldDefinition, WovenArrayField> BuildArrayPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenArrayField> BuildArrayPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -66,7 +70,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenArrayField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
@@ -75,13 +79,13 @@ public sealed partial class Tier1FieldWeavePass
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicArrayKind)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicArrayKind)
                 {
                     continue;
                 }
@@ -108,9 +112,10 @@ public sealed partial class Tier1FieldWeavePass
                 if (definition.FieldType is not ArrayType arrayType || arrayType.Rank != 1)
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic array (kind {DynamicArrayKind}) " +
-                        $"but its type is '{definition.FieldType.FullName}', not a single-dimension array. The " +
-                        "generated manifest and the compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic array (kind " +
+                        $"{ScriptFieldTagContract.DynamicArrayKind}) but its type is " +
+                        $"'{definition.FieldType.FullName}', not a single-dimension array. The generated " +
+                        "manifest and the compiled assembly are out of step; rebuild.");
                 }
 
                 if (declaring.Module != module)
@@ -145,7 +150,7 @@ public sealed partial class Tier1FieldWeavePass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }
@@ -164,7 +169,9 @@ public sealed partial class Tier1FieldWeavePass
     /// over native storage; the backing list field is removed and its member calls,
     /// <c>foreach</c>, and whole-list assignments are rewritten onto the view.
     /// </summary>
-    private static Dictionary<FieldDefinition, WovenListField> BuildListPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenListField> BuildListPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -173,20 +180,20 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenListField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicListKind)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicListKind)
                 {
                     continue;
                 }
@@ -215,9 +222,10 @@ public sealed partial class Tier1FieldWeavePass
                     listType.GenericArguments.Count != 1)
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic list (kind {DynamicListKind}) " +
-                        $"but its type is '{definition.FieldType.FullName}', not a List<T>. The generated " +
-                        "manifest and the compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic list (kind " +
+                        $"{ScriptFieldTagContract.DynamicListKind}) but its type is " +
+                        $"'{definition.FieldType.FullName}', not a List<T>. The generated manifest and " +
+                        "the compiled assembly are out of step; rebuild.");
                 }
 
                 if (declaring.Module != module)
@@ -251,7 +259,7 @@ public sealed partial class Tier1FieldWeavePass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }
@@ -264,7 +272,9 @@ public sealed partial class Tier1FieldWeavePass
     // Dictionary / set plans
     // ------------------------------------------------------------------
 
-    private static Dictionary<FieldDefinition, WovenDictionaryField> BuildDictionaryPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenDictionaryField> BuildDictionaryPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -273,20 +283,20 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenDictionaryField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicDictionaryKind)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicDictionaryKind)
                 {
                     continue;
                 }
@@ -324,7 +334,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     throw new WeaverException(
                         $"field '{definition.FullName}' is tagged as a dynamic dictionary (kind " +
-                        $"{DynamicDictionaryKind}) but its type is '{definition.FieldType.FullName}', not a " +
+                        $"{ScriptFieldTagContract.DynamicDictionaryKind}) but its type is '{definition.FieldType.FullName}', not a " +
                         "Dictionary<TKey,TValue>. The generated manifest and compiled assembly are out of step; rebuild.");
                 }
 
@@ -353,7 +363,7 @@ public sealed partial class Tier1FieldWeavePass
                 }
 
                 byte? compiledKeyTag = ScalarTagForType(keyType);
-                if (dynamicField.KeyTag != AggregateCollectionTypeTag &&
+                if (dynamicField.KeyTag != ScriptFieldTagContract.Aggregate &&
                     (compiledKeyTag is null || compiledKeyTag.Value != dynamicField.KeyTag))
                 {
                     throw new WeaverException(
@@ -362,7 +372,7 @@ public sealed partial class Tier1FieldWeavePass
                         $"{(compiledKeyTag is null ? "no supported scalar key tag" : $"tag {compiledKeyTag.Value}")}. " +
                         "The source generator and the compiled assembly are out of step; rebuild.");
                 }
-                if (dynamicField.ValueTag <= MaxDynamicScalarTag)
+                if (dynamicField.ValueTag <= ScriptFieldTagContract.MaxDynamicScalarTag)
                 {
                     byte? compiledValueTag = ScalarTagForType(valueType);
                     if (compiledValueTag is null || compiledValueTag.Value != dynamicField.ValueTag)
@@ -395,7 +405,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     KeyAggregateCodec = keyAggregateCodec,
                     ValueAggregateCodec = valueAggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }

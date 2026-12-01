@@ -9,7 +9,7 @@
 use quote::ToTokens;
 use syn::{Meta, Path};
 
-use super::int_literal;
+use crate::syn_ext::i32_literal;
 
 /// How the editor presents a script.
 #[derive(Default)]
@@ -64,7 +64,7 @@ impl PresentationArgs {
                 if self.menu_order.is_some() {
                     return Err(duplicate(&value.path));
                 }
-                self.menu_order = Some(int_literal(
+                self.menu_order = Some(i32_literal(
                     &value.value,
                     "`menu_order` takes one integer literal, e.g. `menu_order = 10`",
                     "`menu_order`",
@@ -82,7 +82,7 @@ impl PresentationArgs {
                     presentation.help_url.is_some(),
                     "`help_url` takes a string, e.g. `help_url = \"https://example.com/docs\"`",
                 )?;
-                if !is_absolute_http_url(&url.value()) {
+                if !acacia_api_desc::is_absolute_http_url(&url.value()) {
                     return Err(syn::Error::new_spanned(
                         url,
                         "`help_url` must be an absolute http:// or https:// URL with a host and \
@@ -103,7 +103,7 @@ impl PresentationArgs {
                     }) => {
                         let icon = path.value();
                         if acacia_api_desc::EditorIcons::name(&icon).is_none()
-                            && let Some(reason) = project_asset_path_error(&icon)
+                            && let Some(reason) = acacia_api_desc::project_asset_path_error(&icon)
                         {
                             return Err(syn::Error::new_spanned(
                                 path,
@@ -177,40 +177,6 @@ fn menu_path_error(path: &str) -> Option<&'static str> {
     }
     if path.split('/').any(|segment| segment.trim() != segment) {
         return Some("segments must not start or end with whitespace");
-    }
-    None
-}
-
-/// Whether `url` is `http://` or `https://` followed by a host, with no
-/// whitespace or control character. The component descriptor applies the same
-/// rule when the editor loads it.
-fn is_absolute_http_url(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) else {
-        return false;
-    };
-    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    host_end > 0 && !url.chars().any(|c| c.is_whitespace() || c.is_control())
-}
-
-/// Why `path` is not a project asset path (`assets/` then one or more
-/// segments, forward slashes, no `.` or `..`), or `None` when it is one. The
-/// component descriptor applies the same rule; whether the asset exists is
-/// checked when the editor loads the script.
-fn project_asset_path_error(path: &str) -> Option<&'static str> {
-    if path.chars().any(|c| (c.is_whitespace() && c != ' ') || c.is_control()) || path.trim() != path {
-        return Some("it has padding or control characters");
-    }
-    if path.contains('\\') {
-        return Some("it must use forward slashes");
-    }
-    let Some(rest) = path.strip_prefix("assets/") else {
-        return Some("it must start with assets/");
-    };
-    if rest
-        .split('/')
-        .any(|segment| segment.is_empty() || segment == "." || segment == "..")
-    {
-        return Some("it must name a file without empty, . or .. segments");
     }
     None
 }

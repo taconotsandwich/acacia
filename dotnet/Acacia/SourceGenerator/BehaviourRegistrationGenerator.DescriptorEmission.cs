@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 
 namespace Acacia.SourceGenerator
 {
@@ -225,7 +226,7 @@ namespace Acacia.SourceGenerator
 
                 string key = requiredComponents[i].DescriptorKey;
                 sb.Append('{');
-                AppendJsonProperty(sb, "id", DescriptorKeys.DescriptorId(key));
+                AppendJsonProperty(sb, "id", DescriptorIdContract.DescriptorId(key));
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append('}');
@@ -235,7 +236,7 @@ namespace Acacia.SourceGenerator
 
         private static string DescriptorRefJson(string key)
         {
-            return "{\"id\":" + GeneratorStrings.JsonString(DescriptorKeys.DescriptorId(key)) +
+            return "{\"id\":" + GeneratorStrings.JsonString(DescriptorIdContract.DescriptorId(key)) +
                 ",\"key\":" + GeneratorStrings.JsonString(key) + "}";
         }
 
@@ -255,127 +256,5 @@ namespace Acacia.SourceGenerator
         {
             return "script://GameAssembly/" + fullyQualifiedName;
         }
-
-        private static string DefaultDescriptorKeyForComponent(string name)
-        {
-            switch (name)
-            {
-                case "Transform3D":
-                    return "acacia.core.Transform3D";
-                case "Transform2D":
-                    return "acacia.core.Transform2D";
-                case "Camera3D":
-                    return "acacia.render3d.Camera3D";
-                case "MeshFilter3D":
-                    return "acacia.render3d.MeshFilter3D";
-                case "MeshRenderer3D":
-                    return "acacia.render3d.MeshRenderer3D";
-                case "SkinnedMeshRenderer3D":
-                    return "acacia.render3d.SkinnedMeshRenderer3D";
-                case "BillboardRenderer":
-                    return "acacia.render3d.BillboardRenderer";
-                case "Decal":
-                    return "acacia.render3d.Decal";
-                case "ParticleSystem3D":
-                    return "acacia.particles3d.ParticleSystem3D";
-                case "CpuParticleSystem3D":
-                    return "acacia.particles3d.CpuParticleSystem3D";
-                case "GpuParticleSystem3D":
-                    return "acacia.particles3d.GpuParticleSystem3D";
-                case "ParticleSystem2D":
-                    return "acacia.particles2d.ParticleSystem2D";
-                case "CpuParticleSystem2D":
-                    return "acacia.particles2d.CpuParticleSystem2D";
-                case "GpuParticleSystem2D":
-                    return "acacia.particles2d.GpuParticleSystem2D";
-                case "DirectionalLight3D":
-                    return "acacia.render3d.DirectionalLight3D";
-                case "PointLight3D":
-                    return "acacia.render3d.PointLight3D";
-                case "SpotLight3D":
-                    return "acacia.render3d.SpotLight3D";
-                case "LineRenderer3D":
-                    return "acacia.render3d.LineRenderer3D";
-                case "TrailRenderer3D":
-                    return "acacia.render3d.TrailRenderer3D";
-                case "WaterSurface":
-                    return "acacia.water.WaterSurface";
-                case "Tilemap3D":
-                    return "acacia.tilemap.Tilemap3D";
-                case "Terrain2D":
-                    return "acacia.terrain.Terrain2D";
-                case "Buoyancy":
-                    return "acacia.water.Buoyancy";
-                case "Animator3D":
-                    return "acacia.animation.Animator3D";
-                case "Camera2D":
-                    return "acacia.render2d.Camera2D";
-                case "SpriteRenderer":
-                    return "acacia.render2d.SpriteRenderer";
-                case "Animator2D":
-                    return "acacia.animation.Animator2D";
-                case "Cloth":
-                    return "acacia.cloth.Cloth";
-                case "Atmosphere":
-                    return "acacia.environment.Atmosphere";
-                case "SkyCubemap":
-                    return "acacia.environment.SkyCubemap";
-                case "VolumetricClouds":
-                    return "acacia.environment.VolumetricClouds";
-                case "BoxCollider3D":
-                case "SphereCollider3D":
-                case "CapsuleCollider3D":
-                case "CylinderCollider3D":
-                case "ConeCollider3D":
-                case "MeshCollider3D":
-                case "HeightfieldCollider3D":
-                case "Collider3D":
-                    return "acacia.physics3d.Collider3D";
-                case "Rigidbody3D":
-                    return "acacia.physics3d.Rigidbody3D";
-                case "CharacterController3D":
-                    return "acacia.physics3d.CharacterController3D";
-                case "Rigidbody2D":
-                    return "acacia.physics2d.Rigidbody2D";
-                case "CircleCollider2D":
-                case "BoxCollider2D":
-                case "CapsuleCollider2D":
-                case "PolygonCollider2D":
-                case "EdgeCollider2D":
-                case "Collider2D":
-                    return "acacia.physics2d.Collider2D";
-                case "CharacterController2D":
-                    return "acacia.physics2d.CharacterController2D";
-                case "PointLight2D":
-                    return "acacia.render2d.PointLight2D";
-                case "DirectionalLight2D":
-                    return "acacia.render2d.DirectionalLight2D";
-                case "AmbientLight2D":
-                    return "acacia.render2d.AmbientLight2D";
-                case "ShadowCaster2D":
-                    return "acacia.render2d.ShadowCaster2D";
-                case "AudioSource3D":
-                    return "acacia.audio.AudioSource3D";
-                case "AudioListener3D":
-                    return "acacia.audio.AudioListener3D";
-                case "AudioSource2D":
-                    return "acacia.audio.AudioSource2D";
-                case "AudioListener2D":
-                    return "acacia.audio.AudioListener2D";
-                case "UICanvas":
-                    return "acacia.ui.Canvas";
-                case "NavMeshAgent3D":
-                    return "acacia.navigation3d.NavMeshAgent3D";
-                case "NavMeshSurface3D":
-                    return "acacia.navigation3d.NavMeshSurface3D";
-                case "NavMeshObstacle3D":
-                    return "acacia.navigation3d.NavMeshObstacle3D";
-                default:
-                    if (name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal))
-                        return name;
-                    return "acacia.component." + name;
-            }
-        }
-
     }
 }

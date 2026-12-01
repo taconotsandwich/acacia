@@ -4,26 +4,14 @@ namespace Acacia.Engine;
 
 internal static class AudioGuards
 {
-    internal static void RequireNonNegative(float value, string name)
-    {
-        RuntimeReferenceGuards.RequireFinite(value, name);
-        if (value < 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be non-negative.");
-    }
+    internal static void RequireNonNegative(float value, string name) =>
+        RuntimeReferenceGuards.RequireNonNegative(value, name);
 
-    internal static void RequireNonNegative(double value, string name)
-    {
-        RuntimeReferenceGuards.RequireFinite(value, name);
-        if (value < 0.0)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be non-negative.");
-    }
+    internal static void RequireNonNegative(double value, string name) =>
+        RuntimeReferenceGuards.RequireNonNegative(value, name);
 
-    internal static void RequirePositive(float value, string name)
-    {
-        RuntimeReferenceGuards.RequireFinite(value, name);
-        if (value <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must be positive.");
-    }
+    internal static void RequirePositive(float value, string name) =>
+        RuntimeReferenceGuards.RequirePositive(value, name);
 
     internal static void RequireMasterVolume(float value, string name)
     {

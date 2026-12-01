@@ -145,7 +145,7 @@ fn engine_component_present(world: &World, entity: Entity, name: &str) -> bool {
         .is_some_and(|info| world.has_component_by_id(entity, info.type_id));
     #[cfg(feature = "node-components")]
     let exact = exact || {
-        let key = acacia_node::default_descriptor_key_for_component(name);
+        let key = acacia_api_desc::default_descriptor_key_for_component(name);
         acacia_node::has_component_by_key(world, entity, key.as_str())
     };
     exact
@@ -155,7 +155,7 @@ fn engine_component_present(world: &World, entity: Entity, name: &str) -> bool {
 /// at its default, through the node component registry.
 #[cfg(feature = "node-components")]
 fn add_engine_component(world: &mut World, entity: Entity, name: &str) -> Result<(), String> {
-    let key = acacia_node::default_descriptor_key_for_component(name);
+    let key = acacia_api_desc::default_descriptor_key_for_component(name);
     acacia_node::add_default_component(world, entity, key.as_str())
         .map(|_| ())
         .map_err(|error| format!("requires '{name}', which cannot be added: {error}"))

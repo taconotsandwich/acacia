@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Acacia.Engine;
+using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -54,7 +55,7 @@ internal static partial class LifecycleDescriptorFixtureBuilder
     {
         using var assembly = AssemblyDefinition.ReadAssembly(path);
         TypeDefinition facade = assembly.MainModule.GetTypes().Single(type =>
-            type.Name == ImportFacadeNaming.TypeName);
+            type.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
         MethodDefinition registration = facade.Methods.Single(method =>
             method.Name == "RegisterScriptsForNativeHost");
         var result = new List<EmittedLifecycleDescriptor>();

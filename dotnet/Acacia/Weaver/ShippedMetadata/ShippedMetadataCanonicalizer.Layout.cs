@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
@@ -30,14 +31,15 @@ internal static partial class ShippedMetadataCanonicalizer
             if (!paths.Add(path))
             {
                 throw new WeaverException(
-                    $"dynamic field '{owner}.{field}' repeats {role} leaf '{path}'.");
+                    $"dynamic field '{owner}.{field}' {role} aggregate contains duplicate or " +
+                    $"prefix-conflicting paths '{path}' and '{path}'.");
             }
             byte tag = CheckedByte(
                 leaf.Tag,
                 $"dynamic field '{owner}.{field}' {role} leaf '{path}' tag");
             CanonicalReferenceContract? contract = CanonicalizeContract(
                 leaf.ReferenceContract,
-                tag == ReferenceRidTag,
+                tag == ScriptFieldTagContract.ReferenceRid,
                 $"dynamic field '{owner}.{field}' {role} leaf '{path}'",
                 contracts);
             result[index] = new CanonicalAggregateLeaf(
@@ -66,12 +68,17 @@ internal static partial class ShippedMetadataCanonicalizer
             case 0:
                 RequireUnusedDynamicRole(elementTag, elementLayout, context, "element");
                 RequireUnusedDynamicRole(keyTag, keyLayout, context, "key");
-                ValidateDynamicRole(valueTag, valueLayout, context, "value");
-                if (valueTag == ReferenceRidTag)
+                if (valueTag == ScriptFieldTagContract.Aggregate)
                 {
                     throw new WeaverException(
-                        $"{context} cannot use a direct reference RID scalar.");
+                        $"{context} scalar kind cannot use aggregate value tag {ScriptFieldTagContract.Aggregate}.");
                 }
+                if (valueTag == ScriptFieldTagContract.ReferenceRid)
+                {
+                    throw new WeaverException(
+                        $"{context} scalar kind cannot use a direct reference RID scalar.");
+                }
+                ValidateDynamicRole(valueTag, valueLayout, context, "value");
                 break;
             case 1:
             case 2:
@@ -82,10 +89,24 @@ internal static partial class ShippedMetadataCanonicalizer
                 break;
             case 3:
                 RequireUnusedDynamicRole(elementTag, elementLayout, context, "element");
+                if (keyTag is ScriptFieldTagContract.AssetRef or ScriptFieldTagContract.WorldRef or
+                    ScriptFieldTagContract.ReferenceRid)
+                {
+                    throw new WeaverException(
+                        $"{context} cannot use direct reference dictionary key tag {keyTag} " +
+                        $"(unsupported dictionary key tag {keyTag}).");
+                }
+                if (keyTag == ScriptFieldTagContract.Aggregate &&
+                    keyLayout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid))
+                {
+                    throw new WeaverException(
+                        $"{context} cannot contain reference RID leaves in a dictionary key layout.");
+                }
                 if (!IsSupportedDictionaryKeyTag(keyTag, keyLayout))
                 {
                     throw new WeaverException(
-                        $"{context} uses unsupported dictionary key tag {keyTag}.");
+                        $"{context} uses unsupported dictionary key tag {keyTag} " +
+                        $"(unsupported key tag {keyTag}).");
                 }
                 ValidateDynamicRole(keyTag, keyLayout, context, "key");
                 ValidateDynamicRole(valueTag, valueLayout, context, "value");
@@ -104,7 +125,7 @@ internal static partial class ShippedMetadataCanonicalizer
         if (tag != 0 || layout.Count != 0)
         {
             throw new WeaverException(
-                $"{context} must set unused {role} tag to 0 and its layout empty, " +
+                $"{context} must use unused {role} tag 0 and an empty layout, " +
                 $"found tag {tag} with {layout.Count} leaves.");
         }
     }
@@ -115,12 +136,13 @@ internal static partial class ShippedMetadataCanonicalizer
         string context,
         string role)
     {
-        if (tag == AggregateTag)
+        if (tag == ScriptFieldTagContract.Aggregate)
         {
             if (layout.Count == 0)
             {
                 throw new WeaverException(
-                    $"{context} uses invalid {role} role: aggregate tag 19 requires a nonempty layout.");
+                    $"{context} uses invalid {role} role: aggregate tag {ScriptFieldTagContract.Aggregate} " +
+                    $"requires a nonempty layout ({role}Layout is empty).");
             }
             ValidateAggregateLayout(layout, context, role);
             return;
@@ -128,20 +150,27 @@ internal static partial class ShippedMetadataCanonicalizer
         if (layout.Count != 0)
         {
             throw new WeaverException(
-                $"{context} uses invalid {role} role: non-aggregate tag {tag} requires an empty layout.");
+                $"{context} supplies non-empty {role}Layout for non-aggregate {role} tag {tag}, " +
+                "which requires an empty layout.");
         }
         if (!IsSupportedDynamicScalarTag(tag))
-            throw new WeaverException($"{context} uses invalid {role} role: unsupported tag {tag}.");
+        {
+            throw new WeaverException(
+                $"{context} uses invalid {role} role: unsupported {role} tag {tag} " +
+                $"(unsupported tag {tag}).");
+        }
     }
 
     private static bool IsSupportedDynamicScalarTag(byte tag) =>
-        tag <= 18 || tag == ReferenceRidTag;
+        tag <= ScriptFieldTagContract.WorldRef || tag == ScriptFieldTagContract.ReferenceRid;
 
     private static bool IsSupportedDictionaryKeyTag(
         byte tag,
         IReadOnlyList<CanonicalAggregateLeaf> layout) =>
-        tag == AggregateTag && layout.Count != 0 ||
-        IsSupportedDynamicScalarTag(tag) && tag is not 17 and not 18 and not ReferenceRidTag;
+        tag == ScriptFieldTagContract.Aggregate && layout.Count != 0 ||
+        IsSupportedDynamicScalarTag(tag) &&
+        tag is not ScriptFieldTagContract.AssetRef and not ScriptFieldTagContract.WorldRef and
+            not ScriptFieldTagContract.ReferenceRid;
 
     private static void ValidateAggregateLayout(
         IReadOnlyList<CanonicalAggregateLeaf> layout,
@@ -169,7 +198,8 @@ internal static partial class ShippedMetadataCanonicalizer
                     IsDottedPathPrefix(path, existing))
                 {
                     throw new WeaverException(
-                        $"{context} {role} aggregate paths '{existing}' and '{path}' collide.");
+                        $"{context} {role} aggregate contains duplicate or prefix-conflicting " +
+                        $"paths '{existing}' and '{path}'.");
                 }
             }
             accepted.Add(path);
@@ -193,11 +223,11 @@ internal static partial class ShippedMetadataCanonicalizer
         if (!required)
         {
             if (source is not null)
-                throw new WeaverException($"{context} has a reference contract on a non-RID role.");
+                throw new WeaverException($"{context} non-RID role requires a null referenceContract.");
             return null;
         }
         if (source is null)
-            throw new WeaverException($"{context} is a RID role without a reference contract.");
+            throw new WeaverException($"{context} RID role requires a referenceContract object.");
         string declaredType = source.DeclaredType
             ?? throw new WeaverException($"{context} reference contract omits declaredType.");
         if (declaredType.Length == 0)
@@ -280,7 +310,7 @@ internal static partial class ShippedMetadataCanonicalizer
             bytes.Add(field.Field.TypeTag);
             PushUInt16(bytes, checked((ushort)field.Offset));
             PushUInt32(bytes, checked((uint)field.Field.Size));
-            if (field.Field.TypeTag == ReferenceRidTag)
+            if (field.Field.TypeTag == ScriptFieldTagContract.ReferenceRid)
                 PushPacketRole(bytes, 0, string.Empty);
         }
         CanonicalDynamicField[] orderedDynamic = dynamicFields
@@ -313,7 +343,7 @@ internal static partial class ShippedMetadataCanonicalizer
             PushString(bytes, field.Field.Name);
             bytes.Add(field.Field.TypeTag);
             PushUInt16(bytes, checked((ushort)field.Offset));
-            if (field.Field.TypeTag == ReferenceRidTag)
+            if (field.Field.TypeTag == ScriptFieldTagContract.ReferenceRid)
                 PushString(bytes, RequireContract(field.Field.ReferenceContract, field.Field.Name));
         }
         CanonicalDynamicField[] orderedDynamic = dynamicFields

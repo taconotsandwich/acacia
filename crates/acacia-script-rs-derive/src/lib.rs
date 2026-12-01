@@ -65,6 +65,7 @@ use proc_macro::TokenStream;
 
 mod agentic;
 mod editor;
+mod syn_ext;
 
 #[proc_macro_attribute]
 pub fn agentic_tool(attr: TokenStream, item: TokenStream) -> TokenStream {

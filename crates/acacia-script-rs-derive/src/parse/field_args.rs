@@ -12,7 +12,7 @@ use quote::ToTokens;
 use syn::punctuated::Punctuated;
 use syn::{Attribute, Expr, Lit, Member, Meta, Path, Token};
 
-use super::int_literal;
+use crate::syn_ext::{f32_literal, i32_literal, strip_negated_lit};
 
 const USAGE: &str = "expected `name = \"..\"`, `order = n`, `tooltip = \"..\"`, \
                      `range(min, max)`, `group = \"..\"`, `end_group`, `hide`, `file_path`, \
@@ -178,7 +178,7 @@ fn parse_entry(entry: &Meta) -> syn::Result<(&Path, FieldAttr)> {
         ("group", Meta::NameValue(value)) => FieldAttr::Group(string(value, "group")?),
         ("file_path", Meta::NameValue(value)) => FieldAttr::FilePath(Some(string(value, "file_path")?)),
         ("file_path", Meta::Path(_)) => FieldAttr::FilePath(None),
-        ("order", Meta::NameValue(value)) => FieldAttr::Order(int_literal(
+        ("order", Meta::NameValue(value)) => FieldAttr::Order(i32_literal(
             &value.value,
             "`order` takes one integer literal, e.g. `order = 10`",
             "`order`",
@@ -192,7 +192,7 @@ fn parse_entry(entry: &Meta) -> syn::Result<(&Path, FieldAttr)> {
             let (Some(min), Some(max), None) = (bounds.next(), bounds.next(), bounds.next()) else {
                 return Err(syn::Error::new_spanned(list, usage));
             };
-            let (min, max) = (number(min, usage)?, number(max, usage)?);
+            let (min, max) = (f32_literal(min, usage)?, f32_literal(max, usage)?);
             if !min.is_finite() || !max.is_finite() {
                 return Err(syn::Error::new_spanned(
                     list,
@@ -265,18 +265,7 @@ fn inspector_literal(expr: &Expr) -> syn::Result<InspectorLit> {
             "an `inspector` field takes a bool, integer, float or string literal",
         )
     };
-    let (negated, lit) = match expr {
-        Expr::Lit(lit) => (false, &lit.lit),
-        Expr::Unary(syn::ExprUnary {
-            op: syn::UnOp::Neg(_),
-            expr: inner,
-            ..
-        }) => match inner.as_ref() {
-            Expr::Lit(lit) => (true, &lit.lit),
-            _ => return Err(usage()),
-        },
-        _ => return Err(usage()),
-    };
+    let (negated, lit) = strip_negated_lit(expr).ok_or_else(usage)?;
     Ok(match lit {
         Lit::Bool(value) if !negated => InspectorLit::Bool(value.value),
         Lit::Str(text) if !negated => InspectorLit::Str(text.clone()),
@@ -306,27 +295,4 @@ fn string(value: &syn::MetaNameValue, name: &str) -> syn::Result<syn::LitStr> {
             format!("`{name}` takes a string, e.g. `{name} = \"..\"`"),
         )),
     }
-}
-
-/// An integer or float literal, optionally negated, as the `f32` the C#
-/// `[Range]` takes.
-fn number(expr: &Expr, usage: &str) -> syn::Result<f32> {
-    let (negated, lit) = match expr {
-        Expr::Lit(lit) => (false, &lit.lit),
-        Expr::Unary(syn::ExprUnary {
-            op: syn::UnOp::Neg(_),
-            expr: inner,
-            ..
-        }) => match inner.as_ref() {
-            Expr::Lit(lit) => (true, &lit.lit),
-            _ => return Err(syn::Error::new_spanned(expr, usage)),
-        },
-        _ => return Err(syn::Error::new_spanned(expr, usage)),
-    };
-    let magnitude: f32 = match lit {
-        Lit::Float(float) => float.base10_parse()?,
-        Lit::Int(int) => int.base10_parse()?,
-        _ => return Err(syn::Error::new_spanned(expr, usage)),
-    };
-    Ok(if negated { -magnitude } else { magnitude })
 }

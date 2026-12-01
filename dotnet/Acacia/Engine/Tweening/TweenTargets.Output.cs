@@ -47,10 +47,9 @@ internal sealed class TweenOutputBinding
         GC.KeepAlive(_lease);
     }
 
-    private sealed class OutputLease : SafeHandle
+    private sealed class OutputLease : NativeTweenHandle
     {
-        internal OutputLease(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
-        public override bool IsInvalid => handle == IntPtr.Zero;
+        internal OutputLease(IntPtr pointer) : base(pointer) { }
         protected override bool ReleaseHandle() => NativeMethods.acacia_tween_output_release(handle) == StatusCode.Ok;
     }
 }
