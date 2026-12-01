@@ -28,7 +28,7 @@ mod serialized;
 
 /// What the reader points at the document with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PointerKind {
+pub enum PointerPrecision {
     /// Nothing points: the document is driven by keys or a gamepad alone.
     None,
     /// A finger or another pointer that cannot be aimed precisely.
@@ -38,13 +38,13 @@ pub enum PointerKind {
     Fine,
 }
 
-impl PointerKind {
+impl PointerPrecision {
     /// The keyword this is written as.
     fn keyword(self) -> &'static str {
         match self {
-            PointerKind::None => "none",
-            PointerKind::Coarse => "coarse",
-            PointerKind::Fine => "fine",
+            PointerPrecision::None => "none",
+            PointerPrecision::Coarse => "coarse",
+            PointerPrecision::Fine => "fine",
         }
     }
 }
@@ -117,7 +117,7 @@ pub struct MediaEnvironment {
     /// The display's density in physical pixels per layout pixel.
     pub resolution: f32,
     /// What the reader points with.
-    pub pointer: PointerKind,
+    pub pointer: PointerPrecision,
     /// Whether the reader can hover.
     pub hover: HoverKind,
     /// Whether the reader asked for less motion.
@@ -133,7 +133,7 @@ impl Default for MediaEnvironment {
             viewport: Viewport::ZERO,
             safe_area: SafeArea::ZERO,
             resolution: 1.0,
-            pointer: PointerKind::default(),
+            pointer: PointerPrecision::default(),
             hover: HoverKind::default(),
             reduced_motion: false,
         }
@@ -426,7 +426,7 @@ enum Feature {
     /// without one.
     Orientation(Option<Orientation>),
     /// `pointer`.
-    Pointer(Option<PointerKind>),
+    Pointer(Option<PointerPrecision>),
     /// `hover`.
     Hover(Option<HoverKind>),
     /// `prefers-reduced-motion`, where `Some(true)` is `reduce`.
@@ -448,7 +448,7 @@ impl Feature {
             // way or the other.
             Feature::Orientation(None) => viewport.width != 0.0 || viewport.height != 0.0,
             Feature::Orientation(Some(orientation)) => Orientation::of(viewport) == orientation,
-            Feature::Pointer(None) => environment.pointer != PointerKind::None,
+            Feature::Pointer(None) => environment.pointer != PointerPrecision::None,
             Feature::Pointer(Some(pointer)) => environment.pointer == pointer,
             Feature::Hover(None) => environment.hover != HoverKind::None,
             Feature::Hover(Some(hover)) => environment.hover == hover,
@@ -494,7 +494,7 @@ impl fmt::Display for Feature {
                 write_bound(f, &format!("safe-area-inset-{}", side.keyword()), bound, "px")
             }
             Feature::Orientation(value) => write_keyword(f, "orientation", value.map(Orientation::keyword)),
-            Feature::Pointer(value) => write_keyword(f, "pointer", value.map(PointerKind::keyword)),
+            Feature::Pointer(value) => write_keyword(f, "pointer", value.map(PointerPrecision::keyword)),
             Feature::Hover(value) => write_keyword(f, "hover", value.map(HoverKind::keyword)),
             Feature::ReducedMotion(value) => write_keyword(
                 f,

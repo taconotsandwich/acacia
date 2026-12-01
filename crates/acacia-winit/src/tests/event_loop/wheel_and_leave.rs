@@ -1,6 +1,6 @@
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
-    WindowPointerKind, WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames,
+    WindowWheelPhase, WindowWheelUnit,
 };
 use winit::dpi::PhysicalPosition;
 use winit::event::{MouseScrollDelta, TouchPhase};
@@ -31,8 +31,8 @@ fn a_line_delta_counts_in_lines_with_winits_sign() {
     assert_eq!(
         wheel_window_event(MouseScrollDelta::LineDelta(-0.5, 1.0), TouchPhase::Moved),
         WindowEventKind::PointerWheel {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             unit: WindowWheelUnit::Lines,
             phase: WindowWheelPhase::Moved,
             delta_x: -0.5,
@@ -49,8 +49,8 @@ fn a_pixel_delta_counts_in_physical_pixels_with_winits_sign() {
             TouchPhase::Moved
         ),
         WindowEventKind::PointerWheel {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             unit: WindowWheelUnit::Pixels,
             phase: WindowWheelPhase::Moved,
             delta_x: 12.0,
@@ -72,7 +72,7 @@ fn a_wheel_report_keeps_the_gesture_phase_winit_gave_it() {
         let frames = frames_with(vec![wheel_window_event(delta, winit)]);
         let wheels = frames
             .get(PRIMARY_WINDOW_ID)
-            .and_then(|frame| frame.pointer(WindowPointerId::MOUSE))
+            .and_then(|frame| frame.pointer(PointerId::MOUSE))
             .expect("mouse")
             .wheels()
             .to_vec();
@@ -101,29 +101,29 @@ fn leaving_ends_a_held_press_only_on_the_web() {
     assert_eq!(
         pointer_left_window_event(),
         WindowEventKind::PointerLeft {
-            pointer: WindowPointerId::MOUSE,
+            pointer: PointerId::MOUSE,
             ends_press: cfg!(target_arch = "wasm32"),
         }
     );
 
     let moved = WindowEventKind::PointerMoved {
-        pointer: WindowPointerId::MOUSE,
-        kind: WindowPointerKind::Mouse,
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
         x: 10.0,
         y: 20.0,
         pressure: None,
     };
     let press = |pressed| WindowEventKind::PointerButton {
-        pointer: WindowPointerId::MOUSE,
-        kind: WindowPointerKind::Mouse,
-        button: WindowMouseButton::Left,
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
+        button: PointerButton::Left,
         pressed,
     };
     let mut frames = frames_with(vec![moved, press(true), pointer_left_window_event()]);
     let mouse = |frames: &WindowInputFrames| {
         frames
             .get(PRIMARY_WINDOW_ID)
-            .and_then(|frame| frame.pointer(WindowPointerId::MOUSE))
+            .and_then(|frame| frame.pointer(PointerId::MOUSE))
             .map(|pointer| (pointer.is_outside(), pointer.buttons().is_empty()))
             .expect("mouse")
     };

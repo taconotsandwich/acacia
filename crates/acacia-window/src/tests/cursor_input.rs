@@ -1,5 +1,6 @@
 use crate::{PRIMARY_WINDOW_ID, WindowCommand, WindowState};
-use acacia_app::{App, CursorLockMode};
+use acacia_app::App;
+use acacia_core::CursorLockMode;
 use acacia_input::provider::PendingInputProviders;
 use acacia_input::{InputPlugin, InputResource};
 

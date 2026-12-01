@@ -54,7 +54,7 @@ fn a_preference_the_window_does_not_report_decides_a_condition() {
     let mut state = build_test_state(&conditional_document(), None);
     let touch = element(&state, "#touch");
     let coarse = MediaEnvironment {
-        pointer: acacia_ui_style::PointerKind::Coarse,
+        pointer: acacia_ui_style::PointerPrecision::Coarse,
         ..surface(400.0, 600.0)
     };
 
@@ -104,7 +104,7 @@ fn the_pointer_the_application_reports_reaches_the_cascade() {
     let touch = node_index(&world, entity, "#touch");
 
     world.insert_resource(crate::UiMediaPreferences {
-        pointer: acacia_ui_style::PointerKind::Coarse,
+        pointer: acacia_ui_style::PointerPrecision::Coarse,
         ..Default::default()
     });
     ui_style_resolution_system(&mut world);

@@ -4,8 +4,8 @@
 //! Shift+Escape frees it and tells the game so, and a Game View that loses
 //! the keyboard, a paused game, or a Play that ends frees it.
 
-use acacia_app::CursorLockMode;
-use acacia_editor::play::{PlayCursor, PlayCursorLock};
+use acacia_core::CursorLockMode;
+use acacia_editor::play::PlayCursor;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_window::{WindowCommands, WindowId};
 
@@ -20,7 +20,7 @@ pub(super) struct GameCursor {
 }
 
 /// The window holding a cursor the game holds from the user, and how.
-fn held(shown: Option<(WindowId, PlayCursor)>, over_frame: bool) -> Option<(WindowId, bool, PlayCursorLock)> {
+fn held(shown: Option<(WindowId, PlayCursor)>, over_frame: bool) -> Option<(WindowId, bool, CursorLockMode)> {
     shown
         .filter(|(_, cursor)| cursor.is_held())
         .map(|(window, cursor)| (window, cursor.visible || !over_frame, cursor.lock))
@@ -48,17 +48,9 @@ impl GameCursor {
             commands.set_cursor_visible_for(window, true);
         }
         if let Some((window, visible, lock)) = after {
-            commands.set_cursor_grab_for(window, lock_mode(lock));
+            commands.set_cursor_grab_for(window, lock);
             commands.set_cursor_visible_for(window, visible);
         }
-    }
-}
-
-fn lock_mode(lock: PlayCursorLock) -> CursorLockMode {
-    match lock {
-        PlayCursorLock::None => CursorLockMode::None,
-        PlayCursorLock::Locked => CursorLockMode::Locked,
-        PlayCursorLock::Confined => CursorLockMode::Confined,
     }
 }
 

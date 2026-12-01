@@ -24,37 +24,6 @@ public readonly record struct UiElementId(ulong Slot, uint Generation)
     public bool IsNone => Slot == 0 && Generation == 0;
 }
 
-/// <summary>Which kind of device produced a pointer action.</summary>
-public enum UiPointerType : uint
-{
-    Mouse = 0,
-    Touch = 1,
-    Pen = 2,
-}
-
-/// <summary>The one button a pointer action is about.</summary>
-public enum UiPointerButton : uint
-{
-    None = 0,
-    Primary = 1,
-    Secondary = 2,
-    Auxiliary = 3,
-    Back = 4,
-    Forward = 5,
-}
-
-/// <summary>Every pointer button held down when an action occurred.</summary>
-[Flags]
-public enum UiPointerButtons : uint
-{
-    None = 0,
-    Primary = 1u << 0,
-    Secondary = 1u << 1,
-    Auxiliary = 1u << 2,
-    Back = 1u << 3,
-    Forward = 1u << 4,
-}
-
 /// <summary>Modifier keys held down when an action occurred.</summary>
 [Flags]
 public enum UiActionModifiers : uint

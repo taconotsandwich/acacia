@@ -1,4 +1,5 @@
-use acacia_app::{CursorLockMode, FullscreenMode};
+use acacia_app::FullscreenMode;
+use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -124,20 +125,11 @@ pub fn fullscreen_from_u8(mode: u8) -> Option<FullscreenMode> {
 }
 
 pub fn cursor_lock_to_u8(mode: CursorLockMode) -> u8 {
-    match mode {
-        CursorLockMode::None => 0,
-        CursorLockMode::Locked => 1,
-        CursorLockMode::Confined => 2,
-    }
+    mode.as_u8()
 }
 
 pub fn cursor_lock_from_u8(mode: u8) -> Option<CursorLockMode> {
-    match mode {
-        0 => Some(CursorLockMode::None),
-        1 => Some(CursorLockMode::Locked),
-        2 => Some(CursorLockMode::Confined),
-        _ => None,
-    }
+    CursorLockMode::try_from_u8(mode)
 }
 
 pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {

@@ -68,7 +68,7 @@ impl AcaciaApp {
             .and_then(|windows| {
                 windows
                     .get(id)
-                    .map(|state| state.cursor_icon == WindowCursorIcon::Hidden)
+                    .map(|state| state.cursor_icon == AcaciaCursorIcon::Hidden)
             })
             .unwrap_or(false);
         let picture = match command {
@@ -87,7 +87,7 @@ impl AcaciaApp {
                     window.set_cursor_visible(*visible)
                 }
                 WindowCommand::SetCursorIcon { icon, .. } => {
-                    if *icon == WindowCursorIcon::Hidden {
+                    if *icon == AcaciaCursorIcon::Hidden {
                         window.set_cursor_visible(false);
                     } else {
                         if reveal {

@@ -1,9 +1,10 @@
-use acacia_app::{CursorLockMode, FullscreenMode};
+use acacia_app::FullscreenMode;
+use acacia_core::CursorLockMode;
 use acacia_ecs::Resource;
 
 use crate::{
-    PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorIcon, WindowCursorImage,
-    WindowDescriptor, WindowId,
+    CursorIcon, PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
+    WindowId,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -60,7 +61,7 @@ pub enum WindowCommand {
     /// the pointer is over, and only when the answer changes.
     SetCursorIcon {
         id: WindowId,
-        icon: WindowCursorIcon,
+        icon: CursorIcon,
     },
     /// Draw this window's pointer as `image` instead of an icon. A later
     /// [`WindowCommand::SetCursorIcon`] puts an icon back.
@@ -181,11 +182,11 @@ impl WindowCommands {
         self.queue.push(WindowCommand::SetCursorGrab { id, mode });
     }
 
-    pub fn set_cursor_icon(&mut self, icon: WindowCursorIcon) {
+    pub fn set_cursor_icon(&mut self, icon: CursorIcon) {
         self.set_cursor_icon_for(PRIMARY_WINDOW_ID, icon);
     }
 
-    pub fn set_cursor_icon_for(&mut self, id: WindowId, icon: WindowCursorIcon) {
+    pub fn set_cursor_icon_for(&mut self, id: WindowId, icon: CursorIcon) {
         self.queue.push(WindowCommand::SetCursorIcon { id, icon });
     }
 

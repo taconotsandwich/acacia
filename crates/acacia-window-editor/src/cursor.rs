@@ -1,9 +1,10 @@
 //! The cursor a session's game asks its window for, which the Game View
 //! holds for it.
 
+use acacia_core::CursorLockMode;
 use acacia_ecs::World;
-use acacia_editor_play::{PlayCursor, PlayCursorIcon, PlayCursorLock};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCursorIcon, WindowState, Windows};
+use acacia_editor_play::PlayCursor;
+use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowState, Windows};
 
 /// The cursor the game's window holds, or the free cursor while it has no
 /// window state.
@@ -12,12 +13,14 @@ pub(super) fn requested(world: &World) -> PlayCursor {
         .get_resource::<WindowState>()
         .map_or_else(PlayCursor::default, |state| PlayCursor {
             visible: state.cursor_visible,
-            lock: match state.cursor_grab {
-                acacia_app::CursorLockMode::None => PlayCursorLock::None,
-                acacia_app::CursorLockMode::Locked => PlayCursorLock::Locked,
-                acacia_app::CursorLockMode::Confined => PlayCursorLock::Confined,
+            lock: state.cursor_grab,
+            // A hidden pointer is a cursor that does not show, which the
+            // window state already says, so it reaches the editor as the arrow
+            // it shows again as.
+            icon: match state.cursor_icon {
+                CursorIcon::Hidden => CursorIcon::Default,
+                other => other,
             },
-            icon: icon(state.cursor_icon),
         })
 }
 
@@ -30,7 +33,7 @@ pub(super) fn free(world: &mut World) {
         &[
             WindowCommand::SetCursorGrab {
                 id: PRIMARY_WINDOW_ID,
-                mode: acacia_app::CursorLockMode::None,
+                mode: CursorLockMode::None,
             },
             WindowCommand::SetCursorVisible {
                 id: PRIMARY_WINDOW_ID,
@@ -48,7 +51,7 @@ pub(super) fn reset(world: &mut World) {
         world,
         &[WindowCommand::SetCursorIcon {
             id: PRIMARY_WINDOW_ID,
-            icon: WindowCursorIcon::Default,
+            icon: CursorIcon::Default,
         }],
     );
     free(world);
@@ -69,29 +72,4 @@ fn record(world: &mut World, commands: &[WindowCommand]) {
         }
     }
     acacia_window::report_input_cursor(world);
-}
-
-/// The shape `icon` names. A hidden pointer is a cursor that does not show,
-/// which the window state already says, so it reaches the editor as the
-/// arrow it shows again as.
-fn icon(icon: WindowCursorIcon) -> PlayCursorIcon {
-    match icon {
-        WindowCursorIcon::Default | WindowCursorIcon::Hidden => PlayCursorIcon::Default,
-        WindowCursorIcon::Pointer => PlayCursorIcon::Pointer,
-        WindowCursorIcon::Text => PlayCursorIcon::Text,
-        WindowCursorIcon::Crosshair => PlayCursorIcon::Crosshair,
-        WindowCursorIcon::Move => PlayCursorIcon::Move,
-        WindowCursorIcon::Grab => PlayCursorIcon::Grab,
-        WindowCursorIcon::Grabbing => PlayCursorIcon::Grabbing,
-        WindowCursorIcon::NotAllowed => PlayCursorIcon::NotAllowed,
-        WindowCursorIcon::Wait => PlayCursorIcon::Wait,
-        WindowCursorIcon::Progress => PlayCursorIcon::Progress,
-        WindowCursorIcon::Help => PlayCursorIcon::Help,
-        WindowCursorIcon::EwResize => PlayCursorIcon::EwResize,
-        WindowCursorIcon::NsResize => PlayCursorIcon::NsResize,
-        WindowCursorIcon::NeswResize => PlayCursorIcon::NeswResize,
-        WindowCursorIcon::NwseResize => PlayCursorIcon::NwseResize,
-        WindowCursorIcon::ColResize => PlayCursorIcon::ColResize,
-        WindowCursorIcon::RowResize => PlayCursorIcon::RowResize,
-    }
 }

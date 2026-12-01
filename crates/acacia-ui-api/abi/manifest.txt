@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 161
+types 162
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -137,6 +137,26 @@ mask UiActionModifiers size=4 align=4 repr=u32 lifetime=inline
   bit CONTROL = 0x00000002
   bit ALT = 0x00000004
   bit META = 0x00000008
+
+enum UiCursorIcon size=4 align=4 repr=u32 lifetime=inline
+  variant Default = 0
+  variant Pointer = 1
+  variant Text = 2
+  variant Crosshair = 3
+  variant Move = 4
+  variant Grab = 5
+  variant Grabbing = 6
+  variant NotAllowed = 7
+  variant Wait = 8
+  variant Progress = 9
+  variant Help = 10
+  variant EwResize = 11
+  variant NsResize = 12
+  variant NeswResize = 13
+  variant NwseResize = 14
+  variant ColResize = 15
+  variant RowResize = 16
+  variant Hidden = 17
 
 record UiPointerFacts size=48 align=8 lifetime=inline
   field pointer: UiPointerId offset=0 size=8 align=8 lifetime=inline

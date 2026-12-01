@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use acacia_app::{CursorLockMode, FullscreenMode};
+use acacia_app::FullscreenMode;
+use acacia_core::CursorLockMode;
 use acacia_ecs::Resource;
 
 mod accessibility;
@@ -30,13 +31,13 @@ pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClip
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
-    PointerCapabilities, PointerOperation, WindowCursorIcon, WindowCursorImage, pointer_grab, report_input_cursor,
+    CursorIcon, PointerCapabilities, PointerOperation, WindowCursorImage, report_input_cursor,
     take_input_cursor_request,
 };
 pub use input::{
-    WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers, WindowKeyPress,
-    WindowKeyTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind, WindowPointerSample,
-    WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowInputFrame, WindowInputFrames,
+    WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerSample, WindowWheel,
+    WindowWheelPhase, WindowWheelUnit,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu, WindowMenuEntry,
@@ -111,9 +112,9 @@ impl Default for CurrentRenderWindow {
     }
 }
 
-/// Mouse button identity that is independent of the window backend.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WindowMouseButton {
+/// Pointer button identity independent of the window backend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PointerButton {
     Left,
     Right,
     Middle,
@@ -141,14 +142,14 @@ pub enum WindowEventKind {
         pressed: bool,
     },
     PointerButton {
-        pointer: WindowPointerId,
-        kind: WindowPointerKind,
-        button: WindowMouseButton,
+        pointer: PointerId,
+        kind: PointerKind,
+        button: PointerButton,
         pressed: bool,
     },
     PointerMoved {
-        pointer: WindowPointerId,
-        kind: WindowPointerKind,
+        pointer: PointerId,
+        kind: PointerKind,
         x: f32,
         y: f32,
         /// Contact pressure in `[0, 1]` when the device reports one. A device
@@ -160,8 +161,8 @@ pub enum WindowEventKind {
     /// positive delta moves the content under the pointer right and down.
     /// `phase` places the report in its gesture.
     PointerWheel {
-        pointer: WindowPointerId,
-        kind: WindowPointerKind,
+        pointer: PointerId,
+        kind: PointerKind,
         unit: WindowWheelUnit,
         phase: WindowWheelPhase,
         delta_x: f32,
@@ -172,7 +173,7 @@ pub enum WindowEventKind {
     /// press, as it does where the platform stops following a pointer the
     /// moment it leaves.
     PointerLeft {
-        pointer: WindowPointerId,
+        pointer: PointerId,
         ends_press: bool,
     },
     /// Raw motion of the mouse, in the device's own units, as the platform
@@ -326,7 +327,7 @@ pub struct WindowState {
     /// The shape the pointer takes over this window, last asked for by
     /// [`WindowCommand::SetCursorIcon`]. An image resets it to `Default`, so
     /// a pointer an image revealed is not revealed again by the next one.
-    pub cursor_icon: WindowCursorIcon,
+    pub cursor_icon: CursorIcon,
     /// The picture the pointer takes over this window instead of
     /// `cursor_icon`, last asked for by [`WindowCommand::SetCursorImage`] and
     /// cleared by the next [`WindowCommand::SetCursorIcon`].
@@ -370,7 +371,7 @@ impl Default for WindowState {
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
-            cursor_icon: WindowCursorIcon::Default,
+            cursor_icon: CursorIcon::Default,
             cursor_image: None,
             text_input_enabled: false,
             ime_candidate_area: None,
@@ -408,7 +409,7 @@ impl WindowState {
             vsync: descriptor.vsync,
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: CursorLockMode::None,
-            cursor_icon: WindowCursorIcon::Default,
+            cursor_icon: CursorIcon::Default,
             cursor_image: None,
             text_input_enabled: false,
             ime_candidate_area: None,

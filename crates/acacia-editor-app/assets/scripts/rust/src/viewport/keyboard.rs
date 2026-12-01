@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor::play::PlayComposition;
 use acacia_editor_host::managed_editor::ToolModifiers;
 use acacia_editor_host::viewport_input::{ViewportKeyAction, frame_selection};
-use acacia_window::{WindowId, WindowInputFrames, WindowPointerId, WindowTextEvent, Windows};
+use acacia_window::{PointerId, WindowId, WindowInputFrames, WindowTextEvent, Windows};
 
 impl Viewport {
     /// Runs the keys of the focused view, and the wheel over a view.
@@ -97,7 +97,7 @@ impl Viewport {
                 if focus.view == View::Game && window == focus.window && element == focus.element && !panning_wheel =>
             {
                 frame
-                    .pointer(WindowPointerId::MOUSE)
+                    .pointer(PointerId::MOUSE)
                     .map_or([0.0, 0.0], |pointer| pointer.wheel())
             }
             _ => [0.0, 0.0],
@@ -106,7 +106,7 @@ impl Viewport {
         // where a locked cursor stays put, as a built game's window reads it.
         let motion = if focus.view == View::Game && self.game_cursor().is_some_and(|cursor| cursor.is_held()) {
             frame
-                .pointer(WindowPointerId::MOUSE)
+                .pointer(PointerId::MOUSE)
                 .map_or([0.0, 0.0], |pointer| pointer.motion())
         } else {
             [0.0, 0.0]

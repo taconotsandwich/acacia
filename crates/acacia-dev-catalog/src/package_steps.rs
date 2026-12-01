@@ -122,23 +122,20 @@ fn judge(workspace: &CargoWorkspace, request: &Request, packages: &mut StepPacka
         .compiled_crates(&selected, &request.selection, request.dev_dependencies)
         .map_err(|error| format!("resolve its features: {error}"))?;
     for name in compiled.keys() {
-        let optional = owners
-            .get(name.as_str())
-            .into_iter()
-            .flatten()
+        let owners_of = owners.get(name.as_str()).map(Vec::as_slice).unwrap_or(&[]);
+        let has_allowed_owner = owners_of.iter().any(|spec| allowed.contains(spec.id));
+        let optional = owners_of
+            .iter()
             .filter(|spec| spec.kind == EnginePackageKind::Optional)
             .map(|spec| spec.id)
             .collect::<BTreeSet<_>>();
-        // A crate packages share is on with one owner the step allows.
-        let allowed_owners = optional
-            .iter()
-            .copied()
-            .filter(|id| allowed.contains(*id))
-            .collect::<BTreeSet<_>>();
-        let on = if allowed_owners.is_empty() {
-            optional
+        // A crate packages share is on with any owner the step allows, including
+        // a required co-owner that satisfies it without turning on optional
+        // co-owners.
+        let on = if has_allowed_owner {
+            optional.into_iter().filter(|id| allowed.contains(*id)).collect()
         } else {
-            allowed_owners
+            optional
         };
         packages.on.extend(on.into_iter().map(str::to_owned));
     }

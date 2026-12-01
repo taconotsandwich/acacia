@@ -5,7 +5,7 @@ pub fn window_events(
     events: &[PendingInputEvent],
 ) -> impl Iterator<Item = crate::WindowEvent> + '_ {
     use crate::{
-        WindowEvent, WindowEventKind, WindowPointerId, WindowPointerKind, WindowTextEvent, WindowWheelPhase,
+        PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowTextEvent, WindowWheelPhase,
         WindowWheelUnit,
     };
     events.iter().filter_map(move |event| {
@@ -24,21 +24,21 @@ pub fn window_events(
             }
             PendingInputEvent::CompositionEnded => WindowEventKind::Text(WindowTextEvent::CompositionEnded),
             PendingInputEvent::Pointer(position) => WindowEventKind::PointerMoved {
-                pointer: WindowPointerId::MOUSE,
-                kind: WindowPointerKind::Mouse,
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
                 x: position[0],
                 y: position[1],
                 pressure: None,
             },
             PendingInputEvent::MouseButton { name, pressed } => WindowEventKind::PointerButton {
-                pointer: WindowPointerId::MOUSE,
-                kind: WindowPointerKind::Mouse,
-                button: crate::WindowMouseButton::from_control_name(name)?,
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
+                button: PointerButton::from_control_name(name)?,
                 pressed: *pressed,
             },
             PendingInputEvent::Wheel(delta) => WindowEventKind::PointerWheel {
-                pointer: WindowPointerId::MOUSE,
-                kind: WindowPointerKind::Mouse,
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
                 unit: WindowWheelUnit::Lines,
                 phase: WindowWheelPhase::Moved,
                 delta_x: delta[0],

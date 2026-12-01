@@ -6,9 +6,7 @@
 
 use super::*;
 use acacia_ui_style::PseudoState;
-use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind,
-};
+use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
 
 fn begin(world: &mut World) {
     world.resource_mut::<WindowInputFrames>().begin_frame();
@@ -20,15 +18,15 @@ fn report(world: &mut World, window: acacia_window::WindowId, kind: WindowEventK
         .ingest(&WindowEvent { id: window, kind });
 }
 
-fn pointer_id(kind: WindowPointerKind) -> WindowPointerId {
-    if kind == WindowPointerKind::Mouse {
-        WindowPointerId::MOUSE
+fn pointer_id(kind: PointerKind) -> PointerId {
+    if kind == PointerKind::Mouse {
+        PointerId::MOUSE
     } else {
-        WindowPointerId(17)
+        PointerId(17)
     }
 }
 
-fn pointer(world: &mut World, window: acacia_window::WindowId, kind: WindowPointerKind, pressed: bool) {
+fn pointer(world: &mut World, window: acacia_window::WindowId, kind: PointerKind, pressed: bool) {
     let pointer = pointer_id(kind);
     report(
         world,
@@ -47,7 +45,7 @@ fn pointer(world: &mut World, window: acacia_window::WindowId, kind: WindowPoint
         WindowEventKind::PointerButton {
             pointer,
             kind,
-            button: WindowMouseButton::Left,
+            button: PointerButton::Left,
             pressed,
         },
     );
@@ -108,11 +106,7 @@ fn nothing_ends(world: &World, case: &str) {
 
 #[test]
 fn a_press_held_through_focus_loss_completes_on_its_release() {
-    for kind in [
-        WindowPointerKind::Mouse,
-        WindowPointerKind::Touch,
-        WindowPointerKind::Pen,
-    ] {
+    for kind in [PointerKind::Mouse, PointerKind::Touch, PointerKind::Pen] {
         for refocus in [false, true] {
             let case = format!("{kind:?}, refocused in the same frame: {refocus}");
             let (mut world, entity) = input_canvas(&button_doc(), 200, 200);
@@ -228,7 +222,7 @@ fn focus_loss_on_one_window_leaves_every_press_held() {
     let doc = button_doc();
     let (mut world, primary, secondary) = two_window_input_world(&doc, &doc);
     for window in [PRIMARY_WINDOW_ID, SECOND_WINDOW] {
-        pointer(&mut world, window, WindowPointerKind::Touch, true);
+        pointer(&mut world, window, PointerKind::Touch, true);
     }
     route_frame(&mut world);
 
@@ -239,7 +233,7 @@ fn focus_loss_on_one_window_leaves_every_press_held() {
 
     begin(&mut world);
     for window in [PRIMARY_WINDOW_ID, SECOND_WINDOW] {
-        pointer(&mut world, window, WindowPointerKind::Touch, false);
+        pointer(&mut world, window, PointerKind::Touch, false);
     }
     route_frame(&mut world);
     let completed = commands(&world);
@@ -255,11 +249,11 @@ fn a_press_outside_a_window_that_lost_focus_ends_over_nothing() {
         let case = format!("left before losing focus: {leaves_first}");
         let (mut world, entity) = input_canvas(&button_doc(), 200, 200);
         let target = node_index(&world, entity, "#target");
-        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, true);
+        pointer(&mut world, PRIMARY_WINDOW_ID, PointerKind::Mouse, true);
         route_frame(&mut world);
 
         let leave = WindowEventKind::PointerLeft {
-            pointer: WindowPointerId::MOUSE,
+            pointer: PointerId::MOUSE,
             ends_press: false,
         };
         let events = if leaves_first {
@@ -285,14 +279,14 @@ fn a_press_outside_a_window_that_lost_focus_ends_over_nothing() {
         // A release the platform reports late changes nothing, and the next
         // press is a press like any other.
         begin(&mut world);
-        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, false);
+        pointer(&mut world, PRIMARY_WINDOW_ID, PointerKind::Mouse, false);
         route_frame(&mut world);
         assert!(commands(&world).is_empty(), "{case}");
         begin(&mut world);
-        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, true);
+        pointer(&mut world, PRIMARY_WINDOW_ID, PointerKind::Mouse, true);
         route_frame(&mut world);
         begin(&mut world);
-        pointer(&mut world, PRIMARY_WINDOW_ID, WindowPointerKind::Mouse, false);
+        pointer(&mut world, PRIMARY_WINDOW_ID, PointerKind::Mouse, false);
         route_frame(&mut world);
         assert_eq!(commands(&world), vec![entity], "{case}");
     }

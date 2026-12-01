@@ -1,8 +1,8 @@
 use super::*;
 
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMouseButton, WindowPointerKind,
-    WindowWheelPhase, WindowWheelUnit,
+    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowId,
+    WindowInputFrames, WindowWheelPhase, WindowWheelUnit,
 };
 
 const SECONDARY: WindowId = WindowId(1);
@@ -11,8 +11,8 @@ fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
     WindowEvent {
         id,
         kind: WindowEventKind::PointerMoved {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             x,
             y,
             pressure: None,
@@ -20,12 +20,12 @@ fn moved(id: WindowId, x: f32, y: f32) -> WindowEvent {
     }
 }
 
-fn button(id: WindowId, button: WindowMouseButton, pressed: bool) -> WindowEvent {
+fn button(id: WindowId, button: PointerButton, pressed: bool) -> WindowEvent {
     WindowEvent {
         id,
         kind: WindowEventKind::PointerButton {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             button,
             pressed,
         },
@@ -36,8 +36,8 @@ fn wheel(id: WindowId, delta_x: f32, delta_y: f32) -> WindowEvent {
     WindowEvent {
         id,
         kind: WindowEventKind::PointerWheel {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             unit: WindowWheelUnit::Lines,
             phase: WindowWheelPhase::Moved,
             delta_x,
@@ -112,7 +112,7 @@ fn primary_gameplay_input_reads_the_window_frame() {
         PRIMARY_WINDOW_ID,
         &[
             moved(PRIMARY_WINDOW_ID, 40.0, 60.0),
-            button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+            button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
             key(PRIMARY_WINDOW_ID, "Keyboard/Space", true),
         ],
     );
@@ -132,8 +132,8 @@ fn a_press_and_release_inside_one_frame_stays_two_edges_in_order() {
     let adapted = adapt(
         PRIMARY_WINDOW_ID,
         &[
-            button(PRIMARY_WINDOW_ID, WindowMouseButton::Right, true),
-            button(PRIMARY_WINDOW_ID, WindowMouseButton::Right, false),
+            button(PRIMARY_WINDOW_ID, PointerButton::Right, true),
+            button(PRIMARY_WINDOW_ID, PointerButton::Right, false),
             key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
             key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", false),
         ],
@@ -184,7 +184,7 @@ fn a_still_frame_adapts_to_nothing() {
     let mut frames = WindowInputFrames::default();
     frames.begin_frame();
     frames.ingest(&moved(PRIMARY_WINDOW_ID, 3.0, 4.0));
-    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, true));
 
     // Next frame: nothing new was reported, so the held state repeats no events.
     frames.begin_frame();
@@ -199,7 +199,7 @@ fn a_still_frame_adapts_to_nothing() {
 fn only_the_primary_windows_facts_reach_gameplay() {
     let events = [
         moved(SECONDARY, 11.0, 12.0),
-        button(SECONDARY, WindowMouseButton::Left, true),
+        button(SECONDARY, PointerButton::Left, true),
         key(SECONDARY, "Keyboard/Escape", true),
         wheel(SECONDARY, 0.0, 1.0),
     ];
@@ -213,7 +213,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     let mut frames = WindowInputFrames::default();
     frames.begin_frame();
     frames.ingest(&key(PRIMARY_WINDOW_ID, "Keyboard/KeyW", true));
-    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, true));
 
     frames.begin_frame();
     frames.ingest(&WindowEvent {
@@ -236,7 +236,7 @@ fn focus_loss_releases_held_keys_and_leaves_the_pointer_press_to_its_release() {
     // The platform keeps following the pointer that pressed in the window and
     // reports its release there.
     frames.begin_frame();
-    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, false));
     assert_eq!(
         adapted(&frames),
         vec![("Mouse/LeftButton".to_string(), ActionValue::Bool(false))]
@@ -248,8 +248,8 @@ fn buttons_without_a_gameplay_control_are_dropped() {
     let adapted = adapt(
         PRIMARY_WINDOW_ID,
         &[
-            button(PRIMARY_WINDOW_ID, WindowMouseButton::Other, true),
-            button(PRIMARY_WINDOW_ID, WindowMouseButton::Middle, true),
+            button(PRIMARY_WINDOW_ID, PointerButton::Other, true),
+            button(PRIMARY_WINDOW_ID, PointerButton::Middle, true),
         ],
     );
 
@@ -322,7 +322,7 @@ fn text_committed_before_the_window_asks_for_text_stays_in_its_frame_but_not_gam
     // A press focuses a field, and the window asks for text only from the next
     // frame; the keys typed in between are still the window's text.
     let events = [
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
         text(PRIMARY_WINDOW_ID, WindowTextEvent::Committed("7".to_owned())),
     ];
     let frames = frames_with(&events);
@@ -403,7 +403,7 @@ struct PressOnField {
     commands: acacia_window::WindowCommands,
     text_input_enabled: bool,
     ime_allowed: bool,
-    cursor: acacia_window::WindowCursorIcon,
+    cursor: acacia_window::CursorIcon,
     steps: Vec<&'static str>,
 }
 
@@ -422,7 +422,7 @@ impl FrameSteps for PressOnField {
         self.steps.push("update");
         self.commands.set_text_input_enabled_for(PRIMARY_WINDOW_ID, true);
         self.commands
-            .set_cursor_icon_for(PRIMARY_WINDOW_ID, acacia_window::WindowCursorIcon::Text);
+            .set_cursor_icon_for(PRIMARY_WINDOW_ID, acacia_window::CursorIcon::Text);
         true
     }
 
@@ -460,7 +460,7 @@ fn window_commands_apply_without_a_second_frame() {
     );
     assert_eq!(
         window.cursor,
-        acacia_window::WindowCursorIcon::Text,
+        acacia_window::CursorIcon::Text,
         "and the window shows the cursor the press asked for"
     );
     assert!(!window.has_frame_work(), "nothing waits for a second frame");
@@ -475,7 +475,7 @@ fn window_commands_apply_without_a_second_frame() {
 fn device_motion_produces_mouse_delta_while_locked() {
     let state = acacia_window::WindowState {
         focused: true,
-        cursor_grab: acacia_app::CursorLockMode::Locked,
+        cursor_grab: acacia_core::CursorLockMode::Locked,
         ..Default::default()
     };
     let motion = winit::event::DeviceEvent::MouseMotion { delta: (3.5, -2.0) };
@@ -504,7 +504,7 @@ fn device_motion_reaches_the_focused_window_while_it_holds_the_cursor() {
     windows.insert(acacia_window::WindowState {
         id: SECONDARY,
         focused: true,
-        cursor_grab: acacia_app::CursorLockMode::Locked,
+        cursor_grab: acacia_core::CursorLockMode::Locked,
         ..Default::default()
     });
     let motion = winit::event::DeviceEvent::MouseMotion { delta: (3.5, -2.0) };
@@ -520,7 +520,7 @@ fn device_motion_reaches_the_focused_window_while_it_holds_the_cursor() {
         "the focused window holding its cursor takes the motion"
     );
 
-    windows.get_mut(SECONDARY).unwrap().cursor_grab = acacia_app::CursorLockMode::None;
+    windows.get_mut(SECONDARY).unwrap().cursor_grab = acacia_core::CursorLockMode::None;
     assert_eq!(
         motion_window_event(&motion, &windows),
         None,
@@ -528,7 +528,7 @@ fn device_motion_reaches_the_focused_window_while_it_holds_the_cursor() {
     );
 
     let focused = windows.get_mut(SECONDARY).unwrap();
-    focused.cursor_grab = acacia_app::CursorLockMode::Confined;
+    focused.cursor_grab = acacia_core::CursorLockMode::Confined;
     focused.focused = false;
     assert_eq!(
         motion_window_event(&motion, &windows),

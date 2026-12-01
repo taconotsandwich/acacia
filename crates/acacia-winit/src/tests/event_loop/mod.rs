@@ -496,10 +496,10 @@ fn prepare_app_queues_input_only_for_a_registered_consumer() {
 fn a_touch_contact_is_its_own_window_pointer() {
     // Slot 0 is contact one: the mouse keeps identity zero, so a finger never
     // arrives as the cursor.
-    assert_eq!(touch_pointer_id(0), acacia_window::WindowPointerId(1));
+    assert_eq!(touch_pointer_id(0), acacia_window::PointerId(1));
     assert_ne!(
         touch_pointer_id(0),
-        acacia_window::WindowPointerId::MOUSE,
+        acacia_window::PointerId::MOUSE,
         "a contact must never take the mouse identity"
     );
 
@@ -508,16 +508,16 @@ fn a_touch_contact_is_its_own_window_pointer() {
         began,
         vec![
             acacia_window::WindowEventKind::PointerMoved {
-                pointer: acacia_window::WindowPointerId(2),
-                kind: acacia_window::WindowPointerKind::Touch,
+                pointer: acacia_window::PointerId(2),
+                kind: acacia_window::PointerKind::Touch,
                 x: 12.0,
                 y: 34.0,
                 pressure: Some(0.5),
             },
             acacia_window::WindowEventKind::PointerButton {
-                pointer: acacia_window::WindowPointerId(2),
-                kind: acacia_window::WindowPointerKind::Touch,
-                button: acacia_window::WindowMouseButton::Left,
+                pointer: acacia_window::PointerId(2),
+                kind: acacia_window::PointerKind::Touch,
+                button: acacia_window::PointerButton::Left,
                 pressed: true,
             },
         ]
@@ -534,9 +534,9 @@ fn a_touch_contact_is_its_own_window_pointer() {
     assert_eq!(
         canceled,
         vec![acacia_window::WindowEventKind::PointerButton {
-            pointer: acacia_window::WindowPointerId(2),
-            kind: acacia_window::WindowPointerKind::Touch,
-            button: acacia_window::WindowMouseButton::Left,
+            pointer: acacia_window::PointerId(2),
+            kind: acacia_window::PointerKind::Touch,
+            button: acacia_window::PointerButton::Left,
             pressed: false,
         }]
     );

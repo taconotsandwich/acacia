@@ -12,25 +12,25 @@
 //! request, and the candidate rectangle it last asked for, and when in a frame
 //! the platform is told it.
 
-use acacia_app::CursorLockMode;
+use acacia_core::CursorLockMode;
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::provider::QueuedInputEvent;
 use acacia_input_core::raw::TextInputEvent;
 use acacia_input_core::types::ActionValue;
 use acacia_window::{
-    WindowCandidateArea, WindowEvent, WindowEventKind, WindowInputFrame, WindowPointerId, WindowTextEvent, Windows,
+    PointerButton, PointerId, WindowCandidateArea, WindowEvent, WindowEventKind, WindowInputFrame, WindowTextEvent,
+    Windows,
 };
 use std::borrow::Cow;
 
-pub(crate) fn mouse_button(button: winit::event::MouseButton) -> acacia_window::WindowMouseButton {
-    use acacia_window::WindowMouseButton;
+pub(crate) fn mouse_button(button: winit::event::MouseButton) -> PointerButton {
     match button {
-        winit::event::MouseButton::Left => WindowMouseButton::Left,
-        winit::event::MouseButton::Right => WindowMouseButton::Right,
-        winit::event::MouseButton::Middle => WindowMouseButton::Middle,
-        winit::event::MouseButton::Back => WindowMouseButton::Back,
-        winit::event::MouseButton::Forward => WindowMouseButton::Forward,
-        _ => WindowMouseButton::Other,
+        winit::event::MouseButton::Left => PointerButton::Left,
+        winit::event::MouseButton::Right => PointerButton::Right,
+        winit::event::MouseButton::Middle => PointerButton::Middle,
+        winit::event::MouseButton::Back => PointerButton::Back,
+        winit::event::MouseButton::Forward => PointerButton::Forward,
+        _ => PointerButton::Other,
     }
 }
 
@@ -80,7 +80,7 @@ pub(crate) fn adapt_gameplay_input(frame: &WindowInputFrame, mut emit: impl FnMu
         });
     };
 
-    if let Some(pointer) = frame.pointer(WindowPointerId::MOUSE) {
+    if let Some(pointer) = frame.pointer(PointerId::MOUSE) {
         if pointer.moved() {
             raw("Mouse/Position".into(), ActionValue::Vector2(pointer.position()));
         }

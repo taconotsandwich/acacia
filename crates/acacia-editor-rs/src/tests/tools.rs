@@ -27,9 +27,9 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
 }
 
 use crate::{
-    EditorContext, EditorTool, EditorTools, Key, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse,
-    editor_tool,
+    EditorContext, EditorTool, EditorTools, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse, editor_tool,
 };
+use acacia_input_core::Key;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,

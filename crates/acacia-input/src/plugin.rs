@@ -399,7 +399,7 @@ pub fn input_poll(
         connected.send_current(event.clone());
     }
     if let Some(cursor) = cursor.filter(|cursor| !cursor.dirty) {
-        input.raw_state.mouse.locked = cursor.lock_mode != crate::cursor::CursorLockMode::None;
+        input.raw_state.mouse.locked = cursor.lock_mode != acacia_core::CursorLockMode::None;
         input.raw_state.mouse.visible = cursor.visible;
     }
     #[cfg(feature = "action-maps")]

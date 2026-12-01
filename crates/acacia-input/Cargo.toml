@@ -24,6 +24,7 @@ test-support = ["action-maps"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-input-macros = { path = "../acacia-input-macros", optional = true }

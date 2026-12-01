@@ -13,6 +13,7 @@ host = ["dep:acacia-dylib", "acacia-dylib/library"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-input-core = { path = "../acacia-input-core" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 glam.workspace = true

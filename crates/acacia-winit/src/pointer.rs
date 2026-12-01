@@ -41,17 +41,17 @@ pub(crate) fn apply(
 
 pub(crate) fn apply_grab(
     capabilities: PointerCapabilities,
-    mode: acacia_app::CursorLockMode,
-    mut native: impl FnMut(acacia_app::CursorLockMode) -> Result<(), winit::error::ExternalError>,
-) -> acacia_app::CursorLockMode {
-    use acacia_app::CursorLockMode::{Confined, Locked, None};
-    let attempts: &[acacia_app::CursorLockMode] = match mode {
+    mode: acacia_core::CursorLockMode,
+    mut native: impl FnMut(acacia_core::CursorLockMode) -> Result<(), winit::error::ExternalError>,
+) -> acacia_core::CursorLockMode {
+    use acacia_core::CursorLockMode::{Confined, Locked, None};
+    let attempts: &[acacia_core::CursorLockMode] = match mode {
         Locked => &[Locked, Confined, None],
         Confined => &[Confined, None],
         None => &[None],
     };
     for &attempt in attempts {
-        match capabilities.action(acacia_window::pointer_grab(attempt)) {
+        match capabilities.action(PointerOperation::Grab(attempt)) {
             Ok(PointerAction::Unchanged) => return attempt,
             Ok(PointerAction::Apply) if native(attempt).is_ok() => return attempt,
             _ => {}

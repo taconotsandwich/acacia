@@ -6,10 +6,12 @@ use acacia_api_manifest::DescriptorManifest;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 use uuid::Uuid;
 
+use acacia_core::CursorLockMode;
+
 use crate::{
     play::{
-        LiveNodeEdit, PlayCursor, PlayCursorLock, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
-        PlaySessionState, PlayStepResult, PlayViewport, PlayWorldQuery,
+        LiveNodeEdit, PlayCursor, PlayError, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionState,
+        PlayStepResult, PlayViewport, PlayWorldQuery,
     },
     presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel},
     state::{ConsoleEntry, EditorState, Node, NodeDimension},
@@ -333,7 +335,7 @@ fn play_keeps_the_cursor_the_game_last_asked_for() {
     );
     let locked = PlayCursor {
         visible: false,
-        lock: PlayCursorLock::Locked,
+        lock: CursorLockMode::Locked,
         ..PlayCursor::FREE
     };
     *next_progress.lock().unwrap() = Some(PlayProgress {

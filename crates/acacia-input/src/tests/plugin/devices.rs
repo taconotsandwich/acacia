@@ -299,7 +299,7 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();
     let mut cursor = crate::cursor::CursorState::new();
-    cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+    cursor.lock_mode = acacia_core::CursorLockMode::Locked;
     cursor.visible = false;
     app.add_resource(cursor);
     app.add_system(Phase::EarlyUpdate, input_poll);
@@ -311,7 +311,7 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     }
     {
         let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
-        cursor.lock_mode = crate::cursor::CursorLockMode::None;
+        cursor.lock_mode = acacia_core::CursorLockMode::None;
         cursor.visible = true;
     }
     app.update();
@@ -322,7 +322,7 @@ fn mouse_state_is_locked_after_the_lock_applies() {
     }
     {
         let cursor = app.world.resource_mut::<crate::cursor::CursorState>();
-        cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+        cursor.lock_mode = acacia_core::CursorLockMode::Locked;
         cursor.visible = false;
         cursor.dirty = true;
     }
@@ -361,7 +361,7 @@ fn rejected_poll_preserves_mouse_flags() {
     app.add_event::<crate::InputRebindFinished>();
     app.add_event::<crate::ActionEvent>();
     let mut cursor = crate::cursor::CursorState::new();
-    cursor.lock_mode = crate::cursor::CursorLockMode::Locked;
+    cursor.lock_mode = acacia_core::CursorLockMode::Locked;
     cursor.visible = false;
     app.add_resource(cursor);
     app.add_system(Phase::EarlyUpdate, input_poll);

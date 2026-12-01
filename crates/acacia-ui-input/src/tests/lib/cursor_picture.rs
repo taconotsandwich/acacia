@@ -84,7 +84,7 @@ fn the_picture() -> acacia_window::WindowCommand {
 }
 
 /// `icon`, as the window is asked for it.
-fn the_shape(icon: acacia_window::WindowCursorIcon) -> acacia_window::WindowCommand {
+fn the_shape(icon: acacia_window::CursorIcon) -> acacia_window::WindowCommand {
     acacia_window::WindowCommand::SetCursorIcon {
         id: PRIMARY_WINDOW_ID,
         icon,
@@ -113,7 +113,7 @@ fn a_picture_still_loading_shows_its_fallback() {
 
     assert_eq!(
         pointer_commands(&world),
-        vec![the_shape(acacia_window::WindowCursorIcon::Pointer)],
+        vec![the_shape(acacia_window::CursorIcon::Pointer)],
         "until the picture loads, the window shows the shape named after it"
     );
 }
@@ -127,7 +127,7 @@ fn a_window_that_draws_no_pictures_shows_the_fallback() {
 
     assert_eq!(
         pointer_commands(&world),
-        vec![the_shape(acacia_window::WindowCursorIcon::Pointer)],
+        vec![the_shape(acacia_window::CursorIcon::Pointer)],
         "a window that cannot draw a picture is asked for the shape instead"
     );
 }
@@ -146,7 +146,7 @@ fn a_picture_no_window_could_draw_shows_the_fallback() {
 
         assert_eq!(
             pointer_commands(&world),
-            vec![the_shape(acacia_window::WindowCursorIcon::Pointer)],
+            vec![the_shape(acacia_window::CursorIcon::Pointer)],
             "a picture {why} for a window shows the shape named after it"
         );
     }
@@ -171,8 +171,8 @@ fn a_picture_the_window_holds_is_not_asked_for_again() {
 fn leaving_a_picture_puts_a_shape_back() {
     let texture = atex(2, 2, acacia_image::ImageFormat::Rgba8, &PICTURE_PIXELS);
     for (position, icon) in [
-        ([40.0, 140.0], acacia_window::WindowCursorIcon::Pointer),
-        ([140.0, 40.0], acacia_window::WindowCursorIcon::Default),
+        ([40.0, 140.0], acacia_window::CursorIcon::Pointer),
+        ([140.0, 40.0], acacia_window::CursorIcon::Default),
     ] {
         let mut world = picture_canvas(true, Some(&texture));
         cursor_frame(&mut world, [40.0, 40.0], false);

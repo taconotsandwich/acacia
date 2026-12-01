@@ -3,18 +3,9 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
+use acacia_input_core::cursor::CursorState;
 
 pub use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
-
-pub fn pointer_grab(mode: acacia_app::CursorLockMode) -> PointerOperation {
-    use acacia_input_core::CursorLockMode;
-    PointerOperation::Grab(match mode {
-        acacia_app::CursorLockMode::None => CursorLockMode::None,
-        acacia_app::CursorLockMode::Locked => CursorLockMode::Locked,
-        acacia_app::CursorLockMode::Confined => CursorLockMode::Confined,
-    })
-}
 
 impl crate::WindowDescriptor {
     pub fn validate_pointer(&self, capabilities: PointerCapabilities) -> Result<(), UnsupportedPointerOperation> {
@@ -33,19 +24,19 @@ impl crate::WindowState {
             WindowCommand::SetCursorVisible { visible, .. } => self.cursor_visible = *visible,
             WindowCommand::SetCursorGrab { mode, .. } => self.cursor_grab = *mode,
             WindowCommand::SetCursorIcon { icon, .. } => {
-                if *icon == WindowCursorIcon::Hidden {
+                if *icon == CursorIcon::Hidden {
                     self.cursor_visible = false;
-                } else if self.cursor_icon == WindowCursorIcon::Hidden {
+                } else if self.cursor_icon == CursorIcon::Hidden {
                     self.cursor_visible = true;
                 }
                 self.cursor_icon = *icon;
                 self.cursor_image = None;
             }
             WindowCommand::SetCursorImage { image, .. } => {
-                if self.cursor_icon == WindowCursorIcon::Hidden {
+                if self.cursor_icon == CursorIcon::Hidden {
                     self.cursor_visible = true;
                 }
-                self.cursor_icon = WindowCursorIcon::Default;
+                self.cursor_icon = CursorIcon::Default;
                 self.cursor_image = Some(image.clone());
             }
             _ => {}
@@ -58,17 +49,15 @@ impl crate::WindowState {
 pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Option<[crate::WindowCommand; 2]> {
     let cursor = world.get_resource_mut::<CursorState>().filter(|cursor| cursor.dirty)?;
     cursor.dirty = false;
-    let mode = match cursor.lock_mode {
-        InputCursorLockMode::None => acacia_app::CursorLockMode::None,
-        InputCursorLockMode::Locked => acacia_app::CursorLockMode::Locked,
-        InputCursorLockMode::Confined => acacia_app::CursorLockMode::Confined,
-    };
     Some([
         crate::WindowCommand::SetCursorVisible {
             id,
             visible: cursor.visible,
         },
-        crate::WindowCommand::SetCursorGrab { id, mode },
+        crate::WindowCommand::SetCursorGrab {
+            id,
+            mode: cursor.lock_mode,
+        },
     ])
 }
 
@@ -86,24 +75,20 @@ pub fn report_input_cursor(world: &mut World) {
         return;
     };
     cursor.visible = visible;
-    cursor.lock_mode = match grab {
-        acacia_app::CursorLockMode::None => InputCursorLockMode::None,
-        acacia_app::CursorLockMode::Locked => InputCursorLockMode::Locked,
-        acacia_app::CursorLockMode::Confined => InputCursorLockMode::Confined,
-    };
+    cursor.lock_mode = grab;
 }
 
 impl crate::WindowCommand {
     pub fn pointer_operation(&self) -> Option<PointerOperation> {
         match self {
             Self::SetCursorVisible { visible, .. } => Some(PointerOperation::Visibility(*visible)),
-            Self::SetCursorGrab { mode, .. } => Some(pointer_grab(*mode)),
+            Self::SetCursorGrab { mode, .. } => Some(PointerOperation::Grab(*mode)),
             Self::SetCursorIcon {
-                icon: WindowCursorIcon::Hidden,
+                icon: CursorIcon::Hidden,
                 ..
             } => Some(PointerOperation::Visibility(false)),
             Self::SetCursorIcon { icon, .. } => Some(PointerOperation::Icon {
-                default: *icon == WindowCursorIcon::Default,
+                default: *icon == CursorIcon::Default,
             }),
             Self::SetCursorImage { .. } => Some(PointerOperation::CustomImage { reset: false }),
             _ => None,
@@ -119,8 +104,8 @@ impl crate::WindowCommand {
 /// absence of one, so a single decision covers everything the pointer looks
 /// like -- and a window whose pointer is hidden for another reason keeps it
 /// hidden, because only a change into or out of `Hidden` touches visibility.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum WindowCursorIcon {
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum CursorIcon {
     #[default]
     Default,
     Pointer,
@@ -143,7 +128,7 @@ pub enum WindowCursorIcon {
 }
 
 /// A picture a window's pointer takes instead of one of the
-/// [`WindowCursorIcon`] shapes.
+/// [`CursorIcon`] shapes.
 ///
 /// The pixels are straight-alpha RGBA8, rows top to bottom, which is what the
 /// platforms take a cursor in. The hotspot is the pixel that points, counted

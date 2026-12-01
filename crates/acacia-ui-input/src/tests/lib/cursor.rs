@@ -25,7 +25,7 @@ fn cursor_frame(world: &mut World, position: [f32; 2], held: bool) {
 }
 
 /// The shapes asked of the primary window so far, in order.
-fn cursor_commands(world: &World) -> Vec<acacia_window::WindowCursorIcon> {
+fn cursor_commands(world: &World) -> Vec<acacia_window::CursorIcon> {
     world
         .resource::<acacia_window::WindowCommands>()
         .queue
@@ -60,7 +60,7 @@ fn a_pointer_over_an_element_takes_the_shape_it_asks_for() {
 
     assert_eq!(
         cursor_commands(&world),
-        vec![acacia_window::WindowCursorIcon::Pointer],
+        vec![acacia_window::CursorIcon::Pointer],
         "the element under the pointer states the window's cursor"
     );
 }
@@ -75,7 +75,7 @@ fn a_pointer_that_leaves_puts_the_shape_back() {
 
     assert_eq!(
         cursor_commands(&world),
-        vec![acacia_window::WindowCursorIcon::Default],
+        vec![acacia_window::CursorIcon::Default],
         "leaving the element that asked for a shape restores the platform one"
     );
 }
@@ -114,7 +114,7 @@ fn a_cursor_reaches_the_children_of_the_element_that_asked_for_it() {
 
     assert_eq!(
         cursor_commands(&world),
-        vec![acacia_window::WindowCursorIcon::Pointer],
+        vec![acacia_window::CursorIcon::Pointer],
         "cursor inherits, so a child of a hand-cursor element shows the hand"
     );
 }
@@ -145,7 +145,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     assert_eq!(
         cursor_commands(&world),
-        vec![acacia_window::WindowCursorIcon::Hidden],
+        vec![acacia_window::CursorIcon::Hidden],
         "`cursor: none` is a decision about the pointer like any other"
     );
 }
@@ -153,24 +153,24 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #[test]
 fn every_authored_shape_reaches_the_window_as_its_own() {
     let shapes = [
-        ("default", acacia_window::WindowCursorIcon::Default),
-        ("pointer", acacia_window::WindowCursorIcon::Pointer),
-        ("text", acacia_window::WindowCursorIcon::Text),
-        ("crosshair", acacia_window::WindowCursorIcon::Crosshair),
-        ("move", acacia_window::WindowCursorIcon::Move),
-        ("grab", acacia_window::WindowCursorIcon::Grab),
-        ("grabbing", acacia_window::WindowCursorIcon::Grabbing),
-        ("not-allowed", acacia_window::WindowCursorIcon::NotAllowed),
-        ("wait", acacia_window::WindowCursorIcon::Wait),
-        ("progress", acacia_window::WindowCursorIcon::Progress),
-        ("help", acacia_window::WindowCursorIcon::Help),
-        ("ew-resize", acacia_window::WindowCursorIcon::EwResize),
-        ("ns-resize", acacia_window::WindowCursorIcon::NsResize),
-        ("nesw-resize", acacia_window::WindowCursorIcon::NeswResize),
-        ("nwse-resize", acacia_window::WindowCursorIcon::NwseResize),
-        ("col-resize", acacia_window::WindowCursorIcon::ColResize),
-        ("row-resize", acacia_window::WindowCursorIcon::RowResize),
-        ("none", acacia_window::WindowCursorIcon::Hidden),
+        ("default", acacia_window::CursorIcon::Default),
+        ("pointer", acacia_window::CursorIcon::Pointer),
+        ("text", acacia_window::CursorIcon::Text),
+        ("crosshair", acacia_window::CursorIcon::Crosshair),
+        ("move", acacia_window::CursorIcon::Move),
+        ("grab", acacia_window::CursorIcon::Grab),
+        ("grabbing", acacia_window::CursorIcon::Grabbing),
+        ("not-allowed", acacia_window::CursorIcon::NotAllowed),
+        ("wait", acacia_window::CursorIcon::Wait),
+        ("progress", acacia_window::CursorIcon::Progress),
+        ("help", acacia_window::CursorIcon::Help),
+        ("ew-resize", acacia_window::CursorIcon::EwResize),
+        ("ns-resize", acacia_window::CursorIcon::NsResize),
+        ("nesw-resize", acacia_window::CursorIcon::NeswResize),
+        ("nwse-resize", acacia_window::CursorIcon::NwseResize),
+        ("col-resize", acacia_window::CursorIcon::ColResize),
+        ("row-resize", acacia_window::CursorIcon::RowResize),
+        ("none", acacia_window::CursorIcon::Hidden),
     ];
     for (authored, expected) in shapes {
         let doc = format!(
@@ -181,7 +181,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relati
         );
         let (mut world, _entity) = input_canvas(&doc, 200, 200);
         cursor_frame(&mut world, [40.0, 40.0], false);
-        if expected == acacia_window::WindowCursorIcon::Default {
+        if expected == acacia_window::CursorIcon::Default {
             assert!(
                 cursor_commands(&world).is_empty(),
                 "`cursor: {authored}` is what the window already holds"
@@ -228,7 +228,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
             },
             acacia_window::WindowCommand::SetCursorIcon {
                 id: PRIMARY_WINDOW_ID,
-                icon: acacia_window::WindowCursorIcon::Text,
+                icon: acacia_window::CursorIcon::Text,
             },
         ],
         "both of the frame's answers for the window reach it, text first"

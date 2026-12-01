@@ -74,7 +74,7 @@ pub use ids::{
     UiActionCursor, UiActionId, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandId, UiDocumentInstanceId,
     UiElementId, UiKeywordId, UiPointerId, UiPropertyId, UiStateId,
 };
-pub use input::{UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType};
+pub use input::{UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType};
 pub use message::{
     UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,
     UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter,

@@ -1,8 +1,8 @@
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-    WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome, WindowClipboardRequestId,
-    WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId,
-    WindowPointerKind, WindowTextEvent,
+    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityNodeId,
+    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome,
+    WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames,
+    WindowTextEvent,
 };
 use {
     acacia_ui_api::{
@@ -196,12 +196,12 @@ fn reply(
 
 pub fn pointers(fixture: &mut Fixture) {
     for (id, kind, public_kind, name) in [
-        (101, WindowPointerKind::Touch, UiPointerType::Touch, "first"),
-        (202, WindowPointerKind::Pen, UiPointerType::Pen, "second"),
+        (101, PointerKind::Touch, UiPointerType::Touch, "first"),
+        (202, PointerKind::Pen, UiPointerType::Pen, "second"),
     ] {
         let handle = fixture.handle(name);
         let at = fixture.physical_center(name);
-        let pointer = WindowPointerId(id);
+        let pointer = PointerId(id);
         fixture.key("MetaLeft", true);
         fixture.frame(&[
             (SECONDARY, moved(pointer, kind, at)),
@@ -243,7 +243,7 @@ pub fn pointers(fixture: &mut Fixture) {
     }
 }
 
-fn moved(pointer: WindowPointerId, kind: WindowPointerKind, at: [f32; 2]) -> WindowEventKind {
+fn moved(pointer: PointerId, kind: PointerKind, at: [f32; 2]) -> WindowEventKind {
     WindowEventKind::PointerMoved {
         pointer,
         kind,
@@ -253,11 +253,11 @@ fn moved(pointer: WindowPointerId, kind: WindowPointerKind, at: [f32; 2]) -> Win
     }
 }
 
-fn button(pointer: WindowPointerId, kind: WindowPointerKind, pressed: bool) -> WindowEventKind {
+fn button(pointer: PointerId, kind: PointerKind, pressed: bool) -> WindowEventKind {
     WindowEventKind::PointerButton {
         pointer,
         kind,
-        button: WindowMouseButton::Left,
+        button: PointerButton::Left,
         pressed,
     }
 }
@@ -354,9 +354,9 @@ pub fn focus_loss(fixture: &mut Fixture) {
     let handle = fixture.handle("first");
     let at = fixture.physical_center("first");
     for (pointer, kind) in [
-        (WindowPointerId(301), WindowPointerKind::Touch),
-        (WindowPointerId(302), WindowPointerKind::Pen),
-        (WindowPointerId::MOUSE, WindowPointerKind::Mouse),
+        (PointerId(301), PointerKind::Touch),
+        (PointerId(302), PointerKind::Pen),
+        (PointerId::MOUSE, PointerKind::Mouse),
     ] {
         fixture.frame(&[
             (SECONDARY, moved(pointer, kind, at)),

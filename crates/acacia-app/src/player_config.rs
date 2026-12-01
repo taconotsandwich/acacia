@@ -35,14 +35,7 @@ pub enum ColorSpace {
     Gamma,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-#[serde(rename_all = "lowercase")]
-pub enum CursorLockMode {
-    None,
-    Locked,
-    Confined,
-}
+use acacia_core::CursorLockMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]

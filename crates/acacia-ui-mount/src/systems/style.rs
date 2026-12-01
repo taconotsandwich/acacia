@@ -10,7 +10,7 @@ use acacia_loader::AssetServer;
 use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
-    ComputedStyle, Display, HoverKind, MediaEnvironment, PointerKind, Position, PseudoElement, StyleContext,
+    ComputedStyle, Display, HoverKind, MediaEnvironment, PointerPrecision, Position, PseudoElement, StyleContext,
     StyleResolver, Viewport, any_rule_targets, damage_between,
 };
 
@@ -38,7 +38,7 @@ use super::motion_events;
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct UiMediaPreferences {
     /// What the reader points with.
-    pub pointer: PointerKind,
+    pub pointer: PointerPrecision,
     /// Whether the reader can hover.
     pub hover: HoverKind,
     /// Whether the reader asked for less motion.

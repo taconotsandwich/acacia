@@ -10,7 +10,7 @@
 use cssparser::{ParseError, Parser, Token};
 
 use super::container::{ContainerCondition, is_reserved_container_name};
-use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerKind};
+use super::{Bound, Feature, HoverKind, MediaCondition, Node, Orientation, PointerPrecision};
 use crate::units::{INITIAL_FONT_SIZE, Side};
 
 /// Physical pixels per inch that one layout pixel is worth, which is what a
@@ -300,11 +300,11 @@ fn orientation(written: &str) -> Option<Orientation> {
     }
 }
 
-fn pointer(written: &str) -> Option<PointerKind> {
+fn pointer(written: &str) -> Option<PointerPrecision> {
     match written {
-        "none" => Some(PointerKind::None),
-        "coarse" => Some(PointerKind::Coarse),
-        "fine" => Some(PointerKind::Fine),
+        "none" => Some(PointerPrecision::None),
+        "coarse" => Some(PointerPrecision::Coarse),
+        "fine" => Some(PointerPrecision::Fine),
         _ => None,
     }
 }

@@ -11,6 +11,14 @@ use crate::test_support::{catalog_step, owned};
 /// editor crate.
 const MEMBERS: &[(&str, &str)] = &[
     ("acacia-core", ""),
+    ("acacia-input-core", ""),
+    (
+        "acacia-script-rs",
+        r#"
+[dependencies]
+acacia-input-core = { path = "../acacia-input-core" }
+"#,
+    ),
     (
         "acacia-tween",
         r#"
@@ -324,4 +332,12 @@ fn the_rule_reads_cargo_through_its_wrapper_and_skips_other_tools() {
         &[],
         "resolve its features: no selected crate has feature missing",
     );
+}
+
+#[test]
+fn a_crate_shared_with_required_package_turns_no_optional_owner_on() {
+    let packages = passes("cargo test -p acacia-script-rs --locked", &[]);
+
+    assert_eq!(packages.own, ids(&["acacia-core"]));
+    assert!(packages.on.is_empty());
 }

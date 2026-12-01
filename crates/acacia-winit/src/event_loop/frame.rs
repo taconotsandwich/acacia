@@ -496,24 +496,24 @@ struct WindowFrame {
 ///
 /// `Hidden` never reaches here: hiding the pointer is a visibility call, not a
 /// shape, so the caller handles it before asking for one.
-fn winit_cursor_icon(icon: WindowCursorIcon) -> CursorIcon {
+fn winit_cursor_icon(icon: AcaciaCursorIcon) -> CursorIcon {
     match icon {
-        WindowCursorIcon::Default | WindowCursorIcon::Hidden => CursorIcon::Default,
-        WindowCursorIcon::Pointer => CursorIcon::Pointer,
-        WindowCursorIcon::Text => CursorIcon::Text,
-        WindowCursorIcon::Crosshair => CursorIcon::Crosshair,
-        WindowCursorIcon::Move => CursorIcon::Move,
-        WindowCursorIcon::Grab => CursorIcon::Grab,
-        WindowCursorIcon::Grabbing => CursorIcon::Grabbing,
-        WindowCursorIcon::NotAllowed => CursorIcon::NotAllowed,
-        WindowCursorIcon::Wait => CursorIcon::Wait,
-        WindowCursorIcon::Progress => CursorIcon::Progress,
-        WindowCursorIcon::Help => CursorIcon::Help,
-        WindowCursorIcon::EwResize => CursorIcon::EwResize,
-        WindowCursorIcon::NsResize => CursorIcon::NsResize,
-        WindowCursorIcon::NeswResize => CursorIcon::NeswResize,
-        WindowCursorIcon::NwseResize => CursorIcon::NwseResize,
-        WindowCursorIcon::ColResize => CursorIcon::ColResize,
-        WindowCursorIcon::RowResize => CursorIcon::RowResize,
+        AcaciaCursorIcon::Default | AcaciaCursorIcon::Hidden => CursorIcon::Default,
+        AcaciaCursorIcon::Pointer => CursorIcon::Pointer,
+        AcaciaCursorIcon::Text => CursorIcon::Text,
+        AcaciaCursorIcon::Crosshair => CursorIcon::Crosshair,
+        AcaciaCursorIcon::Move => CursorIcon::Move,
+        AcaciaCursorIcon::Grab => CursorIcon::Grab,
+        AcaciaCursorIcon::Grabbing => CursorIcon::Grabbing,
+        AcaciaCursorIcon::NotAllowed => CursorIcon::NotAllowed,
+        AcaciaCursorIcon::Wait => CursorIcon::Wait,
+        AcaciaCursorIcon::Progress => CursorIcon::Progress,
+        AcaciaCursorIcon::Help => CursorIcon::Help,
+        AcaciaCursorIcon::EwResize => CursorIcon::EwResize,
+        AcaciaCursorIcon::NsResize => CursorIcon::NsResize,
+        AcaciaCursorIcon::NeswResize => CursorIcon::NeswResize,
+        AcaciaCursorIcon::NwseResize => CursorIcon::NwseResize,
+        AcaciaCursorIcon::ColResize => CursorIcon::ColResize,
+        AcaciaCursorIcon::RowResize => CursorIcon::RowResize,
     }
 }

@@ -1,7 +1,4 @@
-use acacia_editor::{
-    play::{PlayCursor, PlayCursorIcon},
-    state::EditorPanelSnapshot,
-};
+use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
@@ -297,24 +294,25 @@ impl GameView {
 
 /// The CSS shape the pointer takes over the frame for the game's `icon`, or
 /// none for the arrow the frame shows anyway.
-fn css_cursor(icon: PlayCursorIcon) -> Option<&'static str> {
+fn css_cursor(icon: acacia_window::CursorIcon) -> Option<&'static str> {
+    use acacia_window::CursorIcon;
     Some(match icon {
-        PlayCursorIcon::Default => return None,
-        PlayCursorIcon::Pointer => "pointer",
-        PlayCursorIcon::Text => "text",
-        PlayCursorIcon::Crosshair => "crosshair",
-        PlayCursorIcon::Move => "move",
-        PlayCursorIcon::Grab => "grab",
-        PlayCursorIcon::Grabbing => "grabbing",
-        PlayCursorIcon::NotAllowed => "not-allowed",
-        PlayCursorIcon::Wait => "wait",
-        PlayCursorIcon::Progress => "progress",
-        PlayCursorIcon::Help => "help",
-        PlayCursorIcon::EwResize => "ew-resize",
-        PlayCursorIcon::NsResize => "ns-resize",
-        PlayCursorIcon::NeswResize => "nesw-resize",
-        PlayCursorIcon::NwseResize => "nwse-resize",
-        PlayCursorIcon::ColResize => "col-resize",
-        PlayCursorIcon::RowResize => "row-resize",
+        CursorIcon::Default | CursorIcon::Hidden => return None,
+        CursorIcon::Pointer => "pointer",
+        CursorIcon::Text => "text",
+        CursorIcon::Crosshair => "crosshair",
+        CursorIcon::Move => "move",
+        CursorIcon::Grab => "grab",
+        CursorIcon::Grabbing => "grabbing",
+        CursorIcon::NotAllowed => "not-allowed",
+        CursorIcon::Wait => "wait",
+        CursorIcon::Progress => "progress",
+        CursorIcon::Help => "help",
+        CursorIcon::EwResize => "ew-resize",
+        CursorIcon::NsResize => "ns-resize",
+        CursorIcon::NeswResize => "nesw-resize",
+        CursorIcon::NwseResize => "nwse-resize",
+        CursorIcon::ColResize => "col-resize",
+        CursorIcon::RowResize => "row-resize",
     })
 }

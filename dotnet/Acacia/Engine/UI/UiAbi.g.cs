@@ -168,11 +168,45 @@ internal static class UiAbi
     {
         internal const int Size = 4;
         internal const int Align = 4;
+        internal const uint AllBits = 31;
+        internal const uint Primary = 1;
+        internal const uint Secondary = 2;
+        internal const uint Auxiliary = 4;
+        internal const uint Back = 8;
+        internal const uint Forward = 16;
     }
     internal static class UiActionModifiers
     {
         internal const int Size = 4;
         internal const int Align = 4;
+        internal const uint AllBits = 15;
+        internal const uint Shift = 1;
+        internal const uint Control = 2;
+        internal const uint Alt = 4;
+        internal const uint Meta = 8;
+    }
+    internal static class UiCursorIcon
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Default = 0;
+        internal const uint Pointer = 1;
+        internal const uint Text = 2;
+        internal const uint Crosshair = 3;
+        internal const uint Move = 4;
+        internal const uint Grab = 5;
+        internal const uint Grabbing = 6;
+        internal const uint NotAllowed = 7;
+        internal const uint Wait = 8;
+        internal const uint Progress = 9;
+        internal const uint Help = 10;
+        internal const uint EwResize = 11;
+        internal const uint NsResize = 12;
+        internal const uint NeswResize = 13;
+        internal const uint NwseResize = 14;
+        internal const uint ColResize = 15;
+        internal const uint RowResize = 16;
+        internal const uint Hidden = 17;
     }
     internal static class UiPointerFacts
     {
@@ -1570,4 +1604,58 @@ public enum UiLengthPercentageUnit : uint
     Vh = 5,
     Vmin = 6,
     Vmax = 7,
+}
+
+/// <summary>Which kind of device produced a pointer action.</summary>
+public enum UiPointerType : uint
+{
+    Mouse = 0,
+    Touch = 1,
+    Pen = 2,
+}
+
+/// <summary>The one button a pointer action is about.</summary>
+public enum UiPointerButton : uint
+{
+    None = 0,
+    Primary = 1,
+    Secondary = 2,
+    Auxiliary = 3,
+    Back = 4,
+    Forward = 5,
+}
+
+/// <summary>The shape a window's pointer takes.</summary>
+public enum UiCursorIcon : uint
+{
+    Default = 0,
+    Pointer = 1,
+    Text = 2,
+    Crosshair = 3,
+    Move = 4,
+    Grab = 5,
+    Grabbing = 6,
+    NotAllowed = 7,
+    Wait = 8,
+    Progress = 9,
+    Help = 10,
+    EwResize = 11,
+    NsResize = 12,
+    NeswResize = 13,
+    NwseResize = 14,
+    ColResize = 15,
+    RowResize = 16,
+    Hidden = 17,
+}
+
+/// <summary>Every pointer button held down when an action occurred.</summary>
+[Flags]
+public enum UiPointerButtons : uint
+{
+    None = 0,
+    Primary = 1u << 0,
+    Secondary = 1u << 1,
+    Auxiliary = 1u << 2,
+    Back = 1u << 3,
+    Forward = 1u << 4,
 }

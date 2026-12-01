@@ -12,7 +12,7 @@ use crate::types::GamepadModel;
 
 pub use gamepad::GamepadState;
 pub use keyboard::{KeyboardState, TextComposition, TextInputEvent};
-pub use keys::KEY_NAMES;
+pub use keys::{KEY_NAMES, Key};
 pub use mouse::MouseState;
 pub use touch::TouchState;
 

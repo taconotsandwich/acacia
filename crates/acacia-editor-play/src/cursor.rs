@@ -1,67 +1,29 @@
-//! The cursor a game asks its window for, which the Game View holds for it
-//! while it has the keyboard.
+//! The cursor the game asks its window for, reported to the editor so the
+//! Game View holds and hides its pointer as a built game's window does.
 
+use acacia_core::CursorLockMode;
+use acacia_window::CursorIcon;
 use serde::{Deserialize, Serialize};
 
-/// How a game holds the pointer in its window.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-pub enum PlayCursorLock {
-    #[default]
-    None,
-    /// Held at its place, as a first-person camera holds it.
-    Locked,
-    /// Kept inside the window.
-    Confined,
-}
-
-/// The shape a game asks its window's pointer to take: the engine's window
-/// cursor shapes, but for a hidden pointer, which reaches the editor as a
-/// cursor that does not show.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-pub enum PlayCursorIcon {
-    /// The platform's own arrow.
-    #[default]
-    Default,
-    Pointer,
-    Text,
-    Crosshair,
-    Move,
-    Grab,
-    Grabbing,
-    NotAllowed,
-    Wait,
-    Progress,
-    Help,
-    EwResize,
-    NsResize,
-    NeswResize,
-    NwseResize,
-    ColResize,
-    RowResize,
-}
-
-/// The cursor a game asks its window for: whether it shows, how it is held
-/// and the shape it takes. A game that asks for nothing has the default, a
-/// free arrow that shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+/// The cursor the game asks its window for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlayCursor {
     pub visible: bool,
-    pub lock: PlayCursorLock,
-    pub icon: PlayCursorIcon,
+    pub lock: CursorLockMode,
+    pub icon: CursorIcon,
 }
 
 impl PlayCursor {
-    /// The cursor of a game that asks for nothing.
+    /// A visible, unlocked arrow: what a window has when the game asked for nothing.
     pub const FREE: Self = Self {
         visible: true,
-        lock: PlayCursorLock::None,
-        icon: PlayCursorIcon::Default,
+        lock: CursorLockMode::None,
+        icon: CursorIcon::Default,
     };
 
-    /// Whether the game holds the cursor from the user: keeps it in place
-    /// or in its window, or hides it. A shape alone holds nothing.
-    pub fn is_held(&self) -> bool {
-        !self.visible || self.lock != PlayCursorLock::None
+    /// Whether the game holds the pointer, either by locking/confining it or by hiding it.
+    pub fn is_held(self) -> bool {
+        !self.visible || self.lock != CursorLockMode::None
     }
 }
 

@@ -19,14 +19,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// its contact button held. Contacts are their own window pointers, so this is
 /// what a touchscreen backend reports -- never the cursor's record.
 fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressure: f32) {
-    let pointer = acacia_window::WindowPointerId(slot);
+    let pointer = acacia_window::PointerId(slot);
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
         kind: acacia_window::WindowEventKind::PointerMoved {
             pointer,
-            kind: acacia_window::WindowPointerKind::Touch,
+            kind: acacia_window::PointerKind::Touch,
             x: position[0],
             y: position[1],
             pressure: Some(pressure),
@@ -36,8 +36,8 @@ fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressur
         id: PRIMARY_WINDOW_ID,
         kind: acacia_window::WindowEventKind::PointerButton {
             pointer,
-            kind: acacia_window::WindowPointerKind::Touch,
-            button: acacia_window::WindowMouseButton::Left,
+            kind: acacia_window::PointerKind::Touch,
+            button: acacia_window::PointerButton::Left,
             pressed: true,
         },
     });
@@ -152,15 +152,10 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
 
 #[test]
 fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
-    use acacia_window::{
-        WindowEvent, WindowEventKind, WindowMouseButton, WindowPointerId, WindowPointerKind,
-    };
+    use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind};
     for (kind, public_kind) in [
-        (
-            WindowPointerKind::Touch,
-            acacia_ui_api::UiPointerType::Touch,
-        ),
-        (WindowPointerKind::Pen, acacia_ui_api::UiPointerType::Pen),
+        (PointerKind::Touch, acacia_ui_api::UiPointerType::Touch),
+        (PointerKind::Pen, acacia_ui_api::UiPointerType::Pen),
     ] {
         let doc = POINTER_TARGET_DOC.replace(
             "<div id=\"target\"></div>",
@@ -168,7 +163,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
         );
         let (mut world, canvas) = input_canvas(&doc, 200, 200);
         let target = node_index(&world, canvas, "#target");
-        let pointer = WindowPointerId(17);
+        let pointer = PointerId(17);
         let report = |world: &mut World, event| {
             world
                 .resource_mut::<acacia_window::WindowInputFrames>()
@@ -192,7 +187,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             WindowEventKind::PointerButton {
                 pointer,
                 kind,
-                button: WindowMouseButton::Left,
+                button: PointerButton::Left,
                 pressed: true,
             },
         );
@@ -206,7 +201,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             WindowEventKind::PointerButton {
                 pointer,
                 kind,
-                button: WindowMouseButton::Left,
+                button: PointerButton::Left,
                 pressed: false,
             },
         );
@@ -336,4 +331,80 @@ fn click_lands_when_release_leaves_the_pressed_part_for_its_control() {
         "the release inside the button clicks the label it pressed"
     );
     assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+}
+
+#[test]
+fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
+    use acacia_ui_api::{UiPointerButton, UiPointerButtons};
+    use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind};
+
+    let ingest = |world: &mut World, kind| {
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .ingest(&WindowEvent {
+                id: PRIMARY_WINDOW_ID,
+                kind,
+            });
+    };
+
+    for (button, expected_button, expected_mask) in [
+        (PointerButton::Back, UiPointerButton::Back, UiPointerButtons::BACK),
+        (
+            PointerButton::Forward,
+            UiPointerButton::Forward,
+            UiPointerButtons::FORWARD,
+        ),
+    ] {
+        let (mut world, entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
+        let target = node_index(&world, entity, "#target");
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        world.resource_mut::<UiActionStream>().begin_frame();
+        ingest(
+            &mut world,
+            WindowEventKind::PointerMoved {
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
+                x: 8.0,
+                y: 8.0,
+                pressure: None,
+            },
+        );
+        ingest(
+            &mut world,
+            WindowEventKind::PointerButton {
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
+                button,
+                pressed: true,
+            },
+        );
+        ui_input_system(&mut world);
+
+        let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+        assert_eq!(node, target);
+        assert_eq!(facts.button, expected_button);
+        assert!(facts.buttons.contains(expected_mask));
+
+        world
+            .resource_mut::<acacia_window::WindowInputFrames>()
+            .begin_frame();
+        world.resource_mut::<UiActionStream>().begin_frame();
+        ingest(
+            &mut world,
+            WindowEventKind::PointerButton {
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
+                button,
+                pressed: false,
+            },
+        );
+        ui_input_system(&mut world);
+
+        let (release_node, release_facts) = action_for(&world, (UiEventId::Press, UiEventPhase::End));
+        assert_eq!(release_node, target);
+        assert_eq!(release_facts.button, expected_button);
+        assert!(!release_facts.buttons.contains(expected_mask));
+    }
 }

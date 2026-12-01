@@ -1,6 +1,6 @@
 use super::*;
 
-fn left(id: WindowId, pointer: WindowPointerId, ends_press: bool) -> WindowEvent {
+fn left(id: WindowId, pointer: PointerId, ends_press: bool) -> WindowEvent {
     WindowEvent {
         id,
         kind: WindowEventKind::PointerLeft { pointer, ends_press },
@@ -20,8 +20,8 @@ fn phased_wheel(
     WindowEvent {
         id,
         kind: WindowEventKind::PointerWheel {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             unit,
             phase,
             delta_x,
@@ -33,7 +33,7 @@ fn phased_wheel(
 fn mouse(frames: &WindowInputFrames, id: WindowId) -> &WindowPointer {
     frames
         .get(id)
-        .and_then(|frame| frame.pointer(WindowPointerId::MOUSE))
+        .and_then(|frame| frame.pointer(PointerId::MOUSE))
         .expect("mouse")
 }
 
@@ -43,7 +43,7 @@ fn a_pointer_that_leaves_holding_nothing_is_outside_until_it_is_reported_inside(
     assert!(!mouse(&frames, PRIMARY_WINDOW_ID).is_outside());
 
     frames.begin_frame();
-    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
+    frames.ingest(&left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false));
     let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
     assert!(pointer.is_outside());
     assert!(pointer.sample().outside);
@@ -63,14 +63,14 @@ fn a_pointer_that_leaves_holding_nothing_is_outside_until_it_is_reported_inside(
 fn a_pointer_holding_a_button_stays_the_windows_when_it_leaves() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
     ]);
 
     frames.begin_frame();
-    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
+    frames.ingest(&left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false));
     let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
     assert!(!pointer.is_outside());
-    assert!(pointer.buttons().contains(WindowMouseButton::Left));
+    assert!(pointer.buttons().contains(PointerButton::Left));
     assert!(pointer.transitions().is_empty());
 }
 
@@ -81,14 +81,14 @@ fn a_pointer_holding_a_button_stays_the_windows_when_it_leaves() {
 fn a_press_dragged_out_and_back_lets_go_inside() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false),
         moved(PRIMARY_WINDOW_ID, -30.0, 20.0),
         moved(PRIMARY_WINDOW_ID, 12.0, 20.0),
     ]);
 
     frames.begin_frame();
-    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, false));
     let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
     assert!(!pointer.is_outside());
     assert!(!pointer.transitions()[0].sample.outside);
@@ -102,14 +102,14 @@ fn a_press_dragged_out_and_back_lets_go_inside() {
 fn a_press_let_go_outside_ends_outside_on_the_leave_that_follows() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false),
         moved(PRIMARY_WINDOW_ID, -30.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, false),
     ]);
 
     frames.begin_frame();
-    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
+    frames.ingest(&left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false));
     let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
     assert!(pointer.is_outside());
     assert!(pointer.buttons().is_empty());
@@ -120,19 +120,19 @@ fn a_press_let_go_outside_ends_outside_on_the_leave_that_follows() {
 fn leaving_that_ends_the_press_releases_every_button_outside() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Right, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Right, true),
     ]);
 
     frames.begin_frame();
-    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, true));
+    frames.ingest(&left(PRIMARY_WINDOW_ID, PointerId::MOUSE, true));
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
-    let pointer = frame.pointer(WindowPointerId::MOUSE).expect("mouse");
+    let pointer = frame.pointer(PointerId::MOUSE).expect("mouse");
     assert!(pointer.is_outside());
     assert!(pointer.buttons().is_empty());
     assert_eq!(
-        button_edges(frame, WindowPointerId::MOUSE),
-        vec![(WindowMouseButton::Left, false), (WindowMouseButton::Right, false)]
+        button_edges(frame, PointerId::MOUSE),
+        vec![(PointerButton::Left, false), (PointerButton::Right, false)]
     );
     assert!(
         pointer
@@ -146,24 +146,24 @@ fn leaving_that_ends_the_press_releases_every_button_outside() {
 fn a_press_held_through_focus_loss_ends_outside_once_the_pointer_leaves() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
     ]);
 
     frames.begin_frame();
     frames.ingest(&focus(PRIMARY_WINDOW_ID, false));
-    assert!(mouse(&frames, PRIMARY_WINDOW_ID).is_held(WindowMouseButton::Left));
+    assert!(mouse(&frames, PRIMARY_WINDOW_ID).is_held(PointerButton::Left));
 
     // Without focus, a platform may hand the release to another window, so a
     // pointer that leaves now lets go outside.
     frames.begin_frame();
-    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
+    frames.ingest(&left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false));
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
-    let pointer = frame.pointer(WindowPointerId::MOUSE).expect("mouse");
+    let pointer = frame.pointer(PointerId::MOUSE).expect("mouse");
     assert!(pointer.is_outside());
     assert!(pointer.buttons().is_empty());
     assert_eq!(
-        button_edges(frame, WindowPointerId::MOUSE),
-        vec![(WindowMouseButton::Left, false)]
+        button_edges(frame, PointerId::MOUSE),
+        vec![(PointerButton::Left, false)]
     );
     assert!(pointer.transitions()[0].sample.outside);
 }
@@ -172,27 +172,27 @@ fn a_press_held_through_focus_loss_ends_outside_once_the_pointer_leaves() {
 fn a_press_that_left_the_window_ends_outside_when_the_window_loses_focus() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false),
         // The platform keeps reporting the held pointer past the window edge.
         moved(PRIMARY_WINDOW_ID, -30.0, 20.0),
     ]);
-    assert!(mouse(&frames, PRIMARY_WINDOW_ID).is_held(WindowMouseButton::Left));
+    assert!(mouse(&frames, PRIMARY_WINDOW_ID).is_held(PointerButton::Left));
 
     frames.begin_frame();
     frames.ingest(&focus(PRIMARY_WINDOW_ID, false));
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
-    let pointer = frame.pointer(WindowPointerId::MOUSE).expect("mouse");
+    let pointer = frame.pointer(PointerId::MOUSE).expect("mouse");
     assert!(pointer.is_outside());
     assert!(pointer.buttons().is_empty());
     assert_eq!(
-        button_edges(frame, WindowPointerId::MOUSE),
-        vec![(WindowMouseButton::Left, false)]
+        button_edges(frame, PointerId::MOUSE),
+        vec![(PointerButton::Left, false)]
     );
 
     // A release the platform still delivers is no second edge.
     frames.begin_frame();
-    frames.ingest(&button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false));
+    frames.ingest(&button(PRIMARY_WINDOW_ID, PointerButton::Left, false));
     assert!(mouse(&frames, PRIMARY_WINDOW_ID).transitions().is_empty());
 }
 
@@ -200,17 +200,17 @@ fn a_press_that_left_the_window_ends_outside_when_the_window_loses_focus() {
 fn a_press_that_ended_leaves_nothing_behind_for_the_next_one() {
     let mut frames = frames_with(&[
         moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false),
         moved(PRIMARY_WINDOW_ID, 12.0, 20.0),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
     ]);
 
     frames.begin_frame();
     frames.ingest(&focus(PRIMARY_WINDOW_ID, false));
     let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
-    assert!(pointer.is_held(WindowMouseButton::Left));
+    assert!(pointer.is_held(PointerButton::Left));
     assert!(!pointer.is_outside());
     assert!(pointer.transitions().is_empty());
 }
@@ -219,21 +219,21 @@ fn a_press_that_ended_leaves_nothing_behind_for_the_next_one() {
 fn leaving_one_window_leaves_the_pointer_on_another_inside() {
     let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 10.0, 20.0), moved(SECONDARY, 30.0, 40.0)]);
 
-    frames.ingest(&left(PRIMARY_WINDOW_ID, WindowPointerId::MOUSE, false));
+    frames.ingest(&left(PRIMARY_WINDOW_ID, PointerId::MOUSE, false));
     assert!(mouse(&frames, PRIMARY_WINDOW_ID).is_outside());
     assert!(!mouse(&frames, SECONDARY).is_outside());
 }
 
 #[test]
 fn leaving_a_window_the_pointer_was_never_reported_on_changes_nothing() {
-    let mut frames = frames_with(&[left(SECONDARY, WindowPointerId::MOUSE, false)]);
+    let mut frames = frames_with(&[left(SECONDARY, PointerId::MOUSE, false)]);
     assert!(frames.is_empty());
     assert!(frames.get(SECONDARY).is_none());
 
     frames.ingest(&key(SECONDARY, "Keyboard/Space", true));
-    frames.ingest(&left(SECONDARY, WindowPointerId::MOUSE, true));
+    frames.ingest(&left(SECONDARY, PointerId::MOUSE, true));
     let frame = frames.get(SECONDARY).expect("secondary frame");
-    assert!(frame.pointer(WindowPointerId::MOUSE).is_none());
+    assert!(frame.pointer(PointerId::MOUSE).is_none());
     assert!(frame.is_key_held("Keyboard/Space"));
 }
 

@@ -48,7 +48,7 @@ mod window {
     use acacia_gpu::handle::Handle;
     use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
     use acacia_scripting_core::error_buffer::peek_last_error;
-    use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowCursorImage};
+    use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorImage};
 
     /// A world whose window draws pictures, holding one texture of the
     /// given size and format with every byte numbered.
@@ -106,7 +106,7 @@ mod window {
             queued(&world),
             vec![WindowCommand::SetCursorIcon {
                 id: PRIMARY_WINDOW_ID,
-                icon: WindowCursorIcon::Default,
+                icon: CursorIcon::Default,
             }]
         );
     }

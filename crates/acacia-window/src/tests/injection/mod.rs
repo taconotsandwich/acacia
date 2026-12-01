@@ -1,6 +1,6 @@
 use super::*;
 use crate::WindowInputFrames;
-use crate::{PRIMARY_WINDOW_ID, WindowMouseButton, WindowPointerId};
+use crate::{PRIMARY_WINDOW_ID, PointerButton, PointerId};
 use acacia_input::injection::PendingInput;
 
 #[test]
@@ -25,11 +25,11 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     }
 
     let frame = frames.get(PRIMARY_WINDOW_ID).unwrap();
-    let pointer = frame.pointer(WindowPointerId::MOUSE).unwrap();
+    let pointer = frame.pointer(PointerId::MOUSE).unwrap();
     assert_eq!(pointer.position(), [25.0, 40.0]);
-    assert!(pointer.pressed_this_frame(WindowMouseButton::Left));
-    assert!(pointer.released_this_frame(WindowMouseButton::Left));
-    assert!(!pointer.is_held(WindowMouseButton::Left));
+    assert!(pointer.pressed_this_frame(PointerButton::Left));
+    assert!(pointer.released_this_frame(PointerButton::Left));
+    assert!(!pointer.is_held(PointerButton::Left));
     assert_eq!(frame.key_transitions().len(), 2);
     assert!(frame.key_transitions()[0].pressed);
     assert!(!frame.key_transitions()[1].pressed);
@@ -47,8 +47,8 @@ fn same_frame_click_and_key_tap_reach_window_consumers() {
     assert!(frame.key_transitions().is_empty());
     assert!(frame.committed_text().is_empty());
     assert_eq!(frame.wheel(), [0.0, 0.0]);
-    assert_eq!(frame.pointer(WindowPointerId::MOUSE).unwrap().motion(), [0.0, 0.0]);
-    assert!(frame.pointer(WindowPointerId::MOUSE).unwrap().transitions().is_empty());
+    assert_eq!(frame.pointer(PointerId::MOUSE).unwrap().motion(), [0.0, 0.0]);
+    assert!(frame.pointer(PointerId::MOUSE).unwrap().transitions().is_empty());
     assert_eq!(frame.cursor_position(), Some([25.0, 40.0]));
 }
 
