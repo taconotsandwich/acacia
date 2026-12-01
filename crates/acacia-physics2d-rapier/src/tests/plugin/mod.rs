@@ -3,12 +3,11 @@ use acacia_app::App;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, GlobalTransform2D, LocalTransform2D};
 use acacia_node::{NodeDimension, NodePlugin};
+use acacia_physics_core::ForceMode;
 use glam::{BVec2, Vec2};
 
 use acacia_physics2d::app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
-use acacia_physics2d::components::{
-    Collider2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
-};
+use acacia_physics2d::components::{Collider2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
 use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D};

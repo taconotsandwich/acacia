@@ -1,12 +1,13 @@
+use acacia_physics3d_ffi::ffi_types::{FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiRaycastHitFfi as FfiRaycastHit};
 use acacia_physics3d_ffi::physics_query::{
-    FfiPhysicsQuery, FfiRaycastHit, acacia_physics_boxcast, acacia_physics_overlap_box, acacia_physics_overlap_sphere,
-    acacia_physics_point_inside, acacia_physics_raycast, acacia_physics_raycast_all, acacia_physics_spherecast,
+    acacia_physics_boxcast, acacia_physics_overlap_box, acacia_physics_overlap_sphere, acacia_physics_point_inside,
+    acacia_physics_raycast, acacia_physics_raycast_all, acacia_physics_spherecast,
 };
 
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3};
-use glam::Quat;
+use glam::{Quat, Vec3};
 
 fn origin() -> FfiVec3 {
     FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }
@@ -27,8 +28,8 @@ fn rotation() -> FfiQuat {
 /// A hit no query in a world without physics writes.
 fn blank_hit() -> FfiRaycastHit {
     FfiRaycastHit {
-        point: origin(),
-        normal: origin(),
+        point: Vec3::ZERO,
+        normal: Vec3::ZERO,
         distance: 0.0,
         entity: 0,
     }
@@ -99,8 +100,8 @@ fn invalid_query_values_set_last_error_and_return_empty() {
 #[test]
 fn raycast_all_without_physics_world_returns_zero() {
     let mut buf = [FfiRaycastHit {
-        point: origin(),
-        normal: origin(),
+        point: Vec3::ZERO,
+        normal: Vec3::ZERO,
         distance: 0.0,
         entity: 0,
     }; 8];

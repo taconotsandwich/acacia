@@ -4,7 +4,7 @@
 //! Every validator records a diagnostic via [`set_last_error`] and fails with
 //! [`StatusCode::InvalidArgument`].
 
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use crate::error_buffer::set_last_error;
 use crate::status::StatusCode;
@@ -102,5 +102,60 @@ pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
         0 => Ok(false),
         1 => Ok(true),
         _ => invalid_arg(&format!("{name} must be 0 or 1")),
+    }
+}
+
+/// Requires every component of `value` to be finite and strictly greater than zero.
+pub fn require_positive_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+    let value = require_finite_vec2(value, name)?;
+    if value.x > 0.0 && value.y > 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} components must be greater than zero"))
+    }
+}
+
+/// Requires every component of `value` to be finite and strictly greater than zero.
+pub fn require_positive_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+    let value = require_finite_vec3(value, name)?;
+    if value.x > 0.0 && value.y > 0.0 && value.z > 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} components must be greater than zero"))
+    }
+}
+
+/// Requires `value` to be finite and have strictly positive squared length.
+pub fn require_non_zero_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+    let value = require_finite_vec2(value, name)?;
+    let length_squared = value.length_squared();
+    if length_squared.is_finite() && length_squared > 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must not be the zero vector"))
+    }
+}
+
+/// Requires `value` to be finite and have strictly positive squared length.
+pub fn require_non_zero_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+    let value = require_finite_vec3(value, name)?;
+    let length_squared = value.length_squared();
+    if length_squared.is_finite() && length_squared > 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must not be the zero vector"))
+    }
+}
+
+/// Requires `value` to have finite components and strictly positive squared length.
+pub fn require_non_zero_quat(value: Quat, name: &str) -> Result<Quat, StatusCode> {
+    if !value.is_finite() {
+        return invalid_arg(&format!("{name} must contain only finite values"));
+    }
+    let length_squared = value.length_squared();
+    if length_squared.is_finite() && length_squared > 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must not be the zero quaternion"))
     }
 }

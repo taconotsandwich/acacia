@@ -10,11 +10,12 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
+use crate::ffi_types::{FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D};
+
 use super::types::{
     COLLIDER_2D_BOX_KEY, COLLIDER_2D_CIRCLE_KEY, COLLIDER_2D_PROPS_KEY, COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CAPSULE,
-    COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON, FfiBoxCollider2D, FfiCircleCollider2D,
-    FfiColliderProps2D, collider_props_from_ffi, collider_props_to_ffi, defer_collider_2d_kind,
-    pending_collider_2d_kind, vec2_from_ffi, vec2_to_ffi,
+    COLLIDER_2D_TYPE_CIRCLE, COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON, collider_props_from_ffi,
+    collider_props_to_ffi, defer_collider_2d_kind, pending_collider_2d_kind,
 };
 
 // ---------------------------------------------------------------------------
@@ -147,7 +148,7 @@ pub extern "C" fn acacia_collider_props_2d_set(entity: FfiEntity, data: In<'_, F
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        // Preserve the existing PhysicsMaterial2D when the C# side writes via
+        // Preserve the existing PhysicsMaterial when the C# side writes via
         // the FFI (the FFI struct does not carry material data).
         let prev = world.get_component::<ColliderProps2D>(e).map(|props| *props);
         world.add_component(e, collider_props_from_ffi(ffi, prev));
@@ -284,7 +285,7 @@ pub extern "C" fn acacia_box_collider_2d_get(entity: FfiEntity, out: Out<'_, Ffi
         match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Box { half_extents }) => {
                 out.write(FfiBoxCollider2D {
-                    half_extents: vec2_to_ffi(*half_extents),
+                    half_extents: *half_extents,
                 });
                 StatusCode::Ok
             }
@@ -329,7 +330,7 @@ pub extern "C" fn acacia_box_collider_2d_set(entity: FfiEntity, data: In<'_, Ffi
                     world.add_component(
                         e,
                         Collider2D::Box {
-                            half_extents: vec2_from_ffi(ffi.half_extents),
+                            half_extents: ffi.half_extents,
                         },
                     );
                 }
@@ -352,7 +353,7 @@ pub extern "C" fn acacia_box_collider_2d_set(entity: FfiEntity, data: In<'_, Ffi
         world.add_component(
             e,
             Collider2D::Box {
-                half_extents: vec2_from_ffi(ffi.half_extents),
+                half_extents: ffi.half_extents,
             },
         );
         StatusCode::Ok

@@ -174,7 +174,7 @@
 
     fn step_world(world: &mut RapierBackend3D, steps: u32) {
         let g = zero_gravity();
-        world.integration_parameters.dt = 1.0 / 60.0;
+        world.core.integration_parameters.dt = 1.0 / 60.0;
         for _ in 0..steps {
             world.step_simulation(&g);
         }

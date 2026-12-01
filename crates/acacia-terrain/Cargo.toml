@@ -88,7 +88,7 @@ render-2d = [
 # the `acacia-tilemap` crate's own `physics-2d = ["dep:acacia-physics2d"]`
 # gate.
 physics-2d = ["terrain2d", "dep:acacia-physics2d"]
-physics-3d = ["terrain3d", "dep:acacia-physics3d"]
+physics-3d = ["terrain3d", "dep:acacia-physics-core", "dep:acacia-physics3d"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
@@ -104,6 +104,7 @@ acacia-material = { path = "../acacia-material", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-physics-core = { path = "../acacia-physics-core", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }

@@ -1,8 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
-
-use crate::backend::RapierBackend3D;
+use acacia_physics_rapier::plugin::{MissingNodeComponentRegistryError, with_node_registry_or_insert};
 use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
@@ -14,52 +13,23 @@ use acacia_physics3d::{
     register_rigidbody_descriptor,
 };
 
+use crate::backend::RapierBackend3D;
+
 pub struct PhysicsPlugin3D;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PhysicsPluginError3D {
-    MissingNodeComponentRegistry,
-}
-
-impl std::fmt::Display for PhysicsPluginError3D {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::MissingNodeComponentRegistry => f.write_str(
-                "NodeComponentRegistry is missing; add NodePlugin before PhysicsPlugin to enable physics component serialization",
-            ),
-        }
-    }
-}
-
-impl std::error::Error for PhysicsPluginError3D {}
-
 impl PhysicsPlugin3D {
-    pub fn try_register_node_components(app: &mut App) -> Result<(), PhysicsPluginError3D> {
-        if app.world.get_resource::<NodeComponentRegistry>().is_none() {
-            app.world.insert_resource(NodeComponentRegistry::new());
-        }
-        let registry = app
-            .world
-            .get_resource_mut::<NodeComponentRegistry>()
-            .ok_or(PhysicsPluginError3D::MissingNodeComponentRegistry)?;
-        register_collider_descriptor(registry);
-        register_collider_props_descriptor(registry);
-        register_rigidbody_descriptor(registry);
-        register_character_controller_descriptor(registry);
-        Ok(())
+    pub fn try_register_node_components(app: &mut App) -> Result<(), MissingNodeComponentRegistryError> {
+        with_node_registry_or_insert::<NodeComponentRegistry>(app, MissingNodeComponentRegistryError::ThreeD, |reg| {
+            register_collider_descriptor(reg);
+            register_collider_props_descriptor(reg);
+            register_rigidbody_descriptor(reg);
+            register_character_controller_descriptor(reg);
+        })
     }
 }
 
 impl Plugin for PhysicsPlugin3D {
     fn build(&self, app: &mut App) {
-        // Idempotency guard. `App::add_plugin` does not deduplicate, and one
-        // app can reach this plugin through two paths: a stack that adds it
-        // directly and, when the project manifest selects a physics package,
-        // `apply_engine_packages`.
-        // A second `build` would push every physics system into its set again
-        // and step the simulation twice per FixedUpdate tick (double gravity,
-        // double forces). If `PhysicsWorld3D` is already present the plugin has
-        // already run, so skip the duplicate registration.
         if app.world.get_resource::<PhysicsWorld3D>().is_some() {
             return;
         }
@@ -80,7 +50,6 @@ impl Plugin for PhysicsPlugin3D {
         app.add_resource(ForceBuffer3D::new());
         app.add_resource(PhysicsParentTransformCache3D::default());
         app.add_resource(CharacterMotionBuffer3D::new());
-
         app.add_resource(DebugDrawBuffer3D::new());
         app.add_resource(PhysicsDebugConfig3D::default());
 

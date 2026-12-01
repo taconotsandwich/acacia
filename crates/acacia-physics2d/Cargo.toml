@@ -11,6 +11,7 @@ authoring = [
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-node/authoring",
+    "acacia-physics-core/authoring",
 ]
 
 [dependencies]
@@ -20,12 +21,12 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
+acacia-physics-core = { path = "../acacia-physics-core" }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 hashbrown = { workspace = true }
 smallvec = { workspace = true }
 tracing = { workspace = true }
-bitflags.workspace = true
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] }

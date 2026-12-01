@@ -12,7 +12,6 @@ use std::any::Any;
 
 use acacia_core::Entity;
 use glam::Vec2;
-use hashbrown::HashSet;
 
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
@@ -23,19 +22,7 @@ use crate::resources::force_buffer::ForceEntry2D;
 /// and bare colliders keep their bodies and colliders; active [`Joint2D`]
 /// entities keep their joints. A joint may sit on an entity with no body, so
 /// its liveness is tracked apart from the bodies.
-#[derive(Debug, Default)]
-pub struct PhysicsLiveEntities2D {
-    pub bodies: HashSet<Entity>,
-    pub joints: HashSet<Entity>,
-}
-
-impl PhysicsLiveEntities2D {
-    /// Empty both sets, keeping their capacity for the next pass.
-    pub fn clear(&mut self) {
-        self.bodies.clear();
-        self.joints.clear();
-    }
-}
+pub type PhysicsLiveEntities2D = acacia_physics_core::PhysicsLiveEntities;
 
 /// The neutral, object-safe contract a physics backend must satisfy to drive a
 /// single [`crate::PhysicsWorld2D`].

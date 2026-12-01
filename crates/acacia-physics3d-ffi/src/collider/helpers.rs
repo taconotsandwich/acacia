@@ -1,10 +1,13 @@
 use acacia_core::CombineMode;
-use acacia_physics3d::{ColliderProps3D, PhysicsMaterial3D};
+use acacia_physics_core::PhysicsMaterial;
+use acacia_physics3d::ColliderProps3D;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::validation::{
+    invalid_arg, require_finite_vec3, require_non_negative, require_positive,
+};
 use acacia_scripting_core::script_commands;
 
-use super::FfiColliderProps;
+use crate::ffi_types::FfiColliderProps;
 
 const COLLIDER_KIND_KEY: &str = "acacia.collider3d.kind";
 pub(super) const COLLIDER_PROPS_KEY: &str = "acacia.collider3d.props";
@@ -14,38 +17,8 @@ pub(super) const COLLIDER_CAPSULE_KEY: &str = "acacia.collider3d.capsule";
 pub(super) const COLLIDER_CYLINDER_KEY: &str = "acacia.collider3d.cylinder";
 pub(super) const COLLIDER_CONE_KEY: &str = "acacia.collider3d.cone";
 
-fn combine_mode_to_u8(mode: CombineMode) -> u8 {
-    mode as u8
-}
-
-fn invalid_collider<T>(message: &str) -> Result<T, StatusCode> {
-    set_last_error(message);
-    Err(StatusCode::InvalidArgument)
-}
-
-fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() {
-        return invalid_collider(&format!("{name} must be finite"));
-    }
-    Ok(value)
-}
-
-fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value < 0.0 {
-        return invalid_collider(&format!("{name} must be finite and non-negative"));
-    }
-    Ok(value)
-}
-
-fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value <= 0.0 {
-        return invalid_collider(&format!("{name} must be finite and greater than zero"));
-    }
-    Ok(value)
-}
-
 fn u8_to_combine_mode(v: u8) -> Result<CombineMode, StatusCode> {
-    CombineMode::from_u8(v).map_or_else(|| invalid_collider("invalid collider material combine mode"), Ok)
+    CombineMode::from_u8(v).map_or_else(|| invalid_arg("invalid collider material combine mode"), Ok)
 }
 
 impl From<ColliderProps3D> for FfiColliderProps {
@@ -53,18 +26,14 @@ impl From<ColliderProps3D> for FfiColliderProps {
         FfiColliderProps {
             collision_membership: props.filter.membership,
             collision_mask: props.filter.mask,
-            offset: acacia_scripting_core::FfiVec3 {
-                x: props.offset.x,
-                y: props.offset.y,
-                z: props.offset.z,
-            },
+            offset: props.offset,
             friction: props.material.friction,
             restitution: props.material.restitution,
             density: props.density,
             contact_skin: props.contact_skin,
-            is_trigger: if props.is_trigger { 1 } else { 0 },
-            friction_combine: combine_mode_to_u8(props.material.friction_combine),
-            restitution_combine: combine_mode_to_u8(props.material.restitution_combine),
+            is_trigger: u8::from(props.is_trigger),
+            friction_combine: props.material.friction_combine as u8,
+            restitution_combine: props.material.restitution_combine as u8,
         }
     }
 }
@@ -75,13 +44,9 @@ pub(super) fn collider_props_from_ffi(ffi: FfiColliderProps) -> Result<ColliderP
             membership: ffi.collision_membership,
             mask: ffi.collision_mask,
         },
-        offset: glam::Vec3::new(
-            require_finite(ffi.offset.x, "collider offset x")?,
-            require_finite(ffi.offset.y, "collider offset y")?,
-            require_finite(ffi.offset.z, "collider offset z")?,
-        ),
+        offset: require_finite_vec3(ffi.offset, "collider offset")?,
         is_trigger: ffi.is_trigger != 0,
-        material: PhysicsMaterial3D {
+        material: PhysicsMaterial {
             friction: require_non_negative(ffi.friction, "collider friction")?,
             restitution: require_non_negative(ffi.restitution, "collider restitution")?,
             friction_combine: u8_to_combine_mode(ffi.friction_combine)?,

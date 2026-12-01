@@ -1,6 +1,7 @@
 use acacia_core::Entity;
 use acacia_physics3d::systems::character::{MAX_DEPENETRATION_PER_FRAME, resolve_motion, shape_to_query};
-use acacia_physics3d::{CharacterController3D, CharacterShape3D, CollisionFlags3D, PhysicsWorld3D};
+use acacia_physics_core::CollisionFlags;
+use acacia_physics3d::{CharacterController3D, CharacterShape3D, PhysicsWorld3D};
 use glam::{Quat, Vec3};
 
 use crate::backend::RapierBackend3D;
@@ -19,7 +20,7 @@ fn resolve_motion_no_obstacles() {
     let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &physics_world);
 
     assert!((new_pos.x - 1.0).abs() < 1e-5, "x should be 1.0, was {}", new_pos.x);
-    assert!(!flags.contains(CollisionFlags3D::BELOW));
+    assert!(!flags.contains(CollisionFlags::BELOW));
     assert!(ground_entity.is_none());
 }
 
@@ -66,7 +67,7 @@ fn slow_rise_is_not_snapped_to_ground() {
         rest_y + rise
     );
     assert!(
-        !flags.contains(CollisionFlags3D::BELOW),
+        !flags.contains(CollisionFlags::BELOW),
         "rising character must not be reported grounded by the snap path"
     );
 }
@@ -97,7 +98,7 @@ fn lateral_motion_still_snaps_to_ground() {
     );
     assert!(new_pos.x > 0.0, "lateral motion should advance in x");
     assert!(
-        flags.contains(CollisionFlags3D::BELOW),
+        flags.contains(CollisionFlags::BELOW),
         "lateral motion over ground must stay grounded"
     );
     assert_eq!(ground_entity, Some(floor));
@@ -239,7 +240,7 @@ fn resting_contact_does_not_jitter() {
     for _ in 0..32 {
         let (new_pos, flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world);
         assert!(
-            flags.contains(CollisionFlags3D::BELOW),
+            flags.contains(CollisionFlags::BELOW),
             "resting walk should stay grounded"
         );
         min_y = min_y.min(new_pos.y);
@@ -373,6 +374,6 @@ fn descent_still_snaps_to_ground() {
         new_pos.y,
         settle_y
     );
-    assert!(flags.contains(CollisionFlags3D::BELOW));
+    assert!(flags.contains(CollisionFlags::BELOW));
     assert_eq!(ground_entity, Some(floor));
 }

@@ -31,6 +31,7 @@ default = [
     "acacia-audio",
     "acacia-graph",
     "acacia-video",
+    "acacia-physics",
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
@@ -151,10 +152,12 @@ acacia-video = [
 ]
 acacia-physics2d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-import/acacia-physics2d",
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-import/acacia-physics3d",
 ]
 acacia-cloth = [
@@ -228,6 +231,10 @@ acacia-water = [
 acacia-navigation = [
     "acacia-core",
     "acacia-import/acacia-navigation",
+]
+acacia-physics = [
+    "acacia-core",
+    "acacia-import/acacia-physics",
 ]
 
 [dependencies]

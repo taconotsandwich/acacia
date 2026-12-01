@@ -17,7 +17,7 @@ fn collider_props_defaults() {
     let props = ColliderProps3D::default();
     assert_eq!(props.offset, Vec3::ZERO);
     assert!(!props.is_trigger);
-    assert_eq!(props.material, PhysicsMaterial3D::default());
+    assert_eq!(props.material, acacia_physics_core::PhysicsMaterial::default());
     assert_eq!(props.density, 1.0);
     assert_eq!(props.contact_skin, 0.0);
 }

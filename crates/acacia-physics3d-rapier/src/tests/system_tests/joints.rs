@@ -1,6 +1,7 @@
 use crate::backend::{RapierBackend3D, build_rapier_joint};
 use acacia_core::Entity;
-use acacia_physics3d::{Joint3D, JointMotor3D, JointType3D, PhysicsBackend3D};
+use acacia_physics_core::JointMotor;
+use acacia_physics3d::{Joint3D, JointType3D, PhysicsBackend3D};
 use glam::Vec3;
 use rapier3d::prelude::*;
 
@@ -30,7 +31,7 @@ fn zero_gravity() -> Vector {
 
 fn step_world(world: &mut RapierBackend3D, steps: u32) {
     let g = zero_gravity();
-    world.integration_parameters.dt = 1.0 / 60.0;
+    world.core.integration_parameters.dt = 1.0 / 60.0;
     for _ in 0..steps {
         world.step_simulation(&g);
     }
@@ -287,7 +288,7 @@ fn spherical_joint_creation() {
 fn joint_with_motor() {
     let (mut world, ea, eb) = make_world_with_two_dynamic_bodies();
     let joint_entity = Entity::new(10, 1);
-    let motor = JointMotor3D {
+    let motor = JointMotor {
         target_velocity: 1.0,
         target_position: 0.0,
         stiffness: 0.0,

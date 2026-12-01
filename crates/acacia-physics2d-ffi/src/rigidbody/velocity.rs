@@ -5,8 +5,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
-use super::{defer_body_write, entity_world_id, finite_scalar, vec2_from_ffi_checked};
-use crate::types::vec2_to_ffi;
+use super::{defer_body_write, entity_world_id};
+use acacia_scripting_core::ffi::validation::{require_finite, require_finite_vec2};
 
 /// Read the linear velocity from the live rapier body.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -32,7 +32,7 @@ pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(entity: FfiEntity, out:
         };
         match pw.linear_velocity(e) {
             Some(v) => {
-                out.write(vec2_to_ffi(v));
+                out.write(FfiVec2::from(v));
                 StatusCode::Ok
             }
             None => {
@@ -58,7 +58,7 @@ pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(entity: FfiEntity, velo
         Err(err) => return report("velocity", err),
     };
     let v = *velocity;
-    let v_vec = match vec2_from_ffi_checked(v, "linear velocity") {
+    let v_vec = match require_finite_vec2(glam::Vec2::from(v), "linear velocity") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -142,7 +142,7 @@ pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(entity: FfiEntity, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(entity: FfiEntity, velocity: f32) -> StatusCode {
-    let velocity = match finite_scalar(velocity, "angular velocity") {
+    let velocity = match require_finite(velocity, "angular velocity") {
         Ok(value) => value,
         Err(status) => return status,
     };

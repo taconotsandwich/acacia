@@ -8,7 +8,7 @@ use glam::Vec2;
 use rapier2d::prelude::*;
 
 use acacia_physics2d::PhysicsBackend2D;
-use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D, WorldId2D};
+use acacia_physics2d::components::{Joint2D, JointType2D, WorldId2D};
 
 use crate::backend::{RapierBackend2D, build_rapier_joint_2d};
 
@@ -24,8 +24,8 @@ fn world_with_two_bodies() -> (RapierBackend2D, Entity, Entity) {
         .translation(Vector::new(2.0, 0.0))
         .gravity_scale(0.0)
         .build();
-    let ha = w.rigid_body_set.insert(body_a);
-    let hb = w.rigid_body_set.insert(body_b);
+    let ha = w.core.rigid_body_set.insert(body_a);
+    let hb = w.core.rigid_body_set.insert(body_b);
     w.entity_to_body.insert(ea, ha);
     w.body_to_entity.insert(ha, ea);
     w.entity_to_body.insert(eb, hb);
@@ -140,7 +140,7 @@ fn revolute_with_motor_inserts() {
         eb,
         JointType2D::Revolute {
             limits: None,
-            motor: Some(JointMotor2D {
+            motor: Some(JointMotor {
                 target_velocity: 1.0,
                 target_position: 0.0,
                 stiffness: 0.0,
@@ -186,15 +186,15 @@ fn fixed_joint_impulses_populated_under_continuous_force() {
     // `add_force` per step does produce non-zero impulses, which the
     // break-check system reads to detect threshold crossings.
     let (mut w, ea, eb) = world_with_two_bodies();
-    let _ = w.collider_set.insert_with_parent(
+    let _ = w.core.collider_set.insert_with_parent(
         ColliderBuilder::ball(0.5).density(1.0).build(),
         w.lookup_body(ea).unwrap(),
-        &mut w.rigid_body_set,
+        &mut w.core.rigid_body_set,
     );
-    let _ = w.collider_set.insert_with_parent(
+    let _ = w.core.collider_set.insert_with_parent(
         ColliderBuilder::ball(0.5).density(1.0).build(),
         w.lookup_body(eb).unwrap(),
-        &mut w.rigid_body_set,
+        &mut w.core.rigid_body_set,
     );
 
     let je = Entity::new(10, 1);
@@ -208,14 +208,14 @@ fn fixed_joint_impulses_populated_under_continuous_force() {
     w.integration_parameters.dt = 1.0 / 60.0;
     for _ in 0..30 {
         // Continuous force on body_b only — body_a is dragged via the joint.
-        w.rigid_body_set
+        w.core.rigid_body_set
             .get_mut(hb)
             .unwrap()
             .add_force(Vector::new(1000.0, 0.0), true);
         w.step_simulation(1.0 / 60.0, Vec2::ZERO);
     }
     let handle = w.lookup_joint(je).unwrap();
-    let imp = w.impulse_joint_set.get(handle).unwrap().impulses;
+    let imp = w.core.impulse_joint_set.get(handle).unwrap().impulses;
     let mag = (imp.x * imp.x + imp.y * imp.y).sqrt();
     assert!(
         mag > 0.0,

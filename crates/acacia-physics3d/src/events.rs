@@ -3,13 +3,7 @@ use acacia_ecs::Event;
 use glam::Vec3;
 use smallvec::SmallVec;
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct ContactPoint3D {
-    pub position: Vec3,
-    pub normal: Vec3,
-    pub penetration: f32,
-    pub impulse: f32,
-}
+pub type ContactPoint3D = acacia_physics_core::ContactPoint<Vec3>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CollisionEvent3D {

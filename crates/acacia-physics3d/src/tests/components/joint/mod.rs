@@ -1,8 +1,9 @@
 use super::*;
+use acacia_ecs::Component;
 
 #[test]
 fn joint_motor_defaults() {
-    let motor = JointMotor3D::default();
+    let motor = acacia_physics_core::JointMotor::default();
     assert_eq!(motor.target_velocity, 0.0);
     assert_eq!(motor.target_position, 0.0);
     assert_eq!(motor.stiffness, 0.0);

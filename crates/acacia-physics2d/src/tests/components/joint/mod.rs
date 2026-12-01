@@ -1,8 +1,10 @@
 use super::*;
+use acacia_core::Entity;
+use acacia_ecs::Component;
 
 #[test]
 fn joint_motor_2d_defaults() {
-    let m = JointMotor2D::default();
+    let m = acacia_physics_core::JointMotor::default();
     assert_eq!(m.target_velocity, 0.0);
     assert_eq!(m.target_position, 0.0);
     assert_eq!(m.stiffness, 0.0);
@@ -27,7 +29,7 @@ fn joint_type_2d_serde_round_trip_distance() {
 fn joint_type_2d_serde_round_trip_revolute_with_motor() {
     let jt = JointType2D::Revolute {
         limits: Some((-1.0, 1.0)),
-        motor: Some(JointMotor2D {
+        motor: Some(acacia_physics_core::JointMotor {
             target_velocity: 2.0,
             target_position: 0.5,
             stiffness: 10.0,

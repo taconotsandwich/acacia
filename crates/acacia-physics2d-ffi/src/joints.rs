@@ -1,62 +1,34 @@
 use acacia_core::Entity;
-use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D};
+use acacia_physics_core::JointMotor;
+use acacia_physics2d::components::{Joint2D, JointType2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::validation::{
+    invalid_arg, require_finite, require_non_negative, require_non_zero_vec2, require_positive,
+};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 
-use super::types::{
-    JOINT_2D_KEY, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_FIXED, JOINT_TYPE_2D_PRISMATIC, JOINT_TYPE_2D_REVOLUTE,
-    JOINT_TYPE_2D_SPRING, invalid_ffi, nonzero_vec2_from_ffi_checked, require_finite, require_non_negative,
-    require_positive,
-};
+use crate::ffi_types::{FfiJoint2D, FfiJointType2D};
 
-// ---------------------------------------------------------------------------
-// Joint2D FFI
-// ---------------------------------------------------------------------------
+use super::types::JOINT_2D_KEY;
 
-/// FFI-safe view of `Joint2D`. Layout matches the generated `FfiJoint2D` in
-/// `bindings/output/ffi_types.rs`. Mirrors the 3D `FfiJoint` (minus the Z
-/// components and `Spherical`/`Generic` variants).
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiJoint2D {
-    pub connected_entity: u64,
-    pub joint_type: u8,
-    pub anchor_a_x: f32,
-    pub anchor_a_y: f32,
-    pub anchor_b_x: f32,
-    pub anchor_b_y: f32,
-    pub axis_x: f32,
-    pub axis_y: f32,
-    pub min_limit: f32,
-    pub max_limit: f32,
-    pub stiffness: f32,
-    pub damping: f32,
-    pub max_force: f32,
-    pub break_force: f32,
-    pub break_torque: f32,
-    pub enable_collision: u8,
-    pub has_limits: u8,
-    pub has_motor: u8,
-}
-
-fn joint_type_to_u8(jt: &JointType2D) -> u8 {
+fn joint_type_to_ffi(jt: &JointType2D) -> FfiJointType2D {
     match jt {
-        JointType2D::Fixed => JOINT_TYPE_2D_FIXED,
-        JointType2D::Revolute { .. } => JOINT_TYPE_2D_REVOLUTE,
-        JointType2D::Prismatic { .. } => JOINT_TYPE_2D_PRISMATIC,
-        JointType2D::Distance { .. } => JOINT_TYPE_2D_DISTANCE,
-        JointType2D::Spring { .. } => JOINT_TYPE_2D_SPRING,
+        JointType2D::Fixed => FfiJointType2D::FIXED,
+        JointType2D::Revolute { .. } => FfiJointType2D::REVOLUTE,
+        JointType2D::Prismatic { .. } => FfiJointType2D::PRISMATIC,
+        JointType2D::Distance { .. } => FfiJointType2D::DISTANCE,
+        JointType2D::Spring { .. } => FfiJointType2D::SPRING,
     }
 }
 
 fn joint_to_ffi(joint: &Joint2D) -> FfiJoint2D {
     let mut ffi = FfiJoint2D {
         connected_entity: FfiEntity::from(joint.body_b).0,
-        joint_type: joint_type_to_u8(&joint.joint_type),
+        joint_type: joint_type_to_ffi(&joint.joint_type),
         anchor_a_x: joint.anchor_a.x,
         anchor_a_y: joint.anchor_a.y,
         anchor_b_x: joint.anchor_b.x,
@@ -128,11 +100,11 @@ fn optional_break_threshold(value: f32, name: &str) -> Result<Option<f32>, Statu
     }
 }
 
-fn motor_from_ffi(ffi: FfiJoint2D) -> Result<Option<JointMotor2D>, StatusCode> {
+fn motor_from_ffi(ffi: FfiJoint2D) -> Result<Option<JointMotor>, StatusCode> {
     if ffi.has_motor == 0 {
         return Ok(None);
     }
-    Ok(Some(JointMotor2D {
+    Ok(Some(JointMotor {
         stiffness: require_non_negative(ffi.stiffness, "2D joint motor stiffness")?,
         damping: require_non_negative(ffi.damping, "2D joint motor damping")?,
         max_force: require_positive(ffi.max_force, "2D joint motor max force")?,
@@ -147,7 +119,7 @@ fn limits_from_ffi(ffi: FfiJoint2D) -> Result<Option<(f32, f32)>, StatusCode> {
     let min = require_finite(ffi.min_limit, "2D joint min limit")?;
     let max = require_finite(ffi.max_limit, "2D joint max limit")?;
     if min > max {
-        return invalid_ffi("2D joint min limit must not exceed max limit");
+        return invalid_arg("2D joint min limit must not exceed max limit");
     }
     Ok(Some((min, max)))
 }
@@ -163,39 +135,28 @@ fn ffi_to_joint(ffi: FfiJoint2D) -> Result<Joint2D, StatusCode> {
     );
 
     let joint_type = match ffi.joint_type {
-        JOINT_TYPE_2D_FIXED => JointType2D::Fixed,
-        JOINT_TYPE_2D_REVOLUTE => JointType2D::Revolute {
+        FfiJointType2D::FIXED => JointType2D::Fixed,
+        FfiJointType2D::REVOLUTE => JointType2D::Revolute {
             limits: limits_from_ffi(ffi)?,
             motor: motor_from_ffi(ffi)?,
         },
-        JOINT_TYPE_2D_PRISMATIC => JointType2D::Prismatic {
-            axis: nonzero_vec2_from_ffi_checked(
-                FfiVec2 {
-                    x: ffi.axis_x,
-                    y: ffi.axis_y,
-                },
-                "2D joint prismatic axis",
-            )?,
+        FfiJointType2D::PRISMATIC => JointType2D::Prismatic {
+            axis: require_non_zero_vec2(Vec2::new(ffi.axis_x, ffi.axis_y), "2D joint prismatic axis")?,
             limits: limits_from_ffi(ffi)?,
             motor: motor_from_ffi(ffi)?,
         },
-        JOINT_TYPE_2D_DISTANCE => JointType2D::Distance {
+        FfiJointType2D::DISTANCE => JointType2D::Distance {
             max_distance: require_positive(ffi.max_limit, "2D distance joint max distance")?,
         },
-        JOINT_TYPE_2D_SPRING => JointType2D::Spring {
+        FfiJointType2D::SPRING => JointType2D::Spring {
             rest_length: require_positive(ffi.min_limit, "2D spring joint rest length")?,
             stiffness: require_non_negative(ffi.stiffness, "2D spring joint stiffness")?,
             damping: require_non_negative(ffi.damping, "2D spring joint damping")?,
         },
-        _ => return invalid_ffi("invalid JointType2D"),
+        _ => return invalid_arg("invalid JointType2D"),
     };
 
     Ok(Joint2D {
-        // body_a is the joint-owning entity in C# usage; the script-side
-        // model is "the entity owning the Joint component is body_a, and
-        // ConnectedBody (body_b) is what's exposed in the FFI struct". The
-        // Rust set helper restores body_a from the live component when
-        // updating, so the placeholder here is harmless.
         body_a: Entity::from(FfiEntity(0)),
         body_b: Entity::from(FfiEntity(ffi.connected_entity)),
         joint_type,
@@ -291,8 +252,6 @@ pub extern "C" fn acacia_joint_2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D
             return StatusCode::EntityDead;
         }
         let mut new_joint = joint_template;
-        // Preserve body_a from the existing component, falling back to the
-        // joint entity itself (matches the script-side model).
         new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
         world.add_component(e, new_joint);
         StatusCode::Ok

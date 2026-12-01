@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
 
-use super::{quat_from_ffi_checked, vec3_from_ffi_checked};
+use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_zero_quat};
 
 /// Read the linear velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_rigidbody3d_set_velocity(entity: FfiEntity, velocity: I
         Err(err) => return report("velocity", err),
     };
     let v_ffi = *velocity;
-    let v = match vec3_from_ffi_checked(v_ffi, "velocity") {
+    let v = match require_finite_vec3(glam::Vec3::from(v_ffi), "velocity") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -140,7 +140,7 @@ pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, vel
         Err(err) => return report("velocity", err),
     };
     let v_ffi = *velocity;
-    let v = match vec3_from_ffi_checked(v_ffi, "angular velocity") {
+    let v = match require_finite_vec3(glam::Vec3::from(v_ffi), "angular velocity") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -190,7 +190,7 @@ pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In
         Err(err) => return report("target", err),
     };
     let target = *target;
-    let target_vec = match vec3_from_ffi_checked(target, "target position") {
+    let target_vec = match require_finite_vec3(glam::Vec3::from(target), "target position") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -244,7 +244,7 @@ pub extern "C" fn acacia_rigidbody3d_move_rotation(entity: FfiEntity, target: In
         Err(err) => return report("target", err),
     };
     let target = *target;
-    let target_quat = match quat_from_ffi_checked(target, "target rotation") {
+    let target_quat = match require_non_zero_quat(glam::Quat::from(target), "target rotation") {
         Ok(value) => value,
         Err(status) => return status,
     };

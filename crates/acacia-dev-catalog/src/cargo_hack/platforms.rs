@@ -224,6 +224,8 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-particles2d-ffi"
         | "acacia-particles3d-ffi"
         | "acacia-persistence-ffi"
+        | "acacia-physics-core"
+        | "acacia-physics-rapier"
         | "acacia-physics2d"
         | "acacia-physics2d-ffi"
         | "acacia-physics2d-rapier"

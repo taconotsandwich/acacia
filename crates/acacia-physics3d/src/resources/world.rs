@@ -5,11 +5,12 @@ use acacia_ecs::{GlobalTransform3D, Resource};
 use glam::{Quat, Vec3};
 
 use crate::backend::PhysicsBackend3D;
-use crate::components::{Collider3D, ColliderProps3D, Joint3D, PhysicsMaterial3D, Rigidbody3D};
+use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
 use crate::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
+use acacia_physics_core::PhysicsMaterial;
 
 /// The engine-facing physics simulation resource.
 ///
@@ -370,9 +371,9 @@ impl PhysicsWorld3D {
     ///
     /// Returns `(friction, restitution)` resolved according to each material's
     /// combine mode.
-    pub fn compute_contact_material(mat_a: &PhysicsMaterial3D, mat_b: &PhysicsMaterial3D) -> (f32, f32) {
-        let friction = PhysicsMaterial3D::resolve_friction(mat_a, mat_b);
-        let restitution = PhysicsMaterial3D::resolve_restitution(mat_a, mat_b);
+    pub fn compute_contact_material(mat_a: &PhysicsMaterial, mat_b: &PhysicsMaterial) -> (f32, f32) {
+        let friction = PhysicsMaterial::resolve_friction(mat_a, mat_b);
+        let restitution = PhysicsMaterial::resolve_restitution(mat_a, mat_b);
         (friction, restitution)
     }
 

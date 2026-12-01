@@ -5,7 +5,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 
-use super::{finite_scalar, force_mode_from_ffi, vec2_from_ffi_checked};
+use super::force_mode_from_ffi;
+use acacia_scripting_core::ffi::validation::{require_finite, require_finite_vec2};
 
 fn push_force_entry<F: FnOnce(&mut ForceBuffer2D)>(entity: Entity, push: F) -> StatusCode {
     match with_world_mut(|world| {
@@ -51,8 +52,8 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(enti
 /// Queue a force (or impulse, depending on `mode`) for the next physics step.
 ///
 /// `mode` is one of:
-/// * 0 - `ForceMode2D::Force` (continuous force).
-/// * 1 - `ForceMode2D::Impulse` (instant impulse).
+/// * 0 - `ForceMode::Force` (continuous force).
+/// * 1 - `ForceMode::Impulse` (instant impulse).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_force(entity: FfiEntity, force: In<'_, FfiVec2>, mode: u8) -> StatusCode {
@@ -61,7 +62,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_force(entity: FfiEntity, force: In<'_
         Err(err) => return report("force", err),
     };
     let f = *force;
-    let f_vec = match vec2_from_ffi_checked(f, "force") {
+    let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -87,7 +88,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_impulse(entity: FfiEntity, impulse: I
         Err(err) => return report("impulse", err),
     };
     let i = *impulse;
-    let i_vec = match vec2_from_ffi_checked(i, "impulse") {
+    let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -104,7 +105,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_impulse(entity: FfiEntity, impulse: I
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
-    let torque = match finite_scalar(torque, "torque") {
+    let torque = match require_finite(torque, "torque") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -121,7 +122,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
-    let impulse = match finite_scalar(impulse, "torque impulse") {
+    let impulse = match require_finite(impulse, "torque impulse") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -152,11 +153,11 @@ pub extern "C" fn acacia_rigidbody2d_apply_force_at_point(
     };
     let f = *force;
     let p = *point;
-    let f_vec = match vec2_from_ffi_checked(f, "force") {
+    let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
         Ok(value) => value,
         Err(status) => return status,
     };
-    let p_vec = match vec2_from_ffi_checked(p, "point") {
+    let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -187,11 +188,11 @@ pub extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
     };
     let i = *impulse;
     let p = *point;
-    let i_vec = match vec2_from_ffi_checked(i, "impulse") {
+    let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
         Ok(value) => value,
         Err(status) => return status,
     };
-    let p_vec = match vec2_from_ffi_checked(p, "point") {
+    let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
         Ok(value) => value,
         Err(status) => return status,
     };

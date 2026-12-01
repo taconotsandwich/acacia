@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
-use super::vec3_from_ffi_checked;
+use acacia_scripting_core::ffi::validation::require_finite_vec3;
 
 /// Apply a continuous force to the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -14,7 +14,7 @@ pub extern "C" fn acacia_rigidbody3d_add_force(entity: FfiEntity, force: In<'_, 
         Err(err) => return report("force", err),
     };
     let f_ffi = *force;
-    let f = match vec3_from_ffi_checked(f_ffi, "force") {
+    let f = match require_finite_vec3(glam::Vec3::from(f_ffi), "force") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -64,7 +64,7 @@ pub extern "C" fn acacia_rigidbody3d_add_impulse(entity: FfiEntity, impulse: In<
         Err(err) => return report("impulse", err),
     };
     let i_ffi = *impulse;
-    let i = match vec3_from_ffi_checked(i_ffi, "impulse") {
+    let i = match require_finite_vec3(glam::Vec3::from(i_ffi), "impulse") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_rigidbody3d_add_torque(entity: FfiEntity, torque: In<'_
         Err(err) => return report("torque", err),
     };
     let t_ffi = *torque;
-    let t = match vec3_from_ffi_checked(t_ffi, "torque") {
+    let t = match require_finite_vec3(glam::Vec3::from(t_ffi), "torque") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -164,7 +164,7 @@ pub extern "C" fn acacia_rigidbody3d_add_torque_impulse(entity: FfiEntity, impul
         Err(err) => return report("impulse", err),
     };
     let i_ffi = *impulse;
-    let i = match vec3_from_ffi_checked(i_ffi, "torque impulse") {
+    let i = match require_finite_vec3(glam::Vec3::from(i_ffi), "torque impulse") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -223,11 +223,11 @@ pub extern "C" fn acacia_rigidbody3d_add_force_at_point(
     };
     let f_ffi = *force;
     let p_ffi = *point;
-    let f = match vec3_from_ffi_checked(f_ffi, "force") {
+    let f = match require_finite_vec3(glam::Vec3::from(f_ffi), "force") {
         Ok(value) => value,
         Err(status) => return status,
     };
-    let p = match vec3_from_ffi_checked(p_ffi, "point") {
+    let p = match require_finite_vec3(glam::Vec3::from(p_ffi), "point") {
         Ok(value) => value,
         Err(status) => return status,
     };
@@ -286,11 +286,11 @@ pub extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
     };
     let i_ffi = *impulse;
     let p_ffi = *point;
-    let i = match vec3_from_ffi_checked(i_ffi, "impulse") {
+    let i = match require_finite_vec3(glam::Vec3::from(i_ffi), "impulse") {
         Ok(value) => value,
         Err(status) => return status,
     };
-    let p = match vec3_from_ffi_checked(p_ffi, "point") {
+    let p = match require_finite_vec3(glam::Vec3::from(p_ffi), "point") {
         Ok(value) => value,
         Err(status) => return status,
     };

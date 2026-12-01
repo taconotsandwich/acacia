@@ -8,7 +8,12 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{StatusCode, report};
 
 fn write_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: FfiJoint) {
-    world.add_component(entity, ffi_to_joint(data));
+    let mut joint = ffi_to_joint(data);
+    joint.body_a = world
+        .get_component::<acacia_physics3d::Joint3D>(entity)
+        .map(|prev| prev.body_a)
+        .unwrap_or(entity);
+    world.add_component(entity, joint);
 }
 
 fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
@@ -271,7 +276,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
                 None
             },
             motor: if ffi.has_motor != 0 {
-                Some(acacia_physics3d::JointMotor3D {
+                Some(acacia_physics_core::JointMotor {
                     stiffness: ffi.stiffness,
                     damping: ffi.damping,
                     max_force: ffi.max_force,
@@ -290,7 +295,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
                 None
             },
             motor: if ffi.has_motor != 0 {
-                Some(acacia_physics3d::JointMotor3D {
+                Some(acacia_physics_core::JointMotor {
                     stiffness: ffi.stiffness,
                     damping: ffi.damping,
                     max_force: ffi.max_force,

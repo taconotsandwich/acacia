@@ -2,11 +2,11 @@ use acacia_ecs::world::World;
 
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_physics3d_ffi::collider::{
-    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH, FfiBoxCollider,
-    FfiColliderProps, FfiSphereCollider, acacia_box_collider_get, acacia_box_collider_set, acacia_collider_get_type,
-    acacia_collider_props_get, acacia_collider_props_set, acacia_heightfield_collider_set, acacia_sphere_collider_set,
-    acacia_trimesh_collider_set,
+    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH, acacia_box_collider_get,
+    acacia_box_collider_set, acacia_collider_get_type, acacia_collider_props_get, acacia_collider_props_set,
+    acacia_heightfield_collider_set, acacia_sphere_collider_set, acacia_trimesh_collider_set,
 };
+use acacia_physics3d_ffi::ffi_types::{FfiBoxCollider, FfiColliderProps, FfiSphereCollider};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -14,12 +14,15 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_commands, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands,
 };
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
+use acacia_scripting_core::{FfiEntity, StatusCode};
+use glam::Vec3;
 
-use crate::{ZERO, written};
+use crate::written;
 
 /// A box no case sets: every half extent is zero.
-const EMPTY_BOX: FfiBoxCollider = FfiBoxCollider { half_extents: ZERO };
+const EMPTY_BOX: FfiBoxCollider = FfiBoxCollider {
+    half_extents: Vec3::ZERO,
+};
 
 /// The props a collider starts with; every case sets a nonzero offset.
 fn default_props() -> FfiColliderProps {
@@ -48,7 +51,7 @@ fn collider_props_round_trip() {
         let props = FfiColliderProps {
             collision_membership: 1,
             collision_mask: u32::MAX,
-            offset: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
+            offset: Vec3::new(1.0, 2.0, 3.0),
             friction: 0.3,
             restitution: 0.8,
             density: 5.0,
@@ -83,7 +86,7 @@ fn collider_props_reject_invalid_ffi_values() {
     let mut props = FfiColliderProps {
         collision_membership: 1,
         collision_mask: u32::MAX,
-        offset: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
+        offset: Vec3::ZERO,
         friction: 0.3,
         restitution: 0.8,
         density: 5.0,
@@ -121,7 +124,7 @@ fn box_collider_round_trip() {
         let entity = acacia_entity_create();
 
         let data = FfiBoxCollider {
-            half_extents: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
+            half_extents: Vec3::new(1.0, 2.0, 3.0),
         };
 
         let status = acacia_box_collider_set(entity, Some(&data));
@@ -148,7 +151,7 @@ fn deferred_box_collider_reads_through_and_flushes() {
         begin_script_overlay();
 
         let data = FfiBoxCollider {
-            half_extents: FfiVec3 { x: 2.0, y: 3.0, z: 4.0 },
+            half_extents: Vec3::new(2.0, 3.0, 4.0),
         };
         let status = acacia_box_collider_set(entity, Some(&data));
         assert_eq!(status, StatusCode::Ok);

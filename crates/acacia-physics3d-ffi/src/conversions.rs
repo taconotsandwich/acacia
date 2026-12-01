@@ -3,34 +3,15 @@ use crate::ffi_types::FfiRigidbody3D;
 use acacia_core::BodyType;
 use acacia_physics3d::Rigidbody3D;
 use acacia_scripting_core::FfiBodyType;
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::*;
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::validation::{invalid_arg, require_non_negative, require_positive};
 
 pub fn body_type_to_ffi(bt: BodyType) -> FfiBodyType {
     FfiBodyType(bt as u8)
 }
 
-fn invalid_conversion<T>(message: &str) -> Result<T, StatusCode> {
-    set_last_error(message);
-    Err(StatusCode::InvalidArgument)
-}
-
-fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value < 0.0 {
-        return invalid_conversion(&format!("{name} must be finite and non-negative"));
-    }
-    Ok(value)
-}
-
-fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value <= 0.0 {
-        return invalid_conversion(&format!("{name} must be finite and greater than zero"));
-    }
-    Ok(value)
-}
-
 pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<BodyType, StatusCode> {
-    BodyType::from_u8(bt.0).map_or_else(|| invalid_conversion("invalid BodyType"), Ok)
+    BodyType::from_u8(bt.0).map_or_else(|| invalid_arg("invalid BodyType"), Ok)
 }
 
 pub fn rigidbody_to_ffi(rb: Rigidbody3D) -> FfiRigidbody3D {

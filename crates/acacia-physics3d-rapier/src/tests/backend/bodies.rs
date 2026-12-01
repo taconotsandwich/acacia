@@ -320,7 +320,7 @@
             "removing a body should emit Exit events for active pairs"
         );
         assert!(
-            world.active_collisions.is_empty(),
+            world.core.active_collisions.is_empty(),
             "active_collisions should be empty after body removal"
         );
         assert_eq!(world.body_count(), 1, "only one body should remain");
@@ -349,7 +349,7 @@
             "removing a body should emit trigger Exit events for active pairs"
         );
         assert!(
-            world.active_triggers.is_empty(),
+            world.core.active_triggers.is_empty(),
             "active_triggers should be empty after body removal"
         );
     }
@@ -369,55 +369,6 @@
     }
 
     #[test]
-    fn cleanup_dead_reuses_live_and_tracked_scratch_sets() {
-        let mut world = RapierBackend3D::new();
-        let mut alive = Vec::new();
-        for index in 0..32 {
-            let entity = Entity::new(index, 1);
-            world.insert_body(entity, make_dynamic_body());
-            alive.push(entity);
-        }
-
-        // Warm the scratch sets to their steady-state allocation before pinning a
-        // baseline. The first cycle grows both tables from empty, and where a
-        // table settles can depend on the hash seed, so exact capacity is pinned
-        // only from the second cycle on, when the buffers are reused verbatim.
-        world.cleanup_dead_with_alive(alive.iter().copied());
-
-        world.cleanup_dead_with_alive(alive.iter().copied());
-        let live_capacity = world.cleanup_live_entities.capacity();
-        let tracked_capacity = world.cleanup_tracked_entities.capacity();
-        assert!(
-            live_capacity >= 32,
-            "live scratch must retain room for the 32-entity working set"
-        );
-        assert!(
-            tracked_capacity > 0,
-            "tracked scratch must keep its allocation for reuse, not be freshly allocated per call"
-        );
-        assert!(world.cleanup_live_entities.is_empty());
-        assert!(world.cleanup_tracked_entities.is_empty());
-
-        // Re-running over the same working set reuses both steady-state buffers
-        // without reallocating: capacity is unchanged.
-        world.cleanup_dead_with_alive(alive.iter().copied());
-        assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
-        assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
-        assert!(world.cleanup_live_entities.is_empty());
-        assert!(world.cleanup_tracked_entities.is_empty());
-
-        // Shrinking the alive set still removes the now-dead bodies while reusing
-        // the same buffers (the scratch is filled from the full body set, so its
-        // steady-state capacity is unchanged).
-        world.cleanup_dead_with_alive(alive.iter().copied().take(16));
-        assert_eq!(world.body_count(), 16);
-        assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
-        assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
-        assert!(world.cleanup_live_entities.is_empty());
-        assert!(world.cleanup_tracked_entities.is_empty());
-    }
-
-    #[test]
     fn cleanup_dead_removes_the_collider_of_a_dead_child_entity() {
         let mut world = RapierBackend3D::new();
         let body_entity = Entity::new(1, 1);
@@ -434,10 +385,9 @@
         assert!(world.lookup_collider(dead_child).is_none());
         assert!(world.lookup_entity_by_collider(dead_handle).is_none());
         assert!(
-            world.collider_set.get(dead_handle).is_none(),
+            world.core.collider_set.get(dead_handle).is_none(),
             "the rapier collider of a despawned child must leave the world"
         );
         assert_eq!(world.collider_count(), 1);
-        assert!(world.cleanup_live_entities.is_empty());
-        assert!(world.cleanup_tracked_entities.is_empty());
+        assert!(world.core.scratch_buffers_empty());
     }

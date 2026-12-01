@@ -1,71 +1,20 @@
-//! `character_move_2d` — kinematic character motion resolution, the 2D mirror
-//! of `crates/acacia-physics3d/src/systems/character.rs`. Reads queued motions
-//! from `CharacterMotionBuffer2D` and uses iterative shapecasts against the
-//! per-world `PhysicsWorld2D` to translate the desired displacement into a
-//! collision-aware effective motion (slide along surfaces, step over small
-//! obstacles, optional snap-to-ground). 3D's `up` axis (`Vec3::Y`) becomes
-//! `Vec2::Y` here.
+//! `character_move_2d` — kinematic character motion resolution powered by
+//! [`acacia_physics_core::resolve_character_motion`].
 
 use acacia_core::Entity;
-use acacia_ecs::system::param::ResMut;
-use acacia_ecs::{Active, Resource};
+use acacia_ecs::system::param::{Query, ResMut};
+use acacia_ecs::{Active, Deactivated, IncludeInactive, LocalTransform2D};
+use acacia_physics_core::{
+    CharacterHit, CharacterMotionBuffer, CharacterWorldQuery, CollisionFlags, clear_deactivated_controller_state,
+    resolve_character_motion, update_character_controller_state,
+};
 use glam::Vec2;
-use hashbrown::HashMap;
 
-use crate::components::Rigidbody2D;
-use crate::components::character::{CharacterController2D, CharacterShape2D, CollisionFlags2D};
+use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D};
 use crate::queries::{PhysicsQuery2D, QueryShape2D};
-use crate::resources::PhysicsWorld2D;
+use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
-// Note on self-collision: unlike the 3D analogue, where character entities
-// typically carry no rapier body (the controller is pure shapecast over the
-// world), 2D users may want to attach a Collider2D / Rigidbody2D to a
-// character (e.g. for trigger detection on a Kinematic body). To avoid the
-// shapecast self-hitting the character's own collider at t = 0, we pass the
-// character entity through `PhysicsQuery2D.ignore`.
-
-/// Pending motions queued by user code (typically from C# scripts via
-/// `acacia_character_controller2d_move`). Drained each tick by
-/// `character_move_2d`. 2D mirror of 3D's `CharacterMotionBuffer`.
-#[derive(Default)]
-pub struct CharacterMotionBuffer2D {
-    pub(crate) motions: Vec<(Entity, Vec2)>,
-    pub(crate) motion_map: HashMap<Entity, Vec2>,
-}
-
-impl CharacterMotionBuffer2D {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn add_motion(&mut self, entity: Entity, motion: Vec2) {
-        self.motions.push((entity, motion));
-    }
-
-    pub fn drain(&mut self) -> Vec<(Entity, Vec2)> {
-        let mut drained = Vec::with_capacity(self.motions.len());
-        drained.append(&mut self.motions);
-        drained
-    }
-
-    pub fn len(&self) -> usize {
-        self.motions.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.motions.is_empty()
-    }
-}
-
-impl Resource for CharacterMotionBuffer2D {}
-
-fn aggregate_character_motions_2d(buffer: &mut CharacterMotionBuffer2D) {
-    buffer.motion_map.clear();
-    for (entity, motion) in buffer.motions.drain(..) {
-        let entry = buffer.motion_map.entry(entity).or_insert(Vec2::ZERO);
-        *entry += motion;
-    }
-}
+pub type CharacterMotionBuffer2D = CharacterMotionBuffer<Vec2>;
 
 #[doc(hidden)]
 pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
@@ -80,22 +29,62 @@ pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
     }
 }
 
-/// Maximum distance the character is pushed out of an initial overlap in a
-/// single frame, so a deep penetration resolves over several frames rather than
-/// snapping out violently. 2D mirror of the 3D constant of the same name.
-const MAX_DEPENETRATION_PER_FRAME: f32 = 2.0;
+struct WorldQuery2D<'a>(&'a PhysicsWorld2D);
 
-/// Resolve a single character's motion against the supplied physics world.
-///
-/// 2D port of `crates/acacia-physics3d/src/systems/character.rs::resolve_motion`.
-/// The "up" axis is `Vec2::Y`; the up-dot threshold (0.7) and slope-limit
-/// branching are identical to the 3D version. Returns the new position,
-/// collision flags, and an optional ground hit (entity + normal).
-///
-/// `self_entity` is excluded from every shapecast via `PhysicsQuery2D.ignore`
-/// so a character with its own collider does not self-hit at t = 0. The 3D
-/// analogue doesn't need this because 3D characters typically lack a physics
-/// body; in 2D the controller is happy to coexist with a Kinematic body.
+impl WorldQuery2D<'_> {
+    fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQuery2D {
+        PhysicsQuery2D {
+            layers: (layers != u32::MAX).then_some(layers),
+            ignore,
+            ..PhysicsQuery2D::default()
+        }
+    }
+}
+
+impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
+    fn depenetration(
+        &self,
+        shape: &CharacterShape2D,
+        position: Vec2,
+        skin_width: f32,
+        layers: u32,
+        ignore: Option<Entity>,
+    ) -> Vec2 {
+        self.0.depenetration(
+            shape_to_query(shape),
+            position,
+            0.0,
+            skin_width,
+            Self::make_query(layers, ignore),
+        )
+    }
+
+    fn shapecast(
+        &self,
+        shape: &CharacterShape2D,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        layers: u32,
+        ignore: Option<Entity>,
+    ) -> Option<CharacterHit<Vec2>> {
+        self.0
+            .shapecast(
+                shape_to_query(shape),
+                origin,
+                0.0,
+                dir,
+                max_distance,
+                Self::make_query(layers, ignore),
+            )
+            .map(|hit| CharacterHit {
+                entity: hit.entity,
+                normal: hit.normal,
+                distance: hit.distance,
+            })
+    }
+}
+
 #[doc(hidden)]
 pub fn resolve_motion(
     controller: &CharacterController2D,
@@ -103,130 +92,18 @@ pub fn resolve_motion(
     motion: Vec2,
     physics_world: &PhysicsWorld2D,
     self_entity: Option<Entity>,
-) -> (Vec2, CollisionFlags2D, Option<Entity>, Vec2) {
-    let query_shape = shape_to_query(&controller.shape);
-    let query = PhysicsQuery2D {
-        layers: if controller.layers == u32::MAX {
-            None
-        } else {
-            Some(controller.layers)
-        },
-        ignore: self_entity,
-        ..PhysicsQuery2D::default()
-    };
-
-    let mut remaining = motion;
-    let mut position = start_position;
-    let mut flags = CollisionFlags2D::NONE;
-    let mut ground_entity: Option<Entity> = None;
-    let mut ground_normal = Vec2::ZERO;
-
-    // If the shape starts the frame penetrating world geometry, the swept casts
-    // below return a time-of-impact of 0 in every direction and the character
-    // freezes. Push it back out along the contact normal first so the slide
-    // loop has room to move. Capped per frame so a deep overlap resolves over a
-    // few frames; an overlap within the skin width is left untouched (no jitter).
-    // 2D mirror of the 3D depenetration in
-    // `crates/acacia-physics3d/src/systems/character.rs`.
-    let push = physics_world.depenetration(query_shape, position, 0.0, controller.skin_width, query);
-    if push != Vec2::ZERO {
-        let push_dist = push.length();
-        let capped = push_dist.min(MAX_DEPENETRATION_PER_FRAME);
-        position += push / push_dist * capped;
-    }
-
-    for _ in 0..controller.max_iterations {
-        if remaining.length_squared() < 1e-8 {
-            break;
-        }
-
-        let dir = remaining.normalize_or_zero();
-        let dist = remaining.length();
-
-        if let Some(hit) = physics_world.shapecast(query_shape, position, 0.0, dir, dist + controller.skin_width, query)
-        {
-            let safe_dist = (hit.distance - controller.skin_width).max(0.0);
-            position += dir * safe_dist;
-
-            let up_dot = hit.normal.dot(Vec2::Y);
-            if up_dot > 0.7 {
-                flags |= CollisionFlags2D::BELOW;
-            } else if up_dot < -0.7 {
-                flags |= CollisionFlags2D::ABOVE;
-            } else {
-                flags |= CollisionFlags2D::SIDES;
-            }
-
-            let slope_angle = up_dot.acos();
-            if slope_angle > controller.slope_limit && up_dot > 0.0 {
-                let slide = remaining - hit.normal * remaining.dot(hit.normal);
-                remaining = slide;
-            } else {
-                let moved = dir * safe_dist;
-                remaining -= moved;
-                let slide = remaining - hit.normal * remaining.dot(hit.normal);
-                remaining = slide;
-            }
-
-            if flags.contains(CollisionFlags2D::SIDES) && controller.step_height > 0.0 {
-                let step_up = Vec2::Y * controller.step_height;
-                let step_hit = physics_world.shapecast(query_shape, position + step_up, 0.0, dir, dist, query);
-                if step_hit.is_none() || step_hit.as_ref().is_some_and(|h| h.distance > safe_dist + 0.01) {
-                    let step_forward = position + step_up + dir * dist.min(0.5);
-                    let ground_check = physics_world.shapecast(
-                        query_shape,
-                        step_forward,
-                        0.0,
-                        -Vec2::Y,
-                        controller.step_height + 0.1,
-                        query,
-                    );
-                    if let Some(ground) = ground_check {
-                        position = step_forward - Vec2::Y * ground.distance;
-                        remaining = Vec2::ZERO;
-                        flags |= CollisionFlags2D::BELOW;
-                    }
-                }
-            }
-
-            if flags.contains(CollisionFlags2D::BELOW) {
-                ground_entity = Some(hit.entity);
-                ground_normal = hit.normal;
-            }
-        } else {
-            position += remaining;
-            remaining = Vec2::ZERO;
-        }
-    }
-
-    if controller.snap_to_ground > 0.0
-        && !flags.contains(CollisionFlags2D::BELOW)
-        && let Some(ground_hit) =
-            physics_world.shapecast(query_shape, position, 0.0, -Vec2::Y, controller.snap_to_ground, query)
-    {
-        let snap_dist = ground_hit.distance - controller.skin_width;
-        if snap_dist > 0.0 {
-            position -= Vec2::Y * snap_dist;
-        }
-        flags |= CollisionFlags2D::BELOW;
-        ground_entity = Some(ground_hit.entity);
-        ground_normal = ground_hit.normal;
-    }
-
-    (position, flags, ground_entity, ground_normal)
+) -> (Vec2, CollisionFlags, Option<Entity>, Vec2) {
+    resolve_character_motion(
+        controller,
+        start_position,
+        motion,
+        &WorldQuery2D(physics_world),
+        self_entity,
+    )
 }
 
-use acacia_ecs::system::param::Query;
-use acacia_ecs::{Deactivated, IncludeInactive, LocalTransform2D};
-
-use crate::resources::PhysicsWorlds2D;
-
-/// Drain `CharacterMotionBuffer2D`, fold per-entity displacements, and resolve
-/// each character's motion against the physics world it belongs to (via
-/// `Rigidbody2D.world`). The corrected position is written back into the
-/// entity's `LocalTransform2D` — the next FixedUpdate's `physics_sync_2d`
-/// then pushes that position into the physics body. Mirrors the 3D
-/// `character_move` system.
+/// Drain `CharacterMotionBuffer2D` and resolve each active character controller's
+/// motion against its physics world.
 pub fn character_move_2d(
     mut query: Query<
         '_,
@@ -241,59 +118,46 @@ pub fn character_move_2d(
     mut motion_buffer: ResMut<CharacterMotionBuffer2D>,
     physics_worlds: ResMut<PhysicsWorlds2D>,
 ) {
-    aggregate_character_motions_2d(&mut motion_buffer);
+    motion_buffer.aggregate_motions();
 
     for (entity, controller, transform, rb) in query.iter_mut() {
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
-
-        // Route to the body's world. Default world 0 if no Rigidbody2D
-        // (the controller can still resolve against an empty world).
         let world_id = rb.map(|r| r.world).unwrap_or_default();
         let Some(physics_world) = physics_worlds.get(world_id) else {
-            // World may not exist yet (lazy creation); treat it as empty —
-            // motion is unobstructed, no grounding.
             let new_position = transform.position + motion;
-            controller.is_grounded = false;
-            controller.ground_normal = Vec2::ZERO;
-            controller.ground_entity = None;
-            controller.velocity = new_position - transform.position;
+            update_character_controller_state(
+                controller,
+                transform.position,
+                new_position,
+                CollisionFlags::NONE,
+                None,
+                Vec2::ZERO,
+            );
             transform.position = new_position;
             continue;
         };
 
         let (new_position, flags, ground_entity, ground_normal) =
             resolve_motion(controller, transform.position, motion, physics_world, Some(entity));
-
-        controller.is_grounded = flags.contains(CollisionFlags2D::BELOW);
-        if controller.is_grounded {
-            controller.ground_normal = if ground_normal == Vec2::ZERO {
-                Vec2::Y
-            } else {
-                ground_normal
-            };
-            controller.ground_entity = ground_entity;
-        } else {
-            controller.ground_normal = Vec2::ZERO;
-            controller.ground_entity = None;
-        }
-        controller.velocity = new_position - transform.position;
-
+        update_character_controller_state(
+            controller,
+            transform.position,
+            new_position,
+            flags,
+            ground_entity,
+            ground_normal,
+        );
         transform.position = new_position;
     }
     motion_buffer.motion_map.clear();
 }
 
-/// Reset the contact state of controllers that became inactive, so scripts
-/// reading a disabled controller see no motion and no ground instead of the
-/// last resolved frame.
+/// Reset transient state on controllers that became inactive.
 pub fn character_clear_deactivated_2d(
     mut controllers: Query<'_, &'static mut CharacterController2D, IncludeInactive, Deactivated<CharacterController2D>>,
 ) {
     for (_, controller) in controllers.iter_mut() {
-        controller.is_grounded = false;
-        controller.ground_normal = Vec2::ZERO;
-        controller.velocity = Vec2::ZERO;
-        controller.ground_entity = None;
+        clear_deactivated_controller_state(controller);
     }
 }
 

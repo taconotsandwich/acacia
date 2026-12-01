@@ -42,7 +42,7 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     // Apply the impulse exactly once, then integrate `ticks` further steps.
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add(e, Vec2::new(impulse_x, 0.0), ForceMode2D::Impulse);
+        .add(e, Vec2::new(impulse_x, 0.0), ForceMode::Impulse);
     for _ in 0..ticks {
         app.update();
     }
@@ -103,7 +103,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
     // not the analytical "constant force" we want to verify.)
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add(e, Vec2::new(force_x, 0.0), ForceMode2D::Force);
+        .add(e, Vec2::new(force_x, 0.0), ForceMode::Force);
     for _ in 0..ticks {
         app.update();
     }

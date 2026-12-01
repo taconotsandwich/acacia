@@ -56,6 +56,7 @@ default = [
     "editor-package-acacia-audio",
     "editor-package-acacia-graph",
     "editor-package-acacia-video",
+    "editor-package-acacia-physics",
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
@@ -222,11 +223,13 @@ editor-package-acacia-video = [
     "acacia-video-editor/runtime",
 ]
 editor-package-acacia-physics2d = [
+    "editor-package-acacia-physics",
     "acacia-runtime?/acacia-physics2d",
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
     "acacia-editor-shaders?/acacia-physics2d",
 ]
 editor-package-acacia-physics3d = [
+    "editor-package-acacia-physics",
     "acacia-runtime?/acacia-physics3d",
     "acacia-editor-manifest?/editor-package-acacia-physics3d",
     "acacia-editor-shaders?/acacia-physics3d",
@@ -332,6 +335,11 @@ editor-package-acacia-water = [
 editor-package-acacia-import-fbx = [
     "editor-package-acacia-rendering3d",
     "acacia-editor-shaders?/acacia-import-fbx",
+]
+editor-package-acacia-physics = [
+    "acacia-runtime?/acacia-physics",
+    "acacia-editor-manifest?/editor-package-acacia-physics",
+    "acacia-editor-shaders?/acacia-physics",
 ]
 
 [dependencies]

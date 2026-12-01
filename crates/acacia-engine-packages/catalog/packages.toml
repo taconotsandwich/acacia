@@ -501,12 +501,28 @@ facade_features = ["acacia-video"]
 facade_feature_entries = ["dep:acacia-video", "acacia-rendering"]
 
 [[packages]]
+id = "acacia-physics"
+display_name = "Physics"
+description = "Shared physics core math, materials, joints, character controller solver, and Rapier backend helpers."
+kind = "optional"
+domain = "feature"
+requires = ["acacia-core"]
+crates = ["acacia-physics-core", "acacia-physics-rapier"]
+runtime_features = ["acacia-physics"]
+server_runtime_features = ["acacia-physics"]
+editor_features = ["editor-package-acacia-physics"]
+runtime_feature_entries = ["acacia-script-cs?/acacia-physics"]
+scripting_feature_entries = []
+facade_features = []
+facade_feature_entries = []
+
+[[packages]]
 id = "acacia-physics2d"
 display_name = "2D Physics"
 description = "2D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints."
 kind = "optional"
 domain = "feature"
-requires = ["acacia-core"]
+requires = ["acacia-core", "acacia-physics"]
 crates = ["acacia-physics2d", "acacia-physics2d-editor", "acacia-physics2d-rapier", "acacia-physics2d-ffi"]
 editor_crates = ["acacia-physics2d-editor"]
 runtime_features = ["acacia-physics2d"]
@@ -527,7 +543,7 @@ display_name = "3D Physics"
 description = "3D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints."
 kind = "optional"
 domain = "feature"
-requires = ["acacia-core"]
+requires = ["acacia-core", "acacia-physics"]
 crates = ["acacia-physics3d", "acacia-physics3d-rapier", "acacia-physics3d-ffi"]
 runtime_features = ["acacia-physics3d"]
 server_runtime_features = ["acacia-physics3d"]

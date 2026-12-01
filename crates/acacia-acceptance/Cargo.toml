@@ -184,6 +184,7 @@ default = [
     "acacia-audio",
     "acacia-graph",
     "acacia-video",
+    "acacia-physics",
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
@@ -501,6 +502,7 @@ acacia-video = [
 ]
 acacia-physics2d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-runtime/acacia-physics2d",
     "acacia-editor-manifest?/editor-package-acacia-physics2d",
     "acacia-import?/acacia-physics2d",
@@ -514,6 +516,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-runtime/acacia-physics3d",
     "acacia-editor-manifest?/editor-package-acacia-physics3d",
     "acacia-import?/acacia-physics3d",
@@ -704,6 +707,13 @@ acacia-platform-android = ["acacia-platform-build"]
 acacia-platform-ios = ["acacia-platform-build"]
 acacia-platform-ios-sim = ["acacia-platform-build"]
 acacia-platform-web = ["acacia-platform-build"]
+acacia-physics = [
+    "acacia-core",
+    "acacia-runtime/acacia-physics",
+    "acacia-editor-manifest?/editor-package-acacia-physics",
+    "acacia-import?/acacia-physics",
+    "acacia-editor-shaders?/acacia-physics",
+]
 
 [dependencies]
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }

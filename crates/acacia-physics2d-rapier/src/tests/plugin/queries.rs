@@ -228,7 +228,7 @@ fn overlap_circle_finds_overlapping_bodies() {
         3,
         "should find 3 overlapping bodies within radius 1"
     );
-    let entity_ids: hashbrown::HashSet<Entity> = hits.iter().map(|h| h.entity).collect();
+    let entity_ids: std::collections::HashSet<Entity> = hits.iter().map(|h| h.entity).collect();
     for e in &entities {
         assert!(entity_ids.contains(e), "missing entity {:?}", e);
     }

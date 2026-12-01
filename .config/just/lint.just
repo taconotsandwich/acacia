@@ -164,6 +164,8 @@ _lint-runtime *args:
         -p acacia-particles2d-ffi \
         -p acacia-particles3d-ffi \
         -p acacia-persistence-ffi \
+        -p acacia-physics-core \
+        -p acacia-physics-rapier \
         -p acacia-physics2d \
         -p acacia-physics2d-ffi \
         -p acacia-physics2d-rapier \

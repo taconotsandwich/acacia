@@ -11,7 +11,9 @@ use acacia_ecs::{
 use crate::abi::{ArgError, Out, copy_exact};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::world_ptr::{with_world, with_world_mut};
-use crate::script_commands::{CoreCommand, is_deferred, overlay_get_value, overlay_record_value, push_command};
+use crate::script_commands::{
+    CoreCommand, is_deferred, overlay_get_value, overlay_record_value, push_command, push_world_command,
+};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus};
 
@@ -632,4 +634,61 @@ pub fn write_overlaid_or_enqueue<P: Clone + 'static>(
         .unwrap_or_else(|status| status);
     }
     with_alive_entity_mut(e, |world, e| Ok(immediate(world, e))).unwrap_or_else(|status| status)
+}
+
+/// Reads a value computed from component `C` on `entity` into `out`,
+/// reporting a null `out`, dead entity, missing component, or missing world.
+pub fn read_component_out<C: 'static, F>(
+    entity: FfiEntity,
+    missing: &str,
+    out: Out<'_, F>,
+    read: impl FnOnce(&C) -> F,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    with_component_or_report(entity, missing, |_world, _e, component| {
+        out.write(read(component));
+        StatusCode::Ok
+    })
+}
+
+/// Mutates an existing component `C` on `entity` (or queues the mutation during
+/// deferred script dispatch), failing with `ComponentNotFound` if absent.
+pub fn write_existing_component_or_defer<C: 'static>(
+    entity: FfiEntity,
+    missing: &str,
+    apply: impl Fn(&mut C) + Send + Sync + 'static,
+) -> StatusCode {
+    if is_deferred() {
+        return with_component_or_report::<C>(entity, missing, |_world, e, _existing| {
+            push_world_command(move |world| {
+                if let Some(component) = world.get_component_mut::<C>(e) {
+                    apply(component);
+                }
+            });
+            StatusCode::Ok
+        });
+    }
+    with_component_mut_or_report(entity, missing, |component| {
+        apply(component);
+        StatusCode::Ok
+    })
+}
+
+/// Runs `f` on resource `R` inside the bound mutable world after verifying
+/// `entity` is alive, reporting `EntityDead`, missing resource, or missing world.
+pub fn with_alive_resource_mut<R: Resource>(
+    entity: FfiEntity,
+    missing: &str,
+    f: impl FnOnce(Entity, &mut R) -> StatusCode,
+) -> StatusCode {
+    with_alive_entity_mut(Entity::from(entity), |world, e| {
+        let Some(resource) = world.get_resource_mut::<R>() else {
+            set_last_error(missing);
+            return Err(StatusCode::InternalError);
+        };
+        Ok(f(e, resource))
+    })
+    .unwrap_or_else(|status| status)
 }

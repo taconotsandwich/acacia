@@ -3,9 +3,10 @@ use super::*;
 #[test]
 fn collider_constructors() {
     assert!(matches!(Collider2D::circle(1.5), Collider2D::Circle { radius } if (radius - 1.5).abs() < f32::EPSILON));
-    assert!(
-        matches!(Collider2D::rect(Vec2::new(2.0, 3.0)), Collider2D::Box { half_extents } if half_extents == Vec2::new(2.0, 3.0))
-    );
+    assert!(matches!(
+        Collider2D::rect(Vec2::new(2.0, 3.0)),
+        Collider2D::Box { half_extents } if half_extents == Vec2::new(2.0, 3.0)
+    ));
 }
 
 #[test]
@@ -57,7 +58,7 @@ fn collider_props_defaults() {
     let p = ColliderProps2D::default();
     assert_eq!(p.offset, Vec2::ZERO);
     assert!(!p.is_trigger);
-    assert_eq!(p.material, PhysicsMaterial2D::default());
+    assert_eq!(p.material, acacia_physics_core::PhysicsMaterial::default());
     assert_eq!(p.density, 1.0);
     assert_eq!(p.contact_skin, 0.0);
 }
@@ -94,7 +95,7 @@ fn collider_props_serde_round_trip() {
         filter: acacia_ecs::CollisionFilter::default(),
         offset: Vec2::new(1.0, 2.0),
         is_trigger: true,
-        material: PhysicsMaterial2D {
+        material: acacia_physics_core::PhysicsMaterial {
             friction: 0.7,
             restitution: 0.4,
             friction_combine: acacia_core::CombineMode::Maximum,

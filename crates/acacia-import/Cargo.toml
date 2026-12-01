@@ -35,6 +35,7 @@ default = [
     "acacia-audio",
     "acacia-graph",
     "acacia-video",
+    "acacia-physics",
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
@@ -102,8 +103,14 @@ acacia-video = [
     "acacia-audio",
     "dep:acacia-video-import",
 ]
-acacia-physics2d = ["acacia-core"]
-acacia-physics3d = ["acacia-core"]
+acacia-physics2d = [
+    "acacia-core",
+    "acacia-physics",
+]
+acacia-physics3d = [
+    "acacia-core",
+    "acacia-physics",
+]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
@@ -190,6 +197,7 @@ acacia-tilemap3d = [
     "dep:acacia-tilemap3d-import",
 ]
 acacia-navigation = ["acacia-core"]
+acacia-physics = ["acacia-core"]
 
 [dependencies]
 acacia-import-core = { path = "../acacia-import-core", default-features = false }

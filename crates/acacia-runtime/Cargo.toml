@@ -350,6 +350,7 @@ acacia-ui = [
 internal-physics = []
 acacia-physics2d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-audio?/physics-2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
@@ -363,6 +364,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
@@ -579,6 +581,10 @@ acacia-tilemap3d = [
     "dep:acacia-tilemap",
     "acacia-tilemap?/render-3d",
     "acacia-script-cs?/acacia-tilemap3d",
+]
+acacia-physics = [
+    "acacia-core",
+    "acacia-script-cs?/acacia-physics",
 ]
 
 [dependencies]

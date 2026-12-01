@@ -1,11 +1,13 @@
 use acacia_physics3d::PhysicsWorld3D;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice};
+use acacia_scripting_core::abi::{ArgError, Out, out_slice, write_iter};
 use acacia_scripting_core::{FfiBool, FfiVec3, report};
 
-use super::{
-    FfiPhysicsQuery, FfiRaycastHit, fill, nonzero_vec3_from_ffi_checked, physics_query_filter, require_non_negative,
-    validate_query, vec3_from_ffi_checked,
-};
+use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_negative, require_non_zero_vec3};
+use glam::Vec3;
+
+use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
+
+use super::{physics_query_filter, validate_query};
 
 /// Cast a ray and return the closest hit.
 ///
@@ -17,19 +19,19 @@ pub extern "C" fn acacia_physics_raycast(
     origin: FfiVec3,
     direction: FfiVec3,
     max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: Out<'_, FfiRaycastHit>,
+    query: FfiPhysicsQueryFfi,
+    out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
     if out_hit.is_null() {
         report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
 
-    let origin = match vec3_from_ffi_checked(origin, "ray origin") {
+    let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "ray direction") {
+    let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
@@ -67,22 +69,22 @@ pub extern "C" fn acacia_physics_raycast(
 /// # Safety
 ///
 /// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
-/// writable `FfiRaycastHit` slots.
+/// writable `FfiRaycastHitFfi` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast_all(
     origin: FfiVec3,
     direction: FfiVec3,
     max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_buf: *mut FfiRaycastHit,
+    query: FfiPhysicsQueryFfi,
+    out_buf: *mut FfiRaycastHitFfi,
     buf_len: i32,
 ) -> i32 {
-    let origin = match vec3_from_ffi_checked(origin, "ray origin") {
+    let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
         Ok(value) => value,
         Err(_) => return 0,
     };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "ray direction") {
+    let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
         Ok(value) => value,
         Err(_) => return 0,
     };
@@ -117,7 +119,7 @@ pub unsafe extern "C" fn acacia_physics_raycast_all(
     });
 
     match hits {
-        Some(Some(hits)) => fill(out, hits.into_iter().map(FfiRaycastHit::from)),
+        Some(Some(hits)) => write_iter(out, hits.into_iter().map(FfiRaycastHitFfi::from)) as i32,
         _ => 0,
     }
 }

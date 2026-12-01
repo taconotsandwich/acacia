@@ -4,7 +4,7 @@ use acacia_ecs::Component;
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
-use super::material::PhysicsMaterial2D;
+pub type ColliderProps2D = acacia_physics_core::ColliderProps<Vec2>;
 
 /// 2D collider shape.
 ///
@@ -67,34 +67,6 @@ impl Collider2D {
     /// FFI setter and the rapier backend both apply this rule.
     pub fn is_valid_edge(points: &[Vec2]) -> bool {
         points.len() >= Self::EDGE_MIN_POINTS && points.iter().all(|point| point.is_finite())
-    }
-}
-
-/// Per-collider properties. `material` carries friction / restitution / combine
-/// rules — see `PhysicsMaterial2D`. When the field is at its `Default`, the
-/// rapier defaults for friction and restitution apply (0.5 / 0.0).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
-#[serde(default)]
-pub struct ColliderProps2D {
-    #[serde(default)]
-    pub filter: acacia_ecs::CollisionFilter,
-    pub offset: Vec2,
-    pub is_trigger: bool,
-    pub material: PhysicsMaterial2D,
-    pub density: f32,
-    pub contact_skin: f32,
-}
-
-impl Default for ColliderProps2D {
-    fn default() -> Self {
-        Self {
-            filter: acacia_ecs::CollisionFilter::default(),
-            offset: Vec2::ZERO,
-            is_trigger: false,
-            material: PhysicsMaterial2D::default(),
-            density: 1.0,
-            contact_skin: 0.0,
-        }
     }
 }
 

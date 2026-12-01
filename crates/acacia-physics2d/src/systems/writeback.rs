@@ -78,9 +78,13 @@ pub fn physics_writeback_2d(
         // A body that did not move keeps both rows unmarked, so propagation
         // and change filters pass it by. Propagation starts from local
         // changes, so a moved body writes its local pose with its world pose.
-        if pose_bits(prev_pos, prev_rot) != pose_bits(world_pos, world_angle)
-            || pose_bits(transform.position, transform.rotation) != pose_bits(local_pos, local_rot)
-        {
+        if !acacia_physics_core::f32_slice_bits_equal(
+            [prev_pos.x, prev_pos.y, prev_rot],
+            [world_pos.x, world_pos.y, world_angle],
+        ) || !acacia_physics_core::f32_slice_bits_equal(
+            [transform.position.x, transform.position.y, transform.rotation],
+            [local_pos.x, local_pos.y, local_rot],
+        ) {
             // Update GlobalTransform2D so the next FixedUpdate's sync reads
             // the current rapier-driven position.
             global_transform.position = world_pos;
@@ -90,12 +94,6 @@ pub fn physics_writeback_2d(
         }
         write_prev(&mut commands, entity, maybe_prev, prev_pos, prev_rot, prev_scale);
     }
-}
-
-/// A pose's exact bits. `==` takes -0.0 for 0.0 and would skip a write
-/// that changes the stored value.
-fn pose_bits(position: Vec2, rotation: f32) -> [u32; 3] {
-    [position.x, position.y, rotation].map(f32::to_bits)
 }
 
 pub fn cache_parent_transforms_2d(

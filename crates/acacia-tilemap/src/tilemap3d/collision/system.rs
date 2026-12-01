@@ -118,9 +118,7 @@ fn plan(world: &World, entity: Entity) -> Option<Plan> {
         scale: transform.scale,
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
-        props: world
-            .get_component::<ColliderProps3D>(entity)
-            .map(|props| (*props).clone()),
+        props: world.get_component::<ColliderProps3D>(entity).map(|props| *props),
     };
     let state = world.get_component::<ChunkColliderState>(entity);
     let rebuild_all = !state
@@ -205,7 +203,7 @@ fn spawn_child(
     let child = world.spawn();
     world.add_component(child, Collider3D::trimesh(mesh.vertices, mesh.indices));
     if let Some(props) = &placement.props {
-        world.add_component(child, props.clone());
+        world.add_component(child, *props);
     }
     world.add_component(child, LocalTransform3D::identity());
     world.add_component(child, transform);

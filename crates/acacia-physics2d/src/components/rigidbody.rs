@@ -24,16 +24,6 @@ pub enum Interpolation2D {
     Interpolate,
 }
 
-/// Spec section 9 line 596-599 public-facing force mode enum used by
-/// `ForceBuffer2D::add(entity, force, mode)`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ForceMode2D {
-    #[default]
-    Force,
-    Impulse,
-}
-
 /// Acacia 2D rigid body component. Spec section 3 plus three extension fields
 /// (`world`, `interpolation`) — see plan deviations §5 and §7.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]

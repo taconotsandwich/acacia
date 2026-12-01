@@ -1,0 +1,325 @@
+//! Kinematic character controller components, motion buffer, and swept-slide solver.
+
+use acacia_core::Entity;
+use acacia_ecs::Resource;
+use acacia_ecs::component::{Component, EnableableComponent};
+use bitflags::bitflags;
+use hashbrown::HashMap;
+use serde::{Deserialize, Serialize};
+
+use crate::math::PhysicsVector;
+
+/// Maximum distance a character is pushed out of an initial overlap in a single
+/// frame so deep penetrations resolve smoothly over multiple steps.
+pub const MAX_DEPENETRATION_PER_FRAME: f32 = 2.0;
+
+/// Shape swept by a [`CharacterController`] during motion resolution.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
+pub enum CharacterShape<V> {
+    Capsule { half_height: f32, radius: f32 },
+    Box { half_extents: V },
+}
+
+bitflags! {
+    /// Contact sides encountered during a character motion step.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    pub struct CollisionFlags: u32 {
+        const NONE = 0;
+        const SIDES = 1;
+        const ABOVE = 2;
+        const BELOW = 4;
+    }
+}
+
+/// Kinematic-body character controller parameterized over 2D (`Vec2`) or 3D (`Vec3`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
+pub struct CharacterController<V: PhysicsVector> {
+    pub shape: CharacterShape<V>,
+    pub skin_width: f32,
+    pub slope_limit: f32,
+    pub step_height: f32,
+    pub snap_to_ground: f32,
+    pub layers: u32,
+    pub max_iterations: u32,
+    #[serde(skip)]
+    pub is_grounded: bool,
+    #[serde(skip)]
+    pub ground_normal: V,
+    #[serde(skip)]
+    pub velocity: V,
+    #[serde(skip)]
+    pub ground_entity: Option<Entity>,
+}
+
+impl<V: PhysicsVector> Default for CharacterController<V> {
+    fn default() -> Self {
+        Self {
+            shape: CharacterShape::Capsule {
+                half_height: 0.5,
+                radius: 0.3,
+            },
+            skin_width: 0.02,
+            slope_limit: core::f32::consts::FRAC_PI_4,
+            step_height: 0.3,
+            snap_to_ground: 0.1,
+            layers: u32::MAX,
+            max_iterations: 4,
+            is_grounded: false,
+            ground_normal: V::ZERO,
+            velocity: V::ZERO,
+            ground_entity: None,
+        }
+    }
+}
+
+impl<V: PhysicsVector> Component for CharacterController<V> {
+    const ENABLEABLE: bool = true;
+
+    fn name() -> &'static str {
+        V::CHARACTER_CONTROLLER_NAME
+    }
+}
+
+impl<V: PhysicsVector> EnableableComponent for CharacterController<V> {}
+
+/// Per-frame queued character displacements aggregated before motion resolution.
+pub struct CharacterMotionBuffer<V: PhysicsVector> {
+    pub motions: Vec<(Entity, V)>,
+    pub motion_map: HashMap<Entity, V>,
+}
+
+impl<V: PhysicsVector> Default for CharacterMotionBuffer<V> {
+    fn default() -> Self {
+        Self {
+            motions: Vec::new(),
+            motion_map: HashMap::new(),
+        }
+    }
+}
+
+impl<V: PhysicsVector> CharacterMotionBuffer<V> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add_motion(&mut self, entity: Entity, motion: V) {
+        self.motions.push((entity, motion));
+    }
+
+    pub fn drain(&mut self) -> Vec<(Entity, V)> {
+        let mut drained = Vec::with_capacity(self.motions.len());
+        drained.append(&mut self.motions);
+        drained
+    }
+
+    pub fn len(&self) -> usize {
+        self.motions.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.motions.is_empty()
+    }
+
+    /// Fold all pending per-entity motions into `self.motion_map`, reusing
+    /// its backing allocation across frames.
+    pub fn aggregate_motions(&mut self) {
+        self.motion_map.clear();
+        for (entity, motion) in self.motions.drain(..) {
+            let entry = self.motion_map.entry(entity).or_insert(V::ZERO);
+            *entry += motion;
+        }
+    }
+}
+
+impl<V: PhysicsVector> Resource for CharacterMotionBuffer<V> {}
+
+/// Hit record returned by a backend character shapecast query.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CharacterHit<V> {
+    pub entity: Entity,
+    pub normal: V,
+    pub distance: f32,
+}
+
+/// Dimension-specific world queries required by [`resolve_character_motion`].
+pub trait CharacterWorldQuery<V: PhysicsVector> {
+    fn depenetration(
+        &self,
+        shape: &CharacterShape<V>,
+        position: V,
+        skin_width: f32,
+        layers: u32,
+        ignore: Option<Entity>,
+    ) -> V;
+
+    fn shapecast(
+        &self,
+        shape: &CharacterShape<V>,
+        origin: V,
+        dir: V,
+        max_distance: f32,
+        layers: u32,
+        ignore: Option<Entity>,
+    ) -> Option<CharacterHit<V>>;
+}
+
+/// Resolve a character's desired displacement with initial depenetration,
+/// iterative surface sliding, stair stepping, and downward ground snapping.
+pub fn resolve_character_motion<V: PhysicsVector, W: CharacterWorldQuery<V> + ?Sized>(
+    controller: &CharacterController<V>,
+    start_position: V,
+    motion: V,
+    world: &W,
+    ignore: Option<Entity>,
+) -> (V, CollisionFlags, Option<Entity>, V) {
+    let mut remaining = motion;
+    let mut position = start_position;
+    let mut flags = CollisionFlags::NONE;
+    let mut ground_entity: Option<Entity> = None;
+    let mut ground_normal = V::ZERO;
+
+    let push = world.depenetration(
+        &controller.shape,
+        position,
+        controller.skin_width,
+        controller.layers,
+        ignore,
+    );
+    if push != V::ZERO {
+        let push_dist = push.length();
+        let capped = push_dist.min(MAX_DEPENETRATION_PER_FRAME);
+        position += push * (capped / push_dist);
+    }
+
+    for _ in 0..controller.max_iterations {
+        if remaining.length_squared() < 1e-8 {
+            break;
+        }
+
+        let dir = remaining.normalize_or_zero();
+        let dist = remaining.length();
+
+        if let Some(hit) = world.shapecast(
+            &controller.shape,
+            position,
+            dir,
+            dist + controller.skin_width,
+            controller.layers,
+            ignore,
+        ) {
+            let safe_dist = (hit.distance - controller.skin_width).max(0.0);
+            position += dir * safe_dist;
+
+            let up_dot = hit.normal.dot(V::UP);
+            if up_dot > 0.7 {
+                flags |= CollisionFlags::BELOW;
+            } else if up_dot < -0.7 {
+                flags |= CollisionFlags::ABOVE;
+            } else {
+                flags |= CollisionFlags::SIDES;
+            }
+
+            let slope_angle = up_dot.acos();
+            if slope_angle > controller.slope_limit && up_dot > 0.0 {
+                let slide = remaining - hit.normal * remaining.dot(hit.normal);
+                remaining = slide;
+            } else {
+                let moved = dir * safe_dist;
+                remaining -= moved;
+                let slide = remaining - hit.normal * remaining.dot(hit.normal);
+                remaining = slide;
+            }
+
+            if flags.contains(CollisionFlags::SIDES) && controller.step_height > 0.0 {
+                let step_up = V::UP * controller.step_height;
+                let step_hit = world.shapecast(
+                    &controller.shape,
+                    position + step_up,
+                    dir,
+                    dist,
+                    controller.layers,
+                    ignore,
+                );
+                if step_hit.is_none() || step_hit.as_ref().is_some_and(|h| h.distance > safe_dist + 0.01) {
+                    let step_forward = position + step_up + dir * dist.min(0.5);
+                    let ground_check = world.shapecast(
+                        &controller.shape,
+                        step_forward,
+                        -V::UP,
+                        controller.step_height + 0.1,
+                        controller.layers,
+                        ignore,
+                    );
+                    if let Some(ground) = ground_check {
+                        position = step_forward - V::UP * ground.distance;
+                        remaining = V::ZERO;
+                        flags |= CollisionFlags::BELOW;
+                    }
+                }
+            }
+
+            if flags.contains(CollisionFlags::BELOW) {
+                ground_entity = Some(hit.entity);
+                ground_normal = hit.normal;
+            }
+        } else {
+            position += remaining;
+            remaining = V::ZERO;
+        }
+    }
+
+    // Only snap down when the requested motion is not rising; otherwise slow
+    // upward jumps or launches would be pulled back to the ground plane.
+    if controller.snap_to_ground > 0.0
+        && motion.y() <= 0.0
+        && !flags.contains(CollisionFlags::BELOW)
+        && let Some(ground_hit) = world.shapecast(
+            &controller.shape,
+            position,
+            -V::UP,
+            controller.snap_to_ground,
+            controller.layers,
+            ignore,
+        )
+    {
+        let snap_dist = ground_hit.distance - controller.skin_width;
+        if snap_dist > 0.0 {
+            position -= V::UP * snap_dist;
+        }
+        flags |= CollisionFlags::BELOW;
+        ground_entity = Some(ground_hit.entity);
+        ground_normal = ground_hit.normal;
+    }
+
+    (position, flags, ground_entity, ground_normal)
+}
+
+/// Apply the output of [`resolve_character_motion`] to runtime state fields.
+pub fn update_character_controller_state<V: PhysicsVector>(
+    controller: &mut CharacterController<V>,
+    prev_position: V,
+    new_position: V,
+    flags: CollisionFlags,
+    ground_entity: Option<Entity>,
+    ground_normal: V,
+) {
+    controller.is_grounded = flags.contains(CollisionFlags::BELOW);
+    if controller.is_grounded {
+        controller.ground_normal = if ground_normal == V::ZERO { V::UP } else { ground_normal };
+        controller.ground_entity = ground_entity;
+    } else {
+        controller.ground_normal = V::ZERO;
+        controller.ground_entity = None;
+    }
+    controller.velocity = new_position - prev_position;
+}
+
+/// Clear transient contact and velocity state when a controller becomes inactive.
+pub fn clear_deactivated_controller_state<V: PhysicsVector>(controller: &mut CharacterController<V>) {
+    controller.is_grounded = false;
+    controller.ground_normal = V::ZERO;
+    controller.velocity = V::ZERO;
+    controller.ground_entity = None;
+}

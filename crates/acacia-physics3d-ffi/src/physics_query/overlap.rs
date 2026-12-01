@@ -1,16 +1,20 @@
 use acacia_physics3d::{OverlapHit3D, PhysicsWorld3D};
-use acacia_scripting_core::abi::out_slice;
+use acacia_scripting_core::abi::{out_slice, write_iter};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
 use core::mem::MaybeUninit;
 
-use super::{
-    FfiPhysicsQuery, capsule_pose, fill, physics_query_filter, quat_from_ffi_checked, require_positive,
-    require_positive_vec3, validate_query, vec3_from_ffi_checked,
+use acacia_scripting_core::ffi::validation::{
+    require_finite_vec3, require_non_zero_quat, require_positive, require_positive_vec3,
 };
+use glam::{Quat, Vec3};
+
+use crate::ffi_types::FfiPhysicsQueryFfi;
+
+use super::{capsule_pose, physics_query_filter, validate_query};
 
 /// Writes as many overlapped entities as fit into `out`.
 fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<OverlapHit3D>) -> i32 {
-    fill(out, hits.into_iter().map(|hit| FfiEntity::from(hit.entity)))
+    write_iter(out, hits.into_iter().map(|hit| FfiEntity::from(hit.entity))) as i32
 }
 
 /// Find all entities whose colliders overlap a sphere.
@@ -27,11 +31,11 @@ fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<OverlapHit3D>) ->
 pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     center: FfiVec3,
     radius: f32,
-    query: FfiPhysicsQuery,
+    query: FfiPhysicsQueryFfi,
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let center = match vec3_from_ffi_checked(center, "sphere center") {
+    let center = match require_finite_vec3(Vec3::from(center), "sphere center") {
         Ok(value) => value,
         Err(_) => return 0,
     };
@@ -86,19 +90,19 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
     center: FfiVec3,
     half_extents: FfiVec3,
     rotation: FfiQuat,
-    query: FfiPhysicsQuery,
+    query: FfiPhysicsQueryFfi,
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let center = match vec3_from_ffi_checked(center, "box center") {
+    let center = match require_finite_vec3(Vec3::from(center), "box center") {
         Ok(value) => value,
         Err(_) => return 0,
     };
-    let half_extents = match require_positive_vec3(half_extents, "box half extents") {
+    let half_extents = match require_positive_vec3(Vec3::from(half_extents), "box half extents") {
         Ok(value) => value,
         Err(_) => return 0,
     };
-    let rotation = match quat_from_ffi_checked(rotation, "box rotation") {
+    let rotation = match require_non_zero_quat(Quat::from(rotation), "box rotation") {
         Ok(value) => value,
         Err(_) => return 0,
     };
@@ -150,12 +154,12 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     point_a: FfiVec3,
     point_b: FfiVec3,
     radius: f32,
-    query: FfiPhysicsQuery,
+    query: FfiPhysicsQueryFfi,
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
-        || vec3_from_ffi_checked(point_b, "capsule point B").is_err()
+    if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
+        || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
     {
         return 0;
     }
@@ -209,11 +213,11 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_point_inside(
     point: FfiVec3,
-    query: FfiPhysicsQuery,
+    query: FfiPhysicsQueryFfi,
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let point = match vec3_from_ffi_checked(point, "point") {
+    let point = match require_finite_vec3(Vec3::from(point), "point") {
         Ok(value) => value,
         Err(_) => return 0,
     };

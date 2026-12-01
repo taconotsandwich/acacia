@@ -3,7 +3,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, LocalTransform3D};
 use glam::Vec3;
 
-use crate::components::character::{CharacterController3D, CharacterShape3D};
+use crate::components::{CharacterController3D, CharacterShape3D};
 use crate::components::{Collider3D, ColliderProps3D, Rigidbody3D};
 use crate::resources::debug::{DebugDrawBuffer3D, DebugDrawCommand3D, PhysicsDebugConfig3D, PhysicsDebugFlags3D};
 

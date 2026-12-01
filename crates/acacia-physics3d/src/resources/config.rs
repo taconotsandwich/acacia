@@ -7,6 +7,12 @@ use acacia_binary::Table;
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::Value;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Resource};
+use acacia_physics_core::config::{
+    fixed_update_delta, load_config_from_table, prepare_config_apply, validate_base_config, validate_non_negative_f32,
+    validate_positive_f32,
+};
+#[cfg(any(feature = "authoring", test))]
+use acacia_physics_core::gravity_to_value_array;
 use glam::Vec3;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -21,25 +27,16 @@ pub struct PhysicsConfig3D {
     pub velocity_iterations: u32,
     pub position_iterations: u32,
     /// Maximum linear velocity cap for rigid bodies.
-    ///
-    /// Reserved for future use. Rapier does not expose a per-simulation max
-    /// velocity limit; this field is currently unused by the physics systems.
     pub max_velocity: f32,
-    /// Linear velocity threshold below which a body is considered eligible for
-    /// sleep. Applied per-body via `RigidBodyActivation` when inserting bodies.
+    /// Linear velocity threshold below which a body is eligible for sleep.
     pub linear_sleep_threshold: f32,
-    /// Angular velocity threshold (radians/second) below which a body is
-    /// considered eligible for sleep. Applied per-body via
-    /// `RigidBodyActivation` when inserting bodies.
+    /// Angular velocity threshold (rad/s) below which a body is eligible for sleep.
     pub angular_sleep_threshold: f32,
-    /// Duration (seconds) a body must remain below sleep velocity thresholds
-    /// before it is put to sleep. Default: 2.0.
+    /// Duration (seconds) below velocity thresholds before sleeping.
     pub sleep_time_threshold: f32,
-    /// Global CCD toggle. When false, per-body CCD flags are ignored.
-    /// Default: true.
+    /// Global continuous collision detection toggle.
     pub ccd_enabled: bool,
-    /// Whether physics queries include trigger colliders when the query asks
-    /// for the global trigger policy.
+    /// Whether queries hit trigger colliders when asking for global policy.
     pub queries_hit_triggers: bool,
 }
 
@@ -62,63 +59,25 @@ impl Default for PhysicsConfig3D {
 
 impl PhysicsConfig3D {
     pub fn validate(&self) -> Result<(), SettingsError> {
-        if !self.gravity.is_finite() {
-            return Err(SettingsError::InvalidValue {
-                field: "gravity".to_string(),
-                message: "all components must be finite".to_string(),
-            });
-        }
-        if !self.fixed_timestep.is_finite() || !(1e-5..=0.1).contains(&self.fixed_timestep) {
-            return Err(SettingsError::InvalidValue {
-                field: "fixed_timestep".to_string(),
-                message: "must be finite and between 0.00001 and 0.1".to_string(),
-            });
-        }
-        for (field, iterations) in [
-            ("velocity_iterations", self.velocity_iterations),
-            ("position_iterations", self.position_iterations),
-        ] {
-            if !(1..=64).contains(&iterations) {
-                return Err(SettingsError::InvalidValue {
-                    field: field.to_string(),
-                    message: "must be between 1 and 64".to_string(),
-                });
-            }
-        }
-        if !self.max_velocity.is_finite() || self.max_velocity <= 0.0 {
-            return Err(SettingsError::InvalidValue {
-                field: "max_velocity".to_string(),
-                message: "must be finite and greater than zero".to_string(),
-            });
-        }
+        validate_base_config(
+            self.gravity.is_finite(),
+            self.fixed_timestep,
+            self.velocity_iterations,
+            self.position_iterations,
+        )?;
+        validate_positive_f32("max_velocity", self.max_velocity)?;
         for (field, threshold) in [
             ("linear_sleep_threshold", self.linear_sleep_threshold),
             ("angular_sleep_threshold", self.angular_sleep_threshold),
             ("sleep_time_threshold", self.sleep_time_threshold),
         ] {
-            if !threshold.is_finite() || threshold < 0.0 {
-                return Err(SettingsError::InvalidValue {
-                    field: field.to_string(),
-                    message: "must be finite and non-negative".to_string(),
-                });
-            }
+            validate_non_negative_f32(field, threshold)?;
         }
         Ok(())
     }
 
-    /// Resolve the delta for a scheduler-driven fixed update.
-    ///
-    /// The ECS clock owns simulation time whenever it is installed. Schedules
-    /// without that clock use the validated project physics timestep.
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
-        self.validate()
-            .unwrap_or_else(|error| panic!("invalid PhysicsConfig3D: {error}"));
-        let delta = clock.map(|clock| clock.fixed_delta_secs).unwrap_or(self.fixed_timestep);
-        assert!(
-            delta.is_finite() && (1e-5..=0.1).contains(&delta),
-            "FixedTimestep.fixed_delta_secs must be finite and between 0.00001 and 0.1, found {delta}"
-        );
-        delta
+        fixed_update_delta("PhysicsConfig3D", self.validate(), self.fixed_timestep, clock)
     }
 }
 
@@ -128,16 +87,11 @@ impl SettingsProvider for PhysicsConfig3D {
     const KEY: &'static str = "physics";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
-        let config: Self = acacia_binary::from_value(acacia_binary::Value::Table(table.clone()))?;
-        config.validate()?;
-        Ok(config)
+        load_config_from_table(table, Self::validate)
     }
 
     fn prepare_apply(self, _world: &acacia_ecs::World) -> Result<PreparedSettingsApply, SettingsError> {
-        self.validate()?;
-        Ok(Box::new(move |world| {
-            world.insert_resource(self);
-        }))
+        prepare_config_apply(self, Self::validate)
     }
 }
 
@@ -148,14 +102,9 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
     fn to_value_table(&self) -> Result<Table, SettingsError> {
         self.validate()?;
         let mut table = Table::new();
-
         table.insert(
             "gravity".to_string(),
-            Value::Array(vec![
-                Value::Float(self.gravity.x as f64),
-                Value::Float(self.gravity.y as f64),
-                Value::Float(self.gravity.z as f64),
-            ]),
+            gravity_to_value_array(&[self.gravity.x, self.gravity.y, self.gravity.z]),
         );
         table.insert("fixed_timestep".to_string(), Value::Float(self.fixed_timestep as f64));
         table.insert(
@@ -184,7 +133,6 @@ impl AuthoringSettingsProvider for PhysicsConfig3D {
             "queries_hit_triggers".to_string(),
             Value::Boolean(self.queries_hit_triggers),
         );
-
         Ok(table)
     }
 

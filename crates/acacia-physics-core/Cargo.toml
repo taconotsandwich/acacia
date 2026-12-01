@@ -1,0 +1,33 @@
+[package]
+name = "acacia-physics-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+bitflags.workspace = true
+glam.workspace = true
+hashbrown.workspace = true
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+serde_json.workspace = true
+toml = { workspace = true, features = ["parse"] }
+
+[lints]
+workspace = true

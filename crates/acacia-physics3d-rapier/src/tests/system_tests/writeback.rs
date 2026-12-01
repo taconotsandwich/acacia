@@ -3,7 +3,7 @@ use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;
-use crate::conversions::isometry_from_rapier;
+use acacia_physics_rapier::dim3::isometry_from_rapier;
 
 fn make_transform(pos: Vec3) -> acacia_ecs::LocalTransform3D {
     acacia_ecs::LocalTransform3D {
@@ -42,8 +42,8 @@ fn writeback_updates_dynamic_body_position() {
     world.insert_collider(entity, collider, body_handle);
 
     let config = acacia_physics3d::PhysicsConfig3D::default();
-    let gravity = crate::conversions::vec3_to_rapier(config.gravity);
-    world.integration_parameters.dt = config.fixed_timestep;
+    let gravity = acacia_physics_rapier::dim3::vec3_to_rapier(config.gravity);
+    world.core.integration_parameters.dt = config.fixed_timestep;
 
     for _ in 0..20 {
         world.step_simulation(&gravity);
@@ -72,8 +72,8 @@ fn writeback_kinematic_body_not_gravity_affected() {
     world.insert_body(entity, body);
 
     let config = acacia_physics3d::PhysicsConfig3D::default();
-    let gravity = crate::conversions::vec3_to_rapier(config.gravity);
-    world.integration_parameters.dt = config.fixed_timestep;
+    let gravity = acacia_physics_rapier::dim3::vec3_to_rapier(config.gravity);
+    world.core.integration_parameters.dt = config.fixed_timestep;
 
     for _ in 0..30 {
         world.step_simulation(&gravity);

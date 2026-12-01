@@ -108,8 +108,8 @@ fn edge_collider_collision_enter_fires() {
 }
 
 // -------------------------------------------------------------------------
-// 12. PhysicsMaterial2D restitution — drop two identical dynamic balls onto
-//     two static floors with different `PhysicsMaterial2D` (one high
+// 12. PhysicsMaterial restitution — drop two identical dynamic balls onto
+//     two static floors with different `PhysicsMaterial` (one high
 //     restitution, one zero). The high-restitution ball must reach a higher
 //     peak y after the first bounce than the zero-restitution ball.
 // -------------------------------------------------------------------------
@@ -127,7 +127,7 @@ fn physics_material_2d_restitution_affects_bounce_height() {
         app.world.insert(
             floor,
             ColliderProps2D {
-                material: PhysicsMaterial2D {
+                material: PhysicsMaterial {
                     friction: 0.5,
                     restitution,
                     friction_combine: CombineMode::Average,
@@ -185,7 +185,7 @@ fn physics_material_2d_restitution_affects_bounce_height() {
 }
 
 // -------------------------------------------------------------------------
-// 13. PhysicsMaterial2D friction — slide a dynamic body along two static
+// 13. PhysicsMaterial friction — slide a dynamic body along two static
 //     floors with different friction (low vs high). Apply identical sideways
 //     impulse and confirm the high-friction body decelerates more (covers
 //     less horizontal distance after N ticks).
@@ -202,7 +202,7 @@ fn physics_material_2d_friction_affects_deceleration() {
         app.world.insert(
             floor,
             ColliderProps2D {
-                material: PhysicsMaterial2D {
+                material: PhysicsMaterial {
                     friction,
                     restitution: 0.0,
                     // `Maximum` so the floor's friction value wins over the
@@ -233,7 +233,7 @@ fn physics_material_2d_friction_affects_deceleration() {
         // Apply a horizontal impulse along +X.
         app.world
             .resource_mut::<ForceBuffer2D>()
-            .add(ball, Vec2::new(5.0, 0.0), ForceMode2D::Impulse);
+            .add(ball, Vec2::new(5.0, 0.0), ForceMode::Impulse);
 
         // Run enough ticks for the impulse-driven motion to fully decelerate
         // under contact friction (rapier's tangent friction reduces linear vel).
@@ -603,7 +603,7 @@ fn compound_collider_rotates_with_parent_body() {
     let delta = (rel - initial_rel).length();
     assert!(
         delta > 0.5,
-        "child collider's body-relative position should change with parent rotation (delta from initial = {}, rel = {:?})",
+        "child collider body-relative pos must change with parent rotation (delta = {}, rel = {:?})",
         delta,
         rel
     );
