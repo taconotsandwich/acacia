@@ -26,8 +26,27 @@ public static class Application
     public static Window MainWindow => Window.Main;
 #endif
 
+    private static int s_quitRequested;
+
     /// <summary>Whether the engine is currently in play mode.</summary>
-    public static bool IsPlaying => Time.TimeScale > 0f;
+    public static bool IsPlaying
+    {
+        get
+        {
+            if (!ManagedServiceStartGate.IsActive || Volatile.Read(ref s_quitRequested) != 0)
+                return false;
+            try
+            {
+                return NativeMethods.acacia_application_is_exited() == 0;
+            }
+            catch (DllNotFoundException)
+            {
+                return true;
+            }
+        }
+    }
+
+    internal static void ResetPlayStateForExit() => Volatile.Write(ref s_quitRequested, 0);
 
     /// <summary>Whether gameplay update phases run continuously or on demand.</summary>
     public static FrameUpdateMode UpdateMode
@@ -120,6 +139,7 @@ public static class Application
             throw new InvalidOperationException(
                 NativeErrors.Describe("Failed to request application quit", status));
         }
+        Volatile.Write(ref s_quitRequested, 1);
     }
 
     /// <summary>Open an external URL using the platform shell.</summary>

@@ -76,6 +76,7 @@ impl DeferredInstantiation {
                 WorldAccess::from_shared(scope.world()),
                 &seams,
             )
+            .with_unscaled_timing(self.timing.unscaled_delta_time, self.timing.unscaled_elapsed)
             .for_behavior(self.owner);
             let result = context.instantiate(self.prototype);
             drop(context);

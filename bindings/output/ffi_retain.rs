@@ -143,6 +143,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_then_state();
         fn acacia_application_get_frame_render_mode();
         fn acacia_application_get_frame_update_mode();
+        fn acacia_application_is_exited();
         fn acacia_application_quit();
         fn acacia_application_request_frame();
         fn acacia_application_request_render();
@@ -3293,13 +3294,23 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tilemap_tile_to_world();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap_world_to_tile();
+        fn acacia_time_add_clock();
+        fn acacia_time_get_clock();
         fn acacia_time_get_delta_time();
         fn acacia_time_get_elapsed();
         fn acacia_time_get_fixed_delta_time();
         fn acacia_time_get_fixed_elapsed();
         fn acacia_time_get_fixed_tick_count();
         fn acacia_time_get_frame_count();
+        fn acacia_time_get_paused();
         fn acacia_time_get_scale();
+        fn acacia_time_get_unscaled_delta_time();
+        fn acacia_time_get_unscaled_elapsed();
+        fn acacia_time_has_clock();
+        fn acacia_time_remove_clock();
+        fn acacia_time_set_clock_paused();
+        fn acacia_time_set_clock_scale();
+        fn acacia_time_set_paused();
         fn acacia_time_set_scale();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer3d_set_autodestruct();
@@ -3702,6 +3713,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_then_state as *const () as usize);
     black_box(acacia_application_get_frame_render_mode as *const () as usize);
     black_box(acacia_application_get_frame_update_mode as *const () as usize);
+    black_box(acacia_application_is_exited as *const () as usize);
     black_box(acacia_application_quit as *const () as usize);
     black_box(acacia_application_request_frame as *const () as usize);
     black_box(acacia_application_request_render as *const () as usize);
@@ -6852,13 +6864,23 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tilemap_tile_to_world as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap_world_to_tile as *const () as usize);
+    black_box(acacia_time_add_clock as *const () as usize);
+    black_box(acacia_time_get_clock as *const () as usize);
     black_box(acacia_time_get_delta_time as *const () as usize);
     black_box(acacia_time_get_elapsed as *const () as usize);
     black_box(acacia_time_get_fixed_delta_time as *const () as usize);
     black_box(acacia_time_get_fixed_elapsed as *const () as usize);
     black_box(acacia_time_get_fixed_tick_count as *const () as usize);
     black_box(acacia_time_get_frame_count as *const () as usize);
+    black_box(acacia_time_get_paused as *const () as usize);
     black_box(acacia_time_get_scale as *const () as usize);
+    black_box(acacia_time_get_unscaled_delta_time as *const () as usize);
+    black_box(acacia_time_get_unscaled_elapsed as *const () as usize);
+    black_box(acacia_time_has_clock as *const () as usize);
+    black_box(acacia_time_remove_clock as *const () as usize);
+    black_box(acacia_time_set_clock_paused as *const () as usize);
+    black_box(acacia_time_set_clock_scale as *const () as usize);
+    black_box(acacia_time_set_paused as *const () as usize);
     black_box(acacia_time_set_scale as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer3d_set_autodestruct as *const () as usize);

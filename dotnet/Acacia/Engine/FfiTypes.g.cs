@@ -2496,6 +2496,15 @@ internal struct FfiShapePoint
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiClockState
+{
+    public double ElapsedSecs;
+    public float Scale;
+    public float DeltaSecs;
+    public byte Paused;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted
@@ -2514,7 +2523,7 @@ internal struct FfiTweenCompleted
 
 #endif
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiTweenStart
+internal unsafe struct FfiTweenStart
 {
     public ulong EntityBits;
     public double Duration;
@@ -2535,6 +2544,8 @@ internal struct FfiTweenStart
     public byte Clock;
     public byte UpdatePhase;
     public byte Conflict;
+    public fixed byte ClockName[64];
+    public byte ClockNameLen;
 }
 
 [StructLayout(LayoutKind.Sequential)]

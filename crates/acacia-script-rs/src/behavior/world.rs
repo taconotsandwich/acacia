@@ -103,6 +103,7 @@ impl WorldService<'_> {
                     WorldAccess::from_shared(scope.world()),
                     seams,
                 )
+                .with_unscaled_timing(timing.unscaled_delta_time, timing.unscaled_elapsed)
                 .for_behavior(task.owner);
                 let result = context.instantiate(prototype);
                 drop(context);
@@ -166,6 +167,7 @@ fn invoke(
             Callback::Update,
         ),
     }
+    .with_unscaled_timing(timing.unscaled_delta_time, timing.unscaled_elapsed)
     .for_behavior(owner);
     let step = thunk(value, &mut context, input).map_err(|_| BehaviorFault::Panicked)?;
     if let BehaviorStep::Wait(WaitCondition::Seconds(seconds)) = step

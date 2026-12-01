@@ -369,6 +369,7 @@ mod wiring {
     pub(super) fn build_resource_access_registry() -> ResourceAccessRegistry {
         let mut resources = ResourceAccessRegistry::new();
         resources.register::<acacia_app::AppExit>();
+        resources.register::<acacia_app::Time>();
         // Engine frame time - the canonical script-facing resource (a script reads
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
         resources.register::<TimeResource>();

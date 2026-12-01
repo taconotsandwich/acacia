@@ -17,7 +17,9 @@ fn quit_requests_first_exit_code() {
     let mut world = World::new();
     world.insert_resource(AppExit::default());
     enter_world(&mut world, |scope| {
+        assert!(!acacia_application_is_exited());
         assert_eq!(acacia_application_quit(23), StatusCode::Ok);
+        assert!(acacia_application_is_exited());
         assert_eq!(acacia_application_quit(-17), StatusCode::Ok);
         scope.with_mut(|world| assert_eq!(world.resource::<AppExit>().exit_code(), Some(23)));
     })

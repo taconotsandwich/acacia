@@ -1743,6 +1743,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Whether the bound native world has requested application exit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_is_exited")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_application_is_exited_native();
+
+    internal static byte acacia_application_is_exited()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_is_exited_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_is_exited_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_is_exited", __ffiStart);
+        }
+    }
+
     /// <summary>Get the frame update mode. 0 = Continuous, 1 = OnDemand.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_get_frame_update_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -38070,6 +38092,226 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_set_scale", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the unscaled frame delta in seconds from the "real" clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_unscaled_delta_time")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial float acacia_time_get_unscaled_delta_time_native();
+
+    internal static float acacia_time_get_unscaled_delta_time()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_unscaled_delta_time_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_unscaled_delta_time_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_unscaled_delta_time", __ffiStart);
+        }
+    }
+
+    /// <summary>Get the unscaled elapsed time in seconds from the "real" clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_unscaled_elapsed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial double acacia_time_get_unscaled_elapsed_native();
+
+    internal static double acacia_time_get_unscaled_elapsed()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_unscaled_elapsed_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_unscaled_elapsed_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_unscaled_elapsed", __ffiStart);
+        }
+    }
+
+    /// <summary>Get whether the default "game" clock is paused.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_paused")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_time_get_paused_native();
+
+    internal static byte acacia_time_get_paused()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_paused_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_paused_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_paused", __ffiStart);
+        }
+    }
+
+    /// <summary>Pause or unpause the default "game" clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_set_paused")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_set_paused_native(byte paused);
+
+    internal static StatusCode acacia_time_set_paused(byte paused)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_set_paused_native(paused);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_set_paused_native(paused);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_set_paused", __ffiStart);
+        }
+    }
+
+    /// <summary>Add a custom clock to the engine clock table.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_add_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_add_clock_native(IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_time_add_clock(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_add_clock_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_add_clock_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_add_clock", __ffiStart);
+        }
+    }
+
+    /// <summary>Remove a custom clock from the engine clock table.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_remove_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_remove_clock_native(IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_time_remove_clock(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_remove_clock_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_remove_clock_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_remove_clock", __ffiStart);
+        }
+    }
+
+    /// <summary>Check whether a clock exists in the engine clock table.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_has_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_has_clock_native(IntPtr name_ptr, int name_len, IntPtr out_exists);
+
+    internal static StatusCode acacia_time_has_clock(IntPtr name_ptr, int name_len, IntPtr out_exists)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_has_clock_native(name_ptr, name_len, out_exists);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_has_clock_native(name_ptr, name_len, out_exists);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_has_clock", __ffiStart);
+        }
+    }
+
+    /// <summary>Read the current state of a named clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_get_clock_native(IntPtr name_ptr, int name_len, IntPtr out_state);
+
+    internal static StatusCode acacia_time_get_clock(IntPtr name_ptr, int name_len, IntPtr out_state)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_clock_native(name_ptr, name_len, out_state);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_clock_native(name_ptr, name_len, out_state);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_clock", __ffiStart);
+        }
+    }
+
+    /// <summary>Set the time scale multiplier for a named clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_set_clock_scale")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_set_clock_scale_native(IntPtr name_ptr, int name_len, float scale);
+
+    internal static StatusCode acacia_time_set_clock_scale(IntPtr name_ptr, int name_len, float scale)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_set_clock_scale_native(name_ptr, name_len, scale);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_set_clock_scale_native(name_ptr, name_len, scale);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_set_clock_scale", __ffiStart);
+        }
+    }
+
+    /// <summary>Pause or unpause a named clock.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_set_clock_paused")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_time_set_clock_paused_native(IntPtr name_ptr, int name_len, byte paused);
+
+    internal static StatusCode acacia_time_set_clock_paused(IntPtr name_ptr, int name_len, byte paused)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_set_clock_paused_native(name_ptr, name_len, paused);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_set_clock_paused_native(name_ptr, name_len, paused);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_set_clock_paused", __ffiStart);
         }
     }
 

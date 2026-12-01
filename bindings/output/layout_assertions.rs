@@ -1343,6 +1343,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiShapePoint, corner) == 33);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved0) == 34);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved1) == 35);
+    assert!(std::mem::size_of::<FfiClockState>() == 24);
+    assert!(std::mem::offset_of!(FfiClockState, elapsed_secs) == 0);
+    assert!(std::mem::offset_of!(FfiClockState, scale) == 8);
+    assert!(std::mem::offset_of!(FfiClockState, delta_secs) == 12);
+    assert!(std::mem::offset_of!(FfiClockState, paused) == 16);
     assert!(std::mem::size_of::<FfiTweenCompletedFfi>() == 48);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_index) == 0);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_generation) == 4);

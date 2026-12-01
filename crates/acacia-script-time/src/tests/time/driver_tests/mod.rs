@@ -48,9 +48,9 @@ fn the_driver_mirrors_the_engine_clock_every_frame() {
 }
 
 #[test]
-fn the_driver_scales_delta_without_scaling_elapsed() {
+fn the_driver_scales_game_delta_and_elapsed_while_real_stays_unscaled() {
     let mut app = app_with_script_clock();
-    app.world.resource_mut::<TimeResource>().scale = 0.5;
+    app.world.resource_mut::<Time>().set_scale(0.5).unwrap();
 
     app.world
         .resource_mut::<Time>()
@@ -59,20 +59,22 @@ fn the_driver_scales_delta_without_scaling_elapsed() {
 
     let time = app.world.resource::<TimeResource>();
     assert_eq!(time.delta_time, Duration::from_millis(20).as_secs_f32() * 0.5);
-    assert_eq!(time.elapsed, Duration::from_millis(20).as_secs_f64());
+    assert_eq!(time.elapsed, Duration::from_millis(20).as_secs_f64() * 0.5);
+    assert_eq!(time.unscaled_delta_time, Duration::from_millis(20).as_secs_f32());
+    assert_eq!(time.unscaled_elapsed, Duration::from_millis(20).as_secs_f64());
 }
 
 /// Both scripting hosts install the clock. The second install must not add a
-/// second driver (a double tick per frame) and must not reset the script-owned
-/// `scale` of an already-installed clock.
+/// second driver (a double tick per frame) and must not reset an already-installed
+/// clock table.
 #[test]
 fn a_second_host_install_leaves_one_driver_and_keeps_the_clock() {
     let mut app = app_with_script_clock();
-    app.world.resource_mut::<TimeResource>().scale = 0.25;
+    app.world.resource_mut::<Time>().set_scale(0.25).unwrap();
 
     install_script_time(&mut app);
 
-    assert_eq!(app.world.resource::<TimeResource>().scale, 0.25);
+    assert_eq!(app.world.resource::<Time>().scale(), 0.25);
     assert!(
         app.schedule.remove_node(Phase::EarlyUpdate, script_time_key()),
         "the script clock must be installed under its stable node key"

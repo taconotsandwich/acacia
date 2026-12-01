@@ -19,12 +19,24 @@ managed-data = [
 # without `managed`, because a game that scripts in Rust has no managed host to
 # reach them through.
 assets = ["std", "dep:acacia-loader", "dep:dashmap"]
-managed = ["acacia-script-fields/managed", "std", "managed-data", "assets", "dep:tracing", "dep:acacia-script-time", "acacia-script-time/managed"]
+managed = [
+    "acacia-script-fields/managed",
+    "std",
+    "managed-data",
+    "assets",
+    "dep:tracing",
+    "dep:acacia-app",
+    "acacia-app/std",
+    "dep:acacia-script-time",
+    "acacia-script-time/managed",
+    "acacia-script-time/host-time",
+]
 dimension-2d = ["acacia-script-fields/dimension-2d", "acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-script-fields/dimension-3d", "acacia-ecs/dimension-3d"]
 
 [dependencies]
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }

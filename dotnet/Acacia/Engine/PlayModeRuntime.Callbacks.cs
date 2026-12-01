@@ -146,6 +146,7 @@ public static partial class PlayModeRuntime
             return -1;
         bool succeeded = true;
         succeeded &= RunAdministrativeReset(ContinuationScheduler.Clear);
+        succeeded &= RunAdministrativeReset(Application.ResetPlayStateForExit);
         succeeded &= RunAdministrativeReset(Events.Clear);
         succeeded &= RunAdministrativeReset(Ecs.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(NativeComponentCache.ResetForPlayExit);
@@ -159,6 +160,7 @@ public static partial class PlayModeRuntime
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         succeeded &= RunAdministrativeReset(SessionManager.ResetForPlayExit);
+        succeeded &= RunAdministrativeReset(Application.ResetPlayStateForExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         succeeded &= RunAdministrativeReset(AcaciaHttp.ResetForPlayExit);
@@ -209,6 +211,7 @@ public static partial class PlayModeRuntime
         bool succeeded = true;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         succeeded &= RunAdministrativeReset(SessionManager.ResetForPlayExit);
+        succeeded &= RunAdministrativeReset(Application.ResetPlayStateForExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         succeeded &= RunAdministrativeReset(AcaciaHttp.ResetForPlayExit);
