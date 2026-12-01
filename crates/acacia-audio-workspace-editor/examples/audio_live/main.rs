@@ -7,8 +7,12 @@ mod backend;
 use crate::transport as backend;
 #[cfg(not(test))]
 mod fixture;
+#[cfg(not(test))]
+mod inspect_backend;
 #[cfg(test)]
 use crate::audio_documents::live_fixture as fixture;
+#[cfg(test)]
+use crate::transport::inspect_backend;
 
 #[cfg(test)]
 use crate::driver as support;
@@ -24,14 +28,14 @@ use std::{
 };
 
 use acacia_app::App;
-use acacia_audio_session_editor::live::endpoint_path;
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_editor_host::session_thread::SessionThread;
+use acacia_inspection::{InspectToken, RemoteEndpoint};
 use acacia_ui_mount::UiDocumentStore;
 
 const AUDIO_WINDOW: &str = "acacia-audio.window";
 const LINE: &str = "audio-live-status";
-const TOKEN: &str = "12345678901234567890123456789012";
+const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const PATIENCE: Duration = Duration::from_secs(20);
 const FRAMES: usize = 100;
 
@@ -98,7 +102,9 @@ impl Editor {
         thread
             .handle()
             .with_session(|session| {
-                session.install_play_backend(backend::Backend::default()).unwrap();
+                session
+                    .install_play_backend(inspect_backend::InspectingBackend::new(backend::Backend::default()))
+                    .unwrap();
             })
             .unwrap();
         support::run_until_idle(&mut app);
@@ -186,9 +192,12 @@ impl Drop for Editor {
 }
 
 fn publish(project: &Path, address: SocketAddr) {
-    let path = endpoint_path(project);
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(path, format!(r#"{{"address":"{address}","token":"{TOKEN}"}}"#)).unwrap();
+    inspect_backend::register_inspect_target(
+        project,
+        RemoteEndpoint::Tcp(address),
+        InspectToken::from_hex(TOKEN).unwrap(),
+        Duration::from_millis(100),
+    );
 }
 
 struct HangWatchdog(std::sync::mpsc::Sender<()>);
@@ -259,6 +268,7 @@ fn run(destination: &Path, timed: bool) -> (Duration, Duration) {
             "Stop and cleanup must not wait for the live client's 10 s give-up timeout"
         );
     }
+    inspect_backend::clear_inspect_target(&project);
     (slowest, stop_time)
 }
 

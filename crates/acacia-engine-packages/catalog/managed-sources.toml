@@ -396,7 +396,6 @@ files = [
   "AudioInspectionReader.cs",
   "AudioLiveEdit.cs",
   "AudioLiveCodec.cs",
-  "AudioLiveUpdate.cs",
   "AudioReverbZones.cs",
   "AudioInput.cs",
   "AudioInputTypes.cs",

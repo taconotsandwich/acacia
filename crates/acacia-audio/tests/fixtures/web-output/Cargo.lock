@@ -233,6 +233,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-events",
+ "acacia-inspection",
  "acacia-loader",
  "cpal",
  "crossbeam-channel",
@@ -241,6 +242,7 @@ dependencies = [
  "midir",
  "serde",
  "serde_json",
+ "uuid",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -582,6 +584,20 @@ name = "acacia-file-lock"
 version = "0.1.0"
 
 [[package]]
+name = "acacia-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "linkme",
+ "serde",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-loader"
 version = "0.1.0"
 dependencies = [
@@ -591,6 +607,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-inspection",
  "hashlink",
  "serde",
  "thiserror 2.0.21",

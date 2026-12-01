@@ -25,23 +25,26 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
     let game = Game::start_on(flow.editor.project.path(), flow.mixer());
     game.borrow_mut().keep_captures(flow.editor.project.path());
     {
-        let mut game = game.borrow_mut();
-        let bus = game.mixer.find_bus("Music").unwrap();
-        let banks = game.state.banks();
-        let bank = banks.create("qualification").unwrap();
-        let options = AudioBankLoadOptions {
-            codec: AudioCodec::Wav,
-            load_type: AudioClipLoadType::Buffer,
-            max_frames: u64::from(LONG),
-        };
-        banks.load_clip_bytes(bank, "tone", &flow.sound, options).unwrap();
-        let sound = banks.asset::<AudioClip>(bank, "tone").unwrap().get().unwrap();
-        let options = PlayOptions {
-            bus,
-            looping: true,
-            ..Default::default()
-        };
-        game.state.play(&sound, &options).unwrap();
+        let game = game.borrow();
+        game.with_world(|world| {
+            let bus = world.resource::<acacia_audio::AudioMixer>().find_bus("Music").unwrap();
+            let state = world.resource_mut::<acacia_audio::AudioState>();
+            let banks = state.banks();
+            let bank = banks.create("qualification").unwrap();
+            let options = AudioBankLoadOptions {
+                codec: AudioCodec::Wav,
+                load_type: AudioClipLoadType::Buffer,
+                max_frames: u64::from(LONG),
+            };
+            banks.load_clip_bytes(bank, "tone", &flow.sound, options).unwrap();
+            let sound = banks.asset::<AudioClip>(bank, "tone").unwrap().get().unwrap();
+            let options = PlayOptions {
+                bus,
+                looping: true,
+                ..Default::default()
+            };
+            state.play(&sound, &options).unwrap();
+        });
     }
     game
 }
@@ -50,7 +53,7 @@ fn game_of(flow: &Flow) -> RefCell<Game> {
 fn heard(game: &RefCell<Game>) -> f32 {
     let mut game = game.borrow_mut();
     game.frame();
-    let output = game.state.render(RATE / 100).unwrap();
+    let output = game.with_world(|world| world.resource::<acacia_audio::AudioState>().render(RATE / 100).unwrap());
     output[output.len() - 2] / FRAC_1_SQRT_2
 }
 

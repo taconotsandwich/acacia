@@ -13,23 +13,24 @@ use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::opti
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 
+use acacia_ecs::World;
+use acacia_inspection::{InspectionRegistry, InspectionRequest, PlaySessionId};
 use serde_json::json;
 
 use crate::*;
 
-const TOKEN: &str = "12345678901234567890123456789012";
 const RATE: usize = 48_000;
 const BLOCK: usize = 480;
-const MASTER: BusId = BusId(0);
 /// A bin center of a 2048 sample window, and 32 samples to the cycle.
 const TONE_HZ: f32 = 1500.0;
+const MASTER: BusId = BusId(0);
 
 struct Game {
-    audio: AudioState,
-    mixer: AudioMixer,
+    world: World,
     engine: MixerEngine,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
-    session: AudioLiveSession,
+    registry: InspectionRegistry,
+    session: PlaySessionId,
     runtime: u64,
 }
 
@@ -44,58 +45,69 @@ impl Game {
         let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
         let mut engine = MixerEngine::new_from_config(&config);
         engine.clock = audio.clock_handle();
+        let mut world = World::new();
+        world.insert_resource(audio);
+        world.insert_resource(mixer);
+        let registry = InspectionRegistry::from_linked();
+        let session = PlaySessionId::fresh();
         let mut game = Self {
-            audio,
-            mixer,
+            world,
             engine,
             receiver,
-            session: AudioLiveSession::new(TOKEN.into()).unwrap(),
+            registry,
+            session,
             runtime: 0,
         };
-        game.runtime = game.ask(AudioLiveCommand::Inspect).runtime;
+        game.runtime = game.inspect_with_runtime().0;
         game
     }
 
-    /// One request, through the bytes a client would send and get.
-    fn ask(&mut self, command: AudioLiveCommand) -> AudioLiveResponse {
-        let request = serde_json::to_vec(&AudioLiveRequest {
-            id: 1,
-            token: TOKEN.into(),
-            command,
-        })
-        .unwrap();
-        let mut context = AudioLiveContext {
-            audio: &mut self.audio,
-            mixer: &mut self.mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        let bytes = self.session.process(&request, &mut context).unwrap();
-        serde_json::from_slice(&bytes).unwrap()
+    fn inspect_with_runtime(&self) -> (u64, AudioInspection) {
+        let reply = self
+            .registry
+            .answer_capture(
+                Some(self.session),
+                1,
+                InspectionRequest {
+                    session: self.session,
+                    domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+                    query: Vec::new(),
+                },
+                &self.world,
+            )
+            .unwrap();
+        decode_audio_inspection_record(&reply.records[0]).unwrap()
     }
 
-    fn edit(&mut self, edit: serde_json::Value) -> AudioLiveOutcome {
-        let edit = serde_json::from_value(json!({"operation": "mix", "edit": edit})).unwrap();
-        let runtime = self.runtime;
-        self.ask(AudioLiveCommand::Edit { runtime, edit }).outcome
+    fn edit(&mut self, edit: serde_json::Value) -> Result<(u64, AudioInspection, AudioLiveEditResult), String> {
+        let edit: AudioLiveEdit = serde_json::from_value(json!({"operation": "mix", "edit": edit})).unwrap();
+        let query = encode_scoped_audio_edit(self.runtime, &edit).unwrap();
+        let reply = self
+            .registry
+            .answer_command(
+                Some(self.session),
+                2,
+                InspectionRequest {
+                    session: self.session,
+                    domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+                    query,
+                },
+                &mut self.world,
+            )
+            .map_err(|err| err.to_string())?;
+        decode_audio_command_records(&reply.records)
     }
 
     fn accept(&mut self, edit: serde_json::Value) {
-        let outcome = self.edit(edit);
-        assert!(matches!(outcome, AudioLiveOutcome::Applied { .. }));
+        let (_, _, result) = self.edit(edit).unwrap();
+        assert!(matches!(result, AudioLiveEditResult::Accepted));
     }
 
-    fn inspect(&mut self) -> AudioInspection {
-        match self.ask(AudioLiveCommand::Inspect).outcome {
-            AudioLiveOutcome::Snapshot { snapshot } => *snapshot,
-            _ => panic!("expected a snapshot"),
-        }
+    fn inspect(&self) -> AudioInspection {
+        self.inspect_with_runtime().1
     }
 
-    fn reading(&mut self, bus: BusId) -> BusAnalysisInspection {
+    fn reading(&self, bus: BusId) -> BusAnalysisInspection {
         self.inspect()
             .mix
             .expect("an analyzer runs")
@@ -137,7 +149,7 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        self.audio.play(&clip, &options).unwrap()
+        self.world.resource_mut::<AudioState>().play(&clip, &options).unwrap()
     }
 }
 
@@ -147,7 +159,7 @@ fn close(actual: f32, expected: f32, within: f32) {
 
 #[test]
 fn a_silent_game_without_analyzers_has_no_section_on_the_wire() {
-    let mut game = Game::new();
+    let game = Game::new();
     let snapshot = game.inspect();
     assert!(snapshot.mix.is_none());
     let text = serde_json::to_value(&snapshot).unwrap();
@@ -217,7 +229,7 @@ fn reset_forgets_what_was_heard_and_stop_removes_the_row() {
     let heard = game.reading(MASTER).loudness.unwrap();
     assert!(heard.max_momentary_lufs.is_some());
 
-    game.audio.stop(voice, Fade::NONE).unwrap();
+    game.world.resource_mut::<AudioState>().stop(voice, Fade::NONE).unwrap();
     game.render(BLOCK);
     game.accept(json!({"operation": "reset_loudness", "bus": 0}));
     game.render(4800);
@@ -234,14 +246,7 @@ fn reset_forgets_what_was_heard_and_stop_removes_the_row() {
 #[test]
 fn an_edit_on_a_bus_that_is_not_there_is_refused() {
     let mut game = Game::new();
-    let outcome = game.edit(json!({"operation": "start_loudness", "bus": 99}));
-    assert!(matches!(
-        outcome,
-        AudioLiveOutcome::Error {
-            code: AudioLiveErrorCode::InvalidRequest,
-            ..
-        }
-    ));
+    assert!(game.edit(json!({"operation": "start_loudness", "bus": 99})).is_err());
 }
 
 #[cfg(feature = "analysis")]

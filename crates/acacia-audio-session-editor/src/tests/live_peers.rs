@@ -1,10 +1,17 @@
-//! The client against peers that misbehave as a real game might.
+//! The client against peers that misbehave as a remote endpoint might.
 
 use std::io::{Read, Write};
-use std::net::TcpListener;
+use std::net::{SocketAddr, TcpListener};
+
+use acacia_audio::AUDIO_INSPECTION_DOMAIN;
+use acacia_inspection::remote::{encode_frame, read_frame, write_frame};
+use acacia_inspection::{
+    InspectionIdentity, InspectionRecord, InspectionSnapshot, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES,
+    PROTOCOL_VERSION, PlaySessionId, WireMessage,
+};
+use uuid::Uuid;
 
 use super::*;
-
 use crate::workloads::live_timing::SilentPeer;
 
 #[test]
@@ -16,7 +23,8 @@ fn a_stalled_peer_keeps_its_state_and_releases_the_socket() {
 fn a_peer_silent_for_too_long_is_left_and_tried_again() {
     let mut peer = SilentPeer::new();
     let mut client = LiveClient::connect(
-        endpoint(peer.address(), TOKEN),
+        endpoint(peer.address()),
+        token(),
         LiveOptions {
             give_up_after: Duration::from_millis(150),
             ..quick()
@@ -39,62 +47,87 @@ fn a_peer_silent_for_too_long_is_left_and_tried_again() {
     assert!(gave_up, "Leaving the peer was reported");
 }
 
-/// Answers each request with what `answer` makes of it, and closes when told
-/// nothing should follow.
-fn answering_peer(answer: impl Fn(&AudioLiveRequest) -> Option<Vec<u8>> + Send + 'static) -> SocketAddr {
+enum HandshakePeer {
+    Raw(Vec<u8>),
+    AfterHello(Vec<u8>),
+}
+
+/// Answers either before or after `ServerHello`.
+fn scripted_handshake_peer(behavior: HandshakePeer) -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
+    let bytes = match behavior {
+        HandshakePeer::Raw(b) => (false, b),
+        HandshakePeer::AfterHello(b) => (true, b),
+    };
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { return };
-            loop {
-                let mut header = [0; 4];
-                if stream.read_exact(&mut header).is_err() {
-                    break;
-                }
-                let mut body = vec![0; u32::from_le_bytes(header) as usize];
-                if stream.read_exact(&mut body).is_err() {
-                    break;
-                }
-                let request: AudioLiveRequest = serde_json::from_slice(&body).unwrap();
-                let Some(reply) = answer(&request) else { break };
-                if stream.write_all(&reply).is_err() {
-                    break;
-                }
+            let _ = read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES);
+            if !bytes.0 {
+                let _ = stream.write_all(&bytes.1);
+                let mut eof = [0u8; 1];
+                let _ = stream.read(&mut eof);
+                continue;
             }
+            if write_frame(
+                &mut stream,
+                &WireMessage::ServerHello {
+                    protocol_version: PROTOCOL_VERSION,
+                    session: PlaySessionId::fresh(),
+                },
+            )
+            .is_err()
+            {
+                continue;
+            }
+            if read_frame(&mut stream, MAX_FRAME_BYTES).is_err() {
+                continue;
+            }
+            let _ = stream.write_all(&bytes.1);
+            let mut eof = [0u8; 1];
+            let _ = stream.read(&mut eof);
         }
     });
     address
 }
 
-fn frame(bytes: &[u8]) -> Vec<u8> {
-    let mut framed = (bytes.len() as u32).to_le_bytes().to_vec();
-    framed.extend_from_slice(bytes);
-    framed
+fn wire_reply_bytes(msg: &WireMessage) -> Vec<u8> {
+    encode_frame(msg).unwrap()
 }
 
 #[test]
 fn a_peer_making_no_sense_is_dropped_with_the_reason() {
-    for (answer, expected) in [
-        (frame(b"not json"), "nonsense"),
-        (u32::MAX.to_le_bytes().to_vec(), "bytes"),
-        (
-            frame(
-                &serde_json::to_vec(&AudioLiveResponse {
-                    id: u64::MAX,
-                    runtime: 1,
-                    outcome: AudioLiveOutcome::Error {
-                        code: AudioLiveErrorCode::InvalidRequest,
-                        message: String::new(),
-                    },
-                })
-                .unwrap(),
-            ),
-            "answered request",
-        ),
+    let garbage_wire_frame = {
+        let mut raw = (12u32).to_be_bytes().to_vec();
+        raw.extend_from_slice(b"not valid!!!");
+        raw
+    };
+    let bad_audio_payload = wire_reply_bytes(&WireMessage::Reply {
+        seq: 1,
+        reply: Ok(InspectionSnapshot {
+            session: PlaySessionId::fresh(),
+            domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+            frame: 1,
+            records: vec![InspectionRecord {
+                identity: InspectionIdentity {
+                    entity: Uuid::nil(),
+                    graph_revision: None,
+                    execution: Some(1),
+                    source_node: None,
+                },
+                payload: b"not json".to_vec(),
+            }],
+        }),
+    });
+
+    for (behavior, expected) in [
+        (HandshakePeer::Raw(garbage_wire_frame), "wire codec error"),
+        (HandshakePeer::Raw(u32::MAX.to_be_bytes().to_vec()), "exceeds"),
+        (HandshakePeer::AfterHello(bad_audio_payload), "invalid inspection JSON"),
     ] {
-        let address = answering_peer(move |_| Some(answer.clone()));
-        let mut client = LiveClient::connect(endpoint(address, TOKEN), quick()).unwrap();
+        let address = scripted_handshake_peer(behavior);
+        let mut client = LiveClient::connect(endpoint(address), token(), quick()).unwrap();
         run_until(
             &mut client,
             || {},
@@ -110,46 +143,92 @@ fn a_peer_making_no_sense_is_dropped_with_the_reason() {
     }
 }
 
+/// Authenticated peer that calls `answer` on each `WireMessage` after `ServerHello`.
+fn answering_peer(answer: impl Fn(&WireMessage, PlaySessionId) -> Option<WireMessage> + Send + 'static) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let Ok(WireMessage::ClientHello { .. }) = read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES) else {
+                continue;
+            };
+            let session = PlaySessionId::fresh();
+            if write_frame(
+                &mut stream,
+                &WireMessage::ServerHello {
+                    protocol_version: PROTOCOL_VERSION,
+                    session,
+                },
+            )
+            .is_err()
+            {
+                continue;
+            }
+            while let Ok(msg) = read_frame(&mut stream, MAX_FRAME_BYTES) {
+                if let WireMessage::Ping { seq } = msg {
+                    if write_frame(&mut stream, &WireMessage::Pong { seq }).is_err() {
+                        break;
+                    }
+                    continue;
+                }
+                let Some(reply) = answer(&msg, session) else {
+                    break;
+                };
+                if write_frame(&mut stream, &reply).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+    address
+}
+
 #[test]
 fn a_connection_that_ends_loses_the_edit_on_the_wire_and_does_not_resend_it() {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    let mut audio = Audio::with_queue(16);
-    let snapshot_source = service();
-    let address = snapshot_source.status().address;
-    let mut source = snapshot_source;
-    let mut probe = LiveClient::connect(endpoint(address, TOKEN), quick()).unwrap();
+    let audio = Audio::with_queue(16);
+    let server = service();
+    let mut probe = LiveClient::connect(endpoint(server.local_addr()), token(), quick()).unwrap();
+    let mut audio_poll = audio;
     run_until(
         &mut probe,
         || {
-            audio.poll(&mut source);
+            audio_poll.poll(&server);
         },
         "a snapshot to serve",
         |client| client.observation().is_some(),
     );
-    let snapshot = probe.observation().unwrap().snapshot.clone();
+    let payload = probe.observation().unwrap().snapshot.to_json().unwrap();
     drop(probe);
 
     let edits = Arc::new(AtomicUsize::new(0));
     let seen = edits.clone();
-    let peer = answering_peer(move |request| match request.command {
-        acacia_audio::AudioLiveCommand::Inspect => Some(frame(
-            &serde_json::to_vec(&AudioLiveResponse {
-                id: request.id,
-                runtime: 7,
-                outcome: AudioLiveOutcome::Snapshot {
-                    snapshot: snapshot.clone(),
-                },
-            })
-            .unwrap(),
-        )),
-        acacia_audio::AudioLiveCommand::Edit { .. } => {
+    let peer = answering_peer(move |msg, session| match msg {
+        WireMessage::Capture { seq, .. } => Some(WireMessage::Reply {
+            seq: *seq,
+            reply: Ok(InspectionSnapshot {
+                session,
+                domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+                frame: 1,
+                records: vec![InspectionRecord {
+                    identity: InspectionIdentity {
+                        entity: Uuid::nil(),
+                        graph_revision: None,
+                        execution: Some(7),
+                        source_node: None,
+                    },
+                    payload: payload.clone(),
+                }],
+            }),
+        }),
+        WireMessage::Command { .. } => {
             seen.fetch_add(1, Ordering::SeqCst);
             None
         }
+        _ => None,
     });
-    let mut client = LiveClient::connect(endpoint(peer, TOKEN), quick()).unwrap();
+
+    let mut client = LiveClient::connect(endpoint(peer), token(), quick()).unwrap();
     run_until(
         &mut client,
         || {},
@@ -179,12 +258,12 @@ fn a_connection_that_ends_loses_the_edit_on_the_wire_and_does_not_resend_it() {
 #[test]
 fn unanswered_edits_are_bounded() {
     let mut audio = Audio::with_queue(16);
-    let mut source = service();
-    let mut client = LiveClient::connect(endpoint(source.status().address, TOKEN), quick()).unwrap();
+    let server = service();
+    let mut client = LiveClient::connect(endpoint(server.local_addr()), token(), quick()).unwrap();
     run_until(
         &mut client,
         || {
-            audio.poll(&mut source);
+            audio.poll(&server);
         },
         "an observation",
         |client| client.observation().is_some(),

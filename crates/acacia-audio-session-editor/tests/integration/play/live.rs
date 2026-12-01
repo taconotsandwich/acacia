@@ -1,125 +1,64 @@
-//! The service through a real Play session and a real socket, spoken to as the
-//! editor's client speaks to it. The game only answers while it runs, so each
-//! exchange steps the backend.
+//! Integration tests for `"acacia.audio"` Play inspection and command capture.
 
-use std::io::{ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioCommandCaptureLog, AudioLiveCommand, AudioLiveEdit, AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest,
-    AudioLiveResponse,
+    AUDIO_INSPECTION_DOMAIN, AudioCommandCaptureLog, AudioLiveEdit, AudioLiveEditResult, AudioState,
+    decode_audio_command_records, decode_audio_inspection_record, encode_scoped_audio_edit,
+    is_stale_audio_runtime_error,
 };
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
-use serde::Deserialize;
+use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId};
+use acacia_node::NodeFile;
 
-use super::{audio_project, output_turn, play, write_manifest};
+use super::{WORLD, audio_project, output_turn, play, write_manifest};
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Published {
-    address: SocketAddr,
-    token: String,
+const CAPTURES_DIR: &str = "audio_captures";
+
+fn capture(
+    backend: &mut RuntimePlayBackend,
+    session: PlaySessionId,
+) -> Result<(u64, acacia_audio::AudioInspection), InspectionUnavailable> {
+    let reply = backend.capture(InspectionRequest {
+        session,
+        domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+        query: Vec::new(),
+    })?;
+    Ok(decode_audio_inspection_record(&reply.records[0]).expect("decode snapshot"))
 }
 
-fn endpoint_path(project: &Path) -> std::path::PathBuf {
-    project.join("caches").join("audio_live.json")
+fn command(
+    backend: &mut RuntimePlayBackend,
+    session: PlaySessionId,
+    runtime: u64,
+    edit: &AudioLiveEdit,
+) -> Result<(u64, acacia_audio::AudioInspection, AudioLiveEditResult), InspectionUnavailable> {
+    let query = encode_scoped_audio_edit(runtime, edit).expect("encode edit");
+    let reply = backend.command(InspectionRequest {
+        session,
+        domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+        query,
+    })?;
+    Ok(decode_audio_command_records(&reply.records).expect("decode command records"))
 }
 
-fn published(project: &Path) -> Published {
-    serde_json::from_slice(&std::fs::read(endpoint_path(project)).unwrap()).unwrap()
+fn capture_edit(operation: &str) -> AudioLiveEdit {
+    serde_json::from_value(serde_json::json!({
+        "operation": "mix",
+        "edit": { "operation": operation }
+    }))
+    .unwrap()
 }
 
-struct Peer {
-    stream: TcpStream,
-    token: String,
-    next: u64,
-}
-
-impl Peer {
-    fn connect(address: SocketAddr, token: &str) -> Self {
-        let stream = TcpStream::connect(address).unwrap();
-        stream.set_nonblocking(true).unwrap();
-        Self {
-            stream,
-            token: token.to_owned(),
-            next: 0,
-        }
-    }
-
-    /// Send one request and run the game until the answer is in.
-    fn ask(&mut self, backend: &mut RuntimePlayBackend, command: AudioLiveCommand) -> AudioLiveResponse {
-        self.next += 1;
-        let body = serde_json::to_vec(&AudioLiveRequest {
-            id: self.next,
-            token: self.token.clone(),
-            command,
-        })
-        .unwrap();
-        self.stream.write_all(&(body.len() as u32).to_le_bytes()).unwrap();
-        self.stream.write_all(&body).unwrap();
-
-        let deadline = Instant::now() + Duration::from_secs(30);
-        let mut bytes = Vec::new();
-        let mut chunk = [0; 16 * 1024];
-        loop {
-            match self.stream.read(&mut chunk) {
-                Ok(0) => panic!("The service closed the connection"),
-                Ok(read) => bytes.extend_from_slice(&chunk[..read]),
-                Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                    assert!(Instant::now() < deadline, "The service never answered");
-                    backend.step(1).unwrap();
-                }
-                Err(error) => panic!("{error}"),
-            }
-            if let Some(length) = bytes
-                .first_chunk::<4>()
-                .map(|header| u32::from_le_bytes(*header) as usize)
-                && bytes.len() >= 4 + length
-            {
-                let response: AudioLiveResponse = serde_json::from_slice(&bytes[4..4 + length]).unwrap();
-                assert_eq!(response.id, self.next);
-                return response;
-            }
-        }
-    }
-
-    fn inspect(&mut self, backend: &mut RuntimePlayBackend) -> u64 {
-        let response = self.ask(backend, AudioLiveCommand::Inspect);
-        assert!(
-            matches!(response.outcome, AudioLiveOutcome::Snapshot { .. }),
-            "{:?}",
-            response.outcome
-        );
-        assert_ne!(response.runtime, 0);
-        response.runtime
-    }
-
-    /// The peer has closed: the read ends rather than waiting.
-    fn assert_closed(&mut self) {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let mut chunk = [0; 1024];
-        loop {
-            match self.stream.read(&mut chunk) {
-                Ok(0) => return,
-                Ok(_) => {}
-                Err(error) if error.kind() == ErrorKind::WouldBlock => {
-                    assert!(Instant::now() < deadline, "The connection stayed open");
-                    std::thread::sleep(Duration::from_millis(5));
-                }
-                Err(_) => return,
-            }
-        }
-    }
-}
-
-fn master_volume(runtime: u64) -> AudioLiveCommand {
-    AudioLiveCommand::Edit {
-        runtime,
-        edit: AudioLiveEdit::MasterVolume { volume: 0.5 },
-    }
+fn captures_in(project: &Path) -> Vec<std::path::PathBuf> {
+    let directory = project.join(acacia_paths::PROJECT_MACHINE_LOCAL_DIR).join(CAPTURES_DIR);
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut paths: Vec<_> = entries.map(|entry| entry.unwrap().path()).collect();
+    paths.sort();
+    paths
 }
 
 #[test]
@@ -127,145 +66,105 @@ fn play_serves_the_game_audio_and_stop_closes_it() {
     let _turn = output_turn();
     let project = audio_project();
     let mut backend = play(project.path());
+    let session = backend.inspection_session().expect("play session active");
 
-    let endpoint = published(project.path());
-    assert!(endpoint.address.ip().is_loopback());
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(endpoint_path(project.path()))
+    let (runtime, before) = capture(&mut backend, session).expect("initial capture");
+    assert_eq!(before.master_volume, 1.0);
+
+    let (after_runtime, after_snapshot, result) = command(
+        &mut backend,
+        session,
+        runtime,
+        &AudioLiveEdit::MasterVolume { volume: 0.25 },
+    )
+    .expect("master volume edit");
+    assert_eq!(after_runtime, runtime);
+    assert!(matches!(result, AudioLiveEditResult::Accepted));
+    assert_eq!(after_snapshot.master_volume, 0.25);
+
+    let (_, seen) = capture(&mut backend, session).expect("post-edit capture");
+    assert_eq!(seen.master_volume, 0.25);
+    assert_eq!(
+        backend
+            .session_world()
             .unwrap()
-            .permissions()
-            .mode();
-        assert_eq!(mode & 0o777, 0o600);
-    }
-    let leftovers: Vec<_> = std::fs::read_dir(project.path().join("caches"))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name())
-        .collect();
-    assert_eq!(leftovers, ["audio_live.json"]);
-
-    let mut peer = Peer::connect(endpoint.address, &endpoint.token);
-    let runtime = peer.inspect(&mut backend);
-    let answer = peer.ask(&mut backend, master_volume(runtime));
-    assert!(
-        matches!(answer.outcome, AudioLiveOutcome::Applied { .. }),
-        "{:?}",
-        answer.outcome
+            .resource::<AudioState>()
+            .master_volume(),
+        0.25
     );
 
     backend.exit().unwrap();
-    assert!(!endpoint_path(project.path()).exists(), "Stop takes the endpoint away");
-    peer.assert_closed();
-    assert!(
-        TcpStream::connect(endpoint.address).is_err(),
-        "Stop closes the listener"
-    );
+    assert_eq!(backend.inspection_session(), None);
+    assert!(matches!(
+        capture(&mut backend, session),
+        Err(InspectionUnavailable::NoSession | InspectionUnavailable::SessionEnded { .. })
+    ));
 }
 
 #[test]
-fn each_play_is_a_new_service_that_refuses_the_last_one_identity() {
+fn each_play_is_a_new_session_and_refuses_stale_session_or_runtime() {
     let _turn = output_turn();
     let project = audio_project();
     let mut backend = play(project.path());
-    let first = published(project.path());
-    let first_runtime = Peer::connect(first.address, &first.token).inspect(&mut backend);
+    let first_session = backend.inspection_session().unwrap();
+    let (first_runtime, _) = capture(&mut backend, first_session).unwrap();
     backend.exit().unwrap();
 
-    let mut backend = play(project.path());
-    let second = published(project.path());
-    assert_ne!(second.token, first.token);
+    let world: NodeFile = toml::from_str(WORLD).unwrap();
+    backend.enter(&world, project.path()).unwrap();
+    let second_session = backend.inspection_session().unwrap();
+    assert_ne!(second_session, first_session);
+    let (second_runtime, _) = capture(&mut backend, second_session).unwrap();
+    assert_ne!(second_runtime, first_runtime);
 
-    let mut stale_token = Peer::connect(second.address, &first.token);
-    let refused = stale_token.ask(&mut backend, AudioLiveCommand::Inspect);
-    assert!(
-        matches!(
-            refused.outcome,
-            AudioLiveOutcome::Error {
-                code: AudioLiveErrorCode::Unauthorized,
-                ..
-            }
-        ),
-        "{:?}",
-        refused.outcome
+    let stale_session = command(
+        &mut backend,
+        first_session,
+        second_runtime,
+        &AudioLiveEdit::MasterVolume { volume: 0.25 },
+    );
+    assert!(matches!(stale_session, Err(InspectionUnavailable::StaleSession { .. })));
+
+    let stale_runtime = command(
+        &mut backend,
+        second_session,
+        first_runtime,
+        &AudioLiveEdit::MasterVolume { volume: 0.25 },
+    );
+    assert!(matches!(
+        &stale_runtime,
+        Err(InspectionUnavailable::ProviderFailed { detail, .. }) if is_stale_audio_runtime_error(detail)
+    ));
+    assert_eq!(
+        backend
+            .session_world()
+            .unwrap()
+            .resource::<AudioState>()
+            .master_volume(),
+        1.0
     );
 
-    let mut peer = Peer::connect(second.address, &second.token);
-    let runtime = peer.inspect(&mut backend);
-    assert_ne!(runtime, first_runtime);
-    let stale = peer.ask(&mut backend, master_volume(first_runtime));
-    assert_eq!(stale.runtime, runtime);
-    assert!(
-        matches!(
-            stale.outcome,
-            AudioLiveOutcome::Error {
-                code: AudioLiveErrorCode::StaleRuntime,
-                ..
-            }
-        ),
-        "{:?}",
-        stale.outcome
-    );
     backend.exit().unwrap();
-    assert!(!endpoint_path(project.path()).exists());
 }
 
 #[test]
-fn a_project_without_the_audio_package_serves_nothing() {
-    let _turn = output_turn();
+fn a_project_without_the_audio_package_serves_no_audio_records() {
     let project = tempfile::tempdir().unwrap();
     write_manifest(project.path(), "");
-    let mut backend = play(project.path());
-    assert!(!endpoint_path(project.path()).exists());
+    crate::initialize_editor_registry();
+    let mut backend = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+    let world: NodeFile = toml::from_str(WORLD).unwrap();
+    backend.enter(&world, project.path()).unwrap();
+    let session = backend.inspection_session().unwrap();
+    let reply = backend
+        .capture(InspectionRequest {
+            session,
+            domain: AUDIO_INSPECTION_DOMAIN.to_owned(),
+            query: Vec::new(),
+        })
+        .unwrap();
+    assert!(reply.records.is_empty());
     backend.exit().unwrap();
-}
-
-#[test]
-fn a_service_that_cannot_publish_leaves_play_running() {
-    let _turn = output_turn();
-    let project = audio_project();
-    // A directory in the way refuses the rename, and leaves the imports Play opens
-    // beside it alone.
-    let in_the_way = endpoint_path(project.path());
-    std::fs::create_dir_all(&in_the_way).unwrap();
-    let mut backend = play(project.path());
-    backend.step(1).unwrap();
-    assert!(in_the_way.is_dir());
-    backend.exit().unwrap();
-}
-
-#[test]
-fn a_stale_endpoint_from_a_crash_is_written_over() {
-    let _turn = output_turn();
-    let project = audio_project();
-    std::fs::create_dir_all(project.path().join("caches")).unwrap();
-    std::fs::write(
-        endpoint_path(project.path()),
-        br#"{"address":"127.0.0.1:1","token":"from a session that crashed"}"#,
-    )
-    .unwrap();
-    let mut backend = play(project.path());
-    let endpoint = published(project.path());
-    assert_ne!(endpoint.token, "from a session that crashed");
-    Peer::connect(endpoint.address, &endpoint.token).inspect(&mut backend);
-    backend.exit().unwrap();
-}
-
-fn capture_edit(operation: &str) -> AudioLiveEdit {
-    serde_json::from_value(serde_json::json!({
-        "operation": "mix",
-        "edit": {"operation": operation},
-    }))
-    .unwrap()
-}
-
-fn captures_in(project: &Path) -> Vec<std::path::PathBuf> {
-    let mut logs: Vec<_> = std::fs::read_dir(project.join("caches").join("audio_captures"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    logs.sort();
-    logs
 }
 
 #[test]
@@ -273,47 +172,54 @@ fn play_keeps_a_log_of_each_capture_and_closes_a_running_one_on_stop() {
     let _turn = output_turn();
     let project = audio_project();
     let mut backend = play(project.path());
-    let endpoint = published(project.path());
-    let mut peer = Peer::connect(endpoint.address, &endpoint.token);
-    let runtime = peer.inspect(&mut backend);
-    let mut edit = |backend: &mut RuntimePlayBackend, operation: &str| {
-        peer.ask(
-            backend,
-            AudioLiveCommand::Edit {
-                runtime,
-                edit: capture_edit(operation),
-            },
-        )
-        .outcome
-    };
+    let session = backend.inspection_session().unwrap();
+    let (runtime, _) = capture(&mut backend, session).unwrap();
 
-    let refused = edit(&mut backend, "stop_capture");
-    assert!(
-        matches!(&refused, AudioLiveOutcome::Error { message, .. } if message.contains("no capture is running")),
-        "{refused:?}"
-    );
-    let started = edit(&mut backend, "start_capture");
-    assert!(matches!(started, AudioLiveOutcome::Applied { .. }), "{started:?}");
-    let again = edit(&mut backend, "start_capture");
-    assert!(
-        matches!(&again, AudioLiveOutcome::Error { message, .. } if message.contains("already running")),
-        "{again:?}"
-    );
-    backend.step(1).unwrap();
-    let stopped = edit(&mut backend, "stop_capture");
-    assert!(matches!(stopped, AudioLiveOutcome::Applied { .. }), "{stopped:?}");
+    let stopped_before_start = command(&mut backend, session, runtime, &capture_edit("stop_capture"));
+    assert!(matches!(
+        &stopped_before_start,
+        Err(InspectionUnavailable::ProviderFailed { detail, .. }) if detail.contains("no capture is running")
+    ));
 
-    let started = edit(&mut backend, "start_capture");
-    assert!(matches!(started, AudioLiveOutcome::Applied { .. }), "{started:?}");
-    backend.step(1).unwrap();
+    let (_, _, started) = command(&mut backend, session, runtime, &capture_edit("start_capture")).unwrap();
+    assert!(matches!(started, AudioLiveEditResult::Accepted), "{started:?}");
+    let again = command(&mut backend, session, runtime, &capture_edit("start_capture"));
+    assert!(matches!(
+        &again,
+        Err(InspectionUnavailable::ProviderFailed { detail, .. }) if detail.contains("already running")
+    ));
+
+    command(
+        &mut backend,
+        session,
+        runtime,
+        &AudioLiveEdit::MasterVolume { volume: 0.25 },
+    )
+    .unwrap();
+    let (_, _, stopped) = command(&mut backend, session, runtime, &capture_edit("stop_capture")).unwrap();
+    assert!(matches!(stopped, AudioLiveEditResult::Accepted), "{stopped:?}");
+
+    command(&mut backend, session, runtime, &capture_edit("start_capture")).unwrap();
+    command(
+        &mut backend,
+        session,
+        runtime,
+        &AudioLiveEdit::MasterVolume { volume: 0.5 },
+    )
+    .unwrap();
     backend.exit().unwrap();
 
-    let logs = captures_in(project.path());
-    assert_eq!(logs.len(), 2, "{logs:?}");
-    for path in &logs {
-        let name = path.file_name().unwrap().to_str().unwrap();
-        assert!(name.starts_with("play-") && name.ends_with(".json"), "{name}");
-        let log: AudioCommandCaptureLog = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        assert!(!log.status.recording, "{name}");
-    }
+    let mut logs = Vec::new();
+    acacia_benchmark_support::wait_until("Play's capture logs were not written", None, || {
+        logs = captures_in(project.path());
+        (logs.len() == 2).then_some(())
+    });
+    let first: AudioCommandCaptureLog = serde_json::from_slice(&std::fs::read(&logs[0]).unwrap()).unwrap();
+    let second: AudioCommandCaptureLog = serde_json::from_slice(&std::fs::read(&logs[1]).unwrap()).unwrap();
+    assert!(!first.commands.is_empty(), "First capture held its edit");
+    assert!(!second.commands.is_empty(), "Closing capture held its edit");
+    assert!(!first.status.recording);
+    assert!(!second.status.recording);
+    assert!(first.status.accepted_commands >= 1);
+    assert!(second.status.accepted_commands >= 1);
 }

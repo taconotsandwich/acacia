@@ -2,15 +2,13 @@
 //! to the project and so outlive any connection.
 
 use std::collections::{HashMap, VecDeque};
-use std::net::SocketAddr;
 use std::sync::Arc;
 
-use acacia_audio::{AudioEventInspection, AudioLiveEdit, AudioLiveErrorCode};
+use acacia_audio::{AudioEventInspection, AudioLiveEdit};
+use acacia_inspection::{InspectToken, RemoteEndpoint};
 
 use crate::live::views::status_line;
-use acacia_audio_session_editor::live::{
-    LiveClient, LiveCommandId, LiveCommandState, LiveEndpoint, LiveObservation, LiveOptions,
-};
+use acacia_audio_session_editor::live::{LiveClient, LiveCommandId, LiveCommandState, LiveObservation, LiveOptions};
 
 use super::changes::{RemoteChange, Standing, keep};
 use super::mapping::{Mapped, RemoteHome, map_edit};
@@ -57,18 +55,15 @@ impl RemoteSession {
     /// Connect to the game at `address`, in place of any connection now held. An
     /// address or token that cannot be used leaves that connection as it is.
     pub fn connect(&mut self, address: &str, token: &str, options: LiveOptions) -> Result<(), String> {
-        let address: SocketAddr = address
-            .trim()
-            .parse()
-            .map_err(|_| format!("'{}' is not an address and port.", address.trim()))?;
-        if token.is_empty() {
-            return Err("The game's live-update token is needed to connect.".to_owned());
+        let endpoint = RemoteEndpoint::parse(address)
+            .map_err(|_| format!("'{}' is not an inspection endpoint or address:port.", address.trim()))?;
+        let trimmed_token = token.trim();
+        if trimmed_token.is_empty() {
+            return Err("The game's inspect token is needed to connect.".to_owned());
         }
-        let endpoint = LiveEndpoint {
-            address,
-            token: token.to_owned(),
-        };
-        let client = LiveClient::connect(endpoint, options)?;
+        let token = InspectToken::from_hex(trimmed_token)
+            .map_err(|err| format!("Invalid inspect token (expected 64 hex characters): {err}"))?;
+        let client = LiveClient::connect(endpoint, token, options)?;
         self.give_up_on_played();
         self.client = Some(client);
         Ok(())
@@ -111,8 +106,8 @@ impl RemoteSession {
                 Some(LiveCommandState::Accepted { .. } | LiveCommandState::Observed { .. }) => {
                     self.taken(played, texts);
                 }
-                Some(LiveCommandState::Rejected { code, message }) => {
-                    self.note(refusal(code, &message));
+                Some(LiveCommandState::Rejected { stale_runtime, message }) => {
+                    self.note(refusal(stale_runtime, &message));
                 }
                 Some(LiveCommandState::Lost { reason }) => {
                     self.note(format!("Not known to have played: {reason}"));
@@ -224,11 +219,10 @@ impl RemoteSession {
     }
 }
 
-fn refusal(code: AudioLiveErrorCode, message: &str) -> String {
-    match code {
-        AudioLiveErrorCode::StaleRuntime => {
-            "The game restarted before this reached it, so nothing changed. Play it again.".to_owned()
-        }
-        _ => format!("The game refused this: {message}"),
+fn refusal(stale_runtime: bool, message: &str) -> String {
+    if stale_runtime {
+        "The game restarted before this reached it, so nothing changed. Play it again.".to_owned()
+    } else {
+        format!("The game refused this: {message}")
     }
 }

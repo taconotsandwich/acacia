@@ -1080,9 +1080,7 @@ dotnet/Acacia/Engine/AudioInputTypes.cs	-	7
 dotnet/Acacia/Engine/AudioInspection.cs	-	10
 dotnet/Acacia/Engine/AudioInspectionReader.cs	-	21
 dotnet/Acacia/Engine/AudioListeners.cs	-	6
-dotnet/Acacia/Engine/AudioLiveCodec.cs	-	25
 dotnet/Acacia/Engine/AudioLiveEdit.cs	-	4
-dotnet/Acacia/Engine/AudioLiveUpdate.cs	-	16
 dotnet/Acacia/Engine/AudioMemory.cs	-	5
 dotnet/Acacia/Engine/AudioMidiSampler.cs	-	8
 dotnet/Acacia/Engine/AudioMix.cs	-	1
@@ -1378,7 +1376,6 @@ dotnet/Acacia/Engine/Tests/AudioGranularTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioInputTests.cs	-	20
 dotnet/Acacia/Engine/Tests/AudioInspectionTests.cs	-	6
 dotnet/Acacia/Engine/Tests/AudioListenerTests.cs	-	12
-dotnet/Acacia/Engine/Tests/AudioLiveUpdateTests.cs	-	26
 dotnet/Acacia/Engine/Tests/AudioMixerSettingsTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioModulationTests.cs	-	19
 dotnet/Acacia/Engine/Tests/AudioOscillatorTests.cs	-	1

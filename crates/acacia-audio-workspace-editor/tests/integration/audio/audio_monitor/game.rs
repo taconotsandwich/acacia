@@ -1,23 +1,24 @@
 //! The running window's hands, and a game for it to read: real audio and a real
-//! service, polled from this thread as its frames would.
+//! remote inspection server, polled deterministically as its frames would.
 
 use std::cell::RefCell;
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use acacia_audio::{
     AudioClip, AudioCommandCapture, AudioCommandCaptureOptions, AudioConfig, AudioError, AudioLiveCaptureHost,
-    AudioLiveContext, AudioLiveUpdate, AudioLiveUpdateOptions, AudioMixer, AudioPlugin, AudioState, Fade, PlayOptions,
-    VoiceId,
+    AudioLiveCaptureResource, AudioPlugin, AudioState, BusId, Fade, HdrConfig, PlayOptions, VoiceId,
 };
-use acacia_audio_session_editor::live::endpoint_path;
+use acacia_inspection::{InspectToken, InspectionRegistry, PlaySessionId, RemoteInspectConfig, RemoteInspectionServer};
 
 use crate::audio_documents::Documents;
+use crate::transport::inspect_backend;
 use crate::*;
 
 pub(in crate::audio_authoring) const RATE: usize = 48_000;
-const TOKEN: &str = "12345678901234567890123456789012";
+const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 fn shown_canvas(editor: &mut Documents, id: &str) -> acacia_core::Entity {
     editor.settle(&format!("{id} is shown"), |editor| editor.canvas(id).is_some());
@@ -55,19 +56,24 @@ pub(in crate::audio_authoring) fn editor(window: &'static str) -> Documents {
         .with_session(|session| {
             assert!(session.new_world(None).is_success());
             session
-                .install_play_backend(crate::transport::Backend::default())
+                .install_play_backend(inspect_backend::InspectingBackend::new(
+                    crate::transport::Backend::default(),
+                ))
                 .unwrap();
         })
         .unwrap();
     editor
 }
 
+struct CoreWorld {
+    app: App,
+    frame_count: u64,
+}
+
 pub(in crate::audio_authoring) struct Game {
-    _app: App,
-    pub(in crate::audio_authoring) state: AudioState,
-    pub(in crate::audio_authoring) mixer: AudioMixer,
-    service: AudioLiveUpdate,
-    captures: Option<Captures>,
+    core: Arc<Mutex<CoreWorld>>,
+    server: RemoteInspectionServer,
+    project: PathBuf,
 }
 
 /// Keeps captures as Play does, on the frame.
@@ -101,7 +107,7 @@ impl AudioLiveCaptureHost for Captures {
 }
 
 impl Game {
-    /// A game of the project, its service published for the editor to find.
+    /// A game of the project, its inspection endpoint registered for the test backend.
     pub(in crate::audio_authoring) fn start(project: &Path) -> RefCell<Self> {
         Self::start_on(project, AudioConfig::default())
     }
@@ -115,32 +121,63 @@ impl Game {
             ..config
         });
         app.add_plugin(AudioPlugin::without_output());
-        let state = app.world.remove_resource::<AudioState>().unwrap();
-        let mixer = app.world.remove_resource::<AudioMixer>().unwrap();
-        let service = AudioLiveUpdate::bind(AudioLiveUpdateOptions {
-            token: TOKEN.to_owned(),
-            ..AudioLiveUpdateOptions::default()
-        })
+        let token = InspectToken::from_hex(TOKEN).unwrap();
+        let server = RemoteInspectionServer::bind(
+            RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
+            PlaySessionId::fresh(),
+            InspectionRegistry::from_linked(),
+        )
         .unwrap();
-        let path = endpoint_path(project);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let address = service.status().address;
-        std::fs::write(path, format!(r#"{{"address":"{address}","token":"{TOKEN}"}}"#)).unwrap();
+        inspect_backend::register_inspect_target(project, server.endpoint(), token, std::time::Duration::from_secs(1));
+        let core = Arc::new(Mutex::new(CoreWorld { app, frame_count: 0 }));
+        let wake_core = Arc::clone(&core);
+        let wake_server = server.clone();
+        let draining = Arc::new(AtomicBool::new(false));
+        let wake_draining = Arc::clone(&draining);
+        server.set_waker(move || {
+            if wake_draining.swap(true, Ordering::AcqRel) {
+                return;
+            }
+            let wake_core = Arc::clone(&wake_core);
+            let wake_server = wake_server.clone();
+            let wake_draining = Arc::clone(&wake_draining);
+            std::thread::spawn(move || {
+                while wake_draining.load(Ordering::Acquire) {
+                    wake_draining.store(false, Ordering::Release);
+                    if let Ok(mut guard) = wake_core.lock() {
+                        let frame = guard.frame_count;
+                        wake_server.drain(&mut guard.app.world, frame);
+                    }
+                }
+            });
+        });
         RefCell::new(Self {
-            _app: app,
-            state,
-            mixer,
-            service,
-            captures: None,
+            core,
+            server,
+            project: project.to_path_buf(),
         })
+    }
+
+    /// Run `f` against the live game world behind its lock.
+    pub(in crate::audio_authoring) fn with_world<R>(&self, f: impl FnOnce(&mut acacia_ecs::World) -> R) -> R {
+        let mut core = self.core.lock().unwrap();
+        f(&mut core.app.world)
     }
 
     /// Answer capture edits, keeping the logs where the project's are read from.
     pub(in crate::audio_authoring) fn keep_captures(&mut self, project: &Path) {
-        self.captures = Some(Captures {
-            directory: project.join("caches").join("audio_captures"),
-            running: None,
-            written: 0,
+        self.with_world(|world| {
+            world.insert_resource(AudioLiveCaptureResource::new(Captures {
+                directory: project.join("caches").join("audio_captures"),
+                running: None,
+                written: 0,
+            }));
+        });
+    }
+
+    pub(in crate::audio_authoring) fn set_bus_hdr(&mut self, bus: BusId, config: Option<HdrConfig>) {
+        self.with_world(|world| {
+            world.resource_mut::<AudioState>().set_bus_hdr(bus, config).unwrap();
         });
     }
 
@@ -161,27 +198,30 @@ impl Game {
             looping: true,
             ..Default::default()
         };
-        self.state.play(&clip, &options).unwrap()
+        self.with_world(|world| world.resource_mut::<AudioState>().play(&clip, &options).unwrap())
     }
 
     pub(in crate::audio_authoring) fn silence(&mut self, voice: VoiceId) {
-        self.state.stop(voice, Fade::NONE).unwrap();
+        self.with_world(|world| world.resource_mut::<AudioState>().stop(voice, Fade::NONE).unwrap());
     }
 
-    /// A tenth of a second of the game: its sound, then its service.
+    /// A tenth of a second of the game: its sound, then its inspection server.
     pub(in crate::audio_authoring) fn frame(&mut self) {
-        self.state.render(RATE / 10).unwrap();
-        self.state.reconcile_voices();
-        let mut context = AudioLiveContext {
-            audio: &mut self.state,
-            mixer: &mut self.mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: self.captures.as_mut().map(|host| host as &mut dyn AudioLiveCaptureHost),
-        };
-        self.service.poll(&mut context).unwrap();
+        let mut core = self.core.lock().unwrap();
+        {
+            let state = core.app.world.resource_mut::<AudioState>();
+            state.render(RATE / 10).unwrap();
+            state.reconcile_voices();
+        }
+        core.frame_count += 1;
+        let frame = core.frame_count;
+        self.server.drain(&mut core.app.world, frame);
+    }
+}
+
+impl Drop for Game {
+    fn drop(&mut self) {
+        inspect_backend::clear_inspect_target(&self.project);
     }
 }
 

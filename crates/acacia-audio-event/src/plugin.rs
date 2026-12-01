@@ -366,6 +366,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         mix::install_mix(app);
         reflect::install_reflect(app);
         output::install_output(app);
+        crate::inspection::ensure_linked_audio_inspection_registered();
     }
 }
 

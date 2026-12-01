@@ -67,6 +67,23 @@ public sealed class AudioInspection
     {
         ulong handle;
         AudioInterop.Check(NativeMethods.acacia_audio_inspection_capture((IntPtr)(&handle)), "Audio inspection capture failed");
+        return new(ReadHandleAndRelease(handle));
+    }
+
+    /// <summary>Apply one live edit to the active runtime through the `"acacia.audio"` inspection provider.</summary>
+    public static unsafe AudioEffect? Apply(AudioLiveEdit edit)
+    {
+        byte[] request = AudioLiveCodec.WriteEdit(edit);
+        ulong handle;
+        fixed (byte* data = request)
+            AudioInterop.Check(
+                NativeMethods.acacia_audio_inspection_command((IntPtr)data, (uint)request.Length, (IntPtr)(&handle)),
+                "Audio inspection command failed");
+        return AudioLiveCodec.ReadEditResult(ReadHandleAndRelease(handle));
+    }
+
+    private static unsafe byte[] ReadHandleAndRelease(ulong handle)
+    {
         try
         {
             int length = NativeMethods.acacia_audio_inspection_read(handle, IntPtr.Zero, 0);
@@ -76,7 +93,7 @@ public sealed class AudioInspection
             fixed (byte* data = bytes)
                 if (NativeMethods.acacia_audio_inspection_read(handle, (IntPtr)data, (uint)length) != length)
                     throw new InvalidOperationException(NativeErrors.Describe("Audio inspection read failed"));
-            return new(bytes);
+            return bytes;
         }
         finally
         {

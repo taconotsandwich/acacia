@@ -14,11 +14,13 @@ shell = [
     "dep:acacia-bindgen",
     "dep:acacia-editor-build",
     "dep:acacia-editor-rs",
+    "dep:acacia-inspection",
     "dep:acacia-loader",
     "dep:acacia-script-rs",
     "dep:base64",
     "dep:toml",
     "dep:toml_edit",
+    "dep:uuid",
     "acacia-audio/authoring",
     "acacia-audio/wav",
     "acacia-audio/vorbis",
@@ -53,6 +55,7 @@ acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-inspection = { path = "../acacia-inspection", features = ["remote"], optional = true }
 acacia-loader = { path = "../acacia-loader", optional = true }
 acacia-paths = { path = "../acacia-paths" }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
@@ -64,6 +67,7 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml = { workspace = true, features = ["parse", "display"], optional = true }
 toml_edit = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
