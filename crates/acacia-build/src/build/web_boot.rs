@@ -127,7 +127,7 @@ fn cache_busted_resource_name(name: &str, cache_token: Option<&str>) -> String {
 }
 
 pub(super) fn web_cache_token_for_files(root: &Path, relative_files: &[&str]) -> Result<String, CliError> {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    let mut hasher = acacia_core::Fnv1a64::new();
     let mut included = 0usize;
     for relative in relative_files {
         let path = root.join(relative);
@@ -135,22 +135,14 @@ pub(super) fn web_cache_token_for_files(root: &Path, relative_files: &[&str]) ->
             continue;
         }
         included += 1;
-        fnv1a_update(&mut hash, relative.as_bytes());
-        fnv1a_update(&mut hash, &[0]);
+        hasher.update(relative.as_bytes());
+        hasher.update(&[0]);
         let bytes = std::fs::read(&path)?;
-        fnv1a_update(&mut hash, &(bytes.len() as u64).to_le_bytes());
-        fnv1a_update(&mut hash, &bytes);
+        hasher.update_u64_le(bytes.len() as u64);
+        hasher.update(&bytes);
     }
-    fnv1a_update(&mut hash, &(included as u64).to_le_bytes());
-    Ok(format!("{hash:016x}"))
-}
-
-fn fnv1a_update(hash: &mut u64, bytes: &[u8]) {
-    const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
-    for byte in bytes {
-        *hash ^= u64::from(*byte);
-        *hash = hash.wrapping_mul(FNV_PRIME);
-    }
+    hasher.update_u64_le(included as u64);
+    Ok(format!("{:016x}", hasher.finish()))
 }
 
 fn push_resource_array(out: &mut String, names: &[String]) {

@@ -1,9 +1,8 @@
 // post/ssao.wgsl - Ground Truth Ambient Occlusion (GTAO)
+#import "../common/constants.wgsl"
+#import "../common/noise.wgsl"
 #import "../common/screen_uv.wgsl"
-#import "../common/gbuffer_codec.wgsl"
-
-const PI: f32 = 3.14159265358979323846;
-const EPSILON: f32 = 1e-6;
+#import "../common/gbuffer_codec.wgsl" 
 
 struct SsaoParams {
     inv_proj: mat4x4<f32>,
@@ -24,21 +23,8 @@ struct SsaoParams {
 @group(0) @binding(2) var output_tex: texture_storage_2d<r32float, write>;
 @group(0) @binding(3) var<uniform> params: SsaoParams;
 
-/// Interleaved gradient noise - deterministic, screen-space noise pattern.
-fn interleaved_gradient_noise(pixel: vec2<f32>) -> f32 {
-    let magic = vec3<f32>(0.06711056, 0.00583715, 52.9829189);
-    return fract(magic.z * fract(dot(pixel, magic.xy)));
-}
-
-/// Generate a 2D rotation angle from pixel position using IGN.
-fn noise_rotation_angle(pixel: vec2<f32>) -> f32 {
-    return interleaved_gradient_noise(pixel) * 6.28318530718;
-}
-
 fn reconstruct_view_pos(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv_to_ndc(uv), depth, 1.0);
-    let view_pos = params.inv_proj * ndc;
-    return view_pos.xyz / view_pos.w;
+    return unproject_pos(params.inv_proj, uv, depth);
 }
 
 // Generate hemisphere sample direction using cosine-weighted distribution.

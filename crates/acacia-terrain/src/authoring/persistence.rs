@@ -394,30 +394,7 @@ fn spawn_write(job: PersistJob) -> JoinHandle<()> {
 /// rename never crosses filesystem boundaries; cross-fs rename would
 /// fall back to copy-and-delete which loses atomicity.
 fn atomic_write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp_path = temp_path_for(path);
-    // Best-effort cleanup of any leftover tmp from a crashed prior
-    // write. We deliberately ignore the result — the next `fs::write`
-    // will overwrite or surface the real error.
-    let _ = std::fs::remove_file(&tmp_path);
-    std::fs::write(&tmp_path, bytes)?;
-    // `rename` is the atomic swap. If it fails (e.g. permission
-    // denied, cross-device on a weird FS layout), bubble the error
-    // up so the caller can log it; do not leave the tmp lying around.
-    if let Err(err) = std::fs::rename(&tmp_path, path) {
-        let _ = std::fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-    Ok(())
-}
-
-/// Build the sibling temp path for `path`. We append `.tmp` to the
-/// final component rather than inserting it before the extension so
-/// the loader's `*.terrain-tile` glob ignores it — leftover tmps from
-/// a crash never get mistaken for a real tile blob.
-fn temp_path_for(path: &Path) -> PathBuf {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    PathBuf::from(tmp)
+    acacia_paths::durable_fs::atomic_write(path, bytes)
 }
 
 // ---------------------------------------------------------------------------

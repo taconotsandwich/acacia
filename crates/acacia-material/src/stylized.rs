@@ -9,7 +9,6 @@ use acacia_gpu::{
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::Handle as GpuHandle;
 
@@ -281,37 +280,17 @@ impl StylizedMaterial {
     }
 
     pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+        let mut entries = vec![crate::binding_layouts::fragment_uniform_entry(0)];
+        entries.extend((0..8).flat_map(|slot| {
+            let base = slot * 2 + 1;
+            [
+                crate::binding_layouts::fragment_texture_entry(base),
+                crate::binding_layouts::fragment_sampler_entry(base + 1),
+            ]
+        }));
         bind_groups.create_layout(
             gpu,
-            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
-                acacia_rhi::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
-                    ty: acacia_rhi::BindingType::Buffer {
-                        ty: acacia_rhi::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                texture_entry(1),
-                sampler_entry(2),
-                texture_entry(3),
-                sampler_entry(4),
-                texture_entry(5),
-                sampler_entry(6),
-                texture_entry(7),
-                sampler_entry(8),
-                texture_entry(9),
-                sampler_entry(10),
-                texture_entry(11),
-                sampler_entry(12),
-                texture_entry(13),
-                sampler_entry(14),
-                texture_entry(15),
-                sampler_entry(16),
-            ])
-            .with_label("stylized_material"),
+            &acacia_rhi::BindGroupLayoutDescriptor::new(entries).with_label("stylized_material"),
         )
     }
 
@@ -369,92 +348,30 @@ impl StylizedMaterial {
     ) -> (GpuBufferId, GpuBindGroupId) {
         let data = bytemuck::bytes_of(uniforms);
         let buffer = buffers.create_init(gpu, "stylized_material", data, acacia_rhi::BufferUsages::UNIFORM);
-        let normal_tex = normal_texture.unwrap_or(albedo_texture);
-        let matcap_tex = matcap_texture.unwrap_or(albedo_texture);
-        let shade_tex = shade_texture.unwrap_or(albedo_texture);
-        let shade_mask_tex = shade_mask_texture.unwrap_or(albedo_texture);
-        let matcap_mask_tex = matcap_mask_texture.unwrap_or(albedo_texture);
-        let rim_mask_tex = rim_mask_texture.unwrap_or(albedo_texture);
-        let outline_mask_tex = outline_mask_texture.unwrap_or(albedo_texture);
-
+        let slot_textures = [
+            albedo_texture,
+            normal_texture.unwrap_or(albedo_texture),
+            matcap_texture.unwrap_or(albedo_texture),
+            shade_texture.unwrap_or(albedo_texture),
+            shade_mask_texture.unwrap_or(albedo_texture),
+            matcap_mask_texture.unwrap_or(albedo_texture),
+            rim_mask_texture.unwrap_or(albedo_texture),
+            outline_mask_texture.unwrap_or(albedo_texture),
+        ];
+        let mut entries = vec![CachedBindGroupEntry::Buffer {
+            binding: 0,
+            handle: buffer,
+        }];
+        for (slot, handle) in slot_textures.into_iter().enumerate() {
+            let base = slot as u32 * 2 + 1;
+            entries.push(CachedBindGroupEntry::TextureView { binding: base, handle });
+            entries.push(CachedBindGroupEntry::Sampler {
+                binding: base + 1,
+                handle: sampler_handle,
+            });
+        }
         let bind_group = bind_groups
-            .create_group(
-                gpu,
-                layout,
-                &[
-                    CachedBindGroupEntry::Buffer {
-                        binding: 0,
-                        handle: buffer,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 1,
-                        handle: albedo_texture,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 2,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 3,
-                        handle: normal_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 4,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 5,
-                        handle: matcap_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 6,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 7,
-                        handle: shade_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 8,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 9,
-                        handle: shade_mask_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 10,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 11,
-                        handle: matcap_mask_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 12,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 13,
-                        handle: rim_mask_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 14,
-                        handle: sampler_handle,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 15,
-                        handle: outline_mask_tex,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 16,
-                        handle: sampler_handle,
-                    },
-                ],
-                buffers,
-                textures,
-                samplers,
-            )
+            .create_group(gpu, layout, &entries, buffers, textures, samplers)
             .expect("failed to create stylized material bind group");
         (buffer, bind_group)
     }
@@ -467,28 +384,6 @@ impl StylizedMaterial {
     #[cfg(feature = "shader-authoring")]
     pub fn shader_source_with_defines(defines: &BTreeSet<String>) -> String {
         crate::shader_registry::compose(&crate::shader_registry::STYLIZED_FORWARD, defines)
-    }
-}
-
-fn texture_entry(binding: u32) -> acacia_rhi::BindGroupLayoutEntry {
-    acacia_rhi::BindGroupLayoutEntry {
-        binding,
-        visibility: acacia_rhi::ShaderStages::FRAGMENT,
-        ty: acacia_rhi::BindingType::Texture {
-            sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
-            view_dimension: acacia_rhi::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-fn sampler_entry(binding: u32) -> acacia_rhi::BindGroupLayoutEntry {
-    acacia_rhi::BindGroupLayoutEntry {
-        binding,
-        visibility: acacia_rhi::ShaderStages::FRAGMENT,
-        ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
-        count: None,
     }
 }
 

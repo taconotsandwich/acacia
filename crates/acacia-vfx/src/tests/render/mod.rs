@@ -290,11 +290,17 @@ fn particle_textures_upload_as_srgb() {
     // the shader multiplies it by the (linear) instance tint, exactly like
     // the default white texture does.
     assert_eq!(
-        particle_texture_format(ImageFormat::Rgba8),
+        acacia_render::texture_upload::image_texture_format(
+            acacia_image::ImageFormat::Rgba8,
+            acacia_core::TextureColorSpace::Srgb
+        ),
         acacia_rhi::TextureFormat::Rgba8UnormSrgb
     );
     assert_eq!(
-        particle_texture_format(ImageFormat::Bc7),
+        acacia_render::texture_upload::image_texture_format(
+            acacia_image::ImageFormat::Bc7,
+            acacia_core::TextureColorSpace::Srgb
+        ),
         acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb
     );
 }
@@ -303,9 +309,9 @@ fn particle_textures_upload_as_srgb() {
 fn compressed_particle_texture_mips_round_up_to_block_size() {
     // write_texture rejects a copy that is not a whole number of blocks; the
     // small mips of a BC7 chain are logically smaller than one 4x4 block.
-    let extent = block_aligned_extent(ImageFormat::Bc7, 3, 1);
+    let extent = acacia_render::texture_upload::block_aligned_copy_extent(acacia_image::ImageFormat::Bc7, 3, 1);
     assert_eq!((extent.width, extent.height), (4, 4));
-    let uncompressed = block_aligned_extent(ImageFormat::Rgba8, 3, 1);
+    let uncompressed = acacia_render::texture_upload::block_aligned_copy_extent(acacia_image::ImageFormat::Rgba8, 3, 1);
     assert_eq!((uncompressed.width, uncompressed.height), (3, 1));
 }
 

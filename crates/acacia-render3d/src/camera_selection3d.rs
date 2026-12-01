@@ -138,6 +138,31 @@ pub fn render_camera3d(world: &World) -> Option<(Entity, Camera3D, GlobalTransfo
     current.or_else(|| main_camera3d(world))
 }
 
+/// Active 3D view's unjittered frustum, or the canonical camera's when no output
+/// view is active. A 2D output has no 3D frustum.
+pub fn active_camera_frustum(world: &World) -> Option<acacia_core::Frustum> {
+    if let Some(view) = world.get_resource::<CurrentRenderView>() {
+        return (view.space == acacia_render::RenderViewSpace::World3D)
+            .then(|| acacia_core::Frustum::from_view_proj(view.unjittered_view_projection));
+    }
+    render_camera3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
+}
+
+/// Active [`render_camera3d`] frustum together with its unjittered view-projection matrix.
+pub fn render_camera3d_frustum(world: &World) -> (acacia_core::Frustum, glam::Mat4) {
+    render_camera3d(world)
+        .map(|(_, camera, transform)| {
+            let view_proj = camera.projection_matrix() * camera.view_matrix(&transform);
+            (camera.frustum(&transform), view_proj)
+        })
+        .unwrap_or_else(|| {
+            (
+                acacia_core::Frustum::from_view_proj(glam::Mat4::IDENTITY),
+                glam::Mat4::IDENTITY,
+            )
+        })
+}
+
 #[cfg(test)]
 #[path = "tests/camera_selection3d/mod.rs"]
 mod tests;

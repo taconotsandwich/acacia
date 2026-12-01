@@ -177,6 +177,13 @@ pub fn validate_registries(registries: &[CrateRegistry]) -> Result<CorpusReport,
     }
 }
 
+/// Hash `value` into `hasher` prefixed with its 64-bit little-endian byte length.
+pub fn sha256_hash_field(hasher: &mut sha2::Sha256, value: &[u8]) {
+    use sha2::Digest as _;
+    hasher.update((value.len() as u64).to_le_bytes());
+    hasher.update(value);
+}
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

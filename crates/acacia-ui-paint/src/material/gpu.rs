@@ -27,7 +27,6 @@ use acacia_shader::{Shader, ShaderVariantCache, VariantKey};
 use acacia_value::Value;
 
 use crate::batch::UiDrawList;
-use crate::gpu_buffers::{image_wgpu_format_for_color_space, upload_2d_image_texture};
 use crate::layer::{UiLayerId, UiLayerPlan, UiLayerStep, UiMaterialRef, UiShaderEffect, ui_layer_plan};
 
 #[repr(C)]
@@ -757,9 +756,9 @@ fn upload_material_texture(
     image: &Arc<acacia_image::Texture>,
     color_space: TextureColorSpace,
 ) -> Result<Option<CachedMaterialTexture>, String> {
-    let format = image_wgpu_format_for_color_space(image.format, color_space);
-    let Some((texture, view)) = upload_2d_image_texture(gpu, "ui_material_texture", image, format)
-        .map_err(|error| format!("upload UI material texture: {error}"))?
+    let Some((texture, view)) =
+        acacia_render::texture_upload::upload_owned_image_texture(gpu, "ui_material_texture", image, color_space)
+            .map_err(|error| format!("upload UI material texture: {error}"))?
     else {
         return Ok(None);
     };

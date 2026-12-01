@@ -1,3 +1,5 @@
+use acacia_video::decode::container::obu::{Av1ObuError, parse_obu};
+
 use super::{ParseError, ParseResult};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,23 +46,37 @@ pub(super) fn scan_obus(bytes: &[u8]) -> ParseResult<Vec<Obu<'_>>> {
     let mut offset = 0_usize;
     let mut obus = Vec::new();
     while offset < bytes.len() {
-        let header_offset = offset;
-        let header = bytes[offset];
-        offset += 1;
-        if header & 0x80 != 0 {
-            return Err(ParseError::InvalidObu {
-                offset: header_offset,
+        let (parsed, next_offset) = parse_obu(bytes, offset).map_err(|err| match err {
+            Av1ObuError::ForbiddenBit { offset } => ParseError::InvalidObu {
+                offset,
                 detail: "obu_forbidden_bit is set".to_owned(),
-            });
-        }
-        if header & 1 != 0 {
-            return Err(ParseError::InvalidObu {
-                offset: header_offset,
+            },
+            Av1ObuError::ReservedBit { offset } => ParseError::InvalidObu {
+                offset,
                 detail: "obu_reserved_1bit is set".to_owned(),
-            });
-        }
-
-        let kind = match (header >> 3) & 0x0f {
+            },
+            Av1ObuError::TruncatedExtension { .. } => ParseError::Truncated {
+                field: "obu_extension_header",
+            },
+            Av1ObuError::ExtensionReservedBits { offset } => ParseError::InvalidObu {
+                offset,
+                detail: "extension_header_reserved_3bits is non-zero".to_owned(),
+            },
+            Av1ObuError::TruncatedSize { .. } => ParseError::Truncated { field: "obu_size" },
+            Av1ObuError::Leb128Overflow { offset } => ParseError::InvalidObu {
+                offset,
+                detail: "obu_size uses more than eight LEB128 bytes".to_owned(),
+            },
+            Av1ObuError::SizeExceedsHost { offset } => ParseError::InvalidObu {
+                offset,
+                detail: "obu_size does not fit usize".to_owned(),
+            },
+            Av1ObuError::PayloadExceedsPacket { offset, payload_len } => ParseError::InvalidObu {
+                offset,
+                detail: format!("payload length {payload_len} exceeds packet"),
+            },
+        })?;
+        let kind = match parsed.kind {
             1 => ObuType::SequenceHeader,
             2 => ObuType::TemporalDelimiter,
             3 => ObuType::FrameHeader,
@@ -72,77 +88,18 @@ pub(super) fn scan_obus(bytes: &[u8]) -> ParseResult<Vec<Obu<'_>>> {
             15 => ObuType::Padding,
             value => ObuType::Reserved(value),
         };
-        let extension_flag = header & 0x04 != 0;
-        let has_size_field = header & 0x02 != 0;
-        let (temporal_id, spatial_id) = if extension_flag {
-            let extension = *bytes.get(offset).ok_or(ParseError::Truncated {
-                field: "obu_extension_header",
-            })?;
-            offset += 1;
-            if extension & 0x07 != 0 {
-                return Err(ParseError::InvalidObu {
-                    offset: offset - 1,
-                    detail: "extension_header_reserved_3bits is non-zero".to_owned(),
-                });
-            }
-            ((extension >> 5) & 0x07, (extension >> 3) & 0x03)
-        } else {
-            (0, 0)
-        };
-
-        if !has_size_field {
-            let payload = &bytes[offset..];
-            obus.push(Obu {
-                kind,
-                temporal_id,
-                spatial_id,
-                has_size_field,
-                offset: header_offset,
-                payload,
-                payload_offset: offset,
-            });
-            break;
-        }
-
-        let payload_len = read_leb128(bytes, &mut offset)?;
-        let payload_end = offset
-            .checked_add(payload_len)
-            .filter(|end| *end <= bytes.len())
-            .ok_or(ParseError::InvalidObu {
-                offset: header_offset,
-                detail: format!("payload length {payload_len} exceeds packet"),
-            })?;
         obus.push(Obu {
             kind,
-            temporal_id,
-            spatial_id,
-            has_size_field,
-            offset: header_offset,
-            payload: &bytes[offset..payload_end],
-            payload_offset: offset,
+            temporal_id: parsed.temporal_id,
+            spatial_id: parsed.spatial_id,
+            has_size_field: parsed.has_size_field,
+            offset: parsed.offset,
+            payload: parsed.payload,
+            payload_offset: parsed.payload_offset,
         });
-        offset = payload_end;
+        offset = next_offset;
     }
     Ok(obus)
-}
-
-fn read_leb128(bytes: &[u8], offset: &mut usize) -> ParseResult<usize> {
-    let mut value = 0_u64;
-    for index in 0..8_u32 {
-        let byte = *bytes.get(*offset).ok_or(ParseError::Truncated { field: "obu_size" })?;
-        *offset += 1;
-        value |= u64::from(byte & 0x7f) << (index * 7);
-        if byte & 0x80 == 0 {
-            return usize::try_from(value).map_err(|_| ParseError::InvalidObu {
-                offset: *offset - 1,
-                detail: "obu_size does not fit usize".to_owned(),
-            });
-        }
-    }
-    Err(ParseError::InvalidObu {
-        offset: *offset,
-        detail: "obu_size uses more than eight LEB128 bytes".to_owned(),
-    })
 }
 
 /// Parses the AV1CodecConfigurationRecord from ISO/IEC 14496-15 section 2.3.3.

@@ -24,15 +24,7 @@ fn document(bytes: &[u8]) -> Result<DocumentMut, String> {
 }
 fn write(path: &Path, bytes: Option<&[u8]>) -> Result<(), String> {
     if let Some(bytes) = bytes {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-        }
-        let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
-        std::fs::write(&temp, bytes).map_err(|error| error.to_string())?;
-        if let Err(error) = std::fs::rename(&temp, path) {
-            let _ = std::fs::remove_file(temp);
-            return Err(error.to_string());
-        }
+        acacia_paths::durable_fs::atomic_write(path, bytes).map_err(|error| error.to_string())?;
     } else if path.exists() {
         std::fs::remove_file(path).map_err(|error| error.to_string())?;
     }

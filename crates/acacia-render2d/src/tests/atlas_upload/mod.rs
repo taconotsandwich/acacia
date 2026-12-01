@@ -1,8 +1,9 @@
 use super::*;
+use acacia_image::ImageFormat;
 
 #[test]
 fn rgba8_copy_extent_passes_through_unchanged() {
-    let extent = block_aligned_copy_extent(ImageFormat::Rgba8, 1090, 1806);
+    let extent = acacia_render::texture_upload::block_aligned_copy_extent(ImageFormat::Rgba8, 1090, 1806);
     assert_eq!(extent.width, 1090);
     assert_eq!(extent.height, 1806);
     assert_eq!(extent.depth_or_array_layers, 1);
@@ -11,11 +12,11 @@ fn rgba8_copy_extent_passes_through_unchanged() {
 #[test]
 fn normal_upload_uses_linear_texture_formats() {
     assert_eq!(
-        image_wgpu_format(ImageFormat::Rgba8, TextureColorSpace::Linear),
+        acacia_render::texture_upload::image_texture_format(ImageFormat::Rgba8, TextureColorSpace::Linear),
         acacia_rhi::TextureFormat::Rgba8Unorm
     );
     assert_eq!(
-        image_wgpu_format(ImageFormat::Rgba8, TextureColorSpace::Srgb),
+        acacia_render::texture_upload::image_texture_format(ImageFormat::Rgba8, TextureColorSpace::Srgb),
         acacia_rhi::TextureFormat::Rgba8UnormSrgb
     );
 }
@@ -34,7 +35,7 @@ fn bc7_copy_extent_rounds_up_to_block_boundary() {
     // Real-world case from a 2180x3612 BC7 atlas: mip 1 = 1090x1806,
     // neither dim is a multiple of 4, so wgpu's write_texture rejects
     // the copy unless we round up.
-    let extent = block_aligned_copy_extent(ImageFormat::Bc7, 1090, 1806);
+    let extent = acacia_render::texture_upload::block_aligned_copy_extent(ImageFormat::Bc7, 1090, 1806);
     assert_eq!(extent.width, 1092);
     assert_eq!(extent.height, 1808);
     assert_eq!(extent.width % 4, 0);
@@ -46,7 +47,7 @@ fn bc7_copy_extent_below_block_size_rounds_up_to_block() {
     // The smallest mip levels (1x1, 2x2, 3x3) of a BC7 chain all collapse
     // into a single 4x4 block of compressed data.
     for (w, h) in [(1u32, 1u32), (2, 2), (3, 3), (4, 4)] {
-        let extent = block_aligned_copy_extent(ImageFormat::Bc7, w, h);
+        let extent = acacia_render::texture_upload::block_aligned_copy_extent(ImageFormat::Bc7, w, h);
         assert_eq!(extent.width, 4, "w={w}");
         assert_eq!(extent.height, 4, "h={h}");
     }
@@ -54,7 +55,7 @@ fn bc7_copy_extent_below_block_size_rounds_up_to_block() {
 
 #[test]
 fn bc7_copy_extent_already_aligned_passes_through() {
-    let extent = block_aligned_copy_extent(ImageFormat::Bc7, 2180, 3612);
+    let extent = acacia_render::texture_upload::block_aligned_copy_extent(ImageFormat::Bc7, 2180, 3612);
     assert_eq!(extent.width, 2180);
     assert_eq!(extent.height, 3612);
 }
@@ -62,7 +63,7 @@ fn bc7_copy_extent_already_aligned_passes_through() {
 #[test]
 fn astc4x4_and_etc2_use_4x4_blocks() {
     for format in [ImageFormat::Astc4x4, ImageFormat::Etc2] {
-        let extent = block_aligned_copy_extent(format, 1090, 1806);
+        let extent = acacia_render::texture_upload::block_aligned_copy_extent(format, 1090, 1806);
         assert_eq!(extent.width, 1092, "format={format:?}");
         assert_eq!(extent.height, 1808, "format={format:?}");
     }

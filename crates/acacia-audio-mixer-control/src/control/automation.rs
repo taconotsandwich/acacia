@@ -5,10 +5,88 @@ use acacia_audio_clock::clock::automation::control::AutomationHandleInternal;
 use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::AudioError;
+use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use std::ops::RangeInclusive;
+
+/// Internal target host interface shared by bus mixer and voice state automation APIs.
+#[doc(hidden)]
+pub trait AutomationHost {
+    fn automation_memory(&self) -> AudioMemory;
+    fn automation_track(&self, target: ClockAutomationTarget) -> Result<&AutomationTrack, AudioError>;
+    fn install_automation(
+        &mut self,
+        handle: AutomationHandle,
+        curve: AutomationCurve,
+        cancel: bool,
+    ) -> Result<(), AudioError>;
+}
+
+fn automation_curve<T: AutomationHost + ?Sized>(
+    host: &T,
+    handle: AutomationHandle,
+) -> Result<&AutomationCurve, AudioError> {
+    host.automation_track(handle.target())?.get(handle)
+}
+
+#[doc(hidden)]
+pub fn schedule<T: AutomationHost + ?Sized>(
+    host: &mut T,
+    target: ClockAutomationTarget,
+    points: &[AutomationPoint],
+) -> Result<AutomationHandle, AudioError> {
+    host.automation_track(target)?;
+    let handle = AutomationHandle::new(target);
+    let curve = AutomationCurve::new(points, &host.automation_memory())?;
+    host.install_automation(handle, curve, false)?;
+    Ok(handle)
+}
+
+#[doc(hidden)]
+pub fn points<T: AutomationHost + ?Sized>(
+    host: &T,
+    handle: AutomationHandle,
+) -> Result<&[AutomationPoint], AudioError> {
+    Ok(automation_curve(host, handle)?.points())
+}
+
+#[doc(hidden)]
+pub fn replace<T: AutomationHost + ?Sized>(
+    host: &mut T,
+    handle: AutomationHandle,
+    points: &[AutomationPoint],
+) -> Result<(), AudioError> {
+    automation_curve(host, handle)?;
+    let curve = AutomationCurve::new(points, &host.automation_memory())?;
+    host.install_automation(handle, curve, false)
+}
+
+#[doc(hidden)]
+pub fn add_point<T: AutomationHost + ?Sized>(
+    host: &mut T,
+    handle: AutomationHandle,
+    point: AutomationPoint,
+) -> Result<(), AudioError> {
+    let curve = automation_curve(host, handle)?.with_point(point, &host.automation_memory())?;
+    host.install_automation(handle, curve, false)
+}
+
+#[doc(hidden)]
+pub fn remove_points<T: AutomationHost + ?Sized>(
+    host: &mut T,
+    handle: AutomationHandle,
+    range: RangeInclusive<u64>,
+) -> Result<(), AudioError> {
+    let curve = automation_curve(host, handle)?.without_points(range, &host.automation_memory())?;
+    host.install_automation(handle, curve, false)
+}
+
+#[doc(hidden)]
+pub fn cancel<T: AutomationHost + ?Sized>(host: &mut T, handle: AutomationHandle) -> Result<(), AudioError> {
+    automation_curve(host, handle)?;
+    host.install_automation(handle, AutomationCurve::default(), true)
+}
 
 impl<H: ControlHost> AudioMixer<H> {
     /// Schedule a curve, replacing and invalidating any prior handle for this target.
@@ -17,14 +95,11 @@ impl<H: ControlHost> AudioMixer<H> {
         target: ClockAutomationTarget,
         points: &[AutomationPoint],
     ) -> Result<AutomationHandle, AudioError> {
-        self.automation_track(target)?;
-        let handle = AutomationHandle::new(target);
-        self.install_automation(handle, AutomationCurve::new(points, &self.memory)?, false)?;
-        Ok(handle)
+        schedule(self, target, points)
     }
 
     pub fn automation_points(&self, handle: AutomationHandle) -> Result<&[AutomationPoint], AudioError> {
-        Ok(self.automation_curve(handle)?.points())
+        points(self, handle)
     }
 
     pub fn replace_automation(
@@ -32,13 +107,11 @@ impl<H: ControlHost> AudioMixer<H> {
         handle: AutomationHandle,
         points: &[AutomationPoint],
     ) -> Result<(), AudioError> {
-        self.automation_curve(handle)?;
-        self.install_automation(handle, AutomationCurve::new(points, &self.memory)?, false)
+        replace(self, handle, points)
     }
 
     pub fn add_automation_point(&mut self, handle: AutomationHandle, point: AutomationPoint) -> Result<(), AudioError> {
-        let curve = self.automation_curve(handle)?.with_point(point, &self.memory)?;
-        self.install_automation(handle, curve, false)
+        add_point(self, handle, point)
     }
 
     pub fn remove_automation_points(
@@ -46,17 +119,17 @@ impl<H: ControlHost> AudioMixer<H> {
         handle: AutomationHandle,
         range: RangeInclusive<u64>,
     ) -> Result<(), AudioError> {
-        let curve = self.automation_curve(handle)?.without_points(range, &self.memory)?;
-        self.install_automation(handle, curve, false)
+        remove_points(self, handle, range)
     }
 
     pub fn cancel_automation(&mut self, handle: AutomationHandle) -> Result<(), AudioError> {
-        self.automation_curve(handle)?;
-        self.install_automation(handle, AutomationCurve::default(), true)
+        cancel(self, handle)
     }
+}
 
-    fn automation_curve(&self, handle: AutomationHandle) -> Result<&AutomationCurve, AudioError> {
-        self.automation_track(handle.target())?.get(handle)
+impl<H: ControlHost> AutomationHost for AudioMixer<H> {
+    fn automation_memory(&self) -> AudioMemory {
+        self.memory.clone()
     }
 
     fn automation_track(&self, target: ClockAutomationTarget) -> Result<&AutomationTrack, AudioError> {

@@ -1,8 +1,7 @@
 // pbr/brdf.wgsl - Cook-Torrance BRDF functions for PBR lighting
 #import "../common/math.wgsl"
 
-fn distribution_ggx(n_dot_h: f32, sin2_h: f32, roughness: f32) -> f32 {
-    let a = roughness * roughness;
+fn distribution_ggx_alpha(n_dot_h: f32, sin2_h: f32, a: f32) -> f32 {
     let a2 = a * a;
     let cos_h = clamp(n_dot_h, 0.0, 1.0);
     let cos2 = cos_h * cos_h;
@@ -11,6 +10,24 @@ fn distribution_ggx(n_dot_h: f32, sin2_h: f32, roughness: f32) -> f32 {
     // guards the singular limit at zero roughness.
     let denom = sin2_h + a2 * cos2;
     return a2 / (PI * max(denom * denom, 1e-30));
+}
+
+fn distribution_ggx(n_dot_h: f32, sin2_h: f32, roughness: f32) -> f32 {
+    return distribution_ggx_alpha(n_dot_h, sin2_h, roughness * roughness);
+}
+
+fn distribution_ggx_isotropic(n_dot_h: f32, alpha: f32) -> f32 {
+    let alpha2 = alpha * alpha;
+    let denominator = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
+    return alpha2 / (PI * max(denominator * denominator, 1e-30));
+}
+
+// Height-correlated Smith visibility, with the 1 / (4 NoV NoL) folded in.
+fn visibility_smith_ggx_correlated_alpha(n_dot_v: f32, n_dot_l: f32, alpha: f32) -> f32 {
+    let alpha2 = alpha * alpha;
+    let view = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - alpha2) + alpha2);
+    let light = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - alpha2) + alpha2);
+    return 0.5 / max(view + light, EPSILON);
 }
 
 // GGX averaged over the directions a round light source fills, for a

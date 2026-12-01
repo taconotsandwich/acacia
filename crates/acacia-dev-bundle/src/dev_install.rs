@@ -6,7 +6,10 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use crate::{build_bundle, host_target_platform, target_platform::TargetPlatform as InstallPlatform};
+use crate::{
+    build_bundle, host_target_platform,
+    target_platform::{BundleTargetPlatform as _, TargetPlatform as InstallPlatform},
+};
 
 #[path = "dev_install/activation.rs"]
 mod activation;
@@ -107,7 +110,7 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
         host,
         &layout,
         &slot,
-        |app| crate::dev_bundle::seal_dev_app(&crate::dev_bundle::workspace_root()?, app),
+        |app| crate::dev_bundle::seal_dev_app(&acacia_dev_support::workspace_root()?, app),
     )?;
     println!("installed bundle '{}' at {}", options.id, installed.display());
     Ok(())
@@ -137,7 +140,7 @@ fn cmd_bundle_list(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    let root = crate::dev_bundle::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     for entry in inventory::bundle_inventory(&layout, &root)? {
         println!(
             "{} {} {} {}{}",

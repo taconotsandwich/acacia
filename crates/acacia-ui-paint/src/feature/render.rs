@@ -126,7 +126,7 @@ pub(super) fn render_ui_batches(
 
         match batch.kind {
             BatchKind::Shadow => {
-                let Some(ref bg) = gpu_buffers.frame().shadow_bg else {
+                let Some(ref bg) = gpu_buffers.frame().shadow.bind_group else {
                     continue;
                 };
                 pass.set_pipeline(batch_pipeline(
@@ -140,7 +140,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Path => {
-                let Some(ref group) = gpu_buffers.frame().path.group else {
+                let Some(group) = gpu_buffers.frame().path.bind_group() else {
                     continue;
                 };
                 pass.set_pipeline(batch_pipeline(
@@ -154,7 +154,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Rect => {
-                let Some(ref bg) = gpu_buffers.frame().rect_bg else {
+                let Some(ref bg) = gpu_buffers.frame().rect.bind_group else {
                     continue;
                 };
                 pass.set_pipeline(batch_pipeline(
@@ -168,7 +168,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Text => {
-                let Some(ref bg0) = gpu_buffers.frame().text_bg else {
+                let Some(ref bg0) = gpu_buffers.frame().text.bind_group else {
                     continue;
                 };
                 let Some(ref bg1) = gpu_buffers.text_atlas_bg else {
@@ -186,7 +186,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Image => {
-                let Some(ref bg0) = gpu_buffers.frame().image_bg else {
+                let Some(ref bg0) = gpu_buffers.frame().image.bind_group else {
                     continue;
                 };
                 let Some(image_source) = batch.image_source.as_ref() else {
@@ -205,7 +205,7 @@ pub(super) fn render_ui_batches(
                 pass.draw(first_vertex..first_vertex + vertex_count, 0..1);
             }
             BatchKind::Gradient => {
-                let Some(ref bg0) = gpu_buffers.frame().gradient_bg else {
+                let Some(ref bg0) = gpu_buffers.frame().gradient.bind_group else {
                     continue;
                 };
                 // A gradient batch names no source: every gradient in a frame

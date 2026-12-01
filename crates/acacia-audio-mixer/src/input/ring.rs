@@ -1,8 +1,9 @@
 //! The capture ring between the device callback and the game thread.
 
 use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_pcm::ClockStamp;
 use acacia_audio_pcm::{AudioPcmFormat, AudioPcmRead, AudioPcmReadInternal, CaptureBlock, CaptureTimestamp};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_audio_clock::DspClock;
@@ -11,42 +12,6 @@ use acacia_audio_voice::{drift::AudioInputDriftStatus, voice::stream::StreamingV
 use super::{AudioInputDiagnostics, AudioInputPosition};
 #[cfg(feature = "test-support")]
 use acacia_audio_pcm::AudioTimestampSource;
-/// The pair (frames captured, DSP sample at that moment) written by the
-/// device callback and read by the game. A sequence lock keeps the two
-/// values of one write together without blocking the callback.
-#[derive(Default)]
-pub struct ClockStamp {
-    sequence: AtomicU64,
-    captured: AtomicU64,
-    dsp_sample: AtomicU64,
-}
-
-impl ClockStamp {
-    pub fn store(&self, captured: u64, dsp_sample: u64) {
-        let sequence = self.sequence.load(Ordering::Relaxed);
-        self.sequence.store(sequence.wrapping_add(1), Ordering::Relaxed);
-        fence(Ordering::Release);
-        self.captured.store(captured, Ordering::Relaxed);
-        self.dsp_sample.store(dsp_sample, Ordering::Relaxed);
-        self.sequence.store(sequence.wrapping_add(2), Ordering::Release);
-    }
-
-    pub fn load(&self) -> (u64, u64) {
-        loop {
-            let before = self.sequence.load(Ordering::Acquire);
-            if before & 1 == 1 {
-                std::hint::spin_loop();
-                continue;
-            }
-            let captured = self.captured.load(Ordering::Relaxed);
-            let dsp_sample = self.dsp_sample.load(Ordering::Relaxed);
-            fence(Ordering::Acquire);
-            if self.sequence.load(Ordering::Relaxed) == before {
-                return (captured, dsp_sample);
-            }
-        }
-    }
-}
 
 /// What both ends of the ring see.
 #[derive(Default)]

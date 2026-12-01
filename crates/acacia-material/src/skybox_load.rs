@@ -13,7 +13,6 @@ use acacia_render3d::skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 use acacia_shader::ShaderVariantCache;
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::image_wgpu_format;
 use crate::sky_feature::SkyboxPipelineRes;
 
 /// Retains the selected sky's handles so reloads keep the same asset identity.
@@ -274,7 +273,7 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
 /// format the faces use.
 fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[&Texture; 6]) -> Option<GpuTextureId> {
     let first = faces[0];
-    let format = image_wgpu_format(first.format, TextureColorSpace::Srgb);
+    let format = acacia_render::texture_upload::image_texture_format(first.format, TextureColorSpace::Srgb);
     let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)

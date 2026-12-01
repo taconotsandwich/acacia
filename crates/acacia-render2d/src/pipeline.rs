@@ -19,7 +19,7 @@ use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
     BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthStencilState, MultisampleState, PrimitiveState,
     PrimitiveTopology, SamplerBindingType, ShaderStages, StencilState, TextureFormat, TextureSampleType,
-    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+    TextureViewDimension,
 };
 #[cfg(feature = "shader-authoring")]
 use acacia_shader::ShaderVariantSet;
@@ -90,27 +90,6 @@ pub enum SpriteTargetSpace {
     /// as the 2D lighting pass reads the lit sprites before it stores them in
     /// its own target.
     Linear,
-}
-
-/// Vertex buffer layout for [`SpriteQuadVertex`].
-pub fn quad_vertex_buffer_layout() -> VertexBufferLayout {
-    const ATTRS: &[VertexAttribute] = &[
-        VertexAttribute {
-            format: VertexFormat::Float32x2,
-            offset: 0,
-            shader_location: 0,
-        },
-        VertexAttribute {
-            format: VertexFormat::Float32x2,
-            offset: 8,
-            shader_location: 1,
-        },
-    ];
-    VertexBufferLayout::new(
-        std::mem::size_of::<SpriteQuadVertex>() as u64,
-        VertexStepMode::Vertex,
-        ATTRS.to_vec(),
-    )
 }
 
 /// Resolve the baked sprite package for `color_format`, `alpha_mode` and the
@@ -339,7 +318,10 @@ pub fn create_sprite_pipeline(
         immediate_size: 0,
     })?;
 
-    let mut vertex_layouts = vec![quad_vertex_buffer_layout(), instance::vertex_buffer_layout()];
+    let mut vertex_layouts = vec![
+        acacia_render::unit_quad_vertex_buffer_layout(std::mem::size_of::<SpriteQuadVertex>() as u64),
+        instance::vertex_buffer_layout(),
+    ];
     if desc.motion_layout.is_some() {
         vertex_layouts.push(crate::render_feature::motion::previous_vertex_layout());
     }

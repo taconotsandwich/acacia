@@ -2,22 +2,19 @@
 //! resolves with: the scene colour, the history, the view's depth, its
 //! motion, a linear sampler, the parameters and its reactive pixels.
 
+use crate::fullscreen::{SingleFullscreenPipelineDesc, create_single_layout_fullscreen_pipeline};
 use acacia_core::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    Sampler, ShaderModuleDescriptor, TextureView, VertexState,
+    RenderPipeline, Sampler, ShaderModuleDescriptor, TextureView,
 };
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderResources;
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
-    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
+    SamplerDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
 };
-use acacia_rhi::{
-    BufferUsages, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderStages, TextureAspect,
-    TextureFormat,
-};
+use acacia_rhi::{BufferUsages, ShaderStages, TextureAspect, TextureFormat};
 
 use crate::uniforms::TemporalAaParamsGpu;
 
@@ -40,43 +37,18 @@ impl ResolvePipeline {
             label: Some("temporal_aa"),
             package,
         })?;
-        let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-            label: Some("temporal_resolve"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        })?;
-        let targets = [Some(ColorTargetState {
-            format,
-            blend: None,
-            write_mask: ColorWrites::ALL,
-        })];
-        let pipeline = gpu.create_render_pipeline(&RenderPipelineDescriptor {
-            label: Some("temporal_resolve"),
-            layout: Some(&pipeline_layout),
-            vertex: VertexState {
+        let pipeline = create_single_layout_fullscreen_pipeline(
+            gpu,
+            SingleFullscreenPipelineDesc {
+                label: "temporal_resolve",
+                bind_group_layout: &layout,
                 module: &module,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: PipelineCompilationOptions::default(),
+                fragment_entry: "fs_main",
+                target_format: format,
+                blend: None,
+                sample_count,
             },
-            primitive: PrimitiveState {
-                topology: PrimitiveTopology::TriangleList,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: MultisampleState {
-                count: sample_count,
-                ..Default::default()
-            },
-            fragment: Some(FragmentState {
-                module: &module,
-                entry_point: Some("fs_main"),
-                targets: &targets,
-                compilation_options: PipelineCompilationOptions::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        })?;
+        )?;
         Ok(Self { layout, pipeline })
     }
 }

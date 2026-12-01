@@ -28,6 +28,18 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         root_source: LIGHT2D,
         includes: &[
             (
+                "shaders/fullscreen.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl")),
+            ),
+            (
+                "shaders/common/fullscreen.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/common/fullscreen.wgsl")),
+            ),
+            (
+                "shaders/common/color.wgsl",
+                include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl")),
+            ),
+            (
                 "shaders/light2d/types.wgsl",
                 include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/types.wgsl")),
             ),

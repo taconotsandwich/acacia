@@ -3,18 +3,14 @@
 // UV then, without either frame's jitter. Binding-free; callers pass the
 // camera block they bind.
 #import "../public/render/camera.wgsl"
+#import "screen_uv.wgsl"
 
 // The smallest normal f16. An object whose motion rounds to zero writes this
 // instead, since a zero texel is one no object drew.
 const MOTION_NONZERO: f32 = 6.1035156e-5;
 
 fn clip_to_uv(clip: vec4<f32>) -> vec2<f32> {
-    let ndc = clip.xy / clip.w;
-    return vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-}
-
-fn uv_to_ndc(uv: vec2<f32>) -> vec2<f32> {
-    return vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    return ndc_to_uv(clip.xy / clip.w);
 }
 
 // The motion an object writes, from the unjittered clip positions of its

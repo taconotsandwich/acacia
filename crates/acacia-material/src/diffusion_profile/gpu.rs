@@ -3,7 +3,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 
 use super::DiffusionProfileTable;
-use crate::upload_snapshot::UploadSnapshot;
+use acacia_gpu::UploadSnapshot;
 
 /// The one uniform-buffer projection of the stable CPU profile table.
 pub(crate) struct DiffusionProfileGpu {

@@ -18,8 +18,8 @@ use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers, api::Shad
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, StorageTextureAccess,
-    TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
+    TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_rhi::{BufferUsages, ShaderStages, TextureFormat};
 use glam::Mat4;

@@ -269,6 +269,6 @@ pub(super) fn require_confined_directory(root: &Path, path: &Path) -> Result<(),
 }
 
 pub(super) fn sync_directory(path: &Path) -> Result<(), AssetRegistryError> {
-    crate::durable_fs::sync_directory(path)?;
+    acacia_paths::durable_fs::sync_directory(path)?;
     Ok(())
 }

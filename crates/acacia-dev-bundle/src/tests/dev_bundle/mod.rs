@@ -164,7 +164,7 @@ fn package_artifact_plan_is_split_from_command_runner() {
 
 #[test]
 fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
-    let root = workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
 
     let plan = prepare_bundle_plan(&root, "test-editor-core", "acacia-editor").unwrap();
 
@@ -259,7 +259,7 @@ fn headed_artifacts_build_tools_before_authored_applications() {
 
 #[test]
 fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
-    let root = workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
     for (selector, must_have_cli, must_omit_cli, must_have_play_child, must_omit_play_child) in [
         (
             "core",
@@ -558,7 +558,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
 /// bundle flavor upholds.
 #[test]
 fn headless_and_full_engine_profiles_both_stage_the_cli() {
-    let root = workspace_root().unwrap();
+    let root = acacia_dev_support::workspace_root().unwrap();
 
     let headless = prepare_bundle_plan(&root, "test-headless", "headless").unwrap();
     assert!(

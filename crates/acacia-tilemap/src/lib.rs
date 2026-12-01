@@ -171,11 +171,23 @@ pub const TILEMAP_DISPLAY_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = 
 pub const TILEMAP_LIT_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[TILEMAP_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
+const TILEMAP_INCLUDES: &[(&str, &str)] = &[
+    (
+        "shaders/common/view_uniform.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/view_uniform.wgsl")),
+    ),
+    (
+        "shaders/common/color.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl")),
+    ),
+];
+
+#[cfg(feature = "shader-authoring")]
 const TILEMAP_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::ShaderVariantSet {
     name: pipeline::TILEMAP_SHADER,
     root_path: "tilemap.wgsl",
     root_source: TILEMAP_SHADER_SRC,
-    includes: &[],
+    includes: TILEMAP_INCLUDES,
     define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
 };
 
@@ -184,6 +196,6 @@ const TILEMAP_LIT_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::Shad
     name: pipeline::TILEMAP_LIT_SHADER,
     root_path: "tilemap.wgsl",
     root_source: TILEMAP_SHADER_SRC,
-    includes: &[],
+    includes: TILEMAP_INCLUDES,
     define_sets: &[&["LIT_TARGET"]],
 };

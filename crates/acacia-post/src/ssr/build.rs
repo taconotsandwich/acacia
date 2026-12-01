@@ -10,8 +10,7 @@ macro_rules! ssr_build {
             let shader_packages = Arc::new(SsrShaderPackages::from_world(world));
             // The temporal state lives in the history of the camera view being
             // rendered; a graph built outside a view has none.
-            let (temporal_state, use_temporal) =
-                SsrTemporalState::of_view(world, vp_width, vp_height);
+            let (temporal_state, use_temporal) = SsrTemporalState::of_view(world, vp_width, vp_height);
             let attempt = SsrTemporalState::attempt(world, graph);
             let source_frame = temporal_state
                 .as_ref()
@@ -25,25 +24,16 @@ macro_rules! ssr_build {
                         .is_ok()
                 });
             let use_temporal = use_temporal && source_frame.is_some();
-            let trace_name = if use_temporal {
-                "ssr_trace"
-            } else {
-                "ssr_result"
-            };
+            let trace_name = if use_temporal { "ssr_trace" } else { "ssr_result" };
             let previous_depth = temporal_state
                 .as_ref()
                 .and_then(|state| state.previous_depth_texture());
             let current_exposure = attempt.as_ref().map_or(1.0, |attempt| attempt.pre_exposure);
-            let exposure_ratio =
-                source_frame.map_or(1.0, |source| current_exposure / source.pre_exposure);
-            let history_valid =
-                source_frame.is_some() && exposure_ratio.is_finite() && exposure_ratio > 0.0;
+            let exposure_ratio = source_frame.map_or(1.0, |source| current_exposure / source.pre_exposure);
+            let history_valid = source_frame.is_some() && exposure_ratio.is_finite() && exposure_ratio > 0.0;
             if let Some(attempt) = &attempt {
                 attempt.require_stages(
-                    HIZ_ENCODED
-                        | TRACE_ENCODED
-                        | HISTORY_ENCODED
-                        | if use_temporal { RESOLVE_ENCODED } else { 0 },
+                    HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED | if use_temporal { RESOLVE_ENCODED } else { 0 },
                 );
             }
             // Shared HiZ layout for the build and trace passes. A degenerate
@@ -57,11 +47,7 @@ macro_rules! ssr_build {
             let hiz_attempt = attempt.clone();
             graph.add_compute_pass("ssr_hiz", |b| {
                 b.read("depth_linear");
-                b.write_buffer(
-                    "ssr_hiz_pyramid",
-                    acacia_rhi::BufferUsages::STORAGE,
-                    hiz_buf_size,
-                );
+                b.write_buffer("ssr_hiz_pyramid", acacia_rhi::BufferUsages::STORAGE, hiz_buf_size);
                 b.set_compute_execute(move |ctx, res| {
                     if hiz_attempt
                         .as_ref()
@@ -97,18 +83,17 @@ macro_rules! ssr_build {
                     let Some(hiz_package) = hiz_shaders.hiz.as_ref() else {
                         return;
                     };
-                    let Ok((layout, mip0_pipeline, down_pipeline)) =
-                        build_ssr_hiz_pipelines(device, hiz_package)
+                    let Ok((layout, mip0_pipeline, down_pipeline)) = build_ssr_hiz_pipelines(device, hiz_package)
                     else {
                         return;
                     };
                     let mut bind_groups = Vec::with_capacity(hiz_levels as usize);
                     for level in 0..hiz_levels {
-                        let (dst_w, dst_h) = ssr_hiz_mip_dims(vp_width, vp_height, level);
+                        let (dst_w, dst_h) = acacia_render::hiz_mip_dims(vp_width, vp_height, level);
                         let (src_w, src_h) = if level == 0 {
                             (dst_w, dst_h)
                         } else {
-                            ssr_hiz_mip_dims(vp_width, vp_height, level - 1)
+                            acacia_render::hiz_mip_dims(vp_width, vp_height, level - 1)
                         };
                         let params = HiZParamsGpu {
                             src_offset: if level == 0 {
@@ -121,11 +106,9 @@ macro_rules! ssr_build {
                             dst_dims: [dst_w, dst_h].into(),
                         };
                         let stream = hiz_params.get(level as usize);
-                        let Ok(params_buffer) =
-                            stream.write(device, &params.encode(), |buffer, bytes| {
-                                ctx.write_buffer(buffer, 0, bytes);
-                            })
-                        else {
+                        let Ok(params_buffer) = stream.write(device, &params.encode(), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
+                        }) else {
                             return;
                         };
                         let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
@@ -269,8 +252,7 @@ macro_rules! ssr_build {
                     let Some(camera) = attempt.camera else {
                         return;
                     };
-                    let (proj, inv_proj, inv_view, view) =
-                        (camera.proj, camera.inv_proj, camera.inv_view, camera.view);
+                    let (proj, inv_proj, inv_view, view) = (camera.proj, camera.inv_proj, camera.inv_view, camera.view);
                     let params = SsrParamsGpu {
                         proj,
                         inv_proj,
@@ -280,19 +262,15 @@ macro_rules! ssr_build {
                         max_steps,
                         thickness,
                         max_distance,
-                        prev_view_proj: source_frame
-                            .map_or(Mat4::IDENTITY, |source| source.view_proj),
-                        inv_prev_view_proj: source_frame
-                            .map_or(Mat4::IDENTITY, |source| source.view_proj.inverse()),
+                        prev_view_proj: source_frame.map_or(Mat4::IDENTITY, |source| source.view_proj),
+                        inv_prev_view_proj: source_frame.map_or(Mat4::IDENTITY, |source| source.view_proj.inverse()),
                         exposure_ratio,
                         history_valid: u32::from(history_valid),
                         hiz_mip_count,
                     };
-                    let Ok(params_buffer) =
-                        params_stream.write(device, &params.encode(), |buffer, bytes| {
-                            ctx.write_buffer(buffer, 0, bytes);
-                        })
-                    else {
+                    let Ok(params_buffer) = params_stream.write(device, &params.encode(), |buffer, bytes| {
+                        ctx.write_buffer(buffer, 0, bytes);
+                    }) else {
                         return;
                     };
                     // Build (once) or fetch the cached SSR pipelines. The kernel
@@ -409,9 +387,10 @@ macro_rules! ssr_build {
                     b.read("depth_linear");
                     b.write_color("ssr_result", acacia_rhi::TextureFormat::Rgba16Float);
                     b.set_compute_execute(move |ctx, res| {
-                        if resolve_attempt.as_ref().is_some_and(|attempt| {
-                            !attempt.stages_ready(HIZ_ENCODED | TRACE_ENCODED)
-                        }) {
+                        if resolve_attempt
+                            .as_ref()
+                            .is_some_and(|attempt| !attempt.stages_ready(HIZ_ENCODED | TRACE_ENCODED))
+                        {
                             return;
                         }
                         let Some(&ssr_id) = res.resource_names.get("ssr_trace") else {
@@ -451,15 +430,11 @@ macro_rules! ssr_build {
                             return;
                         };
                         let device = res.gpu;
-                        let Ok((ssr_history, prev_depth)) =
-                            state.ensure_size(device, vp_width, vp_height)
-                        else {
+                        let Ok((ssr_history, prev_depth)) = state.ensure_size(device, vp_width, vp_height) else {
                             return;
                         };
-                        let history_view =
-                            ssr_history.create_view(&TextureViewDescriptor::default());
-                        let prev_depth_view =
-                            prev_depth.create_view(&TextureViewDescriptor::default());
+                        let history_view = ssr_history.create_view(&TextureViewDescriptor::default());
+                        let prev_depth_view = prev_depth.create_view(&TextureViewDescriptor::default());
                         let Some(attempt) = resolve_attempt.as_ref() else {
                             return;
                         };
@@ -480,18 +455,16 @@ macro_rules! ssr_build {
                             depth_reject: DISOCCLUSION_TOLERANCE,
                             exposure_ratio,
                         };
-                        let written =
-                            temporal_stream.write(device, &params.encode(), |buffer, bytes| {
-                                ctx.write_buffer(buffer, 0, bytes);
-                            });
+                        let written = temporal_stream.write(device, &params.encode(), |buffer, bytes| {
+                            ctx.write_buffer(buffer, 0, bytes);
+                        });
                         let Ok(uniform_buffer) = written else {
                             return;
                         };
                         let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
                             return;
                         };
-                        let Ok((bind_group_layout, pipeline)) =
-                            build_ssr_temporal_pipeline(device, temporal_package)
+                        let Ok((bind_group_layout, pipeline)) = build_ssr_temporal_pipeline(device, temporal_package)
                         else {
                             return;
                         };

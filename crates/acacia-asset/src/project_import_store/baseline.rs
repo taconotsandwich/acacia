@@ -149,7 +149,7 @@ fn install_head(
     let head = HeadFile::new(generation_sha256.clone());
     let staged_head = staging_root.join(format!("HEAD-{}", AssetId::new()));
     write_exclusive(&staged_head, &head.canonical_bytes()?)?;
-    crate::durable_fs::replace(&staged_head, &destination)?;
+    acacia_paths::durable_fs::replace(&staged_head, &destination)?;
     sync_directory(&baseline.root)
 }
 

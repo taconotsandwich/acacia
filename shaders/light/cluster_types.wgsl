@@ -24,3 +24,15 @@ struct LightCluster {
     probe_offset: u32,
     probe_count: u32,
 };
+
+// Cluster holding framebuffer pixel `frag_xy` at positive view-space depth `view_depth`.
+fn light_cluster_index_for(params: LightClusterParams, frag_xy: vec2<f32>, view_depth: f32) -> u32 {
+    let tiles = vec2<u32>(params.tile_count_x, params.tile_count_y);
+    let tile = min(vec2<u32>(frag_xy) / params.tile_size, tiles - 1u);
+    let near_plane = max(params.near_plane, 0.0001);
+    let far_plane = max(params.far_plane, near_plane + 0.0001);
+    let depth = clamp(view_depth, near_plane, far_plane);
+    let z_norm = clamp((depth - near_plane) / (far_plane - near_plane), 0.0, 0.99999);
+    let z_slice = min(u32(z_norm * f32(params.cluster_count_z)), params.cluster_count_z - 1u);
+    return (z_slice * tiles.y + tile.y) * tiles.x + tile.x;
+}

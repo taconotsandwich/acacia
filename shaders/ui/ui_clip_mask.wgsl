@@ -15,6 +15,8 @@
 //
 // Start with a filled stencil and erase every shape exterior; one bit holds the intersection.
 
+#import "ui_common.wgsl"
+
 struct UiClipView {
     view: mat4x4<f32>,
 }
@@ -37,19 +39,6 @@ struct UiClipMask {
 const KIND_ROUNDED_RECT: u32 = 1u;
 const KIND_ELLIPSE: u32 = 2u;
 const KIND_POLYGON: u32 = 3u;
-
-// The unit quad, as two triangles over six vertices.
-fn quad_corner(vertex_index: u32) -> vec2<f32> {
-    var corners = array<vec2<f32>, 6>(
-        vec2<f32>(0.0, 0.0),
-        vec2<f32>(1.0, 0.0),
-        vec2<f32>(0.0, 1.0),
-        vec2<f32>(0.0, 1.0),
-        vec2<f32>(1.0, 0.0),
-        vec2<f32>(1.0, 1.0),
-    );
-    return corners[vertex_index % 6u];
-}
 
 struct MaskOutput {
     @builtin(position) clip_position: vec4<f32>,

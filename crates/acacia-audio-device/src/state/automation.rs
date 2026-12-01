@@ -1,12 +1,12 @@
 use super::AudioState;
-use acacia_audio_clock::clock::automation::AutomationCurveInternal;
-use acacia_audio_clock::clock::automation::AutomationTrack;
-use acacia_audio_clock::clock::automation::control::AutomationHandleInternal;
-use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
+use acacia_audio_clock::clock::automation::control::{
+    ClockAutomationTargetInternal, ClockAutomationValidationInternal,
+};
+use acacia_audio_clock::clock::automation::{AutomationCurveInternal as _, AutomationTrack};
 use acacia_audio_clock::{AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget};
-use acacia_audio_core::AudioError;
+use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer_control::control::automation::{self, AutomationHost};
 use acacia_audio_mixer_control::control::effect_control::EffectControlInternal as _;
 use std::ops::RangeInclusive;
 
@@ -17,14 +17,11 @@ impl AudioState {
         target: ClockAutomationTarget,
         points: &[AutomationPoint],
     ) -> Result<AutomationHandle, AudioError> {
-        self.automation_track(target)?;
-        let handle = AutomationHandle::new(target);
-        self.install_automation(handle, AutomationCurve::new(points, &self.memory())?, false)?;
-        Ok(handle)
+        automation::schedule(self, target, points)
     }
 
     pub fn automation_points(&self, handle: AutomationHandle) -> Result<&[AutomationPoint], AudioError> {
-        Ok(self.automation_curve(handle)?.points())
+        automation::points(self, handle)
     }
 
     pub fn replace_automation(
@@ -32,13 +29,11 @@ impl AudioState {
         handle: AutomationHandle,
         points: &[AutomationPoint],
     ) -> Result<(), AudioError> {
-        self.automation_curve(handle)?;
-        self.install_automation(handle, AutomationCurve::new(points, &self.memory())?, false)
+        automation::replace(self, handle, points)
     }
 
     pub fn add_automation_point(&mut self, handle: AutomationHandle, point: AutomationPoint) -> Result<(), AudioError> {
-        let curve = self.automation_curve(handle)?.with_point(point, &self.memory())?;
-        self.install_automation(handle, curve, false)
+        automation::add_point(self, handle, point)
     }
 
     pub fn remove_automation_points(
@@ -46,17 +41,17 @@ impl AudioState {
         handle: AutomationHandle,
         range: RangeInclusive<u64>,
     ) -> Result<(), AudioError> {
-        let curve = self.automation_curve(handle)?.without_points(range, &self.memory())?;
-        self.install_automation(handle, curve, false)
+        automation::remove_points(self, handle, range)
     }
 
     pub fn cancel_automation(&mut self, handle: AutomationHandle) -> Result<(), AudioError> {
-        self.automation_curve(handle)?;
-        self.install_automation(handle, AutomationCurve::default(), true)
+        automation::cancel(self, handle)
     }
+}
 
-    fn automation_curve(&self, handle: AutomationHandle) -> Result<&AutomationCurve, AudioError> {
-        self.automation_track(handle.target())?.get(handle)
+impl AutomationHost for AudioState {
+    fn automation_memory(&self) -> AudioMemory {
+        self.memory()
     }
 
     fn automation_track(&self, target: ClockAutomationTarget) -> Result<&AutomationTrack, AudioError> {

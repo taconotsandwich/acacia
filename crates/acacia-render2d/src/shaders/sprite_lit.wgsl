@@ -21,13 +21,7 @@
 // The color output is linear light, whatever the attachment's format: the
 // `light2d` pass lights it and encodes the result for its own target.
 
-struct ViewUniform {
-    view_projection: mat4x4<f32>,
-};
-
-@group(0) @binding(0) var<uniform> view: ViewUniform;
-@group(1) @binding(0) var atlas_texture: texture_2d<f32>;
-@group(1) @binding(1) var atlas_sampler: sampler;
+#import "sprite_common.wgsl"
 @group(2) @binding(0) var normal_texture: texture_2d<f32>;
 @group(2) @binding(1) var normal_sampler: sampler;
 
@@ -37,20 +31,6 @@ struct ViewUniform {
 @group(3) @binding(1) var shadow_map_2d: texture_2d<f32>;
 #import "shaders/light2d/evaluate.wgsl"
 #endif
-
-struct VertexInput {
-    // Slot 0: unit quad.
-    @location(0) corner: vec2<f32>,
-    @location(1) uv: vec2<f32>,
-    // Slot 1: per-instance.
-    @location(2) affine_row0: vec3<f32>,
-    @location(3) affine_row1: vec3<f32>,
-    @location(4) region_uv: vec4<f32>,
-    @location(5) pivot: vec2<f32>,
-    @location(6) color: vec4<f32>,
-    @location(7) flags_atlas: u32,
-    @location(8) fill: vec4<f32>,
-};
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -69,13 +49,6 @@ struct FragmentOutput {
     @location(1) normal: vec4<f32>,
 };
 
-fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.04045);
-    let linear_lo = c / 12.92;
-    let linear_hi = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
-    return select(linear_hi, linear_lo, c <= cutoff);
-}
-
 fn safe_normalize(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
     let len_sq = dot(v, v);
     if (len_sq <= 0.00000001) {
@@ -87,32 +60,14 @@ fn safe_normalize(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
 
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
-    let pivoted = in.corner - in.pivot;
-    let world_pos = vec2<f32>(
-        dot(in.affine_row0, vec3<f32>(pivoted, 1.0)),
-        dot(in.affine_row1, vec3<f32>(pivoted, 1.0)),
-    );
+    let world_pos = sprite_position(in.corner, in.pivot, in.affine_row0, in.affine_row1);
     let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
 
     let flip_x = (in.flags_atlas & 1u) != 0u;
     let flip_y = (in.flags_atlas & 2u) != 0u;
-    var u = in.uv.x;
-    var v = in.uv.y;
-    if (flip_x) {
-        u = 1.0 - u;
-    }
-    if (flip_y) {
-        v = 1.0 - v;
-    }
-
     let region_min = in.region_uv.xy;
     let region_max = in.region_uv.zw;
-    // Invert V to match world-space +Y-up vs atlas +Y-down (see sprite.wgsl).
-    // Uses the same atlas convention as sprite.wgsl.
-    let uv = vec2<f32>(
-        mix(region_min.x, region_max.x, u),
-        mix(region_max.y, region_min.y, v),
-    );
+    let uv = sprite_flip_uv(in.uv, region_min, region_max, in.flags_atlas);
 
     var out: VertexOutput;
     out.clip_position = clip;
@@ -138,7 +93,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 #else
 fn fs_main(in: VertexOutput) -> FragmentOutput {
 #endif
-    // Atlas sample (same as the unlit shader).
     let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
     let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
@@ -174,11 +128,7 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     let color = sampled.rgb * tint_linear.rgb;
     // Fill mixes toward the fill colour and keeps the alpha mask (see
     // sprite.wgsl).
-#ifdef PREMULTIPLIED_ALPHA
-    let fill_linear = srgb_to_linear(in.fill.rgb) * sampled.a;
-#else
-    let fill_linear = srgb_to_linear(in.fill.rgb);
-#endif
+    let fill_linear = sprite_fill_linear(in.fill.rgb, sampled.a);
     let filled = mix(color, fill_linear, in.fill.a);
     // Premultiplied atlases blend `(One, OneMinusSrcAlpha)`, so the tint alpha
     // scales the RGB as well (see sprite.wgsl).
@@ -196,13 +146,6 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     out.normal = vec4<f32>(view_normal, 1.0);
     return out;
 #endif
-}
-
-// A triangle covering the viewport; see sprite.wgsl.
-@vertex
-fn vs_clear(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
-    let uv = vec2<f32>(f32((vertex_index << 1u) & 2u), f32(vertex_index & 2u));
-    return vec4<f32>(uv * 2.0 - vec2<f32>(1.0), 0.0, 1.0);
 }
 
 @fragment

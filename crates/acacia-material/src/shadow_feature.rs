@@ -22,7 +22,7 @@ use glam::{Mat4, Vec3, Vec4};
 
 use crate::light_buffer::MAX_LIGHTS_3D;
 use crate::material::MaterialPassMask;
-use crate::upload_snapshot::UploadSnapshot;
+use acacia_gpu::UploadSnapshot;
 
 mod casters;
 mod local_maps;

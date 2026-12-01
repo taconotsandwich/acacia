@@ -32,12 +32,26 @@ pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] =
     &[SPRITE_VARIANT, SPRITE_LIT_VARIANT, SPRITE_WORLD_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
+const SPRITE_COMMON_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_common.wgsl"));
+#[cfg(feature = "shader-authoring")]
+const COMMON_COLOR_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl"));
+#[cfg(feature = "shader-authoring")]
+const COMMON_VIEW_UNIFORM_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/view_uniform.wgsl"));
+#[cfg(feature = "shader-authoring")]
+const COMMON_FULLSCREEN_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/fullscreen.wgsl"));
+
+#[cfg(feature = "shader-authoring")]
 pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
     name: SPRITE_SHADER,
     root_path: "sprite.wgsl",
     root_source: SPRITE_SHADER_SRC,
     includes: &[
+        ("sprite_common.wgsl", SPRITE_COMMON_SRC),
+        ("shaders/common/color.wgsl", COMMON_COLOR_SRC),
+        ("shaders/common/view_uniform.wgsl", COMMON_VIEW_UNIFORM_SRC),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN_SRC),
         ("shaders/common/motion.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/common/motion.wgsl"))),
+        ("shaders/common/screen_uv.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"))),
         ("shaders/public/render/camera.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl"))),
     ],
     define_sets: DISPLAY_DEFINE_SETS,
@@ -50,7 +64,12 @@ pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
     name: "sprite_lit",
     root_path: "sprite_lit.wgsl",
     root_source: SPRITE_LIT_SHADER_SRC,
-    includes: &[],
+    includes: &[
+        ("sprite_common.wgsl", SPRITE_COMMON_SRC),
+        ("shaders/common/color.wgsl", COMMON_COLOR_SRC),
+        ("shaders/common/view_uniform.wgsl", COMMON_VIEW_UNIFORM_SRC),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN_SRC),
+    ],
     define_sets: LINEAR_DEFINE_SETS,
 };
 
@@ -60,6 +79,10 @@ pub const SPRITE_WORLD_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
     root_path: "sprite_lit.wgsl",
     root_source: SPRITE_LIT_SHADER_SRC,
     includes: &[
+        ("sprite_common.wgsl", SPRITE_COMMON_SRC),
+        ("shaders/common/color.wgsl", COMMON_COLOR_SRC),
+        ("shaders/common/view_uniform.wgsl", COMMON_VIEW_UNIFORM_SRC),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN_SRC),
         ("shaders/light2d/types.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/types.wgsl"))),
         ("shaders/light2d/evaluate.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/evaluate.wgsl"))),
     ],

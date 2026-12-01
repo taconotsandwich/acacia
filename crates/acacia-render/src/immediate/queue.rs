@@ -86,33 +86,8 @@ impl ImmediateDrawQueue {
     }
 
     pub fn push_wire_box_to(&mut self, layer: ImmediateDrawLayer, min: [f32; 3], max: [f32; 3], color: [f32; 4]) {
-        let corners = [
-            [min[0], min[1], min[2]],
-            [max[0], min[1], min[2]],
-            [max[0], max[1], min[2]],
-            [min[0], max[1], min[2]],
-            [min[0], min[1], max[2]],
-            [max[0], min[1], max[2]],
-            [max[0], max[1], max[2]],
-            [min[0], max[1], max[2]],
-        ];
-
-        let edges: [(usize, usize); 12] = [
-            (0, 1),
-            (1, 2),
-            (2, 3),
-            (3, 0),
-            (4, 5),
-            (5, 6),
-            (6, 7),
-            (7, 4),
-            (0, 4),
-            (1, 5),
-            (2, 6),
-            (3, 7),
-        ];
-
-        for (a, b) in edges {
+        let corners = crate::aabb_corners(min, max);
+        for (a, b) in crate::WIRE_BOX_EDGES {
             self.push_line_to(layer, corners[a], corners[b], color);
         }
     }

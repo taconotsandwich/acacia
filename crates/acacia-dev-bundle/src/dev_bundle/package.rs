@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::target_platform::TargetPlatform;
+use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
 use super::{
     file_ops::{copy_dir_contents, remove_dir_if_exists, write_text_file},

@@ -9,7 +9,6 @@ use acacia_gpu::{
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::Handle as GpuHandle;
 

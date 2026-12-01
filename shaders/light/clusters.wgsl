@@ -22,15 +22,7 @@ struct LightList {
 // The cluster holding the pixel at `frag_xy` (framebuffer pixels) and
 // `view_depth` in front of the camera.
 fn light_cluster_index(frag_xy: vec2<f32>, view_depth: f32) -> u32 {
-    let params = light_cluster_params;
-    let tiles = vec2<u32>(params.tile_count_x, params.tile_count_y);
-    let tile = min(vec2<u32>(frag_xy) / params.tile_size, tiles - 1u);
-    let near_plane = max(params.near_plane, 0.0001);
-    let far_plane = max(params.far_plane, near_plane + 0.0001);
-    let depth = clamp(view_depth, near_plane, far_plane);
-    let z_norm = clamp((depth - near_plane) / (far_plane - near_plane), 0.0, 0.99999);
-    let z_slice = min(u32(z_norm * f32(params.cluster_count_z)), params.cluster_count_z - 1u);
-    return (z_slice * tiles.y + tile.y) * tiles.x + tile.x;
+    return light_cluster_index_for(light_cluster_params, frag_xy, view_depth);
 }
 
 // The lights reaching the pixel at `frag_xy` and `view_depth`.

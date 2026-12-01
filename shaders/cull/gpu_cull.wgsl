@@ -13,6 +13,7 @@
 // Production dispatch uses the single-phase cs_main entry point.
 
 #import "../common/instance.wgsl"
+#import "../common/hiz.wgsl"
 #import "hiz_test.wgsl"
 
 struct CullParams {
@@ -91,23 +92,12 @@ fn frustum_cull(center: vec3<f32>, radius: f32) -> bool {
 /// Sample the HiZ pyramid at a given mip level and UV coordinate.
 /// The pyramid is stored as a flat buffer with mip levels laid out sequentially.
 fn sample_hiz(uv: vec2<f32>, mip: u32) -> f32 {
-    // Compute the offset into the flat buffer for this mip level.
-    var offset = 0u;
-    let base_w = u32(params.viewport_size.x);
-    let base_h = u32(params.viewport_size.y);
-    for (var i = 0u; i < mip; i = i + 1u) {
-        let w = max(base_w >> i, 1u);
-        let h = max(base_h >> i, 1u);
-        offset = offset + w * h;
-    }
-
-    let mip_w = max(base_w >> mip, 1u);
-    let mip_h = max(base_h >> mip, 1u);
-
-    let x = clamp(u32(uv.x * f32(mip_w)), 0u, mip_w - 1u);
-    let y = clamp(u32(uv.y * f32(mip_h)), 0u, mip_h - 1u);
-
-    return hiz_pyramid[offset + y * mip_w + x];
+    let base = vec2<u32>(u32(params.viewport_size.x), u32(params.viewport_size.y));
+    let offset = hiz_mip_offset(base, mip);
+    let dims = hiz_mip_dims(base, mip);
+    let x = clamp(u32(uv.x * f32(dims.x)), 0u, dims.x - 1u);
+    let y = clamp(u32(uv.y * f32(dims.y)), 0u, dims.y - 1u);
+    return hiz_pyramid[offset + y * dims.x + x];
 }
 
 /// Perform HiZ occlusion culling on a bounding sphere.

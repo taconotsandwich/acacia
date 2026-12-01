@@ -1,6 +1,8 @@
 use std::collections::HashSet;
 use std::num::NonZeroU64;
 
+use acacia_binary::{BinaryError, binary_io::ByteReader};
+
 use super::ecs_ir_ownership::EcsIrEntityOwner;
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 use crate::replication::entity::NetworkEntityId;
@@ -413,24 +415,19 @@ fn checked_extend(output: &mut Vec<u8>, bytes: &[u8]) -> Result<(), EcsIrWireErr
     Ok(())
 }
 
-struct Cursor<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-}
+struct Cursor<'a>(ByteReader<'a>);
 
 impl<'a> Cursor<'a> {
     const fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
+        Self(ByteReader::new(bytes))
     }
 
     fn read_u32(&mut self) -> Result<u32, EcsIrWireError> {
-        let bytes = self.read_array::<4>()?;
-        Ok(u32::from_le_bytes(bytes))
+        self.0.read_u32().map_err(|_| EcsIrWireError::Truncated)
     }
 
     fn read_u64(&mut self) -> Result<u64, EcsIrWireError> {
-        let bytes = self.read_array::<8>()?;
-        Ok(u64::from_le_bytes(bytes))
+        self.0.read_u64().map_err(|_| EcsIrWireError::Truncated)
     }
 
     fn read_count(&mut self, maximum: usize, limit_error: EcsIrWireError) -> Result<usize, EcsIrWireError> {
@@ -455,26 +452,22 @@ impl<'a> Cursor<'a> {
     }
 
     fn read_bytes(&mut self, length: usize) -> Result<&'a [u8], EcsIrWireError> {
-        let end = self.offset.checked_add(length).ok_or(EcsIrWireError::LengthOverflow)?;
-        let bytes = self.bytes.get(self.offset..end).ok_or(EcsIrWireError::Truncated)?;
-        self.offset = end;
-        Ok(bytes)
+        self.0.read_bytes(length).map_err(|error| match error {
+            BinaryError::Length { .. } => EcsIrWireError::LengthOverflow,
+            _ => EcsIrWireError::Truncated,
+        })
     }
 
     fn read_array<const N: usize>(&mut self) -> Result<[u8; N], EcsIrWireError> {
-        self.read_bytes(N)?.try_into().map_err(|_| EcsIrWireError::Truncated)
+        self.0.read_array::<N>().map_err(|_| EcsIrWireError::Truncated)
     }
 
     fn remaining(&self) -> usize {
-        self.bytes.len() - self.offset
+        self.0.remaining()
     }
 
     fn finish(self) -> Result<(), EcsIrWireError> {
-        if self.offset == self.bytes.len() {
-            Ok(())
-        } else {
-            Err(EcsIrWireError::TrailingBytes)
-        }
+        self.0.finish().map_err(|_| EcsIrWireError::TrailingBytes)
     }
 }
 

@@ -69,7 +69,11 @@ pub fn emit(
     let mut out = String::new();
     let _ = writeln!(out, "// {}", graph.name);
     out.push_str("#import \"../common/uniforms.wgsl\"\n");
-    out.push_str("#import \"../common/vertex.wgsl\"\n\n");
+    out.push_str("#import \"../common/vertex.wgsl\"\n");
+    if ctx.helpers.contains("sg_linear_to_srgb") || ctx.helpers.contains("sg_srgb_to_linear") {
+        out.push_str("#import \"../common/color.wgsl\"\n");
+    }
+    out.push('\n');
     out.push_str(&emit_bindings(&ctx.layout));
     // Shared helper functions, emitted once, in deterministic order, before the
     // fragment so they are declared before use.

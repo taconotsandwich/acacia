@@ -147,12 +147,7 @@ impl GitCache {
 }
 
 fn simple_hash(s: &str) -> String {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for byte in s.bytes() {
-        hash ^= byte as u64;
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    format!("{hash:016x}")[..8].to_string()
+    format!("{:016x}", acacia_core::fnv1a64(s.as_bytes()))[..8].to_string()
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-#import "../common/instance.wgsl"
+#import "shadow_depth_common.wgsl"
 
 // light/shadow_depth_multiview.wgsl - Depth-only multiview cascade pass.
 //
@@ -17,28 +17,12 @@ struct CascadeViewProjections {
 @group(0) @binding(0)
 var<uniform> cascades: CascadeViewProjections;
 
-struct ModelUniforms {
-    model: mat4x4<f32>,
-};
-
-@group(1) @binding(0)
-var<uniform> model: ModelUniforms;
-
-#ifdef STORAGE_INSTANCES
-@group(1) @binding(1)
-var<storage, read> instances: array<InstanceData>;
-#endif
-
 @vertex
 fn vs_main(
     @location(0) position: vec3<f32>,
     @builtin(view_index) view: u32,
     @builtin(instance_index) instance_index: u32,
 ) -> @builtin(position) vec4<f32> {
-#ifdef STORAGE_INSTANCES
-    let m = instances[instance_index].model_matrix;
-#else
-    let m = model.model;
-#endif
+    let m = shadow_model_matrix(instance_index);
     return cascades.light_vp[view] * m * vec4<f32>(position, 1.0);
 }

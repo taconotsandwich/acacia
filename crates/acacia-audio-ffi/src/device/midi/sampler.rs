@@ -1,5 +1,6 @@
 use super::*;
-use crate::device::FfiAudioPlayOptions;
+use crate::device::options::FfiAudioPlayOptions;
+use crate::device::playback_common::Playback;
 use crate::device::voice::with_audio_state_mut;
 use crate::ffi_types::FfiAudioPreset;
 use crate::ffi_types::{
@@ -16,85 +17,9 @@ use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 
 pub mod types;
 
-/// The voice settings every MIDI play export passes beside its sampler
-/// configuration: play options, spatializer name bytes, an optional preset
-/// and marker positions.
-struct Playback<'a> {
-    options: In<'a, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'a, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'a, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'a, FfiAudioMixMatrix>,
-    ambisonic: In<'a, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-}
-
-/// The play options `playback` describes for a voice at `placement`, with
-/// the storage they reserve in `memory`.
-///
 /// # Safety
 ///
-/// The contract of [`play`].
-unsafe fn play_options(
-    playback: Playback<'_>,
-    placement: Option<Placement>,
-    memory: &acacia_audio_core::AudioMemory,
-) -> Result<crate::device::options::ResolvedPlayOptions, StatusCode> {
-    // SAFETY: the caller passes `spatializer_ptr` as `spatializer_len`
-    // readable bytes, or a zero length.
-    let spatializer = unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) }
-        .map_err(|err| report("spatializer_ptr", err))?;
-    // SAFETY: the caller passes the preset's arrays as this function's
-    // contract states.
-    let preset = unsafe { crate::device::preset::optional(playback.preset) }?;
-    // SAFETY: the caller passes `markers_ptr` as `markers_len` readable
-    // floats, or a zero length.
-    let markers = unsafe { crate::device::marker_positions(playback.markers_ptr, playback.markers_len) }?;
-    // SAFETY: the caller passes the concurrency groups as this function's
-    // contract states.
-    let concurrency = unsafe { crate::device::concurrency::resolve_options(playback.concurrency) }
-        .map_err(status_from_audio_error)?;
-    // SAFETY: the caller passes the matrix gains as this function's contract
-    // states.
-    let mix_matrix = unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) }
-        .map_err(status_from_audio_error)?;
-    // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
-    // or a zero length.
-    let curve = unsafe { crate::device::attenuation::curve(playback.curve_ptr, playback.curve_len) }?;
-    let mut options = crate::device::resolve_play_options(
-        playback.options,
-        spatializer,
-        preset,
-        markers,
-        concurrency,
-        mix_matrix,
-        playback.ambisonic,
-        curve,
-        None,
-        placement.is_some(),
-        memory,
-    )
-    .map_err(status_from_audio_error)?;
-    options.placement = placement;
-    Ok(options)
-}
-
-/// # Safety
-///
-/// `playback.spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0. A non-null preset has nested arrays that are null
-/// or point to readable storage for their declared counts. `markers_ptr`
-/// points to `markers_len` readable floats, or `markers_len` is 0.
-/// A non-null concurrency has a group array that is null or points to
-/// `group_count` readable groups, each naming `length` readable bytes.
-/// A non-null `mix_matrix` has gains that are null or point to
-/// `gain_count` readable floats.
-/// `curve_ptr` points to `curve_len` readable attenuation points, or
-/// `curve_len` is 0.
+/// The contract of [`acacia_audio_play_midi`].
 unsafe fn play(
     bank: u64,
     timeline: u64,
@@ -112,9 +37,10 @@ unsafe fn play(
             .then(|| file::timeline(timeline, |value| Ok(value.clone())))
             .transpose()?;
         let memory = read_resource::<AudioState, _>(AudioState::memory)?;
-        // SAFETY: the caller passes `playback` as this function's contract
-        // states.
-        let options = unsafe { play_options(playback, placement, &memory) }?;
+        // SAFETY: the caller passes `playback` as this function's contract states.
+        let options = unsafe { playback.prepare() }?
+            .into_options(placement, &memory)
+            .map_err(status_from_audio_error)?;
         Ok::<_, StatusCode>((sampler, out, bank, timeline, options))
     })();
     let (sampler, out, bank, timeline, options) = match prepared {
@@ -211,14 +137,16 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
 ) -> StatusCode {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
-        let placement = match dimension {
-            #[cfg(feature = "dimension-2d")]
-            2 => Some(Placement::At2D(glam::Vec2::new(x, y))),
-            #[cfg(feature = "dimension-3d")]
-            3 => Some(Placement::At3D(glam::Vec3::new(x, y, z))),
-            _ => return value::invalid("MIDI spatial dimension is unavailable"),
+        let placement = match crate::device::playback_common::resolve_placement_at(
+            dimension,
+            x,
+            y,
+            z,
+            "MIDI spatial dimension is unavailable",
+        ) {
+            Ok(placement) => placement,
+            Err(status) => return status,
         };
-        let _ = (x, y, z);
         let playback = Playback {
             options,
             spatializer_ptr,
@@ -233,7 +161,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
             curve_len,
         };
         // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(bank, timeline, sampler, playback, placement, out) }
+        unsafe { play(bank, timeline, sampler, playback, Some(placement), out) }
     }
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     {
@@ -293,7 +221,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
     {
         let placement = match crate::device::placement::attached(entity, dimension) {
             Ok(placement) => placement,
-            Err(error) => return error,
+            Err(status) => return status,
         };
         let playback = Playback {
             options,

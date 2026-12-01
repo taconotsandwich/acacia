@@ -2,6 +2,15 @@ use std::collections::BTreeSet;
 
 use super::{Shader, ShaderCodecError};
 use crate::VariantKey;
+#[cfg(any(feature = "authoring", test))]
+use crate::byte_codec::Writer;
+use crate::byte_codec::{CodecError, Reader};
+
+impl CodecError for ShaderCodecError {
+    fn from_codec_message(reason: String) -> Self {
+        Self::new(reason)
+    }
+}
 #[cfg(feature = "compute")]
 use acacia_gpu::{
     ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
@@ -15,7 +24,7 @@ const VERSION: u32 = 1;
 
 #[cfg(any(feature = "authoring", test))]
 pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
-    let mut writer = Writer::default();
+    let mut writer = Writer::<ShaderCodecError>::default();
     writer.bytes(MAGIC);
     writer.u32(VERSION);
     writer.string(&asset.key.shader, "shader key")?;
@@ -36,7 +45,7 @@ pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
     }
     #[cfg(not(feature = "compute"))]
     writer.u8(0);
-    Ok(writer.output)
+    Ok(writer.into_vec())
 }
 
 pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
@@ -100,7 +109,10 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
 }
 
 #[cfg(all(feature = "compute", any(feature = "authoring", test)))]
-fn encode_compute(writer: &mut Writer, metadata: &ComputeShaderMetadata) -> Result<(), ShaderCodecError> {
+fn encode_compute(
+    writer: &mut Writer<ShaderCodecError>,
+    metadata: &ComputeShaderMetadata,
+) -> Result<(), ShaderCodecError> {
     writer.count(metadata.kernels().len(), "kernel count")?;
     for kernel in metadata.kernels() {
         writer.string(&kernel.name, "kernel name")?;
@@ -154,7 +166,7 @@ fn encode_compute(writer: &mut Writer, metadata: &ComputeShaderMetadata) -> Resu
 }
 
 #[cfg(feature = "compute")]
-fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, ShaderCodecError> {
+fn decode_compute(reader: &mut Reader<'_, ShaderCodecError>) -> Result<ComputeShaderMetadata, ShaderCodecError> {
     let mut kernels = Vec::new();
     for _ in 0..reader.count("kernel count", 20)? {
         let name = reader.string("kernel name")?;
@@ -228,120 +240,4 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
         reader.usize("uniform data size")?,
     )
     .map_err(|error| ShaderCodecError::new(error.to_string()))
-}
-
-#[cfg(any(feature = "authoring", test))]
-#[derive(Default)]
-struct Writer {
-    output: Vec<u8>,
-}
-
-#[cfg(any(feature = "authoring", test))]
-impl Writer {
-    fn bytes(&mut self, value: &[u8]) {
-        self.output.extend_from_slice(value);
-    }
-
-    fn u8(&mut self, value: u8) {
-        self.output.push(value);
-    }
-
-    fn u32(&mut self, value: u32) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    #[cfg(feature = "compute")]
-    fn u64(&mut self, value: u64) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    #[cfg(feature = "compute")]
-    fn usize(&mut self, value: usize, field: &str) -> Result<(), ShaderCodecError> {
-        self.u64(u64::try_from(value).map_err(|_| ShaderCodecError::new(format!("{field} exceeds u64")))?);
-        Ok(())
-    }
-
-    fn count(&mut self, value: usize, field: &str) -> Result<(), ShaderCodecError> {
-        self.u32(u32::try_from(value).map_err(|_| ShaderCodecError::new(format!("{field} exceeds u32")))?);
-        Ok(())
-    }
-
-    fn string(&mut self, value: &str, field: &str) -> Result<(), ShaderCodecError> {
-        self.count(value.len(), field)?;
-        self.bytes(value.as_bytes());
-        Ok(())
-    }
-}
-
-struct Reader<'a> {
-    remaining: &'a [u8],
-}
-
-impl<'a> Reader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { remaining: bytes }
-    }
-
-    fn take(&mut self, length: usize, field: &str) -> Result<&'a [u8], ShaderCodecError> {
-        if length > self.remaining.len() {
-            return Err(ShaderCodecError::new(format!("truncated {field}")));
-        }
-        let (value, remaining) = self.remaining.split_at(length);
-        self.remaining = remaining;
-        Ok(value)
-    }
-
-    fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], ShaderCodecError> {
-        self.take(N, field)?
-            .try_into()
-            .map_err(|_| ShaderCodecError::new(format!("truncated {field}")))
-    }
-
-    fn u8(&mut self, field: &str) -> Result<u8, ShaderCodecError> {
-        Ok(self.array::<1>(field)?[0])
-    }
-
-    fn u32(&mut self, field: &str) -> Result<u32, ShaderCodecError> {
-        Ok(u32::from_le_bytes(self.array(field)?))
-    }
-
-    #[cfg(feature = "compute")]
-    fn u64(&mut self, field: &str) -> Result<u64, ShaderCodecError> {
-        Ok(u64::from_le_bytes(self.array(field)?))
-    }
-
-    #[cfg(feature = "compute")]
-    fn usize(&mut self, field: &str) -> Result<usize, ShaderCodecError> {
-        usize::try_from(self.u64(field)?).map_err(|_| ShaderCodecError::new(format!("{field} exceeds usize")))
-    }
-
-    fn count(&mut self, field: &str, minimum_size: usize) -> Result<usize, ShaderCodecError> {
-        let count = self.u32(field)? as usize;
-        if minimum_size > 0 && count > self.remaining.len() / minimum_size {
-            return Err(ShaderCodecError::new(format!("{field} exceeds remaining input")));
-        }
-        Ok(count)
-    }
-
-    fn string(&mut self, field: &str) -> Result<String, ShaderCodecError> {
-        let length = self.u32(field)? as usize;
-        std::str::from_utf8(self.take(length, field)?)
-            .map(str::to_owned)
-            .map_err(|_| ShaderCodecError::new(format!("{field} is not UTF-8")))
-    }
-
-    #[cfg(feature = "compute")]
-    fn boolean(&mut self, field: &str) -> Result<bool, ShaderCodecError> {
-        match self.u8(field)? {
-            0 => Ok(false),
-            1 => Ok(true),
-            value => Err(ShaderCodecError::new(format!(
-                "{field} has invalid boolean value {value}"
-            ))),
-        }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.remaining.is_empty()
-    }
 }

@@ -1,4 +1,4 @@
-use std::{io::Write, path::Path};
+use std::path::Path;
 
 use acacia_validation::acceptance_summary::AcceptanceSummary;
 
@@ -45,24 +45,11 @@ pub fn write_acceptance_summary(args: &[String]) -> Result<(), String> {
 }
 
 fn persist(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("acceptance summary has no parent: {}", path.display()))?;
-    std::fs::create_dir_all(parent)
-        .map_err(|error| format!("create acceptance summary directory {}: {error}", parent.display()))?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)
-        .map_err(|error| format!("create temporary acceptance summary in {}: {error}", parent.display()))?;
-    temporary
-        .write_all(bytes)
-        .map_err(|error| format!("write temporary acceptance summary for {}: {error}", path.display()))?;
-    temporary
-        .as_file()
-        .sync_all()
-        .map_err(|error| format!("sync temporary acceptance summary for {}: {error}", path.display()))?;
-    temporary
-        .persist(path)
-        .map_err(|error| format!("persist acceptance summary {}: {}", path.display(), error.error))?;
-    Ok(())
+    if path.parent().is_none() {
+        return Err(format!("acceptance summary has no parent: {}", path.display()));
+    }
+    acacia_paths::durable_fs::atomic_write(path, bytes)
+        .map_err(|error| format!("persist acceptance summary {}: {error}", path.display()))
 }
 
 #[cfg(test)]

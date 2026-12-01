@@ -14,7 +14,7 @@ use acacia_binary::{BinaryError, binary_io::read_bytes};
 use acacia_core::{Resource, SaveDocument, SaveSlotInfo};
 use std::sync::Arc;
 
-use std::path::PathBuf;
+use std::path::{Component, Path, PathBuf};
 
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
@@ -39,6 +39,37 @@ pub enum PersistenceError {
 }
 
 /// Every `acacia-binary` encode or decode failure is invalid persistence data.
+pub(crate) fn validate_key(key: &str) -> Result<(), PersistenceError> {
+    if key.is_empty() {
+        return Err(PersistenceError::InvalidKey(key.to_string()));
+    }
+
+    let rel = Path::new(key);
+    if rel.is_absolute() {
+        return Err(PersistenceError::InvalidKey(key.to_string()));
+    }
+
+    for component in rel.components() {
+        if !matches!(component, Component::Normal(_)) {
+            return Err(PersistenceError::InvalidKey(key.to_string()));
+        }
+    }
+
+    Ok(())
+}
+
+pub(crate) fn sanitize_app_name(app_name: &str) -> String {
+    let mut out = String::with_capacity(app_name.len().max(1));
+    for ch in app_name.chars() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
+            out.push(ch);
+        } else {
+            out.push('_');
+        }
+    }
+    if out.is_empty() { "acacia".to_string() } else { out }
+}
+
 impl From<BinaryError> for PersistenceError {
     fn from(error: BinaryError) -> Self {
         Self::InvalidData(error.to_string())

@@ -27,7 +27,6 @@ mod model_bind_groups;
 
 pub use lists::{BindlessDraw, DrawLists, GpuDrivenDraw, MultiBatchDraw};
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
-pub(crate) use material_texture_upload::image_wgpu_format;
 pub use material_texture_upload::upload_image_texture;
 pub use model_bind_groups::{
     ModelBindGroupStore, ModelBindGroupUpdateResources, create_model_bind_group, create_model_bind_group_layout,

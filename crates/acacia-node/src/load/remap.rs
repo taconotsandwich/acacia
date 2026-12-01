@@ -24,12 +24,13 @@ fn remap_node_ref_fields(
     let table = value
         .as_table_mut()
         .expect("script reference remapping requires a field table");
-    let registry = world
-        .get_resource::<ScriptReferenceFieldRegistry>()
-        .ok_or_else(|| NodeError::UnclaimedScriptFields {
-            node,
-            script: script_name.to_owned(),
-        })?;
+    let registry =
+        world
+            .get_resource::<ScriptReferenceFieldRegistry>()
+            .ok_or_else(|| NodeError::UnclaimedScriptFields {
+                node,
+                script: script_name.to_owned(),
+            })?;
     registry
         .remap_node_references(script_name, table, |stored| {
             remap_authoring_uuid(stored, authoring_to_new)
@@ -46,9 +47,7 @@ fn remap_node_ref_fields(
 #[cfg(feature = "scripting")]
 fn remap_authoring_uuid(stored: &str, authoring_to_new: &HashMap<Uuid, Uuid>) -> Option<String> {
     let authoring_id = Uuid::parse_str(stored).ok()?;
-    authoring_to_new
-        .get(&authoring_id)
-        .map(|new_id| new_id.to_string())
+    authoring_to_new.get(&authoring_id).map(|new_id| new_id.to_string())
 }
 
 /// Read a node file from disk.
@@ -60,10 +59,7 @@ pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
 
 /// Sort nodes topologically: parents before children, siblings by order.
 pub(crate) fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
-    bfs_index_order(nodes)
-        .into_iter()
-        .map(|index| &nodes[index])
-        .collect()
+    bfs_index_order(nodes).into_iter().map(|index| &nodes[index]).collect()
 }
 
 /// Return the positions of nodes reached by a breadth-first parent/child walk.

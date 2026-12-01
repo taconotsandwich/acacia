@@ -29,9 +29,10 @@ use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings};
 use acacia_render3d::{Camera3D, CameraEffects};
 use acacia_rhi::TextureFormat;
 
+use crate::fullscreen::linear_sampler;
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::DepthOfFieldParamsGpu;
-use gpu::{CompositePipeline, HalfPipelines, bind_group, depth_view, linear_sampler, params_buffer, texture_view};
+use gpu::{CompositePipeline, HalfPipelines, bind_group, depth_view, params_buffer, texture_view};
 
 /// The half-resolution scene colour, with each texel's circle of confusion.
 const HALF: &str = "dof_half";
@@ -374,7 +375,7 @@ fn pass_bind_group(
         return None;
     };
     let gpu = resources.gpu;
-    let sampler = linear_sampler(gpu).ok()?;
+    let sampler = linear_sampler(gpu, "depth_of_field").ok()?;
     let params = params_buffer(gpu, &params).ok()?;
     bind_group(gpu, label, layout, color_view, &depth, &sampler, &params).ok()
 }

@@ -15,55 +15,13 @@
 // >=32 to avoid visible banding at low roughness; 64 is the safer choice
 // while keeping the one-time precompute cost negligible).
 
-const SAMPLE_COUNT: u32 = 64u;
-const PI: f32 = 3.14159265358979323846;
+#import "sampling.wgsl"
 
 // Storage format is rgba16float (not rg16float) because rg16float is not
 // in the WebGPU/wgpu baseline storage format set; the .b and .a channels
 // are unused. The deferred lighting / SSR samplers only read .rg.
 @group(0) @binding(0)
 var brdf_lut: texture_storage_2d<rgba16float, write>;
-
-// Hammersley low-discrepancy sequence -- standard van der Corput radical
-// inverse in base 2 for the y axis. Used for stratified sampling of the
-// GGX importance lobe.
-fn radical_inverse_vdc(bits_in: u32) -> f32 {
-    var bits = bits_in;
-    bits = (bits << 16u) | (bits >> 16u);
-    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
-    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
-    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
-    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
-    return f32(bits) * 2.3283064365386963e-10;
-}
-
-fn hammersley(i: u32, n: u32) -> vec2<f32> {
-    return vec2<f32>(f32(i) / f32(n), radical_inverse_vdc(i));
-}
-
-// Importance-sampled GGX half-vector in tangent space relative to N=(0,0,1).
-fn importance_sample_ggx(xi: vec2<f32>, n: vec3<f32>, roughness: f32) -> vec3<f32> {
-    let a = roughness * roughness;
-    let phi = 2.0 * PI * xi.x;
-    let cos_theta = sqrt((1.0 - xi.y) / (1.0 + (a * a - 1.0) * xi.y));
-    let sin_theta = sqrt(1.0 - cos_theta * cos_theta);
-
-    let h_ts = vec3<f32>(
-        sin_theta * cos(phi),
-        sin_theta * sin(phi),
-        cos_theta,
-    );
-
-    // Build tangent-space basis around n and rotate the tangent-space H
-    // into world space.
-    var up = vec3<f32>(0.0, 0.0, 1.0);
-    if abs(n.z) >= 0.999 {
-        up = vec3<f32>(1.0, 0.0, 0.0);
-    }
-    let tangent = normalize(cross(up, n));
-    let bitangent = cross(n, tangent);
-    return normalize(tangent * h_ts.x + bitangent * h_ts.y + n * h_ts.z);
-}
 
 // Smith's geometry term with Schlick-GGX, the IBL flavor (k = a*a / 2),
 // which is the appropriate variant for the split-sum integration.

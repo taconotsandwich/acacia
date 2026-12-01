@@ -20,10 +20,7 @@ pub struct Biquad {
 
 impl Biquad {
     fn process(&self, state: &mut [f64; 2], input: f64) -> f64 {
-        let output = self.b[0] * input + state[0];
-        state[0] = self.b[1] * input - self.a[0] * output + state[1];
-        state[1] = self.b[2] * input - self.a[1] * output;
-        output
+        acacia_audio_effects::dsp::biquad::step_tdf2(self.b, self.a, state, input)
     }
 }
 /// The two stages of the K-weighting for one sample rate: a shelf that

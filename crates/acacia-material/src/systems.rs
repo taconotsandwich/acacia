@@ -5,7 +5,8 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, SamplerCache, Tex2DRegistry,
+    TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
 use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
@@ -31,6 +32,7 @@ use crate::unlit::UnlitPipelineRes;
 mod camera_collection;
 mod camera_jobs;
 mod camera_preparation;
+mod collection;
 mod draw_collection;
 mod draw_preparation;
 mod frame_plan;
@@ -45,6 +47,7 @@ use static_instance_draws::{StaticDrawResources, collect_static_instance_draws};
 use camera_collection::collect_draw_lists_for_camera;
 use camera_jobs::*;
 use camera_preparation::*;
+use collection::*;
 use draw_preparation::*;
 
 pub use camera_preparation::upload_output_camera_uniforms;

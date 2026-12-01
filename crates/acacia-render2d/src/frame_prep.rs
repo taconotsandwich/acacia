@@ -71,7 +71,7 @@ pub struct SpriteInstanceBuffer {
     capacity: usize,
     /// How many records were written this frame (lower bound for draw calls).
     written: usize,
-    uploaded_bytes: Vec<u8>,
+    upload_snapshot: acacia_gpu::UploadSnapshot,
 }
 
 impl Resource for SpriteInstanceBuffer {}
@@ -88,7 +88,7 @@ impl SpriteInstanceBuffer {
             buffer: None,
             capacity: 0,
             written: 0,
-            uploaded_bytes: Vec::new(),
+            upload_snapshot: acacia_gpu::UploadSnapshot::default(),
         }
     }
 
@@ -105,7 +105,7 @@ impl SpriteInstanceBuffer {
             buffer: Some(buffer),
             capacity,
             written,
-            uploaded_bytes: Vec::new(),
+            upload_snapshot: acacia_gpu::UploadSnapshot::default(),
         }
     }
 
@@ -125,24 +125,8 @@ impl SpriteInstanceBuffer {
         self.written
     }
 
-    /// Pure-math capacity-growth: returns the new capacity for `required`
-    /// instances, using power-of-two growth starting at 64. Exposed for
-    /// testing the math without touching wgpu.
     pub fn next_capacity(current: usize, required: usize) -> usize {
-        let mut new_capacity = current.max(64);
-        while new_capacity < required {
-            new_capacity *= 2;
-        }
-        new_capacity
-    }
-
-    fn upload_payload_changed(&mut self, bytes: &[u8]) -> bool {
-        if self.uploaded_bytes.as_slice() == bytes {
-            return false;
-        }
-        self.uploaded_bytes.clear();
-        self.uploaded_bytes.extend_from_slice(bytes);
-        true
+        acacia_gpu::grow_capacity_pow2(current, required, 64)
     }
 }
 
@@ -279,7 +263,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
             if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
                 buf.buffer = Some(new_buffer);
                 buf.capacity = new_capacity;
-                buf.uploaded_bytes.clear();
+                buf.upload_snapshot.invalidate();
             }
         }
     }
@@ -287,34 +271,19 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     // Phase 4: queue-write the instance data (only needs &Buffer + &Queue).
     if !scratch.instances.is_empty() {
         let bytes = cast_slice(&scratch.instances);
-        let should_upload = match world.get_resource_mut::<SpriteInstanceBuffer>() {
-            Some(buffer_res) => buffer_res.upload_payload_changed(bytes),
-            None => return,
-        };
-        if !should_upload {
-            if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
-                buf.written = scratch.instances.len();
-            }
-            if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
-                std::mem::swap(&mut frame.sprites, &mut scratch.collected.sprites);
-                std::mem::swap(&mut frame.atlases, &mut scratch.prepared_atlases);
-            }
-            world.insert_resource(scratch);
+        let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
             return;
-        }
-        let upload = {
-            let gpu = world.get_resource::<GpuDevice>();
-            let buffer_res = world.get_resource::<SpriteInstanceBuffer>();
-            match (gpu.as_deref(), buffer_res.as_deref()) {
-                (Some(gpu), Some(buffer_res)) => buffer_res.buffer().map(|buffer| gpu.write_buffer(buffer, 0, bytes)),
-                _ => return,
-            }
         };
+        let Some(mut buffer_res) = world.remove_resource::<SpriteInstanceBuffer>() else {
+            return;
+        };
+        let upload = buffer_res
+            .buffer
+            .as_ref()
+            .map(|buffer| buffer_res.upload_snapshot.write_if_changed(&gpu, buffer, 0, bytes));
+        world.insert_resource(buffer_res);
         if let Some(Err(error)) = upload {
             tracing::warn!(%error, "failed to upload sprite instances");
-            if let Some(buffer_res) = world.get_resource_mut::<SpriteInstanceBuffer>() {
-                buffer_res.uploaded_bytes.clear();
-            }
             world.insert_resource(scratch);
             return;
         }

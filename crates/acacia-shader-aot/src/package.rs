@@ -308,25 +308,20 @@ fn artifact(backend: BackendId, format: ArtifactFormatId, payload: Arc<[u8]>, ba
 
 fn package_digest(variant: &PreparedVariant, artifacts: &[BuiltArtifact]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hash_field(&mut hasher, b"acacia-shader-package-v1");
-    hash_field(&mut hasher, variant.key.shader.as_bytes());
+    crate::sha256_hash_field(&mut hasher, b"acacia-shader-package-v1");
+    crate::sha256_hash_field(&mut hasher, variant.key.shader.as_bytes());
     for define in &variant.key.defines {
-        hash_field(&mut hasher, define.as_bytes());
+        crate::sha256_hash_field(&mut hasher, define.as_bytes());
     }
-    hash_field(&mut hasher, &variant.interface_digest);
+    crate::sha256_hash_field(&mut hasher, &variant.interface_digest);
     for artifact in artifacts {
-        hash_field(&mut hasher, &artifact.digest);
+        crate::sha256_hash_field(&mut hasher, &artifact.digest);
     }
     let mut digest: [u8; 32] = hasher.finalize().into();
     if digest == [0; 32] {
         digest[0] = 1;
     }
     digest
-}
-
-fn hash_field(hasher: &mut Sha256, value: &[u8]) {
-    hasher.update((value.len() as u64).to_le_bytes());
-    hasher.update(value);
 }
 
 #[cfg(test)]

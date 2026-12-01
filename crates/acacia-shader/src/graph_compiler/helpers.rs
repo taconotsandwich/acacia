@@ -180,22 +180,9 @@ const RGB_TO_HSV: &str = r#"fn sg_rgb_to_hsv(c: vec3<f32>) -> vec3<f32> {
 }
 "#;
 
-/// Linear <-> sRGB transfer (component-wise, exact piecewise curve).
-const LINEAR_TO_SRGB: &str = r#"fn sg_linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = step(c, vec3<f32>(0.0031308));
-    let higher = vec3<f32>(1.055) * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055);
-    let lower = c * 12.92;
-    return mix(higher, lower, cutoff);
-}
-"#;
-
-const SRGB_TO_LINEAR: &str = r#"fn sg_srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = step(c, vec3<f32>(0.04045));
-    let higher = pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
-    let lower = c / 12.92;
-    return mix(higher, lower, cutoff);
-}
-"#;
+/// Linear <-> sRGB transfer (delegated to `shaders/common/color.wgsl`).
+const LINEAR_TO_SRGB: &str = "fn sg_linear_to_srgb(c: vec3<f32>) -> vec3<f32> { return linear_to_srgb(c); }\n";
+const SRGB_TO_LINEAR: &str = "fn sg_srgb_to_linear(c: vec3<f32>) -> vec3<f32> { return srgb_to_linear(c); }\n";
 
 /// WGSL body for a built-in helper id, if known.
 pub fn builtin_helper(id: &str) -> Option<&'static str> {

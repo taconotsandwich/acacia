@@ -302,7 +302,7 @@ impl MemoryHandle {
     fn new() -> Self {
         let mut handle = 0;
         assert_eq!(
-            crate::device::acacia_audio_memory_create(Out::from(&mut handle)),
+            crate::device::memory::acacia_audio_memory_create(Out::from(&mut handle)),
             StatusCode::Ok
         );
         Self(handle)
@@ -311,7 +311,10 @@ impl MemoryHandle {
 
 impl Drop for MemoryHandle {
     fn drop(&mut self) {
-        assert_eq!(crate::device::acacia_audio_memory_release(self.0), StatusCode::Ok);
+        assert_eq!(
+            crate::device::memory::acacia_audio_memory_release(self.0),
+            StatusCode::Ok
+        );
     }
 }
 
@@ -321,13 +324,13 @@ fn offline_budget_failure_does_not_publish_a_job_and_releasing_the_budget_keeps_
     let clip = asset(vec![0.25; 128]);
     let mut id = 777;
     assert_eq!(
-        crate::device::acacia_audio_set_memory_limit(memory.0, 2, 0),
+        crate::device::memory::acacia_audio_set_memory_limit(memory.0, 2, 0),
         StatusCode::Ok
     );
     assert_eq!(create(memory.0, clip, &options(), &mut id), StatusCode::PoolFull);
     assert_eq!(id, 777);
     assert_eq!(
-        crate::device::acacia_audio_set_memory_limit(memory.0, 2, u64::MAX),
+        crate::device::memory::acacia_audio_set_memory_limit(memory.0, 2, u64::MAX),
         StatusCode::Ok
     );
     assert_eq!(create(memory.0, clip, &options(), &mut id), StatusCode::Ok);

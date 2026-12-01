@@ -209,26 +209,30 @@ impl UiGpuBuffers {
         self.record_view_matrix_at(pass, index, &matrix);
     }
 
-    pub fn upload_rect_instances(
+    fn upload_storage_instances<T: bytemuck::Pod>(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiRectInstance],
+        instances: &[T],
+        slot: impl FnOnce(&UiFrameBuffers) -> &frame::StorageInstanceSlot,
+        cache_bytes: impl FnOnce(&mut UiUploadCache) -> &mut Vec<u8>,
     ) -> Result<(), acacia_gpu::GpuError> {
         let frame = self.frame();
-        let Some(buf) = &frame.rect_buffer else {
+        let Some(buf) = &slot(frame).buffer else {
             return Ok(());
         };
         if instances.is_empty() {
             return Ok(());
         }
-        let bytes = bytemuck::cast_slice(instances);
         let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
-        if cache.rect_bytes.as_slice() == bytes {
-            return Ok(());
-        }
-        gpu.write_buffer(buf, 0, bytes)?;
-        cache_bytes_changed(&mut cache.rect_bytes, bytes);
-        Ok(())
+        upload_if_changed(gpu, buf, cache_bytes(&mut cache), bytemuck::cast_slice(instances))
+    }
+
+    pub fn upload_rect_instances(
+        &self,
+        gpu: &acacia_gpu::GpuDevice,
+        instances: &[UiRectInstance],
+    ) -> Result<(), acacia_gpu::GpuError> {
+        self.upload_storage_instances(gpu, instances, |f| &f.rect, |c| &mut c.rect_bytes)
     }
 
     pub fn upload_shadow_instances(
@@ -236,21 +240,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiShadowInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let frame = self.frame();
-        let Some(buf) = &frame.shadow_buffer else {
-            return Ok(());
-        };
-        if instances.is_empty() {
-            return Ok(());
-        }
-        let bytes = bytemuck::cast_slice(instances);
-        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
-        if cache.shadow_bytes.as_slice() == bytes {
-            return Ok(());
-        }
-        gpu.write_buffer(buf, 0, bytes)?;
-        cache_bytes_changed(&mut cache.shadow_bytes, bytes);
-        Ok(())
+        self.upload_storage_instances(gpu, instances, |f| &f.shadow, |c| &mut c.shadow_bytes)
     }
 
     pub fn upload_text_instances(
@@ -258,21 +248,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiTextGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let frame = self.frame();
-        let Some(buf) = &frame.text_buffer else {
-            return Ok(());
-        };
-        if instances.is_empty() {
-            return Ok(());
-        }
-        let bytes = bytemuck::cast_slice(instances);
-        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
-        if cache.text_bytes.as_slice() == bytes {
-            return Ok(());
-        }
-        gpu.write_buffer(buf, 0, bytes)?;
-        cache_bytes_changed(&mut cache.text_bytes, bytes);
-        Ok(())
+        self.upload_storage_instances(gpu, instances, |f| &f.text, |c| &mut c.text_bytes)
     }
 
     pub fn upload_image_instances(
@@ -280,21 +256,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiImageGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let frame = self.frame();
-        let Some(buf) = &frame.image_buffer else {
-            return Ok(());
-        };
-        if instances.is_empty() {
-            return Ok(());
-        }
-        let bytes = bytemuck::cast_slice(instances);
-        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
-        if cache.image_bytes.as_slice() == bytes {
-            return Ok(());
-        }
-        gpu.write_buffer(buf, 0, bytes)?;
-        cache_bytes_changed(&mut cache.image_bytes, bytes);
-        Ok(())
+        self.upload_storage_instances(gpu, instances, |f| &f.image, |c| &mut c.image_bytes)
     }
 
     pub fn upload_gradient_instances(
@@ -302,21 +264,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         instances: &[UiGradientGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let frame = self.frame();
-        let Some(buf) = &frame.gradient_buffer else {
-            return Ok(());
-        };
-        if instances.is_empty() {
-            return Ok(());
-        }
-        let bytes = bytemuck::cast_slice(instances);
-        let mut cache = frame.upload_cache.lock().expect("ui upload cache poisoned");
-        if cache.gradient_bytes.as_slice() == bytes {
-            return Ok(());
-        }
-        gpu.write_buffer(buf, 0, bytes)?;
-        cache_bytes_changed(&mut cache.gradient_bytes, bytes);
-        Ok(())
+        self.upload_storage_instances(gpu, instances, |f| &f.gradient, |c| &mut c.gradient_bytes)
     }
 
     pub fn upload_atlas(

@@ -312,7 +312,6 @@ impl PbrPipelineRes {
         }
         .create(gpu, "pbr transparent vertex media")?;
 
-        let vertex_layout = SurfaceVertex::layout();
         let make = |label: &str,
                     layout: &acacia_gpu::api::PipelineLayout,
                     module: &acacia_gpu::api::ShaderModule,
@@ -320,44 +319,22 @@ impl PbrPipelineRes {
                     targets: &[Option<acacia_rhi::ColorTargetState>],
                     depth: (bool, acacia_core::CompareFunction),
                     cull_mode: Option<acacia_rhi::Face>| {
-            RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(layout),
-                vertex: acacia_gpu::api::VertexState {
-                    module,
-                    entry_point: Some(if !depth.0 || entry_point == "fs_transmissive" {
-                        "vs_media"
-                    } else {
-                        "vs_main"
-                    }),
-                    buffers: std::slice::from_ref(&vertex_layout),
-                    compilation_options: Default::default(),
+            crate::binding_layouts::create_surface_pipeline(crate::binding_layouts::SurfacePipelineDesc {
+                label,
+                layout,
+                module,
+                vertex_entry: if !depth.0 || entry_point == "fs_transmissive" {
+                    "vs_media"
+                } else {
+                    "vs_main"
                 },
-                fragment: Some(acacia_gpu::api::FragmentState {
-                    module,
-                    entry_point: Some(entry_point),
-                    targets,
-                    compilation_options: Default::default(),
-                }),
-                primitive: acacia_rhi::PrimitiveState {
-                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
-                    front_face: acacia_core::FrontFace::Ccw,
-                    cull_mode,
-                    ..Default::default()
-                },
-                depth_stencil: Some(acacia_rhi::DepthStencilState {
-                    format: depth_format,
-                    depth_write_enabled: Some(depth.0),
-                    depth_compare: Some(depth.1),
-                    stencil: acacia_rhi::StencilState::default(),
-                    bias: acacia_rhi::DepthBiasState::default(),
-                }),
-                multisample: acacia_rhi::MultisampleState {
-                    count: sample_count,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: None,
+                fragment_entry: entry_point,
+                targets,
+                depth_format,
+                depth_write_enabled: depth.0,
+                depth_compare: depth.1,
+                cull_mode,
+                sample_count,
             })
         };
         // Each family in its four variants: back-face culled and

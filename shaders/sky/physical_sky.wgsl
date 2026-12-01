@@ -8,6 +8,7 @@
 
 #import "atmosphere.wgsl"
 #import "../common/uniforms.wgsl"
+#import "../common/fullscreen.wgsl"
 #import "../common/view_ray.wgsl"
 
 @group(1) @binding(0) var<uniform> atmosphere: Atmosphere;
@@ -27,11 +28,10 @@ struct SkyOutput {
 
 @vertex
 fn vs_main(@builtin(vertex_index) vertex_index: u32) -> SkyOutput {
-    let x = f32(i32(vertex_index & 1u) * 4 - 1);
-    let y = f32(i32(vertex_index & 2u) * 2 - 1);
+    let xy = fullscreen_clip_xy(vertex_index);
     var out: SkyOutput;
-    out.position = vec4<f32>(x, y, 1.0, 1.0);
-    out.direction = view_ray(vec2<f32>(x, y), camera.proj, camera.view);
+    out.position = vec4<f32>(xy, 1.0, 1.0);
+    out.direction = view_ray(xy, camera.proj, camera.view);
     return out;
 }
 

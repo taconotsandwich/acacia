@@ -1,4 +1,5 @@
 // Shared definitions for the GPU particle kernels and draws.
+#import "../common/constants.wgsl"
 //
 // The GPU backend runs the same compiled effect as the CPU backend
 // (`crates/acacia-vfx/src/compiled.rs`): every value, every modifier op in
@@ -237,8 +238,7 @@ const CHANNEL_RANDOMIZE_DIRECTION: u32 = 0x3000u;
 const CHANNEL_EMIT_FROM: u32 = 0x3200u;
 const CHANNEL_TRAIL_WIDTH: u32 = 0x7800u;
 
-const TAU: f32 = 6.2831853071795864;
-const PI: f32 = 3.1415926535897932;
+const TAU: f32 = TWO_PI;
 
 // Columns per curve row (`compiled::LUT_WIDTH`).
 const LUT_WIDTH: u32 = 64u;

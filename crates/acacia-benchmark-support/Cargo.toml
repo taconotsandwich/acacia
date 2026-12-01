@@ -14,6 +14,7 @@ cc = { version = "=1.11.0", optional = true }
 
 [dependencies]
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
+acacia-core = { path = "../acacia-core" }
 glam.workspace = true
 tempfile.workspace = true
 criterion.workspace = true

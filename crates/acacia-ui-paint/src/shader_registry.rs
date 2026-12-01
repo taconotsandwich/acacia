@@ -19,6 +19,13 @@ const UI_IMAGE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_ima
 const UI_GRADIENT: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_gradient.wgsl"));
 const UI_COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_composite.wgsl"));
 const UI_CLIP_MASK: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_clip_mask.wgsl"));
+const UI_COMMON: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/ui/ui_common.wgsl"));
+const COMMON_COLOR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl"));
+
+const UI_INCLUDES: &[(&str, &str)] = &[
+    ("shaders/ui/ui_common.wgsl", UI_COMMON),
+    ("shaders/common/color.wgsl", COMMON_COLOR),
+];
 
 /// Every shader variant set acacia-ui-paint can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
@@ -26,35 +33,35 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "ui_path",
         root_path: "shaders/ui/ui_path.wgsl",
         root_source: UI_PATH,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {
         name: "ui_rect",
         root_path: "shaders/ui/ui_rect.wgsl",
         root_source: UI_RECT,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {
         name: "ui_text",
         root_path: "shaders/ui/ui_text.wgsl",
         root_source: UI_TEXT,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {
         name: "ui_shadow",
         root_path: "shaders/ui/ui_shadow.wgsl",
         root_source: UI_SHADOW,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     ShaderVariantSet {
         name: "ui_image",
         root_path: "shaders/ui/ui_image.wgsl",
         root_source: UI_IMAGE,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[
             &[],
             &["TARGET_NEEDS_SRGB_ENCODE"],
@@ -66,7 +73,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "ui_gradient",
         root_path: "shaders/ui/ui_gradient.wgsl",
         root_source: UI_GRADIENT,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
     },
     // A layer surface is allocated in the target's own format, so putting one
@@ -76,7 +83,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "ui_composite",
         root_path: "shaders/ui/ui_composite.wgsl",
         root_source: UI_COMPOSITE,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[]],
     },
     // A clip mask writes no colour at all, so there is nothing about it that
@@ -85,7 +92,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         name: "ui_clip_mask",
         root_path: "shaders/ui/ui_clip_mask.wgsl",
         root_source: UI_CLIP_MASK,
-        includes: &[],
+        includes: UI_INCLUDES,
         define_sets: &[&[]],
     },
 ];

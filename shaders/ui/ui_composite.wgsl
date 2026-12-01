@@ -20,6 +20,8 @@
 // other mode is computed here, against a copy of what lies behind the layer,
 // and laid down with OVER.
 
+#import "ui_common.wgsl"
+
 struct UiComposite {
     // The parent's own view matrix: the layer lands where its batches would.
     view: mat4x4<f32>,
@@ -56,19 +58,6 @@ struct VertexOutput {
     // Where in the layer's own bounds this pixel is, which is how a mask is
     // read: over the subtree, not over any one box of it.
     @location(1) mask_uv: vec2<f32>,
-}
-
-// The unit quad every entry point expands, as two triangles over six vertices.
-fn quad_corner(vertex_index: u32) -> vec2<f32> {
-    var corners = array<vec2<f32>, 6>(
-        vec2<f32>(0.0, 0.0),
-        vec2<f32>(1.0, 0.0),
-        vec2<f32>(0.0, 1.0),
-        vec2<f32>(0.0, 1.0),
-        vec2<f32>(1.0, 0.0),
-        vec2<f32>(1.0, 1.0),
-    );
-    return corners[vertex_index % 6u];
 }
 
 @vertex

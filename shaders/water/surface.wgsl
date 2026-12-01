@@ -12,9 +12,12 @@
 // only the cells near its footprint and only the pixels inside it.
 #import "../common/uniforms.wgsl"
 #import "../common/math.wgsl"
+#import "../common/screen_uv.wgsl"
+#import "../common/fullscreen.wgsl"
 #ifdef HAS_MOTION
 #import "../common/motion.wgsl"
 #endif
+#import "../pbr/brdf.wgsl"
 #import "../light/types.wgsl"
 
 struct SurfaceUniforms {
@@ -208,21 +211,7 @@ fn vs_reset(
 #endif
 
 fn fresnel(cos_theta: f32) -> f32 {
-    return WATER_F0 + (1.0 - WATER_F0) * pow(1.0 - saturate(cos_theta), 5.0);
-}
-
-fn ggx_distribution(n_dot_h: f32, alpha: f32) -> f32 {
-    let alpha2 = alpha * alpha;
-    let denominator = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
-    return alpha2 / (PI * denominator * denominator);
-}
-
-// Height-correlated Smith visibility, with the 1 / (4 NoV NoL) folded in.
-fn smith_visibility(n_dot_v: f32, n_dot_l: f32, alpha: f32) -> f32 {
-    let alpha2 = alpha * alpha;
-    let view = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - alpha2) + alpha2);
-    let light = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - alpha2) + alpha2);
-    return 0.5 / max(view + light, EPSILON);
+    return fresnel_schlick(cos_theta, vec3<f32>(WATER_F0)).x;
 }
 
 // Cosine to the normal of a ray refracted into the water.
@@ -239,16 +228,6 @@ fn normal_cdf(z: f32) -> f32 {
     let series = t * (0.2548296 + t * (-0.2844967 + t * (1.421414 + t * (-1.453152 + t * 1.061405))));
     let erf = 1.0 - series * exp(-x * x);
     return 0.5 * (1.0 + select(-erf, erf, z >= 0.0));
-}
-
-fn light_attenuation(distance: f32, range: f32) -> f32 {
-    if (range <= 0.0) {
-        return 1.0;
-    }
-    let ratio = distance / range;
-    let ratio2 = ratio * ratio;
-    let falloff = saturate(1.0 - ratio2 * ratio2);
-    return (falloff * falloff) / max(distance * distance, EPSILON);
 }
 
 // Where `world` falls in the scene copies, as texture coordinates; outside
@@ -274,9 +253,7 @@ fn scene_depth_at(uv: vec2<f32>) -> f32 {
 
 // The world point the scene drew at `uv` with depth `depth`.
 fn scene_point(uv: vec2<f32>, depth: f32) -> vec3<f32> {
-    let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0);
-    let world = camera.inv_view_proj * ndc;
-    return world.xyz / world.w;
+    return unproject_pos(camera.inv_view_proj, uv, depth);
 }
 
 // The height of the water over `place`, m from the surface's origin: the
@@ -365,9 +342,7 @@ fn vs_fog(@builtin(vertex_index) vertex: u32) -> FogVertex {
         out.clip_position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
         return out;
     }
-    let x = f32(i32(vertex & 1u) * 4 - 1);
-    let y = f32(i32(vertex & 2u) * 2 - 1);
-    out.clip_position = vec4<f32>(x, y, 0.0, 1.0);
+    out.clip_position = fullscreen_position(vertex, 0.0);
     return out;
 }
 
@@ -546,7 +521,8 @@ fn fs_main(in: VertexOutput) -> SurfaceOutput {
             * atmosphere_light_transmittance(light.direction_type.w, light.params.z) * attenuation * n_dot_l;
         let half_dir = normalize(view_dir + light_dir);
         let n_dot_h = max(dot(normal, half_dir), 0.0);
-        let specular = ggx_distribution(n_dot_h, alpha) * smith_visibility(n_dot_v, n_dot_l, alpha)
+        let specular = distribution_ggx_isotropic(n_dot_h, alpha)
+            * visibility_smith_ggx_correlated_alpha(n_dot_v, n_dot_l, alpha)
             * fresnel(dot(half_dir, view_dir));
         // Single scattering in a uniform water body, along the view down to
         // the scene, each point lit through the water above it.

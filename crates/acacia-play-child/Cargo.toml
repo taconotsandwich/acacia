@@ -344,6 +344,7 @@ editor-package-acacia-physics = [
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-paths = { path = "../acacia-paths" }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, optional = true }
 acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
 acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }

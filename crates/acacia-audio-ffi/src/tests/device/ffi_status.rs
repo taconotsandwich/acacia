@@ -1,4 +1,5 @@
-use crate::device::{FFI_ERROR_BOOL, acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed};
+use crate::device::FFI_ERROR_BOOL;
+use crate::device::status::{acacia_audio_get_diagnostics, acacia_audio_get_web_autoplay_resumed};
 use crate::ffi_types::FfiAudioDiagnostics;
 use acacia_audio_clock::DspClock;
 use acacia_audio_device::AudioState;

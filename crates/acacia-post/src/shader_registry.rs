@@ -40,14 +40,20 @@
 use acacia_shader::ShaderVariantSet;
 
 const ANTI_ALIASING: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/anti_aliasing.wgsl"));
-const DEPTH_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
+const DEPTH_COPY: &str = concat!(
+    "#define COPY_DEPTH\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/history_copy.wgsl"))
+);
 const DEPTH_OF_FIELD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_of_field.wgsl"));
 const EXPOSURE_HISTOGRAM: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/exposure_histogram.wgsl"));
 const HIZ_BUILD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/hiz_build.wgsl"));
 const SSAO_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_blur.wgsl"));
 const SSAO_TEMPORAL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_temporal.wgsl"));
-const SSAO_HISTORY_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssao_history_copy.wgsl"));
-const SSR_HISTORY_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_history_copy.wgsl"));
+const SSAO_HISTORY_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/history_copy.wgsl"));
+const SSR_HISTORY_COPY: &str = concat!(
+    "#define COPY_RGBA16F\n",
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/post/history_copy.wgsl"))
+);
 const SSR_TEMPORAL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/ssr_temporal.wgsl"));
 const VOLUMETRIC_CLUSTER_PARAMS: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/post/volumetric_cluster_params.wgsl"));
@@ -62,6 +68,22 @@ const COMPOSITE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/com
 const COMMON_CONSTANTS: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/constants.wgsl"));
 const COMMON_FROXEL: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/froxel.wgsl"));
 const COMMON_SCREEN_UV: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/screen_uv.wgsl"));
+const COMMON_COLOR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/color.wgsl"));
+const COMMON_FULLSCREEN: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/fullscreen.wgsl"));
+const COMMON_HIZ: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/hiz.wgsl"));
+const COMMON_MATH: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/math.wgsl"));
+const COMMON_NOISE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/noise.wgsl"));
+const FULLSCREEN: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl"));
+const GBUFFER_CODEC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl"));
+const TEMPORAL_COMMON: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/temporal_common.wgsl"));
+const LIGHT_CLUSTER_TYPES: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/light/cluster_types.wgsl"));
+const LIGHT_SHADOW_TYPES: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/light/shadow_types.wgsl"));
+const LIGHT_DATA: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/light/data.wgsl"));
+
+const FULLSCREEN_INCLUDES: &[(&str, &str)] = &[
+    ("shaders/fullscreen.wgsl", FULLSCREEN),
+    ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
+];
 
 // The two precision preludes, literal copies of `precision::F16_PRELUDE` /
 // `precision::F32_PRELUDE` (pinned by test). One entry per produced form of
@@ -95,40 +117,49 @@ const ANTI_ALIASING_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "anti_aliasing",
     root_path: "shaders/post/anti_aliasing.wgsl",
     root_source: ANTI_ALIASING,
-    includes: &[],
+    includes: FULLSCREEN_INCLUDES,
     define_sets: &[&[]],
 };
 const FULLSCREEN_TONEMAP_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "fullscreen_tonemap",
-    root_path: "generated/tonemap_fullscreen.wgsl",
+    root_path: "shaders/post/tonemap_fullscreen.wgsl",
     root_source: crate::fullscreen::TONEMAP_SHADER_SRC,
-    includes: &[],
+    includes: &[
+        ("shaders/fullscreen.wgsl", FULLSCREEN),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
+        ("shaders/common/math.wgsl", COMMON_MATH),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+    ],
     define_sets: &[&[]],
 };
 const POST_COMPOSITE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "post_composite",
     root_path: "shaders/post/composite.wgsl",
     root_source: COMPOSITE,
-    includes: &[],
+    includes: &[
+        ("shaders/fullscreen.wgsl", FULLSCREEN),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
+        ("shaders/common/color.wgsl", COMMON_COLOR),
+    ],
     define_sets: &[&[], &["TARGET_NEEDS_SRGB_ENCODE"]],
 };
 const BLOOM_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "bloom_f16",
     root_path: "shaders/post/bloom.wgsl",
     root_source: BLOOM_F16,
-    includes: &[],
+    includes: FULLSCREEN_INCLUDES,
     define_sets: &[&[]],
 };
 const BLOOM_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "bloom_f32",
     root_path: "shaders/post/bloom.wgsl",
     root_source: BLOOM_F32,
-    includes: &[],
+    includes: FULLSCREEN_INCLUDES,
     define_sets: &[&[]],
 };
 const DEPTH_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "depth_copy",
-    root_path: "shaders/post/depth_copy.wgsl",
+    root_path: "shaders/post/history_copy.wgsl",
     root_source: DEPTH_COPY,
     includes: &[],
     define_sets: &[&[]],
@@ -137,7 +168,11 @@ const DEPTH_OF_FIELD_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "depth_of_field",
     root_path: "shaders/post/depth_of_field.wgsl",
     root_source: DEPTH_OF_FIELD,
-    includes: &[],
+    includes: &[
+        ("shaders/fullscreen.wgsl", FULLSCREEN),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+    ],
     define_sets: &[&[]],
 };
 const EXPOSURE_HISTOGRAM_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -166,24 +201,23 @@ const SSAO_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/ssao_temporal.wgsl",
     root_source: SSAO_TEMPORAL,
     includes: &[
+        ("shaders/post/temporal_common.wgsl", TEMPORAL_COMMON),
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
-        (
-            "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
-        ),
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/common/gbuffer_codec.wgsl", GBUFFER_CODEC),
     ],
     define_sets: &[&[]],
 };
 const SSAO_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssao_history_copy",
-    root_path: "shaders/post/ssao_history_copy.wgsl",
+    root_path: "shaders/post/history_copy.wgsl",
     root_source: SSAO_HISTORY_COPY,
     includes: &[],
     define_sets: &[&[]],
 };
 const SSR_HISTORY_COPY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "ssr_history_copy",
-    root_path: "shaders/post/ssr_history_copy.wgsl",
+    root_path: "shaders/post/history_copy.wgsl",
     root_source: SSR_HISTORY_COPY,
     includes: &[],
     define_sets: &[&[]],
@@ -193,12 +227,10 @@ const SSR_TEMPORAL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/ssr_temporal.wgsl",
     root_source: SSR_TEMPORAL,
     includes: &[
+        ("shaders/post/temporal_common.wgsl", TEMPORAL_COMMON),
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
-        (
-            "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
-        ),
+        ("shaders/common/gbuffer_codec.wgsl", GBUFFER_CODEC),
     ],
     define_sets: &[&[]],
 };
@@ -206,7 +238,7 @@ const VOLUMETRIC_CLUSTER_PARAMS_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "volumetric_cluster_params",
     root_path: "shaders/post/volumetric_cluster_params.wgsl",
     root_source: VOLUMETRIC_CLUSTER_PARAMS,
-    includes: &[],
+    includes: &[("shaders/light/cluster_types.wgsl", LIGHT_CLUSTER_TYPES)],
     define_sets: &[&[]],
 };
 const VOLUMETRIC_SCATTER_VARIANTS: ShaderVariantSet = ShaderVariantSet {
@@ -222,11 +254,11 @@ const VOLUMETRIC_SCATTER_VARIANTS: ShaderVariantSet = ShaderVariantSet {
             "shaders/public/render/environment.wgsl",
             include_str!("../../../shaders/public/render/environment.wgsl"),
         ),
-        (
-            "shaders/light/data.wgsl",
-            include_str!("../../../shaders/light/data.wgsl"),
-        ),
+        ("shaders/light/data.wgsl", LIGHT_DATA),
+        ("shaders/light/cluster_types.wgsl", LIGHT_CLUSTER_TYPES),
+        ("shaders/light/shadow_types.wgsl", LIGHT_SHADOW_TYPES),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/common/math.wgsl", COMMON_MATH),
         ("shaders/common/froxel.wgsl", COMMON_FROXEL),
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
     ],
@@ -247,10 +279,8 @@ const ATMOSPHERE_APPLY_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/atmosphere_apply.wgsl",
     root_source: ATMOSPHERE_APPLY,
     includes: &[
-        (
-            "shaders/fullscreen.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/fullscreen.wgsl")),
-        ),
+        ("shaders/fullscreen.wgsl", FULLSCREEN),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
         (
             "shaders/public/render/camera.wgsl",
             include_str!(concat!(env!("OUT_DIR"), "/shaders/public/render/camera.wgsl")),
@@ -275,7 +305,10 @@ const MOTION_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/motion_blur.wgsl",
     root_source: MOTION_BLUR,
     includes: &[
+        ("shaders/fullscreen.wgsl", FULLSCREEN),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
         ("shaders/common/motion.wgsl", COMMON_MOTION),
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/public/render/camera.wgsl", PUBLIC_RENDER_CAMERA),
     ],
     define_sets: &[&[]],
@@ -286,7 +319,10 @@ const TEMPORAL_AA_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/temporal_aa.wgsl",
     root_source: TEMPORAL_AA,
     includes: &[
+        ("shaders/fullscreen.wgsl", FULLSCREEN),
+        ("shaders/common/fullscreen.wgsl", COMMON_FULLSCREEN),
         ("shaders/common/motion.wgsl", COMMON_MOTION),
+        ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/public/render/camera.wgsl", PUBLIC_RENDER_CAMERA),
     ],
     define_sets: &[&[]],
@@ -296,11 +332,10 @@ const SSAO_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/ssao.wgsl",
     root_source: SSAO_F16,
     includes: &[
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/common/noise.wgsl", COMMON_NOISE),
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
-        (
-            "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
-        ),
+        ("shaders/common/gbuffer_codec.wgsl", GBUFFER_CODEC),
     ],
     define_sets: &[&[]],
 };
@@ -309,11 +344,10 @@ const SSAO_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/post/ssao.wgsl",
     root_source: SSAO_F32,
     includes: &[
+        ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
+        ("shaders/common/noise.wgsl", COMMON_NOISE),
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
-        (
-            "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
-        ),
+        ("shaders/common/gbuffer_codec.wgsl", GBUFFER_CODEC),
     ],
     define_sets: &[&[]],
 };
@@ -324,10 +358,8 @@ const SSR_F16_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
-        (
-            "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
-        ),
+        ("shaders/common/hiz.wgsl", COMMON_HIZ),
+        ("shaders/common/gbuffer_codec.wgsl", GBUFFER_CODEC),
     ],
     define_sets: &[&[]],
 };
@@ -338,10 +370,8 @@ const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     includes: &[
         ("shaders/common/screen_uv.wgsl", COMMON_SCREEN_UV),
         ("shaders/common/constants.wgsl", COMMON_CONSTANTS),
-        (
-            "shaders/common/gbuffer_codec.wgsl",
-            include_str!(concat!(env!("OUT_DIR"), "/shaders/common/gbuffer_codec.wgsl")),
-        ),
+        ("shaders/common/hiz.wgsl", COMMON_HIZ),
+        ("shaders/common/gbuffer_codec.wgsl", GBUFFER_CODEC),
     ],
     define_sets: &[&[]],
 };

@@ -46,28 +46,23 @@
 //! / cutoff can only be reproduced byte-identically via the group-3
 //! `MaterialParams`).
 
-use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Resource, World};
 use acacia_gpu::{BufferStore, GpuDevice, StreamedBuffer, TextureStore};
-use acacia_mesh::MeshVertexAttributes;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
-use acacia_render3d::lod::LodIndex;
-use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{InstanceBuffer, MultiBatchArgs};
-use glam::Mat4;
 
 use acacia_core::MaterialPipelineKind;
 
-use crate::bindless::{BindlessTextures, MaterialParams};
-use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, MultiBatchDraw};
+use crate::bindless::BindlessTextures;
+use crate::draw::{DefaultMaterialBindGroups, DrawLists, MultiBatchDraw};
 use crate::gpu_driven_unlit::{
-    UnlitBatchInput, UnlitGpuDrivenState, build_batch_resources, build_eligible_entity_indices, cached_lod_gpu_mesh,
-    stable_key,
+    ResolvedBatchMaterial, UnlitBatchInput, UnlitGpuDrivenState, build_batch_resources, build_eligible_entity_indices,
+    build_gpu_cull_feature, gather_live_material_draws, has_live_gpu_driven_resources,
 };
 use crate::lit::LitMaterial;
-use crate::material::{AlphaMode, MaterialStore};
+use crate::material::AlphaMode;
 
 /// Production toggle for routing the live lit forward pass through the
 /// GPU-driven batch path. The lit sibling of [`crate::GpuDrivenUnlitConfig`].
@@ -176,11 +171,7 @@ pub fn build_lit_batches(
     Some(LitBatches {
         gpu_driven_draw: LitGpuDrivenDraw {
             enabled: true,
-            batches: Some(MultiBatchDraw {
-                vertex_buffer: res.unified_vertex,
-                index_buffer: res.unified_index,
-                batch_count: res.batch_count,
-            }),
+            batches: Some(res.multi_batch_draw()),
         },
         multi_batch_args: MultiBatchArgs { args: res.args },
         instances: res.instances,
@@ -233,14 +224,7 @@ impl RenderFeature for LitGpuCullFeature {
             // No GPU-driven lit batches this frame: add nothing.
             return;
         };
-        GpuCullFeature {
-            max_instances: state.max_instances,
-            hiz_enabled: false,
-            multi_batch: Some(state.cull),
-            two_phase: None,
-            params: self.params.clone(),
-        }
-        .build(graph, world);
+        build_gpu_cull_feature(state.max_instances, state.cull, &self.params, graph, world);
     }
 }
 
@@ -302,19 +286,6 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         return;
     }
 
-    // GPU-driven culling compacts draws into an INDIRECT args buffer and issues
-    // multi-draw-indirect. Devices without the INDIRECT_EXECUTION downlevel flag
-    // (e.g. the iOS Simulator) cannot allocate that buffer, so stay on the
-    // legacy direct-draw path there.
-    let supports_indirect = world
-        .get_resource::<GpuDevice>()
-        .map(|g| g.supports_multi_draw_indirect())
-        .unwrap_or(false);
-    if !supports_indirect {
-        clear_gpu_driven_lit_resources(world);
-        return;
-    }
-
     // Mutual exclusion: if the unlit GPU-driven path claimed the shared cull
     // buffers this frame, the lit path must not also drive a cull (the two
     // `GpuCullFeature`s would produce the same graph buffer names). Stay legacy.
@@ -323,24 +294,10 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         return;
     }
 
-    // Require the full GPU resource set + the populated draw list, plus a lit
-    // pipeline whose bindless variant compiled (the lit GPU-driven path is
-    // bindless-only). Absent any of them, stay on the legacy path.
     let has_bindless_pipeline = world
         .get_resource::<crate::lit::LitPipelineRes>()
-        .map(|p| p.supports_bindless())
-        .unwrap_or(false);
-    let has_all = has_bindless_pipeline
-        && world.get_resource::<GpuDevice>().is_some()
-        && world.get_resource::<BufferStore>().is_some()
-        && world.get_resource::<TextureStore>().is_some()
-        && world.get_resource::<acacia_render3d::MeshGpuStore>().is_some()
-        && world.get_resource::<MaterialStore>().is_some()
-        && world.get_resource::<MaterialBindGroupStore>().is_some()
-        && world.get_resource::<DefaultMaterialBindGroups>().is_some()
-        && world.get_resource::<VisibilityBitset3D>().is_some()
-        && world.get_resource::<DrawLists>().is_some();
-    if !has_all {
+        .is_some_and(|p| p.supports_bindless());
+    if !has_bindless_pipeline || !has_live_gpu_driven_resources(world) {
         clear_gpu_driven_lit_resources(world);
         return;
     }
@@ -429,112 +386,20 @@ fn clear_gpu_driven_lit_resources(world: &mut World) {
 /// loop, so eligible (GPU-driven) and ineligible (legacy) lit draws coexist this
 /// frame.
 fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
-    let visibility = world.resource::<VisibilityBitset3D>();
-    let material_store = world.resource::<MaterialStore>();
-    let mesh_gpu_store = world.resource::<acacia_render3d::MeshGpuStore>();
-    let material_bind_groups = world.resource::<MaterialBindGroupStore>();
-
-    let mut draws: Vec<(u32, UnlitBatchInput)> = Vec::new();
-    let mut any_lit = false;
-    world.query_each::<(
-        Entity,
-        &MeshRenderer3D,
-        &MeshFilter3D,
-        &GlobalTransform3D,
-        Option<&acacia_render3d::SkinnedMeshRenderer3D>,
-        Option<&LodIndex>,
-    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod)| {
-        if !visibility.test(entity.index()) {
-            return;
-        }
-        let Some(material) = material_store.material(renderer.material) else {
-            return;
-        };
-        // Only lit draws participate in the lit routing.
-        if material.pipeline_kind() != MaterialPipelineKind::Lit {
-            return;
-        }
-        let Some(lit) = material.as_any().downcast_ref::<LitMaterial>() else {
-            return;
-        };
-        // Opaque + cutoff route through this (forward) lit pass; blend goes to
-        // the transparent pass and is never GPU-driven here.
+    gather_live_material_draws::<LitMaterial>(world, MaterialPipelineKind::Lit, false, |lit| {
         if !is_gpu_driven_alpha_mode(lit) {
-            return;
+            return None;
         }
-        any_lit = true;
-
-        let eligible = || -> Option<UnlitBatchInput> {
-            if !is_bindless_material_compatible(lit) {
-                return None;
-            }
-            // Skinned entities draw with a per-entity vertex override; never
-            // batch them.
-            if skinned.is_some() {
-                return None;
-            }
-            // Resolve the albedo texture. A textured material must be fully
-            // uploaded (matching the legacy `has_texture = texture_ready` gate);
-            // if its handle is set but not yet ready, it is ineligible this
-            // frame. A no-texture material is eligible with `has_texture = 0`.
-            let (albedo_texture, has_texture) = match lit.albedo_texture.as_ref() {
-                Some(albedo) => {
-                    let texture = material_bind_groups.cached_base_texture(albedo)?;
-                    (Some(texture), 1u32)
-                }
-                None => (None, 0u32),
-            };
-
-            let level = lod.map(|l| l.0).unwrap_or(0);
-            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
-            if gpu_mesh.vertex_format != MeshVertexAttributes::PositionNormalUv {
-                return None;
-            }
-            let mesh = mesh_filter.mesh.get()?;
-            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
-            let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-            // Per-material params mirroring exactly what the legacy group-3
-            // `LitMaterialUniforms` would carry, INCLUDING `shininess` (the
-            // Blinn-Phong specular exponent the bindless lit fragment reads).
-            let alpha_cutoff = match lit.alpha_mode {
-                AlphaMode::Cutoff(c) => c,
-                _ => 0.0,
-            };
-            let params = MaterialParams {
-                base_color: lit.base_color,
-                tiling: lit.tiling,
-                offset: lit.offset,
-                alpha_cutoff,
-                has_texture,
-                shininess: lit.shininess,
-                _pad: 0.0,
-            };
-            Some(UnlitBatchInput {
-                mesh_key: stable_key(mesh_filter.lod_mesh(level).id().uuid().as_bytes()),
-                gpu_mesh,
-                bounds_center: center.to_array(),
-                bounds_radius: radius,
-                model_matrix: model.to_cols_array_2d(),
-                previous_model_matrix: world
-                    .get_resource::<crate::draw::ModelBindGroupStore>()
-                    .map_or(model, |history| history.previous_model_matrix(entity, model))
-                    .to_cols_array_2d(),
-                material_key: stable_key(renderer.material.0.uuid().as_bytes()),
-                albedo_texture,
-                params,
-            })
-        }();
-
-        if let Some(input) = eligible {
-            draws.push((entity.index(), input));
-        }
-    });
-
-    // Batch in entity order, so a frame's batches do not depend on archetype
-    // layout.
-    draws.sort_by_key(|(index, _)| *index);
-    let (entity_indices, inputs) = draws.into_iter().unzip();
-    (inputs, entity_indices, any_lit)
+        Some(ResolvedBatchMaterial {
+            compatible: is_bindless_material_compatible(lit),
+            albedo_texture: lit.albedo_texture.as_ref(),
+            alpha_mode: lit.alpha_mode,
+            base_color: lit.base_color,
+            tiling: lit.tiling,
+            offset: lit.offset,
+            shininess: lit.shininess,
+        })
+    })
 }
 
 #[cfg(test)]

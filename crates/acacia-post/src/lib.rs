@@ -44,6 +44,8 @@ pub mod ssr_config;
 #[cfg(feature = "post3d")]
 pub mod ssr_temporal;
 #[cfg(feature = "post3d")]
+pub(crate) mod temporal;
+#[cfg(feature = "post3d")]
 pub mod temporal_aa;
 pub mod tonemap;
 #[cfg(feature = "post3d")]

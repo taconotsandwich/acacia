@@ -17,6 +17,7 @@ pub mod render_limits;
 pub mod render_state;
 pub mod resample;
 pub mod snapshot_cover;
+pub mod units;
 
 #[cfg(test)]
 #[global_allocator]

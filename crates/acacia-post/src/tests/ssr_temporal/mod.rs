@@ -87,14 +87,7 @@ fn each_camera_resolves_ssr_against_its_own_history() {
         pre_exposure: 2.0,
         view_proj: Mat4::IDENTITY,
     };
-    history
-        .state()
-        .get::<SsrTemporalState>()
-        .unwrap()
-        .inner
-        .lock()
-        .unwrap()
-        .source = Some(source);
+    history.state().get::<SsrTemporalState>().unwrap().seed_source(source);
     store.keep(
         camera_view(1),
         vec![("ssr_scene_color".into(), source.handle)],

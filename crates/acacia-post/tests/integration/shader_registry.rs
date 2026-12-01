@@ -60,8 +60,8 @@ fn volumetric_scatter_define_selects_clustered_path() {
     let plain = composed.iter().find(|v| v.defines.is_empty()).unwrap();
     let clustered = composed.iter().find(|v| v.defines == clustered_defines).unwrap();
 
-    assert!(clustered.wgsl.contains("struct ForwardPlusParams"));
+    assert!(clustered.wgsl.contains("struct LightClusterParams"));
     assert!(clustered.wgsl.contains("forward_plus_clusters"));
-    assert!(!plain.wgsl.contains("struct ForwardPlusParams"));
+    assert!(!plain.wgsl.contains("struct LightClusterParams"));
     assert!(!plain.wgsl.contains("forward_plus_clusters"));
 }

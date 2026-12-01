@@ -1,5 +1,4 @@
 use std::{
-    env,
     fs::{self, OpenOptions},
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -33,7 +32,7 @@ mod stage;
 use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, InstallLayout, Tool};
 
-use crate::target_platform::TargetPlatform;
+use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
 #[cfg(test)]
 use cargo::bundle_cargo_args;
@@ -154,7 +153,7 @@ fn build_bundle_with_options(
     overrides: acacia_build::EnvOverrides,
     report_plan: bool,
 ) -> Result<BuildBundleOutput, String> {
-    let root = workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let stage_lock = BundleStageLock::acquire(&root)?;
     let profile = if options.release { "release" } else { "debug" };
     let dotnet_config = if options.release { "Release" } else { "Debug" };
@@ -446,23 +445,6 @@ fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static st
         packages.push("acacia-import");
     }
     packages
-}
-
-pub(crate) fn workspace_root() -> Result<PathBuf, String> {
-    let mut dir = env::current_dir().map_err(|err| err.to_string())?;
-    loop {
-        let manifest = dir.join("Cargo.toml");
-        if manifest.exists() {
-            let text =
-                std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
-            if text.contains("[workspace]") {
-                return Ok(dir);
-            }
-        }
-        if !dir.pop() {
-            return Err("could not find workspace Cargo.toml".to_string());
-        }
-    }
 }
 
 #[cfg(test)]

@@ -13,11 +13,12 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use crossbeam_channel::Receiver;
 
-use crate::device::{
-    FFI_ERROR_BOOL, acacia_audio_mixer_get_loudness, acacia_audio_mixer_is_loudness_running,
-    acacia_audio_mixer_is_spectrum_running, acacia_audio_mixer_read_loudness_histogram,
-    acacia_audio_mixer_read_spectrum, acacia_audio_mixer_reset_loudness, acacia_audio_mixer_start_loudness,
-    acacia_audio_mixer_start_spectrum, acacia_audio_mixer_stop_loudness, acacia_audio_mixer_stop_spectrum,
+use crate::device::FFI_ERROR_BOOL;
+use crate::device::analysis::{
+    acacia_audio_mixer_get_loudness, acacia_audio_mixer_is_loudness_running, acacia_audio_mixer_is_spectrum_running,
+    acacia_audio_mixer_read_loudness_histogram, acacia_audio_mixer_read_spectrum, acacia_audio_mixer_reset_loudness,
+    acacia_audio_mixer_start_loudness, acacia_audio_mixer_start_spectrum, acacia_audio_mixer_stop_loudness,
+    acacia_audio_mixer_stop_spectrum,
 };
 use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_analysis::LoudnessSnapshot;

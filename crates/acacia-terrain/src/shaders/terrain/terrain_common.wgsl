@@ -59,6 +59,16 @@ struct ViewUniform {
     camera_world: vec4<f32>,
 };
 
+struct RingPushConstants {
+    world_offset: vec2<f32>,
+    cell_scale: f32,
+    lod_level: u32,
+    heightmap_uv_offset: vec2<f32>,
+    heightmap_uv_scale: vec2<f32>,
+    base_resolution: u32,
+    is_outermost: u32,
+};
+
 struct TerrainFrameUniform {
     // (terrain world XZ origin, tile_world_size, base_resolution as f32)
     origin: vec2<f32>,

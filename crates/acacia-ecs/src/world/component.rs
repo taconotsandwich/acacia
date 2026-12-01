@@ -41,6 +41,17 @@ impl World {
         }
 
         let mut value = TypedSource::new(value);
+        self.add_missing_component_from_source(entity, archetype_id, row, type_id, &mut value);
+    }
+
+    pub(super) fn add_missing_component_from_source(
+        &mut self,
+        entity: Entity,
+        archetype_id: ArchetypeId,
+        row: usize,
+        type_id: ComponentTypeId,
+        source: &mut dyn ComponentSource,
+    ) {
         let required = self.resolve_requirements(entity, type_id);
         let mut defaults: SmallVec<[BoxedSource; 8]> = required
             .iter()
@@ -52,7 +63,7 @@ impl World {
         all_new_types.extend(defaults.iter().map(ComponentSource::type_id));
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
         let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
-        sources.push(&mut value);
+        sources.push(source);
         sources.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
         self.move_entity_to_archetype(
             entity,

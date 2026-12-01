@@ -266,22 +266,6 @@ pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f
     active_camera2d(world).map(|(_, camera)| camera.background_color)
 }
 
-/// Piecewise sRGB → linear conversion (IEC 61966-2-1). Used by 2D render
-/// features to convert the sRGB-authored `Camera2D.background_color` into the
-/// linear values `acacia_rhi::LoadOp::Clear` expects when the color attachment is
-/// an sRGB texture (the swapchain on macOS is `Bgra8UnormSrgb`).
-///
-/// Identical to the `srgb_to_linear` helper in the sprite shader; kept on the
-/// CPU side so we can match the gamma encoding wgpu performs at attachment
-/// store time.
-pub fn srgb_to_linear(c: f32) -> f32 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// Build a wgpu clear color matching the active `Camera2D.background_color`,
 /// converted from sRGB to linear so the swapchain (`Bgra8UnormSrgb`) stores
 /// the exact authored values. Alpha is passed through unchanged.
@@ -291,11 +275,12 @@ pub fn srgb_to_linear(c: f32) -> f32 {
 /// default.
 pub fn active_camera2d_clear_color(world: &acacia_ecs::world::World) -> Option<acacia_rhi::Color> {
     let bg = active_camera2d_background(world)?;
+    let linear = acacia_core::Color::new(bg[0], bg[1], bg[2], bg[3]).to_linear();
     Some(acacia_rhi::Color {
-        r: srgb_to_linear(bg[0]) as f64,
-        g: srgb_to_linear(bg[1]) as f64,
-        b: srgb_to_linear(bg[2]) as f64,
-        a: bg[3] as f64,
+        r: linear.x as f64,
+        g: linear.y as f64,
+        b: linear.z as f64,
+        a: linear.w as f64,
     })
 }
 
@@ -310,16 +295,25 @@ pub(crate) fn camera2d_clear_color(
     format: acacia_rhi::TextureFormat,
     space: SpriteTargetSpace,
 ) -> acacia_rhi::Color {
-    let channel = |value: f32| match space {
-        SpriteTargetSpace::SceneReferred | SpriteTargetSpace::Linear => srgb_to_linear(value) as f64,
-        SpriteTargetSpace::Display if format.is_srgb() => srgb_to_linear(value) as f64,
-        SpriteTargetSpace::Display => value as f64,
+    let linearize = match space {
+        SpriteTargetSpace::SceneReferred | SpriteTargetSpace::Linear => true,
+        SpriteTargetSpace::Display => format.is_srgb(),
     };
-    acacia_rhi::Color {
-        r: channel(background[0]),
-        g: channel(background[1]),
-        b: channel(background[2]),
-        a: background[3] as f64,
+    if linearize {
+        let linear = acacia_core::Color::new(background[0], background[1], background[2], background[3]).to_linear();
+        acacia_rhi::Color {
+            r: linear.x as f64,
+            g: linear.y as f64,
+            b: linear.z as f64,
+            a: linear.w as f64,
+        }
+    } else {
+        acacia_rhi::Color {
+            r: background[0] as f64,
+            g: background[1] as f64,
+            b: background[2] as f64,
+            a: background[3] as f64,
+        }
     }
 }
 

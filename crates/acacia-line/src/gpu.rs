@@ -16,9 +16,7 @@ use crate::mesh_gen::RibbonVertex;
 
 #[cfg(feature = "shader-authoring")]
 pub(crate) const LINE_SHADER: &str = r#"
-struct ViewUniform {
-    view_projection: mat4x4<f32>,
-};
+#import "../../../shaders/common/view_uniform.wgsl"
 
 @group(0) @binding(0)
 var<uniform> view: ViewUniform;

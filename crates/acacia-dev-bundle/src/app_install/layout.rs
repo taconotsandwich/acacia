@@ -10,7 +10,7 @@ use serde_json::json;
 use crate::dev_install::path_entry_exists as entry_exists;
 use crate::{
     dev_install::{canonicalize_available_path, validate_managed_directory, validate_stable_prefix},
-    target_platform::TargetPlatform,
+    target_platform::{BundleTargetPlatform, TargetPlatform},
 };
 
 pub(super) struct Layout {

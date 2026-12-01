@@ -80,21 +80,7 @@ fn draw_camera3d_frustum(
         Vec3::new(-1.0, 1.0, 1.0),
     ]
     .map(|corner| inv.project_point3(corner));
-    const EDGES: [(usize, usize); 12] = [
-        (0, 1),
-        (1, 2),
-        (2, 3),
-        (3, 0),
-        (4, 5),
-        (5, 6),
-        (6, 7),
-        (7, 4),
-        (0, 4),
-        (1, 5),
-        (2, 6),
-        (3, 7),
-    ];
-    for (a, b) in EDGES {
+    for (a, b) in acacia_render::WIRE_BOX_EDGES {
         painter.segment_3d(corners[a], corners[b], editor_view_proj, color);
     }
 }

@@ -96,20 +96,7 @@ impl SelectionOptions {
 }
 
 pub fn workspace_root() -> Result<PathBuf, String> {
-    let mut dir = env::current_dir().map_err(|err| err.to_string())?;
-    loop {
-        let manifest = dir.join("Cargo.toml");
-        if manifest.exists() {
-            let text =
-                std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
-            if text.contains("[workspace]") {
-                return Ok(dir);
-            }
-        }
-        if !dir.pop() {
-            return Err("could not find workspace Cargo.toml".to_string());
-        }
-    }
+    acacia_paths::find_workspace_root()
 }
 
 pub fn require_tool_in_path(tool: &str) -> Result<(), String> {

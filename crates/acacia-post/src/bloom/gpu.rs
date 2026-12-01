@@ -1,16 +1,15 @@
-use acacia_core::FilterMode;
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
+    BindGroup, BindGroupLayout, Buffer, RenderPipeline, Sampler, ShaderModule, ShaderModuleDescriptor, TextureView,
 };
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
-use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
-    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDimension,
+use acacia_rhi::TextureFormat;
+use acacia_rhi::TextureSampleType;
+
+use crate::fullscreen::{
+    SingleFullscreenPipelineDesc, create_single_layout_fullscreen_pipeline, two_texture_params_bind_group,
+    two_texture_params_layout,
 };
-use acacia_rhi::{ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderStages, TextureFormat};
 
 pub(super) struct BloomShaderPackages {
     f16: Option<ShaderArtifactPackage>,
@@ -34,68 +33,6 @@ impl BloomShaderPackages {
     }
 }
 
-pub(super) fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuError> {
-    gpu.create_sampler(&SamplerDescriptor {
-        label: Some(label.into()),
-        mag_filter: FilterMode::Linear,
-        min_filter: FilterMode::Linear,
-        mipmap_filter: FilterMode::Linear,
-        ..Default::default()
-    })
-}
-
-fn texture_params_layout(
-    gpu: &GpuDevice,
-    label: &'static str,
-    visibility: ShaderStages,
-) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(
-        &BindGroupLayoutDescriptor::new(vec![
-            BindGroupLayoutEntry {
-                binding: 0,
-                visibility,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Float { filterable: true },
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 1,
-                visibility,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Float { filterable: true },
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 2,
-                visibility,
-                ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 3,
-                visibility,
-                ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ])
-        .with_label(label),
-    )
-}
-
-fn combine_layout(gpu: &GpuDevice, label: &'static str) -> Result<BindGroupLayout, GpuError> {
-    texture_params_layout(gpu, label, ShaderStages::FRAGMENT)
-}
-
 pub(super) fn texture_params_bind_group(
     gpu: &GpuDevice,
     label: &'static str,
@@ -104,61 +41,7 @@ pub(super) fn texture_params_bind_group(
     sampler: &Sampler,
     params_buffer: &Buffer,
 ) -> Result<BindGroup, GpuError> {
-    gpu.create_bind_group(&BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[
-            BindGroupEntry {
-                binding: 0,
-                resource: BindingResource::TextureView(texture_view),
-            },
-            BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::TextureView(texture_view),
-            },
-            BindGroupEntry {
-                binding: 2,
-                resource: BindingResource::Sampler(sampler),
-            },
-            BindGroupEntry {
-                binding: 3,
-                resource: params_buffer.as_entire_binding(),
-            },
-        ],
-    })
-}
-
-pub(super) fn combine_bind_group(
-    gpu: &GpuDevice,
-    label: &'static str,
-    layout: &BindGroupLayout,
-    hdr_view: &TextureView,
-    bloom_view: &TextureView,
-    sampler: &Sampler,
-    params_buffer: &Buffer,
-) -> Result<BindGroup, GpuError> {
-    gpu.create_bind_group(&BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[
-            BindGroupEntry {
-                binding: 0,
-                resource: BindingResource::TextureView(hdr_view),
-            },
-            BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::TextureView(bloom_view),
-            },
-            BindGroupEntry {
-                binding: 2,
-                resource: BindingResource::Sampler(sampler),
-            },
-            BindGroupEntry {
-                binding: 3,
-                resource: params_buffer.as_entire_binding(),
-            },
-        ],
-    })
+    two_texture_params_bind_group(gpu, label, layout, texture_view, texture_view, sampler, params_buffer)
 }
 
 pub(super) struct BloomPipelines {
@@ -178,8 +61,9 @@ impl BloomPipelines {
             label: Some("bloom_shader"),
             package: shader_package,
         })?;
-        let texture_params_layout = texture_params_layout(gpu, "bloom_prefilter_bgl", ShaderStages::FRAGMENT)?;
-        let combine_layout = combine_layout(gpu, "bloom_combine_bgl")?;
+        let filterable = TextureSampleType::Float { filterable: true };
+        let texture_params_layout = two_texture_params_layout(gpu, "bloom_prefilter_bgl", filterable, filterable)?;
+        let combine_layout = two_texture_params_layout(gpu, "bloom_combine_bgl", filterable, filterable)?;
         let prefilter_pipeline = render_pipeline(
             gpu,
             &shader_module,
@@ -213,38 +97,16 @@ fn render_pipeline(
     target_format: TextureFormat,
     fragment_entry: &'static str,
 ) -> Result<RenderPipeline, GpuError> {
-    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &[Some(bind_group_layout)],
-        immediate_size: 0,
-    })?;
-    let targets = [Some(ColorTargetState {
-        format: target_format,
-        blend: None,
-        write_mask: ColorWrites::ALL,
-    })];
-    gpu.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&pipeline_layout),
-        vertex: VertexState {
+    create_single_layout_fullscreen_pipeline(
+        gpu,
+        SingleFullscreenPipelineDesc {
+            label,
+            bind_group_layout,
             module: shader_module,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: PipelineCompilationOptions::default(),
+            fragment_entry,
+            target_format,
+            blend: None,
+            sample_count: 1,
         },
-        primitive: PrimitiveState {
-            topology: PrimitiveTopology::TriangleList,
-            ..Default::default()
-        },
-        depth_stencil: None,
-        multisample: MultisampleState::default(),
-        fragment: Some(FragmentState {
-            module: shader_module,
-            entry_point: Some(fragment_entry),
-            targets: &targets,
-            compilation_options: PipelineCompilationOptions::default(),
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    )
 }

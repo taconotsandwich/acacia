@@ -1,7 +1,5 @@
 use std::{
-    env, fs,
-    fs::OpenOptions,
-    io::{self, Write as _},
+    env, fs, io,
     path::{Path, PathBuf},
 };
 
@@ -11,7 +9,6 @@ pub const EVIDENCE_ENV: &str = "ACACIA_ACCEPTANCE_EVIDENCE";
 pub struct EvidenceOutput {
     path: PathBuf,
     temporary_path: PathBuf,
-    parent: PathBuf,
 }
 
 impl EvidenceOutput {
@@ -40,11 +37,8 @@ impl EvidenceOutput {
         let temporary_path = parent.join(format!(".{}.{}.tmp", file_name, std::process::id()));
         remove_if_present(&path)?;
         remove_if_present(&temporary_path)?;
-        Ok(Self {
-            path,
-            temporary_path,
-            parent,
-        })
+        let _ = parent;
+        Ok(Self { path, temporary_path })
     }
 
     #[must_use]
@@ -61,24 +55,15 @@ impl EvidenceOutput {
     }
 
     fn write_and_rename(&self, document: &[u8]) -> Result<(), String> {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&self.temporary_path)
-            .map_err(|error| format!("create temporary evidence {}: {error}", self.temporary_path.display()))?;
-        file.write_all(document)
+        acacia_paths::durable_fs::write_exclusive_synced(&self.temporary_path, document)
             .map_err(|error| format!("write temporary evidence {}: {error}", self.temporary_path.display()))?;
-        file.sync_all()
-            .map_err(|error| format!("sync temporary evidence {}: {error}", self.temporary_path.display()))?;
-        drop(file);
-        fs::rename(&self.temporary_path, &self.path).map_err(|error| {
+        acacia_paths::durable_fs::rename(&self.temporary_path, &self.path).map_err(|error| {
             format!(
                 "publish evidence {} -> {}: {error}",
                 self.temporary_path.display(),
                 self.path.display()
             )
         })?;
-        sync_parent(&self.parent)?;
         let published = fs::read(&self.path).map_err(|error| {
             format!(
                 "read published evidence {} for byte verification: {error}",
@@ -101,20 +86,4 @@ fn remove_if_present(path: &Path) -> Result<(), String> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(format!("remove stale evidence {}: {error}", path.display())),
     }
-}
-
-#[cfg(unix)]
-fn sync_parent(path: &Path) -> Result<(), String> {
-    let directory = OpenOptions::new()
-        .read(true)
-        .open(path)
-        .map_err(|error| format!("open evidence parent {} for sync: {error}", path.display()))?;
-    directory
-        .sync_all()
-        .map_err(|error| format!("sync evidence parent {}: {error}", path.display()))
-}
-
-#[cfg(not(unix))]
-fn sync_parent(_: &Path) -> Result<(), String> {
-    Ok(())
 }

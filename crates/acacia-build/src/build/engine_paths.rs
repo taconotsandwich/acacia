@@ -1,11 +1,7 @@
 use std::path::{Path, PathBuf};
 
 pub(super) fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
+    acacia_paths::engine_workspace_root()
 }
 
 /// In-repo directories probed, in order, for the managed engine assembly and

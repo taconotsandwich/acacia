@@ -55,7 +55,7 @@ impl Detector {
             history_head: 0,
             held: 0,
             sensitivity: options.sensitivity,
-            silence: 10.0_f32.powf(options.silence_db / 20.0),
+            silence: acacia_audio_core::units::db_to_linear(options.silence_db),
             min_interval: (f64::from(options.min_interval_ms) * f64::from(sample_rate) / 1000.0).ceil() as u64,
             window_half: options.window_size as u64 / 2,
             sample_rate,

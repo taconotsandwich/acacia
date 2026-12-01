@@ -76,7 +76,7 @@ pub(in crate::lighting) fn shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary>
         ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
         ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
-        ("acacia-environment", acacia_environment3d_shader_aot::VARIANT_SETS),
+        ("acacia-environment", acacia_environment::shader_registry::VARIANT_SETS),
         ("lighting-direct-test", PROBE_SHADERS),
     ];
     Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())

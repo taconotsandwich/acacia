@@ -28,6 +28,7 @@ include!("load/format.rs");
 include!("load/validation.rs");
 include!("load/node_name.rs");
 include!("load/components.rs");
+include!("load/common.rs");
 include!("load/tree.rs");
 include!("load/instantiate.rs");
 include!("load/remap.rs");

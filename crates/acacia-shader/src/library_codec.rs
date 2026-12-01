@@ -10,11 +10,9 @@ use acacia_rhi::{
 
 use crate::{ShaderLibrary, VariantKey};
 
-mod stream;
-
-use stream::Reader;
 #[cfg(any(feature = "authoring", test))]
-use stream::Writer;
+use crate::byte_codec::Writer;
+use crate::byte_codec::{CodecError, Reader};
 
 const MAGIC: &[u8; 4] = b"ACSL";
 const VERSION: u32 = 1;
@@ -44,6 +42,12 @@ impl ShaderLibraryCodecError {
     }
 }
 
+impl CodecError for ShaderLibraryCodecError {
+    fn from_codec_message(reason: String) -> Self {
+        Self::new(reason)
+    }
+}
+
 impl ShaderLibrary {
     #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Result<Vec<u8>, ShaderLibraryCodecError> {
@@ -55,13 +59,13 @@ impl ShaderLibrary {
             (STORED, body.as_slice())
         };
 
-        let mut writer = Writer::default();
+        let mut writer = Writer::<ShaderLibraryCodecError>::default();
         writer.bytes(MAGIC);
         writer.u32(VERSION);
         writer.u8(compression);
         writer.u64(body.len() as u64);
         writer.bytes(payload);
-        Ok(writer.output)
+        Ok(writer.into_vec())
     }
 
     #[cfg(any(feature = "authoring", test))]
@@ -74,7 +78,7 @@ impl ShaderLibrary {
             }
         }
 
-        let mut writer = Writer::default();
+        let mut writer = Writer::<ShaderLibraryCodecError>::default();
         writer.count(blobs.values.len(), "blob count")?;
         writer.count(self.len(), "variant count")?;
         for blob in &blobs.values {
@@ -83,7 +87,7 @@ impl ShaderLibrary {
         for (key, package) in self.iter() {
             encode_variant(&mut writer, &blobs, key, package)?;
         }
-        Ok(writer.output)
+        Ok(writer.into_vec())
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, ShaderLibraryCodecError> {
@@ -130,7 +134,7 @@ impl ShaderLibrary {
 
 #[cfg(any(feature = "authoring", test))]
 fn encode_variant(
-    writer: &mut Writer,
+    writer: &mut Writer<ShaderLibraryCodecError>,
     blobs: &BlobTable,
     key: &VariantKey,
     package: &ShaderArtifactPackage,
@@ -179,7 +183,7 @@ fn encode_variant(
 }
 
 fn decode_variant(
-    reader: &mut Reader<'_>,
+    reader: &mut Reader<'_, ShaderLibraryCodecError>,
     blobs: &[Arc<[u8]>],
 ) -> Result<(VariantKey, ShaderArtifactPackage), ShaderLibraryCodecError> {
     let shader = reader.string("shader name")?;

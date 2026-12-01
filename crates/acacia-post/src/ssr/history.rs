@@ -51,14 +51,11 @@ impl RenderFeature for SsrSceneHistoryFeature {
                     let id = *resources.resource_names.get(name)?;
                     resources.allocations.texture_handle(id)
                 };
-                let (Some(input), Some(output)) = (lookup(&scene), lookup("ssr_scene_color"))
-                else {
+                let (Some(input), Some(output)) = (lookup(&scene), lookup("ssr_scene_color")) else {
                     return;
                 };
-                let (Ok(input), Ok(output_view)) = (
-                    resources.textures.view(input),
-                    resources.textures.view(output),
-                ) else {
+                let (Ok(input), Ok(output_view)) = (resources.textures.view(input), resources.textures.view(output))
+                else {
                     return;
                 };
                 if let Err(error) = run_texture_copy(

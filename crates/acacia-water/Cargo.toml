@@ -17,7 +17,6 @@ authoring = [
 # behind it.
 runtime = [
     "dep:acacia-api-desc",
-    "dep:acacia-core",
     "dep:acacia-ecs",
     "dep:acacia-app",
     "dep:acacia-node",
@@ -42,6 +41,7 @@ runtime-render = [
     "dep:bytemuck",
     "dep:tracing",
 ]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"], optional = true }
@@ -54,17 +54,19 @@ bytemuck = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
-acacia-core = { path = "../acacia-core", optional = true }
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 glam.workspace = true
 serde = { workspace = true, optional = true }
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
-acacia-shader-groups = { path = "../acacia-shader-groups" }
-acacia-water-shader-aot = { path = "../acacia-water-shader-aot" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 pollster.workspace = true

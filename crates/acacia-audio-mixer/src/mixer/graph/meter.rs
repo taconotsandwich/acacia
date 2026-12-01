@@ -113,7 +113,7 @@ impl BusMeter {
     }
     pub fn update(&self, samples: &[f32], channels: usize, sample_rate: u32) {
         let frames = samples.len() / channels;
-        let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
+        let decay = acacia_audio_core::units::meter_peak_decay(frames, sample_rate);
         for channel in 0..channels.min(MAX_AUDIO_CHANNELS) {
             let mut peak = f32::from_bits(self.peak[channel].load(Ordering::Relaxed)) * decay;
             let mut squares = 0.0_f64;

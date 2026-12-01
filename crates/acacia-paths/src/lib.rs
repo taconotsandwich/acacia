@@ -1,4 +1,5 @@
 pub mod bundle;
+pub mod durable_fs;
 pub mod install;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod pipeline_cache;
@@ -272,3 +273,32 @@ fn platform_logs_dir(state_dir: &Path) -> PathBuf {
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+/// Return the Acacia engine workspace root recorded at compile time.
+#[must_use]
+pub fn engine_workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("acacia-paths crate lives under <repo>/crates/acacia-paths")
+        .to_path_buf()
+}
+
+/// Return the workspace root: the nearest ancestor of the current directory
+/// whose `Cargo.toml` declares `[workspace]`.
+pub fn find_workspace_root() -> Result<PathBuf, String> {
+    let mut dir = std::env::current_dir().map_err(|err| err.to_string())?;
+    loop {
+        let manifest = dir.join("Cargo.toml");
+        if manifest.exists() {
+            let text =
+                std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
+            if text.contains("[workspace]") {
+                return Ok(dir);
+            }
+        }
+        if !dir.pop() {
+            return Err("could not find workspace Cargo.toml".to_string());
+        }
+    }
+}

@@ -13,6 +13,8 @@ pub mod dynamics;
 pub mod eq;
 pub mod gain_pan;
 pub mod harmonizer;
+#[cfg(feature = "convolution")]
+pub mod impulse_response;
 pub mod modulated_delay;
 pub mod multiband;
 pub mod normalize;
@@ -270,11 +272,11 @@ pub trait DspEffect: Send + 'static {
 }
 
 pub(crate) fn db_to_gain(db: f32) -> f32 {
-    10f32.powf(db / 20.0)
+    acacia_audio_core::units::db_to_linear(db)
 }
 
 pub fn gain_to_db(gain: f32) -> f32 {
-    20.0 * gain.max(1e-10).log10()
+    acacia_audio_core::units::linear_to_db(gain)
 }
 
 /// Whole frames in `ms` at `sample_rate`.

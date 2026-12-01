@@ -4,7 +4,6 @@ use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTe
 use acacia_gpu_test_support::linked_gpu;
 use acacia_rhi::{BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect};
 use acacia_shader_aot::build_shader_library;
-use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec2, Vec3};
 
 use crate::gpu::GpuWaveField;
@@ -18,10 +17,8 @@ const RELATIVE_TOLERANCE: f32 = 2.0e-4;
 
 fn pipelines(gpu: &GpuDevice) -> WavePipelines {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
-    let mut registry = ShaderRegistry::default();
-    acacia_water_shader_aot::register(&mut registry);
-    let library =
-        build_shader_library(&registry.registries, &backends).expect("bake water shaders for the local backends");
+    let library = build_shader_library(&[("acacia-water", crate::shader_registry::VARIANT_SETS)], &backends)
+        .expect("bake water shaders for the local backends");
     WavePipelines::new(gpu, &library).expect("water pipelines")
 }
 

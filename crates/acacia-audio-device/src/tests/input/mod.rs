@@ -11,7 +11,8 @@ use acacia_ecs::Phase;
 use acacia_audio_clock::DspClock;
 use acacia_audio_io::input::convert::Converter;
 use acacia_audio_mixer::input::ring::construction::capture_ring;
-use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, ClockStamp};
+use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter};
+use acacia_audio_pcm::ClockStamp;
 
 mod capture_ring;
 mod conversion;

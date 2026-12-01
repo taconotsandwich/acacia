@@ -5,7 +5,10 @@ use std::{
 
 use acacia_dev_support::{parse_clap, prepare_clap_args};
 
-use crate::{build_bundle, host_target_platform, target_platform::TargetPlatform};
+use crate::{
+    build_bundle, host_target_platform,
+    target_platform::{BundleTargetPlatform, TargetPlatform},
+};
 
 mod layout;
 mod transaction;
@@ -57,7 +60,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
         return Err("Acacia is not installed; run just bundle install first".to_string());
     }
     let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
-    let root = crate::dev_bundle::workspace_root()?;
+    let root = acacia_dev_support::workspace_root()?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         if platform.is_macos() {
             crate::dev_bundle::package::sign_macos_app(

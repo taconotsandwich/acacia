@@ -126,15 +126,10 @@ pub(crate) const fn derived_id(name: &str) -> u32 {
         return 0;
     }
 
-    let bytes = name.as_bytes();
-    let mut hash = 0x811c9dc5_u32;
-    let mut index = 0;
-    while index < bytes.len() {
-        hash ^= bytes[index] as u32;
-        hash = hash.wrapping_mul(0x01000193);
-        index += 1;
+    match acacia_core::fnv1a32(name.as_bytes()) {
+        0 => 1,
+        hash => hash,
     }
-    if hash == 0 { 1 } else { hash }
 }
 
 impl UiKeywordId {

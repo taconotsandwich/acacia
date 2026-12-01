@@ -278,18 +278,7 @@ fn char_literal_end(chars: &[char], start: usize) -> Option<usize> {
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let files = acacia_dev_support::git_source_files::enumerate(
-        root,
-        [],
-        "list workspace files",
-        "git returned a non-UTF-8 workspace path",
-        |command| command.output(),
-        |relative| {
-            let relative = PathBuf::from(relative);
-            (root.join(&relative).is_file() && is_source(&relative)).then_some(relative)
-        },
-    )?;
-    Ok(files.into_iter().collect())
+    acacia_dev_support::git_source_files::collect_workspace_files(root, is_source)
 }
 
 /// The two languages that can name a wgpu binding type.

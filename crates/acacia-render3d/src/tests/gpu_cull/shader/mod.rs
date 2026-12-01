@@ -85,6 +85,8 @@ pub(super) fn cull_shader_source_guards(has_hiz: bool, multi_batch: bool, phase:
     out.push_str(instance);
     out.push('\n');
     if has_hiz {
+        out.push_str(include_str!(concat!(env!("OUT_DIR"), "/shaders/common/hiz.wgsl")));
+        out.push('\n');
         out.push_str(include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl")));
         out.push('\n');
     }

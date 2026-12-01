@@ -6,6 +6,7 @@ use std::{
 };
 
 use super::*;
+use crate::target_platform::BundleTargetPlatform;
 
 fn layout(root: &Path, platform: TargetPlatform) -> Layout {
     Layout::resolve(Some(&root.join("normal prefix")), None, platform).unwrap()

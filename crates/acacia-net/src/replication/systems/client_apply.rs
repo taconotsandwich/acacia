@@ -3,15 +3,16 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
+use super::validation::{
+    check_message_bounds, check_spawn_capacity, require_active_mapping, require_active_removal_mapping,
+    validate_structural_identities,
+};
 use crate::core::net::ConnectionId;
 use crate::replication::entity::{
     InboundEntityDomain, InboundEntityLeaseState, NetworkEntityId, NetworkEntityMappings,
 };
 use crate::replication::registry::ReplicationRegistry;
-use crate::replication::wire::{
-    MAX_COMPONENT_REMOVALS_PER_MESSAGE, MAX_REPLICATION_ENTRIES_PER_MESSAGE, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
-    ReplicatedTypeId, ReplicationMessage,
-};
+use crate::replication::wire::{ReplicatedTypeId, ReplicationMessage};
 
 #[derive(Clone)]
 struct ApplyRecord {
@@ -67,11 +68,7 @@ pub(super) fn prepare_message(
         let record = apply_table
             .get(&wire_id)
             .ok_or_else(|| format!("component removal wire id 0x{:016x} is not registered", removal.type_id))?;
-        require_active_removal_mapping(world, &mappings, peer, removal.entity)?;
-        let entity = mappings
-            .resolve_inbound(peer, removal.entity)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("component removal identity {:?} is not mapped", removal.entity))?;
+        let entity = require_active_removal_mapping(world, &mappings, peer, removal.entity)?;
         if !world.has_component_by_id(entity, record.rust_type_id) {
             return Err(format!(
                 "component removal identity {:?} does not hold type 0x{:016x}",
@@ -119,11 +116,7 @@ pub(super) fn prepare_message(
             continue;
         }
 
-        require_active_mapping(world, &mappings, peer, entry.entity)?;
-        let entity = mappings
-            .resolve_inbound(peer, entry.entity)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("component identity {:?} is not mapped", entry.entity))?;
+        let entity = require_active_mapping(world, &mappings, peer, entry.entity, true)?;
         let apply = if entry.full {
             (record.prepare_full)(&entry.payload)?
         } else {
@@ -158,174 +151,12 @@ fn build_apply_table(world: &World) -> HashMap<ReplicatedTypeId, ApplyRecord> {
 }
 
 fn validate_structure(world: &World, peer: ConnectionId, message: &ReplicationMessage) -> Result<(), String> {
-    if message.entries.len() > MAX_REPLICATION_ENTRIES_PER_MESSAGE {
-        return Err(format!(
-            "component entry count {} exceeds {}",
-            message.entries.len(),
-            MAX_REPLICATION_ENTRIES_PER_MESSAGE
-        ));
-    }
-    if message.spawns.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
-        || message.despawns.len() > MAX_STRUCTURAL_ENTITIES_PER_MESSAGE
-    {
-        return Err("structural entry count exceeds the bounded limit".to_owned());
-    }
-    if message.removals.len() > MAX_COMPONENT_REMOVALS_PER_MESSAGE {
-        return Err(format!(
-            "component removal count {} exceeds {}",
-            message.removals.len(),
-            MAX_COMPONENT_REMOVALS_PER_MESSAGE
-        ));
-    }
+    check_message_bounds(message, true)?;
     let mappings = world
         .get_resource::<NetworkEntityMappings>()
         .ok_or_else(|| "NetworkEntityMappings is missing".to_owned())?;
-
-    let mut spawns = HashSet::with_capacity(message.spawns.len());
-    let mut new_spawn_count = 0usize;
-    for network_id in &message.spawns {
-        if !spawns.insert(*network_id) {
-            return Err(format!("duplicate spawn identity {network_id:?}"));
-        }
-        match mappings
-            .inbound_state(peer, *network_id, InboundEntityDomain::Components)
-            .map_err(|error| error.to_string())?
-        {
-            Some(InboundEntityLeaseState::Active) => {
-                return Err(format!(
-                    "spawn identity {network_id:?} already owns the component domain"
-                ));
-            }
-            Some(InboundEntityLeaseState::Reserved) | None => {}
-        }
-        if let Some(entity) = mappings
-            .resolve_inbound(peer, *network_id)
-            .map_err(|error| error.to_string())?
-        {
-            if !world.is_alive(entity) {
-                return Err(format!(
-                    "spawn identity {network_id:?} resolves to dead local entity {entity:?}"
-                ));
-            }
-        } else {
-            new_spawn_count += 1;
-        }
-    }
-
-    let mut despawns = HashSet::with_capacity(message.despawns.len());
-    let mut removed_physical_count = 0usize;
-    for network_id in &message.despawns {
-        if !despawns.insert(*network_id) {
-            return Err(format!("duplicate despawn identity {network_id:?}"));
-        }
-        if spawns.contains(network_id) {
-            return Err(format!("identity {network_id:?} is both spawned and despawned"));
-        }
-        match mappings
-            .inbound_state(peer, *network_id, InboundEntityDomain::Components)
-            .map_err(|error| error.to_string())?
-        {
-            Some(InboundEntityLeaseState::Active) => {}
-            Some(InboundEntityLeaseState::Reserved) => {
-                return Err(format!(
-                    "reserved identity {network_id:?} cannot despawn before hydration"
-                ));
-            }
-            None => {
-                return Err(format!("despawn identity {network_id:?} has no component-domain lease"));
-            }
-        }
-        let entity = mappings
-            .resolve_inbound(peer, *network_id)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("despawn identity {network_id:?} is not mapped"))?;
-        if !world.is_alive(entity) {
-            return Err(format!(
-                "despawn identity {network_id:?} resolves to dead local entity {entity:?}"
-            ));
-        }
-        removed_physical_count += usize::from(
-            mappings
-                .inbound_release_removes_physical(peer, *network_id, InboundEntityDomain::Components)
-                .map_err(|error| error.to_string())?,
-        );
-    }
-    mappings
-        .check_capacity(peer, new_spawn_count.saturating_sub(removed_physical_count))
-        .map_err(|error| error.to_string())
-}
-
-fn require_active_mapping(
-    world: &World,
-    mappings: &NetworkEntityMappings,
-    peer: ConnectionId,
-    network_id: NetworkEntityId,
-) -> Result<(), String> {
-    match mappings
-        .inbound_state(peer, network_id, InboundEntityDomain::Components)
-        .map_err(|error| error.to_string())?
-    {
-        Some(InboundEntityLeaseState::Active) => {}
-        Some(InboundEntityLeaseState::Reserved) => {
-            return Err(format!(
-                "reserved identity {network_id:?} carries state without a spawn"
-            ));
-        }
-        None => {
-            if mappings
-                .resolve_inbound(peer, network_id)
-                .map_err(|error| error.to_string())?
-                .is_none()
-            {
-                return Err(format!("component identity {network_id:?} is not mapped"));
-            }
-            return Err(format!(
-                "component identity {network_id:?} has no component-domain lease"
-            ));
-        }
-    }
-    let entity = mappings
-        .resolve_inbound(peer, network_id)
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| format!("component identity {network_id:?} is not mapped"))?;
-    if !world.is_alive(entity) {
-        return Err(format!(
-            "component identity {network_id:?} resolves to dead local entity {entity:?}"
-        ));
-    }
-    Ok(())
-}
-
-fn require_active_removal_mapping(
-    world: &World,
-    mappings: &NetworkEntityMappings,
-    peer: ConnectionId,
-    network_id: NetworkEntityId,
-) -> Result<(), String> {
-    match mappings
-        .inbound_state(peer, network_id, InboundEntityDomain::Components)
-        .map_err(|error| error.to_string())?
-    {
-        Some(InboundEntityLeaseState::Active) => {}
-        Some(InboundEntityLeaseState::Reserved) => {
-            return Err(format!("reserved identity {network_id:?} carries a component removal"));
-        }
-        None => {
-            return Err(format!(
-                "component removal identity {network_id:?} has no component-domain lease"
-            ));
-        }
-    }
-    let entity = mappings
-        .resolve_inbound(peer, network_id)
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| format!("component removal identity {network_id:?} is not mapped"))?;
-    if !world.is_alive(entity) {
-        return Err(format!(
-            "component removal identity {network_id:?} resolves to dead local entity {entity:?}"
-        ));
-    }
-    Ok(())
+    let structure = validate_structural_identities(world, &mappings, peer, message)?;
+    check_spawn_capacity(&mappings, peer, &structure)
 }
 
 pub(super) fn apply_message(

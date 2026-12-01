@@ -35,7 +35,8 @@ pub mod visibility;
 pub use camera_effects::CameraEffects;
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
-    CaptureCamera3D, ExclusiveCamera3D, main_camera3d, render_camera3d, select_main_camera3d,
+    CaptureCamera3D, ExclusiveCamera3D, active_camera_frustum, main_camera3d, render_camera3d, render_camera3d_frustum,
+    select_main_camera3d,
 };
 pub use camera_serde::register_camera_descriptor;
 pub use camera3d::{

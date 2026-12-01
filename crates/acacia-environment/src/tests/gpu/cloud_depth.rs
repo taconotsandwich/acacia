@@ -17,7 +17,6 @@ use acacia_rhi::{
 };
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
-use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec3, Vec4};
 
 use crate::{VolumetricClouds, cloud_render};
@@ -85,14 +84,12 @@ impl Fixture {
     }
 
     pub(super) fn with_app(gpu: &GpuDevice, mut app: App, camera: Entity, cloud: Entity) -> Self {
-        let mut registry = ShaderRegistry::default();
-        acacia_environment3d_shader_aot::register(&mut registry);
-        let mut registries = registry.registries;
-        registries.extend([
+        let registries = [
+            ("acacia-environment", crate::shader_registry::VARIANT_SETS),
             ("light", acacia_light3d::shader_registry::VARIANT_SETS),
             ("render", acacia_render::shader_registry::VARIANT_SETS),
             ("fixture", SET),
-        ]);
+        ];
         let library = build_shader_library(
             &registries,
             &ShaderBackend::tool_backends_for_target_os(std::env::consts::OS),

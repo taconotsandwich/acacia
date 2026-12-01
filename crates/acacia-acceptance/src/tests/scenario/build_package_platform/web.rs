@@ -319,7 +319,7 @@ fn expected_bundle(artifact: &PlatformBuildArtifact) -> Result<BTreeSet<String>,
 }
 
 fn independent_cache_token(workspace_root: &Path, artifact: &PlatformBuildArtifact) -> Result<(String, usize), String> {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut hasher = acacia_core::Fnv1a64::new();
     let mut included = 0_usize;
     for relative in CACHE_INPUTS {
         let path = format!("{BUNDLE_ROOT}/{relative}");
@@ -327,14 +327,14 @@ fn independent_cache_token(workspace_root: &Path, artifact: &PlatformBuildArtifa
             continue;
         };
         included += 1;
-        fnv1a_update(&mut hash, relative.as_bytes());
-        fnv1a_update(&mut hash, &[0]);
+        hasher.update(relative.as_bytes());
+        hasher.update(&[0]);
         let bytes = read_file(workspace_root, artifact)?;
-        fnv1a_update(&mut hash, &(bytes.len() as u64).to_le_bytes());
-        fnv1a_update(&mut hash, &bytes);
+        hasher.update_u64_le(bytes.len() as u64);
+        hasher.update(&bytes);
     }
-    fnv1a_update(&mut hash, &(included as u64).to_le_bytes());
-    let token = format!("{hash:016x}");
+    hasher.update_u64_le(included as u64);
+    let token = format!("{:016x}", hasher.finish());
     if token.len() != 16
         || !token
             .bytes()
@@ -343,14 +343,6 @@ fn independent_cache_token(workspace_root: &Path, artifact: &PlatformBuildArtifa
         return Err(format!("Web cache token `{token}` is not 16 lowercase hex"));
     }
     Ok((token, included))
-}
-
-fn fnv1a_update(hash: &mut u64, bytes: &[u8]) {
-    const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
-    for byte in bytes {
-        *hash ^= u64::from(*byte);
-        *hash = hash.wrapping_mul(FNV_PRIME);
-    }
 }
 
 fn read_utf8(workspace_root: &Path, artifact: &PlatformFileArtifact) -> Result<String, String> {
@@ -379,13 +371,13 @@ mod tests {
 
     #[test]
     fn cache_hash_uses_the_reviewed_fnv1a_64_primitive() {
-        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-        fnv1a_update(&mut hash, b"hello");
-        assert_eq!(hash, 0xa430_d846_80aa_bd0b);
+        let mut hasher = acacia_core::Fnv1a64::new();
+        hasher.update(b"hello");
+        assert_eq!(hasher.finish(), 0xa430_d846_80aa_bd0b);
 
-        let mut reversed = 0xcbf2_9ce4_8422_2325_u64;
-        fnv1a_update(&mut reversed, b"olleh");
-        assert_ne!(hash, reversed);
+        let mut reversed = acacia_core::Fnv1a64::new();
+        reversed.update(b"olleh");
+        assert_ne!(hasher.finish(), reversed.finish());
     }
 
     #[test]

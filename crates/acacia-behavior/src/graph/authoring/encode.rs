@@ -82,17 +82,11 @@ pub(super) fn encode_graph(graph: &RawGraph) -> Vec<u8> {
 
 /// The whole graph hashed with a zero revision, which is the revision it then carries.
 pub(super) fn stamp_revision(graph: &mut RawGraph) -> Vec<u8> {
-    let revision = fnv1a(&encode_graph(graph));
+    let revision = acacia_core::fnv1a64(&encode_graph(graph));
     if let Some(source) = &mut graph.source {
         source.revision = revision;
     }
     encode_graph(graph)
-}
-
-fn fnv1a(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
 }
 
 fn write_source(out: &mut Vec<u8>, source: &RawSource) {

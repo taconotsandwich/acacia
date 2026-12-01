@@ -70,7 +70,7 @@ impl<H: ControlHost> AudioMixer<H> {
         #[cfg(feature = "convolution")]
         if crate::preset::needs_assets(preset) {
             self.buses[index].preset_load =
-                loading::PresetLoad::new(application, preset, &self.buses[index], &self.banks, &self.memory)?;
+                loading::new_load(application, preset, &self.buses[index], &self.banks, &self.memory)?;
             return Ok(());
         }
         self.submit_preset(bus, &mut application)?;

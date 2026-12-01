@@ -17,6 +17,7 @@ pub mod av1;
 #[cfg(feature = "audio")]
 pub(crate) mod opus;
 
+mod av1_common;
 mod backend;
 mod convert;
 mod geometry;
@@ -29,6 +30,9 @@ use thiserror::Error;
 
 use crate::format::VideoAudioCodec;
 
+pub use av1_common::{
+    Av1Feeding, OpenedAv1Track, cicp_frame_color, cicp_matrix_or_bt709, cicp_primaries, cicp_transfer,
+};
 pub use backend::{DecodeInterrupt, InterruptFlag, VideoDecoder};
 pub use container::{AudioTrack, Demuxer, Packet, VideoTrack};
 pub use convert::PlaneError;

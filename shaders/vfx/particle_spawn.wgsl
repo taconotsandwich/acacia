@@ -16,6 +16,7 @@
 #import "particle_common.wgsl"
 #import "particle_values.wgsl"
 #import "particle_shape.wgsl"
+#import "particle_spawn_common.wgsl"
 
 @group(0) @binding(0) var<uniform> program: GpuProgram;
 @group(0) @binding(1) var<uniform> step: GpuStep;
@@ -76,17 +77,12 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let shape = sample_shape(seed);
     let speed = finite_or_zero(value_scalar(program.initial.y, x, seed, CHANNEL_SPEED));
-    let raw_lifetime = value_scalar(program.initial.x, x, seed, CHANNEL_LIFETIME);
-    var lifetime = 0.0;
-    if (is_finite_f32(raw_lifetime)) {
-        lifetime = max(raw_lifetime, 0.0);
-    }
-    var color = finite_color(value_eval(program.counts.y, x, seed, CHANNEL_COLOR));
-    var size = finite_or_zero(value_scalar(program.initial.z, x, seed, CHANNEL_SIZE));
-    var rotation = finite_or_zero(value_scalar(program.initial.w, x, seed, CHANNEL_ROTATION));
-    var spin = finite_or_zero(
-        value_scalar(program.counts.x, x, seed, CHANNEL_ANGULAR_VELOCITY),
-    );
+    let init = eval_initial_channels(program, x, seed);
+    var lifetime = init.lifetime;
+    var color = init.color;
+    var size = init.size;
+    var rotation = init.rotation;
+    var spin = init.spin;
 
     var position: vec3<f32>;
     var velocity: vec3<f32>;
@@ -95,14 +91,10 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         position = shape.position;
         velocity = shape.direction * speed;
     } else {
-        var inherit = 0.0;
-        for (var k = 0u; k < min(program.counts.w, MAX_INHERIT); k = k + 1u) {
-            let factor = program.inherit[k];
-            inherit = inherit + value_scalar(factor.x, 0.0, seed, factor.y);
-        }
+        let inherit = eval_inherit_factor(program, seed);
         position = quat_rotate(step.emitter_rotation, shape.position) + step.emitter_position.xyz;
         velocity = quat_rotate(step.emitter_rotation, shape.direction) * speed
-            + step.emitter_velocity.xyz * finite_or_zero(inherit);
+            + step.emitter_velocity.xyz * inherit;
     }
 
     let flags = record.head.z;
@@ -132,22 +124,16 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         color = finite_color(record.color);
     }
 
-    var p: Particle;
-    p.position = position;
-    p.age = 0.0;
-    p.velocity = velocity;
-    p.lifetime = lifetime;
-    p.color = color;
-    p.start_color = color;
-    p.size = size;
-    p.start_size = size;
-    p.rotation = rotation;
-    p.start_rotation = rotation;
-    p.angular_velocity = spin;
-    p.frame = 0.0;
-    p.seed = seed;
-    p.flags = PARTICLE_ALIVE | PARTICLE_NEW;
-    particles[slot] = p;
+    particles[slot] = build_new_particle(
+        position,
+        velocity,
+        lifetime,
+        color,
+        size,
+        rotation,
+        spin,
+        seed,
+    );
 }
 
 // Advance the spawn counter by what `cs_main` released and drop the taken

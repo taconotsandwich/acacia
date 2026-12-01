@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
+use acacia_video::decode::{Av1Feeding as Feeding, OpenedAv1Track};
 use acacia_video::{
     DecodeInterrupt, Demuxer, DisplayGeometry, FramePayload, FrameTimeline, InterruptFlag, SeekLanding,
     VideoAudioMetadata, VideoCodec, VideoContainer, VideoDecoder, VideoError, VideoFrame, VideoSource, Yuv420Planes,
@@ -13,13 +14,6 @@ use crate::ffi::{RawFrame, Session};
 /// used when the signal is absent; once a seventeenth arrives, the smallest PTS
 /// cannot still be preceded by a picture held inside the hardware decoder.
 const REORDER_DEPTH: usize = 16;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Feeding {
-    Packets,
-    Draining,
-    Finished,
-}
 
 struct QueuedFrame {
     frame: RawFrame,
@@ -45,58 +39,44 @@ pub(crate) struct VideoToolboxDecoder {
 
 impl VideoToolboxDecoder {
     pub(crate) fn open(source: Arc<dyn VideoSource>) -> Result<Self, VideoError> {
-        let interrupt = Arc::new(InterruptFlag::default());
-        let mut demuxer = Demuxer::open(source, Arc::clone(&interrupt))?;
-        let track = demuxer.video().clone();
-        if !matches!(track.codec, VideoCodec::Av1 | VideoCodec::Other(_)) {
-            return Err(VideoError::Unsupported(format!(
-                "VideoToolbox backend decodes AV1, not {}",
-                track.codec
-            )));
-        }
-        if track.width == 0 || track.height == 0 {
-            return Err(VideoError::Unsupported(
-                "AV1 video track states no coded dimensions for VideoToolbox".into(),
-            ));
-        }
-        let configuration = track
-            .codec_configurations
-            .iter()
-            .find(|configuration| configuration.first() == Some(&0x81))
-            .ok_or_else(|| {
-                VideoError::Unsupported(
-                    "AV1 video track states no AV1CodecConfigurationRecord beginning with marker/version byte 0x81; VideoToolbox cannot build a hardware session without av1C or CodecPrivate".into(),
-                )
-            })?
-            .clone();
-
-        let first = demuxer.peek_video_packet()?;
-        let frame_duration = first
-            .and_then(|packet| packet.duration)
-            .filter(|duration| duration.is_finite() && *duration > 0.0);
-        let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
-        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| (1.0 / duration) as f32);
-        let timeline = FrameTimeline::new(frame_rate, origin);
-        let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
-
-        let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
-        let session = Session::new(track.width, track.height, &configuration)?;
+        let mut configuration = None;
+        let opened = OpenedAv1Track::open_with(source, "VideoToolbox backend", |track| {
+            if track.width == 0 || track.height == 0 {
+                return Err(VideoError::Unsupported(
+                    "AV1 video track states no coded dimensions for VideoToolbox".into(),
+                ));
+            }
+            let found = track
+                .codec_configurations
+                .iter()
+                .find(|configuration| configuration.first() == Some(&0x81))
+                .ok_or_else(|| {
+                    VideoError::Unsupported(
+                        "AV1 video track states no AV1CodecConfigurationRecord beginning with marker/version byte 0x81; VideoToolbox cannot build a hardware session without av1C or CodecPrivate".into(),
+                    )
+                })?
+                .clone();
+            configuration = Some(found);
+            Ok(())
+        })?;
+        let configuration = configuration.expect("validated AV1 configuration");
+        let session = Session::new(opened.track.width, opened.track.height, &configuration)?;
 
         Ok(Self {
-            demuxer,
+            demuxer: opened.demuxer,
             session,
             feeding: Feeding::Packets,
             reorder: Vec::new(),
             next_arrival: 0,
-            width: track.width,
-            height: track.height,
-            geometry: track.geometry,
-            frame_rate,
-            duration,
-            timeline,
+            width: opened.track.width,
+            height: opened.track.height,
+            geometry: opened.track.geometry,
+            frame_rate: opened.frame_rate,
+            duration: opened.duration,
+            timeline: opened.timeline,
             seek_landing: None,
-            audio_metadata,
-            interrupt,
+            audio_metadata: opened.audio_metadata,
+            interrupt: opened.interrupt,
         })
     }
 

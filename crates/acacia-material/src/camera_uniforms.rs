@@ -4,7 +4,7 @@ use acacia_gpu::{
     GpuBufferId, GpuDevice, SamplerCache, TextureStore,
 };
 
-use crate::upload_snapshot::UploadSnapshot;
+use acacia_gpu::UploadSnapshot;
 
 /// The uniforms of a camera view, uploaded for each output a camera draws,
 /// before its graph is built.

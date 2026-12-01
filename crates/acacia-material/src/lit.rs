@@ -4,12 +4,11 @@ use std::collections::BTreeSet;
 use acacia_core::{Asset, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupStore, BufferStore, CachedBindGroupEntry, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
-    GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
+    BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
+    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_rhi::Handle as GpuHandle;
 
@@ -180,38 +179,7 @@ impl LitMaterial {
     /// Create the bind group layout for lit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
     pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
-        bind_groups.create_layout(
-            gpu,
-            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
-                acacia_rhi::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
-                    ty: acacia_rhi::BindingType::Buffer {
-                        ty: acacia_rhi::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                acacia_rhi::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
-                    ty: acacia_rhi::BindingType::Texture {
-                        sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
-                        view_dimension: acacia_rhi::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                acacia_rhi::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
-                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ])
-            .with_label("lit_material"),
-        )
+        crate::binding_layouts::single_texture_material_layout(gpu, bind_groups, "lit_material")
     }
 
     /// Create a bind group for this material's uniforms, texture, and sampler.
@@ -254,32 +222,18 @@ impl LitMaterial {
         texture_handle: GpuTextureId,
         sampler_handle: GpuSamplerId,
     ) -> (GpuBufferId, GpuBindGroupId) {
-        let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(gpu, "lit_material", data, acacia_rhi::BufferUsages::UNIFORM);
-        let bind_group = bind_groups
-            .create_group(
-                gpu,
-                layout,
-                &[
-                    CachedBindGroupEntry::Buffer {
-                        binding: 0,
-                        handle: buffer,
-                    },
-                    CachedBindGroupEntry::TextureView {
-                        binding: 1,
-                        handle: texture_handle,
-                    },
-                    CachedBindGroupEntry::Sampler {
-                        binding: 2,
-                        handle: sampler_handle,
-                    },
-                ],
-                buffers,
-                textures,
-                samplers,
-            )
-            .expect("failed to create lit material bind group");
-        (buffer, bind_group)
+        crate::binding_layouts::create_single_texture_material_bind_group(
+            gpu,
+            buffers,
+            bind_groups,
+            textures,
+            samplers,
+            "lit_material",
+            layout,
+            bytemuck::bytes_of(uniforms),
+            texture_handle,
+            sampler_handle,
+        )
     }
 
     #[cfg(feature = "shader-authoring")]

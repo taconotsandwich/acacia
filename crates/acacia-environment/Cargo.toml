@@ -45,6 +45,7 @@ runtime-render = [
     "dep:bytemuck",
     "dep:tracing",
 ]
+shader-authoring = ["dep:acacia-shader", "acacia-shader/authoring"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
@@ -67,6 +68,9 @@ glam.workspace = true
 tracing = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 
+[build-dependencies]
+acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
+
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-post = { path = "../acacia-post", features = ["post3d", "shader-authoring"] }
@@ -75,9 +79,8 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
-acacia-shader-groups = { path = "../acacia-shader-groups" }
-acacia-environment3d-shader-aot = { path = "../acacia-environment3d-shader-aot" }
 half.workspace = true
 pollster.workspace = true
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

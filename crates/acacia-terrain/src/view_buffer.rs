@@ -5,7 +5,6 @@
 //! unjittered projection, and the canonical drawing-camera resolver owns pose.
 //! Streamed view storage still avoids writes for an unchanged view.
 
-use acacia_core::Frustum;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
@@ -31,16 +30,6 @@ pub fn prepare_terrain_view_uniform_system(world: &mut World) {
     if let Err(error) = resources.stream_view(&gpu, &uniform) {
         tracing::warn!(%error, "failed to update terrain view buffer");
     }
-}
-
-/// The drawing output's unjittered frustum, or the canonical camera's when
-/// no output view is present. A 2D output has no terrain frustum.
-pub fn active_camera_frustum(world: &World) -> Option<Frustum> {
-    if let Some(view) = world.get_resource::<CurrentRenderView>() {
-        return (view.space == RenderViewSpace::World3D)
-            .then(|| Frustum::from_view_proj(view.unjittered_view_projection));
-    }
-    render_camera3d(world).map(|(_, camera, transform)| camera.frustum(&transform))
 }
 
 /// The canonical drawing camera's position, or zero without a 3D view.
