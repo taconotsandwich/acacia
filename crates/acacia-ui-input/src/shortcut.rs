@@ -26,7 +26,6 @@
 
 use acacia_ui_api::UiActionModifiers;
 
-use super::frame::KeyboardFrame;
 use super::*;
 
 /// The chord an element answers to.
@@ -50,7 +49,7 @@ struct Chord<'a> {
 pub(super) fn answering_canvas(
     store: &UiDocumentStore,
     canvases: &[acacia_core::Entity],
-    keyboard: &KeyboardFrame,
+    keyboard: &UiInputKeyStep,
 ) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
         let state = store.get(entity).filter(|_| !focus::settle::covered(store, entity))?;
@@ -61,8 +60,8 @@ pub(super) fn answering_canvas(
 }
 
 /// The element on `state` whose chord the keys just made, when one has it.
-fn commanded(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> Option<u32> {
-    if keyboard.chords.is_empty() || answered_by_focus(state, keyboard) {
+fn commanded(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<u32> {
+    if keyboard.pressed_keys.is_empty() || answered_by_focus(state, keyboard) {
         return None;
     }
     let view = state.view();
@@ -91,7 +90,7 @@ fn commanded(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> Option<u32>
 /// The keys reach one place at a time. A field being typed into has them, and
 /// so does a slider being stepped, so what they did there is not also a
 /// command -- which is what lets a bare letter be a shortcut at all.
-fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> bool {
+fn answered_by_focus(state: &MountedUiInstance, keyboard: &UiInputKeyStep) -> bool {
     let view = state.view();
     let Some(focused) = state.focused_node else {
         return false;
@@ -103,20 +102,18 @@ fn answered_by_focus(state: &MountedUiInstance, keyboard: &KeyboardFrame) -> boo
                 || keyboard.edit_keys.any()
                 || keyboard.clipboard.is_some()
                 || keyboard.history.is_some()
-                || keyboard.chords.iter().any(|key| {
-                    key.key.eq_ignore_ascii_case("Enter")
-                        || (key.key.eq_ignore_ascii_case("Escape") && controls::field_variant::is_search(view, focused))
-                })
+                || keyboard.submit
+                || (keyboard.cancel && controls::field_variant::is_search(view, focused))
         }
         Some(ControlKind::Slider | ControlKind::Radio | ControlKind::SplitView | ControlKind::Tab) => {
-            keyboard.slider_step.is_some()
+            keyboard.step.is_some()
         }
         _ => false,
     }
 }
 
 /// Whether the chord `node` names is the one the keys just made.
-fn fires(view: MountedDom<'_>, node: u32, keyboard: &KeyboardFrame) -> bool {
+fn fires(view: MountedDom<'_>, node: u32, keyboard: &UiInputKeyStep) -> bool {
     let Some(chord) = view.value(node, SHORTCUT).and_then(parse) else {
         return false;
     };
@@ -124,7 +121,7 @@ fn fires(view: MountedDom<'_>, node: u32, keyboard: &KeyboardFrame) -> bool {
         return false;
     }
     keyboard
-        .chords
+        .pressed_keys
         .iter()
         .any(|down| down.modifiers == chord.modifiers && down.key.eq_ignore_ascii_case(chord.key))
 }

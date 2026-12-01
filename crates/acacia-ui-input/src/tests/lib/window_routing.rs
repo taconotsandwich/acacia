@@ -303,12 +303,12 @@ fn modal_and_menu_popups_stay_isolated_to_their_own_window() {
     // Re-raise menu on secondary, then press Escape on primary: only primary modal closes.
     let menu_again = raise(&mut world, on_second, "#menu", "#field", UiPopupBehavior::menu());
     focus_window(&mut world, PRIMARY_WINDOW_ID);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     world
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["Escape"]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert!(!up(&world, on_primary, dialog));
     assert!(
         up(&world, on_second, menu_again),
@@ -338,7 +338,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             delta: [0.0, -40.0],
         },
     );
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     assert_eq!(offset_of(&world, on_second, "#v"), [0.0, 40.0]);
     assert_eq!(

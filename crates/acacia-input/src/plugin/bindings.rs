@@ -138,6 +138,9 @@ impl InputResource {
         if path.trim().is_empty() {
             return Err(BindingError::EmptyPath);
         }
+        if self.any_text_input_claimed() && self.is_reserved_text_edit_override(slot, path) {
+            return Err(BindingError::ReservedForTextEditing { path: path.to_owned() });
+        }
         let action_key = self
             .action_key(slot.key.action)
             .ok_or(BindingError::InvalidSlot)?
@@ -157,6 +160,46 @@ impl InputResource {
     pub fn reset_all_bindings(&mut self, user: InputUser) -> Result<(), BindingError> {
         self.user_mut(user)?.binding_overrides.clear();
         Ok(())
+    }
+
+    pub(crate) fn is_reserved_text_edit_override(&self, slot: &InputBindingSlot, path: &str) -> bool {
+        let mut primary_modifier = false;
+        if let Some(binding) = find_binding(&self.action_maps, &slot.key) {
+            match &binding.source {
+                crate::mapping::BindingSource::Composite(crate::mapping::CompositeBinding::OneModifier {
+                    modifier,
+                    binding: bound,
+                }) => {
+                    primary_modifier = match slot.part() {
+                        InputCompositePart::None => crate::text_edit_keys::is_primary_modifier_path(modifier),
+                        InputCompositePart::Modifier => {
+                            return crate::text_edit_keys::is_primary_modifier_path(path)
+                                && crate::text_edit_keys::is_text_edit_shortcut_letter(bound);
+                        }
+                        _ => false,
+                    };
+                }
+                crate::mapping::BindingSource::Composite(crate::mapping::CompositeBinding::TwoModifier {
+                    modifier1,
+                    modifier2,
+                    binding: bound,
+                }) => {
+                    primary_modifier = match slot.part() {
+                        InputCompositePart::None => {
+                            crate::text_edit_keys::is_primary_modifier_path(modifier1)
+                                || crate::text_edit_keys::is_primary_modifier_path(modifier2)
+                        }
+                        InputCompositePart::Modifier | InputCompositePart::Modifier2 => {
+                            return crate::text_edit_keys::is_primary_modifier_path(path)
+                                && crate::text_edit_keys::is_text_edit_shortcut_letter(bound);
+                        }
+                        _ => false,
+                    };
+                }
+                _ => {}
+            }
+        }
+        crate::text_edit_keys::is_non_rebindable_text_edit_key(path, primary_modifier)
     }
 
     pub(crate) fn action_key(&self, action: ActionId) -> Option<&str> {

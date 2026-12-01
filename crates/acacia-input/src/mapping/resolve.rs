@@ -51,7 +51,7 @@ pub fn resolve_bindings(
     resolve_bindings_impl(
         action_maps,
         active_scheme,
-        active_map_names.iter().map(|name| (*name, &blocked)),
+        active_map_names.iter().map(|name| (*name, &blocked, false, false)),
         None,
         &HashMap::default(),
         raw_state,
@@ -90,7 +90,14 @@ pub(crate) fn resolve_bindings_for_maps(
     resolve_bindings_impl(
         action_maps,
         active_scheme,
-        maps.iter().map(|map| (map.name.as_str(), &map.blocked_controls)),
+        maps.iter().map(|map| {
+            (
+                map.name.as_str(),
+                &map.blocked_controls,
+                map.blocks_keyboard,
+                map.block_text_edit_keys,
+            )
+        }),
         Some(device_views),
         provided,
         raw_state,
@@ -111,7 +118,7 @@ pub(crate) fn resolve_bindings_for_maps(
 fn resolve_bindings_impl<'a>(
     action_maps: &ActionMapSet,
     active_scheme: Option<&str>,
-    active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>)>,
+    active_map_names: impl IntoIterator<Item = (&'a str, &'a HashSet<String>, bool, bool)>,
     device_views: Option<&[DeviceView<'_>]>,
     provided: &HashMap<ActionId, crate::users::ProvidedAction>,
     raw_state: &RawDeviceState,
@@ -128,18 +135,25 @@ fn resolve_bindings_impl<'a>(
 ) {
     let scheme = active_scheme.unwrap_or("");
 
-    for (map_name, blocked_controls) in active_map_names {
-        let controls = ControlValues {
+    for (map_name, blocked_controls, blocks_keyboard, block_text_edit_keys) in active_map_names {
+        let base_controls = ControlValues {
             raw_state,
             devices: device_views,
             interner,
             blocked: blocked_controls,
+            blocks_keyboard,
+            block_text_edit_keys,
+            allow_arrow_keys: false,
         };
         let Some(map) = action_maps.maps.get(map_name) else {
             continue;
         };
 
         for action_def in map.actions.values() {
+            let controls = ControlValues {
+                allow_arrow_keys: action_def.key == "UI/Navigate",
+                ..base_controls
+            };
             let action_id = action_def.action_id;
             if transitions_only && !matches!(action_def.action_type, ActionType::Button | ActionType::PassThrough) {
                 continue;

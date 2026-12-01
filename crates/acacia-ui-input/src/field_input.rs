@@ -1,4 +1,3 @@
-use super::frame::KeyboardFrame;
 use super::publish::push_number_changed;
 use super::*;
 use acacia_ui_api::{UiActionCommand, UiActionPayloadData, UiOptionValue, UiValue};
@@ -8,7 +7,7 @@ use controls::field_variant;
 pub(super) fn keyboard(
     state: &mut MountedUiInstance,
     focused: u32,
-    keyboard: &KeyboardFrame,
+    keyboard: &UiInputKeyStep,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
@@ -19,7 +18,7 @@ pub(super) fn keyboard(
     let modifiers = keyboard.modifiers;
     let number_before =
         field_variant::is_numeric(state.view(), focused).then(|| controls::control_value(state.view(), focused));
-    let mut edits = keyboard.edit_keys;
+    let mut edits = text_edit_keys_from_port(keyboard.edit_keys);
     if !field_variant::is_multiline(state.view(), focused) {
         edits.up = false;
         edits.down = false;
@@ -44,6 +43,7 @@ pub(super) fn keyboard(
     report_text(state, focused, stream.as_deref_mut(), canvas, window, modifiers, pasted);
     let stepped = keyboard
         .history
+        .map(history_from_port)
         .and_then(|step| field_edit::edit(state, focused, TextFieldOp::History(step)));
     report_text(
         state,
@@ -69,11 +69,11 @@ pub(super) fn keyboard(
                 (after != before).then(|| after.unwrap_or_default()),
             );
         }
-        if key(keyboard, "Escape") && field_variant::is_search(state.view(), focused) {
+        if keyboard.cancel && field_variant::is_search(state.view(), focused) {
             let before = state.direct_text_content(focused);
             clear(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
             escape_consumed = state.direct_text_content(focused) != before;
-        } else if key(keyboard, "Escape") {
+        } else if keyboard.cancel {
             push_ui_event(
                 stream.as_deref_mut(),
                 canvas,
@@ -89,10 +89,14 @@ pub(super) fn keyboard(
             );
             escape_consumed = true;
         }
-        if key(keyboard, "Enter") {
+        if keyboard.submit {
             let multiline = field_variant::is_multiline(state.view(), focused);
-            if multiline && !modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL) {
-                let delivered = keyboard.text_events.iter().any(|event| matches!(event, acacia_window::WindowTextEvent::Committed(text) if text.contains(['\r', '\n'])));
+            if multiline && keyboard.submit_is_newline && !modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
+            {
+                let delivered = keyboard
+                    .text_events
+                    .iter()
+                    .any(|event| matches!(event, UiInputTextEvent::Committed(text) if text.contains(['\r', '\n'])));
                 if !delivered {
                     let changed = field_edit::edit(state, focused, TextFieldOp::Commit("\n"));
                     report_text(
@@ -136,10 +140,6 @@ pub(super) fn keyboard(
         }
     }
     escape_consumed
-}
-
-fn key(keyboard: &KeyboardFrame, name: &str) -> bool {
-    keyboard.chords.iter().any(|key| key.key.eq_ignore_ascii_case(name))
 }
 
 fn report_text(

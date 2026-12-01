@@ -212,10 +212,13 @@ fn multi_tap_two_taps_performed() {
 
     // Tap 1: press
     assert_eq!(mt.process(val_on(), true, 0.0, dt), Some(ActionPhase::Started));
+    assert_eq!(mt.current_count(), 1);
     // Tap 1: release
     assert_eq!(mt.process(val_off(), false, 0.05, dt), None);
+    assert_eq!(mt.current_count(), 1);
     // Tap 2: press within gap delay — count reaches 2 -> Performed
     assert_eq!(mt.process(val_on(), true, 0.15, dt), Some(ActionPhase::Performed));
+    assert_eq!(mt.current_count(), 2);
 }
 
 #[test]

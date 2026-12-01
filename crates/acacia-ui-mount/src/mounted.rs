@@ -56,7 +56,7 @@ use crate::semantics::UiSemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
 use crate::systems::{UiFocusModality, UiFocusScopeFrame};
 use acacia_ui_core::CompiledUiDocument;
-use interaction::{DragState, GestureState, PendingTextSelection, SplitGrab, TypedField};
+use interaction::{DragState, PendingTextSelection, SplitGrab, TypedField};
 
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
@@ -304,8 +304,8 @@ pub struct MountedUiInstance {
     /// The focused field someone has typed into, which keeps that text in
     /// front of them until focus leaves it.
     pub(crate) typed_field: Option<TypedField>,
-    /// Direct pointers being followed, and the pan or pinch they are driving.
-    pub gestures: GestureState,
+    /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
+    pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
     pub drag: DragState,
     /// The scrollbar a pointer is holding, and what part of it, if one is
@@ -425,7 +425,7 @@ impl MountedUiInstance {
             text_fields: HashMap::new(),
             pending_paste: None,
             typed_field: None,
-            gestures: GestureState::default(),
+            forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,
             scrollbar_hover: None,

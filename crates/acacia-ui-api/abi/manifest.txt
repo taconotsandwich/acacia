@@ -9,7 +9,7 @@
 
 schema_version 1
 types 162
-events 41
+events 44
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -126,6 +126,7 @@ enum UiPointerType size=4 align=4 repr=u32 lifetime=inline
   variant Mouse = 0
   variant Touch = 1
   variant Pen = 2
+  variant Ray = 3
 
 enum UiPointerButton size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
@@ -1063,6 +1064,9 @@ event DragOver End payload=Drag
 event DragOver Cancel payload=Drag
 event Popup Start payload=Popup
 event Popup End payload=Popup
+event Key Start payload=Value
+event Key End payload=Value
+event Key Cancel payload=Value
 event Transition Start payload=None
 event Transition End payload=None
 event Transition Cancel payload=None

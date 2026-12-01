@@ -3,7 +3,15 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase, UiPropertyId};
+use acacia_ui_api::input_port::{
+    UiCursorRequest, UiGestureContactInput, UiGestureEnv, UiGestureEvent, UiInputClipboardIntent, UiInputHistoryStep,
+    UiInputKeyStep, UiInputPointerFrame, UiInputPointerStep, UiInputPort, UiInputStepOp, UiInputTextEditKeys,
+    UiInputTextEvent, UiInputWheelPhase, UiInputWindowFrame, UiPanned, UiWindowReport,
+};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiFocusDirection, UiPointerId,
+    UiPointerType, UiPropertyId,
+};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_ui_style::{PseudoState, UserSelect};
@@ -35,10 +43,7 @@ mod collection;
 mod dispatch;
 mod drag;
 mod field_input;
-mod frame;
-mod gesture;
 mod hit_test;
-mod keyboard;
 mod mounting;
 mod navigate;
 mod panels;
@@ -57,10 +62,47 @@ mod tree;
 mod window;
 
 pub use capture::UiPointerCapture;
-use clipboard::{ClipboardIntent, apply_clipboard_frame};
+use clipboard::apply_clipboard_frame;
 use hit_test::{canvas_pointer_positions, node_accepts_input, release_lands, world_space_pointer_positions};
 pub use platform::ui_accessibility_action_system;
-pub use system::ui_input_system;
+pub use system::{publish_ui_context_claims, ui_input_system};
+
+pub(crate) fn canvas_key(entity: acacia_core::Entity) -> u64 {
+    (u64::from(entity.generation()) << 32) | u64::from(entity.index())
+}
+
+pub(crate) fn step_op_from_port(op: UiInputStepOp) -> StepOp {
+    match op {
+        UiInputStepOp::Increment => StepOp::Increment,
+        UiInputStepOp::Decrement => StepOp::Decrement,
+        UiInputStepOp::PageIncrement => StepOp::PageIncrement,
+        UiInputStepOp::PageDecrement => StepOp::PageDecrement,
+        UiInputStepOp::Home => StepOp::Home,
+        UiInputStepOp::End => StepOp::End,
+    }
+}
+
+pub(crate) fn history_from_port(step: UiInputHistoryStep) -> HistoryStep {
+    match step {
+        UiInputHistoryStep::Back => HistoryStep::Back,
+        UiInputHistoryStep::Forward => HistoryStep::Forward,
+    }
+}
+
+pub(crate) fn text_edit_keys_from_port(keys: UiInputTextEditKeys) -> TextEditKeys {
+    TextEditKeys {
+        backspace: keys.backspace,
+        delete: keys.delete,
+        left: keys.left,
+        right: keys.right,
+        up: keys.up,
+        down: keys.down,
+        home: keys.home,
+        end: keys.end,
+        extend: keys.extend,
+        word: keys.word,
+    }
+}
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

@@ -68,7 +68,7 @@ fn a_touch_contact_publishes_its_own_identity_kind_and_pressure() {
     let target = node_index(&world, entity, "#target");
 
     drive_touch_contact(&mut world, 3, [8.0, 8.0], 0.5);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
     assert_eq!(node, target, "the contact presses the element it landed on");
@@ -95,7 +95,7 @@ fn the_mouse_cursor_publishes_the_mouse_identity_and_a_full_press() {
     let target = node_index(&world, entity, "#target");
 
     drive_window_pointer(&mut world, [8.0, 8.0], &["LeftButton"]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
     assert_eq!(node, target);
@@ -117,7 +117,7 @@ fn a_hovering_mouse_reports_no_pressure() {
     let (mut world, _entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
 
     drive_window_pointer(&mut world, [8.0, 8.0], &[]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     let (_node, facts) = action_for(&world, (UiEventId::Hover, UiEventPhase::Start));
     assert_eq!(
@@ -139,7 +139,7 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
         let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.drive_pointer(PRIMARY_WINDOW_ID, [8.0, 8.0], &["LeftButton"]);
     }
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
     assert_eq!(node, target);
@@ -192,7 +192,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
                 pressed: true,
             },
         );
-        ui_input_system(&mut world);
+        step_ui_input(&mut world);
         world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
@@ -206,7 +206,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
                 pressed: false,
             },
         );
-        ui_input_system(&mut world);
+        step_ui_input(&mut world);
         let stream = world.resource::<acacia_events::EngineEventQueue>();
         let frame_actions = stream.current_frame_ui_actions();
         let up = frame_actions
@@ -231,7 +231,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
         world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-        ui_input_system(&mut world);
+        step_ui_input(&mut world);
         assert!(world
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
@@ -381,7 +381,7 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
                 pressed: true,
             },
         );
-        ui_input_system(&mut world);
+        step_ui_input(&mut world);
 
         let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
         assert_eq!(node, target);
@@ -401,7 +401,7 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
                 pressed: false,
             },
         );
-        ui_input_system(&mut world);
+        step_ui_input(&mut world);
 
         let (release_node, release_facts) = action_for(&world, (UiEventId::Press, UiEventPhase::End));
         assert_eq!(release_node, target);

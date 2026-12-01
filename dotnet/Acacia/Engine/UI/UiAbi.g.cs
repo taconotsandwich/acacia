@@ -158,6 +158,7 @@ internal static class UiAbi
         internal const uint Mouse = 0;
         internal const uint Touch = 1;
         internal const uint Pen = 2;
+        internal const uint Ray = 3;
     }
     internal static class UiPointerButton
     {
@@ -1500,6 +1501,9 @@ internal static class UiAbi
             case (12, 3): payload = 8; return true;
             case (13, 0): payload = 9; return true;
             case (13, 2): payload = 9; return true;
+            case (14, 0): payload = 6; return true;
+            case (14, 2): payload = 6; return true;
+            case (14, 3): payload = 6; return true;
             case (15, 0): payload = 0; return true;
             case (15, 2): payload = 0; return true;
             case (15, 3): payload = 0; return true;
@@ -1610,6 +1614,7 @@ public enum UiPointerType : uint
     Mouse = 0,
     Touch = 1,
     Pen = 2,
+    Ray = 3,
 }
 
 /// <summary>The one button a pointer action is about.</summary>

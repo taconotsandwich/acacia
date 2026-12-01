@@ -65,10 +65,12 @@ mod window {
             *byte = index as u8;
         }
         world.insert_resource(registry);
+        world.insert_resource(WindowCommands::default());
         (world, handle)
     }
 
-    fn queued(world: &World) -> Vec<WindowCommand> {
+    fn queued(world: &mut World) -> Vec<WindowCommand> {
+        acacia_window::sync_input_cursor_commands(world);
         world
             .get_resource::<WindowCommands>()
             .map(|commands| commands.queue.clone())
@@ -84,7 +86,7 @@ mod window {
         .expect("no world is bound");
         let pixels: Vec<u8> = (0..4 * 2 * 4).map(|index| index as u8).collect();
         assert_eq!(
-            queued(&world),
+            queued(&mut world),
             vec![WindowCommand::SetCursorImage {
                 id: PRIMARY_WINDOW_ID,
                 image: WindowCursorImage::new(pixels.into(), 4, 2, [1, 1]).unwrap(),
@@ -103,7 +105,7 @@ mod window {
         })
         .expect("no world is bound");
         assert_eq!(
-            queued(&world),
+            queued(&mut world),
             vec![WindowCommand::SetCursorIcon {
                 id: PRIMARY_WINDOW_ID,
                 icon: CursorIcon::Default,
@@ -138,7 +140,7 @@ mod window {
                 });
             })
             .expect("no world is bound");
-            assert!(queued(&world).is_empty(), "{width}x{height} {format:?}");
+            assert!(queued(&mut world).is_empty(), "{width}x{height} {format:?}");
         }
     }
 
@@ -153,7 +155,7 @@ mod window {
             );
         })
         .expect("no world is bound");
-        assert!(queued(&world).is_empty());
+        assert!(queued(&mut world).is_empty());
     }
 
     /// The largest picture a script may set is still a picture.
@@ -165,7 +167,7 @@ mod window {
         })
         .expect("no world is bound");
         assert!(matches!(
-            queued(&world).as_slice(),
+            queued(&mut world).as_slice(),
             [WindowCommand::SetCursorImage { image, .. }] if image.width == 256 && image.height == 256
         ));
     }

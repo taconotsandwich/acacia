@@ -140,6 +140,7 @@ fn every_published_event_is_named_in_kebab_case() {
         "drag",
         "drag-over",
         "popup",
+        "key",
         "transition",
         "animation",
         "layout",
@@ -154,7 +155,6 @@ fn every_published_event_is_named_in_kebab_case() {
 
 #[test]
 fn an_event_the_table_never_publishes_has_no_name() {
-    assert_eq!(authored_event("key"), None, "reserved: no row publishes it");
     assert_eq!(authored_event("load"), None, "reserved: no row publishes it");
     assert_eq!(authored_event("dragover"), None);
     assert_eq!(authored_event("Click"), None);

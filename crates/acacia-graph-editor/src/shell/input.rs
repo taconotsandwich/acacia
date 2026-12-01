@@ -44,7 +44,6 @@ pub(super) struct Input {
     focus: Option<Focus>,
     hovered: Option<(u64, UiElementId)>,
     cursor: [f32; 2],
-    last_click: Option<(f64, [f32; 2])>,
     canvas_click: bool,
     pub preview: GraphGesturePreview,
     pub access: Vec<(UiElementId, bool)>,
@@ -85,18 +84,6 @@ impl Input {
         } else {
             false
         }
-    }
-
-    /// Whether this click lands on the last, near it in time and place. One that
-    /// does not starts the count over.
-    pub(super) fn second_click(&mut self, now: f64, point: [f32; 2]) -> bool {
-        let double = self.last_click.take().is_some_and(|(previous, origin)| {
-            now - previous <= 0.35 && (point[0] - origin[0]).abs() <= 4.0 && (point[1] - origin[1]).abs() <= 4.0
-        });
-        if !double {
-            self.last_click = Some((now, point));
-        }
-        double
     }
 
     fn release_focus(&mut self, session: &SessionHandle) -> bool {
@@ -170,7 +157,6 @@ impl Graph {
         self.input.hovered_port = None;
         self.input.rejected_port = None;
         self.edit_target = None;
-        self.input.last_click = None;
         let cancelled = self.input.cancel_capture();
         let edited = self.editing.cancel();
         let slider = self.sliders.cancel();
@@ -194,7 +180,7 @@ impl Graph {
         }
         if let Some(result) = self
             .sliders
-            .handle(event, session, now, snapshot, &self.items)
+            .handle(event, session, snapshot, &self.items)
             .or_else(|| self.editing.handle(event, session))
         {
             if matches!(
@@ -309,7 +295,7 @@ impl Graph {
             let blank = session.with_services(move |services| {
                 services.domain::<GraphSurfaceState>().hit_at(surface).kind.is_empty()
             })?;
-            if blank && self.input.second_click(now, point) {
+            if blank && pointer.click_count == 2 {
                 self.menus.open_create(session, point);
             }
             return Some(Ok(()));
@@ -428,7 +414,7 @@ impl Graph {
             }
             let result = end.command.map_or(Ok(()), acacia_editor_ui::actions::result);
             Some(match end.node_click {
-                Some(node) if result.is_ok() => self.node_clicked(node, point, now, session),
+                Some(node) if result.is_ok() => self.node_clicked(node, pointer.click_count, session),
                 _ => result,
             })
         } else {

@@ -2,7 +2,7 @@
 /// EarlyUpdate routes input, then LateUpdate re-resolves the styles and
 /// transitions the interaction dirtied.
 pub fn interaction_frame(world: &mut World) {
-    ui_input_system(world);
+    step_ui_input(world);
     ui_style_resolution_system(world);
 }
 

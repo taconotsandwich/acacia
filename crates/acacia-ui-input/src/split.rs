@@ -1,11 +1,11 @@
-use super::frame::{KeyboardFrame, PointerFrame};
+use super::{UiInputKeyStep, UiInputPointerFrame, step_op_from_port};
 use acacia_ui_mount::mounted::MountedUiInstance;
 use acacia_ui_mount::mounted::interaction::SplitGrab;
 use acacia_ui_mount::systems::controls::split;
 
 pub(super) fn pointer(
     state: &mut MountedUiInstance,
-    frame: &PointerFrame,
+    frame: &UiInputPointerFrame,
     target: Option<u32>,
     point: Option<[f32; 2]>,
 ) -> Option<(u32, f32)> {
@@ -70,19 +70,26 @@ pub(super) fn pointer(
     split::set_value(state, owner, value).map(|value| (owner, value))
 }
 
-pub(super) fn keyboard(state: &mut MountedUiInstance, keyboard: &KeyboardFrame) -> Option<(u32, f32)> {
+pub(super) fn keyboard(state: &mut MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<(u32, f32)> {
     let owner = state.focused_node.filter(|&node| {
         split::is_split(state.view(), node) && !super::is_within_disabled_control(state.view(), node)
     })?;
-    let op = keyboard.slider_step?;
+    let op = keyboard.step.map(step_op_from_port)?;
     let vertical = split::axis(state.view(), owner) == 1;
-    if keyboard.chords.iter().any(|chord| {
-        if vertical {
-            matches!(chord.key.as_str(), "ArrowLeft" | "ArrowRight")
-        } else {
-            matches!(chord.key.as_str(), "ArrowUp" | "ArrowDown")
-        }
-    }) {
+    if vertical
+        && matches!(
+            keyboard.navigation,
+            Some(acacia_ui_api::UiFocusDirection::Left | acacia_ui_api::UiFocusDirection::Right)
+        )
+    {
+        return None;
+    }
+    if !vertical
+        && matches!(
+            keyboard.navigation,
+            Some(acacia_ui_api::UiFocusDirection::Up | acacia_ui_api::UiFocusDirection::Down)
+        )
+    {
         return None;
     }
     let op = if vertical {

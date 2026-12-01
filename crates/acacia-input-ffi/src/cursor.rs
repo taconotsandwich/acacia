@@ -1,3 +1,6 @@
+#[cfg(feature = "window")]
+use acacia_input::cursor::CursorIcon;
+use acacia_input::cursor::CursorRequest;
 use acacia_input::pointer::{PointerCapabilities, PointerOperation};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -58,11 +61,45 @@ pub extern "C" fn acacia_cursor_set_custom(
             return status;
         }
         #[cfg(feature = "window")]
-        if let Err(status) = queue_cursor(world, texture_handle, [hotspot_x, hotspot_y]) {
-            return status;
+        let primary_window = acacia_window::PRIMARY_WINDOW_ID.0;
+        #[cfg(not(feature = "window"))]
+        let primary_window = 0u64;
+
+        let custom_images = world
+            .get_resource::<PointerCapabilities>()
+            .is_some_and(|caps| caps.custom_images);
+
+        #[cfg(feature = "window")]
+        let request = if texture_handle == 0 {
+            None
+        } else {
+            match cursor_picture(world, texture_handle, [hotspot_x, hotspot_y]) {
+                Ok(image) => Some(CursorRequest::Image {
+                    image,
+                    fallback: CursorIcon::Default,
+                }),
+                Err(status) => return status,
+            }
+        };
+
+        #[cfg(not(feature = "window"))]
+        let request: Option<CursorRequest> = None;
+
+        if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
+            input.set_script_cursor_request(primary_window, request.clone());
+        } else if request.is_some() {
+            let mut input = acacia_input::InputResource::new();
+            input.set_script_cursor_request(primary_window, request.clone());
+            world.insert_resource(input);
         }
+
         let cursor = ensure_cursor_state(world);
         cursor.set_custom(texture_handle, hotspot_x, hotspot_y, mode);
+        if texture_handle == 0 {
+            cursor.reset_window_appearance(primary_window);
+        } else {
+            cursor.set_window_appearance(primary_window, request.as_ref(), custom_images);
+        }
         StatusCode::Ok
     }) {
         Some(s) => s,
@@ -73,29 +110,6 @@ pub extern "C" fn acacia_cursor_set_custom(
     }
 }
 
-/// Ask the primary window for the picture `texture_handle` names, or for the
-/// platform's own cursor when it names none.
-#[cfg(feature = "window")]
-fn queue_cursor(world: &mut acacia_ecs::World, texture_handle: u64, hotspot: [f32; 2]) -> Result<(), StatusCode> {
-    use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands};
-    let command = if texture_handle == 0 {
-        WindowCommand::SetCursorIcon {
-            id: PRIMARY_WINDOW_ID,
-            icon: CursorIcon::Default,
-        }
-    } else {
-        WindowCommand::SetCursorImage {
-            id: PRIMARY_WINDOW_ID,
-            image: cursor_picture(world, texture_handle, hotspot)?,
-        }
-    };
-    if world.get_resource::<WindowCommands>().is_none() {
-        world.insert_resource(WindowCommands::default());
-    }
-    world.resource_mut::<WindowCommands>().queue.push(command);
-    Ok(())
-}
-
 /// The pointer picture a runtime texture holds. A hotspot off the picture
 /// moves to its nearest edge, as the window does with any picture.
 #[cfg(feature = "window")]
@@ -103,10 +117,10 @@ fn cursor_picture(
     world: &acacia_ecs::World,
     texture_handle: u64,
     hotspot: [f32; 2],
-) -> Result<acacia_window::WindowCursorImage, StatusCode> {
+) -> Result<acacia_input::cursor::WindowCursorImage, StatusCode> {
     use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+    use acacia_input::cursor::WindowCursorImage;
     use acacia_rhi::Handle;
-    use acacia_window::WindowCursorImage;
 
     let invalid = |message: &str| {
         set_last_error(message);

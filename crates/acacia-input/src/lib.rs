@@ -4,7 +4,9 @@
 // tests use too.
 extern crate self as acacia_input;
 
+pub mod gesture;
 pub mod injection;
+pub mod multi_tap;
 pub mod raw_control;
 // The action-map layer. Everything here reads or produces *actions*; none of
 // it is on the path from a provider event to `raw_state`, which is why a game
@@ -26,6 +28,8 @@ pub mod mapping;
 pub mod plugin;
 #[cfg(feature = "action-maps")]
 pub mod processor;
+pub mod text_edit_keys;
+pub mod ui_port_sync;
 // `test-support` implies `action-maps`; the bare-`test` arm has to say so
 // too, or `--no-default-features` would compile this against a missing layer.
 #[cfg(any(all(test, feature = "action-maps"), feature = "test-support"))]
@@ -44,6 +48,8 @@ pub mod provider_gilrs;
 pub mod rebind;
 #[cfg(feature = "action-maps")]
 pub mod snapshot;
+#[cfg(feature = "action-maps")]
+pub mod ui_actions;
 
 pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types};
 
@@ -74,6 +80,7 @@ pub use provider::{
 #[cfg(feature = "action-maps")]
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;
+pub use ui_port_sync::{sync_world_ui_context_and_cursor, sync_world_ui_input_port, ui_context_and_cursor_sync_system};
 
 #[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/provider/mod.rs"]

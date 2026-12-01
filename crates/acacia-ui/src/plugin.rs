@@ -22,7 +22,7 @@ use acacia_ui_script::{
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_input::UiPointerCapture,
+    acacia_ui_draw::ui_paint_system, acacia_ui_input::UiPointerCapture, acacia_ui_input::publish_ui_context_claims,
     acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_input_system,
     acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
@@ -106,6 +106,14 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // window backend still owns the frame, so an injected pointer -- the
     // editor's play viewport, an agent, a test -- takes the same path a
     // platform event does.
+    app.add_plugin(acacia_input::InputPlugin);
+    if app
+        .world
+        .get_resource::<acacia_ui_api::input_port::UiInputPort>()
+        .is_none()
+    {
+        app.add_resource(acacia_ui_api::input_port::UiInputPort::default());
+    }
     if app.world.get_resource::<acacia_window::WindowInputFrames>().is_none() {
         app.add_resource(acacia_window::WindowInputFrames::default());
     }
@@ -185,16 +193,35 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // published: a reader holding a cursor still sees the LateUpdate actions of
     // the frame before, which is how a mount published after `Update` reaches
     // the next frame's `Update`.
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_selection_actions_flush_system);
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
+    app.add_exclusive_system_to_set(
+        Phase::EarlyUpdate,
+        "ui_window_input_feed",
+        acacia_window::sync_window_input_feed,
+    );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "ui_window_input_feed", "input_poll");
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "input_poll", "ui_early_input");
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_selection_actions_flush_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_frame_context_system);
     // What a platform accessibility client asked for happened while the
     // previous frame was on screen, so it is applied before this frame's
     // pointer and keys, through the same reducers they use.
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_accessibility_action_system);
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_input_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_accessibility_action_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_input_system);
     // Straight after routing, so the actions this frame's input produced are in
     // front of every reader before any `Update` runs.
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
+    app.add_exclusive_system_to_set(Phase::EarlyUpdate, "ui_early_input", ui_script_action_publish_system);
+    app.add_exclusive_system_to_set(
+        Phase::EarlyUpdate,
+        "ui_early_input",
+        acacia_input::sync_world_ui_context_and_cursor,
+    );
+    app.add_exclusive_system_to_set(
+        Phase::EarlyUpdate,
+        "ui_early_input",
+        acacia_window::sync_input_cursor_commands,
+    );
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_canvas_sync_system);
     // Straight after the mount, so a package element runs on the frame it
     // appeared and whatever its extension writes is styled, laid out and
@@ -222,6 +249,17 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // between the two: what semantics derives, what the platform is told, and
     // what the snapshot publishes all describe a popup where it is drawn.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_popup_placement_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, publish_ui_context_claims);
+    app.add_exclusive_system_to_set(
+        Phase::LateUpdate,
+        UI_POST_STYLE_SET,
+        acacia_input::sync_world_ui_context_and_cursor,
+    );
+    app.add_exclusive_system_to_set(
+        Phase::LateUpdate,
+        UI_POST_STYLE_SET,
+        acacia_window::sync_input_cursor_commands,
+    );
     // Semantics reads the settled boxes, so it runs after layout and shaping,
     // and the platform is told what they mean once they are current.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_semantics_system);

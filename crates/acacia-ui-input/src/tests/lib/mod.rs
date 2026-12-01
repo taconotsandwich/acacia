@@ -21,6 +21,7 @@ include!("cursor.rs");
 include!("cursor_picture.rs");
 include!("window_routing.rs");
 pub(crate) mod event_delivery;
+mod input_port;
 pub(crate) mod key_claims;
 pub(crate) mod key_order;
 pub(crate) mod key_repeat;

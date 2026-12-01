@@ -105,8 +105,8 @@ const fn row(id: EventId, phase: EventPhase, shape: ValueShape, payload: EventPa
 /// through [`crate::EngineEventQueue`].
 ///
 /// The UI block (`0x0500..=0x05FF`) preserves `UI_EVENT_TABLE` verbatim at
-/// `0x0500 + UiEventId`. Reserved IDs (`UI_KEY = 0x050E`, `UI_LOAD = 0x0512`)
-/// carry no active row until enabled.
+/// `0x0500 + UiEventId`. Reserved ID (`UI_LOAD = 0x0512`)
+/// carries no active row until enabled.
 pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
     use EventId as Id;
     use EventPayloadKind as Kind;
@@ -160,7 +160,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::TWEEN_RELEASE, End, S::Id, Kind::TweenRelease),
         row(Id::TWEEN_OBSERVER, End, S::List, Kind::TweenObserver),
         row(Id::TWEEN_OBSERVER, Cancel, S::List, Kind::TweenObserver),
-        // 0x0500..=0x05FF: UI (41 rows; Key = 0x050E and Load = 0x0512 reserved)
+        // 0x0500..=0x05FF: UI (44 rows; Load = 0x0512 reserved)
         row(Id::UI_MOUNT, Start, S::Int, Kind::UiMount),
         row(Id::UI_MOUNT, End, S::Int, Kind::UiMount),
         row(Id::UI_HOVER, Start, S::List, Kind::UiPointer),
@@ -195,6 +195,9 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_DRAG_OVER, Cancel, S::List, Kind::UiDrag),
         row(Id::UI_POPUP, Start, S::List, Kind::UiPopup),
         row(Id::UI_POPUP, End, S::List, Kind::UiPopup),
+        row(Id::UI_KEY, Start, S::List, Kind::UiValue),
+        row(Id::UI_KEY, End, S::List, Kind::UiValue),
+        row(Id::UI_KEY, Cancel, S::List, Kind::UiValue),
         row(Id::UI_TRANSITION, Start, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, End, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, Cancel, S::Bool, Kind::None),

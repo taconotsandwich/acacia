@@ -10,7 +10,7 @@ use {
     },
 };
 use {
-    acacia_ui_input::ui_input_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_at, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
@@ -110,7 +110,11 @@ impl HeadlessCanvas {
                 id: PRIMARY_WINDOW_ID,
                 kind: WindowEventKind::Text(WindowTextEvent::Committed(text.to_owned())),
             });
-        ui_input_system(&mut self.world);
+        acacia_window::sync_window_input_feed(&mut self.world);
+        acacia_input::sync_world_ui_input_port(&mut self.world);
+        acacia_ui_input::ui_input_system(&mut self.world);
+        acacia_input::sync_world_ui_context_and_cursor(&mut self.world);
+        acacia_window::sync_input_cursor_commands(&mut self.world);
         Ok(())
     }
 
@@ -145,7 +149,11 @@ impl HeadlessCanvas {
 
     fn pointer_frame(&mut self, position: [f32; 2], buttons: &[&str]) -> Result<(), String> {
         self.drive_pointer(position, buttons)?;
-        ui_input_system(&mut self.world);
+        acacia_window::sync_window_input_feed(&mut self.world);
+        acacia_input::sync_world_ui_input_port(&mut self.world);
+        acacia_ui_input::ui_input_system(&mut self.world);
+        acacia_input::sync_world_ui_context_and_cursor(&mut self.world);
+        acacia_window::sync_input_cursor_commands(&mut self.world);
         Ok(())
     }
 

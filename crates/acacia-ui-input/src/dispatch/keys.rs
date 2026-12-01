@@ -1,12 +1,9 @@
 //! What a step's keys do on the canvas the window's keys are going to.
-//!
-//! Only the window the keys are going to edits, steps or navigates: a field
-//! or a slider left focused on another window keeps what it holds.
 
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::{UiActionModifiers, UiValue};
 
-use super::super::frame::{KeyboardFrame, RoutedFrame};
 use super::super::publish::{invoke, keyboard_target, push_number_changed};
+use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
 use super::super::{collection, field_input, navigate, panels, select, split};
 use super::*;
@@ -14,7 +11,9 @@ use super::*;
 /// What the window's keys are addressed to this step, decided once for the
 /// whole window before any canvas reads them.
 pub(super) struct Keys<'k> {
-    pub(super) keyboard: &'k KeyboardFrame,
+    pub(super) keyboard: &'k UiInputKeyStep,
+    /// The one canvas on this window receiving semantic `UiEventId::Key` events.
+    pub(super) key_recipient: Option<acacia_core::Entity>,
     /// The focused element reserves this key for its consumer.
     pub(super) claimed: bool,
     /// The focus step, and the one canvas that answers for it.
@@ -34,9 +33,10 @@ pub(super) struct Typed {
     pub(super) navigated: bool,
 }
 
-/// Route the keys through this canvas's focused element: text editing, panel
-/// and split stepping, slider stepping, select keys, scrolling by key, focus
-/// navigation and the command a chord or an activation key stands for.
+/// Route the keys through this canvas's focused element: semantic Key events,
+/// text editing, panel and split stepping, slider stepping, select keys,
+/// scrolling by key, focus navigation, and commands.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn route(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -49,6 +49,11 @@ pub(super) fn route(
     let (entity, window, modifiers) = (routed.canvas, routed.window, routed.modifiers);
     let keyboard = keys.keyboard;
     let mut typed = Typed::default();
+
+    if keys.key_recipient == Some(entity) && !keyboard.key_events.is_empty() {
+        publish_key_events(state, stream.as_deref_mut(), entity, window, &keyboard.key_events);
+    }
+
     if keys.claimed {
         command(state, stream, routed, keys);
         typed.escape_consumed = true;
@@ -86,11 +91,8 @@ pub(super) fn route(
         );
     }
 
-    // Native slider stepping: arrow/page/home/end keys nudge a focused
-    // slider through the shared step math and stream the clamped result via
-    // the same value-attribute write path as a pointer drag. The keys are
-    // the focused window's, so a slider on any other window does not move.
-    if let (Some(op), Some(focused)) = (keyboard.slider_step, state.focused_node) {
+    let step = keyboard.step.map(step_op_from_port);
+    if let (Some(op), Some(focused)) = (step, state.focused_node) {
         let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider) && !state.is_disabled(focused);
         if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
             push_number_changed(
@@ -107,21 +109,51 @@ pub(super) fn route(
     let now = acacia_ui_mount::systems::clock_time_secs(keys.time, state.clock);
     select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
 
-    // Native scrolling by key: the stepping keys a slider did not take
-    // reach the box the focused element sits in.
-    let jumped = collection::jump(state, stream.as_deref_mut(), entity, modifiers, keyboard.slider_step);
+    let jumped = collection::jump(state, stream.as_deref_mut(), entity, modifiers, step);
     if !jumped {
-        scrolling.keys(state, keyboard.slider_step);
+        scrolling.keys(state, step);
     }
 
-    // Keyboard focus navigation. A canvas that navigated has taken the
-    // window's focus exactly as a press would.
     if let Some(navigation) = keys.navigating.filter(|moving| moving.canvas == entity) {
         typed.navigated = navigate::apply(state, stream.as_deref_mut(), window, modifiers, navigation);
     }
 
     command(state, stream, routed, keys);
     typed
+}
+
+fn publish_key_events(
+    state: &MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    events: &[acacia_ui_api::input_port::UiInputKeyTransition],
+) {
+    let target = state
+        .focused_node
+        .filter(|&node| node_accepts_input(state, node))
+        .unwrap_or_else(|| focus::active_trap(state.view()).unwrap_or_else(|| state.view().root()));
+    if !node_accepts_input(state, target) {
+        return;
+    }
+    let source = UiActionSource::new(state, target);
+    for event in events {
+        let Some(sink) = stream.as_deref_mut() else {
+            return;
+        };
+        let Some(text) = sink.push_text(&event.key) else {
+            continue;
+        };
+        push_ui_event(
+            Some(sink),
+            canvas,
+            source.clone(),
+            window,
+            UiEventKey::key(&event.key, event.phase),
+            event.modifiers,
+            UiActionPayloadData::Value(UiValue::text(text)),
+        );
+    }
 }
 
 fn command(
@@ -131,8 +163,6 @@ fn command(
     keys: &Keys<'_>,
 ) {
     let (entity, window) = (routed.canvas, routed.window);
-    // An authored chord stands for the same command a press on the
-    // element stands for, so it is invoked rather than published apart.
     if let Some((_, target, command_modifiers)) = keys.commanding.filter(|&(canvas, _, _)| canvas == entity) {
         invoke(state, stream, entity, window, command_modifiers, target);
     } else if keys.commanding.is_none()

@@ -3,7 +3,7 @@ pub(super) fn keyboard(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
-    keyboard: &frame::KeyboardFrame,
+    keyboard: &UiInputKeyStep,
 ) {
     let Some(node) = state
         .focused_node
@@ -20,7 +20,7 @@ pub(super) fn keyboard(
                 .into_iter()
                 .filter(|&tab| focus::is_focusable(state.view(), tab))
                 .collect::<Vec<_>>();
-            let target = match keyboard.slider_step {
+            let target = match keyboard.step.map(step_op_from_port) {
                 Some(StepOp::Home) => members.first().copied(),
                 Some(StepOp::End) => members.last().copied(),
                 _ => None,

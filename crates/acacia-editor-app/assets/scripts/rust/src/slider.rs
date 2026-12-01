@@ -17,7 +17,6 @@ pub struct Slider {
     edit: ValueEdit,
     gesture: PointerGesture,
     capture: Option<(UiElementId, u64)>,
-    last_click: Option<(f64, [f32; 2])>,
     clicked: bool,
     cancelled: bool,
     draft: String,
@@ -36,7 +35,6 @@ impl Slider {
             edit: ValueEdit::default(),
             gesture: PointerGesture::default(),
             capture: None,
-            last_click: None,
             clicked: false,
             cancelled: false,
             draft: String::new(),
@@ -56,7 +54,6 @@ impl Slider {
         }
         self.cancelled = self.edit.dragging;
         self.gesture = PointerGesture::default();
-        self.last_click = None;
         self.focus = None;
         // Slint tears the inline field down on every close and its focus goes
         // with it, so a field closed under the person never keeps the keyboard
@@ -106,7 +103,7 @@ impl Slider {
         None
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, context: &ValueContext<'_>, now: f64) -> Option<ValueEffect> {
+    pub fn handle(&mut self, event: &UiActionEvent, context: &ValueContext<'_>) -> Option<ValueEffect> {
         if event.authored_id() == format!("{}-input", self.id) {
             if !self.edit.editing || self.edit.target != context.target {
                 return None;
@@ -192,25 +189,16 @@ impl Slider {
                     .gesture
                     .transition(Event::Release, context.target, point, true, Policy::DOCK)
                     == Effect::Click;
-                if !self.clicked {
-                    self.last_click = None;
-                }
                 self.cancelled = false;
                 Some(self.edit.transition(ValueEvent::Release, context))
             }
             (UiEventId::Click, UiEventPhase::End) if self.clicked => {
                 self.clicked = false;
-                let double = self.last_click.take().is_some_and(|(previous, origin)| {
-                    (0.0..=0.5).contains(&(now - previous))
-                        && (point[0] - origin[0]).abs() <= 5.0
-                        && (point[1] - origin[1]).abs() <= 5.0
-                });
-                if double {
+                if pointer.click_count == 2 {
                     self.draft = acacia_ui_controls::format_display(context.value, 3);
                     self.focus = Some(format!("{}-input", self.id));
                     Some(self.edit.transition(ValueEvent::OpenInput, context))
                 } else {
-                    self.last_click = Some((now, point));
                     Some(ValueEffect::default())
                 }
             }

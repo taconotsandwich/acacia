@@ -9,9 +9,10 @@ pub mod pointer;
 pub mod provider;
 pub mod raw;
 pub mod types;
+pub mod window_feed;
 
 pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
-pub use cursor::{CursorMode, CursorState};
+pub use cursor::{CursorIcon, CursorMode, CursorRequest, CursorState, WindowCursorImage, WindowCursorState};
 pub use key_labels::KeyLabels;
 pub use layout::{LayoutError, LayoutFile, LayoutTable};
 pub use provider::{

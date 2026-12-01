@@ -344,6 +344,7 @@ pub struct MultiTapInteraction {
     tap_count: u32,
     tap_delay: f64,
     state: MultiTapState,
+    last_count: u32,
 }
 
 impl MultiTapInteraction {
@@ -352,6 +353,15 @@ impl MultiTapInteraction {
             tap_count,
             tap_delay,
             state: MultiTapState::Idle,
+            last_count: 0,
+        }
+    }
+
+    /// Number of taps completed in the active or most recently finished streak.
+    pub fn current_count(&self) -> u32 {
+        match self.state {
+            MultiTapState::Idle => self.last_count,
+            MultiTapState::TapStart { count, .. } | MultiTapState::TapGap { count, .. } => count,
         }
     }
 }
@@ -361,9 +371,11 @@ impl Interaction for MultiTapInteraction {
         match self.state {
             MultiTapState::Idle => {
                 if is_actuated {
+                    self.last_count = 1;
                     self.state = MultiTapState::TapStart { start: time, count: 1 };
                     Some(ActionPhase::Started)
                 } else {
+                    self.last_count = 0;
                     None
                 }
             }
@@ -372,14 +384,17 @@ impl Interaction for MultiTapInteraction {
                 if !is_actuated && tap_elapsed < self.tap_delay {
                     // Released within time — enter gap
                     if count >= self.tap_count {
+                        self.last_count = count;
                         self.state = MultiTapState::Idle;
                         Some(ActionPhase::Performed)
                     } else {
+                        self.last_count = count;
                         self.state = MultiTapState::TapGap { gap_start: time, count };
                         None
                     }
                 } else if tap_elapsed >= self.tap_delay {
                     // Held too long
+                    self.last_count = 0;
                     self.state = MultiTapState::Idle;
                     Some(ActionPhase::Canceled)
                 } else {
@@ -390,6 +405,7 @@ impl Interaction for MultiTapInteraction {
                 let gap_elapsed = time - gap_start;
                 if is_actuated && gap_elapsed < self.tap_delay {
                     let new_count = count + 1;
+                    self.last_count = new_count;
                     if new_count >= self.tap_count {
                         self.state = MultiTapState::Idle;
                         Some(ActionPhase::Performed)
@@ -401,6 +417,7 @@ impl Interaction for MultiTapInteraction {
                         None
                     }
                 } else if gap_elapsed >= self.tap_delay {
+                    self.last_count = 0;
                     self.state = MultiTapState::Idle;
                     Some(ActionPhase::Canceled)
                 } else {
@@ -412,6 +429,7 @@ impl Interaction for MultiTapInteraction {
 
     fn reset(&mut self) {
         self.state = MultiTapState::Idle;
+        self.last_count = 0;
     }
 }
 

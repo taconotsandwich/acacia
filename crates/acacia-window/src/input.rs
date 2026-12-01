@@ -23,8 +23,8 @@ use crate::{PointerButton, WindowCommand, WindowCommands, WindowEvent, WindowEve
 mod pointer;
 
 pub use pointer::{
-    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowPointer, WindowPointerSample, WindowWheel,
-    WindowWheelPhase, WindowWheelUnit,
+    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowPointer, WindowPointerRay,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -38,6 +38,10 @@ pub struct WindowKeyTransition {
     /// Modifiers when this edge occurred, including chords released before
     /// the next frame is processed.
     pub modifiers: WindowKeyModifiers,
+    /// Pointer sequence index at the moment this edge occurred.
+    pub pointer_sequence: usize,
+    /// Whether this release was synthesized by focus loss (cancel rather than key-up).
+    pub focus_lost_cancel: bool,
 }
 
 /// One key going down inside the frame, in arrival order, and where it came
@@ -267,6 +271,22 @@ impl WindowInputFrame {
                 y,
                 pressure,
             } => self.pointer_mut(*pointer, *kind).report_position([*x, *y], *pressure),
+            WindowEventKind::PointerRayMoved {
+                pointer,
+                kind,
+                origin,
+                direction,
+                x,
+                y,
+                pressure,
+            } => self.pointer_mut(*pointer, *kind).report_ray_position(
+                WindowPointerRay {
+                    origin: *origin,
+                    direction: *direction,
+                },
+                [*x, *y],
+                *pressure,
+            ),
             WindowEventKind::PointerButton {
                 pointer,
                 kind,
@@ -345,6 +365,8 @@ impl WindowInputFrame {
             control_path: control_path.to_owned(),
             pressed,
             modifiers,
+            pointer_sequence: self.pointer_sequence,
+            focus_lost_cancel: false,
         });
     }
 
@@ -356,6 +378,8 @@ impl WindowInputFrame {
                 control_path,
                 pressed: false,
                 modifiers: WindowKeyModifiers::default(),
+                pointer_sequence: self.pointer_sequence,
+                focus_lost_cancel: true,
             });
         }
         for pointer in self.pointers.values_mut() {
@@ -383,6 +407,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::KeyboardInput { .. }
         | WindowEventKind::PointerButton { .. }
         | WindowEventKind::PointerMoved { .. }
+        | WindowEventKind::PointerRayMoved { .. }
         | WindowEventKind::PointerWheel { .. }
         | WindowEventKind::PointerLeft { .. }
         | WindowEventKind::MouseMotion { .. }
@@ -525,6 +550,56 @@ impl WindowInputFrames {
         }
     }
 
+    /// Drive a 3D ray pointer on `window` for this frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn drive_ray_pointer(
+        &mut self,
+        window: WindowId,
+        pointer: PointerId,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        position: [f32; 2],
+        buttons: &[&str],
+    ) {
+        let event = |kind| WindowEvent { id: window, kind };
+        self.ingest(&event(WindowEventKind::PointerRayMoved {
+            pointer,
+            kind: PointerKind::Ray,
+            origin,
+            direction,
+            x: position[0],
+            y: position[1],
+            pressure: None,
+        }));
+        let desired: Vec<PointerButton> = buttons
+            .iter()
+            .filter_map(|name| PointerButton::from_control_name(name))
+            .collect();
+        let held = self
+            .frames
+            .get(&window)
+            .and_then(|frame| frame.pointer(pointer))
+            .map_or(PointerButtons::EMPTY, WindowPointer::buttons);
+        for button in held.iter() {
+            if !desired.contains(&button) {
+                self.ingest(&event(WindowEventKind::PointerButton {
+                    pointer,
+                    kind: PointerKind::Ray,
+                    button,
+                    pressed: false,
+                }));
+            }
+        }
+        for button in desired {
+            self.ingest(&event(WindowEventKind::PointerButton {
+                pointer,
+                kind: PointerKind::Ray,
+                button,
+                pressed: true,
+            }));
+        }
+    }
+
     /// Report one wheel movement on `window`'s mouse cursor for this frame,
     /// the driving counterpart to [`drive_pointer`](Self::drive_pointer).
     pub fn drive_wheel(&mut self, window: WindowId, wheel: WindowWheel) {
@@ -559,6 +634,175 @@ impl WindowInputFrames {
 
     pub fn is_empty(&self) -> bool {
         self.frames.is_empty()
+    }
+}
+
+/// Copy all retained window frames and display scales into `acacia_input_core`'s
+/// window-neutral [`WindowFramesFeed`](acacia_input_core::window_feed::WindowFramesFeed).
+pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
+    use acacia_input_core::window_feed::*;
+    let Some(frames) = world.get_resource::<WindowInputFrames>() else {
+        return;
+    };
+    let windows_res = world.get_resource::<crate::Windows>();
+    let primary_state = world.get_resource::<crate::WindowState>();
+    let scale_of = |id: WindowId| -> f32 {
+        if id.is_primary()
+            && let Some(ws) = primary_state.as_deref()
+        {
+            return (ws.scale_factor as f32).max(0.0001);
+        }
+        windows_res
+            .as_deref()
+            .and_then(|windows| windows.get(id))
+            .map_or(1.0, |ws| (ws.scale_factor as f32).max(0.0001))
+    };
+    let convert_kind = |kind: PointerKind| match kind {
+        PointerKind::Mouse => FeedPointerKind::Mouse,
+        PointerKind::Touch => FeedPointerKind::Touch,
+        PointerKind::Pen => FeedPointerKind::Pen,
+        PointerKind::Ray => FeedPointerKind::Ray,
+    };
+    let convert_button = |button: PointerButton| match button {
+        PointerButton::Left => FeedPointerButton::Left,
+        PointerButton::Right => FeedPointerButton::Right,
+        PointerButton::Middle => FeedPointerButton::Middle,
+        PointerButton::Back => FeedPointerButton::Back,
+        PointerButton::Forward => FeedPointerButton::Forward,
+        PointerButton::Other => FeedPointerButton::Other,
+    };
+    let convert_buttons = |buttons: PointerButtons| -> u8 {
+        let mut mask = 0u8;
+        if buttons.contains(PointerButton::Left) {
+            mask |= 0x01;
+        }
+        if buttons.contains(PointerButton::Right) {
+            mask |= 0x02;
+        }
+        if buttons.contains(PointerButton::Middle) {
+            mask |= 0x04;
+        }
+        if buttons.contains(PointerButton::Back) {
+            mask |= 0x08;
+        }
+        if buttons.contains(PointerButton::Forward) {
+            mask |= 0x10;
+        }
+        mask
+    };
+    let convert_sample = |sample: WindowPointerSample| FeedPointerSample {
+        position: sample.position,
+        buttons_mask: convert_buttons(sample.buttons),
+        pressure: sample.pressure,
+        outside: sample.outside,
+        ray: sample.ray.map(|ray| FeedPointerRay {
+            origin: ray.origin,
+            direction: ray.direction,
+        }),
+    };
+    let convert_modifiers = |modifiers: WindowKeyModifiers| FeedKeyModifiers {
+        control: modifiers.control,
+        shift: modifiers.shift,
+        alt: modifiers.alt,
+        meta: modifiers.meta,
+    };
+    let convert_text = |event: &WindowTextEvent| match event {
+        WindowTextEvent::CompositionStarted => FeedTextEvent::CompositionStarted,
+        WindowTextEvent::CompositionUpdated { text, selection } => FeedTextEvent::CompositionUpdated {
+            text: text.clone(),
+            selection: *selection,
+        },
+        WindowTextEvent::Committed(text) => FeedTextEvent::Committed(text.clone()),
+        WindowTextEvent::CompositionEnded => FeedTextEvent::CompositionEnded,
+    };
+
+    let out_windows: Vec<WindowFeedFrame> = frames
+        .iter()
+        .map(|(window_id, frame)| WindowFeedFrame {
+            window: window_id.0,
+            scale_factor: scale_of(window_id),
+            focused: frame.focused(),
+            focus_lost: frame.focus_lost(),
+            keyboard_modifiers: convert_modifiers(frame.keyboard_modifiers()),
+            current_modifiers: convert_modifiers(frame.modifiers()),
+            key_transitions: frame
+                .key_transitions()
+                .iter()
+                .map(|edge| FeedKeyTransition {
+                    control_path: edge.control_path.clone(),
+                    pressed: edge.pressed,
+                    modifiers: convert_modifiers(edge.modifiers),
+                    pointer_sequence: edge.pointer_sequence,
+                    focus_lost_cancel: edge.focus_lost_cancel,
+                })
+                .collect(),
+            key_presses: frame
+                .key_presses()
+                .iter()
+                .map(|press| FeedKeyPress {
+                    control_path: press.control_path.clone(),
+                    modifiers: convert_modifiers(press.modifiers),
+                    text_before: press.text_before,
+                    pointer_sequence: press.pointer_sequence,
+                })
+                .collect(),
+            text_events: frame.text_events().iter().map(convert_text).collect(),
+            text_pointer_sequences: frame.text_pointer_sequences().to_vec(),
+            composition: FeedComposition {
+                active: frame.composition().is_active(),
+                preedit: frame.composition().preedit().to_owned(),
+                selection: frame.composition().selection(),
+            },
+            pointers: frame
+                .pointers()
+                .map(|pointer| FeedPointer {
+                    id: pointer.id().0,
+                    kind: convert_kind(pointer.kind()),
+                    frame_start: convert_sample(pointer.frame_start()),
+                    transitions: pointer
+                        .transitions()
+                        .iter()
+                        .map(|edge| FeedPointerTransition {
+                            sequence: edge.sequence,
+                            button: convert_button(edge.button),
+                            pressed: edge.pressed,
+                            sample: convert_sample(edge.sample),
+                        })
+                        .collect(),
+                    sample: convert_sample(pointer.sample()),
+                    wheels: pointer
+                        .wheels()
+                        .iter()
+                        .map(|wheel| FeedWheel {
+                            unit: match wheel.unit {
+                                WindowWheelUnit::Lines => FeedWheelUnit::Lines,
+                                WindowWheelUnit::Pixels => FeedWheelUnit::Pixels,
+                            },
+                            phase: match wheel.phase {
+                                WindowWheelPhase::Started => FeedWheelPhase::Started,
+                                WindowWheelPhase::Moved => FeedWheelPhase::Moved,
+                                WindowWheelPhase::Ended => FeedWheelPhase::Ended,
+                                WindowWheelPhase::Cancelled => FeedWheelPhase::Cancelled,
+                            },
+                            delta: wheel.delta,
+                        })
+                        .collect(),
+                })
+                .collect(),
+        })
+        .collect();
+
+    drop(frames);
+    drop(windows_res);
+    drop(primary_state);
+
+    if let Some(feed) = world.get_resource_mut::<WindowFramesFeed>() {
+        feed.windows = out_windows;
+    } else {
+        world.insert_resource(WindowFramesFeed {
+            windows: out_windows,
+            ..WindowFramesFeed::default()
+        });
     }
 }
 

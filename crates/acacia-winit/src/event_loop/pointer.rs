@@ -116,14 +116,18 @@ impl AcaciaApp {
     }
 
     fn apply_cursor_state(&mut self, event_loop: &ActiveEventLoop) {
-        if !self.windows.contains_key(&PRIMARY_WINDOW_ID) {
-            return;
-        }
-        if let Some(commands) =
-            acacia_window::take_input_cursor_request(&mut self.app.world, PRIMARY_WINDOW_ID)
+        if self.windows.contains_key(&PRIMARY_WINDOW_ID)
+            && let Some(commands) =
+                acacia_window::take_input_cursor_request(&mut self.app.world, PRIMARY_WINDOW_ID)
         {
             for command in &commands {
                 self.apply_pointer_command(event_loop, PRIMARY_WINDOW_ID, command);
+            }
+        }
+        let ids: Vec<_> = self.windows.keys().copied().collect();
+        for id in ids {
+            for command in acacia_window::take_input_cursor_appearance_commands(&mut self.app.world, id) {
+                self.apply_pointer_command(event_loop, id, &command);
             }
         }
         acacia_window::report_input_cursor(&mut self.app.world);

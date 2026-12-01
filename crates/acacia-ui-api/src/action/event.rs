@@ -42,7 +42,7 @@ crate::abi_enum! {
         DragOver = 12,
         /// A popup owned by the element opened or closed.
         Popup = 13,
-        /// A key went down or up. Reserved: no row publishes it yet.
+        /// A key went down, went up, or was cancelled.
         Key = 14,
         /// A style transition ran; the subject names the property.
         Transition = 15,
@@ -220,6 +220,15 @@ impl UiEventKey {
     pub const fn animation(name: &str, phase: UiEventPhase) -> Self {
         Self {
             id: UiEventId::Animation,
+            phase,
+            subject: crate::ids::derived_id(name),
+        }
+    }
+
+    /// `phase` of the key named `name`.
+    pub const fn key(name: &str, phase: UiEventPhase) -> Self {
+        Self {
+            id: UiEventId::Key,
             phase,
             subject: crate::ids::derived_id(name),
         }

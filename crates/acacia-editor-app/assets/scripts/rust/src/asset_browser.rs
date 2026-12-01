@@ -120,7 +120,8 @@ impl AssetBrowser {
         elements: &Elements,
         now: f64,
     ) -> Option<Result<(), String>> {
-        if let Some(effect) = self.zoom.handle(event, &zoom_context(&session.read().snapshot), now) {
+        let _ = now;
+        if let Some(effect) = self.zoom.handle(event, &zoom_context(&session.read().snapshot)) {
             apply_zoom(effect, session);
             return Some(Ok(()));
         }

@@ -34,12 +34,12 @@ pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
     CursorIcon, PointerCapabilities, PointerOperation, WindowCursorImage, report_input_cursor,
-    take_input_cursor_request,
+    sync_input_cursor_commands, take_input_cursor_appearance_commands, take_input_cursor_request,
 };
 pub use input::{
     PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowInputFrame, WindowInputFrames,
-    WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerSample, WindowWheel,
-    WindowWheelPhase, WindowWheelUnit,
+    WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay, WindowPointerSample,
+    WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu, WindowMenuEntry,
@@ -157,6 +157,17 @@ pub enum WindowEventKind {
         /// Contact pressure in `[0, 1]` when the device reports one. A device
         /// without a force sensor reports `None`; the pointer then derives its
         /// pressure from its held buttons.
+        pressure: Option<f32>,
+    },
+    /// Three-dimensional pointer ray targeting world-space or XR UI, with optional
+    /// backing 2D window coordinates `[x, y]`.
+    PointerRayMoved {
+        pointer: PointerId,
+        kind: PointerKind,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        x: f32,
+        y: f32,
         pressure: Option<f32>,
     },
     /// Wheel movement from one pointer. The deltas count in `unit`, and a

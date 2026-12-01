@@ -34,11 +34,7 @@ use acacia_ui_mount::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPop
 use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 
 use super::focus;
-use super::frame::{KeyboardFrame, PointerFrame};
 use super::*;
-
-/// The key that closes a popup, as the device names it.
-const ESCAPE: &str = "Escape";
 
 /// What a control inside a popup is written as when invoking it ends the popup.
 const SUBMISSION_TYPE: &str = "type";
@@ -112,6 +108,10 @@ pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -
 }
 
 impl PopupStack {
+    pub(super) fn has_modal(&self) -> bool {
+        self.frames.iter().any(|frame| frame.behavior.modal)
+    }
+
     /// What a pointer over `target` on `canvas` actually reaches.
     ///
     /// With no modal popup up a pointer reaches what it is over. With one up it
@@ -146,7 +146,7 @@ impl PopupStack {
         &self,
         view: MountedDom<'_>,
         canvas: acacia_core::Entity,
-        pointers: &[PointerFrame],
+        pointers: &[UiInputPointerFrame],
         targets: &mut [Option<u32>],
     ) {
         if !self.frames.iter().any(|frame| frame.takes_presses) {
@@ -190,7 +190,7 @@ impl PopupStack {
         witness: &mut PressWitness,
         view: MountedDom<'_>,
         canvas: acacia_core::Entity,
-        pointers: &[PointerFrame],
+        pointers: &[UiInputPointerFrame],
         targets: &[Option<u32>],
     ) {
         for (pointer, &target) in pointers.iter().zip(targets) {
@@ -235,10 +235,10 @@ pub(super) fn dismiss(
     stream: &mut Option<&mut UiActionSink<'_>>,
     stack: &PopupStack,
     presses: &PressWitness,
-    keyboard: &KeyboardFrame,
+    keyboard: &UiInputKeyStep,
     takes_keys: bool,
 ) {
-    let escaped = takes_keys && keyboard.chords.iter().any(|key| key.key.eq_ignore_ascii_case(ESCAPE));
+    let escaped = takes_keys && keyboard.cancel;
     let away = presses.away();
     if !escaped && !away {
         return;

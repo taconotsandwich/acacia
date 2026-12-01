@@ -28,7 +28,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     ui_paint_system(&mut world);
 
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -20.0]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     {
         let state = canvas(&world, entity);
