@@ -4,11 +4,12 @@ pub mod audio_fixture;
 pub mod camera_fixture;
 #[cfg(feature = "acacia-rendering3d")]
 pub mod material_fixture;
-#[cfg(feature = "acacia-ui")]
-pub mod ui_fixture;
-
 use acacia_tween_ffi::output_test_fixtures::{
     acacia_test_tween_host_dispatch, acacia_test_tween_native_output_failure,
+};
+#[cfg(feature = "acacia-ui")]
+use acacia_ui_ffi::tween_test_fixtures::{
+    acacia_test_tween_ui_change, acacia_test_tween_ui_element, acacia_test_tween_ui_install, acacia_test_tween_ui_value,
 };
 #[cfg(feature = "acacia-audio")]
 use audio_fixture::acacia_test_tween_audio_voice;
@@ -18,10 +19,6 @@ use camera_fixture::{acacia_test_tween_camera_create, acacia_test_tween_camera_r
 use material_fixture::{
     acacia_test_tween_material_change, acacia_test_tween_material_install, acacia_test_tween_material_override_present,
     acacia_test_tween_material_property_key,
-};
-#[cfg(feature = "acacia-ui")]
-use ui_fixture::{
-    acacia_test_tween_ui_change, acacia_test_tween_ui_element, acacia_test_tween_ui_install, acacia_test_tween_ui_value,
 };
 
 acacia_scripting_core::domain_ffi_exports! {

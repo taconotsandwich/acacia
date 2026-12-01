@@ -8,7 +8,7 @@ use acacia_engine_packages::BundleArtifact;
 
 use super::process::run_prepared_status;
 
-pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact]) -> Vec<String> {
+pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact], cli_features: &[String]) -> Vec<String> {
     let mut args = vec!["build".to_string()];
     if artifacts.contains(&BundleArtifact::Cli) {
         args.push("-p".to_string());
@@ -20,12 +20,7 @@ pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact]) -> 
     }
     let mut features = Vec::new();
     if artifacts.contains(&BundleArtifact::Cli) {
-        features.extend(
-            cli_features_for_artifacts(artifacts)
-                .cargo_features()
-                .iter()
-                .map(|feature| format!("acacia-cli/{feature}")),
-        );
+        features.extend(cli_features.iter().map(|feature| format!("acacia-cli/{feature}")));
     }
     if !features.is_empty() {
         args.push("--features".to_string());
@@ -34,31 +29,38 @@ pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact]) -> 
     args
 }
 
+pub(super) fn play_child_cargo_args(release: bool, play_child_features: &[String]) -> Vec<String> {
+    let mut args = vec![
+        "build".to_string(),
+        "-p".to_string(),
+        "acacia-play-child".to_string(),
+        "--bin".to_string(),
+        "acacia-play-child".to_string(),
+        "--no-default-features".to_string(),
+        "--features".to_string(),
+        play_child_features.join(","),
+    ];
+    if release {
+        args.push("--release".to_string());
+    }
+    args
+}
+
 pub(super) fn build_bundle_bins(
     root: &Path,
     release: bool,
+    cli_features: &[String],
+    play_child_features: &[String],
     import_features: &[String],
     artifacts: &[BundleArtifact],
     identity: &EngineBuildIdentity,
 ) -> Result<(), String> {
-    let args = bundle_cargo_args(release, artifacts);
+    let args = bundle_cargo_args(release, artifacts, cli_features);
     run_engine_cargo(root, &args, identity)?;
     if artifacts.contains(&BundleArtifact::EditorApp) {
         // The child's native-play feature must not be unified into the editor
         // runtime linked by the shell.
-        let mut child_args = vec![
-            "build".to_string(),
-            "-p".to_string(),
-            "acacia-play-child".to_string(),
-            "--bin".to_string(),
-            "acacia-play-child".to_string(),
-            "--no-default-features".to_string(),
-            "--features".to_string(),
-            "play-backend".to_string(),
-        ];
-        if release {
-            child_args.push("--release".to_string());
-        }
+        let child_args = play_child_cargo_args(release, play_child_features);
         run_engine_cargo(root, &child_args, identity)?;
     }
     if requires_import_worker(artifacts) {
@@ -96,32 +98,6 @@ pub(super) fn import_worker_cargo_args(release: bool, import_features: &[String]
 
 fn requires_import_worker(artifacts: &[BundleArtifact]) -> bool {
     artifacts.contains(&BundleArtifact::Cli) || artifacts.contains(&BundleArtifact::EditorApp)
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum CliBundleFeatures {
-    Desktop,
-    Headless,
-}
-
-impl CliBundleFeatures {
-    fn cargo_features(self) -> &'static [&'static str] {
-        match self {
-            Self::Desktop => &["full"],
-            Self::Headless => &["build", "test"],
-        }
-    }
-}
-
-fn cli_features_for_artifacts(artifacts: &[BundleArtifact]) -> CliBundleFeatures {
-    if artifacts.contains(&BundleArtifact::EditorApp)
-        || artifacts.contains(&BundleArtifact::Launcher)
-        || artifacts.contains(&BundleArtifact::ManagedEditor)
-    {
-        CliBundleFeatures::Desktop
-    } else {
-        CliBundleFeatures::Headless
-    }
 }
 
 pub(super) fn cargo_target_dir(root: &Path) -> PathBuf {

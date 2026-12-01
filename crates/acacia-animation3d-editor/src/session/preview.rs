@@ -8,23 +8,27 @@
 
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
+#[cfg(feature = "graph")]
 use std::path::Path;
+#[cfg(feature = "graph")]
 use std::sync::Arc;
 
 use acacia_animation3d::components::Animator3D;
+#[cfg(feature = "graph")]
 use acacia_animation3d::inspection::AnimationPreview;
+#[cfg(feature = "graph")]
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+#[cfg(feature = "graph")]
 use acacia_core::playback::PlaybackStop;
 
-use acacia_editor::session::{
-    EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks, PreviewOwnerId, PreviewSubject,
-};
+use acacia_editor::session::{EditorSession, PreviewOwnerId};
+#[cfg(feature = "graph")]
+use acacia_editor::session::{PreviewDisposition, PreviewEvent, PreviewHooks, PreviewSubject};
 
-use super::inspection::{
-    AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
-    authored_animation_graph,
-};
+use super::inspection::{AnimationInspection, AnimationInspectionError};
+#[cfg(feature = "graph")]
+use super::inspection::{AnimationInspectionSource, InspectedAnimator, authored_animation_graph};
 #[cfg(feature = "animation2d")]
 use super::sprite_inspection::{inspect_sprite_preview, interrupt_sprite_preview, sprite_preview_owner};
 #[cfg(feature = "animation2d")]
@@ -32,10 +36,13 @@ use super::sprite_preview::SpritePreviewing;
 
 /// A behavior graph's leaves are managed code. A preview has no managed runtime, and
 /// embedding one would run gameplay outside Play.
+#[cfg(feature = "graph")]
 const BEHAVIOR_GRAPH_DOMAIN: &str = "acacia.behavior";
 
+#[cfg(feature = "graph")]
 pub(super) struct AnimationPreviewSession(AnimationPreview);
 
+#[cfg(feature = "graph")]
 impl std::fmt::Debug for AnimationPreviewSession {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -49,6 +56,7 @@ impl std::fmt::Debug for AnimationPreviewSession {
 
 /// The preview runs in a world of its own, so the document closing around it takes
 /// nothing from it, and following one of its rows to an asset does just that.
+#[cfg(feature = "graph")]
 impl PreviewHooks for AnimationPreviewSession {
     fn on_event(&mut self, event: PreviewEvent, _session: &mut EditorSession) -> PreviewDisposition {
         if event == PreviewEvent::DocumentClosed {
@@ -83,32 +91,43 @@ pub trait AnimatorPreviewing {
 
 impl AnimatorPreviewing for EditorSession {
     fn open_animator_preview(&mut self, graph: AssetId) -> Result<PreviewOwnerId, AnimationInspectionError> {
-        if self.play_inspection_session().is_some() {
-            return Err(AnimationInspectionError::PlayRunning);
-        }
-        if graph_domain(self, graph).as_deref() == Some(BEHAVIOR_GRAPH_DOMAIN) {
-            return Err(AnimationInspectionError::RunsInPlay { graph });
-        }
-        let project = self.project_path().to_owned();
-        let preview = AnimationPreview::open(graph, |server| {
-            if project.is_empty() {
-                return Err("no project is open".to_owned());
+        #[cfg(feature = "graph")]
+        {
+            if self.play_inspection_session().is_some() {
+                return Err(AnimationInspectionError::PlayRunning);
             }
-            let store = ProjectImportStore::open(Path::new(&project)).map_err(|error| error.to_string())?;
-            acacia_loader::development::mount_project_imports(server, Arc::new(store), ImportTarget::editor())
-                .map_err(|error| error.to_string())
-        })?;
-        if let Some((replaced, _)) = self.preview::<AnimationPreviewSession>() {
-            self.close_preview(replaced);
+            if graph_domain(self, graph).as_deref() == Some(BEHAVIOR_GRAPH_DOMAIN) {
+                return Err(AnimationInspectionError::RunsInPlay { graph });
+            }
+            let project = self.project_path().to_owned();
+            let preview = AnimationPreview::open(graph, |server| {
+                if project.is_empty() {
+                    return Err("no project is open".to_owned());
+                }
+                let store = ProjectImportStore::open(Path::new(&project)).map_err(|error| error.to_string())?;
+                acacia_loader::development::mount_project_imports(server, Arc::new(store), ImportTarget::editor())
+                    .map_err(|error| error.to_string())
+            })?;
+            if let Some((replaced, _)) = self.preview::<AnimationPreviewSession>() {
+                self.close_preview(replaced);
+            }
+            Ok(self.open_preview(
+                "animation",
+                PreviewSubject::Asset(graph),
+                Box::new(AnimationPreviewSession(preview)),
+            ))
         }
-        Ok(self.open_preview(
-            "animation",
-            PreviewSubject::Asset(graph),
-            Box::new(AnimationPreviewSession(preview)),
-        ))
+        #[cfg(not(feature = "graph"))]
+        {
+            let _ = graph;
+            Err(AnimationInspectionError::Graph(
+                "animation graphs are not enabled".to_owned(),
+            ))
+        }
     }
 
     fn step_animator_preview(&mut self, delta: f32) -> Result<(), AnimationInspectionError> {
+        #[cfg(feature = "graph")]
         if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
             preview.0.step(delta);
             return Ok(());
@@ -118,11 +137,16 @@ impl AnimatorPreviewing for EditorSession {
             self.advance_animation_preview(delta);
             return Ok(());
         }
+        #[cfg(not(feature = "animation2d"))]
+        let _ = delta;
         Err(AnimationInspectionError::NoPreview)
     }
 
     fn close_animator_preview(&mut self) {
+        #[cfg(feature = "graph")]
         let preview = self.preview::<AnimationPreviewSession>().map(|(owner, _)| owner);
+        #[cfg(not(feature = "graph"))]
+        let preview: Option<PreviewOwnerId> = None;
         if let Some(owner) = preview {
             self.close_preview(owner);
         }
@@ -135,6 +159,7 @@ impl AnimatorPreviewing for EditorSession {
     }
 
     fn interrupt_animator_preview(&mut self) -> Result<(), AnimationInspectionError> {
+        #[cfg(feature = "graph")]
         if let Some((_, preview)) = self.preview_mut::<AnimationPreviewSession>() {
             let animator = preview.0.animator_mut();
             let running: Vec<_> = animator
@@ -160,15 +185,24 @@ impl AnimatorPreviewing for EditorSession {
         &mut self,
         drive: impl FnOnce(&mut Animator3D) -> R,
     ) -> Result<R, AnimationInspectionError> {
-        let (_, preview) = self
-            .preview_mut::<AnimationPreviewSession>()
-            .ok_or(AnimationInspectionError::NoPreview)?;
-        Ok(drive(preview.0.animator_mut()))
+        #[cfg(feature = "graph")]
+        {
+            let (_, preview) = self
+                .preview_mut::<AnimationPreviewSession>()
+                .ok_or(AnimationInspectionError::NoPreview)?;
+            Ok(drive(preview.0.animator_mut()))
+        }
+        #[cfg(not(feature = "graph"))]
+        {
+            let _ = drive;
+            Err(AnimationInspectionError::NoPreview)
+        }
     }
 }
 
 /// What domain `graph` is authored in, when it can be read. One that cannot is the
 /// runtime's to refuse, which says why better.
+#[cfg(feature = "graph")]
 fn graph_domain(session: &EditorSession, graph: AssetId) -> Option<String> {
     let graphs = session.graphs();
     if let Some(document) = graphs.open_graph_document(graph) {
@@ -184,26 +218,39 @@ pub(super) fn inspect_animator_preview(
     session: &EditorSession,
     owner: PreviewOwnerId,
 ) -> Result<AnimationInspection, AnimationInspectionError> {
-    let Some((_, preview)) = session.preview::<AnimationPreviewSession>() else {
+    #[cfg(feature = "graph")]
+    {
+        let Some((_, preview)) = session.preview::<AnimationPreviewSession>() else {
+            #[cfg(feature = "animation2d")]
+            return inspect_sprite_preview(session, owner);
+            #[cfg(not(feature = "animation2d"))]
+            return Err(AnimationInspectionError::NoPreview);
+        };
+        let preview = &preview.0;
+        authored_animation_graph(session, preview.graph(), preview.revision())?;
+        Ok(AnimationInspection {
+            source: AnimationInspectionSource::Preview(owner),
+            frame: preview.frame(),
+            animators: preview
+                .inspection()
+                .map(|inspection| InspectedAnimator {
+                    entity: preview.entity(),
+                    inspection,
+                })
+                .into_iter()
+                .collect(),
+            sprites: Vec::new(),
+            history: preview.history(),
+        })
+    }
+    #[cfg(not(feature = "graph"))]
+    {
         #[cfg(feature = "animation2d")]
         return inspect_sprite_preview(session, owner);
         #[cfg(not(feature = "animation2d"))]
-        return Err(AnimationInspectionError::NoPreview);
-    };
-    let preview = &preview.0;
-    authored_animation_graph(session, preview.graph(), preview.revision())?;
-    Ok(AnimationInspection {
-        source: AnimationInspectionSource::Preview(owner),
-        frame: preview.frame(),
-        animators: preview
-            .inspection()
-            .map(|inspection| InspectedAnimator {
-                entity: preview.entity(),
-                inspection,
-            })
-            .into_iter()
-            .collect(),
-        sprites: Vec::new(),
-        history: preview.history(),
-    })
+        {
+            let _ = (session, owner);
+            Err(AnimationInspectionError::NoPreview)
+        }
+    }
 }

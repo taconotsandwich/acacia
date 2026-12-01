@@ -700,7 +700,6 @@ crates/acacia-runtime/src/pending_scripts/entries.rs	-	1
 crates/acacia-runtime/src/pending_scripts/response.rs	-	4
 crates/acacia-runtime/src/project_boot.rs	-	1
 crates/acacia-runtime/src/project_time.rs	-	1
-crates/acacia-script-cs/src/test_fixtures/tween/ui_scene.rs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/BehaviorLifecycleBrain.Regions.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/BehaviorLifecycleReportFailureTask.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputFixedStepScript.cs	-	1

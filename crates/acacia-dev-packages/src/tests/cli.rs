@@ -204,3 +204,17 @@ fn engine_weave_target_tracks_weaver_tool_as_an_incremental_input() {
 
     assert!(project.contains("Inputs=\"@(IntermediateAssembly);@(AcaciaWeaverTool)\""));
 }
+
+#[test]
+fn shell_quote_escapes_spaces_and_semicolons() {
+    assert_eq!(crate::engine_packages::shell_quote("full"), "full");
+    assert_eq!(crate::engine_packages::shell_quote("a,b"), "a,b");
+    assert_eq!(
+        crate::engine_packages::shell_quote("Editor UI + Core"),
+        "'Editor UI + Core'"
+    );
+    assert_eq!(
+        crate::engine_packages::shell_quote("A;B"),
+        "'A;B'"
+    );
+}

@@ -313,7 +313,7 @@ fast-editor-runtime-plugin-embedded-host:
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 fast-editor-app-tests: import-fixture-worker
-    cargo test -p acacia-editor-app --lib --features import-worker-fixtures --locked -- --skip surfaces::tests::texture_publication::
+    cargo test -p acacia-editor-app --no-default-features --lib --features editor-package-acacia-editor,import-worker-fixtures --locked -- --skip surfaces::tests::texture_publication::
 
 # authored editor UI tests
 [private, group("fast")]

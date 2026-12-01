@@ -210,8 +210,9 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
 
 #[test]
 fn cli_only_artifacts_support_building_and_running_project_tests() {
+    let cli_features = vec!["build".to_string(), "test".to_string()];
     assert_eq!(
-        bundle_cargo_args(false, &[BundleArtifact::Cli]),
+        bundle_cargo_args(false, &[BundleArtifact::Cli], &cli_features),
         vec![
             "build",
             "-p",
@@ -225,6 +226,13 @@ fn cli_only_artifacts_support_building_and_running_project_tests() {
 
 #[test]
 fn headed_artifacts_build_tools_before_authored_applications() {
+    let cli_features = vec![
+        "build".to_string(),
+        "run".to_string(),
+        "test".to_string(),
+        "import".to_string(),
+        "editor".to_string(),
+    ];
     assert_eq!(
         bundle_cargo_args(
             true,
@@ -235,6 +243,7 @@ fn headed_artifacts_build_tools_before_authored_applications() {
                 BundleArtifact::EditorApp,
                 BundleArtifact::Launcher,
             ],
+            &cli_features,
         ),
         vec![
             "build",
@@ -243,9 +252,130 @@ fn headed_artifacts_build_tools_before_authored_applications() {
             "--no-default-features",
             "--release",
             "--features",
-            "acacia-cli/full",
+            "acacia-cli/build,acacia-cli/run,acacia-cli/test,acacia-cli/import,acacia-cli/editor",
         ]
     );
+}
+
+#[test]
+fn bundle_plans_scope_every_binary_across_all_bundled_profiles() {
+    let root = workspace_root().unwrap();
+    for (selector, must_have_cli, must_omit_cli, must_have_play_child, must_omit_play_child) in [
+        (
+            "core",
+            vec!["build", "run", "test", "import", "acacia-core"],
+            vec!["editor", "lighting", "acacia-rendering2d", "acacia-rendering3d"],
+            vec!["play-backend"],
+            vec!["editor-package-acacia-editor", "editor-package-acacia-rendering2d"],
+        ),
+        (
+            "editor-core",
+            vec!["build", "run", "test", "import", "editor", "acacia-ui"],
+            vec!["lighting", "acacia-rendering2d", "acacia-rendering3d"],
+            vec![
+                "play-backend",
+                "editor-package-acacia-editor",
+                "editor-package-acacia-ui",
+            ],
+            vec!["editor-package-acacia-rendering2d", "editor-package-acacia-rendering3d"],
+        ),
+        (
+            "headless",
+            vec!["build", "run", "test", "import", "lighting", "acacia-rendering3d"],
+            vec!["editor"],
+            vec!["play-backend"],
+            vec!["editor-package-acacia-editor"],
+        ),
+        (
+            "2d",
+            vec!["editor", "acacia-rendering2d", "acacia-tilemap", "acacia-physics2d"],
+            vec![
+                "lighting",
+                "acacia-rendering3d",
+                "acacia-tilemap3d",
+                "acacia-physics3d",
+                "acacia-import-gltf",
+            ],
+            vec![
+                "play-backend",
+                "editor-package-acacia-rendering2d",
+                "editor-package-acacia-tilemap",
+            ],
+            vec![
+                "editor-package-acacia-rendering3d",
+                "editor-package-acacia-tilemap3d",
+                "editor-package-acacia-physics3d",
+            ],
+        ),
+        (
+            "3d",
+            vec![
+                "editor",
+                "lighting",
+                "acacia-rendering3d",
+                "acacia-tilemap3d",
+                "acacia-import-gltf",
+            ],
+            vec!["acacia-rendering2d", "acacia-tilemap", "acacia-physics2d"],
+            vec![
+                "play-backend",
+                "editor-package-acacia-rendering3d",
+                "editor-package-acacia-tilemap3d",
+            ],
+            vec![
+                "editor-package-acacia-rendering2d",
+                "editor-package-acacia-tilemap",
+                "editor-package-acacia-physics2d",
+            ],
+        ),
+        (
+            "full",
+            vec![
+                "editor",
+                "lighting",
+                "acacia-rendering2d",
+                "acacia-rendering3d",
+                "acacia-ui",
+            ],
+            vec![],
+            vec![
+                "play-backend",
+                "editor-package-acacia-rendering2d",
+                "editor-package-acacia-rendering3d",
+            ],
+            vec![],
+        ),
+    ] {
+        let plan = prepare_bundle_plan(&root, &format!("test-{selector}"), selector).unwrap();
+        for feature in must_have_cli {
+            assert!(
+                plan.cli_features.iter().any(|f| f == feature),
+                "{selector}: expected cli_features to include {feature}, got {:?}",
+                plan.cli_features
+            );
+        }
+        for feature in must_omit_cli {
+            assert!(
+                !plan.cli_features.iter().any(|f| f == feature),
+                "{selector}: cli_features must omit {feature}, got {:?}",
+                plan.cli_features
+            );
+        }
+        for feature in must_have_play_child {
+            assert!(
+                plan.play_child_features.iter().any(|f| f == feature),
+                "{selector}: expected play_child_features to include {feature}, got {:?}",
+                plan.play_child_features
+            );
+        }
+        for feature in must_omit_play_child {
+            assert!(
+                !plan.play_child_features.iter().any(|f| f == feature),
+                "{selector}: play_child_features must omit {feature}, got {:?}",
+                plan.play_child_features
+            );
+        }
+    }
 }
 
 /// The staged macOS `.app` must use the launcher binary itself as its

@@ -140,6 +140,7 @@ editor-package-acacia-graph = ["editor-package-acacia-ui"]
 editor-package-acacia-tilemap = [
     "editor-package-acacia-rendering2d",
     "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
     "acacia-tilemap/authoring",
 ]
 editor-package-acacia-compute = ["editor-package-acacia-rendering"]

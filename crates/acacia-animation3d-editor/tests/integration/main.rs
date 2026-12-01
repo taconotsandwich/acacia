@@ -6,7 +6,7 @@ mod inspection;
 mod host;
 // The Animation panel in the editor shell, which registers with the shell from
 // this crate's `shell` module.
-#[cfg(all(feature = "shell", feature = "animation2d", feature = "graph"))]
+#[cfg(all(feature = "shell", feature = "animation2d"))]
 mod shell;
 #[cfg(feature = "world-view")]
 mod world_view;

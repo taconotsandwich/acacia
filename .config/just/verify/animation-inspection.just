@@ -280,69 +280,69 @@ animation-inspection-preview-held-by-editor:
 
 # Animation inspection: what an earlier source showed goes with it
 [private, group("animation")]
-[metadata("id=animation.inspection.stale.panel-source", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.stale.panel-source", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-stale-panel-source:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::what_an_earlier_source_showed_goes_with_it -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::what_an_earlier_source_showed_goes_with_it -- --exact
 
 # Animation inspection: selecting a row asks where it leads as of its source
 [private, group("animation")]
-[metadata("id=animation.inspection.stale.panel-selection", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.stale.panel-selection", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-stale-panel-selection:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::selecting_a_row_asks_for_where_it_leads_as_of_its_source -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::selecting_a_row_asks_for_where_it_leads_as_of_its_source -- --exact
 
 # Animation inspection: every column of a reading reaches a line
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.columns", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.columns", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-columns:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::every_column_of_a_reading_reaches_a_line -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::every_column_of_a_reading_reaches_a_line -- --exact
 
 # Animation inspection: a row leads to its node, else to its asset
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.row-target", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.row-target", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-row-target:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::a_row_leads_to_its_node_while_it_has_one_and_else_to_its_asset -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::a_row_leads_to_its_node_while_it_has_one_and_else_to_its_asset -- --exact
 
 # Animation inspection: a graph that has not run gives a row its asset
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.not-yet-run", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.not-yet-run", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-not-yet-run:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::a_graph_that_has_not_run_gives_a_row_its_asset -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::a_graph_that_has_not_run_gives_a_row_its_asset -- --exact
 
 # Animation inspection: a refused row says why in the words of the panel
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.refused-row", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.refused-row", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-refused-row:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::a_refused_row_says_why_in_the_words_of_the_panel -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::a_refused_row_says_why_in_the_words_of_the_panel -- --exact
 
 # Animation inspection: a row with nowhere to lead asks nothing
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.nowhere-to-lead", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.nowhere-to-lead", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-nowhere-to-lead:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::a_row_with_nowhere_to_lead_asks_nothing -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::a_row_with_nowhere_to_lead_asks_nothing -- --exact
 
 # Animation inspection: only a preview offers its states to play
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.preview-states", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.preview-states", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-preview-states:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::only_a_preview_offers_its_states_to_play -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::only_a_preview_offers_its_states_to_play -- --exact
 
 # Animation inspection: a refused command says why and outlasts the reading after it
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.refused-command", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.refused-command", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-refused-command:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::a_refused_command_says_why_and_outlasts_the_reading_after_it -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::a_refused_command_says_why_and_outlasts_the_reading_after_it -- --exact
 
 # Animation inspection: a reading it cannot take says why and shows no rows
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.unreadable", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.unreadable", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-unreadable:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::a_reading_it_cannot_take_says_why_and_shows_no_rows -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::a_reading_it_cannot_take_says_why_and_shows_no_rows -- --exact
 
 # Animation inspection: the embedded document holds a line for every line the window draws
 [private, group("animation")]
-[metadata("id=animation.inspection.panel.document-lines", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.panel.document-lines", "timeout=1800", "host=dev-only-host", "kind=libtest", "packages=acacia-animation3d")]
 animation-inspection-panel-document-lines:
-    cargo test --locked -p acacia-graph-editor --features animation3d --lib animation_inspector::tests::the_document_holds_a_line_for_every_line_the_window_draws -- --exact
+    cargo test --locked -p acacia-graph-editor --no-default-features --features animation3d --lib animation_inspector::tests::the_document_holds_a_line_for_every_line_the_window_draws -- --exact
 
 # Animation inspection: in a sprite preview, time moves only when stepped and the reading says how far
 [private, group("animation")]

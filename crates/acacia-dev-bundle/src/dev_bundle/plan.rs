@@ -31,6 +31,8 @@ pub(super) struct BundleBuildPlan {
     pub(super) manifest_path: PathBuf,
     pub(super) managed_defines: String,
     pub(super) cargo_features: Vec<String>,
+    pub(super) cli_features: Vec<String>,
+    pub(super) play_child_features: Vec<String>,
     pub(super) import_features: Vec<String>,
     pub(super) artifacts: Vec<BundleArtifact>,
     pub(super) selector_source: BuildSelectorSource,
@@ -59,12 +61,37 @@ pub(super) fn prepare_bundle_plan(root: &Path, profile: &str, selector: &str) ->
         manifest_path,
         managed_defines: managed_engine_package_defines(&plan.packages),
         cargo_features: editor_cargo_features_for_packages(&plan.packages),
+        cli_features: cli_cargo_features_for_packages(&plan.packages),
+        play_child_features: play_child_cargo_features_for_packages(&plan.packages),
         import_features: cargo_features_for_packages(CargoFeatureContext::Import, &plan.packages),
         artifacts: bundle_artifacts_for_packages(&plan.packages),
         selector_source: selection.source,
         canonical_selector: selection.canonical_selector,
         resolved_packages: plan.packages.enabled().to_vec(),
     })
+}
+
+pub(super) fn cli_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
+    let mut features = vec![
+        "build".to_string(),
+        "run".to_string(),
+        "test".to_string(),
+        "import".to_string(),
+    ];
+    if packages.contains("acacia-rendering3d") {
+        features.push("lighting".to_string());
+    }
+    if packages.contains("acacia-editor") {
+        features.push("editor".to_string());
+    }
+    features.extend(cargo_features_for_packages(CargoFeatureContext::Cli, packages));
+    features
+}
+
+pub(super) fn play_child_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
+    let mut features = vec!["play-backend".to_string()];
+    features.extend(cargo_features_for_packages(CargoFeatureContext::PlayChild, packages));
+    features
 }
 
 /// Whether a selector still names a bundle this checkout can build; a slot

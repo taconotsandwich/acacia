@@ -5,16 +5,15 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
-use {
-    acacia_ui::UiPlugin,
-    acacia_ui_api::UiCollectionId,
-    acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
-    acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore, UiSelectionKey,
-        presentation_collection, presentation_element_rect, presentation_text,
-    },
+use acacia_ui_ffi::test_support::acacia_ui_script;
+use acacia_ui_ffi::test_support::{
+    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader, RenderMode, UICanvas,
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionSource, UiActionStream, UiCollectionId,
+    UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPlugin, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiSelectionKey, UiUnitScalar, assemble_authoring_manifest, compile_ui_document,
+    presentation_collection, presentation_element_rect, presentation_text,
 };
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 
 const SECONDARY: WindowId = WindowId(27);
 const MARKUP: &str = r#"<html><head><style>
@@ -78,8 +77,8 @@ fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) 
 }
 
 fn app_with_two_mounts() -> (App, [Entity; 2]) {
-    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
-    let bytes = acacia_ui_compiler::compile_ui_document("managed-ui.html", MARKUP, &manifest)
+    let manifest = assemble_authoring_manifest(&[]).unwrap();
+    let bytes = compile_ui_document("managed-ui.html", MARKUP, &manifest)
         .unwrap()
         .to_bytes();
     let id = AssetId::new();
@@ -203,47 +202,43 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         assert!(app.world.despawn(canvas));
     }
     app.update();
-    assert!(
-        app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
-            .documents()
-            .is_empty()
-    );
+    assert!(app.world.resource::<UiPresentationSnapshot>().documents().is_empty());
 }
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
 /// one.
-fn click(app: &mut App, canvas: Entity, element: acacia_ui_api::UiElementId) {
-    let facts = acacia_ui_api::UiPointerFacts {
-        pointer: acacia_ui_api::UiPointerId::new(1),
-        pointer_type: acacia_ui_api::UiPointerType::Mouse,
-        button: acacia_ui_api::UiPointerButton::Primary,
-        buttons: acacia_ui_api::UiPointerButtons::EMPTY,
+fn click(app: &mut App, canvas: Entity, element: UiElementId) {
+    let facts = UiPointerFacts {
+        pointer: UiPointerId::new(1),
+        pointer_type: UiPointerType::Mouse,
+        button: UiPointerButton::Primary,
+        buttons: UiPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui_api::UiUnitScalar::ZERO,
+        pressure: UiUnitScalar::ZERO,
         click_count: 1,
     };
-    assert!(app.world.resource_mut::<acacia_ui_mount::UiActionStream>().push(
+    assert!(app.world.resource_mut::<UiActionStream>().push(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        UiActionSource {
             node: 0,
             element,
             ..Default::default()
         },
         SECONDARY.0,
-        acacia_ui_api::UiEventId::Click.at(acacia_ui_api::UiEventPhase::End),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(facts)),
+        UiEventId::Click.at(UiEventPhase::End),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
     ));
 }
 
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
     use acacia_ui_script::{
-        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, apply_presentation_messages,
+        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, UiPresentationSnapshot,
+        apply_presentation_messages,
     };
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();

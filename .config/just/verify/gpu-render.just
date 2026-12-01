@@ -36,7 +36,7 @@ gpu-render-timestamps:
 
 # Engine passes drawing still frames write no per-frame data
 [private, group("gpu")]
-[metadata("id=gpu.frame-streaming", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.frame-streaming", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -45,7 +45,7 @@ gpu-frame-streaming:
 
 # Camera2D and Camera3D jobs sharing one frame
 [private, group("gpu")]
-[metadata("id=gpu.mixed-camera-jobs", "timeout=5400", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.mixed-camera-jobs", "timeout=5400", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -54,7 +54,7 @@ gpu-mixed-camera-jobs:
 
 # UI canvases drawn in the jobs of the cameras that show them
 [private, group("gpu")]
-[metadata("id=gpu.mixed-camera-ui", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.mixed-camera-ui", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -72,12 +72,21 @@ gpu-msaa-depth:
 
 # The motion of the objects that moved, written for the passes that sample it
 [private, group("gpu")]
-[metadata("id=gpu.motion-vectors", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.motion-vectors", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-water")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-motion-vectors:
-    cargo test -p acacia-rendering3d-shader-aot --features acacia-lighting2d,acacia-water --test integration --locked -- motion_vectors::
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-water --test integration --locked -- motion_vectors:: --skip motion_vectors::sprites::
+
+# Motion vectors written by 2D sprites in a composed 3D frame
+[private, group("gpu")]
+[metadata("id=gpu.motion-vectors-sprites", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-lighting2d")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-motion-vectors-sprites:
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-lighting2d --test integration --locked -- motion_vectors::sprites::
 
 # Each 3D view's scene colour resolved over its jittered frames
 [private, group("gpu")]
@@ -86,7 +95,7 @@ gpu-motion-vectors:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-temporal-aa:
-    cargo test -p acacia-rendering3d-shader-aot --features acacia-lighting2d,acacia-water --test integration --locked -- temporal_aa::
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --test integration --locked -- temporal_aa::
 
 # Kept textures reaching the next frame of their camera view
 [private, group("gpu")]
@@ -126,7 +135,7 @@ gpu-volumetric-fog-builds:
 
 # per-Camera2D job pixel contracts
 [private, group("gpu")]
-[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.render2d-camera-jobs", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -135,16 +144,16 @@ gpu-render2d-camera-jobs:
 
 # 2D frame preparation and viewport pixel contracts
 [private, group("gpu")]
-[metadata("id=gpu.render2d-frame", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.render2d-frame", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=acacia-tilemap")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render2d-frame:
-    cargo test -p acacia-acceptance --test integration --locked -- render2d_frame::
+    cargo test -p acacia-acceptance --no-default-features --features acacia-tilemap --test integration --locked -- render2d_frame::
 
 # 3D geometry and lighting pixel contracts on wgpu and the native backend
 [private, group("gpu")]
-[metadata("id=gpu.render3d-bindings", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.render3d-bindings", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -162,12 +171,12 @@ gpu-pipeline-cache:
 
 # 3D scene lights uploaded with and without shadows
 [private, group("gpu")]
-[metadata("id=gpu.render3d-lights", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.render3d-lights", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-water")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render3d-lights:
-    cargo test -p acacia-rendering3d-shader-aot --features acacia-water --test integration --locked -- render3d
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-water --test integration --locked -- render3d
 
 # animation morph-target GPU ownership contract
 [private, group("gpu")]
@@ -257,12 +266,12 @@ gpu-render-frame-outcomes:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-motion-blur:
-    cargo test -p acacia-rendering3d-shader-aot --features acacia-lighting2d,acacia-water --test integration --locked -- motion_blur::
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --test integration --locked -- motion_blur::
 
 
 # Check render pass scene composition.
 [private, group("gpu")]
-[metadata("id=gpu.render-pass-scenes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.render-pass-scenes", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

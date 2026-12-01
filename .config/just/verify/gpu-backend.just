@@ -35,13 +35,13 @@ gpu-ordered-compute-readback:
 
 # video surface presentation readback
 [private, group("gpu"), group("gpu-readback")]
-[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=acacia-editor,acacia-video")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR", justfile_directory() / "target/acacia-dev/video-presentation-readback")]
 gpu-video-presentation:
-    cargo test -p acacia-acceptance --test integration --features package-parity video_presentation:: --locked -- --ignored --nocapture
+    cargo test -p acacia-acceptance --test integration --no-default-features --features acacia-editor,acacia-video video_presentation:: --locked -- --ignored --nocapture
 
 # GPU phase-gate integration tests
 [private, group("gpu")]

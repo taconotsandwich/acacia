@@ -39,7 +39,6 @@ workspace = true
 [[test]]
 name = "integration"
 path = "tests/integration/main.rs"
-required-features = ["acacia-particles2d", "acacia-particles3d"]
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }

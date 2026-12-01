@@ -33,4 +33,4 @@ replay-route-inventory-snapshot: import-fixture-worker
 [metadata("id=replay.cli-session-log", "timeout=420", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 replay-cli-session-log: import-fixture-worker
-    cargo test -p acacia-editor-cli --features import-worker-fixtures editor::tests::session_log_records_replayable_requests_and_responses --locked
+    cargo test -p acacia-editor-cli --no-default-features --features editor-package-acacia-editor,import-worker-fixtures editor::tests::session_log_records_replayable_requests_and_responses --locked

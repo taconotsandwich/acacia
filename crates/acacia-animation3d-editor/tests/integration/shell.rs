@@ -16,6 +16,7 @@ use support::*;
 
 mod animation;
 mod animation_sprite;
+#[cfg(feature = "graph")]
 mod ik;
 mod montage;
 mod motion_database;

@@ -38,7 +38,7 @@ editor-managed-declarations:
 
 # editor CLI session tests
 [private, group("fast"), group("editor")]
-[metadata("id=editor.cli-session", "timeout=1200", "host=dev-only-host", "kind=libtest")]
+[metadata("id=editor.cli-session", "timeout=1200", "host=dev-only-host", "kind=libtest", "packages=every")]
 [metadata("fixtures=import-worker,play-child")]
 editor-cli-session: import-fixture-worker editor-play-child-fixture
     cargo test -p acacia-editor-cli --features import-worker-fixtures --lib --locked
@@ -55,7 +55,7 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 
 # editor workflow tests
 [private, group("editor")]
-[metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest", "packages=acacia-editor,acacia-rendering3d")]
 [metadata("fixtures=import-worker")]
 editor-workflows: import-fixture-worker
     cargo test -p acacia-acceptance --no-default-features --features import-worker-fixtures,acacia-rendering3d --test integration --locked -- editor_workflows::
@@ -77,7 +77,7 @@ editor-audio-live-play: editor-play-child-fixture
 
 # editor UX snapshot tests
 [private, group("editor")]
-[metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest", "packages=acacia-editor,acacia-rendering3d")]
 [metadata("fixtures=import-worker")]
 editor-ux-snapshots: import-fixture-worker
     cargo test -p acacia-acceptance --no-default-features --features import-worker-fixtures,acacia-rendering3d --test integration --locked -- editor_ux_snapshots::
@@ -123,6 +123,6 @@ editor-project-tests-audio-native:
 
 # Test the Rust editor scripting API with every feature.
 [private, group("fast")]
-[metadata("id=fast.editor-rs-tests", "timeout=900", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.editor-rs-tests", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=acacia-graph")]
 fast-editor-rs-tests:
     cargo test --locked -p acacia-editor-rs --all-features

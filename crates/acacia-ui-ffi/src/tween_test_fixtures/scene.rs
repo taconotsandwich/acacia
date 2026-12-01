@@ -4,15 +4,23 @@ use acacia_loader::Handle;
 use acacia_ui_api::UiElementId;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
 
-pub const MARKUP: &str = r#"<div id="parent" style="width: 400px; height: 200px; padding: 10px; flex-direction: column;">
-<div id="first" style="width: 100px; height: 40px; flex-shrink: 0; opacity: 1; background-color: white;
-translate: 0px 0px; scale: 1 1; rotate: 0deg;
-background-image: url(test/tween-wide); background-size: 40px 10px;
-background-position: right 10% bottom 5px;"></div>
-<div id="second" style="width: 50%; height: 40px; flex-shrink: 0; opacity: 1; background-color: black;
-translate: 25% 50%; transform-origin: 50% 50%;"></div>
-<img id="image" src="test/tween-wide" style="width: 100px; height: 60px; flex-shrink: 0;
-object-fit: contain; object-position: 50% 50%;" /></div>"#;
+pub const MARKUP: &str = concat!(
+    r#"<div id="parent" style="width: 400px; height: 200px; padding: 10px; flex-direction: column;">"#,
+    "\n",
+    r#"<div id="first" style="width: 100px; height: 40px; flex-shrink: 0; opacity: 1; background-color: white;"#,
+    "\n",
+    "translate: 0px 0px; scale: 1 1; rotate: 0deg;\n",
+    "background-image: url(test/tween-wide); background-size: 40px 10px;\n",
+    r#"background-position: right 10% bottom 5px;"></div>"#,
+    "\n",
+    r#"<div id="second" style="width: 50%; height: 40px; flex-shrink: 0; opacity: 1; background-color: black;"#,
+    "\n",
+    r#"translate: 25% 50%; transform-origin: 50% 50%;"></div>"#,
+    "\n",
+    r#"<img id="image" src="test/tween-wide" style="width: 100px; height: 60px; flex-shrink: 0;"#,
+    "\n",
+    r#"object-fit: contain; object-position: 50% 50%;" /></div>"#,
+);
 
 pub fn install(world: &mut World) -> (Entity, UiElementId, UiElementId) {
     let document = document(false);

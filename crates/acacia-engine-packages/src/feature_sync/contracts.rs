@@ -349,7 +349,7 @@ pub(super) fn crate_ownership_map() -> BTreeMap<&'static str, Vec<&'static str>>
 /// reach. Another package's crates stay out of reach; an editor crate takes
 /// those through a feature that package forwards to it, the way
 /// `acacia-graph-editor?/animation3d` does.
-fn extend_reach_of_editor_crate(crate_name: &str, reach: &mut BTreeSet<&'static str>) {
+pub(super) fn extend_reach_of_editor_crate(crate_name: &str, reach: &mut BTreeSet<&'static str>) {
     if catalog().iter().any(|spec| spec.editor_crates.contains(&crate_name)) {
         reach.insert(EDITOR_CORE_PACKAGE);
         reach.extend(package_dependency_closure(EDITOR_CORE_PACKAGE));
@@ -382,7 +382,7 @@ pub(super) fn engine_dependency_reachable(
 /// tool hosts included, is built whatever the selection, so it reaches only
 /// the required packages every build has; it takes an optional package
 /// through an optional dependency.
-fn crate_ownership_reach(
+pub(super) fn crate_ownership_reach(
     crate_name: &str,
     owners: &BTreeMap<&'static str, Vec<&'static str>>,
 ) -> BTreeSet<&'static str> {

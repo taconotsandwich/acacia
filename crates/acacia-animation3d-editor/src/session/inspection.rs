@@ -4,6 +4,7 @@
 //! which. One that outlived its source is refused, and so is going from a node of
 //! a graph revision to a document that has since moved on.
 
+#[cfg(feature = "graph")]
 use acacia_animation3d::graph::authoring::{AuthoredAnimationGraph, compile_authored_animation_graph};
 use acacia_animation3d::inspection::{
     ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimationEntryTarget, AnimationPreviewError,
@@ -15,6 +16,7 @@ use acacia_core::playback::{
     PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistoryEntry, PlaybackRow,
     SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
+#[cfg(feature = "graph")]
 use acacia_graph::{GraphDocument, GraphId};
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
@@ -25,7 +27,9 @@ use uuid::Uuid;
 use acacia_editor::play::{InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId};
 use acacia_editor::session::{EditorCommandResult, EditorCommandStatus, EditorSession, PreviewOwnerId};
 
-use super::preview::{AnimationPreviewSession, inspect_animator_preview};
+#[cfg(feature = "graph")]
+use super::preview::AnimationPreviewSession;
+use super::preview::inspect_animator_preview;
 #[cfg(feature = "animation2d")]
 use super::sprite_inspection::sprite_preview_owner;
 
@@ -145,6 +149,7 @@ fn selected(result: EditorCommandResult) -> Result<(), AnimationInspectionError>
     }
 }
 
+#[cfg(feature = "graph")]
 fn compile_authored(document: &GraphDocument) -> Result<AuthoredAnimationGraph, AnimationInspectionError> {
     compile_authored_animation_graph(document).map_err(|failure| AnimationInspectionError::Graph(failure.to_string()))
 }
@@ -197,14 +202,24 @@ impl AnimationInspecting for EditorSession {
         match target {
             AnimationEntryTarget::Asset(asset) => selected(self.select_asset(&asset.to_string())),
             AnimationEntryTarget::Node { graph, revision, node } => {
-                let (document, authored) = authored_animation_graph(self, graph, revision)?;
-                let element = authored
-                    .source_node(node)
-                    .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
-                selected(
-                    self.graphs_mut()
-                        .reveal_graph_node(&document.to_string(), &element.to_string()),
-                )
+                #[cfg(feature = "graph")]
+                {
+                    let (document, authored) = authored_animation_graph(self, graph, revision)?;
+                    let element = authored
+                        .source_node(node)
+                        .ok_or(AnimationInspectionError::NodeNotAuthored { node })?;
+                    selected(
+                        self.graphs_mut()
+                            .reveal_graph_node(&document.to_string(), &element.to_string()),
+                    )
+                }
+                #[cfg(not(feature = "graph"))]
+                {
+                    let _ = (graph, revision, node);
+                    Err(AnimationInspectionError::Graph(
+                        "animation graphs are not enabled".to_owned(),
+                    ))
+                }
             }
         }
     }
@@ -217,10 +232,11 @@ fn open_animation_preview(session: &EditorSession) -> Option<PreviewOwnerId> {
     let sprite_clip = sprite_preview_owner(session);
     #[cfg(not(feature = "animation2d"))]
     let sprite_clip = None;
-    session
-        .preview::<AnimationPreviewSession>()
-        .map(|(owner, _)| owner)
-        .or(sprite_clip)
+    #[cfg(feature = "graph")]
+    let graph = session.preview::<AnimationPreviewSession>().map(|(owner, _)| owner);
+    #[cfg(not(feature = "graph"))]
+    let graph = None;
+    graph.or(sprite_clip)
 }
 
 fn ensure_animation_source(
@@ -283,6 +299,7 @@ fn inspect_animation_in_play(
 /// `graph` as authored now and the document that holds it, provided it is the
 /// revision that ran. The open document decides when it is that graph, since
 /// that is where a node leads.
+#[cfg(feature = "graph")]
 pub(super) fn authored_animation_graph(
     session: &EditorSession,
     graph: AssetId,

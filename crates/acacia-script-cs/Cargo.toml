@@ -37,15 +37,7 @@ dimension-3d = [
 acacia-ui = [
     "acacia-input",
     "acacia-window",
-    "dep:acacia-ui-script",
-    "dep:acacia-ui-mount",
-    "dep:acacia-ui-core",
-    "dep:acacia-ui",
-    "dep:acacia-ui-compiler",
     "dep:acacia-ui-ffi",
-    "dep:acacia-ui-api",
-    "dep:acacia-ui-style",
-    "dep:acacia-ui-paint",
     "acacia-tween-ffi?/ui",
 ]
 acacia-physics2d = [
@@ -229,9 +221,9 @@ acacia-tilemap3d = [
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = [
     "acacia-tween-ffi?/test-fixtures",
+    "acacia-ui-ffi?/test-fixtures",
     "dep:crossbeam-channel",
     "dep:uuid",
-    "acacia-ui-compiler?/authoring",
     "dep:acacia-core",
     "dep:acacia-binary",
     "acacia-binary/authoring",
@@ -246,7 +238,7 @@ test-support = [
     "acacia-audio?/dimension-3d",
     "acacia-audio?/test-support",
     "acacia-audio-mixer?/test-support",
-    "acacia-ui-compiler?/authoring",
+    "acacia-ui-ffi?/test-support",
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
 ]
@@ -261,9 +253,6 @@ acacia-tween = { path = "../acacia-tween", default-features = false, optional = 
 acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
-acacia-ui-api = { path = "../acacia-ui-api", optional = true }
-acacia-ui-style = { path = "../acacia-ui-style", optional = true }
-acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 uuid = { workspace = true, optional = true }
 crossbeam-channel = { workspace = true, optional = true }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
@@ -316,11 +305,6 @@ acacia-environment3d-ffi = { path = "../acacia-environment3d-ffi", default-featu
 acacia-water-ffi = { path = "../acacia-water-ffi", default-features = false, optional = true }
 acacia-physics3d-ffi = { path = "../acacia-physics3d-ffi", default-features = false, optional = true }
 acacia-physics2d-ffi = { path = "../acacia-physics2d-ffi", default-features = false, optional = true }
-acacia-ui = { path = "../acacia-ui", optional = true }
-acacia-ui-script = { path = "../acacia-ui-script", optional = true }
-acacia-ui-core = { path = "../acacia-ui-core", optional = true }
-acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
