@@ -18,7 +18,9 @@ hold the detail; the index at the end says when to read each one.
   agents work in parallel in theirs.
 - Build and check by platform, only through the repo's entry points:
   - **Light runs build bare metal on every platform:** single-crate
-    builds, lint, format and the repo checks in the acacia-check skill.
+    builds, narrow engine-profile or package-scoped builds (never `full`
+    in inner loops; see the acacia-packages skill), lint, format and the
+    repo checks in the acacia-check skill.
   - **The covering check** runs on the shared CI on Linux
     (`just ci submit`), and bare metal on macOS and Windows, through
     `just check` and `just plan`.
@@ -78,9 +80,12 @@ and why; tool skills say how to run a tool and read its result.
 
 ### Tools
 
-- When running `just check`, `just plan`, `just lint`, `just deps
-  lockfiles` or `just packages sync`, or reading their output: read
+- When running `just check`, `just plan`, `just lint` or `just deps
+  lockfiles`, or reading their output: read
   `.agents/skills/acacia-check/SKILL.md`.
+- When running `just packages` or `just bundle`, scoping a build by
+  engine profile or package list, or touching `packages.toml` or
+  `managed-sources.toml`: read `.agents/skills/acacia-packages/SKILL.md`.
 - When submitting, watching or reading CI runs: read
   `.agents/skills/acacia-ci/SKILL.md`.
 - When running, adding or reading acceptance scenarios: read

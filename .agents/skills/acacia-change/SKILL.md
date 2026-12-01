@@ -29,6 +29,10 @@ description: Rules for making any code change in the Acacia repository - worktre
   that the core crate defines.
 - Only the composition roots (acacia-runtime, acacia-build,
   acacia-script-cs, acacia-import, the editor app) name every package.
+  Edit `crates/acacia-engine-packages/catalog/{packages,managed-sources}.toml`
+  and run `just packages sync --write` instead of hand-editing generated
+  feature tables or `PackageSources.props`; scope inner-loop composition
+  builds to the narrowest profile via `.agents/skills/acacia-packages/SKILL.md`.
 
 ## Refactors and crate splits
 

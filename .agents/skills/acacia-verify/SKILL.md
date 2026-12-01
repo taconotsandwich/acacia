@@ -18,7 +18,12 @@ run each of them and how to read the result.
 ## 1. Inner loop (optional, fast)
 
 While iterating on one crate, compile and lint just that crate with the
-single-crate clippy. Never on the shared CI.
+single-crate clippy. Never on the shared CI. When compiling a composition
+root (`acacia-runtime`, `acacia-editor-app`, `acacia-cli`,
+`acacia-import`, `acacia-play-child`), staged bundle or managed
+`Acacia.Engine`/`Acacia.Editor` assembly, scope it to the narrowest
+engine profile or package selector (`.agents/skills/acacia-packages/SKILL.md`),
+never `full`.
 
 ## 2. The covering check
 
@@ -43,7 +48,8 @@ run it.
 |---|---|---|
 | Any source | lint of the scope you touched, and fmt | acacia-check |
 | A `Cargo.toml` or lockfile | the lockfile check; a merge can leave the standalone fixture and sample locks stale | acacia-check |
-| A package's features, or its place in the editor plan | the package contracts | acacia-check |
+| A package's crates, features, managed sources or editor profile | `just packages`, `just packages sync`, `just packages managed` and a narrow scoped profile build | acacia-packages |
+| A new C# file or `#if ACACIA_ENGINE_PACKAGE_*` guard | `managed-sources.toml`, `just packages sync` and `just packages managed` | acacia-packages |
 | A new or grown `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` or `.sh` file | source caps | acacia-check |
 | A public Rust, C# or C ABI name | the bindings check: the generated C# must match | acacia-check; acacia-api for the name |
 | A `.feature` file, step definition or scenario fixture | the feature contract, then the step of the scenario's environment | acacia-acceptance |
