@@ -202,7 +202,12 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         assert!(app.world.despawn(canvas));
     }
     app.update();
-    assert!(app.world.resource::<UiPresentationSnapshot>().documents().is_empty());
+    assert!(
+        app.world
+            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .documents()
+            .is_empty()
+    );
 }
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
@@ -237,8 +242,7 @@ fn click(app: &mut App, canvas: Entity, element: UiElementId) {
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
     use acacia_ui_script::{
-        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, UiPresentationSnapshot,
-        apply_presentation_messages,
+        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, apply_presentation_messages,
     };
     let (assembly_dll, _) = build_and_get_paths();
     let _serial = serial();
