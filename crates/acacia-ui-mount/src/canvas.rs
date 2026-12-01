@@ -100,10 +100,10 @@ struct UiDocumentAssetField;
 impl acacia_node::DescriptorFieldGroup for UiDocumentAssetField {
     type Value = Handle<CompiledUiDocument>;
 
-    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
             field,
-            display,
+            _display,
             acacia_api_desc::FieldType::AssetRef { asset_type: None },
         )]
     }
@@ -130,10 +130,10 @@ struct OptionalEntityRefField;
 impl acacia_node::DescriptorFieldGroup for OptionalEntityRefField {
     type Value = Option<Entity>;
 
-    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
             field,
-            display,
+            _display,
             acacia_api_desc::FieldType::EntityRef,
         )]
     }
@@ -174,10 +174,10 @@ struct OptionalClockField;
 impl acacia_node::DescriptorFieldGroup for OptionalClockField {
     type Value = Option<ClockId>;
 
-    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
             field,
-            display,
+            _display,
             acacia_api_desc::FieldType::String,
         )]
     }
@@ -229,8 +229,10 @@ pub struct UICanvas {
     pub scale_mode: CanvasScaleMode,
     #[node_component(rename = "TargetWindow")]
     pub target_window: WindowId,
+    #[node_component(rename = "SortLayer", default = 1_u8)]
+    pub sort_layer: u8,
     #[node_component(rename = "SortOrder")]
-    pub sort_order: i32,
+    pub sort_order: i16,
     /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
     /// camera canvases; overlay and world-space canvases ignore it.
     #[node_component(rename = "TargetCamera", group = OptionalEntityRefField)]

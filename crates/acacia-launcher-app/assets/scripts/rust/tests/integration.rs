@@ -87,6 +87,7 @@ impl Fixture {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 1,
                 sort_order: 0,
                 target_camera: None,
                 world_placement: None,

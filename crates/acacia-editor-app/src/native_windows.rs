@@ -291,6 +291,7 @@ pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(Wi
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: id,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

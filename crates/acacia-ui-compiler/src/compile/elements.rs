@@ -219,6 +219,16 @@ impl DocumentBuilder<'_> {
                         .collect()
                 }
                 "style" => compiled.inline_style = self.compile_inline_style(value, range),
+                "material" => {
+                    let rebased = if value.is_empty() || value.starts_with('$') || value.eq_ignore_ascii_case("none") {
+                        value.to_owned()
+                    } else {
+                        self.resource_href(value, range)
+                    };
+                    let name = self.strings.intern(name);
+                    let value = self.strings.intern(&rebased);
+                    compiled.attributes.push(CompiledAttribute { name, value });
+                }
                 LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
                 ITEMS_ATTRIBUTE | ITEM_TEMPLATE_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {

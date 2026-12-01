@@ -858,6 +858,7 @@ files = [
   "Rendering/Renderer.cs",
   "Enablement/Renderer.g.cs",
   "Rendering/ScreenCapture.cs",
+  "Rendering/SortLayerSettings.cs",
   "Rendering/Texture.cs",
 ]
 

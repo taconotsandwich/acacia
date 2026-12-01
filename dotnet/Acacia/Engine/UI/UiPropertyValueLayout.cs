@@ -26,9 +26,10 @@ internal readonly record struct UiPropertyValueLayout(
     {
         UiPropertyValueKind.Keyword or UiPropertyValueKind.Boolean
             or UiPropertyValueKind.Angle or UiPropertyValueKind.Duration => 4,
-        UiPropertyValueKind.Integer or UiPropertyValueKind.Number => 8,
+        UiPropertyValueKind.Integer or UiPropertyValueKind.Number or UiPropertyValueKind.Vec2 => 8,
+        UiPropertyValueKind.Vec3 => 12,
         UiPropertyValueKind.LengthPercentage => UiAbi.UiLengthPercentage.Size,
-        UiPropertyValueKind.Color or UiPropertyValueKind.AssetId => 16,
+        UiPropertyValueKind.Color or UiPropertyValueKind.AssetId or UiPropertyValueKind.Vec4 => 16,
         UiPropertyValueKind.Position2 => UiAbi.UiPosition2.Size,
         UiPropertyValueKind.Gradient => UiAbi.UiGradient.Size,
         UiPropertyValueKind.ClipPath => UiAbi.UiClipPath.Size,

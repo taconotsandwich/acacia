@@ -93,6 +93,42 @@ impl MountedUiInstance {
         self.view().has_custom_state(idx, state)
     }
 
+    /// Effective custom material referenced by the element at `idx`.
+    pub fn material_source_at(&self, idx: u32) -> acacia_ui_style::MaterialSource {
+        self.view().material_source(idx)
+    }
+
+    /// Read an element's effective material property value: resolved style/override first,
+    /// falling back to the loaded material asset default in `world`.
+    pub fn material_property_in_world(
+        &self,
+        idx: u32,
+        world: &acacia_ecs::World,
+        property: &str,
+    ) -> Option<acacia_value::Value> {
+        if let Some(value) = self.style(idx).material_properties.get(property) {
+            return Some(value.clone());
+        }
+        world
+            .get_resource::<acacia_loader::AssetServer>()
+            .and_then(|assets| self.material_property_default_at(idx, &assets, property))
+    }
+
+    /// Resolve the effective material asset property default for `idx` when loaded.
+    pub fn material_property_default_at(
+        &self,
+        idx: u32,
+        assets: &acacia_loader::AssetServer,
+        property: &str,
+    ) -> Option<acacia_value::Value> {
+        let loaded = match self.view().material_source(idx) {
+            acacia_ui_style::MaterialSource::None => return None,
+            acacia_ui_style::MaterialSource::Url(url) => acacia_ui_paint::material::load_by_key(assets, &url)?,
+            acacia_ui_style::MaterialSource::Asset(id) => acacia_ui_paint::material::load_by_id(assets, id)?,
+        };
+        acacia_ui_paint::material::property_value(&loaded, property).map(|(_, value)| value)
+    }
+
     /// Set or clear one custom presentation state on the element at `idx`,
     /// reporting whether it changed.
     ///
@@ -187,6 +223,7 @@ impl MountedUiInstance {
         crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if name == "indeterminate"
+            || name == "material"
             || (self.dom().nodes[idx as usize].tag == "vector-path" && matches!(name, "d" | "stroke-width"))
         {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);

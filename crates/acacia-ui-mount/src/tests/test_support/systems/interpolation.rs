@@ -25,7 +25,7 @@ pub fn running(
 ) -> transition::TransitionState {
     transition::TransitionState::new(
         transition::Segment {
-            property: acacia_ui_style::longhand_id(css_name).expect("a canonical longhand"),
+            target: acacia_ui_style::longhand_id(css_name).expect("a canonical longhand").into(),
             start,
             end,
             duration_secs: 1.0,

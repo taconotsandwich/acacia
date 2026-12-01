@@ -170,6 +170,7 @@ fn c_scalar_type_opt(ty: &str) -> Option<&'static str> {
         "f64" => Some("double"),
         "u8" | "bool" => Some("uint8_t"),
         "u16" => Some("uint16_t"),
+        "i16" => Some("int16_t"),
         "u32" => Some("uint32_t"),
         "u64" => Some("uint64_t"),
         "i32" => Some("int32_t"),

@@ -21,7 +21,7 @@
 
 use acacia_app::Time;
 use acacia_ecs::World;
-use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase};
 use acacia_ui_core::animation::AnimationState;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::animation::{self, Composited};
@@ -59,7 +59,7 @@ pub fn mount_for_node(
     // Stopping an animation that started and has not ended cancels it.
     for animation in stopped {
         if animation.underway()
-            && reports(&animation, &state.nodes[node as usize].immediate_styles)
+            && reports(&animation, &state.nodes[node as usize])
             && motion_events::heard(state.dom(), node, UiEventId::Animation)
         {
             let key = UiEventKey::animation(&animation.name, UiEventPhase::Cancel);
@@ -70,9 +70,26 @@ pub fn mount_for_node(
 
 /// Whether `animation` has anything to report on a node holding `immediate`
 /// under an immediate style: it has, unless every property it moves is held.
-fn reports(animation: &AnimationState, immediate: &[UiPropertyId]) -> bool {
+fn target_held_in(
+    immediate_styles: &[acacia_ui_api::UiPropertyId],
+    immediate_material_properties: &[crate::mounted::ImmediateMaterialOverride],
+    target: &acacia_ui_style::AnimationTarget,
+) -> bool {
+    match target {
+        acacia_ui_style::AnimationTarget::Longhand(id) => immediate_styles.contains(id),
+        acacia_ui_style::AnimationTarget::MaterialProperty(name) => immediate_material_properties
+            .iter()
+            .any(|held| held.property == *name && held.active_value.is_some()),
+    }
+}
+
+fn target_held(node: &crate::mounted::MountedNode, target: &acacia_ui_style::AnimationTarget) -> bool {
+    target_held_in(&node.immediate_styles, &node.immediate_material_properties, target)
+}
+
+fn reports(animation: &AnimationState, node: &crate::mounted::MountedNode) -> bool {
     let tracks = &animation.timeline.tracks;
-    tracks.is_empty() || tracks.iter().any(|track| !immediate.contains(&track.property()))
+    tracks.is_empty() || tracks.iter().any(|track| !target_held(node, track.target()))
 }
 
 /// The animations `style` declares, mounted over the ones already running.
@@ -187,7 +204,9 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
         // That is also what leaves them showing under an animation that is
         // still waiting out its delay, or is over and fills nothing.
         for animation in mounted.iter() {
-            animation.restore_where(&mut node.computed_style, |id| !node.immediate_styles.contains(&id));
+            animation.restore_where(&mut node.computed_style, |target| {
+                !target_held_in(&node.immediate_styles, &node.immediate_material_properties, target)
+            });
         }
 
         let mut any_layout = false;
@@ -202,7 +221,7 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
         for animation in mounted.iter_mut() {
             // A held animation crosses no edge: it starts, and ends, for
             // anyone watching only on frames some value of it shows.
-            if reports(animation, &node.immediate_styles) {
+            if reports(animation, node) {
                 for phase in animation.crossed(time_secs) {
                     if *heard.get_or_insert_with(|| motion_events::heard(dom, node_idx, UiEventId::Animation)) {
                         owed.push((node_idx, UiEventKey::animation(&animation.name, phase)));
@@ -214,7 +233,7 @@ pub fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64)
             let costs = animation.costs(time_secs);
             stopped |= costs && !moving;
             for (segment, segment_elapsed_secs) in animation.timeline.segments_at(elapsed_secs) {
-                if node.immediate_styles.contains(&segment.property) {
+                if target_held(node, &segment.target) {
                     continue;
                 }
                 let sample = animation::sample(&mut node.computed_style, &segment, segment_elapsed_secs);

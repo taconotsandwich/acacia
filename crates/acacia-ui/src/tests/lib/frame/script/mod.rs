@@ -62,7 +62,7 @@ fn world(html: &str) -> (World, Entity) {
 }
 
 /// A world holding one canvas at `sort_order`, before any frame has run.
-fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
+fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     let document = acacia_ui_mount::test_support::document(html);
     let state = build_canvas_state_from_doc(
         &document,
@@ -71,6 +71,7 @@ fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order,
             target_camera: None,
             world_placement: None,
@@ -113,7 +114,7 @@ fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
 
 /// Mount a second canvas on the same window, above or below the first
 /// depending on `sort_order`.
-fn add_canvas(world: &mut World, html: &str, sort_order: i32) -> Entity {
+fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
     let document = acacia_ui_mount::test_support::document(html);
     let state = build_canvas_state_from_doc(
         &document,
@@ -122,6 +123,7 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i32) -> Entity {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order,
             target_camera: None,
             world_placement: None,

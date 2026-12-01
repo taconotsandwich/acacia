@@ -299,6 +299,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 1,
             target_camera: None,
             world_placement: None,

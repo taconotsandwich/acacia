@@ -20,9 +20,10 @@ use acacia_curve::{CurveKey, Ease};
 use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
 
+use crate::animation::AnimationTarget;
 use crate::animation::timeline::{Timeline, Track};
 use crate::computed::ComputedStyle;
-use crate::property::registry::{self, UiPropertyDescriptor};
+use crate::property::registry;
 use crate::property::{FillMode, IterationCount, PlayState, PlaybackDirection};
 use crate::specified::Declaration;
 use crate::units;
@@ -119,19 +120,20 @@ pub fn compile(
     base: &ComputedStyle,
     context: &units::Context,
 ) -> Timeline {
-    let mut tracks: BTreeMap<u32, Vec<CurveKey<Value>>> = BTreeMap::new();
+    let mut tracks: BTreeMap<AnimationTarget, Vec<CurveKey<Value>>> = BTreeMap::new();
     for block in &rule.blocks {
         let (style, timing) = block_style(block, base, context);
-        for descriptor in declared_longhands(block) {
-            let Some(value) = descriptor.animatable_value(&style) else {
-                // A longhand a keyframe may not move says nothing here rather
-                // than jumping at some point through the run: CSS animates what
-                // interpolates and leaves the rest to the cascade.
+        for target in declared_targets(block) {
+            let value = match &target {
+                AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|d| d.animatable_value(&style)),
+                AnimationTarget::MaterialProperty(name) => style.material_properties.get(name).cloned(),
+            };
+            let Some(value) = value else {
                 continue;
             };
             for &offset in &block.offsets {
                 tracks
-                    .entry(descriptor.id().get())
+                    .entry(target.clone())
                     .or_default()
                     .push(Track::key(offset, value.clone(), timing));
             }
@@ -140,9 +142,9 @@ pub fn compile(
 
     let tracks: Vec<Track> = tracks
         .into_iter()
-        .filter_map(|(id, keys)| {
-            let property = UiPropertyId::new(id);
-            Track::new(property, filled(keys, property, base))
+        .filter_map(|(target, keys)| {
+            let keys = filled(keys, &target, base);
+            Track::new(target, keys)
         })
         .collect();
 
@@ -166,11 +168,10 @@ fn block_style(block: &KeyframeBlock, base: &ComputedStyle, context: &units::Con
     let mut style = base.clone();
     let mut declares_timing = false;
     for declaration in &block.declarations {
-        let Ok(computed) = declaration.value.compute(&base.custom_properties, context) else {
-            continue;
-        };
         declares_timing |= declaration.longhand() == Some(*ANIMATION_TIMING_FUNCTION);
-        registry::apply(&mut style, &computed.value);
+        let _ = declaration
+            .value
+            .apply_to_style(&base.custom_properties, context, &mut style);
     }
     // `animation-timing-function` inside a keyframe paces the movement away
     // from that key, in place of the one the animation states. It is a list
@@ -187,22 +188,31 @@ fn block_style(block: &KeyframeBlock, base: &ComputedStyle, context: &units::Con
 /// A block that writes the same longhand twice - directly and through a
 /// shorthand, say - has one value for it: the last declaration applied, which
 /// is what [`block_style`] already settled.
-fn declared_longhands(block: &KeyframeBlock) -> impl Iterator<Item = &'static UiPropertyDescriptor> + use<> {
-    let mut ids: Vec<UiPropertyId> = block.declarations.iter().filter_map(Declaration::longhand).collect();
-    ids.sort_by_key(|id| id.get());
-    ids.dedup();
-    ids.into_iter().filter_map(registry::descriptor)
+fn declared_targets(block: &KeyframeBlock) -> Vec<AnimationTarget> {
+    let mut targets: Vec<AnimationTarget> = block
+        .declarations
+        .iter()
+        .filter_map(|declaration| match declaration.target() {
+            crate::specified::DeclarationTarget::Longhand(id) => Some(AnimationTarget::Longhand(*id)),
+            crate::specified::DeclarationTarget::MaterialProperty(name) => {
+                Some(AnimationTarget::MaterialProperty(name.clone()))
+            }
+            crate::specified::DeclarationTarget::Custom(_) => None,
+        })
+        .collect();
+    targets.sort();
+    targets.dedup();
+    targets
 }
 
 /// `keys` with the ends CSS supplies for a track that was not written at them.
-///
-/// A property first written half way through a run moves there from the value
-/// the element already had, and one last written before the end stays where it
-/// was written for the rest of the run. That underlying value is what makes an
-/// animation compose with the cascade rather than replace it.
-fn filled(mut keys: Vec<CurveKey<Value>>, property: UiPropertyId, base: &ComputedStyle) -> Vec<CurveKey<Value>> {
+fn filled(mut keys: Vec<CurveKey<Value>>, target: &AnimationTarget, base: &ComputedStyle) -> Vec<CurveKey<Value>> {
     keys.sort_by(|left, right| left.time.total_cmp(&right.time));
-    let Some(underlying) = registry::descriptor(property).and_then(|row| row.animatable_value(base)) else {
+    let underlying = match target {
+        AnimationTarget::Longhand(id) => registry::descriptor(*id).and_then(|row| row.animatable_value(base)),
+        AnimationTarget::MaterialProperty(name) => base.material_properties.get(name).cloned(),
+    };
+    let Some(underlying) = underlying else {
         return keys;
     };
     if keys.first().is_some_and(|key| key.time > 0.0) {

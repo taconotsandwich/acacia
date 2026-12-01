@@ -10,6 +10,7 @@ fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
     UiCanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: None,
         world_placement: None,

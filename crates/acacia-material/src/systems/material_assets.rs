@@ -15,7 +15,7 @@ use crate::project_material::{
 };
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
-use crate::{MaterialInstance, MaterialShader};
+use acacia_render::material::{MaterialInstance, MaterialShader};
 
 /// Loads referenced material assets into `MaterialStore` before draw collection.
 pub fn sync_referenced_material_assets(

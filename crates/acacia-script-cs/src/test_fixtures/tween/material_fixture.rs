@@ -1,10 +1,8 @@
 #[path = "material_scene.rs"]
 mod scene;
 use acacia_core::AssetId;
-use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialPropertyKind, MaterialStore, PbrMaterial,
-    material_property_key,
-};
+use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial};
+use acacia_render::material::{MaterialPropertyKind, material_property_key};
 use acacia_render3d::MaterialId;
 use acacia_scripting_core::ffi::access::write_world;
 

@@ -112,9 +112,16 @@ impl WorldViewExtension for SpritePicking {
             else {
                 continue;
             };
-            // The UI draws a world-space canvas after the 2D pass.
             if canvas2d_world_hit(point, &transform, canvas.world_size) {
-                keep_world_view_hit(&mut best, WorldViewPickOrder::Canvas(canvas.sort_order), canvas.entity);
+                let sort_key = acacia_render::sort_key::encode(
+                    canvas.sort_layer,
+                    true,
+                    canvas.sort_order,
+                    0.0,
+                    acacia_render::sort_key::MAX_ATLAS_INDEX,
+                    0x7FFF,
+                );
+                keep_world_view_hit(&mut best, WorldViewPickOrder::Painter(sort_key), canvas.entity);
             }
         }
         best

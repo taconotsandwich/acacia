@@ -4,12 +4,13 @@
 use crate::abi::AbiError;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::{
-    UiCommandFindAll, UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommands,
+    UiCommandFindAll, UiCommandTargetMaterialProperty, UiCommandTargetMaterialValue, UiCommandTargetValue,
+    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommands,
 };
 use crate::ids::{UiCommandId, UiDocumentInstanceId, UiElementId, UiPropertyId};
 use crate::message::{UiMessage, UiMessageRootKind, UiMessageWriter};
 use crate::style::{UiPropertyValue, UiPropertyValueData, UiRange};
-use crate::value::UiCollectionKey;
+use crate::value::{UiCollectionKey, UiValue};
 
 /// A reference no arena these tests write reaches.
 const OUTSIDE: UiStringRef = UiStringRef {
@@ -131,4 +132,48 @@ fn a_find_all_whose_selector_leaves_the_message_is_refused() {
 
     let outside = find_all(|_| OUTSIDE);
     assert!(validated(&outside).is_err());
+}
+
+#[test]
+fn a_material_property_command_whose_name_or_value_leaves_the_message_is_refused() {
+    let valid_set = batch(|writer| {
+        let property = writer.push_str("tint").unwrap();
+        let label = writer.push_str("albedo").unwrap();
+        UiPresentationCommandData::TrySetMaterialProperty(UiCommandTargetMaterialValue {
+            command: UiCommandId::new(1),
+            element: UiElementId::new(1, 1),
+            property,
+            value: UiValue::text(label),
+        })
+    });
+    assert_eq!(validated(&valid_set), Ok(1));
+
+    let bad_name = batch(|_| {
+        UiPresentationCommandData::TryGetMaterialProperty(UiCommandTargetMaterialProperty {
+            command: UiCommandId::new(1),
+            element: UiElementId::new(1, 1),
+            property: OUTSIDE,
+        })
+    });
+    assert!(validated(&bad_name).is_err());
+
+    let bad_clear = batch(|_| {
+        UiPresentationCommandData::TryClearMaterialProperty(UiCommandTargetMaterialProperty {
+            command: UiCommandId::new(1),
+            element: UiElementId::new(1, 1),
+            property: OUTSIDE,
+        })
+    });
+    assert!(validated(&bad_clear).is_err());
+
+    let bad_value = batch(|writer| {
+        let property = writer.push_str("label").unwrap();
+        UiPresentationCommandData::TrySetMaterialProperty(UiCommandTargetMaterialValue {
+            command: UiCommandId::new(1),
+            element: UiElementId::new(1, 1),
+            property,
+            value: UiValue::text(OUTSIDE),
+        })
+    });
+    assert!(validated(&bad_value).is_err());
 }

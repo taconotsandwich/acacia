@@ -105,7 +105,6 @@ impl WorldViewAssetStatus {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WorldViewPickOrder {
     Painter(u128),
-    Canvas(i32),
 }
 
 #[derive(Clone, Copy)]

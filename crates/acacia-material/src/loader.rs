@@ -4,16 +4,15 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::Deserialize;
 
-use crate::material::{AlphaMode, TextureSampler};
+use acacia_render::material::TextureSampler;
+
+use crate::material::AlphaMode;
 use crate::pbr::PbrMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 
-mod authored;
 mod pbr;
 pub use pbr::PbrMaterialLoader;
-
-pub use authored::{MaterialInstanceLoader, MaterialShaderLoader};
 
 fn default_base_color() -> [f32; 4] {
     [1.0, 1.0, 1.0, 1.0]

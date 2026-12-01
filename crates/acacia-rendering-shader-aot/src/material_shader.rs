@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use acacia_material::{
+use acacia_render::material::{
     MATERIAL_SHADER_SCHEMA, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
     MaterialShaderDescriptor, MaterialTextureBinding,
 };
@@ -15,10 +15,9 @@ use acacia_shader_aot::{
 mod passes;
 mod visibility;
 
-use passes::compile_passes;
+use passes::{MaterialShaderDomain, compile_passes};
 use visibility::{binding_visibility, material_binding_visibilities};
 
-const MATERIAL_GROUP: u32 = 3;
 const MATERIAL_UNIFORM_BINDING: u32 = 0;
 
 pub(super) fn compile(
@@ -29,15 +28,22 @@ pub(super) fn compile(
     validate_descriptor_header(descriptor, shader)?;
     let composed = compose_project_shader(shader, imports)?;
     let prepared = prepare_variant(composed)?;
-    validate_reserved_bindings(&prepared)?;
     validate_no_compute_entries(&prepared)?;
 
-    let passes = compile_passes(&descriptor.passes, &prepared)?;
-    let visibility = material_binding_visibilities(&prepared, &passes);
+    let (domain, passes) = compile_passes(&descriptor.passes, &prepared)?;
+    let material_group = domain.material_group();
+    validate_reserved_bindings(&prepared, domain)?;
+    let visibility = material_binding_visibilities(&prepared, &passes, material_group);
     let (uniform_size, uniform_visibility, properties, claimed_bindings) =
-        compile_properties(descriptor, &prepared, &visibility)?;
-    let (samplers, sampler_bindings) = compile_samplers(descriptor, &prepared, &visibility)?;
-    validate_material_binding_coverage(&prepared, &claimed_bindings, &sampler_bindings, &visibility)?;
+        compile_properties(descriptor, &prepared, &visibility, material_group)?;
+    let (samplers, sampler_bindings) = compile_samplers(descriptor, &prepared, &visibility, material_group)?;
+    validate_material_binding_coverage(
+        &prepared,
+        &claimed_bindings,
+        &sampler_bindings,
+        &visibility,
+        material_group,
+    )?;
     let abi_digest = project_shader_abi_digest();
     let descriptor_digest = descriptor_digest(descriptor, abi_digest, prepared.interface_digest)?;
 
@@ -77,34 +83,46 @@ fn validate_descriptor_header(
     Ok(())
 }
 
-fn validate_reserved_bindings(prepared: &PreparedVariant) -> Result<(), String> {
+fn validate_reserved_bindings(prepared: &PreparedVariant, domain: MaterialShaderDomain) -> Result<(), String> {
+    let material_group = domain.material_group();
     for (_, variable) in prepared.module.global_variables.iter() {
         let Some(binding) = variable.binding else {
             continue;
         };
-        if binding.group == MATERIAL_GROUP {
+        if binding.group == material_group {
             continue;
         }
-        let expected = match (binding.group, binding.binding) {
-            (0, 0) => Some(("acacia_camera", naga::AddressSpace::Uniform)),
-            (1, 0) => Some((
-                "acacia_light_buffer",
-                naga::AddressSpace::Storage {
-                    access: naga::StorageAccess::LOAD,
-                },
-            )),
-            (2, 0) => Some(("acacia_model", naga::AddressSpace::Uniform)),
-            (2, 1) => Some((
-                "acacia_instances",
-                naga::AddressSpace::Storage {
-                    access: naga::StorageAccess::LOAD,
-                },
-            )),
-            _ => None,
+        let expected = match domain {
+            MaterialShaderDomain::Scene3D => match (binding.group, binding.binding) {
+                (0, 0) => Some(("acacia_camera", naga::AddressSpace::Uniform)),
+                (1, 0) => Some((
+                    "acacia_light_buffer",
+                    naga::AddressSpace::Storage {
+                        access: naga::StorageAccess::LOAD,
+                    },
+                )),
+                (2, 0) => Some(("acacia_model", naga::AddressSpace::Uniform)),
+                (2, 1) => Some((
+                    "acacia_instances",
+                    naga::AddressSpace::Storage {
+                        access: naga::StorageAccess::LOAD,
+                    },
+                )),
+                _ => None,
+            },
+            MaterialShaderDomain::Ui => match (binding.group, binding.binding) {
+                (0, 0) => Some(("acacia_ui", naga::AddressSpace::Uniform)),
+                (0, 1) => Some(("acacia_ui_coverage_texture", naga::AddressSpace::Handle)),
+                (0, 2) => Some(("acacia_ui_coverage_sampler", naga::AddressSpace::Handle)),
+                _ => None,
+            },
         };
         let Some((expected_name, expected_space)) = expected else {
             return Err(format!(
-                "binding @group({}) @binding({}) is outside the project material group and is not part of the public Acacia shader ABI",
+                concat!(
+                    "binding @group({}) @binding({}) is outside the project material group and is ",
+                    "not part of the public Acacia shader ABI",
+                ),
                 binding.group, binding.binding
             ));
         };
@@ -125,7 +143,10 @@ fn validate_no_compute_entries(prepared: &PreparedVariant) -> Result<(), String>
         .find(|entry| entry.stage == ShaderStage::Compute)
     {
         return Err(format!(
-            "material shader contains compute entry point '{}'; material passes support vertex and fragment stages only",
+            concat!(
+                "material shader contains compute entry point '{}'; material passes support ",
+                "vertex and fragment stages only",
+            ),
             entry.name
         ));
     }
@@ -136,6 +157,7 @@ fn compile_properties(
     descriptor: &MaterialShaderDescriptor,
     prepared: &PreparedVariant,
     visibility: &HashMap<u32, ShaderStages>,
+    material_group: u32,
 ) -> Result<(u32, ShaderStages, Vec<MaterialProperty>, HashSet<u32>), String> {
     let mut names = HashSet::new();
     for property in &descriptor.properties {
@@ -153,9 +175,11 @@ fn compile_properties(
         .iter()
         .filter(|property| property.kind != MaterialPropertyKind::Texture)
         .collect::<Vec<_>>();
-    let uniform = material_uniform(prepared)?;
+    let uniform = material_uniform(prepared, material_group)?;
     if !numeric.is_empty() && uniform.is_none() {
-        return Err("numeric material properties require @group(3) @binding(0) var<uniform> material".to_string());
+        return Err(format!(
+            "numeric material properties require @group({material_group}) @binding(0) var<uniform> material"
+        ));
     }
 
     let mut compiled = Vec::with_capacity(descriptor.properties.len());
@@ -199,8 +223,8 @@ fn compile_properties(
                     .as_deref()
                     .ok_or_else(|| format!("material texture '{}' requires a sampler name", property.name))?;
                 validate_name("material sampler reference", sampler)?;
-                let binding = sampled_texture_binding(prepared, &property.name)?;
-                let sampler_binding = sampler_binding(prepared, sampler)?;
+                let binding = sampled_texture_binding(prepared, material_group, &property.name)?;
+                let sampler_binding = sampler_binding(prepared, material_group, sampler)?;
                 validate_sampler_declared(descriptor, sampler)?;
                 claimed_bindings.insert(binding);
                 let Value::Asset(default_id) = default else {
@@ -249,28 +273,33 @@ fn compile_properties(
     Ok((uniform_size, uniform_visibility, compiled, claimed_bindings))
 }
 
-fn material_uniform(prepared: &PreparedVariant) -> Result<Option<(naga::Handle<naga::Type>, u32)>, String> {
+fn material_uniform(
+    prepared: &PreparedVariant,
+    material_group: u32,
+) -> Result<Option<(naga::Handle<naga::Type>, u32)>, String> {
     let mut found = None;
     for (_, variable) in prepared.module.global_variables.iter() {
         let Some(binding) = variable.binding else {
             continue;
         };
-        if binding.group != MATERIAL_GROUP || binding.binding != MATERIAL_UNIFORM_BINDING {
+        if binding.group != material_group || binding.binding != MATERIAL_UNIFORM_BINDING {
             continue;
         }
         if found.is_some() {
             return Err("material uniform binding is declared more than once".to_string());
         }
         if variable.name.as_deref() != Some("material") || variable.space != naga::AddressSpace::Uniform {
-            return Err("@group(3) @binding(0) must be var<uniform> material with a struct type".to_string());
+            return Err(format!(
+                "@group({material_group}) @binding(0) must be var<uniform> material with a struct type"
+            ));
         }
         found = Some((variable.ty, binding.binding));
     }
     Ok(found)
 }
 
-fn sampled_texture_binding(prepared: &PreparedVariant, name: &str) -> Result<u32, String> {
-    let (binding, variable) = named_material_binding(prepared, name)?;
+fn sampled_texture_binding(prepared: &PreparedVariant, material_group: u32, name: &str) -> Result<u32, String> {
+    let (binding, variable) = named_material_binding(prepared, material_group, name)?;
     match (&prepared.module.types[variable.ty].inner, variable.space) {
         (
             naga::TypeInner::Image {
@@ -285,13 +314,18 @@ fn sampled_texture_binding(prepared: &PreparedVariant, name: &str) -> Result<u32
             naga::AddressSpace::Handle,
         ) if binding > MATERIAL_UNIFORM_BINDING => Ok(binding),
         _ => Err(format!(
-            "material texture property '{name}' must name a non-multisampled texture_2d<f32> in @group(3) above binding 0"
+            concat!(
+                "material texture property '{name}' must name a non-multisampled ",
+                "texture_2d<f32> in @group({group}) above binding 0",
+            ),
+            name = name,
+            group = material_group,
         )),
     }
 }
 
-fn sampler_binding(prepared: &PreparedVariant, name: &str) -> Result<u32, String> {
-    let (binding, variable) = named_material_binding(prepared, name)?;
+fn sampler_binding(prepared: &PreparedVariant, material_group: u32, name: &str) -> Result<u32, String> {
+    let (binding, variable) = named_material_binding(prepared, material_group, name)?;
     match (&prepared.module.types[variable.ty].inner, variable.space) {
         (naga::TypeInner::Sampler { comparison: false }, naga::AddressSpace::Handle)
             if binding > MATERIAL_UNIFORM_BINDING =>
@@ -299,13 +333,14 @@ fn sampler_binding(prepared: &PreparedVariant, name: &str) -> Result<u32, String
             Ok(binding)
         }
         _ => Err(format!(
-            "material sampler '{name}' must name a non-comparison sampler in @group(3) above binding 0"
+            "material sampler '{name}' must name a non-comparison sampler in @group({material_group}) above binding 0"
         )),
     }
 }
 
 fn named_material_binding<'a>(
     prepared: &'a PreparedVariant,
+    material_group: u32,
     name: &str,
 ) -> Result<(u32, &'a naga::GlobalVariable), String> {
     prepared
@@ -314,10 +349,10 @@ fn named_material_binding<'a>(
         .iter()
         .find_map(|(_, variable)| {
             let binding = variable.binding?;
-            (binding.group == MATERIAL_GROUP && variable.name.as_deref() == Some(name))
+            (binding.group == material_group && variable.name.as_deref() == Some(name))
                 .then_some((binding.binding, variable))
         })
-        .ok_or_else(|| format!("shader has no @group(3) resource named '{name}'"))
+        .ok_or_else(|| format!("shader has no @group({material_group}) resource named '{name}'"))
 }
 
 fn validate_sampler_declared(descriptor: &MaterialShaderDescriptor, sampler: &str) -> Result<(), String> {
@@ -332,6 +367,7 @@ fn compile_samplers(
     descriptor: &MaterialShaderDescriptor,
     prepared: &PreparedVariant,
     visibility: &HashMap<u32, ShaderStages>,
+    material_group: u32,
 ) -> Result<(Vec<MaterialSampler>, HashSet<u32>), String> {
     let mut names = HashSet::new();
     let referenced = descriptor
@@ -359,7 +395,7 @@ fn compile_samplers(
                 sampler.name
             ));
         }
-        let binding = sampler_binding(prepared, &sampler.name)?;
+        let binding = sampler_binding(prepared, material_group, &sampler.name)?;
         bindings.insert(binding);
         compiled.push(MaterialSampler {
             name: sampler.name.clone(),
@@ -376,12 +412,13 @@ fn validate_material_binding_coverage(
     property_bindings: &HashSet<u32>,
     sampler_bindings: &HashSet<u32>,
     visibility: &HashMap<u32, ShaderStages>,
+    material_group: u32,
 ) -> Result<(), String> {
     for (_, variable) in prepared.module.global_variables.iter() {
         let Some(binding) = variable.binding else {
             continue;
         };
-        if binding.group != MATERIAL_GROUP {
+        if binding.group != material_group {
             continue;
         }
         if binding.binding == MATERIAL_UNIFORM_BINDING {
@@ -390,7 +427,7 @@ fn validate_material_binding_coverage(
         let name = variable.name.as_deref().unwrap_or("<unnamed>");
         if !property_bindings.contains(&binding.binding) && !sampler_bindings.contains(&binding.binding) {
             return Err(format!(
-                "@group(3) @binding({}) resource '{name}' has no property or sampler descriptor",
+                "@group({material_group}) @binding({}) resource '{name}' has no property or sampler descriptor",
                 binding.binding
             ));
         }

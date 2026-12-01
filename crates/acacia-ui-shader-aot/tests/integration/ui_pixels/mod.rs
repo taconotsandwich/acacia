@@ -19,6 +19,7 @@ mod blend;
 mod canvas_lifecycle;
 mod canvas_scale;
 mod colors;
+mod custom_material;
 mod drop_shadow;
 mod gallery;
 mod glyph_alpha;
@@ -140,6 +141,7 @@ fn configured_world(
         UiCanvasDrawEntry {
             entity: acacia_core::Entity::new(0, 1),
             target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

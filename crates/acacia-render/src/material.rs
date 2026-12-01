@@ -1,0 +1,20 @@
+//! Shared authored material assets, schemas, and asset loaders.
+
+mod instance;
+mod loader;
+mod sampler;
+mod shader;
+
+pub use instance::{MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture};
+pub use loader::{MaterialInstanceLoader, MaterialShaderLoader};
+pub use sampler::TextureSampler;
+pub use shader::{
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
+    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialSampler,
+    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
+    material_binding_signature, material_property_key,
+};
+
+#[cfg(test)]
+#[path = "tests/material/mod.rs"]
+mod tests;

@@ -56,7 +56,8 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
         let entry = UiCanvasDrawEntry {
             entity,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
-            sort_order: renderer.sorting_order,
+            sort_layer: renderer.sort_layer,
+            sort_order: renderer.sort_order,
             target_camera: None,
             world_placement: Some(entity),
             view_index: 0,

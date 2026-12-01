@@ -8,7 +8,7 @@
 //!   runtime handles (see [`loader::SpriteLoader`])
 //! - Components: [`SpriteRenderer`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
-//! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`],
+//! - Resources: [`IsometricProjection`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`RenderPlugin2D`] — owns [`SpritesFeature`], the single painter-ordered 2D pass
@@ -52,8 +52,6 @@ pub mod renderer;
 pub mod serde_helpers;
 #[cfg(feature = "render")]
 pub mod sort;
-#[cfg(feature = "render")]
-pub mod sort_key;
 #[cfg(feature = "render")]
 pub mod sort_serde;
 pub mod sprite_asset;
@@ -127,13 +125,7 @@ pub use renderer::{
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort, apply_sort_settings,
-    sort_depth, sprite_sort_key,
-};
-#[cfg(feature = "render")]
-pub use sort_key::{
-    MAX_ATLAS_INDEX, bias_order, decode_atlas, decode_depth, decode_layer, decode_order, decode_tag,
-    decode_translucent, encode,
+    IsometricProjection, IsometricSort, ParallaxLayer, YSort, apply_sort_settings, sort_depth, sprite_sort_key,
 };
 pub use sprite_asset::{
     AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, SpriteMesh, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,

@@ -6,7 +6,9 @@ use acacia_shader::VariantKey;
 use acacia_value::Value;
 
 use super::*;
-use crate::{MaterialInstanceTexture, MaterialProperty, MaterialPropertyKind, MaterialTextureBinding};
+use acacia_render::material::{
+    MaterialInstanceTexture, MaterialProperty, MaterialPropertyKind, MaterialTextureBinding, material_property_key,
+};
 
 fn asset() -> AuthoredMaterialAsset {
     let shader_id = AssetId::new();
@@ -105,8 +107,8 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
     let (mut asset, original_texture, replacement_texture) = override_asset();
     let material = MaterialId(AssetId::new());
     let signature = asset.binding_signature();
-    let roughness = crate::material_property_key("roughness");
-    let surface_texture = crate::material_property_key("surface_texture");
+    let roughness = material_property_key("roughness");
+    let surface_texture = material_property_key("surface_texture");
     let mut overrides = AuthoredMaterialOverrideStore::new();
 
     overrides
@@ -147,7 +149,7 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
 fn capacity_reservations_are_invisible_and_clear_preserves_live_reservations() {
     let (mut asset, _, _) = override_asset();
     let id = MaterialId(AssetId::new());
-    let key = crate::material_property_key("roughness");
+    let key = material_property_key("roughness");
     let signature = asset.binding_signature();
     let mut overrides = AuthoredMaterialOverrideStore::new();
     let reservation = overrides.reserve_uniform_capacity(id, signature, 2);
@@ -174,8 +176,8 @@ fn clearing_one_override_restores_that_property_and_preserves_other_overrides() 
     let (mut asset, _, texture) = override_asset();
     let id = MaterialId(AssetId::new());
     let signature = asset.binding_signature();
-    let key = crate::material_property_key("roughness");
-    let texture_key = crate::material_property_key("surface_texture");
+    let key = material_property_key("roughness");
+    let texture_key = material_property_key("surface_texture");
     let mut overrides = AuthoredMaterialOverrideStore::new();
     let reservation = overrides.reserve_uniform_capacity(id, signature, 2);
     overrides
@@ -200,7 +202,7 @@ fn override_validation_rejects_wrong_kind_and_short_baked_payload() {
     let (mut asset, _, _) = override_asset();
     let material = MaterialId(AssetId::new());
     let signature = asset.binding_signature();
-    let roughness = crate::material_property_key("roughness");
+    let roughness = material_property_key("roughness");
     let mut overrides = AuthoredMaterialOverrideStore::new();
 
     overrides
@@ -237,7 +239,7 @@ fn override_validation_rejects_wrong_kind_and_short_baked_payload() {
 #[test]
 fn pending_override_replaces_a_stale_shader_schema() {
     let material = MaterialId(AssetId::new());
-    let property = crate::material_property_key("roughness");
+    let property = material_property_key("roughness");
     let mut overrides = AuthoredMaterialOverrideStore::new();
 
     overrides

@@ -2578,7 +2578,8 @@ struct acacia_ffi_ui_canvas {
     uint8_t render_mode;
     uint8_t scale_mode;
     uint64_t target_window;
-    int32_t sort_order;
+    uint8_t sort_layer;
+    int16_t sort_order;
     uint64_t target_camera;
     uint64_t world_placement;
     float reference_resolution_x;
@@ -2602,7 +2603,8 @@ struct acacia_ffi_text_renderer {
     uint8_t font_id[16];
     float font_size;
     acacia_ffi_color color;
-    int32_t sorting_order;
+    uint8_t sort_layer;
+    int16_t sort_order;
     uint8_t visible;
     float pixels_per_unit;
     float max_width;

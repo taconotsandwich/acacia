@@ -60,7 +60,8 @@ fn standalone_text_wraps_and_sorts_in_the_world_ui_layer() {
         TextRenderer {
             text: "one two three".into(),
             max_width: 0.5,
-            sorting_order: 10,
+            sort_layer: 1,
+            sort_order: 10,
             ..Default::default()
         },
     );
@@ -68,7 +69,8 @@ fn standalone_text_wraps_and_sorts_in_the_world_ui_layer() {
         back,
         TextRenderer {
             text: "back".into(),
-            sorting_order: -10,
+            sort_layer: 1,
+            sort_order: -10,
             ..Default::default()
         },
     );

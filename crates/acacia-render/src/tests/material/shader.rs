@@ -16,7 +16,7 @@ fn streaming_binding_signature_preserves_the_existing_wire_hash() {
                 )
             })
             .collect();
-        let mut bytes = Vec::from(PROJECT_MATERIAL_BINDING_DOMAIN);
+        let mut bytes = Vec::from(b"Acacia.ProjectMaterial:v1\0".as_slice());
         for property in &properties {
             bytes.extend_from_slice(property.kind_name().as_bytes());
             bytes.push(b':');
@@ -82,4 +82,12 @@ cull = "back"
     assert_eq!(descriptor.samplers[0].state.wrap_u, acacia_core::TextureWrapMode::Clamp);
     assert_eq!(descriptor.passes[0].phase, MaterialPassPhase::Opaque);
     assert_eq!(descriptor.passes[0].cull, MaterialCullMode::Back);
+}
+
+#[test]
+fn ui_pass_phase_defaults_depth_write_off() {
+    let phase: MaterialPassPhase = serde_json::from_str("\"ui\"").unwrap();
+    assert_eq!(phase, MaterialPassPhase::Ui);
+    assert!(!phase.default_depth_write());
+    assert!(MaterialPassPhase::Opaque.default_depth_write());
 }

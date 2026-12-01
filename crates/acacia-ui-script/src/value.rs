@@ -56,7 +56,11 @@ pub(super) fn binding_value(value: UiValue, arena: &[u8]) -> Result<UiBindingVal
                 .map(|key| selection_key(key, arena))
                 .collect::<Result<Vec<_>, _>>()?,
         ),
-        UiValueData::None | UiValueData::Color(_) => return Err(UiCommandError::WrongValueKind),
+        UiValueData::None
+        | UiValueData::Color(_)
+        | UiValueData::Vec2(_)
+        | UiValueData::Vec3(_)
+        | UiValueData::Vec4(_) => return Err(UiCommandError::WrongValueKind),
     })
 }
 
@@ -74,6 +78,47 @@ pub(super) fn wire_value(value: &UiBindingValue, arena: &mut UiMessageArena) -> 
             let keys: Vec<UiCollectionKey> = keys.iter().map(|key| collection_key(key, arena)).collect::<Vec<_>>();
             UiValue::new(UiValueData::CollectionKeys(arena.push_slice(&keys)))
         }
+    }
+}
+
+/// Decode a canonical runtime `Value` for a custom UI material property.
+pub(super) fn canonical_material_value(value: UiValue, arena: &[u8]) -> Result<Value, UiCommandError> {
+    let data = value.data().map_err(|_| UiCommandError::WrongValueKind)?;
+    let converted = match data {
+        UiValueData::Boolean(flag) => Value::Bool(bool::from(flag)),
+        UiValueData::Integer(number) => Value::Int(number),
+        UiValueData::Number(number) => Value::Float(number),
+        UiValueData::Text(text) => {
+            Value::String(arena_str(arena, text).ok_or(UiCommandError::WrongValueKind)?.to_owned())
+        }
+        UiValueData::Color([r, g, b, a]) => Value::Color(acacia_core::Color::new(r, g, b, a)),
+        UiValueData::AssetId(bytes) => Value::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes))),
+        UiValueData::Vec2(v) => Value::Vec2(glam::Vec2::from_array(v)),
+        UiValueData::Vec3(v) => Value::Vec3(glam::Vec3::from_array(v)),
+        UiValueData::Vec4(v) => Value::Vec4(glam::Vec4::from_array(v)),
+        UiValueData::None | UiValueData::CollectionKey(_) | UiValueData::CollectionKeys(_) => {
+            return Err(UiCommandError::WrongValueKind);
+        }
+    };
+    if !converted.is_finite() {
+        return Err(UiCommandError::WrongValueKind);
+    }
+    Ok(converted)
+}
+
+/// Encode a canonical runtime `Value` as a `UiValue`.
+pub(super) fn wire_material_value(value: &Value, arena: &mut UiMessageArena) -> UiValue {
+    match value {
+        Value::Bool(flag) => UiValue::boolean(*flag),
+        Value::Int(number) => UiValue::integer(*number),
+        Value::Float(number) => UiValue::number(*number),
+        Value::String(text) => UiValue::text(arena.push_str(text)),
+        Value::Color(c) => UiValue::color([c.r, c.g, c.b, c.a]),
+        Value::Asset(id) => UiValue::asset(id.uuid().into_bytes()),
+        Value::Vec2(v) => UiValue::vec2(v.to_array()),
+        Value::Vec3(v) => UiValue::vec3(v.to_array()),
+        Value::Vec4(v) => UiValue::vec4(v.to_array()),
+        _ => UiValue::none(),
     }
 }
 

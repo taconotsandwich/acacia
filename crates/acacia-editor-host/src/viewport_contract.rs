@@ -136,7 +136,8 @@ pub struct WorldSpaceCanvas {
     /// The entity whose transform places the canvas in the world.
     pub placement: Option<acacia_core::Entity>,
     pub world_size: [f32; 2],
-    pub sort_order: i32,
+    pub sort_layer: u8,
+    pub sort_order: i16,
 }
 
 /// The game-UI hooks the World View calls, so it names no UI crate. The

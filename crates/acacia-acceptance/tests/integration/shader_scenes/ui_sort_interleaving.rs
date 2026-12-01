@@ -1,0 +1,319 @@
+use std::sync::Arc;
+
+use acacia_app::{App, FrameExecution};
+use acacia_core::{Aabb2D, AssetId, ClockId, RectInt};
+use acacia_ecs::Entity;
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_loader::{AssetServer, Handle};
+use acacia_render::{
+    CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline,
+    RenderTargetSettings, ScreenSize, SortLayers, feature::RenderFeature,
+};
+use acacia_render2d::{Camera2D, PixelsPerUnit, Sprite, SpriteRenderer, SpritesFeature};
+use acacia_rhi::TextureFormat;
+use acacia_shader::ShaderVariantCache;
+use acacia_shader_aot::build_shader_library;
+use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
+use acacia_tilemap::{TileCell, TileData, TileDef, Tilemap2D, TilemapPlugin, Tileset};
+use acacia_ui::UiPlugin;
+use acacia_ui_mount::TextRenderer;
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+use glam::Vec2;
+
+use super::render2d_frame::{add_render2d_plugins, atlas};
+
+fn spawn_sorted_sprite(
+    app: &mut App,
+    gpu: &GpuDevice,
+    color: [u8; 4],
+    world_size: f32,
+    sort_layer: u8,
+    order: i16,
+) -> Entity {
+    let tex_atlas = atlas(app, gpu, color);
+    let sprite = loaded(Sprite::from_atlas(
+        tex_atlas,
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        SpriteRenderer::new(sprite)
+            .with_sort_layer(sort_layer)
+            .with_order(order),
+    );
+    app.world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::ZERO,
+            rotation: 0.0,
+            scale: Vec2::splat(world_size / SIZE as f32),
+        },
+    );
+    entity
+}
+
+fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_layer: u8, sort_order: i16) -> Entity {
+    let tileset_atlas = atlas(app, gpu, color);
+    let tileset = loaded(Tileset {
+        atlas: tileset_atlas,
+        tile_size: glam::UVec2::splat(SIZE),
+        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+    });
+    let mut tilemap = Tilemap2D::empty(
+        tileset,
+        Handle::<TileData>::new(AssetId::new()),
+        RectInt::default(),
+        sort_layer,
+        sort_order,
+    );
+    tilemap.set_tile(glam::IVec2::ZERO, TileCell::new(0)).unwrap();
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::splat(-32.0),
+            ..Default::default()
+        },
+    );
+    entity
+}
+
+fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
+    let start = ((y * SIZE + x) * 4) as usize;
+    pixels[start..start + 4].try_into().unwrap()
+}
+
+fn close(actual: [u8; 4], expected: [u8; 4]) -> bool {
+    actual.iter().zip(expected).all(|(a, b)| a.abs_diff(b) <= 2)
+}
+
+#[test]
+fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_layers() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = Arc::new(
+        build_shader_library(
+            &[
+                ("acacia-render", acacia_render::shader_registry::SHARED_VARIANT_SETS),
+                ("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS),
+                ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
+                ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
+            ],
+            &[shader_backend(&gpu)],
+        )
+        .expect("compile 2D + tilemap + UI shaders"),
+    );
+
+    let format = TextureFormat::Rgba8UnormSrgb;
+    let mut app = App::new();
+    let sort_layers = SortLayers(vec!["Background".into(), "Gameplay".into(), "Overlay".into()]);
+    app.add_resource(sort_layers.clone());
+    app.add_resource(gpu.clone());
+    app.add_resource(TextureStore::new());
+    app.add_resource(ShaderVariantCache::new(shaders));
+    app.add_resource(RenderTargetSettings {
+        ldr_format: format,
+        ..Default::default()
+    });
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(ScreenSize {
+        width: SIZE,
+        height: SIZE,
+    });
+    app.add_resource(PixelsPerUnit(1.0));
+    app.add_resource(WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor: 1.0,
+        ..Default::default()
+    });
+
+    add_render2d_plugins(&mut app);
+    app.add_plugin(TilemapPlugin);
+    app.add_plugin(UiPlugin);
+
+    let bg = sort_layers.lookup_or_warn("Background");
+    let mid = sort_layers.lookup_or_warn("Gameplay");
+    let fg = sort_layers.lookup_or_warn("Overlay");
+    assert_eq!((bg, mid, fg), (0, 1, 2));
+
+    let camera = app.world.spawn();
+    app.world.add_component(
+        camera,
+        Camera2D {
+            viewport: [0.0, 0.0, 1.0, 1.0],
+            clear_mode: CameraClearMode::SolidColor as u8,
+            background_color: [0.0, 0.0, 0.0, 1.0],
+            ..Default::default()
+        },
+    );
+    app.world.add_component(camera, GlobalTransform2D::default());
+
+    // 1. Tilemap2D at ("Background", 100): 64x64 solid red.
+    spawn_sorted_tilemap(&mut app, &gpu, [255, 0, 0, 255], bg, 100);
+    // 2. Blue sprite at ("Gameplay", -10): 48x48 centered.
+    spawn_sorted_sprite(&mut app, &gpu, [0, 0, 255, 255], 48.0, mid, -10);
+    // 4. Yellow sprite at ("Gameplay", 10): 16x16 centered.
+    spawn_sorted_sprite(&mut app, &gpu, [255, 255, 0, 255], 16.0, mid, 10);
+
+    // 3. World-space UICanvas at ("Gameplay", 0): 32x32 green centered between blue & yellow sprites.
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let doc = acacia_ui_compiler::compile_ui_document(
+        "world-sort.html",
+        r#"<html><head><style>
+            html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+            div { width: 100%; height: 100%; background-color: rgb(0, 255, 0); }
+        </style></head><body><div></div></body></html>"#,
+        &manifest,
+    )
+    .unwrap();
+    let doc_handle = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(AssetId::new(), &doc.to_bytes());
+    let ui_placement = app.world.spawn();
+    app.world.add_component(ui_placement, GlobalTransform2D::default());
+    let ui_entity = app.world.spawn();
+    app.world.add_component(
+        ui_entity,
+        UICanvas {
+            document: doc_handle,
+            mode: RenderMode::WorldSpace,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: mid,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: Some(ui_placement),
+            reference_resolution: [32.0, 32.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 1.0,
+            world_size: [32.0, 32.0],
+            depth_test: false,
+            face_camera: false,
+            clock: Some(ClockId::GAME),
+        },
+    );
+
+    // 5. World-space TextRenderer at ("Overlay", -5): white "HH" over the yellow sprite.
+    let text_entity = app.world.spawn();
+    app.world.add_component(text_entity, GlobalTransform2D::default());
+    app.world.add_component(
+        text_entity,
+        TextRenderer {
+            text: "HH".into(),
+            font_size: 16.0,
+            pixels_per_unit: 1.0,
+            sort_layer: fg,
+            sort_order: -5,
+            color: [1.0, 1.0, 1.0, 1.0],
+            ..Default::default()
+        },
+    );
+
+    let output = texture(&gpu, app.world.resource_mut::<TextureStore>(), format);
+    app.world.insert_resource(FrameTarget::imported(
+        FrameTargetKind::Swapchain,
+        output,
+        SIZE,
+        SIZE,
+        format,
+    ));
+
+    let render_and_read = |app: &mut App| -> Vec<u8> {
+        app.run_frame(FrameExecution::UpdateOnly);
+        app.run_frame(FrameExecution::RenderOnly);
+        acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
+        let mut graph = RenderGraph::new(SIZE, SIZE);
+        graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
+        SpritesFeature::default().build(&mut graph, &app.world);
+        graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+        let mut textures = app.world.remove_resource::<TextureStore>().unwrap();
+        graph
+            .execute_with_world(
+                &gpu,
+                &mut acacia_gpu::TexturePool::new(),
+                &mut acacia_gpu::BufferPool::new(),
+                &mut textures,
+                &mut acacia_gpu::BufferStore::new(),
+                &acacia_gpu::PipelineCache::new(),
+                &acacia_gpu::BindGroupStore::new(),
+                &acacia_gpu::SamplerCache::new(),
+                &app.world,
+            )
+            .expect("execute interleaved 2D + Tilemap + World UI pass");
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(output).unwrap(),
+            SIZE,
+            SIZE,
+        ));
+        app.world.insert_resource(textures);
+        pixels
+    };
+
+    // Frame 1: Red Tilemap < Blue Sprite < Green UICanvas < Yellow Sprite < White TextRenderer.
+    let frame1 = render_and_read(&mut app);
+    assert!(
+        close(pixel(&frame1, 4, 4), [255, 0, 0, 255]),
+        "tilemap ring: {:?}",
+        pixel(&frame1, 4, 4)
+    );
+    assert!(
+        close(pixel(&frame1, 12, 12), [0, 0, 255, 255]),
+        "blue sprite ring: {:?}",
+        pixel(&frame1, 12, 12)
+    );
+    assert!(
+        close(pixel(&frame1, 20, 20), [0, 255, 0, 255]),
+        "green ui canvas ring: {:?}",
+        pixel(&frame1, 20, 20)
+    );
+    let has_yellow_center = (24..40).any(|y| (24..40).any(|x| close(pixel(&frame1, x, y), [255, 255, 0, 255])));
+    let has_white_glyph = (24..40).any(|y| (24..40).any(|x| close(pixel(&frame1, x, y), [255, 255, 255, 255])));
+    assert!(has_yellow_center, "yellow sprite should show in center");
+    assert!(has_white_glyph, "white TextRenderer should draw over yellow sprite");
+
+    // Frame 2: Move UICanvas to ("Overlay", 5), above both Yellow Sprite and TextRenderer.
+    {
+        let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
+        canvas.sort_layer = fg;
+        canvas.sort_order = 5;
+    }
+    let frame2 = render_and_read(&mut app);
+    assert!(close(pixel(&frame2, 12, 12), [0, 0, 255, 255]));
+    assert!(
+        close(pixel(&frame2, 32, 32), [0, 255, 0, 255]),
+        "promoted green UICanvas must occlude yellow sprite & text: {:?}",
+        pixel(&frame2, 32, 32)
+    );
+    let all_green_in_center = (24..40).all(|y| (24..40).all(|x| close(pixel(&frame2, x, y), [0, 255, 0, 255])));
+    assert!(
+        all_green_in_center,
+        "promoted green UICanvas must cover center completely"
+    );
+
+    // Frame 3: Return UICanvas to ("Gameplay", 0) and push TextRenderer behind yellow sprite ("Gameplay", 5).
+    {
+        let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
+        canvas.sort_layer = mid;
+        canvas.sort_order = 0;
+        let text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();
+        text.sort_layer = mid;
+        text.sort_order = 5;
+    }
+    let frame3 = render_and_read(&mut app);
+    let all_yellow_in_core = (26..38).all(|y| (26..38).all(|x| close(pixel(&frame3, x, y), [255, 255, 0, 255])));
+    assert!(
+        all_yellow_in_core,
+        "yellow sprite at (1, 10) must occlude TextRenderer at (1, 5)"
+    );
+}

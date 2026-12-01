@@ -416,6 +416,7 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         "f64" => "f64".to_owned(),
         "u8" => "u8".to_owned(),
         "u16" => "u16".to_owned(),
+        "i16" => "i16".to_owned(),
         "u32" => "u32".to_owned(),
         "u64" => "u64".to_owned(),
         "i32" => "i32".to_owned(),

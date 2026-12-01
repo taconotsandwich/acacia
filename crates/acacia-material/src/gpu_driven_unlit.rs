@@ -79,7 +79,9 @@ use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
     BindlessDraw, DefaultMaterialBindGroups, DrawLists, GpuDrivenDraw, MaterialBindGroupStore, MultiBatchDraw,
 };
-use crate::material::{AlphaMode, MaterialStore, TextureSampler};
+use acacia_render::material::TextureSampler;
+
+use crate::material::{AlphaMode, MaterialStore};
 use crate::unlit::UnlitMaterial;
 
 mod builder;

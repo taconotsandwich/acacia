@@ -69,7 +69,7 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
         "2D editor play must not install tilemap components without the tilemap package"
     );
     assert!(
-        app.world.get_resource::<acacia_render2d::SortLayers>().is_some(),
+        app.world.get_resource::<acacia_render::SortLayers>().is_some(),
         "2D editor play must install sprite runtime resources"
     );
 }

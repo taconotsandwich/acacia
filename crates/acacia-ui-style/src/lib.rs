@@ -24,7 +24,7 @@ pub mod transition;
 pub mod units;
 
 pub use acacia_ui_api::{UiPropertyId, UiStateId};
-pub use animation::{Composited, Sample, Segment};
+pub use animation::{AnimationTarget, Composited, Sample, Segment};
 pub use authoring::{
     STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,
     style_authoring_fragment,
@@ -57,13 +57,13 @@ pub use property::{
     BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, Cursor, CursorImage,
     Direction, Display, DropShadow, FillMode, FilterList, FilterOp, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
     GeneratedContent, Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine, IterationCount, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, OutlineStyle, Overflow,
-    OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
-    ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress,
-    ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility, WhiteSpace,
-    WordBreak, ZIndex,
+    LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, MaterialSource, OutlineStyle,
+    Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents,
+    Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle,
+    ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, TextAlign, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
+    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};
@@ -74,11 +74,14 @@ pub use selector::{
 pub use specified::{
     ComputedValue, Declaration, DeclarationTarget, PresentationRefusal, SpecifiedOrigin, SpecifiedValue,
     StyleDiagnostic, StyleRefusal, presentation_declaration, presentation_declarations,
+    presentation_material_declaration,
 };
 pub use transform::{
     BackfaceVisibility, Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate,
 };
-pub use transition::{Transition, TransitionTarget, declares_movement, transition_for, transitions};
+pub use transition::{
+    Transition, TransitionTarget, declares_movement, transition_for, transition_for_material, transitions,
+};
 pub use units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE, SafeArea, Side, Viewport};
 
 #[cfg(test)]

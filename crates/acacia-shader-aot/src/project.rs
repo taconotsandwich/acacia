@@ -11,6 +11,7 @@ pub const PUBLIC_SHADER_IMPORT_PREFIX: &str = "@acacia/";
 pub const CAMERA_SHADER_IMPORT: &str = "@acacia/render/camera.wgsl";
 pub const SURFACE_SHADER_IMPORT: &str = "@acacia/render/surface.wgsl";
 pub const LIGHTING_SHADER_IMPORT: &str = "@acacia/render/lighting.wgsl";
+pub const UI_MATERIAL_SHADER_IMPORT: &str = "@acacia/ui/material.wgsl";
 
 const CAMERA_SHADER_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -24,10 +25,15 @@ const LIGHTING_SHADER_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../shaders/public/render/lighting.wgsl"
 ));
+const UI_MATERIAL_SHADER_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../shaders/public/ui/material.wgsl"
+));
 const PUBLIC_SHADER_IMPORTS: &[(&str, &str)] = &[
     (CAMERA_SHADER_IMPORT, CAMERA_SHADER_SOURCE),
     (SURFACE_SHADER_IMPORT, SURFACE_SHADER_SOURCE),
     (LIGHTING_SHADER_IMPORT, LIGHTING_SHADER_SOURCE),
+    (UI_MATERIAL_SHADER_IMPORT, UI_MATERIAL_SHADER_SOURCE),
     (
         "@acacia/render/environment.wgsl",
         include_str!("../../../shaders/public/render/environment.wgsl"),

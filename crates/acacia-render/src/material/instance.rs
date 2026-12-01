@@ -5,7 +5,7 @@ use acacia_image::Texture;
 use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
-use crate::MaterialShader;
+use super::MaterialShader;
 
 pub const MATERIAL_INSTANCE_SCHEMA: u32 = 2;
 
@@ -40,7 +40,3 @@ pub struct MaterialInstanceTexture {
     pub color_space: TextureColorSpace,
     pub texture: AssetRef<Texture>,
 }
-
-#[cfg(test)]
-#[path = "tests/material_instance/mod.rs"]
-mod tests;

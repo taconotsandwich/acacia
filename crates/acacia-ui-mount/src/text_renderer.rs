@@ -9,14 +9,14 @@ struct FontAssetField;
 impl acacia_node::DescriptorFieldGroup for FontAssetField {
     type Value = AssetId;
 
-    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         let font_type = acacia_api_desc::DescriptorRef::new(
             acacia_api_desc::DescriptorKey::new(acacia_ui_text::Font::TYPE_NAME)
                 .expect("font asset type name is a valid descriptor key"),
         );
         vec![acacia_api_desc::field_descriptor!(
             field,
-            display,
+            _display,
             acacia_api_desc::FieldType::AssetRef {
                 asset_type: Some(font_type),
             },
@@ -46,10 +46,10 @@ struct ColorRgbaField;
 impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
     type Value = [f32; 4];
 
-    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+    fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
             field,
-            display,
+            _display,
             acacia_api_desc::FieldType::Color,
         )]
     }
@@ -93,7 +93,7 @@ impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
 }
 
 /// Standalone text on a node's world plane, without an HTML document.
-/// Sorting is within the world UI layer, not interleaved with sprite batches.
+/// Ordered with 2D renderers and world-space UI canvases by `(sort_layer, sort_order)`.
 #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize, acacia_node::NodeComponent)]
 #[serde(rename_all = "PascalCase", deny_unknown_fields, default)]
 #[node_component(
@@ -113,8 +113,10 @@ pub struct TextRenderer {
     pub font_size: f32,
     #[node_component(rename = "Color", group = ColorRgbaField)]
     pub color: [f32; 4],
-    #[node_component(rename = "SortingOrder")]
-    pub sorting_order: i32,
+    #[node_component(rename = "SortLayer", default = 1_u8)]
+    pub sort_layer: u8,
+    #[node_component(rename = "SortOrder")]
+    pub sort_order: i16,
     #[node_component(rename = "Visible", default = true)]
     pub visible: bool,
     #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
@@ -131,7 +133,8 @@ impl Default for TextRenderer {
             font: AssetId::NIL,
             font_size: 24.0,
             color: [1.0; 4],
-            sorting_order: 0,
+            sort_layer: 1,
+            sort_order: 0,
             visible: true,
             pixels_per_unit: 100.0,
             max_width: 0.0,

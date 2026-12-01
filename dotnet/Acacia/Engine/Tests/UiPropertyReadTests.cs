@@ -203,6 +203,9 @@ public sealed class UiPropertyReadTests
             UiPropertyValue.Keys([new(UiCollectionKeyKind.Text, 0, "a"), new(UiCollectionKeyKind.Integer, 2, string.Empty)]),
             UiPropertyValue.Ranges([new(0, 2, "kw"), new(3, 5, string.Empty)]),
             UiPropertyValue.Range(new(4, 1, string.Empty)),
+            UiPropertyValue.Vec2(1.5f, -2.5f),
+            UiPropertyValue.Vec3(1f, 2f, 3f),
+            UiPropertyValue.Vec4(0.1f, 0.2f, 0.3f, 0.4f),
         ];
         foreach (UiPropertyValue value in values)
         {
@@ -218,7 +221,7 @@ public sealed class UiPropertyReadTests
     {
         byte[] message = Answer(UiPropertyValue.Number(1));
         int record = Record(message);
-        UiMessageBuilder.U32(message, record, UiAbi.UiPropertyValue.RangeList + 1);
+        UiMessageBuilder.U32(message, record, UiAbi.UiPropertyValue.Vec4 + 1);
         Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
 
         message = Answer(UiPropertyValue.Number(1));

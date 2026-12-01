@@ -16,9 +16,9 @@ use acacia_render3d::{
 use acacia_rhi::Handle as GpuHandle;
 use glam::{Mat4, Vec3};
 
-use crate::MaterialPassPhase;
 use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialStore};
 use crate::sort_key::SortKey;
+use acacia_render::material::MaterialPassPhase;
 
 mod lists;
 mod material_bind_groups;

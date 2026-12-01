@@ -34,8 +34,7 @@ impl UiEffectId {
     pub const COLOR_MATRIX: Self = Self(1);
     pub const MASK: Self = Self(2);
     pub const BACKDROP: Self = Self(3);
-    /// Reserved for an effect that runs an authored shader. No [`UiEffect`]
-    /// carries it yet.
+    /// Runs an authored UI material shader pass over the isolated layer.
     pub const SHADER: Self = Self(4);
     pub const DROP_SHADOW: Self = Self(5);
     pub const BLEND: Self = Self(6);
@@ -99,6 +98,22 @@ impl UiColorMatrix {
     }
 }
 
+/// Identifies an authored custom UI material (`MaterialInstance` or `MaterialShader`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum UiMaterialRef {
+    Key(String),
+    Asset(acacia_core::AssetId),
+}
+
+/// Custom UI material pass specification carried by [`UiEffect::Shader`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct UiShaderEffect {
+    pub material: UiMaterialRef,
+    pub element_rect: [f32; 4],
+    pub opacity: f32,
+    pub properties: Vec<(String, acacia_value::Value)>,
+}
+
 /// One step of a layer's effect chain.
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEffect {
@@ -108,7 +123,10 @@ pub enum UiEffect {
     ColorMatrix(UiColorMatrix),
     /// Scale the alpha by a mask image, read over the layer's own bounds so
     /// the mask covers the subtree rather than any one box of it.
-    Mask { source: UiImageSource, mode: UiMaskMode },
+    Mask {
+        source: UiImageSource,
+        mode: UiMaskMode,
+    },
     /// Start from the parent's paint preceding this layer rather than from
     /// the layer's own batches: what a backdrop filter reads. It is where the
     /// chain starts, so it means something only as the first step.
@@ -124,6 +142,8 @@ pub enum UiEffect {
     /// Lay what the chain produced onto what lies behind the layer in this
     /// mode. The composite does it, so it is the chain's last word wherever
     /// it is listed.
+    /// Runs an authored UI material shader over the layer's coverage surface.
+    Shader(UiShaderEffect),
     Blend(UiBlendMode),
 }
 
@@ -135,6 +155,7 @@ impl UiEffect {
             Self::Mask { .. } => UiEffectId::MASK,
             Self::Backdrop => UiEffectId::BACKDROP,
             Self::DropShadow { .. } => UiEffectId::DROP_SHADOW,
+            Self::Shader(_) => UiEffectId::SHADER,
             Self::Blend(_) => UiEffectId::BLEND,
         }
     }
@@ -148,7 +169,12 @@ impl UiEffect {
     pub fn image_source(&self) -> Option<&UiImageSource> {
         match self {
             Self::Mask { source, .. } => Some(source),
-            Self::Blur(_) | Self::ColorMatrix(_) | Self::Backdrop | Self::DropShadow { .. } | Self::Blend(_) => None,
+            Self::Blur(_)
+            | Self::ColorMatrix(_)
+            | Self::Backdrop
+            | Self::DropShadow { .. }
+            | Self::Shader(_)
+            | Self::Blend(_) => None,
         }
     }
 }
@@ -199,6 +225,7 @@ pub enum UiEffectPass {
         color: [f32; 4],
         source: usize,
     },
+    Shader(UiShaderEffect),
 }
 
 impl UiEffectPass {
@@ -244,6 +271,7 @@ impl UiEffectPass {
                     mask: Some((source.clone(), *mode)),
                     ..UiLayerComposite::default()
                 })),
+                UiEffect::Shader(spec) => passes.push(Self::Shader(spec.clone())),
                 UiEffect::Blend(mode) => blend = *mode,
                 UiEffect::Backdrop => {}
             }

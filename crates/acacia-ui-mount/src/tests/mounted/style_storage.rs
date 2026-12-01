@@ -137,3 +137,44 @@ fn released_reservations_are_pruned_and_a_later_lease_is_distinct() {
     assert!(!old.ptr_eq(&state.nodes[index as usize].presentation_reservations[0].1));
     assert!(state.style_reservation_is_current(panel, property, &next));
 }
+
+#[test]
+fn immediate_material_writes_reserve_update_and_restore_without_leaking() {
+    use acacia_value::Value;
+    for overridden in [false, true] {
+        let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
+        let panel = state.element_handle("panel").unwrap();
+        let index = state.resolve(panel).unwrap();
+        let _lease = state.reserve_material_property(panel, "mix").unwrap();
+        if overridden {
+            state
+                .write_material_property_now(panel, "mix", Value::Float(0.25))
+                .unwrap();
+        }
+        let before = state.capture_material_property(panel, "mix").unwrap();
+        assert!(
+            state
+                .write_material_property_now(panel, "mix", Value::Float(0.75))
+                .unwrap()
+        );
+        assert_eq!(
+            state.style(index).material_properties.get("mix"),
+            Some(&Value::Float(0.75))
+        );
+        state.restore_material_property(panel, "mix", &before).unwrap();
+        let expected = if overridden { Some(&Value::Float(0.25)) } else { None };
+        assert_eq!(state.style(index).material_properties.get("mix"), expected);
+        assert!(state.view().presentation(index).is_empty());
+    }
+
+    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(MARKUP)), None);
+    let panel = state.element_handle("panel").unwrap();
+    let index = state.resolve(panel).unwrap();
+    assert!(
+        state
+            .write_material_property_at(index, "tint", Value::Vec4(glam::Vec4::ONE))
+            .unwrap()
+    );
+    assert!(state.clear_material_property_at(index, "tint").unwrap());
+    assert!(state.view().presentation(index).is_empty());
+}

@@ -55,13 +55,35 @@ fn mask_effect(style: &ComputedStyle, border_box: [f32; 2]) -> Option<UiEffect> 
 /// asked of the style crate rather than worked out here, because how far a
 /// blur reads is a fact about the operation and not about the walk: paint is
 /// handed the distance already, and carries the radius only to blur by it.
-fn subtree_effects(style: &ComputedStyle, border_box: [f32; 2]) -> (f32, Vec<UiEffect>) {
-    let mut chain: Vec<UiEffect> = style
-        .filter
-        .ops()
+fn material_effect(
+    view: MountedDom<'_>,
+    idx: u32,
+    style: &ComputedStyle,
+    element_rect: [f32; 4],
+    opacity: f32,
+) -> Option<UiEffect> {
+    let material = match view.material_source(idx) {
+        acacia_ui_style::MaterialSource::None => return None,
+        acacia_ui_style::MaterialSource::Url(key) if key.is_empty() => return None,
+        acacia_ui_style::MaterialSource::Url(key) => acacia_ui_paint::UiMaterialRef::Key(key),
+        acacia_ui_style::MaterialSource::Asset(id) => acacia_ui_paint::UiMaterialRef::Asset(id),
+    };
+    let properties = style
+        .material_properties
         .iter()
-        .map(|op| paint_filter_op(op, style.color))
+        .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
+    Some(UiEffect::Shader(acacia_ui_paint::UiShaderEffect {
+        material,
+        element_rect,
+        opacity,
+        properties,
+    }))
+}
+
+fn subtree_effects(style: &ComputedStyle, border_box: [f32; 2], material: Option<UiEffect>) -> (f32, Vec<UiEffect>) {
+    let mut chain: Vec<UiEffect> = material.into_iter().collect();
+    chain.extend(style.filter.ops().iter().map(|op| paint_filter_op(op, style.color)));
     chain.extend(mask_effect(style, border_box));
     chain.extend(blend_effect(style.mix_blend_mode));
     (style.filter.reach(), chain)
@@ -356,11 +378,27 @@ pub(super) fn paint_node_cached(
     // inherits, an inheriting-hidden child also lands here and paints nothing,
     // giving CSS subtree-hiding for free.
     let hidden = style.visibility == Visibility::Hidden;
+    let material = if hidden {
+        None
+    } else {
+        material_effect(
+            view,
+            idx,
+            style,
+            coordinates.canvas_border_box(),
+            promoted.unwrap_or(style.opacity),
+        )
+    };
+    let has_material = material.is_some();
     if view.nodes[idx as usize].dirty.intersects(DirtyFlags::PAINT_DIRTY) {
         let geometry = if hidden {
             NodeGeometry::default()
         } else {
-            let emitted_at = promoted.map_or(style.opacity, |_| 1.0);
+            let emitted_at = if has_material || promoted.is_some() {
+                1.0
+            } else {
+                style.opacity
+            };
             let text_layout = view.nodes[idx as usize].taffy_node.map_or(absolute_layout, |node| {
                 field_text_rect(view, layout_tree, idx, node, absolute_layout)
             });
@@ -400,7 +438,7 @@ pub(super) fn paint_node_cached(
         cache.insert(idx, geometry);
     }
     let painted = if hidden { None } else { cache.get(idx) };
-    let opacity = promoted.unwrap_or(1.0);
+    let opacity = if has_material { 1.0 } else { promoted.unwrap_or(1.0) };
     if !hidden {
         paint_backdrop(style, coordinates, promoted.unwrap_or(style.opacity), builder);
     }
@@ -415,7 +453,7 @@ pub(super) fn paint_node_cached(
     // A box asking for several gets one layer whose chain runs them in order.
     // Promotion adds nothing beyond them: an effect layer is already the
     // isolation a carried opacity needs.
-    let (reach, chain) = subtree_effects(style, [absolute_layout.width, absolute_layout.height]);
+    let (reach, chain) = subtree_effects(style, [absolute_layout.width, absolute_layout.height], material);
     let isolated = !chain.is_empty() || promoted.is_some();
     if isolated {
         builder.push_layer(reach, chain);

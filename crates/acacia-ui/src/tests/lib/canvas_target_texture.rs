@@ -57,6 +57,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
                 mode: RenderMode::ScreenSpaceCamera,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 1,
                 sort_order: 0,
                 target_camera: Some(camera),
                 world_placement: None,

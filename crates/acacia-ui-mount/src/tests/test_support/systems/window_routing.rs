@@ -45,7 +45,7 @@ pub fn mount_routed_canvas(
     world: &mut World,
     html: &str,
     window: acacia_window::WindowId,
-    sort_order: i32,
+    sort_order: i16,
 ) -> acacia_core::Entity {
     let document = crate::test_support::document(html);
     let state = build_canvas_state_from_doc(
@@ -55,6 +55,7 @@ pub fn mount_routed_canvas(
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
+            sort_layer: 1,
             sort_order,
             target_camera: None,
             world_placement: None,

@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 158
+types 162
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -26,6 +26,10 @@ primitive i64 size=8 align=8 lifetime=inline
 primitive f32 size=4 align=4 constraint=finite lifetime=inline
 
 primitive f64 size=8 align=8 constraint=finite lifetime=inline
+
+primitive [f32; 2] size=8 align=4 constraint=finite lifetime=inline
+
+primitive [f32; 3] size=12 align=4 constraint=finite lifetime=inline
 
 primitive [f32; 4] size=16 align=4 constraint=finite lifetime=inline
 
@@ -100,6 +104,9 @@ enum UiValueKind size=4 align=4 repr=u32 lifetime=inline
   variant AssetId = 6
   variant CollectionKey = 7
   variant CollectionKeys = 8
+  variant Vec2 = 9
+  variant Vec3 = 10
+  variant Vec4 = 11
 
 union UiValue size=32 align=8 discriminant=UiValueKind payload_offset=8 payload_size=24 lifetime=arena
   variant None = 0
@@ -111,6 +118,9 @@ union UiValue size=32 align=8 discriminant=UiValueKind payload_offset=8 payload_
   variant AssetId = 6 payload=[u8; 16]
   variant CollectionKey = 7 payload=UiCollectionKey
   variant CollectionKeys = 8 payload=UiSliceRef element=UiCollectionKey
+  variant Vec2 = 9 payload=[f32; 2]
+  variant Vec3 = 10 payload=[f32; 3]
+  variant Vec4 = 11 payload=[f32; 4]
 
 enum UiPointerType size=4 align=4 repr=u32 lifetime=inline
   variant Mouse = 0
@@ -465,6 +475,9 @@ enum UiPropertyValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Rect = 22
   variant Range = 23
   variant RangeList = 24
+  variant Vec2 = 25
+  variant Vec3 = 26
+  variant Vec4 = 27
 
 union UiPropertyValue size=112 align=8 discriminant=UiPropertyValueKind payload_offset=8 payload_size=104 lifetime=arena
   variant Keyword = 0 payload=UiKeywordId
@@ -492,6 +505,9 @@ union UiPropertyValue size=112 align=8 discriminant=UiPropertyValueKind payload_
   variant Rect = 22 payload=UiElementRect
   variant Range = 23 payload=UiRange
   variant RangeList = 24 payload=UiSliceRef element=UiRange
+  variant Vec2 = 25 payload=[f32; 2]
+  variant Vec3 = 26 payload=[f32; 3]
+  variant Vec4 = 27 payload=[f32; 4]
 
 record UiOptionI64 size=16 align=8 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
@@ -747,6 +763,17 @@ record UiCommandTargetProperty size=32 align=8 lifetime=inline
   field element: UiElementId offset=8 size=16 align=8 lifetime=inline
   field property: UiPropertyId offset=24 size=4 align=4 lifetime=inline
 
+record UiCommandTargetMaterialProperty size=32 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field property: UiStringRef offset=24 size=8 align=4 lifetime=arena
+
+record UiCommandTargetMaterialValue size=64 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field property: UiStringRef offset=24 size=8 align=4 lifetime=arena
+  field value: UiValue offset=32 size=32 align=8 lifetime=arena
+
 record UiCommandWindow size=16 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field window: u64 offset=8 size=8 align=8 lifetime=inline
@@ -878,6 +905,9 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReplaceDrawList = 26
   variant TryReplaceSelection = 27
   variant FindAll = 28
+  variant TryGetMaterialProperty = 29
+  variant TrySetMaterialProperty = 30
+  variant TryClearMaterialProperty = 31
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGet = 0 payload=UiCommandTargetProperty
@@ -909,6 +939,9 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant ReplaceDrawList = 26 payload=UiCommandDrawList
   variant TryReplaceSelection = 27 payload=UiCommandTargetText
   variant FindAll = 28 payload=UiCommandFindAll
+  variant TryGetMaterialProperty = 29 payload=UiCommandTargetMaterialProperty
+  variant TrySetMaterialProperty = 30 payload=UiCommandTargetMaterialValue
+  variant TryClearMaterialProperty = 31 payload=UiCommandTargetMaterialProperty
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

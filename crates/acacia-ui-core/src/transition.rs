@@ -11,9 +11,12 @@
 
 use std::collections::HashMap;
 
+use std::collections::BTreeSet;
+
 use acacia_ui_style::ComputedStyle;
+use acacia_ui_style::animation::AnimationTarget;
 use acacia_ui_style::property::registry::{self, UiPropertyDescriptor};
-use acacia_ui_style::transition::transition_for;
+use acacia_ui_style::transition::{Transition, transition_for, transition_for_material};
 
 use acacia_value::Value;
 
@@ -139,83 +142,115 @@ pub fn detect_transitions_where(
     existing: &mut Vec<TransitionState>,
     time_secs: f64,
     reduced_motion: bool,
-    accepts: impl Fn(acacia_ui_style::UiPropertyId) -> bool,
+    accepts: impl Fn(&AnimationTarget) -> bool,
 ) -> Vec<TransitionState> {
     if reduced_motion {
         return std::mem::take(existing);
     }
     let mut stopped = Vec::new();
     for row in registry::longhands() {
-        if !accepts(row.id()) {
+        let target = AnimationTarget::Longhand(row.id());
+        if !accepts(&target) {
             continue;
         }
-        let running = existing.iter().position(|active| active.segment.property == row.id());
-        let outcome = movement_for(
+        let running = existing.iter().position(|active| active.segment.target == target);
+        let outcome = movement_for_row(
             row,
             old_style,
             new_style,
             running.map(|position| &existing[position]),
             time_secs,
         );
-        match outcome {
-            Outcome::Keep => continue,
-            Outcome::Cancel => {
-                if let Some(position) = running {
-                    stopped.push(existing.remove(position));
-                }
-            }
-            Outcome::Start(state) => {
-                if let Some(position) = running {
-                    stopped.push(existing.remove(position));
-                }
-                existing.push(state);
-            }
+        apply_outcome(outcome, running, existing, &mut stopped);
+    }
+    let material_names: BTreeSet<&str> = old_style
+        .material_properties
+        .keys()
+        .chain(new_style.material_properties.keys())
+        .map(String::as_str)
+        .collect();
+    for name in material_names {
+        let target = AnimationTarget::MaterialProperty(name.to_owned());
+        if !accepts(&target) {
+            continue;
         }
+        let running = existing.iter().position(|active| active.segment.target == target);
+        let outcome = movement_for_values(
+            target,
+            transition_for_material(new_style, name),
+            old_style.material_properties.get(name).cloned(),
+            new_style.material_properties.get(name).cloned(),
+            running.map(|position| &existing[position]),
+            time_secs,
+        );
+        apply_outcome(outcome, running, existing, &mut stopped);
     }
     stopped
 }
 
+fn apply_outcome(
+    outcome: Outcome,
+    running: Option<usize>,
+    existing: &mut Vec<TransitionState>,
+    stopped: &mut Vec<TransitionState>,
+) {
+    match outcome {
+        Outcome::Keep => {}
+        Outcome::Cancel => {
+            if let Some(position) = running {
+                stopped.push(existing.remove(position));
+            }
+        }
+        Outcome::Start(state) => {
+            if let Some(position) = running {
+                stopped.push(existing.remove(position));
+            }
+            existing.push(state);
+        }
+    }
+}
+
 /// What the restyle from `old_style` to `new_style` does to `row`'s movement,
 /// given the movement `running` for it now.
-fn movement_for(
+fn movement_for_row(
     row: &UiPropertyDescriptor,
     old_style: &ComputedStyle,
     new_style: &ComputedStyle,
     running: Option<&TransitionState>,
     time_secs: f64,
 ) -> Outcome {
-    // The entry that governs this longhand, which is the last one naming it.
-    // A longhand nothing names any more stops where the cascade put it.
-    let Some(declared) = transition_for(new_style, row.id()) else {
+    movement_for_values(
+        AnimationTarget::Longhand(row.id()),
+        transition_for(new_style, row.id()),
+        row.animatable_value(old_style),
+        row.animatable_value(new_style),
+        running,
+        time_secs,
+    )
+}
+
+fn movement_for_values(
+    target: AnimationTarget,
+    declared: Option<Transition<'_>>,
+    old_value: Option<Value>,
+    new_value: Option<Value>,
+    running: Option<&TransitionState>,
+    time_secs: f64,
+) -> Outcome {
+    let Some(declared) = declared else {
         return Outcome::Cancel;
     };
-
-    // A discrete longhand has no value to blend, and neither has one whose
-    // value has no numeric form this frame, such as `auto` or a percentage
-    // layout has not resolved. CSS transitions move interpolable values only,
-    // so a change in anything else applies at once even where it is listed.
-    let (Some(old_value), Some(new_value)) = (row.animatable_value(old_style), row.animatable_value(new_style)) else {
+    let (Some(old_value), Some(new_value)) = (old_value, new_value) else {
         return Outcome::Cancel;
     };
-
     match running {
-        // Already heading there: a restyle that does not change where this
-        // longhand ends up leaves the movement it started alone.
         Some(active) if active.segment.end == new_value => return Outcome::Keep,
         None if old_value == new_value => return Outcome::Keep,
         _ => {}
     }
-
-    // An entry with no time in it describes a change rather than a movement,
-    // which includes a negative delay long enough to have used the whole
-    // duration up before the change was made.
     if !declared.is_movement() {
         return Outcome::Cancel;
     }
-
-    // A movement that interrupts one already running starts from the value on
-    // screen, which comes from the same sampler the tick reads rather than a
-    // second copy of the interpolation.
     let (start, reversing_adjusted_start, factor) = match running {
         Some(active) => {
             let current = active.segment.value_at(active.elapsed(time_secs));
@@ -230,18 +265,15 @@ fn movement_for(
         }
         None => (old_value.clone(), old_value, 1.0),
     };
-
     Outcome::Start(TransitionState {
         segment: Segment {
-            property: row.id(),
+            target,
             start,
             end: new_value,
             duration_secs: declared.duration_secs * factor,
             timing: declared.timing_function,
         },
         start_time_secs: time_secs,
-        // A negative delay is shortened along with the duration, so a reversal
-        // starts as far into itself as the movement it undoes had got.
         delay_secs: match declared.delay_secs < 0.0 {
             true => declared.delay_secs * factor,
             false => declared.delay_secs,

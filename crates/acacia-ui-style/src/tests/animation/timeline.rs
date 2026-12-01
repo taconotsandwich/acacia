@@ -1,4 +1,5 @@
 use acacia_curve::{CurveKey, Ease, StepPosition};
+use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
 
 use crate::animation::sample;

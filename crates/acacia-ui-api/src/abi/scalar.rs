@@ -62,27 +62,35 @@ impl_integer_scalar!(i64, "i64", 8);
 impl_float_scalar!(f32, "f32", 4);
 impl_float_scalar!(f64, "f64", 8);
 
-impl AbiType for [f32; 4] {
-    const ABI_NAME: &'static str = "[f32; 4]";
-    const ABI_SIZE: u32 = 16;
-    const ABI_ALIGN: u32 = 4;
-    const ABI_CONSTRAINT: Option<AbiConstraint> = Some(AbiConstraint::Finite);
+macro_rules! impl_float32_array_scalar {
+    ($len:literal, $name:literal) => {
+        impl AbiType for [f32; $len] {
+            const ABI_NAME: &'static str = $name;
+            const ABI_SIZE: u32 = ($len * 4) as u32;
+            const ABI_ALIGN: u32 = 4;
+            const ABI_CONSTRAINT: Option<AbiConstraint> = Some(AbiConstraint::Finite);
 
-    fn abi_write(&self, out: &mut [u8]) {
-        for (index, value) in self.iter().enumerate() {
-            value.abi_write(&mut out[index * 4..index * 4 + 4]);
-        }
-    }
+            fn abi_write(&self, out: &mut [u8]) {
+                for (index, value) in self.iter().enumerate() {
+                    value.abi_write(&mut out[index * 4..index * 4 + 4]);
+                }
+            }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
-        abi_require_len(Self::ABI_NAME, input, Self::ABI_SIZE)?;
-        let mut value = [0.0f32; 4];
-        for (index, slot) in value.iter_mut().enumerate() {
-            *slot = f32::abi_read(&input[index * 4..index * 4 + 4])?;
+            fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+                abi_require_len(Self::ABI_NAME, input, Self::ABI_SIZE)?;
+                let mut value = [0.0f32; $len];
+                for (index, slot) in value.iter_mut().enumerate() {
+                    *slot = f32::abi_read(&input[index * 4..index * 4 + 4])?;
+                }
+                Ok(value)
+            }
         }
-        Ok(value)
-    }
+    };
 }
+
+impl_float32_array_scalar!(2, "[f32; 2]");
+impl_float32_array_scalar!(3, "[f32; 3]");
+impl_float32_array_scalar!(4, "[f32; 4]");
 
 impl AbiType for [u8; 16] {
     const ABI_NAME: &'static str = "[u8; 16]";

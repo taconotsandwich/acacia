@@ -18,6 +18,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
             mode: acacia_ui_mount::RenderMode::ScreenSpaceCamera,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: Some(camera),
             world_placement: None,

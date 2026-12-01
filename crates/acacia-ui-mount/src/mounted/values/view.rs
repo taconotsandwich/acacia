@@ -1,6 +1,9 @@
 use acacia_ui_api::UiStateId;
 use acacia_ui_paint::UiDynamicSourceId;
-use acacia_ui_style::Declaration;
+use std::str::FromStr;
+
+use acacia_core::AssetId;
+use acacia_ui_style::{Declaration, MaterialSource};
 
 use super::{super::MountedDom, MountedSelection, UiSelectionKey};
 
@@ -204,5 +207,25 @@ impl<'a> MountedDom<'a> {
     /// alone: a node the author hid is not shown whatever this answers.
     pub fn is_visible(self, idx: u32) -> bool {
         self.nodes[idx as usize].visible
+    }
+
+    /// Effective custom material referenced by element `idx`, resolving CSS `material`
+    /// first and falling back to the authored/runtime `material` attribute.
+    pub fn material_source(self, idx: u32) -> MaterialSource {
+        let computed = &self.nodes[idx as usize].computed_style.material;
+        if *computed != MaterialSource::None {
+            return computed.clone();
+        }
+        let Some(raw) = self.value(idx, "material").map(str::trim) else {
+            return MaterialSource::None;
+        };
+        if raw.is_empty() || raw.eq_ignore_ascii_case("none") || raw.starts_with('$') {
+            return MaterialSource::None;
+        }
+        if let Ok(id) = AssetId::from_str(raw) {
+            MaterialSource::Asset(id)
+        } else {
+            MaterialSource::Url(raw.to_owned())
+        }
     }
 }

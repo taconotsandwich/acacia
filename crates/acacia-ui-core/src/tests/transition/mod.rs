@@ -36,7 +36,7 @@ fn longhand(css_name: &str) -> UiPropertyId {
 fn moving(property: &str, start: f32, end: f32, duration_secs: f32) -> TransitionState {
     TransitionState::new(
         Segment {
-            property: longhand(property),
+            target: AnimationTarget::Longhand(longhand(property)),
             start: Value::from_f32(start),
             end: Value::from_f32(end),
             duration_secs,
@@ -59,7 +59,9 @@ fn red() -> Color {
 /// The one transition active for `property`.
 fn only(active: &[TransitionState], property: &str) -> TransitionState {
     let id = longhand(property);
-    let mut matching = active.iter().filter(|state| state.segment.property == id);
+    let mut matching = active
+        .iter()
+        .filter(|state| state.segment.target.longhand() == Some(id));
     let found = matching.next().expect("a transition for this property");
     assert!(matching.next().is_none(), "one transition per property");
     found.clone()
@@ -78,7 +80,7 @@ fn a_declared_transition_starts_when_its_own_property_changes() {
     detect_transitions(&old, &new, &mut active, 1.0, false);
 
     assert_eq!(active.len(), 1);
-    assert_eq!(active[0].segment.property, longhand("opacity"));
+    assert_eq!(active[0].segment.target.longhand(), Some(longhand("opacity")));
     assert_eq!(active[0].segment.start, Value::Float(1.0));
     assert_eq!(active[0].segment.end, Value::Float(0.5));
     assert_eq!(active[0].segment.duration_secs, 0.2);
@@ -124,7 +126,10 @@ fn a_shorthand_transitions_every_longhand_it_writes() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0, false);
 
-    let animated: Vec<UiPropertyId> = active.iter().map(|active| active.segment.property).collect();
+    let animated: Vec<UiPropertyId> = active
+        .iter()
+        .map(|active| active.segment.target.longhand().unwrap())
+        .collect();
     assert_eq!(animated, acacia_ui_style::shorthand_longhands("border-color"));
 }
 
@@ -139,7 +144,10 @@ fn all_transitions_every_interpolating_property_that_changed() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0, false);
 
-    let animated: Vec<UiPropertyId> = active.iter().map(|active| active.segment.property).collect();
+    let animated: Vec<UiPropertyId> = active
+        .iter()
+        .map(|active| active.segment.target.longhand().unwrap())
+        .collect();
     assert_eq!(animated, [longhand("color"), longhand("opacity")]);
 }
 
@@ -178,7 +186,10 @@ fn a_discrete_property_changes_at_once() {
     let mut active = Vec::new();
     detect_transitions(&old, &new, &mut active, 0.0, false);
 
-    let animated: Vec<UiPropertyId> = active.iter().map(|active| active.segment.property).collect();
+    let animated: Vec<UiPropertyId> = active
+        .iter()
+        .map(|active| active.segment.target.longhand().unwrap())
+        .collect();
     assert_eq!(animated, [longhand("opacity")]);
 }
 
@@ -525,4 +536,52 @@ fn reversing_a_reversal_is_measured_against_what_is_left() {
     assert_eq!(state.segment.start, Value::Float(0.125));
     assert_eq!(state.segment.end, Value::Float(1.0));
     assert_eq!(state.segment.duration_secs, 0.875);
+}
+
+#[test]
+fn transition_property_moves_and_cancels_material_properties() {
+    let mut old = transitioning("material-mix 1s linear");
+    old.material_properties.insert("mix".to_owned(), Value::Float(0.0));
+    let mut new = transitioning("material-mix 1s linear");
+    new.material_properties.insert("mix".to_owned(), Value::Float(1.0));
+
+    let mut active = Vec::new();
+    detect_transitions(&old, &new, &mut active, 0.0, false);
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].segment.target.material_property(), Some("mix"));
+    assert_eq!(active[0].segment.value_at(0.25), Value::Float(0.25));
+
+    let mut style = ComputedStyle::default();
+    let sample = acacia_ui_style::animation::sample(&mut style, &active[0].segment, 0.5);
+    assert!(sample.running);
+    assert_eq!(style.material_properties.get("mix"), Some(&Value::Float(0.5)));
+}
+
+#[test]
+fn animation_state_restores_absent_material_property_back_to_none() {
+    let rule =
+        acacia_ui_style::parse_stylesheet("@keyframes k { 0% { material-mix: 0.2; } 100% { material-mix: 0.8; } }")
+            .unwrap()
+            .keyframes
+            .into_iter()
+            .next()
+            .unwrap();
+    let anim = acacia_ui_style::keyframes::Animation {
+        name: Some("k"),
+        duration_secs: 1.0,
+        delay_secs: 0.0,
+        iteration_count: acacia_ui_style::property::IterationCount::Finite(1.0),
+        direction: acacia_ui_style::property::PlaybackDirection::Normal,
+        fill: acacia_ui_style::property::FillMode::None,
+        timing_function: Ease::Linear,
+        play_state: acacia_ui_style::property::PlayState::Running,
+    };
+    let rest = ComputedStyle::default();
+    let timeline = acacia_ui_style::keyframes::compile(&rule, &anim, &rest, &units::Context::default());
+    let state = crate::animation::AnimationState::new("k", timeline, 0.0).against(&rest);
+
+    let mut runtime = rest.clone();
+    runtime.material_properties.insert("mix".to_owned(), Value::Float(0.5));
+    state.restore(&mut runtime);
+    assert!(!runtime.material_properties.contains_key("mix"));
 }

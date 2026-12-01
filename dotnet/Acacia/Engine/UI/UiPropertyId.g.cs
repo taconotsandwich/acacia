@@ -191,6 +191,7 @@ public enum UiPropertyId : uint
     ScrollbarTransition = 302,
 
     MixBlendMode = 320,
+    Material = 321,
 
     Fill = 340,
     FillRule = 341,

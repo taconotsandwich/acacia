@@ -473,6 +473,7 @@ fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

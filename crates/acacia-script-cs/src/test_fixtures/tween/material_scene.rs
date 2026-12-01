@@ -1,9 +1,9 @@
 use acacia_core::{AssetId, AssetRef, Color};
 use acacia_ecs::World;
 use acacia_material::{
-    AuthoredMaterialAsset, AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialInstance, MaterialProperty,
-    MaterialPropertyKind, MaterialShader, MaterialStore, PbrMaterial,
+    AuthoredMaterialAsset, AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial,
 };
+use acacia_render::material::{MaterialInstance, MaterialProperty, MaterialPropertyKind, MaterialShader};
 use acacia_render3d::MaterialId;
 use acacia_shader::{Shader, VariantKey};
 use acacia_value::Value;

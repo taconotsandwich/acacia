@@ -61,6 +61,8 @@ pub struct MountedNode {
     pub presentation: Vec<Declaration>,
     pub(crate) immediate_styles: Vec<UiPropertyId>,
     pub(crate) presentation_reservations: Vec<(UiPropertyId, std::sync::Weak<()>)>,
+    pub(crate) immediate_material_properties: Vec<ImmediateMaterialOverride>,
+    pub(crate) material_property_reservations: Vec<(String, std::sync::Weak<()>)>,
     /// The dynamic image source a package attached to this element, when one
     /// is attached. Paint draws it as replaced content over the background,
     /// so an element a package feeds frames to needs no CSS at all.
@@ -115,7 +117,21 @@ pub struct VectorImageSource {
     pub drawing: Option<std::sync::Arc<acacia_ui_core::UiVectorImage>>,
 }
 
+/// One reserved or active immediate custom material property override on a node.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ImmediateMaterialOverride {
+    pub property: String,
+    pub active_value: Option<acacia_value::Value>,
+}
+
 impl MountedNode {
+    /// Whether an active immediate driver (such as a Tween) currently holds `property`.
+    pub(crate) fn holds_material_property(&self, property: &str) -> bool {
+        self.immediate_material_properties
+            .iter()
+            .any(|entry| entry.property == property && entry.active_value.is_some())
+    }
+
     /// Record this node's damage.
     ///
     /// Anything that changes how a node resolves, lays out or draws can change
@@ -155,6 +171,8 @@ impl MountedNode {
             presentation: Vec::new(),
             presentation_reservations: Vec::new(),
             immediate_styles: Vec::new(),
+            immediate_material_properties: Vec::new(),
+            material_property_reservations: Vec::new(),
             image_source: None,
             image_placement: None,
             draw_list: None,

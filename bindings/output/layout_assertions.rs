@@ -1413,7 +1413,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, render_mode) == 16);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, scale_mode) == 17);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, target_window) == 24);
-    assert!(std::mem::offset_of!(FfiFfiUiCanvas, sort_order) == 32);
+    assert!(std::mem::offset_of!(FfiFfiUiCanvas, sort_layer) == 32);
+    assert!(std::mem::offset_of!(FfiFfiUiCanvas, sort_order) == 34);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, target_camera) == 40);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, world_placement) == 48);
     assert!(std::mem::offset_of!(FfiFfiUiCanvas, reference_resolution_x) == 56);

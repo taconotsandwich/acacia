@@ -1,11 +1,8 @@
 use std::collections::HashMap;
 
-use acacia_material::MaterialPass;
+use acacia_render::material::MaterialPass;
 use acacia_rhi::{ShaderStage, ShaderStages};
-
 use acacia_shader_aot::PreparedVariant;
-
-use super::MATERIAL_GROUP;
 
 pub(super) fn binding_visibility(
     visibility: &HashMap<u32, ShaderStages>,
@@ -22,6 +19,7 @@ pub(super) fn binding_visibility(
 pub(super) fn material_binding_visibilities(
     prepared: &PreparedVariant,
     passes: &[MaterialPass],
+    material_group: u32,
 ) -> HashMap<u32, ShaderStages> {
     let mut visibility = HashMap::new();
     for pass in passes {
@@ -30,6 +28,7 @@ pub(super) fn material_binding_visibilities(
             &pass.vertex_entry,
             ShaderStage::Vertex,
             ShaderStages::VERTEX,
+            material_group,
             &mut visibility,
         );
         if let Some(fragment) = &pass.fragment_entry {
@@ -38,6 +37,7 @@ pub(super) fn material_binding_visibilities(
                 fragment,
                 ShaderStage::Fragment,
                 ShaderStages::FRAGMENT,
+                material_group,
                 &mut visibility,
             );
         }
@@ -50,6 +50,7 @@ fn add_entry_binding_visibility(
     name: &str,
     stage: ShaderStage,
     stage_bits: ShaderStages,
+    material_group: u32,
     visibility: &mut HashMap<u32, ShaderStages>,
 ) {
     let Some(index) = prepared
@@ -60,7 +61,7 @@ fn add_entry_binding_visibility(
         return;
     };
     for binding in &prepared.entry_metadata[index].used_bindings {
-        if binding.group == MATERIAL_GROUP {
+        if binding.group == material_group {
             visibility
                 .entry(binding.binding)
                 .and_modify(|current| *current |= stage_bits)

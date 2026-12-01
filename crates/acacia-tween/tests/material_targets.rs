@@ -6,10 +6,8 @@ use outcomes::reported_outcome;
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::World;
-use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialPropertyKind as Kind, MaterialStore, PbrMaterial,
-    material_property_key,
-};
+use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial};
+use acacia_render::material::{MaterialPropertyKind as Kind, material_property_key};
 use acacia_render3d::MaterialId;
 use acacia_tween::{
     TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenPreview, TweenSettings,
@@ -391,7 +389,7 @@ fn replaced_override_resources_invalidate_prepared_targets_and_malformed_layouts
     let asset = store.get_mut(id).unwrap();
     std::sync::Arc::make_mut(&mut asset.shader)
         .properties
-        .push(acacia_material::MaterialProperty::uniform(
+        .push(acacia_render::material::MaterialProperty::uniform(
             "overlap",
             Kind::Float,
             0,

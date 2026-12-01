@@ -556,6 +556,9 @@ pub fn damage_between(old: &ComputedStyle, new: &ComputedStyle) -> UiDamage {
             damage |= descriptor.damage;
         }
     }
+    if old.material_properties != new.material_properties {
+        damage |= UiDamage::PAINT;
+    }
     damage
 }
 

@@ -43,7 +43,8 @@ pub struct UICanvasBuildConfig {
     pub mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: WindowId,
-    pub sort_order: i32,
+    pub sort_layer: u8,
+    pub sort_order: i16,
     pub target_camera: Option<acacia_core::Entity>,
     pub world_placement: Option<acacia_core::Entity>,
     pub reference_resolution: [f32; 2],
@@ -62,6 +63,7 @@ impl UICanvasBuildConfig {
             mode: canvas.mode,
             scale_mode: canvas.scale_mode,
             target_window: canvas.target_window,
+            sort_layer: canvas.sort_layer,
             sort_order: canvas.sort_order,
             target_camera: canvas.target_camera,
             world_placement: canvas.world_placement,
@@ -81,6 +83,7 @@ impl UICanvasBuildConfig {
             mode: state.render_mode,
             scale_mode: state.scale_mode,
             target_window: state.target_window,
+            sort_layer: state.sort_layer,
             sort_order: state.sort_order,
             target_camera: state.target_camera,
             world_placement: state.world_placement,
@@ -215,6 +218,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 state.scale_mode = canvas.scale_mode;
                 state.physical_size_scale = physical_size_scale;
                 state.target_window = target_window;
+                state.sort_layer = canvas.sort_layer;
                 state.sort_order = canvas.sort_order;
                 state.target_camera = canvas.target_camera;
                 state.world_placement = canvas.world_placement;
@@ -429,6 +433,7 @@ pub fn build_canvas_state_from_shared(
         mode,
         scale_mode,
         target_window,
+        sort_layer,
         sort_order,
         target_camera,
         world_placement,
@@ -476,6 +481,7 @@ pub fn build_canvas_state_from_shared(
     state.render_mode = mode;
     state.scale_mode = scale_mode;
     state.target_window = target_window;
+    state.sort_layer = sort_layer;
     state.sort_order = sort_order;
     state.target_camera = target_camera;
     state.world_placement = world_placement;

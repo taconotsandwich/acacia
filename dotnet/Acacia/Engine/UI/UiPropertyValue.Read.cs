@@ -81,6 +81,45 @@ public readonly partial struct UiPropertyValue
         return held;
     }
 
+    /// <summary>A two-component float vector.</summary>
+    public bool TryGetVec2(out Vector2 value)
+    {
+        bool held = Holds(UiPropertyValueKind.Vec2, out var payload);
+        value = held
+            ? new Vector2(
+                BinaryPrimitives.ReadSingleLittleEndian(payload),
+                BinaryPrimitives.ReadSingleLittleEndian(payload[4..]))
+            : default;
+        return held;
+    }
+
+    /// <summary>A three-component float vector.</summary>
+    public bool TryGetVec3(out Vector3 value)
+    {
+        bool held = Holds(UiPropertyValueKind.Vec3, out var payload);
+        value = held
+            ? new Vector3(
+                BinaryPrimitives.ReadSingleLittleEndian(payload),
+                BinaryPrimitives.ReadSingleLittleEndian(payload[4..]),
+                BinaryPrimitives.ReadSingleLittleEndian(payload[8..]))
+            : default;
+        return held;
+    }
+
+    /// <summary>A four-component float vector.</summary>
+    public bool TryGetVec4(out Vector4 value)
+    {
+        bool held = Holds(UiPropertyValueKind.Vec4, out var payload);
+        value = held
+            ? new Vector4(
+                BinaryPrimitives.ReadSingleLittleEndian(payload),
+                BinaryPrimitives.ReadSingleLittleEndian(payload[4..]),
+                BinaryPrimitives.ReadSingleLittleEndian(payload[8..]),
+                BinaryPrimitives.ReadSingleLittleEndian(payload[12..]))
+            : default;
+        return held;
+    }
+
     public bool TryGetAssetId(out Guid value)
     {
         bool held = Holds(UiPropertyValueKind.AssetId, out var payload);

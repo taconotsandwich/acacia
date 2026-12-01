@@ -54,6 +54,9 @@ public enum UiValueKind : uint
     AssetId = 6,
     CollectionKey = 7,
     CollectionKeys = 8,
+    Vec2 = 9,
+    Vec3 = 10,
+    Vec4 = 11,
 }
 
 /// <summary>Which payload an action carries. One kind per action.</summary>
@@ -148,6 +151,9 @@ public abstract record UiValue
         AssetId => global::Acacia.Engine.ValueShape.Asset,
         CollectionKey(var key) => key.ValueShape,
         CollectionKeys => global::Acacia.Engine.ValueShape.List,
+        Vec2 => global::Acacia.Engine.ValueShape.Vec2,
+        Vec3 => global::Acacia.Engine.ValueShape.Vec3,
+        Vec4 => global::Acacia.Engine.ValueShape.Vec4,
         _ => null,
     };
 
@@ -215,6 +221,27 @@ public abstract record UiValue
     {
         /// <inheritdoc />
         public override UiValueKind Kind => UiValueKind.CollectionKeys;
+    }
+
+    /// <summary>A two-component float vector.</summary>
+    public sealed record Vec2(Vector2 Value) : UiValue
+    {
+        /// <inheritdoc />
+        public override UiValueKind Kind => UiValueKind.Vec2;
+    }
+
+    /// <summary>A three-component float vector.</summary>
+    public sealed record Vec3(Vector3 Value) : UiValue
+    {
+        /// <inheritdoc />
+        public override UiValueKind Kind => UiValueKind.Vec3;
+    }
+
+    /// <summary>A four-component float vector.</summary>
+    public sealed record Vec4(Vector4 Value) : UiValue
+    {
+        /// <inheritdoc />
+        public override UiValueKind Kind => UiValueKind.Vec4;
     }
 }
 

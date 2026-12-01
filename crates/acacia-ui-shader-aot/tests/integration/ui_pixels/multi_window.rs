@@ -26,6 +26,7 @@ fn base_entry(
     UiCanvasDrawEntry {
         entity: Entity::new(id, 1),
         target_window: window,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: None,
         world_placement: None,

@@ -44,6 +44,8 @@ pub(crate) enum TypedValue<'a> {
     Color([f32; 4]),
     /// A two-axis position.
     Position(UiPosition2),
+    /// A 16-byte asset identifier.
+    Asset(acacia_core::AssetId),
     /// A string read out of the owning arena.
     Text(&'a str),
     Angle(crate::dimension::Angle),
@@ -73,6 +75,9 @@ impl<'a> TypedValue<'a> {
             UiPropertyValueData::Number(value) => value.is_finite().then_some(Self::Number(value)),
             UiPropertyValueData::LengthPercentage(value) => value.value.is_finite().then_some(Self::Length(value)),
             UiPropertyValueData::Color(value) => value.iter().all(|c| c.is_finite()).then_some(Self::Color(value)),
+            UiPropertyValueData::AssetId(bytes) => Some(Self::Asset(acacia_core::AssetId::from_uuid(
+                uuid::Uuid::from_bytes(bytes),
+            ))),
             UiPropertyValueData::Position2(value) => Some(Self::Position(value)),
             UiPropertyValueData::String(reference) => {
                 let start = reference.offset as usize;
@@ -435,6 +440,17 @@ impl FromStyleValue for BackgroundImage {
         match value {
             TypedValue::Gradient(gradient) => Some(Self::Gradient(gradient.clone())),
             _ => Some(Self::Url(value.text()?.to_owned())),
+        }
+    }
+}
+
+impl FromStyleValue for MaterialSource {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            TypedValue::Asset(id) => Some(Self::Asset(*id)),
+            TypedValue::Text(url) if !url.is_empty() => Some(Self::Url((*url).to_owned())),
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ => None,
         }
     }
 }

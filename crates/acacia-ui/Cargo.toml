@@ -69,6 +69,9 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["action-maps"] }
 serde.workspace = true
+acacia-value = { path = "../acacia-value" }
+glam = { workspace = true }
+acacia-shader = { path = "../acacia-shader" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 # Tests author documents the way a project does — as HTML and CSS the compiler
 # turns into the bytes the runtime mounts. The compiler is a build-time crate:

@@ -72,6 +72,7 @@ pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> MountedUiInstance
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

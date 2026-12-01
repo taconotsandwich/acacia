@@ -14,7 +14,7 @@ use acacia_rhi::{
     MultisampleState, PrimitiveState, PrimitiveTopology, StencilState,
 };
 
-use crate::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
+use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
 
 pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
     shader

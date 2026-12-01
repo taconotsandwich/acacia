@@ -2796,7 +2796,8 @@ internal unsafe struct FfiUiCanvas
     public byte RenderMode;
     public byte ScaleMode;
     public ulong TargetWindow;
-    public int SortOrder;
+    public byte SortLayer;
+    public short SortOrder;
     public ulong TargetCamera;
     public ulong WorldPlacement;
     public float ReferenceResolutionX;
@@ -2828,7 +2829,8 @@ internal unsafe struct FfiTextRenderer
     public fixed byte FontId[16];
     public float FontSize;
     public FfiColor Color;
-    public int SortingOrder;
+    public byte SortLayer;
+    public short SortOrder;
     public byte Visible;
     public float PixelsPerUnit;
     public float MaxWidth;

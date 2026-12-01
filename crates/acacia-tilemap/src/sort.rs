@@ -1,7 +1,7 @@
 //! Sort key encoding for tilemap layers.
 //!
 //! Tilemaps share the same sort-key encoding as sprites
-//! (`acacia_render2d::sort_key`). A tilemap layer is always opaque — translucent
+//! (`acacia_render::sort_key`). A tilemap layer is always opaque — translucent
 //! tile passes would defeat the single-draw-call advantage of the storage-
 //! buffer pipeline — so the translucency bit is fixed at `0`. A tilemap does
 //! not Y-sort, so its depth is `0`. The tag field is reserved for future use
@@ -25,7 +25,7 @@
 //! features. This keeps each path's table small and avoids coupling sprite
 //! collect to the tilemap prep system.
 
-use acacia_render2d::sort_key;
+use acacia_render::sort_key;
 
 /// Encode a tilemap layer's sort key. Opaque, no tag.
 #[inline]

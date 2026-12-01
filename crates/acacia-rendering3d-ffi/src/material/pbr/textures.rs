@@ -18,7 +18,7 @@ fn read_asset_words<T: Asset>(words: &[u32]) -> Option<Handle<T>> {
     (!bytes.iter().all(|byte| *byte == 0)).then(|| Handle::new(AssetId::from_uuid(uuid::Uuid::from_bytes(bytes))))
 }
 
-fn write_samplers(samplers: &[acacia_material::TextureSampler; 10], words: &mut [u32]) {
+fn write_samplers(samplers: &[acacia_render::material::TextureSampler; 10], words: &mut [u32]) {
     for (sampler, words) in samplers.iter().zip(words.as_chunks_mut::<5>().0.iter_mut()) {
         words.copy_from_slice(&[
             sampler.wrap_u as u32,
@@ -30,9 +30,9 @@ fn write_samplers(samplers: &[acacia_material::TextureSampler; 10], words: &mut 
     }
 }
 
-fn read_samplers(words: &[u32]) -> Option<[acacia_material::TextureSampler; 10]> {
+fn read_samplers(words: &[u32]) -> Option<[acacia_render::material::TextureSampler; 10]> {
     use acacia_core::{FilterMode, TextureWrapMode};
-    use acacia_material::TextureSampler;
+    use acacia_render::material::TextureSampler;
     let wrap = |value: u32| u8::try_from(value).ok().and_then(TextureWrapMode::from_u8);
     let filter = |value: u32| u8::try_from(value).ok().and_then(FilterMode::from_u8);
     let mut samplers = [TextureSampler::default(); 10];

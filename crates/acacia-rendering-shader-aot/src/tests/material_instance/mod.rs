@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, AssetRef, Color, TextureColorSpace};
-use acacia_material::{
+use acacia_render::material::{
     MaterialInstanceDescriptor, MaterialProperty, MaterialPropertyKind, MaterialShader, MaterialTextureBinding,
 };
 use acacia_value::Value;

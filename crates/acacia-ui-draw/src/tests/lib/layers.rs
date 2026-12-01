@@ -174,3 +174,46 @@ fn a_batch_inside_a_layer_keeps_the_clip_and_the_transform_it_had() {
         "and still samples the view its transform was interned at"
     );
 }
+
+#[test]
+fn material_element_isolates_shader_layer_with_opacity_neutral_geometry() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+        #box {
+            position: absolute;
+            left: 12px;
+            top: 8px;
+            width: 40px;
+            height: 24px;
+            background-color: rgb(255, 0, 0);
+            opacity: 0.5;
+            material-mix: 0.25;
+        }
+    </style></head><body><div id="box" material="fx.mat"></div></body></html>"#;
+    let (world, _) = layered_canvas(html, &[]);
+    let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
+    let layer = draw_list
+        .layers
+        .resolve_order()
+        .next()
+        .expect("material element isolates a shader layer");
+    let chain = draw_list.layers.chain(layer);
+    assert_eq!(chain.len(), 1);
+    let acacia_ui_paint::UiEffect::Shader(spec) = &chain[0] else {
+        panic!("expected UiEffect::Shader, got {chain:?}");
+    };
+    assert_eq!(
+        spec.material,
+        acacia_ui_paint::UiMaterialRef::Key("fx.mat".to_string())
+    );
+    assert_eq!(spec.element_rect, [12.0, 8.0, 40.0, 24.0]);
+    assert_eq!(spec.opacity, 0.5);
+    assert_eq!(spec.properties.len(), 1);
+    assert_eq!(spec.properties[0].0, "mix");
+    assert_eq!(spec.properties[0].1.as_f64(), Some(0.25));
+    let rect = draw_list
+        .rect_instances
+        .first()
+        .expect("coverage background rect emitted");
+    assert_eq!(rect.color[3], 1.0, "coverage must stay opacity-neutral");
+}

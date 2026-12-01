@@ -45,7 +45,7 @@ fn track<'a>(timeline: &'a Timeline, css_name: &str) -> &'a Track {
     timeline
         .tracks
         .iter()
-        .find(|track| track.property() == property)
+        .find(|track| track.target().longhand() == Some(property))
         .unwrap_or_else(|| panic!("nothing moves {css_name}"))
 }
 
@@ -66,7 +66,7 @@ fn moved(timeline: &Timeline) -> Vec<&'static str> {
     timeline
         .tracks
         .iter()
-        .filter_map(|track| registry::longhand_css_name(track.property()))
+        .filter_map(|track| track.target().longhand().and_then(registry::longhand_css_name))
         .collect()
 }
 
@@ -310,4 +310,27 @@ fn an_empty_list_is_worth_the_value_css_starts_it_at() {
     let declared: Vec<Animation<'_>> = animations(&style).collect();
     assert_eq!(declared[0].duration_secs, 0.0);
     assert_eq!(declared[0].timing_function, Ease::EASE);
+}
+
+#[test]
+fn keyframes_animate_material_properties_through_canonical_tracks() {
+    let timeline = compiled(
+        "@keyframes glow { from { material-mix: 0; } to { material-mix: 1; } }",
+        &ComputedStyle::default(),
+    );
+    assert_eq!(timeline.tracks.len(), 1);
+    assert_eq!(timeline.tracks[0].target().material_property(), Some("mix"));
+
+    let mut style = ComputedStyle::default();
+    let (segment, elapsed) = timeline
+        .segments_at(0.5)
+        .next()
+        .expect("segment exists halfway through");
+    let sample = crate::animation::sample(&mut style, &segment, elapsed);
+    assert_eq!(sample.damage, crate::property::registry::UiDamage::PAINT);
+    assert!(sample.running);
+    assert_eq!(
+        style.material_properties.get("mix"),
+        Some(&acacia_value::Value::Float(0.5))
+    );
 }

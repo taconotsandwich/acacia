@@ -190,6 +190,7 @@ entry 63db9be4-fc58-5f0e-a55c-d6307df5a5f1 keyword pan-y acacia-ui-style.keyword
 entry 6469a575-b91a-5368-96ec-b2f08080c4ff keyword size acacia-ui-style.keyword.size coverage=ui_style_cascade
 entry 649e3513-59f8-513e-9630-6173e3d89807 property mask-mode acacia-ui-style.property.mask-mode coverage=ui_style_cascade
 entry 64a4355b-24de-5121-9a02-09fa3c3c0f9b keyword space-between acacia-ui-style.keyword.space-between coverage=ui_style_cascade
+entry 675d33f7-c1d1-5544-b5cd-7492cb45f500 property material acacia-ui-style.property.material coverage=ui_style_cascade
 entry 675eb70a-43bb-5eae-a84c-6b69d5b983cb keyword saturation acacia-ui-style.keyword.saturation coverage=ui_style_cascade
 entry 6776d8ba-8846-52e5-865b-161e77e711c3 attribute data-shortcut acacia-ui-core.attribute.data-shortcut coverage=ui_actions
 entry 677db5ee-784c-552b-84c7-1d38416f58d3 pseudo-class first-child acacia-ui-style.pseudo-class.first-child coverage=ui_style_selectors
@@ -338,6 +339,7 @@ entry b0e4ffc4-c25e-5a8f-9a93-c9b09984c228 property touch-action acacia-ui-style
 entry b1837d0e-4af6-5946-988a-eab79d6d06c2 property user-select acacia-ui-style.property.user-select coverage=ui_style_cascade
 entry b1a011e7-235d-586a-915c-7291382639f4 attribute component acacia-ui-core.attribute.component coverage=ui_components
 entry b1cc0775-3f1e-5c81-b22b-60a28ae2de7e keyword evenodd acacia-ui-style.keyword.evenodd coverage=ui_style_cascade
+entry b307b26c-72f2-5882-98cd-ea06db337f02 attribute material acacia-ui-core.attribute.material coverage=ui_document_structure
 entry b357c214-830f-5791-9138-57401e8a6d37 keyword justify acacia-ui-style.keyword.justify coverage=ui_style_cascade
 entry b5535f7a-bcc1-5859-86a2-d6d4f3e3b073 shorthand padding acacia-ui-style.shorthand.padding coverage=ui_style_cascade
 entry b6302303-378f-5152-bfb2-162c497a29d7 keyword grabbing acacia-ui-style.keyword.grabbing coverage=ui_style_cascade

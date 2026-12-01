@@ -86,21 +86,23 @@ impl InspectionProvider for UiInspectionProvider {
         let query = decode_ui_query(query)?;
         let server = world.get_resource::<AssetServer>();
 
-        let mut canvases: Vec<(i32, Uuid, Entity, &acacia_ui_mount::MountedUiInstance)> = store
+        let mut canvases: Vec<(u8, i16, Uuid, Entity, &acacia_ui_mount::MountedUiInstance)> = store
             .iter()
             .filter_map(|(&entity, instance)| {
                 let uuid = entity_uuid(world, entity);
                 if query.canvas_entity.is_some_and(|filter| filter != uuid) {
                     return None;
                 }
-                let sort_order = world.get_component::<UICanvas>(entity).map_or(0, |c| c.sort_order);
-                Some((sort_order, uuid, entity, instance))
+                let (sort_layer, sort_order) = world
+                    .get_component::<UICanvas>(entity)
+                    .map_or((1, 0), |c| (c.sort_layer, c.sort_order));
+                Some((sort_layer, sort_order, uuid, entity, instance))
             })
             .collect();
-        canvases.sort_by_key(|(sort_order, uuid, _, _)| (*sort_order, *uuid));
+        canvases.sort_by_key(|(sort_layer, sort_order, uuid, _, _)| (*sort_layer, *sort_order, *uuid));
 
         let mut records = Vec::with_capacity(canvases.len());
-        for (sort_order, uuid, entity, instance) in canvases {
+        for (sort_layer, sort_order, uuid, entity, instance) in canvases {
             let document_asset_id = world
                 .get_component::<UICanvas>(entity)
                 .map(|canvas| canvas.document.id())
@@ -108,6 +110,7 @@ impl InspectionProvider for UiInspectionProvider {
             let document_path =
                 document_asset_id.and_then(|id| server.as_deref().and_then(|asset_server| asset_server.id_to_path(id)));
             let context = UiCanvasSnapshotContext {
+                sort_layer,
                 sort_order,
                 document_asset: document_asset_id.map(|id| id.uuid()),
                 document_path,

@@ -23,9 +23,9 @@ use crate::features::{OpaqueUnlitFeature, TransparentFeature};
 use crate::gpu_driven_unlit::{GpuDrivenUnlitConfig, UnlitGpuCullFeature, build_gpu_driven_unlit_batches};
 use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::light_clusters::LightClustersFeature;
-use crate::loader::{
-    MaterialInstanceLoader, MaterialLoader, MaterialShaderLoader, PbrMaterialLoader, StylizedMaterialLoader,
-};
+use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
+
+use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
 use crate::object_motion::{OBJECT_MOTION, ObjectMotionFeature, prepare_object_motion};
 use crate::pbr_features::{

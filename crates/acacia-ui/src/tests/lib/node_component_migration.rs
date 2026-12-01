@@ -41,6 +41,7 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
             ]),
         ),
         desc::field_descriptor!("TargetWindow", "Target Window", FieldType::U64),
+        desc::field_descriptor!("SortLayer", "Sort Layer", FieldType::U32),
         desc::field_descriptor!("SortOrder", "Sort Order", FieldType::I32),
         desc::field_descriptor!("TargetCamera", "Target Camera", FieldType::EntityRef),
         desc::field_descriptor!("WorldPlacement", "World Placement", FieldType::EntityRef),
@@ -81,7 +82,8 @@ fn expected_text_renderer_descriptor() -> ComponentDescriptor {
         ),
         desc::field_descriptor!("FontSize", "Font Size", FieldType::F32),
         desc::field_descriptor!("Color", "Color", FieldType::Color),
-        desc::field_descriptor!("SortingOrder", "Sorting Order", FieldType::I32),
+        desc::field_descriptor!("SortLayer", "Sort Layer", FieldType::U32),
+        desc::field_descriptor!("SortOrder", "Sort Order", FieldType::I32),
         desc::field_descriptor!("Visible", "Visible", FieldType::Bool),
         desc::field_descriptor!("PixelsPerUnit", "Pixels Per Unit", FieldType::F32),
         desc::field_descriptor!("MaxWidth", "Max Width", FieldType::F32),
@@ -95,6 +97,7 @@ fn sample_canvas() -> UICanvas {
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
+        sort_layer: 1,
         sort_order: 3,
         target_camera: None,
         world_placement: None,
@@ -285,7 +288,8 @@ fn text_renderer_validation_rejects_invalid_values_without_mutating_existing() {
         font: AssetId::new(),
         font_size: 32.0,
         color: [0.25, 0.5, 0.75, 1.0],
-        sorting_order: 5,
+        sort_layer: 1,
+        sort_order: 5,
         visible: true,
         pixels_per_unit: 80.0,
         max_width: 4.0,
@@ -405,7 +409,8 @@ Text = "Acacia UI"
 Font = "{font_id}"
 FontSize = 36
 Color = [0.5, 0.75, 1.0, 0.9]
-SortingOrder = -2
+SortLayer = 2
+SortOrder = -2
 Visible = false
 PixelsPerUnit = 50
 MaxWidth = 12.5
@@ -434,7 +439,8 @@ MaxWidth = 12.5
     assert_eq!(text.font.uuid(), font_id);
     assert_eq!(text.font_size, 36.0);
     assert_eq!(text.color, [0.5, 0.75, 1.0, 0.9]);
-    assert_eq!(text.sorting_order, -2);
+    assert_eq!(text.sort_layer, 2);
+    assert_eq!(text.sort_order, -2);
     assert!(!text.visible);
     assert_eq!(text.pixels_per_unit, 50.0);
     assert_eq!(text.max_width, 12.5);

@@ -96,6 +96,7 @@ fn seed_ui_draw_lists(world: &mut World) {
         UiCanvasDrawEntry {
             entity,
             target_window: WindowId::PRIMARY,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: (index == 0).then_some(entity),

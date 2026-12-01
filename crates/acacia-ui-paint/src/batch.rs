@@ -121,7 +121,8 @@ pub struct UiDrawEntryId {
 pub struct UiCanvasDrawEntry {
     pub entity: acacia_core::Entity,
     pub target_window: acacia_window::WindowId,
-    pub sort_order: i32,
+    pub sort_layer: u8,
+    pub sort_order: i16,
     pub target_camera: Option<acacia_core::Entity>,
     pub world_placement: Option<acacia_core::Entity>,
     /// The view matrix this canvas is drawn through. Every canvas owns one,

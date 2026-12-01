@@ -89,6 +89,7 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
                 mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
                 scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
                 target_window: acacia_window::PRIMARY_WINDOW_ID,
+                sort_layer: 1,
                 sort_order: 0,
                 target_camera: None,
                 world_placement: None,

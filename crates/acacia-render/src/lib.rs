@@ -26,6 +26,7 @@ pub mod graph;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;
+pub mod material;
 pub mod motion;
 pub mod pass;
 mod persistent_buffer;
@@ -39,6 +40,8 @@ pub mod screen;
 pub mod settings;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
+pub mod sort_key;
+pub mod sort_layers;
 pub mod target_settings;
 pub mod timestamp_frame;
 pub mod view_history;
@@ -92,6 +95,7 @@ pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
 pub use settings::RenderPipelineSettings;
+pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};
 pub use target_settings::RenderTargetSettings;
 pub use timestamp_frame::TimestampFrame;
 pub use view_history::{

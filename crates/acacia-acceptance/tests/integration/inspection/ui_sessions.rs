@@ -191,6 +191,7 @@ fn normalized_summary(canvas: &UiCanvasInspection) -> Value {
     serde_json::json!({
         "render_mode": canvas.render_mode,
         "scale_mode": canvas.scale_mode,
+        "sort_layer": canvas.sort_layer,
         "sort_order": canvas.sort_order,
         "has_document_asset": canvas.document_asset.is_some(),
         "reference_resolution": canvas.reference_resolution,

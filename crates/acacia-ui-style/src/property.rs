@@ -494,3 +494,15 @@ impl GeneratedContent {
         }
     }
 }
+
+/// Custom UI material referenced by an element (`none | url("...") | asset("<uuid>")`).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum MaterialSource {
+    /// No custom material.
+    #[default]
+    None,
+    /// A project/asset key or URL string.
+    Url(String),
+    /// A resolved asset identifier.
+    Asset(acacia_core::AssetId),
+}

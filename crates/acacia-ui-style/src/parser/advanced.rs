@@ -105,6 +105,121 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
 /// `background-image`. It is deliberately not the whole of `background-image`:
 /// a border image cannot be a gradient here, so offering it the gradient
 /// grammar would accept CSS the paint path has nowhere to draw.
+/// `none | <url> | <string> | asset("<uuid>")`: an authored material reference.
+pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<MaterialSource, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(MaterialSource::None);
+    }
+    if let Ok(id) = input.try_parse(|i| {
+        i.expect_function_matching("asset").map_err(|_| ())?;
+        i.parse_nested_block(|inner| {
+            let text = inner.expect_ident_or_string()?;
+            text.as_ref()
+                .parse::<acacia_core::AssetId>()
+                .map_err(|_| ParseError::custom(()))
+        })
+        .map_err(|_: ParseError<()>| ())
+    }) {
+        return Ok(MaterialSource::Asset(id));
+    }
+    parse_image_url(input).map(|url| {
+        if url.is_empty() {
+            MaterialSource::None
+        } else {
+            MaterialSource::Url(url)
+        }
+    })
+}
+
+/// Parse one custom material property CSS value (`material-<prop>: <value>`) into `acacia_value::Value`.
+pub(crate) fn parse_material_property_css(css: &str) -> Result<acacia_value::Value, ()> {
+    let mut input = Parser::new(css);
+    let value = parse_material_property_input(&mut input)?;
+    input.expect_exhausted().map_err(|_| ())?;
+    Ok(value)
+}
+
+fn parse_material_property_input<'i>(input: &mut Parser<'i>) -> Result<acacia_value::Value, ()> {
+    if let Ok(flag) = input.try_parse(|i| {
+        let ident = i.expect_ident().map_err(|_| ())?;
+        let parsed = if ident.eq_ignore_ascii_case("true") {
+            true
+        } else if ident.eq_ignore_ascii_case("false") {
+            false
+        } else {
+            return Err(());
+        };
+        i.expect_exhausted().map_err(|_| ())?;
+        Ok(acacia_value::Value::Bool(parsed))
+    }) {
+        return Ok(flag);
+    }
+    if let Ok(url) = input.try_parse(|i| -> Result<String, ()> {
+        let parsed = parse_image_url(i)?;
+        i.expect_exhausted().map_err(|_| ())?;
+        Ok(parsed)
+    }) {
+        return Ok(acacia_value::Value::String(url));
+    }
+    if let Ok(vec_val) = input.try_parse(parse_material_vector_fn) {
+        return Ok(vec_val);
+    }
+    if let Ok(color) = input.try_parse(|i| -> Result<Color, ()> {
+        let c = crate::parser::values::parse_color(i)?;
+        i.expect_exhausted().map_err(|_| ())?;
+        Ok(c)
+    }) {
+        return Ok(acacia_value::Value::Color(acacia_core::Color::new(
+            color.r, color.g, color.b, color.a,
+        )));
+    }
+    let first = crate::parser::values::parse_number(input)?;
+    let mut nums = vec![first];
+    while nums.len() < 4 {
+        let Ok(next) = input.try_parse(crate::parser::values::parse_number) else {
+            break;
+        };
+        nums.push(next);
+    }
+    Ok(match nums.as_slice() {
+        [x] => acacia_value::Value::from_f32(*x),
+        [x, y] => acacia_value::Value::Vec2(glam::Vec2::new(*x, *y)),
+        [x, y, z] => acacia_value::Value::Vec3(glam::Vec3::new(*x, *y, *z)),
+        [x, y, z, w] => acacia_value::Value::Vec4(glam::Vec4::new(*x, *y, *z, *w)),
+        _ => return Err(()),
+    })
+}
+
+fn parse_material_vector_fn<'i>(input: &mut Parser<'i>) -> Result<acacia_value::Value, ()> {
+    let fn_name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
+    let expected = match fn_name.as_str() {
+        "vec2" => 2,
+        "vec3" => 3,
+        "vec4" => 4,
+        _ => return Err(()),
+    };
+    let nums = input
+        .parse_nested_block(|inner| {
+            let mut out = Vec::with_capacity(expected);
+            for idx in 0..expected {
+                if idx > 0 {
+                    let _ = inner.try_parse(|i| i.expect_comma());
+                }
+                let n = crate::parser::values::parse_number(inner).map_err(|()| ParseError::custom(()))?;
+                out.push(n);
+            }
+            inner.expect_exhausted()?;
+            Ok(out)
+        })
+        .map_err(|_: ParseError<()>| ())?;
+    Ok(match nums.as_slice() {
+        [x, y] => acacia_value::Value::Vec2(glam::Vec2::new(*x, *y)),
+        [x, y, z] => acacia_value::Value::Vec3(glam::Vec3::new(*x, *y, *z)),
+        [x, y, z, w] => acacia_value::Value::Vec4(glam::Vec4::new(*x, *y, *z, *w)),
+        _ => return Err(()),
+    })
+}
+
 pub(crate) fn parse_image_url<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(String::new());

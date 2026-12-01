@@ -226,6 +226,7 @@ fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
         generation: 1,
         render_mode: UiCanvasRenderMode::ScreenSpaceOverlay,
         scale_mode: UiCanvasScaleMode::ConstantPixelSize,
+        sort_layer: 1,
         sort_order: 0,
         target_window: 1,
         document_asset: None,

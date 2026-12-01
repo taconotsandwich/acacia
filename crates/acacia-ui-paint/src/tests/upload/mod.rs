@@ -338,6 +338,7 @@ fn entry_with_view(view_index: u32) -> UiCanvasDrawEntry {
     UiCanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_layer: 1,
         sort_order: 0,
         target_camera: None,
         world_placement: None,

@@ -18,12 +18,13 @@ fn loaded_document(markup: &str) -> Handle<CompiledUiDocument> {
     handle
 }
 
-fn overlay_canvas(document: Handle<CompiledUiDocument>, sort_order: i32, target_window: WindowId) -> UICanvas {
+fn overlay_canvas(document: Handle<CompiledUiDocument>, sort_order: i16, target_window: WindowId) -> UICanvas {
     UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window,
+        sort_layer: 1,
         sort_order,
         target_camera: None,
         world_placement: None,
@@ -63,7 +64,7 @@ fn inspection_test_app() -> App {
     app
 }
 
-fn spawn_canvas_with_id(app: &mut App, markup: &str, sort_order: i32, window: WindowId, key: &str) -> (Entity, Uuid) {
+fn spawn_canvas_with_id(app: &mut App, markup: &str, sort_order: i16, window: WindowId, key: &str) -> (Entity, Uuid) {
     let entity = app.world.spawn();
     let uuid = app.world.assign_id(entity);
     let handle = loaded_document(markup);

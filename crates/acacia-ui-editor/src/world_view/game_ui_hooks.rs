@@ -25,6 +25,7 @@ fn world_space_canvases(world: &World, policy: ActivityPolicyKind) -> Vec<WorldS
                 entity,
                 placement: canvas.world_placement,
                 world_size: canvas.world_size,
+                sort_layer: canvas.sort_layer,
                 sort_order: canvas.sort_order,
             });
         }

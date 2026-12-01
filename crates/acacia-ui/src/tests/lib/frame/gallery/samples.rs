@@ -170,6 +170,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("fill-rule", "evenodd"),
     ("filter", "blur(4px) saturate(150%) drop-shadow(2px 2px 4px red)"),
     ("mix-blend-mode", "multiply"),
+    ("material", r#"url("fx.mat")"#),
 ];
 
 pub(super) const SHORTHANDS: &[(&str, &str)] = &[

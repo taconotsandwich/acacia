@@ -248,4 +248,26 @@ public sealed class UiPropertyValueTests
         Assert.Equal(ValueShape.String, new UiValue.CollectionKey(new(UiCollectionKeyKind.Text, 0, "row")).ValueShape);
         Assert.Equal(ValueShape.List, new UiValue.CollectionKeys([]).ValueShape);
     }
+
+    [Fact]
+    public void VectorPropertyValuesEncodeAndReadWithCanonicalShapes()
+    {
+        UiPropertyValue v2 = UiPropertyValue.Vec2(1.5f, -2.5f);
+        Assert.Equal(ValueShape.Vec2, v2.ValueShape);
+        Assert.True(v2.TryGetVec2(out var out2));
+        Assert.Equal(new Vector2(1.5f, -2.5f), out2);
+        Assert.Equal(8, UiPropertyValueLayout.PayloadBytes(UiPropertyValueKind.Vec2));
+
+        UiPropertyValue v3 = UiPropertyValue.Vec3(1f, 2f, 3f);
+        Assert.Equal(ValueShape.Vec3, v3.ValueShape);
+        Assert.True(v3.TryGetVec3(out var out3));
+        Assert.Equal(new Vector3(1f, 2f, 3f), out3);
+        Assert.Equal(12, UiPropertyValueLayout.PayloadBytes(UiPropertyValueKind.Vec3));
+
+        UiPropertyValue v4 = UiPropertyValue.Vec4(0.1f, 0.2f, 0.3f, 0.4f);
+        Assert.Equal(ValueShape.Vec4, v4.ValueShape);
+        Assert.True(v4.TryGetVec4(out var out4));
+        Assert.Equal(new Vector4(0.1f, 0.2f, 0.3f, 0.4f), out4);
+        Assert.Equal(16, UiPropertyValueLayout.PayloadBytes(UiPropertyValueKind.Vec4));
+    }
 }

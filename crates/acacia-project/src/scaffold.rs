@@ -294,7 +294,8 @@ fn apply_sample_package_defaults(project_dir: &Path) -> Result<(), ProjectError>
         .resolve_engine_packages()
         .map_err(|err| ProjectError::Other(err.to_string()))?;
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
-    write_render_pipeline_settings(project_dir, &resolved_packages)
+    write_render_pipeline_settings(project_dir, &resolved_packages)?;
+    write_sort_layers_settings(project_dir, &resolved_packages)
 }
 
 /// A new project that draws 3D starts the cameras that set no exposure mode in
@@ -308,6 +309,22 @@ fn write_render_pipeline_settings(project_dir: &Path, packages: &ResolvedEngineP
     let settings_dir = project_dir.join("settings/project");
     std::fs::create_dir_all(&settings_dir)?;
     std::fs::write(settings_dir.join("render_pipeline.acaciadata"), DEFAULT_RENDER_PIPELINE)?;
+    Ok(())
+}
+
+/// Projects enabling rendering start with the engine-wide sort-layer table
+/// (`["Default", "UI"]`) shared across 2D and world UI.
+fn write_sort_layers_settings(project_dir: &Path, packages: &ResolvedEnginePackages) -> Result<(), ProjectError> {
+    if !packages.contains("acacia-rendering") {
+        return Ok(());
+    }
+    let settings_dir = project_dir.join("settings/project");
+    let path = settings_dir.join("sort_layers.acaciadata");
+    if path.exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(&settings_dir)?;
+    std::fs::write(path, DEFAULT_SORT_LAYERS)?;
     Ok(())
 }
 
@@ -447,6 +464,7 @@ fn create_project_package_driven(
     // the sample's, not the set the user asked for.
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
     write_render_pipeline_settings(project_dir, &resolved_packages)?;
+    write_sort_layers_settings(project_dir, &resolved_packages)?;
 
     // Before the props: they list the input settings for the generators only
     // when the file exists.

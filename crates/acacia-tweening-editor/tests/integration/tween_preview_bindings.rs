@@ -42,6 +42,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

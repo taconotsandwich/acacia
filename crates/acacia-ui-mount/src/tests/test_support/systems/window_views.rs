@@ -44,6 +44,7 @@ pub fn mount_text_canvas(world: &mut World, window: acacia_window::WindowId) -> 
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

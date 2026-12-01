@@ -20,12 +20,14 @@ use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
 use crate::parallax::{ParallaxOffset, ParallaxOffsetScratch, parallax_offset_system};
 use crate::renderer::SpriteRenderer;
-use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort};
+use crate::sort::{IsometricProjection, IsometricSort, ParallaxLayer, YSort};
 use crate::sort_serde::{
     register_isometric_sort_descriptor, register_parallax_layer_descriptor, register_ysort_descriptor,
 };
 use crate::sprite_renderer_serde::register_sprite_renderer_descriptor;
 use crate::visibility::VisibilityBitset2D;
+#[cfg(feature = "render")]
+use acacia_render::SortLayers;
 
 pub struct SpritePlugin;
 

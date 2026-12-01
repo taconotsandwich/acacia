@@ -326,7 +326,7 @@ internal static partial class UiWire
         Envelope envelope,
         ReadOnlySpan<byte> union)
     {
-        var kind = (UiValueKind)ReadEnum(union, 0, (uint)UiValueKind.CollectionKeys, "value kind");
+        var kind = (UiValueKind)ReadEnum(union, 0, (uint)UiValueKind.Vec4, "value kind");
         ReadOnlySpan<byte> data = union.Slice(ValueDataOffset, ValueDataBytes);
         RequireZero(data[ValueBytesOf(kind)..], "value payload");
         return kind switch
@@ -346,7 +346,20 @@ internal static partial class UiWire
             UiValueKind.AssetId => new UiValue.AssetId(UuidConvert.FromBigEndian(data.Slice(0, 16))),
             UiValueKind.CollectionKey => new UiValue.CollectionKey(
                 ReadCollectionKey(message, envelope, data.Slice(0, CollectionKeyBytes))),
-            _ => new UiValue.CollectionKeys(ReadCollectionKeys(message, envelope, data.Slice(0, 8))),
+            UiValueKind.CollectionKeys => new UiValue.CollectionKeys(
+                ReadCollectionKeys(message, envelope, data.Slice(0, 8))),
+            UiValueKind.Vec2 => new UiValue.Vec2(new Vector2(
+                ReadF32(data, 0, "vec2"),
+                ReadF32(data, 4, "vec2"))),
+            UiValueKind.Vec3 => new UiValue.Vec3(new Vector3(
+                ReadF32(data, 0, "vec3"),
+                ReadF32(data, 4, "vec3"),
+                ReadF32(data, 8, "vec3"))),
+            _ => new UiValue.Vec4(new Vector4(
+                ReadF32(data, 0, "vec4"),
+                ReadF32(data, 4, "vec4"),
+                ReadF32(data, 8, "vec4"),
+                ReadF32(data, 12, "vec4"))),
         };
     }
 
@@ -355,8 +368,9 @@ internal static partial class UiWire
         UiValueKind.None => 0,
         UiValueKind.Boolean => 1,
         UiValueKind.Integer or UiValueKind.Number or UiValueKind.Text
-            or UiValueKind.CollectionKeys => 8,
-        UiValueKind.Color or UiValueKind.AssetId => 16,
+            or UiValueKind.CollectionKeys or UiValueKind.Vec2 => 8,
+        UiValueKind.Vec3 => 12,
+        UiValueKind.Color or UiValueKind.AssetId or UiValueKind.Vec4 => 16,
         UiValueKind.CollectionKey => CollectionKeyBytes,
         _ => throw Malformed($"unknown value kind {(uint)kind}"),
     };

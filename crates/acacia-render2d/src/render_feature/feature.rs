@@ -117,6 +117,8 @@ enum OrderedRenderDrawKind2D {
         start: usize,
         end: usize,
     },
+    #[cfg(feature = "ui-integration")]
+    WorldUi(usize),
 }
 
 fn collect_sprite_batches(
@@ -299,12 +301,25 @@ impl RenderFeature for SpritesFeature {
         .then_some(settings.depth_format);
 
         let target: &str = &self.target;
+        #[cfg(feature = "ui-integration")]
+        let world_ui = if matches!(view, Some(Render2DView::Camera2D(_))) && !lit && settings.sample_count == 1 {
+            graph.mark_world_ui_interleaved();
+            acacia_ui_paint::prepare_world_ui_passes(graph, world, target, format)
+        } else {
+            None
+        };
         let pass_name = match self.layer {
             Render2DLayer::World3D => "world_sprites",
             Render2DLayer::All | Render2DLayer::Camera2D => "sprites",
         };
 
         graph.add_pass(pass_name, move |builder| {
+            #[cfg(feature = "ui-integration")]
+            if let Some(world_ui) = &world_ui {
+                for surface in &world_ui.read_surfaces {
+                    builder.read(surface);
+                }
+            }
             #[cfg(feature = "lighting-2d")]
             if forward_lit {
                 builder.read(acacia_light2d::SHADOW_MAP_2D_NAME);
@@ -435,6 +450,22 @@ impl RenderFeature for SpritesFeature {
                 if let Some(prepared) = prepared {
                     collect_sprite_batches(&prepared.sprites, lit || forward_lit, &mut ordered);
                 }
+                #[cfg(feature = "ui-integration")]
+                if let Some(world_ui) = &world_ui {
+                    for (ui_index, entry) in world_ui.entries.iter().enumerate() {
+                        ordered.push(OrderedRenderDraw2D {
+                            sort_key: acacia_render::sort_key::encode(
+                                entry.sort_layer,
+                                true,
+                                entry.sort_order,
+                                0.0,
+                                MAX_ATLAS_INDEX,
+                                0x7FFF,
+                            ),
+                            kind: OrderedRenderDrawKind2D::WorldUi(ui_index),
+                        });
+                    }
+                }
                 if ordered.is_empty() && fill.is_none() {
                     return;
                 }
@@ -510,6 +541,32 @@ impl RenderFeature for SpritesFeature {
                                         lit: lit || forward_lit,
                                     },
                                 );
+                            }
+                        }
+                        #[cfg(feature = "ui-integration")]
+                        OrderedRenderDrawKind2D::WorldUi(ui_index) => {
+                            if let Some(world_ui) = &world_ui
+                                && let Some(entry) = world_ui.entries.get(ui_index)
+                            {
+                                acacia_ui_paint::draw_world_ui_entry(
+                                    pass,
+                                    world,
+                                    resources,
+                                    &world_ui.plans,
+                                    entry,
+                                    format,
+                                    viewport,
+                                    false,
+                                );
+                                pass.set_viewport(
+                                    viewport.x as f32,
+                                    viewport.y as f32,
+                                    viewport.width as f32,
+                                    viewport.height as f32,
+                                    0.0,
+                                    1.0,
+                                );
+                                pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
                             }
                         }
                     }

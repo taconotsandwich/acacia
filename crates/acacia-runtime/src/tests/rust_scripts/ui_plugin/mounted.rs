@@ -43,6 +43,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

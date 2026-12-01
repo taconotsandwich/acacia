@@ -106,11 +106,54 @@ impl Animatable for LengthPercentageAuto {
 /// A transition holds a single segment; a compiled keyframe track holds a run
 /// of them. Neither interprets it: [`sample`] is what turns elapsed time into
 /// a written computed value.
+/// Which computed style property a [`Segment`] or [`timeline::Track`] drives.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AnimationTarget {
+    /// A canonical UI style longhand.
+    Longhand(UiPropertyId),
+    /// A custom UI material property (`material-<name>`).
+    MaterialProperty(String),
+}
+
+impl AnimationTarget {
+    /// Canonical longhand identifier when this target drives a CSS longhand.
+    pub const fn longhand(&self) -> Option<UiPropertyId> {
+        match self {
+            Self::Longhand(id) => Some(*id),
+            Self::MaterialProperty(_) => None,
+        }
+    }
+
+    /// Custom material property name when this target drives `material-<name>`.
+    pub fn material_property(&self) -> Option<&str> {
+        match self {
+            Self::Longhand(_) => None,
+            Self::MaterialProperty(name) => Some(name.as_str()),
+        }
+    }
+
+    /// Property identifier carried on transition lifecycle events (`UiEventKey::transition`).
+    pub fn event_property(&self) -> UiPropertyId {
+        match self {
+            Self::Longhand(id) => *id,
+            Self::MaterialProperty(_) => *MATERIAL_PROPERTY_ID,
+        }
+    }
+}
+
+impl From<UiPropertyId> for AnimationTarget {
+    fn from(id: UiPropertyId) -> Self {
+        Self::Longhand(id)
+    }
+}
+
+static MATERIAL_PROPERTY_ID: std::sync::LazyLock<UiPropertyId> =
+    std::sync::LazyLock::new(|| registry::longhand_id("material").expect("a canonical longhand"));
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
-    /// The longhand being moved. Which properties interpolate, and how, is
-    /// stated once on the property registry's rows.
-    pub property: UiPropertyId,
+    /// The longhand or material property being moved.
+    pub target: AnimationTarget,
     pub start: Value,
     pub end: Value,
     pub duration_secs: f32,
@@ -175,47 +218,48 @@ pub struct Sample {
 /// property's interpolation kind, its damage, and whether the compositor can
 /// carry it are all read from its registry row here, once.
 pub fn sample(style: &mut ComputedStyle, segment: &Segment, elapsed_secs: f32) -> Sample {
-    let Some(row) = registry::descriptor(segment.property) else {
-        return Sample {
-            damage: UiDamage::NONE,
-            composited: Composited::No,
-            running: false,
-        };
-    };
-
-    let value = segment.value_at(elapsed_secs);
-    row.set_animatable_value(style, &value);
-    // A movement that has not begun still has values to give: it is waiting
-    // out its delay, and landing on the end value when the wait is over is the
-    // whole point of a delayed change.
     let running = elapsed_secs < 0.0 || segment.progress(elapsed_secs) < 1.0;
-
-    // A promoted property costs nothing while it moves: the compositor scales
-    // the layer the node already painted. It costs a repaint once, at the end,
-    // to bake the value the compositor was carrying back into that paint.
-    if row.damage().contains(UiDamage::COMPOSITE)
-        && let Value::Float(multiplier) = value
-    {
-        return match running {
-            true => Sample {
-                damage: UiDamage::NONE,
-                composited: Composited::Multiply(multiplier as f32),
+    let value = segment.value_at(elapsed_secs);
+    match &segment.target {
+        AnimationTarget::MaterialProperty(property) => {
+            style.material_properties.insert(property.clone(), value);
+            Sample {
+                damage: UiDamage::PAINT,
+                composited: Composited::No,
                 running,
-            },
-            false => Sample {
+            }
+        }
+        AnimationTarget::Longhand(property) => {
+            let Some(row) = registry::descriptor(*property) else {
+                return Sample {
+                    damage: UiDamage::NONE,
+                    composited: Composited::No,
+                    running: false,
+                };
+            };
+            row.set_animatable_value(style, &value);
+            if row.damage().contains(UiDamage::COMPOSITE)
+                && let Value::Float(multiplier) = value
+            {
+                return match running {
+                    true => Sample {
+                        damage: UiDamage::NONE,
+                        composited: Composited::Multiply(multiplier as f32),
+                        running,
+                    },
+                    false => Sample {
+                        damage: row.damage(),
+                        composited: Composited::Done,
+                        running,
+                    },
+                };
+            }
+            Sample {
                 damage: row.damage(),
-                composited: Composited::Done,
+                composited: Composited::No,
                 running,
-            },
-        };
-    }
-
-    // Anything else costs exactly what its own row declares; a layout rebuild
-    // repaints on its own.
-    Sample {
-        damage: row.damage(),
-        composited: Composited::No,
-        running,
+            }
+        }
     }
 }
 

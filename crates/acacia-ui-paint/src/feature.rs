@@ -322,7 +322,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
 mod screen_camera;
 pub use screen_camera::{UiScreenCameraFeature, UiScreenCameraTargetFeature};
 mod world;
-pub use world::UiWorldSpaceFeature;
+pub use world::{PreparedWorldUi, UiWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
 
 #[cfg(test)]
 #[path = "tests/feature/mod.rs"]

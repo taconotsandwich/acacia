@@ -221,6 +221,11 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-rendering"],
         server_packages: &[],
     },
+    ProviderOwnedSettings {
+        key: "sort_layers",
+        client_packages: &["acacia-rendering"],
+        server_packages: &[],
+    },
     // PhysicsPlugin3D registers PhysicsConfig3D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/base/domain.rs). The key is a literal

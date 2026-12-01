@@ -73,6 +73,8 @@ pub struct RenderGraph {
     /// Whether the graph is a frame graph: it has no output and keeps
     /// every pass.
     pub(crate) frame_scoped: bool,
+    /// Whether a 2D pass already drew world-space UI interleaved with 2D items.
+    pub(crate) world_ui_interleaved: bool,
     /// Textures the graph keeps once it has run, by name.
     pub(crate) kept: Vec<String>,
     /// What the last run kept, until the caller takes it.
@@ -105,6 +107,7 @@ impl RenderGraph {
             color_start: ColorStart::Clear(Color::BLACK),
             clear_depth: true,
             frame_scoped: false,
+            world_ui_interleaved: false,
             kept: Vec::new(),
             kept_textures: Vec::new(),
             compiled_cache: None,
@@ -126,6 +129,16 @@ impl RenderGraph {
     /// Whether this is a frame graph, which keeps every pass.
     pub fn is_frame_scoped(&self) -> bool {
         self.frame_scoped
+    }
+
+    /// Record that a 2D pass already drew world-space UI interleaved with 2D items.
+    pub fn mark_world_ui_interleaved(&mut self) {
+        self.world_ui_interleaved = true;
+    }
+
+    /// Whether a 2D pass already drew world-space UI for this graph.
+    pub fn is_world_ui_interleaved(&self) -> bool {
+        self.world_ui_interleaved
     }
 
     /// Add a render pass. The callback configures the pass's resource declarations
@@ -260,6 +273,7 @@ impl RenderGraph {
         self.render_world_callbacks.clear();
         self.compute_world_callbacks.clear();
         self.kept.clear();
+        self.world_ui_interleaved = false;
     }
 
     /// Keep the texture `name` once the graph has run, as history for the

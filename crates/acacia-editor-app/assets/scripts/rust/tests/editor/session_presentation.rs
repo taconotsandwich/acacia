@@ -19,6 +19,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 1,
             target_camera: None,
             world_placement: None,

@@ -54,7 +54,7 @@ fn mount_canvas(
     world: &mut World,
     mode: acacia_ui_mount::canvas::RenderMode,
     window: acacia_window::WindowId,
-    sort_order: i32,
+    sort_order: i16,
 ) -> acacia_core::Entity {
     let document = acacia_ui_mount::test_support::document(PARTITION_DOC);
     let camera = match mode {
@@ -68,6 +68,7 @@ fn mount_canvas(
             mode,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
+            sort_layer: 1,
             sort_order,
             target_camera: camera,
             world_placement: None,

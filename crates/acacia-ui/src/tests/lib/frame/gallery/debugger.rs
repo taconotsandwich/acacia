@@ -77,6 +77,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,

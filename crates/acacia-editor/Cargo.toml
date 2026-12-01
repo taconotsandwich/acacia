@@ -39,6 +39,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }
+acacia-render = { path = "../acacia-render" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
@@ -62,7 +63,6 @@ xxhash-rust.workspace = true
 libc = "=0.2.191"
 
 [dev-dependencies]
-acacia-render = { path = "../acacia-render" }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false }
 acacia-editor-test-support = { path = "../acacia-editor-test-support" }

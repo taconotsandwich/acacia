@@ -1,7 +1,9 @@
 use super::{MountedUiInstance, UiHandleRefusal};
 use acacia_ui_api::{UiElementId, UiPropertyId, UiPropertyValue};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{CssProperty, Declaration, descriptor, presentation_declaration};
+use acacia_ui_style::{
+    CssProperty, Declaration, descriptor, presentation_declaration, presentation_material_declaration,
+};
 use std::sync::Arc;
 
 /// Retains room for one presentation property without writing an override.
@@ -224,6 +226,286 @@ impl MountedUiInstance {
         // Restyling computes what this override actually costs from the
         // longhand's own damage; nothing here decides that.
         self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+        Ok(true)
+    }
+}
+
+/// Retains room for one custom material property override without writing an override.
+#[derive(Clone, Debug)]
+pub struct UiMaterialReservation(Arc<()>);
+
+/// One custom material property's computed value and original presentation override.
+#[derive(Clone, Debug)]
+pub struct UiMaterialSnapshot {
+    computed: Option<acacia_value::Value>,
+    presentation: Option<Declaration>,
+    immediate: bool,
+}
+
+impl UiMaterialSnapshot {
+    pub fn computed(&self) -> Option<&acacia_value::Value> {
+        self.computed.as_ref()
+    }
+}
+
+impl super::MountedUiInstance {
+    /// Capture the current computed value and presentation state of one custom material property.
+    pub fn capture_material_property(
+        &self,
+        element: UiElementId,
+        property: &str,
+    ) -> Result<UiMaterialSnapshot, UiHandleRefusal> {
+        if property.is_empty() {
+            return Err(UiHandleRefusal::NotALonghand);
+        }
+        let index = self.resolve(element)?;
+        let node = &self.nodes[index as usize];
+        Ok(UiMaterialSnapshot {
+            computed: node.computed_style.material_properties.get(property).cloned(),
+            immediate: node.holds_material_property(property),
+            presentation: node
+                .presentation
+                .iter()
+                .rev()
+                .find(|declaration| declaration.value.material_property() == Some(property))
+                .cloned(),
+        })
+    }
+
+    /// Reserve storage for a custom material property without modifying its computed value.
+    pub fn reserve_material_property(
+        &mut self,
+        element: UiElementId,
+        property: &str,
+    ) -> Result<UiMaterialReservation, UiHandleRefusal> {
+        if property.is_empty() {
+            return Err(UiHandleRefusal::NotALonghand);
+        }
+        let index = self.resolve(element)?;
+        let node = &mut self.nodes[index as usize];
+        node.material_property_reservations
+            .retain(|(_, lease)| lease.strong_count() != 0);
+        if let Some(lease) = node
+            .material_property_reservations
+            .iter()
+            .find_map(|(name, lease)| (name == property).then(|| lease.upgrade()).flatten())
+        {
+            return Ok(UiMaterialReservation(lease));
+        }
+        let lease = Arc::new(());
+        node.material_property_reservations
+            .push((property.to_owned(), Arc::downgrade(&lease)));
+        node.computed_style.material_properties.reserve_slot(property);
+        if !node
+            .immediate_material_properties
+            .iter()
+            .any(|entry| entry.property == property)
+        {
+            node.immediate_material_properties
+                .push(super::node::ImmediateMaterialOverride {
+                    property: property.to_owned(),
+                    active_value: None,
+                });
+        }
+        node.presentation.reserve(node.material_property_reservations.len());
+        Ok(UiMaterialReservation(lease))
+    }
+
+    /// Whether `lease` is still an active reservation on `element` for `property`.
+    pub fn material_reservation_is_current(
+        &self,
+        element: UiElementId,
+        property: &str,
+        lease: &UiMaterialReservation,
+    ) -> bool {
+        self.resolve(element).ok().is_some_and(|index| {
+            self.nodes[index as usize]
+                .material_property_reservations
+                .iter()
+                .any(|(name, saved)| name == property && saved.ptr_eq(&Arc::downgrade(&lease.0)))
+        })
+    }
+
+    /// Write one custom material property immediately without triggering a CSS cascade,
+    /// retaining it as an immediate override (zero allocations once reserved).
+    pub fn write_material_property_now(
+        &mut self,
+        element: UiElementId,
+        property: &str,
+        value: acacia_value::Value,
+    ) -> Result<bool, UiHandleRefusal> {
+        if property.is_empty() {
+            return Err(UiHandleRefusal::NotALonghand);
+        }
+        if !value.is_finite() {
+            return Err(UiHandleRefusal::UnsupportedValue);
+        }
+        let index = self.resolve(element)?;
+        let node = &mut self.nodes[index as usize];
+        let mode_changed = if let Some(entry) = node
+            .immediate_material_properties
+            .iter_mut()
+            .find(|entry| entry.property == property)
+        {
+            let was_inactive = entry.active_value.is_none();
+            entry.active_value = Some(value.clone());
+            was_inactive
+        } else {
+            node.immediate_material_properties
+                .push(super::node::ImmediateMaterialOverride {
+                    property: property.to_owned(),
+                    active_value: Some(value.clone()),
+                });
+            true
+        };
+        let computed_changed = node.computed_style.material_properties.get(property) != Some(&value);
+        if computed_changed {
+            node.computed_style.material_properties.insert_in_place(property, value);
+            self.mark_dirty(index, DirtyFlags::PAINT_DIRTY);
+        }
+        Ok(computed_changed || mode_changed)
+    }
+
+    /// Restore a previously captured custom material property snapshot.
+    pub fn restore_material_property(
+        &mut self,
+        element: UiElementId,
+        property: &str,
+        snapshot: &UiMaterialSnapshot,
+    ) -> Result<bool, UiHandleRefusal> {
+        if property.is_empty() {
+            return Err(UiHandleRefusal::NotALonghand);
+        }
+        let index = self.resolve(element)?;
+        let node = &mut self.nodes[index as usize];
+        let mut mode_changed = false;
+        if let Some(entry) = node
+            .immediate_material_properties
+            .iter_mut()
+            .find(|entry| entry.property == property)
+        {
+            let next_active = snapshot.immediate.then(|| snapshot.computed.clone()).flatten();
+            mode_changed = entry.active_value != next_active;
+            entry.active_value = next_active;
+        } else if snapshot.immediate {
+            node.immediate_material_properties
+                .push(super::node::ImmediateMaterialOverride {
+                    property: property.to_owned(),
+                    active_value: snapshot.computed.clone(),
+                });
+            mode_changed = true;
+        }
+        let computed_changed = node.computed_style.material_properties.get(property) != snapshot.computed.as_ref();
+        if computed_changed {
+            match &snapshot.computed {
+                Some(target) => {
+                    node.computed_style
+                        .material_properties
+                        .insert_in_place(property, target.clone());
+                }
+                None => {
+                    node.computed_style.material_properties.remove(property);
+                }
+            }
+        }
+        let current_pres = node
+            .presentation
+            .iter()
+            .rev()
+            .find(|d| d.value.material_property() == Some(property));
+        let pres_changed = if current_pres == snapshot.presentation.as_ref() {
+            false
+        } else {
+            let saved_value = snapshot.presentation.as_ref().and_then(|decl| {
+                let mut style = acacia_ui_style::ComputedStyle::default();
+                decl.value
+                    .apply_to_style(
+                        &acacia_ui_style::CustomProperties::none(),
+                        &Default::default(),
+                        &mut style,
+                    )
+                    .ok()?;
+                style.material_properties.remove(property)
+            });
+            self.store_presentation_material_at(index, property, saved_value, false)?
+        };
+        if computed_changed {
+            self.mark_dirty(index, DirtyFlags::PAINT_DIRTY);
+        }
+        Ok(computed_changed || mode_changed || pres_changed)
+    }
+
+    /// Write one custom material property override on `element`, queueing a restyle.
+    pub fn write_material_property_at(
+        &mut self,
+        element: u32,
+        property: &str,
+        value: acacia_value::Value,
+    ) -> Result<bool, UiHandleRefusal> {
+        if property.is_empty() {
+            return Err(UiHandleRefusal::NotALonghand);
+        }
+        if !value.is_finite() {
+            return Err(UiHandleRefusal::UnsupportedValue);
+        }
+        if let Some(node) = self.nodes.get_mut(element as usize)
+            && let Some(entry) = node
+                .immediate_material_properties
+                .iter_mut()
+                .find(|entry| entry.property == property)
+        {
+            entry.active_value = None;
+        }
+        self.store_presentation_material_at(element, property, Some(value), true)
+    }
+
+    /// Clear one custom material property's runtime override on `element`, queueing a restyle.
+    pub fn clear_material_property_at(&mut self, element: u32, property: &str) -> Result<bool, UiHandleRefusal> {
+        if property.is_empty() {
+            return Err(UiHandleRefusal::NotALonghand);
+        }
+        if let Some(node) = self.nodes.get_mut(element as usize)
+            && let Some(entry) = node
+                .immediate_material_properties
+                .iter_mut()
+                .find(|entry| entry.property == property)
+        {
+            entry.active_value = None;
+        }
+        self.store_presentation_material_at(element, property, None, true)
+    }
+
+    fn store_presentation_material_at(
+        &mut self,
+        element: u32,
+        property: &str,
+        written: Option<acacia_value::Value>,
+        mark_style_dirty: bool,
+    ) -> Result<bool, UiHandleRefusal> {
+        let node = self.nodes.get_mut(element as usize).ok_or(UiHandleRefusal::Stale)?;
+        let existing_pos = node
+            .presentation
+            .iter()
+            .position(|decl| decl.value.material_property() == Some(property));
+
+        let changed = match (existing_pos, written) {
+            (Some(pos), Some(val)) => node.presentation[pos].value.set_material_value_in_place(val),
+            (None, Some(val)) => {
+                node.presentation.push(presentation_material_declaration(property, val));
+                true
+            }
+            (Some(pos), None) => {
+                node.presentation.remove(pos);
+                true
+            }
+            (None, None) => false,
+        };
+        if !changed {
+            return Ok(false);
+        }
+        if mark_style_dirty {
+            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+        }
         Ok(true)
     }
 }

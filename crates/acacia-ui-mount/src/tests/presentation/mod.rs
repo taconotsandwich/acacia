@@ -17,6 +17,7 @@ fn mounted(html: &str) -> MountedUiInstance {
             mode: crate::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
             sort_order: 0,
             target_camera: None,
             world_placement: None,
@@ -235,12 +236,17 @@ fn a_longhand_takes_only_the_payload_kinds_and_keywords_its_row_declares() {
     let mut state = state();
     let panel = node(&state, "panel");
     let panel_handle = handle(&state, "panel");
-    // No row declares an asset payload, so this is the wrong kind everywhere.
     let asset = crate::UiPropertyValue::new(crate::UiPropertyValueData::AssetId([7; 16]));
+    let boolean = crate::UiPropertyValue::new(crate::UiPropertyValueData::Boolean(true.into()));
     for row in acacia_ui_style::longhands() {
         let name = row.name();
+        let wrong = if row.value_kinds().contains(&acacia_ui_api::UiPropertyValueKind::AssetId) {
+            &boolean
+        } else {
+            &asset
+        };
         assert_eq!(
-            set_presentation_style(&mut state, panel_handle, row.id(), &asset, &[]),
+            set_presentation_style(&mut state, panel_handle, row.id(), wrong, &[]),
             Err(UiCommandError::WrongValueKind),
             "`{name}` must refuse a payload kind it does not declare"
         );

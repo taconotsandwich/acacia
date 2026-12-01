@@ -17,6 +17,25 @@ pub(super) fn document_structure() {
         assert_eq!([layout.width, layout.height], [81.0, 32.0], "{tag}");
         assert_eq!(state.element_handle("identity"), state.element_handle("box"));
     }
+    let (mut mat_world, mat_entity) = input_canvas(
+        r#"<html><body><div id="fx" material="fx.mat" style="width: 32px; height: 24px;"></div></body></html>"#,
+        100,
+        100,
+    );
+    let mat_node = node_index(&mat_world, mat_entity, "#fx");
+    assert_eq!(
+        canvas(&mat_world, mat_entity).view().material_source(mat_node),
+        acacia_ui_style::MaterialSource::Url("fx.mat".into())
+    );
+    ui_paint_system(&mut mat_world);
+    assert!(
+        mat_world
+            .resource::<acacia_ui_paint::UiDrawList>()
+            .layers
+            .chains()
+            .any(|(_, chain)| matches!(chain, [acacia_ui_paint::UiEffect::Shader(_)])),
+        "authored material attribute must emit a UiEffect::Shader layer"
+    );
     external_stylesheets_mount_in_authored_order_when_second_loads_first();
     changed_linked_document_replacement_reuses_key_and_requests_relative_css();
 }

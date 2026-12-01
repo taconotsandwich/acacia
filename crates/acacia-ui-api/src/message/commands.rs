@@ -94,6 +94,13 @@ impl UiMessage<'_> {
             C::FindAll(a) => {
                 self.string(a.selector)?;
             }
+            C::TryGetMaterialProperty(a) | C::TryClearMaterialProperty(a) => {
+                self.string(a.property)?;
+            }
+            C::TrySetMaterialProperty(a) => {
+                self.string(a.property)?;
+                self.value(a.value)?;
+            }
             _ => {}
         }
         Ok(())

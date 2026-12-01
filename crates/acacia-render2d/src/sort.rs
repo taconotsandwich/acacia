@@ -1,4 +1,4 @@
-//! Sort-related marker components and the project-level sort layer list.
+//! Sort-related marker components and sprite sort-key derivation.
 //!
 //! The sprite batcher derives sort keys from these markers, and the parallax
 //! system (`parallax.rs`) turns `ParallaxLayer` into a `ParallaxOffset` that
@@ -10,8 +10,8 @@ use acacia_render::PipelineConfig;
 use glam::Vec2;
 
 use crate::renderer::SpriteRenderer;
-use crate::sort_key::encode;
 use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
+use acacia_render::sort_key::encode;
 
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
@@ -57,88 +57,6 @@ impl Default for ParallaxLayer {
         }
     }
 }
-
-/// Project-wide ordered list of sort layer names. Index 0 maps to the first
-/// name; sprites store a `sort_layer: u8` that indexes this list.
-///
-/// Default: `["Default", "UI"]` (matches the pinned 2D conventions).
-#[derive(Debug, Clone)]
-pub struct SortLayers(pub Vec<String>);
-
-impl SortLayers {
-    /// Return the project defaults.
-    pub fn defaults() -> Self {
-        Self(vec!["Default".to_string(), "UI".to_string()])
-    }
-
-    /// Look up the layer name for a given index. Returns `None` if the index
-    /// is out of range.
-    pub fn name(&self, index: u8) -> Option<&str> {
-        self.0.get(index as usize).map(String::as_str)
-    }
-
-    /// Primary name → index lookup. Returns `None` if `name` is not configured.
-    pub fn index_of(&self, name: &str) -> Option<u8> {
-        self.0.iter().position(|n| n == name).and_then(|i| u8::try_from(i).ok())
-    }
-
-    /// Name → index lookup that returns an explicit error on miss. Use this
-    /// when the caller wants compile-time `?` propagation rather than silent
-    /// fallback.
-    pub fn try_index_of(&self, name: &str) -> Result<u8, UnknownSortLayer> {
-        self.index_of(name)
-            .ok_or_else(|| UnknownSortLayer { name: name.to_string() })
-    }
-
-    /// Name → index lookup with silent-fallback opt-in: on miss, logs an
-    /// error and returns `0` (the `Default` layer). Use this when the caller
-    /// explicitly wants miss-tolerance; the typo-silently-routes-to-zero
-    /// behavior is now opt-in, not default.
-    pub fn lookup_or_warn(&self, name: &str) -> u8 {
-        match self.index_of(name) {
-            Some(i) => i,
-            None => {
-                tracing::error!(
-                    layer = name,
-                    "SortLayers::lookup_or_warn: unknown layer name; falling back to layer 0"
-                );
-                0
-            }
-        }
-    }
-
-    /// Number of configured layers.
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-}
-
-/// Error returned by `SortLayers::try_index_of` when the requested name is
-/// not in the configured layer list.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnknownSortLayer {
-    pub name: String,
-}
-
-impl std::fmt::Display for UnknownSortLayer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "unknown sort layer: '{}'", self.name)
-    }
-}
-
-impl std::error::Error for UnknownSortLayer {}
-
-impl Default for SortLayers {
-    fn default() -> Self {
-        Self::defaults()
-    }
-}
-
-impl Resource for SortLayers {}
 
 /// Project-configured projection axis used by `IsometricSort` to derive
 /// per-entity sort keys.

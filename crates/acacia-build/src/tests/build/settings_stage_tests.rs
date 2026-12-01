@@ -212,6 +212,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     for excluded in [
         "settings/project/input.acaciadata",
         "settings/project/physics.acaciadata",
+        "settings/project/sort_layers.acaciadata",
         "settings/project/video_filesystem.acaciadata",
     ] {
         assert!(
@@ -376,5 +377,43 @@ requires = ["TouchScreen"]
     assert_eq!(
         acacia_app::settings::settings_table_key_order(&table, &["input", "schemes"]).unwrap(),
         ["Zulu", "Alpha", "Middle"]
+    );
+}
+
+#[test]
+fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        "[project]\nname = \"render\"\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
+    )
+    .unwrap();
+    write_settings_file(
+        project_dir,
+        "settings/project/sort_layers.acaciadata",
+        "type = \"SortLayerSettings\"\nlayers = [\"Default\", \"Foreground\", \"UI\"]\n",
+    );
+
+    let client = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&client).unwrap();
+    step_write_runtime_manifest(&client).unwrap();
+    assert!(client.build_dir.join("data/settings/project/sort_layers.acaciadata").is_file());
+    assert!(
+        decode_runtime_manifest(&client)
+            .project_settings
+            .iter()
+            .any(|path| path == "settings/project/sort_layers.acaciadata")
+    );
+
+    let server = BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    step_copy_project_settings(&server).unwrap();
+    step_write_runtime_manifest(&server).unwrap();
+    assert!(!server.build_dir.join("data/settings/project/sort_layers.acaciadata").exists());
+    assert!(
+        !decode_runtime_manifest(&server)
+            .project_settings
+            .iter()
+            .any(|path| path == "settings/project/sort_layers.acaciadata")
     );
 }

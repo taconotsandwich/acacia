@@ -96,7 +96,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     let prepared = &frame.tilemaps[0];
 
     // Sort key matches the spec encoding: layer=1, opaque, order=5, atlas_index=0.
-    let expected_sort = acacia_render2d::sort_key::encode(1, false, 5, 0.0, 0, 0);
+    let expected_sort = acacia_render::sort_key::encode(1, false, 5, 0.0, 0, 0);
     assert_eq!(prepared.sort_key, expected_sort);
 
     // Tile buffer is row-major over the full 2x2 grid (camera covers it all).
@@ -282,6 +282,6 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     );
     // The background tilemap (sort_layer=1) must end up at index 0 even
     // though the foreground (sort_layer=5) was spawned first.
-    assert_eq!(acacia_render2d::sort_key::decode_layer(frame.tilemaps[0].sort_key), 1);
-    assert_eq!(acacia_render2d::sort_key::decode_layer(frame.tilemaps[1].sort_key), 5);
+    assert_eq!(acacia_render::sort_key::decode_layer(frame.tilemaps[0].sort_key), 1);
+    assert_eq!(acacia_render::sort_key::decode_layer(frame.tilemaps[1].sort_key), 5);
 }

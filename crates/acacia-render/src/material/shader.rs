@@ -5,7 +5,7 @@ use acacia_value::{Value, ValueShape};
 use glam::{Vec2, Vec3, Vec4};
 use serde::{Deserialize, Serialize};
 
-use crate::TextureSampler;
+use super::TextureSampler;
 
 pub const MATERIAL_SHADER_SCHEMA: u32 = 2;
 const PROJECT_MATERIAL_BINDING_DOMAIN: &[u8] = b"Acacia.ProjectMaterial:v1\0";
@@ -277,11 +277,12 @@ pub enum MaterialPassPhase {
     Transparent,
     Shadow,
     DepthOnly,
+    Ui,
 }
 
 impl MaterialPassPhase {
     pub fn default_depth_write(self) -> bool {
-        !matches!(self, Self::Transparent)
+        !matches!(self, Self::Transparent | Self::Ui)
     }
 }
 
@@ -401,7 +402,3 @@ pub struct MaterialPass {
     pub depth_write: bool,
     pub blend: MaterialBlendMode,
 }
-
-#[cfg(test)]
-#[path = "tests/material_shader/mod.rs"]
-mod tests;

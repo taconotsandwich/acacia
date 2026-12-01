@@ -90,6 +90,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "data-acacia-id"),
             (Attribute, "href"),
             (Attribute, "id"),
+            (Attribute, "material"),
             (Attribute, "rel"),
             (Attribute, "style"),
             (Element, "article"),

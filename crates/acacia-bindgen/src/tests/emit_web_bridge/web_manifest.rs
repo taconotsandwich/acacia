@@ -200,6 +200,7 @@
             "f64" => "double".to_owned(),
             "u8" | "bool" => "uint8_t".to_owned(),
             "u16" => "uint16_t".to_owned(),
+            "i16" => "int16_t".to_owned(),
             "u32" => "uint32_t".to_owned(),
             "u64" => "uint64_t".to_owned(),
             "i32" => "int32_t".to_owned(),

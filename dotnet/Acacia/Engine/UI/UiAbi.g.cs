@@ -129,6 +129,9 @@ internal static class UiAbi
         internal const uint AssetId = 6;
         internal const uint CollectionKey = 7;
         internal const uint CollectionKeys = 8;
+        internal const uint Vec2 = 9;
+        internal const uint Vec3 = 10;
+        internal const uint Vec4 = 11;
     }
     internal static class UiValue
     {
@@ -144,6 +147,9 @@ internal static class UiAbi
         internal const uint AssetId = 6;
         internal const uint CollectionKey = 7;
         internal const uint CollectionKeys = 8;
+        internal const uint Vec2 = 9;
+        internal const uint Vec3 = 10;
+        internal const uint Vec4 = 11;
     }
     internal static class UiPointerType
     {
@@ -664,6 +670,9 @@ internal static class UiAbi
         internal const uint Rect = 22;
         internal const uint Range = 23;
         internal const uint RangeList = 24;
+        internal const uint Vec2 = 25;
+        internal const uint Vec3 = 26;
+        internal const uint Vec4 = 27;
     }
     internal static class UiPropertyValue
     {
@@ -695,6 +704,9 @@ internal static class UiAbi
         internal const uint Rect = 22;
         internal const uint Range = 23;
         internal const uint RangeList = 24;
+        internal const uint Vec2 = 25;
+        internal const uint Vec3 = 26;
+        internal const uint Vec4 = 27;
     }
     internal static class UiOptionI64
     {
@@ -1085,6 +1097,23 @@ internal static class UiAbi
         internal const int @element = 8;
         internal const int @property = 24;
     }
+    internal static class UiCommandTargetMaterialProperty
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @property = 24;
+    }
+    internal static class UiCommandTargetMaterialValue
+    {
+        internal const int Size = 64;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @property = 24;
+        internal const int @value = 32;
+    }
     internal static class UiCommandWindow
     {
         internal const int Size = 16;
@@ -1273,6 +1302,9 @@ internal static class UiAbi
         internal const uint ReplaceDrawList = 26;
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
+        internal const uint TryGetMaterialProperty = 29;
+        internal const uint TrySetMaterialProperty = 30;
+        internal const uint TryClearMaterialProperty = 31;
     }
     internal static class UiPresentationCommand
     {
@@ -1308,6 +1340,9 @@ internal static class UiAbi
         internal const uint ReplaceDrawList = 26;
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
+        internal const uint TryGetMaterialProperty = 29;
+        internal const uint TrySetMaterialProperty = 30;
+        internal const uint TryClearMaterialProperty = 31;
     }
     internal static class UiCommandError
     {
@@ -1551,6 +1586,9 @@ public enum UiPropertyValueKind : uint
     Rect = 22,
     Range = 23,
     RangeList = 24,
+    Vec2 = 25,
+    Vec3 = 26,
+    Vec4 = 27,
 }
 
 /// <summary>The unit a length is expressed in. A unit whose meaning depends on the element it lands on is refused by the write rather than resolved later.</summary>

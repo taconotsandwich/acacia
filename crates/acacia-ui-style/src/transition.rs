@@ -21,11 +21,13 @@ use crate::computed::ComputedStyle;
 /// so nothing downstream matches property names as strings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TransitionTarget {
-    /// `all`: every longhand that interpolates.
+    /// `all`: every longhand and custom material property that interpolates.
     All,
     /// The longhands one authored name covers: itself when it names a longhand,
     /// every longhand it writes when it names a shorthand.
     Longhands(Vec<UiPropertyId>),
+    /// A custom material property (`material-<name>`).
+    MaterialProperty(String),
 }
 
 impl TransitionTarget {
@@ -34,6 +36,16 @@ impl TransitionTarget {
         match self {
             Self::All => true,
             Self::Longhands(ids) => ids.contains(&id),
+            Self::MaterialProperty(_) => false,
+        }
+    }
+
+    /// Whether this entry moves the custom material property `property`.
+    pub fn matches_material(&self, property: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Longhands(_) => false,
+            Self::MaterialProperty(name) => name == property,
         }
     }
 }
@@ -108,6 +120,13 @@ pub fn declares_movement(style: &ComputedStyle) -> bool {
 pub fn transition_for(style: &ComputedStyle, property: UiPropertyId) -> Option<Transition<'_>> {
     transitions(style)
         .filter(|transition| transition.target.matches(property))
+        .last()
+}
+
+/// The transition that governs the custom material property `property`, if any.
+pub fn transition_for_material<'a>(style: &'a ComputedStyle, property: &str) -> Option<Transition<'a>> {
+    transitions(style)
+        .filter(|transition| transition.target.matches_material(property))
         .last()
 }
 

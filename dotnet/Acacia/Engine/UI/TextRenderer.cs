@@ -6,8 +6,8 @@ namespace Acacia.Engine;
 /// <summary>Standalone text centered on a node's world plane, without an HTML document.</summary>
 /// <remarks>
 /// Requires the UI package and a node with a 2D or 3D transform. Uses the shared font,
-/// shaping, and glyph pipeline. SortingOrder orders world text and world UI canvases
-/// in the world UI layer; it does not interleave with SpriteRenderer batches.
+/// shaping, and glyph pipeline. SortLayer and SortOrder order world text alongside
+/// 2D renderers and world-space UI canvases.
 /// </remarks>
 public sealed partial class TextRenderer : Component
 {
@@ -21,7 +21,7 @@ public sealed partial class TextRenderer : Component
 
     /// <summary>Create world text at runtime. An empty font uses the shared default font.</summary>
     public static unsafe TextRenderer Add(EntityRef entity, string text = "", AssetRef<FontAsset> font = default,
-        float fontSize = 24f, float pixelsPerUnit = 100f)
+        float fontSize = 24f, float pixelsPerUnit = 100f, byte sortLayer = 1, short sortOrder = 0)
     {
         ArgumentNullException.ThrowIfNull(text);
         RequirePositive(fontSize, nameof(fontSize));
@@ -31,6 +31,8 @@ public sealed partial class TextRenderer : Component
             FontSize = fontSize,
             PixelsPerUnit = pixelsPerUnit,
             Color = new FfiColor { R = 1, G = 1, B = 1, A = 1 },
+            SortLayer = sortLayer,
+            SortOrder = sortOrder,
             Visible = 1,
         };
         UuidConvert.ToBigEndian(font.Id.Value, new Span<byte>(data.FontId, 16));
@@ -104,11 +106,18 @@ public sealed partial class TextRenderer : Component
         set { var data = ReadData(); data.Color = new FfiColor { R = value.R, G = value.G, B = value.B, A = value.A }; WriteData(data); }
     }
 
-    /// <summary>Ordering within the world UI layer; independent of sprite sorting.</summary>
-    public int SortingOrder
+    /// <summary>Engine-wide sort layer index shared with 2D renderers and world UI canvases.</summary>
+    public byte SortLayer
     {
-        get => ReadData().SortingOrder;
-        set { var data = ReadData(); data.SortingOrder = value; WriteData(data); }
+        get => ReadData().SortLayer;
+        set { var data = ReadData(); data.SortLayer = value; WriteData(data); }
+    }
+
+    /// <summary>Draw ordering value within <see cref="SortLayer"/>.</summary>
+    public short SortOrder
+    {
+        get => ReadData().SortOrder;
+        set { var data = ReadData(); data.SortOrder = value; WriteData(data); }
     }
 
     /// <summary>Whether to emit text, without disabling the node or its scripts.</summary>

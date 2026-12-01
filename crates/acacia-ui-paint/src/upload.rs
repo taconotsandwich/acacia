@@ -75,10 +75,11 @@ struct UiImageUploadInput<'a> {
 // ---------------------------------------------------------------------------
 
 /// The ids of the features that draw UI with [`UiPipelines`].
-const UI_FEATURE_IDS: [&str; 3] = [
+const UI_FEATURE_IDS: [&str; 4] = [
     "acacia::ui_overlay",
     "acacia::ui_world_space",
     "acacia::ui_screen_camera",
+    "acacia::sprites",
 ];
 
 /// The color formats the UI features of every pipeline the frame may draw
@@ -104,7 +105,12 @@ fn ui_pipeline_target_formats(
         if !UI_FEATURE_IDS.contains(&feature.id) {
             continue;
         }
-        for slot in &feature.produces {
+        let slots = if feature.id == "acacia::sprites" {
+            &feature.produces[..feature.produces.len().min(1)]
+        } else {
+            &feature.produces[..]
+        };
+        for slot in slots {
             let acacia_render::PipelineSlot::Color(target) = slot else {
                 continue;
             };
@@ -172,6 +178,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     if !world.resources().contains::<crate::UiImageMetrics>() {
         world.insert_resource(crate::UiImageMetrics::default());
     }
+    if !world.resources().contains::<crate::UiMaterialGpuCache>() {
+        world.insert_resource(crate::UiMaterialGpuCache::default());
+    }
     // The layer plan is worked out here and again when the render graph is
     // built, from the same draw list, so the slots a layer is given and the
     // buffer they are written into are sized from one calculation.
@@ -184,14 +193,24 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     let Some(draw_list) = resources.borrow::<UiDrawList>() else {
         return;
     };
-    if draw_list.batches.is_empty() && layer_plans.is_empty() {
-        resources.borrow_mut::<crate::UiImageMetrics>().unwrap().clear();
-        return;
-    }
     let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
         return;
     };
     let asset_server = resources.borrow::<AssetServer>();
+    if let Some(material_cache) = resources.borrow::<crate::UiMaterialGpuCache>() {
+        let shader_cache = resources.borrow::<acacia_shader::ShaderVariantCache>();
+        crate::material::prepare_ui_materials(
+            &material_cache,
+            &gpu,
+            asset_server.as_deref(),
+            shader_cache.as_deref(),
+            &layer_plans,
+        );
+    }
+    if draw_list.batches.is_empty() && layer_plans.is_empty() {
+        resources.borrow_mut::<crate::UiImageMetrics>().unwrap().clear();
+        return;
+    }
     let image_resolvers = resources.borrow::<UiImageResolvers>();
     let mut coverage = resources.borrow_mut::<crate::UiImageCoverage>();
     let Some(pipelines) = resources.borrow::<UiPipelines>() else {

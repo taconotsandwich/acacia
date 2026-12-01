@@ -15,6 +15,10 @@ name = "u16"
 kind = "primitive"
 
 [[types]]
+name = "i16"
+kind = "primitive"
+
+[[types]]
 name = "u32"
 kind = "primitive"
 

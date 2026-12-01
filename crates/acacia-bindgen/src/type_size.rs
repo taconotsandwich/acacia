@@ -10,7 +10,7 @@ pub fn primitive_size(ty: &str) -> Option<usize> {
     match ty {
         "f32" | "u32" | "i32" => Some(4),
         "f64" | "u64" | "i64" => Some(8),
-        "u16" => Some(2),
+        "u16" | "i16" => Some(2),
         "u8" | "bool" => Some(1),
         _ => None,
     }
