@@ -1,15 +1,12 @@
 #![forbid(unsafe_code)]
 
-pub mod animation;
 pub mod authoring;
 pub mod compiled;
 pub mod css_loader;
 pub mod dom;
-pub mod transition;
 pub mod vector;
 
 pub use acacia_ui_style::PseudoState;
-pub use animation::{ActiveAnimations, AnimationState};
 pub use authoring::{
     CORE_AUTHORING_OWNER, CORE_AUTHORING_SCHEMA_VERSION, UiAuthoredElementRole, authored_element_is_void,
     authored_element_role, core_authoring_fragment,

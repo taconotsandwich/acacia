@@ -2,26 +2,16 @@
 //!
 //! An on-demand host draws only when something asks it to. Input, commands
 //! and loads ask for themselves; what the UI moves on its own clock -- a CSS
-//! animation, a transition, a box gliding after the wheel, a scrollbar easing
-//! to a new look -- asks here, once the frame's passes have started, ticked
-//! and ended everything they will.
-//!
-//! A scrollbar is stepped here too, because what it eases toward is read from
-//! the frame's input and layout, which have both run by now. One that is only
-//! waiting out a delay asks for the frame its delay ends on rather than for
-//! every frame until then. The focused field's caret blinks the same way: it
-//! asks for the frame it next shows or hides on, and for nothing while there
-//! is no caret to blink.
-//!
-//! A box that scrolled says here that it came to rest, once every pass that
-//! could move it this frame has run: the frame its glide or fling ends, the
-//! frame the finger or the bar that held it lets go, or the frame it jumped
-//! when nothing holds it.
+//! animation or transition driven by `UiMotionPort`, a box gliding after the
+//! wheel, a scrollbar easing to a new look -- asks here, once the frame's passes
+//! have started, ticked and ended everything they will.
 
 use std::time::Duration;
 
 use acacia_app::{FrameDemand, Time};
+use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ui_api::motion::UiMotionPort;
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_window::{WindowInputFrame, WindowInputFrames};
 
@@ -34,6 +24,7 @@ use crate::mounted::{MountedUiInstance, UiDocumentStore};
 pub fn ui_motion_frame_system(world: &mut World) {
     let mut moving = false;
     let mut due: Option<f64> = None;
+    let mut active_clocks: Vec<Entity> = Vec::new();
     {
         let resources = world.resources();
         let time = resources.borrow::<Time>();
@@ -57,6 +48,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                         due = Some(due.map_or(wall_wait, |due| due.min(wall_wait)));
                     }
                     moving |= still_moving(state, time_secs);
+                    active_clocks.push(canvas);
                 }
                 for node in super::scroll::wheel::rest::settle(state) {
                     super::push_ui_event(
@@ -72,6 +64,21 @@ pub fn ui_motion_frame_system(world: &mut World) {
             }
         }
     }
+    if !moving
+        && !active_clocks.is_empty()
+        && let Some(host) = world
+            .get_resource::<UiMotionPort>()
+            .as_deref()
+            .copied()
+            .map(UiMotionPort::host)
+    {
+        for canvas in active_clocks {
+            if host.has_moving_tracks(world, canvas) {
+                moving = true;
+                break;
+            }
+        }
+    }
     let Some(demand) = world.get_resource::<FrameDemand>() else {
         return;
     };
@@ -82,17 +89,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
     }
 }
 
-/// Whether a later frame writes something new on `state`: a transition has
-/// not reached its end, an animation is running or waiting out its delay, or a
-/// box is still gliding or flung.
-/// The frame an animation stops on is the one after its last moving frame, so
-/// asking while it moves is what gets its final value painted.
+/// Whether a later frame writes something new on `state` from UI scroll physics.
 pub(crate) fn still_moving(state: &MountedUiInstance, time_secs: f64) -> bool {
-    state.transitions.values().any(|running| !running.is_empty())
-        || state
-            .animations
-            .values()
-            .flatten()
-            .any(|animation| animation.moving(time_secs))
-        || super::scroll::wheel::moving(state, time_secs)
+    super::scroll::wheel::moving(state, time_secs)
 }

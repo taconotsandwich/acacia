@@ -131,6 +131,12 @@ impl TweenPlugin {
         world.events().send_queue::<TweenTerminated>().reserve(capacity);
         acacia_events::EngineEventQueue::ensure_mut(world)
             .reserve_records(capacity.saturating_mul(2).saturating_add(pending_budget));
+        #[cfg(feature = "ui")]
+        if world.get_resource::<acacia_ui_api::motion::UiMotionPort>().is_none() {
+            world.insert_resource(acacia_ui_api::motion::UiMotionPort::new(
+                &runtime::ui_tracks::UI_MOTION_HOST,
+            ));
+        }
         let resetting = runtime::session::is_resetting(world);
         world
             .get_resource_mut::<runtime::TweenRuntime>()

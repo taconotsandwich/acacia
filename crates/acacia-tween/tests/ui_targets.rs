@@ -1,4 +1,6 @@
 #![cfg(all(feature = "ui", feature = "test-fixtures"))]
+#[path = "ui_targets/css_motion/mod.rs"]
+mod css_motion;
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use outcomes::reported_outcome;

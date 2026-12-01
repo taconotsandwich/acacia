@@ -50,7 +50,6 @@ fn frame(world: &mut World, entity: acacia_core::Entity, input: u32, ms: u64, dr
     drive(world);
     ui_input_system(world);
     ui_style_resolution_system(world);
-    ui_transition_system(world);
     ui_motion_frame_system(world);
     ui_layout_system(world);
     ui_text_shaping_system(world);

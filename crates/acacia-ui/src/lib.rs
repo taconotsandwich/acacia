@@ -20,7 +20,7 @@ pub use acacia_ui_core::{
     CascadingStyleSheets, CompiledBindingKind, CompiledUiDocument, CompiledUiDocumentLoader, CssLoader, DomNode,
     DomNodeKind, DomTree, PseudoState,
 };
-pub use acacia_ui_core::{animation, css_loader, dom, transition};
+pub use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_mount::action_events::{
     UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionQueueExt, UiActionRecord, UiActionSink,
     UiActionSource,

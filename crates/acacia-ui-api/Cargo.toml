@@ -9,12 +9,14 @@ publish = false
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+ecs = ["dep:acacia-ecs"]
 window = ["dep:acacia-window"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"], optional = true }
 acacia-events = { path = "../acacia-events", default-features = false }
 acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window", optional = true }

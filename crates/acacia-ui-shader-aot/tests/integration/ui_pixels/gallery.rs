@@ -9,12 +9,10 @@ use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::animation::ui_animation_system,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::transitions::ui_transition_system, acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 const RED: [u8; 32] = [
@@ -134,8 +132,6 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 fn settle(world: &mut World) {
     ui_frame_context_system(world);
     ui_style_resolution_system(world);
-    ui_transition_system(world);
-    ui_animation_system(world);
     ui_layout_system(world);
     ui_text_shaping_system(world);
     ui_paint_system(world);
@@ -210,12 +206,7 @@ fn authored_static_and_dynamic_images_share_fit_transform_clip_mask_and_filter_p
             [64, 0, 0, 255],
             [13, 9],
         ),
-        (
-            "@keyframes fade { from { opacity: 1; } to { opacity: 0; } } #image { animation: fade 1s linear -0.5s both; }",
-            [24, 24],
-            [128, 0, 0, 255],
-            [4, 4],
-        ),
+        ("#image { opacity: 0.5; }", [24, 24], [128, 0, 0, 255], [4, 4]),
     ];
     for (css, inside, expected, outside) in cases {
         let mut static_world = authored(css, "", false, SIZE);

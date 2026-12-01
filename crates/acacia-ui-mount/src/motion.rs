@@ -1,0 +1,688 @@
+mod values;
+
+use std::any::Any;
+
+use acacia_core::{ClockId, Color, Entity};
+use acacia_ecs::World;
+use acacia_ui_api::action::UiEventKey;
+use acacia_ui_api::motion::{
+    UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyError, UiPropertyPort, UiPropertySnapshot,
+    UiPropertyValueShape, UiReservationToken,
+};
+use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiElementId, UiPropertyId};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
+use acacia_ui_style::{UiDamage, descriptor};
+use acacia_value::{Value, ValueShape};
+use glam::Vec4;
+
+use crate::action_events::{UiActionSink, UiActionSource};
+use crate::canvas::UICanvas;
+use crate::mounted::{
+    MountedUiInstance, UiDocumentStore, UiMaterialReservation, UiMaterialSnapshot, UiStyleReservation, UiStyleSnapshot,
+};
+
+pub static UI_PROPERTY_BACKEND: MountUiPropertyBackend = MountUiPropertyBackend;
+
+pub struct MountUiPropertyBackend;
+
+/// Register [`UI_PROPERTY_BACKEND`] as the world's [`UiPropertyPort`] if absent.
+pub fn ensure_property_port(world: &mut World) {
+    if !world.resources().contains::<UiPropertyPort>() {
+        world.insert_resource(UiPropertyPort::new(&UI_PROPERTY_BACKEND));
+    }
+}
+
+#[derive(Debug)]
+struct MountReservation(UiStyleReservation);
+
+impl UiReservationToken for MountReservation {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+#[derive(Debug)]
+struct MountMaterialReservation(UiMaterialReservation);
+
+impl UiReservationToken for MountMaterialReservation {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+#[derive(Debug)]
+struct MountSnapshot {
+    property: UiPropertyId,
+    snapshot: UiStyleSnapshot,
+}
+
+impl UiPropertySnapshot for MountSnapshot {
+    fn property(&self) -> UiPropertyId {
+        self.property
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+#[derive(Debug)]
+struct MountMaterialSnapshot {
+    snapshot: UiMaterialSnapshot,
+}
+
+impl UiPropertySnapshot for MountMaterialSnapshot {
+    fn property(&self) -> UiPropertyId {
+        UiPropertyId::new(0)
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+fn validate_canvas_element<'a>(
+    world: &'a World,
+    canvas: Entity,
+    element: UiElementId,
+) -> Result<acacia_ecs::Borrow<'a, UiDocumentStore>, UiPropertyError> {
+    if !world.is_alive(canvas) {
+        return Err(UiPropertyError::TargetDestroyed);
+    }
+    if world.get_component::<UICanvas>(canvas).is_none() {
+        return Err(UiPropertyError::BindingInvalidated);
+    }
+    let store = world
+        .get_resource::<UiDocumentStore>()
+        .ok_or(UiPropertyError::BindingInvalidated)?;
+    let state = store.get(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+    state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
+    Ok(store)
+}
+
+fn validate_store<'a>(
+    world: &'a World,
+    canvas: Entity,
+    element: UiElementId,
+    property: UiPropertyId,
+    reservation: Option<&dyn UiReservationToken>,
+) -> Result<acacia_ecs::Borrow<'a, UiDocumentStore>, UiPropertyError> {
+    let store = validate_canvas_element(world, canvas, element)?;
+    if let Some(reservation) = reservation {
+        let Some(state) = store.get(canvas) else {
+            return Err(UiPropertyError::TargetDestroyed);
+        };
+        let Some(mount_res) = reservation.as_any().downcast_ref::<MountReservation>() else {
+            return Err(UiPropertyError::BindingInvalidated);
+        };
+        if !state.style_reservation_is_current(element, property, &mount_res.0) {
+            return Err(UiPropertyError::BindingInvalidated);
+        }
+    }
+    Ok(store)
+}
+
+fn validate_material_store<'a>(
+    world: &'a World,
+    canvas: Entity,
+    element: UiElementId,
+    parameter: &str,
+    reservation: Option<&dyn UiReservationToken>,
+) -> Result<acacia_ecs::Borrow<'a, UiDocumentStore>, UiPropertyError> {
+    let store = validate_canvas_element(world, canvas, element)?;
+    if let Some(reservation) = reservation {
+        let Some(state) = store.get(canvas) else {
+            return Err(UiPropertyError::TargetDestroyed);
+        };
+        let Some(mount_res) = reservation.as_any().downcast_ref::<MountMaterialReservation>() else {
+            return Err(UiPropertyError::BindingInvalidated);
+        };
+        if !state.material_reservation_is_current(element, parameter, &mount_res.0) {
+            return Err(UiPropertyError::BindingInvalidated);
+        }
+    }
+    Ok(store)
+}
+
+fn apply_property_damage(state: &mut MountedUiInstance, node_idx: u32, damage: UiDamage) {
+    let flags = DirtyFlags::from(damage);
+    if flags.is_empty() {
+        return;
+    }
+    state.nodes[node_idx as usize].mark(flags);
+    if flags.contains(DirtyFlags::LAYOUT_DIRTY) {
+        state.inline_layout.invalidate_inputs(node_idx);
+        state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+        let taffy_style = computed_to_taffy(&state.nodes[node_idx as usize].computed_style);
+        if let Some(taffy_id) = state.nodes[node_idx as usize].taffy_node {
+            state.layout_tree.set_style(taffy_id, taffy_style);
+        }
+    }
+}
+
+fn target_suppressed(node: &crate::mounted::MountedNode, target: &UiAnimTarget) -> bool {
+    match target {
+        UiAnimTarget::Longhand(id) => node.immediate_styles.contains(id),
+        UiAnimTarget::MaterialProperty(name) => node.holds_material_property(name),
+    }
+}
+
+impl UiPropertyBackend for MountUiPropertyBackend {
+    fn validate(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        property: UiPropertyId,
+        reservation: Option<&dyn UiReservationToken>,
+    ) -> Result<(), UiPropertyError> {
+        validate_store(world, canvas, element, property, reservation).map(|_| ())
+    }
+
+    fn reserve(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        property: UiPropertyId,
+    ) -> Result<Box<dyn UiReservationToken>, UiPropertyError> {
+        drop(validate_store(world, canvas, element, property, None)?);
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        let lease = state
+            .reserve_style(element, property)
+            .map_err(|_| UiPropertyError::BindingInvalidated)?;
+        Ok(Box::new(MountReservation(lease)))
+    }
+
+    fn resolve_shape(
+        &self,
+        property: UiPropertyId,
+        shape: ValueShape,
+    ) -> Result<UiPropertyValueShape, UiPropertyError> {
+        values::resolve_shape(property, shape)
+    }
+
+    fn accepts(&self, property: UiPropertyId, shape: UiPropertyValueShape, value: Value) -> bool {
+        (!matches!(value, Value::Vec4(v) if v.min_element() < 0. || v.max_element() > 1.))
+            && values::declaration(shape, property, value).is_some()
+    }
+
+    fn read_value(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        property: UiPropertyId,
+        shape: UiPropertyValueShape,
+    ) -> Result<Option<Value>, UiPropertyError> {
+        let store = validate_store(world, canvas, element, property, None)?;
+        let state = store.get(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        let metrics = world.get_resource::<acacia_ui_paint::UiImageMetrics>();
+        Ok(values::read(shape, state, element, property, metrics.as_deref()).and_then(values::validated_value))
+    }
+
+    fn write_script_value(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        property: UiPropertyId,
+        shape: UiPropertyValueShape,
+        value: Value,
+    ) -> Result<(), UiPropertyError> {
+        drop(validate_store(world, canvas, element, property, None)?);
+        let parsed = values::sampled_declaration(shape, property, value).ok_or(UiPropertyError::BindingInvalidated)?;
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        state
+            .write_parsed_style_now(element, parsed)
+            .map(|_| ())
+            .map_err(|_| UiPropertyError::BindingInvalidated)
+    }
+
+    fn capture_snapshot(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        property: UiPropertyId,
+    ) -> Option<Box<dyn UiPropertySnapshot>> {
+        let store = world.get_resource::<UiDocumentStore>()?;
+        let snapshot = store.get(canvas)?.capture_style(element, property).ok()?;
+        Some(Box::new(MountSnapshot { property, snapshot }))
+    }
+
+    fn refresh_snapshot(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        property: UiPropertyId,
+        snapshot: &mut dyn UiPropertySnapshot,
+    ) {
+        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+            return;
+        };
+        let Some(state) = store.get(canvas) else {
+            return;
+        };
+        let Ok(fresh) = state.capture_style(element, property) else {
+            return;
+        };
+        if let Some(saved) = snapshot.as_any_mut().downcast_mut::<MountSnapshot>() {
+            saved.snapshot = fresh;
+        }
+    }
+
+    fn restore_snapshot(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        snapshot: &dyn UiPropertySnapshot,
+    ) -> Result<(), UiPropertyError> {
+        drop(validate_store(world, canvas, element, snapshot.property(), None)?);
+        let Some(saved) = snapshot.as_any().downcast_ref::<MountSnapshot>() else {
+            return Err(UiPropertyError::BindingInvalidated);
+        };
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        state
+            .restore_style(element, &saved.snapshot)
+            .map(|_| ())
+            .map_err(|_| UiPropertyError::BindingInvalidated)
+    }
+
+    fn material_resolve(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+        shape: ValueShape,
+    ) -> Result<bool, UiPropertyError> {
+        if parameter.trim().is_empty()
+            || !matches!(
+                shape,
+                ValueShape::Float | ValueShape::Vec2 | ValueShape::Vec3 | ValueShape::Vec4 | ValueShape::Color
+            )
+        {
+            return Err(UiPropertyError::UnsupportedProperty);
+        }
+        let store = validate_canvas_element(world, canvas, element)?;
+        let state = store.get(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        let index = state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
+        let current = state
+            .material_property_in_world(index, world, parameter)
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        match (shape, &current) {
+            (ValueShape::Float, Value::Float(_))
+            | (ValueShape::Vec2, Value::Vec2(_))
+            | (ValueShape::Vec3, Value::Vec3(_))
+            | (ValueShape::Vec4, Value::Vec4(_))
+            | (ValueShape::Color, Value::Vec4(_)) => Ok(false),
+            (ValueShape::Vec4, Value::Color(_)) | (ValueShape::Color, Value::Color(_)) => Ok(true),
+            _ => Err(UiPropertyError::UnsupportedProperty),
+        }
+    }
+
+    fn material_validate(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+        reservation: Option<&dyn UiReservationToken>,
+    ) -> Result<(), UiPropertyError> {
+        validate_material_store(world, canvas, element, parameter, reservation).map(|_| ())
+    }
+
+    fn material_reserve(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+    ) -> Result<Box<dyn UiReservationToken>, UiPropertyError> {
+        drop(validate_material_store(world, canvas, element, parameter, None)?);
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        let lease = state
+            .reserve_material_property(element, parameter)
+            .map_err(|_| UiPropertyError::BindingInvalidated)?;
+        Ok(Box::new(MountMaterialReservation(lease)))
+    }
+
+    fn material_read(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+        shape: ValueShape,
+        preview_active: bool,
+    ) -> Result<Value, UiPropertyError> {
+        let store = validate_material_store(world, canvas, element, parameter, None)?;
+        let state = store.get(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        let index = state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
+        let current = state
+            .material_property_in_world(index, world, parameter)
+            .or_else(|| preview_active.then(|| Value::default_for(shape)))
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let converted = match (shape, current) {
+            (ValueShape::Float, Value::Float(v)) => Value::Float(v),
+            (ValueShape::Vec2, Value::Vec2(v)) => Value::Vec2(v),
+            (ValueShape::Vec3, Value::Vec3(v)) => Value::Vec3(v),
+            (ValueShape::Vec4, Value::Vec4(v)) => Value::Vec4(v),
+            (ValueShape::Vec4, Value::Color(c)) => {
+                Value::Vec4(acacia_ui_paint::srgb_to_linear([c.r, c.g, c.b, c.a]).into())
+            }
+            (ValueShape::Color, Value::Color(c)) => Value::Color(c),
+            (ValueShape::Color, Value::Vec4(v)) => Value::Color(Color::new(v.x, v.y, v.z, v.w)),
+            _ => return Err(UiPropertyError::BindingInvalidated),
+        };
+        values::validated_value(converted).ok_or(UiPropertyError::BindingInvalidated)
+    }
+
+    fn material_write(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+        shape: ValueShape,
+        stored_is_color: bool,
+        value: Value,
+    ) -> Result<(), UiPropertyError> {
+        drop(validate_material_store(world, canvas, element, parameter, None)?);
+        let written = match (stored_is_color, values::validated_value(value)) {
+            (true, Some(Value::Vec4(v))) => {
+                let srgb = acacia_ui_paint::linear_to_srgb(v.clamp(Vec4::ZERO, Vec4::ONE).to_array());
+                Value::Color(Color::new(srgb[0], srgb[1], srgb[2], srgb[3]))
+            }
+            (false, Some(Value::Color(c))) => Value::Vec4(Vec4::new(c.r, c.g, c.b, c.a)),
+            (_, Some(v)) if v.shape() == shape => v,
+            _ => return Err(UiPropertyError::BindingInvalidated),
+        };
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        state
+            .write_material_property_now(element, parameter, written)
+            .map(|_| ())
+            .map_err(|_| UiPropertyError::BindingInvalidated)
+    }
+
+    fn material_capture_snapshot(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+    ) -> Option<Box<dyn UiPropertySnapshot>> {
+        let store = world.get_resource::<UiDocumentStore>()?;
+        let snapshot = store.get(canvas)?.capture_material_property(element, parameter).ok()?;
+        Some(Box::new(MountMaterialSnapshot { snapshot }))
+    }
+
+    fn material_refresh_snapshot(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+        snapshot: &mut dyn UiPropertySnapshot,
+    ) {
+        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+            return;
+        };
+        let Some(state) = store.get(canvas) else {
+            return;
+        };
+        let Ok(fresh) = state.capture_material_property(element, parameter) else {
+            return;
+        };
+        if let Some(saved) = snapshot.as_any_mut().downcast_mut::<MountMaterialSnapshot>() {
+            saved.snapshot = fresh;
+        }
+    }
+
+    fn material_restore_snapshot(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        parameter: &str,
+        snapshot: &dyn UiPropertySnapshot,
+    ) -> Result<(), UiPropertyError> {
+        drop(validate_material_store(world, canvas, element, parameter, None)?);
+        let Some(saved) = snapshot.as_any().downcast_ref::<MountMaterialSnapshot>() else {
+            return Err(UiPropertyError::BindingInvalidated);
+        };
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        state
+            .restore_material_property(element, parameter, &saved.snapshot)
+            .map(|_| ())
+            .map_err(|_| UiPropertyError::BindingInvalidated)
+    }
+
+    fn is_element_alive(&self, world: &World, canvas: Entity, element: UiElementId) -> bool {
+        if !world.is_alive(canvas) {
+            return false;
+        }
+        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+            return false;
+        };
+        store.get(canvas).is_some_and(|state| state.resolve(element).is_ok())
+    }
+
+    fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId> {
+        if let Some(comp) = world.get_component::<UICanvas>(canvas) {
+            return Some(comp.effective_clock());
+        }
+        let store = world.get_resource::<UiDocumentStore>()?;
+        store.get(canvas).map(|state| state.clock)
+    }
+
+    fn is_immediate_suppressed(
+        &self,
+        world: &World,
+        canvas: Entity,
+        element: UiElementId,
+        target: &UiAnimTarget,
+    ) -> bool {
+        let Some(store) = world.get_resource::<UiDocumentStore>() else {
+            return false;
+        };
+        let Some(state) = store.get(canvas) else {
+            return false;
+        };
+        let Ok(idx) = state.resolve(element) else {
+            return false;
+        };
+        target_suppressed(&state.nodes[idx as usize], target)
+    }
+
+    fn apply_track_writes(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        writes: &[UiCssPropertyWrite],
+        finalize_composited_nodes: &[UiElementId],
+    ) {
+        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+            return;
+        };
+        let Some(state) = store.get_mut(canvas) else {
+            return;
+        };
+        let mut active_composited: Vec<u32> = Vec::new();
+        for write in writes {
+            let Ok(node_idx) = state.resolve(write.element) else {
+                continue;
+            };
+            if target_suppressed(&state.nodes[node_idx as usize], &write.target) {
+                continue;
+            }
+            match &write.target {
+                UiAnimTarget::MaterialProperty(name) => {
+                    match &write.value {
+                        Some(value) => {
+                            state.nodes[node_idx as usize]
+                                .computed_style
+                                .material_properties
+                                .insert_in_place(name, value.clone());
+                        }
+                        None => {
+                            state.nodes[node_idx as usize]
+                                .computed_style
+                                .material_properties
+                                .remove(name);
+                        }
+                    }
+                    if write.damage {
+                        state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+                    }
+                }
+                UiAnimTarget::Longhand(property) => {
+                    let Some(value) = &write.value else {
+                        continue;
+                    };
+                    let Some(row) = descriptor(*property) else {
+                        continue;
+                    };
+                    row.set_animatable_value(&mut state.nodes[node_idx as usize].computed_style, value);
+                    let damage = row.damage();
+                    if damage.contains(UiDamage::COMPOSITE)
+                        && let Value::Float(multiplier) = value
+                    {
+                        if write.moving {
+                            state.compositor_opacity.insert(node_idx, *multiplier as f32);
+                            if !active_composited.contains(&node_idx) {
+                                active_composited.push(node_idx);
+                            }
+                        } else {
+                            state.compositor_opacity.remove(&node_idx);
+                            if write.damage {
+                                state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+                            }
+                        }
+                        continue;
+                    }
+                    if write.damage {
+                        apply_property_damage(state, node_idx, damage);
+                    }
+                }
+            }
+        }
+        for &element in finalize_composited_nodes {
+            let Ok(node_idx) = state.resolve(element) else {
+                continue;
+            };
+            if !active_composited.contains(&node_idx) && state.compositor_opacity.remove(&node_idx).is_some() {
+                state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+            }
+        }
+    }
+
+    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UiElementId, UiEventKey)]) {
+        if events.is_empty() {
+            return;
+        }
+        let resources = world.resources();
+        let Some(store) = resources.borrow::<UiDocumentStore>() else {
+            return;
+        };
+        let Some(state) = store.get(canvas) else {
+            return;
+        };
+        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+        let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
+        let window = state.target_window;
+        for &(element, key) in events {
+            let Ok(node_idx) = state.resolve(element) else {
+                continue;
+            };
+            if crate::systems::motion_events::heard(state.dom(), node_idx, key.id) {
+                crate::systems::push_ui_event(
+                    stream.as_mut(),
+                    canvas,
+                    UiActionSource::new(state, node_idx),
+                    window,
+                    key,
+                    UiActionModifiers::EMPTY,
+                    UiActionPayloadData::None,
+                );
+            }
+        }
+    }
+
+    fn write_layer_value(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        target: &UiAnimTarget,
+        value: Value,
+        mark_damage: bool,
+    ) -> Result<(), UiPropertyError> {
+        drop(validate_canvas_element(world, canvas, element)?);
+        let store = world
+            .get_resource_mut::<UiDocumentStore>()
+            .ok_or(UiPropertyError::BindingInvalidated)?;
+        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
+        let node_idx = state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
+        match target {
+            UiAnimTarget::MaterialProperty(name) => {
+                state.nodes[node_idx as usize]
+                    .computed_style
+                    .material_properties
+                    .insert_in_place(name, value);
+                if mark_damage {
+                    state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+                }
+            }
+            UiAnimTarget::Longhand(property) => {
+                let Some(row) = descriptor(*property) else {
+                    return Err(UiPropertyError::UnsupportedProperty);
+                };
+                let anim_value = match value {
+                    Value::Color(Color { r, g, b, a }) => Value::Vec4(Vec4::new(r, g, b, a)),
+                    other => other,
+                };
+                row.set_animatable_value(&mut state.nodes[node_idx as usize].computed_style, &anim_value);
+                let damage = row.damage();
+                if damage.contains(UiDamage::COMPOSITE) {
+                    state.compositor_opacity.remove(&node_idx);
+                    if mark_damage {
+                        state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+                    }
+                } else if mark_damage {
+                    apply_property_damage(state, node_idx, damage);
+                }
+            }
+        }
+        Ok(())
+    }
+}

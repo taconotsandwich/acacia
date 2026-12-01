@@ -9,12 +9,14 @@ pub(super) fn own_size(state: &MountedUiInstance, index: u32, content: bool) -> 
         state.layout_size(index).map(Vec2::from)
     }
 }
+
 fn parent_size(state: &MountedUiInstance, index: u32) -> Option<Vec2> {
     match state.dom().nodes[index as usize].parent {
         Some(parent) => own_size(state, parent, true),
         None => state.last_layout_size.map(Vec2::from),
     }
 }
+
 fn basis(state: &MountedUiInstance, index: u32, property: &CssProperty) -> Option<f32> {
     use CssProperty::*;
     match property {
@@ -39,12 +41,14 @@ fn basis(state: &MountedUiInstance, index: u32, property: &CssProperty) -> Optio
         _ => Some(parent_size(state, index)?.x),
     }
 }
+
 pub(super) fn length(state: &MountedUiInstance, index: u32, property: &CssProperty, value: Length) -> Option<f32> {
     match value {
         Length::Px(v) => Some(v),
         Length::Percent(v) => Some(v * basis(state, index, property)? / 100.),
     }
 }
+
 pub(super) fn auto_length(state: &MountedUiInstance, index: u32, property: &CssProperty, value: Auto) -> Option<f32> {
     match value {
         Auto::Px(v) => Some(v),
@@ -60,6 +64,7 @@ pub(super) fn auto_length(state: &MountedUiInstance, index: u32, property: &CssP
         }
     }
 }
+
 fn position_length(value: Length, size: Option<f32>) -> Option<f32> {
     match value {
         Length::Px(v) => Some(v),
@@ -67,6 +72,7 @@ fn position_length(value: Length, size: Option<f32>) -> Option<f32> {
         Length::Percent(v) => Some(size? * v / 100.),
     }
 }
+
 pub(super) fn position(
     state: &MountedUiInstance,
     index: u32,

@@ -32,6 +32,19 @@ pub(crate) fn install(app: &mut App) {
         );
     }
     app.schedule.configure_set_order(Phase::EarlyUpdate, EARLY, CALLBACKS);
+    #[cfg(feature = "ui")]
+    {
+        app.schedule.configure_set_order(
+            Phase::LateUpdate,
+            acacia_ui_api::motion::UI_PRE_STYLE_SET,
+            "acacia_tween_advance",
+        );
+        app.schedule.configure_set_order(
+            Phase::LateUpdate,
+            "acacia_tween_advance",
+            acacia_ui_api::motion::UI_STYLE_SET,
+        );
+    }
     app.schedule
         .configure_set_order(Phase::EarlyUpdate, acacia_script_time::time::SCRIPT_TIME_SET, EARLY);
     #[cfg(feature = "script-bridge")]
@@ -85,6 +98,14 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
         .get_resource::<super::TweenRuntime>()
         .map(|runtime| runtime.domain_order.custom_clocks().iter().copied().collect())
         .unwrap_or_default();
+    #[cfg(feature = "ui")]
+    let custom_clocks = {
+        let mut custom_clocks = custom_clocks;
+        if let Some(runtime) = world.get_resource::<super::TweenRuntime>() {
+            runtime.ui_tracks.append_custom_clocks(&mut custom_clocks);
+        }
+        custom_clocks
+    };
     for custom_id in custom_clocks {
         let custom_delta = if phase == TweenUpdatePhase::FixedUpdate {
             let paused_or_zero = world

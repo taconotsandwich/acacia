@@ -29,7 +29,6 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     }
     super::super::a_rule_under_a_container_condition_reads_the_box_the_layout_measured();
     super::super::a_rule_under_a_condition_reaches_only_the_surfaces_that_answer_it();
-    super::super::an_element_that_names_a_rule_runs_what_the_rule_says();
     super::super::an_authored_direction_reaches_the_shaper();
     super::super::an_authored_transform_decides_the_text_that_is_shaped();
     super::super::text_rendering_selects_sdf_for_geometric_precision_and_world_space();
@@ -48,8 +47,8 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     acacia_ui_draw::test_support::text_shadow::a_transparent_blurred_shadow_casts_through_a_shadow_only_layer();
     acacia_ui_mount::test_support::systems::font_size_fit::a_fitted_line_takes_the_largest_size_that_fits_its_box();
     use acacia_ui_mount::test_support::systems::motion_events;
-    motion_events::a_listening_element_hears_its_transition_begin_after_the_delay_and_end();
-    motion_events::an_animation_held_past_its_delay_starts_on_the_frame_it_is_let_go();
+    motion_events::an_element_that_names_a_rule_compiles_tracks_through_the_motion_port();
+    motion_events::listener_delivery_and_suppression();
     acacia_ui_input::test_support::a_box_that_contains_its_overscroll_ends_the_scroll_at_itself();
     acacia_ui_input::test_support::a_pan_is_confined_to_the_axis_the_element_permits();
     super::super::a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter();

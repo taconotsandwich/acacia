@@ -48,6 +48,8 @@ mod storage;
 pub use preview::TweenPreview;
 pub(crate) mod schedule;
 mod target;
+#[cfg(feature = "ui")]
+pub(crate) mod ui_tracks;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod world_target;
 use callbacks::ScheduledNotification;
@@ -113,6 +115,8 @@ pub struct TweenRuntime {
     resetting: bool,
     previews_open: bool,
     scheduled: Vec<ScheduledNotification>,
+    #[cfg(feature = "ui")]
+    pub(crate) ui_tracks: ui_tracks::UiTrackBank,
 }
 
 impl Resource for TweenRuntime {}
@@ -192,6 +196,8 @@ impl TweenRuntime {
             installed: false,
             resetting: false,
             previews_open: false,
+            #[cfg(feature = "ui")]
+            ui_tracks: ui_tracks::UiTrackBank::default(),
         })
     }
 

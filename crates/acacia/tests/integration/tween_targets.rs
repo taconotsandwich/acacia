@@ -23,5 +23,8 @@ fn subsystem_packages_expose_their_tween_targets() {
         let _ = TweenTarget::ui_float;
         let _ = TweenTarget::ui_vector2;
         let _ = TweenTarget::<Color>::ui_color;
+        let _ = acacia::tweening::Tween::ui_float;
+        let _ = acacia::tweening::Tween::ui_vector2;
+        let _ = acacia::tweening::Tween::ui_color::<Color>;
     }
 }

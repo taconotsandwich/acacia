@@ -30,20 +30,6 @@ pub fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> M
     )
 }
 
-/// A fade that was over long before the clock reads zero.
-pub fn finished_fade() -> transition::TransitionState {
-    transition::TransitionState::new(
-        transition::Segment {
-            target: acacia_ui_style::longhand_id("opacity").expect("a canonical longhand").into(),
-            start: acacia_value::Value::Float(0.0),
-            end: acacia_value::Value::Float(1.0),
-            duration_secs: 0.1,
-            timing: acacia_curve::Ease::Linear,
-        },
-        -1.0,
-        0.0,
-    )
-}
 
 pub fn changed_linked_document_replacement_reuses_key_and_requests_relative_css() {
     let original = empty_doc(vec!["old.css".to_string()]);

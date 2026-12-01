@@ -16,12 +16,11 @@ use {
 };
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::animation::ui_animation_system,
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::transitions::ui_transition_system, acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::ui_frame_context_system,
 };
 
 use super::{CanvasMode, SIZE, render_configured};
@@ -140,8 +139,6 @@ impl Fixture {
     fn settle(&mut self) {
         ui_frame_context_system(&mut self.world);
         ui_style_resolution_system(&mut self.world);
-        ui_transition_system(&mut self.world);
-        ui_animation_system(&mut self.world);
         ui_layout_system(&mut self.world);
         ui_text_shaping_system(&mut self.world);
         ui_paint_system(&mut self.world);

@@ -27,7 +27,7 @@ acacia-events = { path = "../acacia-events", default-features = false, features 
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"] }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-style = { path = "../acacia-ui-style" }

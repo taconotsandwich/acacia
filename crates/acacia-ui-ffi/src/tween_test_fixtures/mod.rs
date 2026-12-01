@@ -134,6 +134,11 @@ pub extern "C" fn acacia_test_tween_ui_value(canvas: u64, slot: u64, generation:
                     Some(acacia_value::Value::Color(c)) => [c.r, c.g, c.b, c.a][(field - 28) as usize],
                     _ => f32::NAN,
                 },
+                32 => style.fill.r,
+                33 => style.fill.g,
+                34 => style.fill.b,
+                35 => style.fill.a,
+                36 => style.text_stroke_width,
                 _ => return None,
             })
         })

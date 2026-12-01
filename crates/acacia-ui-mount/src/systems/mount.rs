@@ -20,7 +20,7 @@ use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use super::UiFrameContext;
 use super::coordinates::{absolute_node_coordinates, content_rect};
 use super::layout::{canvas_layout_size, canvas_size, canvas_window_placement};
-use super::style::{UiMediaPreferences, media_for_canvas, resolve_styles_for_canvas};
+use super::style::{CanvasMotionBatch, UiMediaPreferences, media_for_canvas, resolve_styles_with_motion};
 
 /// What a mounted canvas knows of its mount.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -183,7 +183,17 @@ pub fn place(
     entity: Entity,
     frame_context: &UiFrameContext,
     preferences: UiMediaPreferences,
-    time_secs: f64,
+    _time_secs: f64,
+) {
+    place_with_motion(store, entity, frame_context, preferences, None);
+}
+
+pub(crate) fn place_with_motion(
+    store: &mut UiDocumentStore,
+    entity: Entity,
+    frame_context: &UiFrameContext,
+    preferences: UiMediaPreferences,
+    motion: Option<&mut CanvasMotionBatch>,
 ) {
     let Some(target) = store
         .get(entity)
@@ -204,7 +214,7 @@ pub fn place(
     mount.placement = placement;
     let media = media_for_canvas(state, frame_context, preferences);
     if state.last_style_environment != Some(media) {
-        resolve_styles_for_canvas(state, media, time_secs);
+        resolve_styles_with_motion(state, media, motion);
     }
 }
 

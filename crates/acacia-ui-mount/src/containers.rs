@@ -104,8 +104,17 @@ fn measure(state: &MountedUiInstance) -> Vec<Option<ContainerBox>> {
 pub fn settle(
     state: &mut MountedUiInstance,
     media: MediaEnvironment,
-    time_secs: f64,
+    _time_secs: f64,
     history: &mut Vec<Vec<Option<ContainerBox>>>,
+) -> bool {
+    settle_with_motion(state, media, history, None)
+}
+
+pub(crate) fn settle_with_motion(
+    state: &mut MountedUiInstance,
+    media: MediaEnvironment,
+    history: &mut Vec<Vec<Option<ContainerBox>>>,
+    motion: Option<&mut crate::systems::style::CanvasMotionBatch>,
 ) -> bool {
     // A document with no query container in it before or after this pass has
     // no query to answer differently, whatever its rules ask, and measuring it
@@ -155,6 +164,6 @@ pub fn settle(
     for node in readers {
         state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
     }
-    crate::systems::style::resolve_styles_for_canvas(state, media, time_secs);
+    crate::systems::style::resolve_styles_with_motion(state, media, motion);
     state.any_dirty(DirtyFlags::LAYOUT_DIRTY)
 }

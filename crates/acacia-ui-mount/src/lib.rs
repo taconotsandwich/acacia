@@ -8,6 +8,7 @@ pub mod element_image;
 pub mod extension;
 pub mod geometry_cache;
 pub mod inspection;
+pub mod motion;
 pub mod mounted;
 pub mod packages;
 pub mod popup;
@@ -33,7 +34,7 @@ pub use acacia_ui_core::{
     CascadingStyleSheets, CompiledBindingKind, CompiledUiDocument, CompiledUiDocumentLoader, CssLoader, DomNode,
     DomNodeKind, DomTree, PseudoState,
 };
-use acacia_ui_core::{animation, css_loader, dom, transition};
+use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_style::{
     HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
     keyword_identity, longhand_id,
