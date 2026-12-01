@@ -171,6 +171,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             world_size: [3.0, 2.0],
             depth_test: false,
             face_camera: true,
+            clock: None,
         },
     );
 
@@ -239,6 +240,155 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(canvas.world_size, [3.0, 2.0]);
     assert!(!canvas.depth_test);
     assert!(canvas.face_camera);
+    assert_eq!(canvas.clock, None);
+    assert_eq!(canvas.effective_clock(), acacia_core::ClockId::GAME);
+}
+
+#[test]
+fn canvas_clock_defaults_by_space_and_round_trips_override() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+
+    // Missing Clock key defaults to None -> "real" in screen space.
+    let overlay_e = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    value.as_table_mut().unwrap().remove("Clock");
+    (descriptor.deserialize_fn)(&mut app.world, overlay_e, &value).unwrap();
+    {
+        let overlay = app.world.get_component::<UICanvas>(overlay_e).unwrap();
+        assert_eq!(overlay.clock, None);
+        assert_eq!(overlay.effective_clock(), acacia_core::ClockId::REAL);
+    }
+
+    // Explicit custom clock override round-trips through serialize/deserialize.
+    let custom_e = app.world.spawn();
+    let mut custom_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    custom_value
+        .as_table_mut()
+        .unwrap()
+        .insert("Clock".to_string(), acacia_binary::Value::String("ui".to_string()));
+    (descriptor.deserialize_fn)(&mut app.world, custom_e, &custom_value).unwrap();
+    {
+        let custom = app.world.get_component::<UICanvas>(custom_e).unwrap();
+        let ui_clock = acacia_core::ClockId::new("ui").unwrap();
+        assert_eq!(custom.clock, Some(ui_clock));
+        assert_eq!(custom.effective_clock(), ui_clock);
+    }
+    let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&app.world, custom_e)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        encoded.as_table().unwrap().get("Clock"),
+        Some(&acacia_binary::Value::String("ui".to_string()))
+    );
+
+    // Invalid clock name is rejected.
+    let bad_e = app.world.spawn();
+    let mut bad_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    bad_value
+        .as_table_mut()
+        .unwrap()
+        .insert("Clock".to_string(), acacia_binary::Value::String(" ui".to_string()));
+    assert!((descriptor.deserialize_fn)(&mut app.world, bad_e, &bad_value).is_err());
+}
+
+#[test]
+fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_zero() {
+    let ui_clock = acacia_core::ClockId::new("ui").unwrap();
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let doc_bytes = acacia_ui_mount::test_support::compiled_bytes(
+        r#"<html><head><style>
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #box { opacity: 0; animation-name: fade; animation-duration: 1s; animation-timing-function: linear; }
+        </style></head><body><div id="box">hi</div></body></html>"#,
+    );
+    let screen_doc_id = AssetId::new();
+    let world_doc_id = AssetId::new();
+    let custom_doc_id = AssetId::new();
+    let (screen_doc, world_doc, custom_doc) = {
+        let server = app.world.resource::<acacia_loader::AssetServer>();
+        (
+            server.load_from_bytes::<CompiledUiDocument>(screen_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUiDocument>(world_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUiDocument>(custom_doc_id, &doc_bytes),
+        )
+    };
+
+    let make_canvas = |doc, mode, placement, clock| UICanvas {
+        document: doc,
+        mode,
+        scale_mode: CanvasScaleMode::ConstantPixelSize,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: placement,
+        reference_resolution: [800.0, 600.0],
+        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: false,
+        face_camera: false,
+        clock,
+    };
+
+    let screen_e = app.world.spawn();
+    app.world
+        .add_component(screen_e, make_canvas(screen_doc, RenderMode::ScreenSpaceOverlay, None, None));
+
+    let placement = app.world.spawn();
+    let world_e = app.world.spawn();
+    app.world.add_component(
+        world_e,
+        make_canvas(world_doc, RenderMode::WorldSpace, Some(placement), None),
+    );
+
+    let custom_e = app.world.spawn();
+    app.world.add_component(
+        custom_e,
+        make_canvas(custom_doc, RenderMode::ScreenSpaceOverlay, None, Some(ui_clock)),
+    );
+
+    {
+        let mut time = app.world.resource_mut::<acacia_app::Time>();
+        time.add_clock(ui_clock).unwrap();
+        time.set_clock_scale(ui_clock, 2.0).unwrap();
+        time.set_scale(0.0).unwrap();
+    }
+
+    // First update at t = 0 starts the animations on all three canvases.
+    app.update();
+    // Advance wall dt by 0.25s while game clock scale is 0.0.
+    app.world
+        .resource_mut::<acacia_app::Time>()
+        .advance_seconds_before_schedule(0.25);
+    app.update();
+
+    let opacity_of = |entity| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        let node = state.element_handle("box").unwrap();
+        let idx = state.resolve(node).unwrap();
+        state.nodes[idx as usize].computed_style.opacity
+    };
+
+    let close = |actual: f32, expected: f32| {
+        assert!((actual - expected).abs() < 1e-4, "expected {expected}, got {actual}");
+    };
+    close(opacity_of(world_e), 0.0);
+    close(opacity_of(screen_e), 0.25);
+    close(opacity_of(custom_e), 0.5);
 }
 
 /// Mount a tree the runtime built itself, so the dirty column it owns can be

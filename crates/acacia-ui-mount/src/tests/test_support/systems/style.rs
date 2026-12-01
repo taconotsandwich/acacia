@@ -24,6 +24,7 @@ pub fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> M
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     )
 }

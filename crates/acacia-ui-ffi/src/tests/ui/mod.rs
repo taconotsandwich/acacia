@@ -191,3 +191,79 @@ fn presentation_actions_read_names_a_bad_output_buffer() {
         assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
     }
 }
+
+#[test]
+fn canvas_clock_ffi_defaults_by_space_and_allows_override_and_reset() {
+    let mut world = setup();
+    enter_world(&mut world, |scope| {
+        let overlay = scope.with_mut(|world| world.spawn());
+        let mut data = default_ffi_canvas();
+        data.document_id = [7; 16];
+        assert_eq!(
+            acacia_ui_canvas_add(FfiEntity::from(overlay), Some(&data)),
+            StatusCode::Ok
+        );
+
+        let mut buf = [0_u8; 64];
+        let mut len = 0_u32;
+        unsafe {
+            assert_eq!(
+                acacia_ui_canvas_get_clock(FfiEntity::from(overlay), buf.as_mut_ptr(), 64, Out::from(&mut len)),
+                StatusCode::Ok
+            );
+            assert_eq!(len, 0);
+            assert_eq!(
+                acacia_ui_canvas_get_effective_clock(
+                    FfiEntity::from(overlay),
+                    buf.as_mut_ptr(),
+                    64,
+                    Out::from(&mut len)
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(&buf[..len as usize], b"real");
+
+            assert_eq!(
+                acacia_ui_canvas_set_clock(FfiEntity::from(overlay), b"ui".as_ptr(), 2),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_ui_canvas_get_clock(FfiEntity::from(overlay), buf.as_mut_ptr(), 64, Out::from(&mut len)),
+                StatusCode::Ok
+            );
+            assert_eq!(&buf[..len as usize], b"ui");
+            assert_eq!(
+                acacia_ui_canvas_get_effective_clock(
+                    FfiEntity::from(overlay),
+                    buf.as_mut_ptr(),
+                    64,
+                    Out::from(&mut len)
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(&buf[..len as usize], b"ui");
+
+            // Empty name clears the override back to space default.
+            assert_eq!(
+                acacia_ui_canvas_set_clock(FfiEntity::from(overlay), core::ptr::null(), 0),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_ui_canvas_get_clock(FfiEntity::from(overlay), buf.as_mut_ptr(), 64, Out::from(&mut len)),
+                StatusCode::Ok
+            );
+            assert_eq!(len, 0);
+            assert_eq!(
+                acacia_ui_canvas_get_effective_clock(
+                    FfiEntity::from(overlay),
+                    buf.as_mut_ptr(),
+                    64,
+                    Out::from(&mut len)
+                ),
+                StatusCode::Ok
+            );
+            assert_eq!(&buf[..len as usize], b"real");
+        }
+    })
+    .expect("no world is bound");
+}

@@ -30,14 +30,15 @@ pub struct UiTransitionScratch {
 impl Resource for UiTransitionScratch {}
 
 pub fn ui_transition_system(world: &mut World) {
-    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
     let mut scratch = world.remove_resource::<UiTransitionScratch>().unwrap_or_default();
 
     {
         let resources = world.resources();
+        let time = resources.borrow::<Time>();
         let mut stream = resources.borrow_mut::<UiActionStream>();
         if let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() {
             for (&canvas, state) in store.iter_mut() {
+                let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
                 tick_transitions_for_canvas(state, time_secs, &mut scratch.empty_nodes);
                 motion_events::publish(state, stream.as_deref_mut(), canvas);
             }

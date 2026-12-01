@@ -29,6 +29,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     app.world.resource_mut::<UiPresentationForwarder>().present(canvas);

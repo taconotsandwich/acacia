@@ -177,13 +177,13 @@ pub fn ui_css_restyle_system(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 pub fn ui_style_resolution_system(world: &mut World) {
-    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
     let preferences = world
         .get_resource::<UiMediaPreferences>()
         .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
     let frame_context = super::ui_frame_context(world);
 
     let resources = world.resources();
+    let time = resources.borrow::<Time>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -193,6 +193,7 @@ pub fn ui_style_resolution_system(world: &mut World) {
         // so the values that read it are resolved again once it is known.
         state.settle_layout_structure();
         let media = media_for_canvas(state, &frame_context, preferences);
+        let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
         resolve_styles_for_canvas(state, media, time_secs);
     }
 }

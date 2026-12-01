@@ -32,6 +32,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_current_frame();
         #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_get_clock();
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_just_finished();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_pause();
@@ -48,6 +50,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_resume();
         #[cfg(feature = "acacia-animation2d")]
+        fn acacia_animator2d_set_clock();
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
         #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_stop_playback();
@@ -61,6 +65,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_diagnostics();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_get_clock();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_float();
         #[cfg(feature = "acacia-animation3d")]
@@ -109,6 +115,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_seek_state();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_bool();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_clock();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_float();
         #[cfg(feature = "acacia-animation3d")]
@@ -3335,6 +3343,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_advance();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_advance_clock();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_advance_manual();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_binding_register();
@@ -3425,6 +3435,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_get();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_canvas_get_clock();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_canvas_get_effective_clock();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_mount_get();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_mount_set();
@@ -3432,6 +3446,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_canvas_remove();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_set();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_canvas_set_clock();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_render_texture_set();
         #[cfg(feature = "acacia-ui")]
@@ -3602,6 +3618,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_current_frame as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_get_clock as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_just_finished as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_pause as *const () as usize);
@@ -3618,6 +3636,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_resume as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
+    black_box(acacia_animator2d_set_clock as *const () as usize);
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
     #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_stop_playback as *const () as usize);
@@ -3631,6 +3651,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_bool as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_get_clock as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_float as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -3679,6 +3701,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_seek_state as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_bool as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_clock as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_float as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
@@ -6905,6 +6929,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_advance as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_advance_clock as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_advance_manual as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_binding_register as *const () as usize);
@@ -6995,6 +7021,10 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_get as *const () as usize);
     #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_canvas_get_clock as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_canvas_get_effective_clock as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_mount_get as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_mount_set as *const () as usize);
@@ -7002,6 +7032,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_canvas_remove as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_set as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_canvas_set_clock as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_render_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]

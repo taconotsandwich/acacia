@@ -18,7 +18,10 @@ use helpers::{
 
 #[path = "ui/canvas.rs"]
 mod canvas;
-pub use canvas::{acacia_ui_canvas_add, acacia_ui_canvas_get, acacia_ui_canvas_remove, acacia_ui_canvas_set};
+pub use canvas::{
+    acacia_ui_canvas_add, acacia_ui_canvas_get, acacia_ui_canvas_get_clock, acacia_ui_canvas_get_effective_clock,
+    acacia_ui_canvas_remove, acacia_ui_canvas_set, acacia_ui_canvas_set_clock,
+};
 
 #[path = "ui/mount.rs"]
 mod mount;
@@ -70,8 +73,11 @@ acacia_scripting_core::domain_ffi_exports! {
     exports: [
         acacia_ui_canvas_add,
         acacia_ui_canvas_get,
+        acacia_ui_canvas_get_clock,
+        acacia_ui_canvas_get_effective_clock,
         acacia_ui_canvas_remove,
         acacia_ui_canvas_set,
+        acacia_ui_canvas_set_clock,
         acacia_ui_canvas_mount_get,
         acacia_ui_canvas_mount_set,
         acacia_ui_presentation_actions_read,

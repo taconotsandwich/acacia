@@ -96,6 +96,38 @@ params = [
 doc = "Remove the UICanvas component from an entity."
 
 [[functions]]
+name = "acacia_ui_canvas_get_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the optional clock override name on a UICanvas (empty when using the space default)."
+
+[[functions]]
+name = "acacia_ui_canvas_set_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Set or clear (empty name) the clock override on a UICanvas."
+
+[[functions]]
+name = "acacia_ui_canvas_get_effective_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the resolved effective clock domain name driving a UICanvas."
+
+[[functions]]
 name = "acacia_ui_canvas_mount_get"
 returns = "StatusCode"
 params = [

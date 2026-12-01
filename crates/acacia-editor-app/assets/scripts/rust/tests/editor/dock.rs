@@ -217,6 +217,7 @@ fn open_panel_window(
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     let mut scripts = acacia_script_fields::PendingScriptFields::default();

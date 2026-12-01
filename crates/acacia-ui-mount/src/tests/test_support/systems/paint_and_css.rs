@@ -109,6 +109,7 @@ pub fn input_canvas_scaled(
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
 

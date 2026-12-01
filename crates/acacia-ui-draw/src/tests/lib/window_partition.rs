@@ -78,6 +78,7 @@ fn mount_canvas(
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let entity = world.spawn();

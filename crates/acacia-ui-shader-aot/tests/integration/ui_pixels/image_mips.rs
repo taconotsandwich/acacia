@@ -91,6 +91,7 @@ fn authored(markup: &str, scale_factor: f64) -> World {
             world_size: [1.0; 2],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let mut world = World::new();

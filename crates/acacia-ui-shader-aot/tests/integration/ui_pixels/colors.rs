@@ -93,6 +93,7 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
             world_size: [1.0; 2],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let handle = state.element_handle("dynamic").unwrap();

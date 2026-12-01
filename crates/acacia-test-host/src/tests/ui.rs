@@ -34,6 +34,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_ui_mount::ClockId::REAL,
         },
     );
     let mut world = World::new();

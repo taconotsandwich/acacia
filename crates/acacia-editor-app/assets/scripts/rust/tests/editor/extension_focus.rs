@@ -309,6 +309,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     acacia_ui_mount::set_canvas_mount(

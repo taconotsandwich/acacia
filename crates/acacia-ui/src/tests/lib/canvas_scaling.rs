@@ -29,6 +29,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );
@@ -98,6 +99,7 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );
@@ -147,6 +149,7 @@ fn layout_size_for_screen_match_mode(
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );
@@ -214,6 +217,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );
@@ -267,6 +271,7 @@ fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );
@@ -329,6 +334,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );
@@ -385,6 +391,7 @@ fn screen_space_camera_authoring_preview_layout_uses_target_size() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );

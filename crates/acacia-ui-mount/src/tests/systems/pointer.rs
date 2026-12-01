@@ -27,6 +27,7 @@ fn canvas_state_layout_root_follows_dom_root() {
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
 
@@ -108,6 +109,7 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let mut preview = UiScreenCameraAuthoringPreview::default();
@@ -148,6 +150,7 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let mut sizes = HashMap::new();

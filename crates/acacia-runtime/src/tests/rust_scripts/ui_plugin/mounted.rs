@@ -53,6 +53,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: None,
         },
     );
     entity

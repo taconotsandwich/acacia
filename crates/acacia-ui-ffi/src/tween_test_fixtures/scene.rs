@@ -45,6 +45,7 @@ pub fn install(world: &mut World) -> (Entity, UiElementId, UiElementId) {
             world_size: [8., 6.],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let first = state.element_handle("first").unwrap();
@@ -68,6 +69,7 @@ pub fn install(world: &mut World) -> (Entity, UiElementId, UiElementId) {
             world_size: [8., 6.],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     if world.get_resource::<UiDocumentStore>().is_none() {

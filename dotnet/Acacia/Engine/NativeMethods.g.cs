@@ -787,6 +787,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Write the clock domain name driving this animator.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_animator3d_get_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    /// <summary>Assign the clock domain name driving this animator.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator3d_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_animator3d_set_clock(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_clock_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_clock_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
     /// <summary>Read who sets the animator's bone LOD level (0 = view, 1 = manual).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_lod_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1550,6 +1598,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_speed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Write the clock domain name driving an entity's Animator2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_animator2d_get_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
+    /// <summary>Assign the clock domain name driving an entity's Animator2D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_animator2d_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_animator2d_set_clock(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_clock_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_clock_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_clock", __ffiStart);
         }
     }
 
@@ -39585,6 +39681,29 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_advance_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tween_advance_clock_native(double delta, IntPtr name_ptr, int name_len, byte phase);
+
+    internal static StatusCode acacia_tween_advance_clock(double delta, IntPtr name_ptr, int name_len, byte phase)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_advance_clock_native(delta, name_ptr, name_len, phase);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_advance_clock_native(delta, name_ptr, name_len, phase);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_advance_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_dispatch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tween_dispatch_native();
@@ -40343,6 +40462,78 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_remove", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the optional clock override name on a UICanvas (empty when using the space default).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_canvas_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_canvas_get_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_get_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_get_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Set or clear (empty name) the clock override on a UICanvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_canvas_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_ui_canvas_set_clock(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_set_clock_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_set_clock_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_set_clock", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Write the resolved effective clock domain name driving a UICanvas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get_effective_clock")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_canvas_get_effective_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_canvas_get_effective_clock(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_get_effective_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_get_effective_clock_native(entity, out_ptr, out_cap, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_get_effective_clock", __ffiStart);
         }
     }
 

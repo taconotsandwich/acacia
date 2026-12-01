@@ -25,15 +25,14 @@ pub fn ui_input_system(world: &mut World) {
     // it is settled before the frame's input is routed rather than inside it.
     focus::settle::settle(world);
     let frame_context = ui_frame_context(world);
-    let now = world
-        .get_resource::<acacia_app::Time>()
-        .map_or(0.0, |time| time.total_secs());
-
     let order = acacia_ui_mount::systems::mount::routing_order(world);
     let mut answers: Vec<WindowAnswer> = Vec::new();
-    for (window, canvases) in &order {
-        if let Some(answer) = route_window(world, &frame_context, *window, canvases, now) {
-            answers.push(answer);
+    {
+        let time = world.get_resource::<acacia_app::Time>();
+        for (window, canvases) in &order {
+            if let Some(answer) = route_window(world, &frame_context, *window, canvases, time.as_deref()) {
+                answers.push(answer);
+            }
         }
     }
 
@@ -68,16 +67,20 @@ pub fn ui_input_system(world: &mut World) {
         text_edit::sync_window_text_input(world, answer.window, answer.any_focused_input, answer.candidate_area);
         window::sync_window_cursor(world, answer.window, &answer.cursor);
     }
-    request_tooltip_frame(world, now);
+    request_tooltip_frame(world, world.get_resource::<acacia_app::Time>().as_deref());
     acacia_ui_mount::systems::selection_actions::flush_world(world);
 }
 
 /// Ask for the frame the earliest waiting tooltip opens on.
-fn request_tooltip_frame(world: &World, now: f64) {
+fn request_tooltip_frame(world: &World, time: Option<&acacia_app::Time>) {
     let wait = world.get_resource::<UiDocumentStore>().and_then(|store| {
         store
             .iter()
-            .filter_map(|(_, state)| popup::tooltip_wait(state, now))
+            .filter_map(|(_, state)| {
+                let scale = acacia_ui_mount::systems::active_clock_scale(time, state.clock)?;
+                let now = acacia_ui_mount::systems::clock_time_secs(time, state.clock);
+                popup::tooltip_wait(state, now).map(|delay| delay / f64::from(scale))
+            })
             .reduce(f64::min)
     });
     let Some(wait) = wait.and_then(|wait| std::time::Duration::try_from_secs_f64(wait).ok()) else {
