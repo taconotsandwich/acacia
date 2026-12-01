@@ -75,7 +75,7 @@ acacia-window = { path = "../acacia-window" }
 # Tests author `<video>` documents the way a project does: markup compiled
 # against the manifest a video-selecting build assembles.
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
-acacia-ui-authoring = { path = "../acacia-ui-authoring", features = ["acacia-video"] }
+acacia-ui-authoring = { path = "../acacia-ui-authoring" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 crossbeam-channel.workspace = true

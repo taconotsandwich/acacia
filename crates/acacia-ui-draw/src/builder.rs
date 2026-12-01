@@ -290,11 +290,13 @@ impl DrawListBuilder {
         self.draw_list.text_instances.push(text);
     }
 
-    pub(super) fn push_line_text(&mut self, text: UiTextInstance, baseline: Option<f32>) {
+    pub(super) fn push_line_text_with_sdf(&mut self, text: UiTextInstance, baseline: Option<f32>, sdf_px_range: f32) {
+        let index = self.draw_list.text_instances.len();
         if let Some(baseline) = baseline {
-            self.draw_list
-                .text_baselines
-                .insert(self.draw_list.text_instances.len(), baseline);
+            self.draw_list.text_baselines.insert(index, baseline);
+        }
+        if sdf_px_range > 0.0 {
+            self.draw_list.text_sdf_ranges.insert(index, sdf_px_range);
         }
         self.push_text(text);
     }

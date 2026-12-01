@@ -21,8 +21,13 @@ use acacia_ui_editor::ui_document::{
 /// names the file it read.
 const DOCUMENT_PATH: &str = "assets/ui/hud.html";
 
+fn register_video_authoring() {
+    acacia_ui_authoring::register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
+}
+
 #[test]
 fn inserts_video_template_with_tag_class_and_css() {
+    register_video_authoring();
     const MARKUP: &str = r#"<html>
   <head>
     <style>
@@ -102,6 +107,7 @@ const NOTE: &str = r#"<label data-acacia-id="note">note</label>"#;
 /// Nothing here shortcuts the trip: the manifest is the editor's own, which is
 /// the importer's assembly, and the compile is the one the import performs.
 fn shipped_bytes(markup: &str) -> Vec<u8> {
+    register_video_authoring();
     let manifest = authoring_manifest().expect("this build selected the UI package");
     compile_ui_document(DOCUMENT_PATH, markup, manifest)
         .expect("the authored document compiles")

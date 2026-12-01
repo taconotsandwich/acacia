@@ -213,6 +213,59 @@ fn a_blurred_text_shadow_fades_where_a_hard_one_cuts() {
     }
 }
 
+/// Transparent text casts its blurred shadow without drawing foreground ink, and
+/// translucent text casts its shadow at full strength rather than faded by the
+/// foreground alpha.
+#[test]
+fn transparent_and_translucent_text_cast_full_blurred_shadows() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let opaque = label(&gpu, "H", "text-shadow: 6px 6px 4px red;");
+    let transparent = label(&gpu, "H", "color: transparent; text-shadow: 6px 6px 4px red;");
+    let translucent = label(
+        &gpu,
+        "H",
+        "color: rgba(255, 255, 255, 0.5); text-shadow: 6px 6px 4px red;",
+    );
+    let plain = label(&gpu, "H", "");
+
+    let plain = plain.as_chunks::<4>().0;
+    let opaque = opaque.as_chunks::<4>().0;
+    let transparent = transparent.as_chunks::<4>().0;
+    let translucent = translucent.as_chunks::<4>().0;
+
+    assert!(
+        !transparent.iter().any(|pixel| pixel[1] > 8 || pixel[2] > 8),
+        "color: transparent must draw no white foreground pixels"
+    );
+    let tinted = |pixel: &[u8; 4]| pixel[0] >= 8 && pixel[1] < 8 && pixel[2] < 8;
+    let red_pixels = transparent.iter().filter(|pixel| tinted(pixel)).count();
+    let bright_red = transparent.iter().filter(|pixel| is_red(pixel)).count();
+    assert!(
+        red_pixels > 150 && bright_red > 10,
+        "transparent text must still cast a full blurred red shadow: {red_pixels} tinted, {bright_red} bright"
+    );
+    for ((plain, opaque), (transparent, translucent)) in
+        plain.iter().zip(opaque).zip(transparent.iter().zip(translucent))
+    {
+        if plain[..3] == [0, 0, 0] {
+            for channel in 0..4 {
+                assert!(
+                    transparent[channel].abs_diff(opaque[channel]) <= 2,
+                    "transparent blurred shadow must match opaque cast outside foreground: \
+                     opaque={opaque:?}, transparent={transparent:?}"
+                );
+                assert!(
+                    translucent[channel].abs_diff(opaque[channel]) <= 2,
+                    "translucent blurred shadow must match opaque cast outside foreground: \
+                     opaque={opaque:?}, translucent={translucent:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn a_fitted_line_shrinks_into_its_box() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
@@ -259,6 +312,68 @@ fn a_text_range_paints_its_run_in_its_class_colour() {
     let plain = field(&gpu, &[]);
     let ranged = field(&gpu, &[(1..2, "hot")]);
     assert_only_the_middle_letter_is_red(&plain, &ranged);
+}
+
+#[test]
+fn geometric_precision_scales_crisp_sdf_while_small_screen_text_stays_bitmap() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let draw_small = |css_extra: &str| {
+        let css = format!(
+            "#image {{ display: none; }} \
+             #label {{ position: absolute; left: 2px; top: 2px; font-size: 10px; line-height: 12px; \
+             color: white; {css_extra} }}"
+        );
+        let mut fixture = gallery::authored(&css, r#"<span id="label">O</span>"#, false, SIZE);
+        ui_style_resolution_system(&mut fixture);
+        ui_layout_system(&mut fixture);
+        ui_text_shaping_system(&mut fixture);
+        ui_paint_system(&mut fixture);
+        let has_sdf = !fixture.resource::<UiDrawList>().text_sdf_ranges.is_empty();
+        (draw(&gpu, fixture), has_sdf)
+    };
+
+    let (small_auto, small_auto_sdf) = draw_small("text-rendering: auto;");
+    let (small_speed, small_speed_sdf) = draw_small("text-rendering: optimizeSpeed;");
+    assert!(!small_auto_sdf && !small_speed_sdf, "small screen text stays bitmap");
+    assert_eq!(
+        small_auto, small_speed,
+        "unscaled auto screen text uses bitmap identically"
+    );
+
+    let zoom = "transform-origin: top left; transform: scale(6);";
+    let (zoomed_bitmap, bitmap_sdf) = draw_small(&format!("text-rendering: optimizeSpeed; {zoom}"));
+    let (zoomed_sdf, geo_sdf) = draw_small(&format!("text-rendering: geometricPrecision; {zoom}"));
+    assert!(!bitmap_sdf && geo_sdf, "geometricPrecision emits SDF ranges");
+
+    let mid_grey = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] >= 20 && px[0] <= 235)
+            .count()
+    };
+    let solid_white = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] >= 250 && px[1] >= 250 && px[2] >= 250)
+            .count()
+    };
+    let sdf_grey = mid_grey(&zoomed_sdf);
+    let bmp_grey = mid_grey(&zoomed_bitmap);
+    let sdf_solid = solid_white(&zoomed_sdf);
+    assert!(
+        sdf_solid > 100,
+        "zoomed geometricPrecision must fill crisp solid strokes: {sdf_solid}"
+    );
+    assert!(
+        sdf_grey * 2 < bmp_grey,
+        "zoomed SDF edge band ({sdf_grey} mid-grey pixels) must stay much sharper than upscaled bitmap ({bmp_grey})"
+    );
 }
 
 /// A selection a script makes in a focused field is drawn in the colour its

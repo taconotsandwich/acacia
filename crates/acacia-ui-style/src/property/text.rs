@@ -315,3 +315,14 @@ pub enum FontSizeFit {
     /// The text is shaped at a size from `min` to `max` pixels.
     Range { min: f32, max: f32 },
 }
+
+/// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
+/// or resolution-independent geometric precision via SDF.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TextRendering {
+    #[default]
+    Auto,
+    OptimizeSpeed,
+    OptimizeLegibility,
+    GeometricPrecision,
+}

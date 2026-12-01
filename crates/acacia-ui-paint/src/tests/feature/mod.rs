@@ -220,6 +220,40 @@ fn a_window_graph_builds_passes_only_for_its_own_canvases() {
     assert_eq!(overlay_passes(&world), 2);
 }
 
+#[test]
+fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
+    let second = acacia_window::WindowId(1);
+    let mut world = World::new();
+    let mut list = UiDrawList::new();
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 0.5);
+    list.layers.grow(layer, [0.0, 0.0, 16.0, 16.0]);
+    list.layers.close(layer, 0);
+    world.insert_resource(list);
+    world.insert_resource(UiScreenCameraDrawList {
+        entries: vec![
+            entry_named(1, PRIMARY_WINDOW_ID),
+            entry_named(2, second),
+            entry_named(3, second),
+        ],
+    });
+    let screen_camera_passes = |world: &World| {
+        let mut graph = RenderGraph::new(64, 64);
+        graph.add_pass("scene", |builder| {
+            builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        });
+        UiScreenCameraTargetFeature::new("ldr", false).build(&mut graph, world);
+        let names = acacia_render::debug::pass_names(&graph);
+        let main_passes = names.iter().filter(|&&name| name == "ui_screen_camera").count();
+        let layer_passes = names.iter().filter(|&&name| name.starts_with("ui_layer_")).count();
+        (main_passes, layer_passes)
+    };
+
+    world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+    assert_eq!(screen_camera_passes(&world), (1, 1));
+    world.insert_resource(CurrentRenderWindow(second));
+    assert_eq!(screen_camera_passes(&world), (2, 0));
+}
+
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world_size() {

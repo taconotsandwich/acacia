@@ -32,13 +32,26 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     super::super::an_element_that_names_a_rule_runs_what_the_rule_says();
     super::super::an_authored_direction_reaches_the_shaper();
     super::super::an_authored_transform_decides_the_text_that_is_shaped();
+    super::super::text_rendering_selects_sdf_for_geometric_precision_and_world_space();
     super::super::a_transformed_box_is_pointed_at_where_it_is_drawn();
     super::super::a_tilted_box_is_pointed_at_where_its_near_edge_is_drawn();
+    super::super::perspective_origin_shifts_the_projected_near_edge();
     super::super::a_box_turned_away_with_its_back_hidden_is_not_pointed_at();
     super::super::the_pointer_stops_at_the_shapes_edge();
+    acacia_ui_draw::test_support::hit_test_alpha::the_pointer_passes_through_an_image_where_it_is_clearer_than_asked();
+    acacia_ui_draw::test_support::hit_test_alpha::the_alpha_is_read_through_the_fit_and_the_transform();
     super::super::a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask();
     super::super::a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colour();
+    acacia_ui_draw::test_support::text_stroke::a_stroke_paints_over_every_fill_and_reaches_past_it();
+    acacia_ui_draw::test_support::text_shadow::a_shadow_is_every_glyph_again_moved_and_drawn_first();
     super::super::text_shadow::a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs();
+    acacia_ui_draw::test_support::text_shadow::a_transparent_blurred_shadow_casts_through_a_shadow_only_layer();
+    acacia_ui_mount::test_support::systems::font_size_fit::a_fitted_line_takes_the_largest_size_that_fits_its_box();
+    use acacia_ui_mount::test_support::systems::motion_events;
+    motion_events::a_listening_element_hears_its_transition_begin_after_the_delay_and_end();
+    motion_events::an_animation_held_past_its_delay_starts_on_the_frame_it_is_let_go();
+    acacia_ui_input::test_support::a_box_that_contains_its_overscroll_ends_the_scroll_at_itself();
+    acacia_ui_input::test_support::a_pan_is_confined_to_the_axis_the_element_permits();
     super::super::a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter();
     super::super::writing_the_start_angle_turns_the_filled_sector();
 }

@@ -52,7 +52,7 @@ pub use instance::{
     UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform,
     UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance,
     UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
-    UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiRectInstance, UiShadowInstance, UiTextGpuInstance, UiTextInstance,
 };
 pub use layer::{
     COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,

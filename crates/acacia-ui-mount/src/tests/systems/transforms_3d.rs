@@ -49,3 +49,8 @@ fn a_box_behind_the_eye_is_neither_bounded_nor_pointed_at() {
 pub(super) fn a_box_turned_away_with_its_back_hidden_is_not_pointed_at() {
     crate::test_support::systems::a_box_turned_away_with_its_back_hidden_is_not_pointed_at();
 }
+
+#[test]
+fn perspective_origin_shifts_the_projected_near_edge() {
+    crate::test_support::systems::perspective_origin_shifts_the_projected_near_edge();
+}

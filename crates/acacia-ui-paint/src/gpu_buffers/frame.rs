@@ -230,7 +230,7 @@ impl UiFrameBuffers {
             self.text_buffer = Some(frame_buffer(
                 gpu,
                 "ui_text_buffer",
-                (capacity * INSTANCE_SIZE) as u64,
+                (capacity * TEXT_INSTANCE_SIZE) as u64,
                 BufferUsages::STORAGE | BufferUsages::COPY_DST,
             )?);
             self.text_capacity = capacity;

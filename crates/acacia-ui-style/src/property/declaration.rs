@@ -296,4 +296,6 @@ pub enum CssProperty {
     TextShadow(TextShadow),
     /// `font-size-fit`: the range of sizes a text is fitted to its box from.
     FontSizeFit(FontSizeFit),
+    /// `text-rendering`: geometric precision vs pixel-grid bitmap rendering hint.
+    TextRendering(TextRendering),
 }

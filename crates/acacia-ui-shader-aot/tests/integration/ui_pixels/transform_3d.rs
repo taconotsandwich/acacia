@@ -38,3 +38,26 @@ fn a_tilted_card_is_foreshortened_and_its_picture_follows_the_tilt() {
     assert_pixel(&pixels, [44, 32], BLACK, 1);
     assert_pixel(&pixels, [36, 16], BLACK, 1);
 }
+
+#[test]
+fn perspective_origin_moves_the_eye_over_a_tilted_card() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let centered_css = "#image { display: none; } #container { perspective: 64px; } \
+        #card { position: absolute; left: 16px; top: 16px; width: 32px; height: 32px; \
+        object-fit: fill; image-rendering: pixelated; transform: rotateY(60deg); }";
+    let mut centered_world = gallery::authored(centered_css, r#"<img id="card" src="halves.png">"#, false, SIZE);
+    let centered = gallery::draw(&gpu, &mut centered_world);
+    assert_pixel(&centered, [18, 32], BLACK, 1);
+
+    // Moving perspective-origin to the right edge (x = 64) shifts the near left edge
+    // outward to the left across the centre of the left band.
+    let shifted_css = "#image { display: none; } \
+        #container { perspective: 64px; perspective-origin: right 50%; } \
+        #card { position: absolute; left: 16px; top: 16px; width: 32px; height: 32px; \
+        object-fit: fill; image-rendering: pixelated; transform: rotateY(60deg); }";
+    let mut shifted_world = gallery::authored(shifted_css, r#"<img id="card" src="halves.png">"#, false, SIZE);
+    let shifted = gallery::draw(&gpu, &mut shifted_world);
+    assert_pixel(&shifted, [18, 32], BLUE, 2);
+}

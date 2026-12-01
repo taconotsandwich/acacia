@@ -89,6 +89,7 @@ acacia-ui = [
     "acacia-window",
     "dep:acacia-ui-import",
     "dep:acacia-ui-core",
+    "acacia-rendering-import?/ui",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -100,7 +101,6 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video-import",
-    "acacia-ui-authoring/acacia-video",
 ]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
@@ -221,7 +221,6 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Hosts the .NET runtime that runs managed `[AssetImporter]` classes.
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
 acacia-video-import = { path = "../acacia-video-import", optional = true }
-acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", features = [
     "authoring",
 ], optional = true }

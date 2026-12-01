@@ -24,8 +24,10 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 pub mod draw_list;
+pub mod hit_test_alpha;
 pub mod retained_collections;
 pub mod text_shadow;
+pub mod text_stroke;
 pub mod vector_image;
 pub mod vector_path;
 include!("native_controls.rs");

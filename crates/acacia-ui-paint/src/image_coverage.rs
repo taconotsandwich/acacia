@@ -42,19 +42,24 @@ impl UiCoverageMask {
     /// The mask of `texture`, or `None` when its texels are not ones the CPU
     /// can read.
     pub fn of(texture: &Texture) -> Option<Self> {
-        let [width, height] = [texture.width, texture.height];
-        if texture.format != ImageFormat::Rgba8
-            || width == 0
-            || height == 0
-            || texture.data.len() < texture.expected_data_len()
-        {
+        if texture.format != ImageFormat::Rgba8 || texture.data.len() < texture.expected_data_len() {
+            return None;
+        }
+        Self::from_rgba8(texture.width, texture.height, &texture.data)
+    }
+
+    /// Build a coverage mask directly from packed RGBA8 pixels.
+    pub fn from_rgba8(width: u32, height: u32, data: &[u8]) -> Option<Self> {
+        let pixel_count = (width as usize).checked_mul(height as usize)?;
+        let byte_len = pixel_count.checked_mul(4)?;
+        if width == 0 || height == 0 || data.len() < byte_len {
             return None;
         }
         let factor = width.max(height).div_ceil(MAX_CELLS);
         let cells = [width.div_ceil(factor), height.div_ceil(factor)];
         let mut alpha = vec![0u8; cells[0] as usize * cells[1] as usize];
-        let (texels, _) = texture.data.as_chunks::<4>();
-        for (index, [_, _, _, texel_alpha]) in texels.iter().take(texture.pixel_count()).enumerate() {
+        let (texels, _) = data.as_chunks::<4>();
+        for (index, [_, _, _, texel_alpha]) in texels.iter().take(pixel_count).enumerate() {
             let [x, y] = [index as u32 % width, index as u32 / width];
             let cell = &mut alpha[((y / factor) * cells[0] + x / factor) as usize];
             *cell = (*cell).max(*texel_alpha);
@@ -144,10 +149,19 @@ impl UiImageCoverage {
     /// and not built yet. A headless preview with no upload calls this the
     /// way the upload does.
     pub fn record(&mut self, key: &str, texture: &Texture) {
+        self.insert_mask(key, || UiCoverageMask::of(texture));
+    }
+
+    /// Build the mask of `key` from RGBA8 pixels, when wanted and not built yet.
+    pub fn record_rgba8(&mut self, key: &str, width: u32, height: u32, data: &[u8]) {
+        self.insert_mask(key, || UiCoverageMask::from_rgba8(width, height, data));
+    }
+
+    fn insert_mask(&mut self, key: &str, build: impl FnOnce() -> Option<UiCoverageMask>) {
         if !self.is_wanted(key) || self.masks.get(key).is_some() {
             return;
         }
-        if let Some(mask) = UiCoverageMask::of(texture) {
+        if let Some(mask) = build() {
             Arc::make_mut(&mut self.masks.0).insert(key.to_owned(), Arc::new(mask));
         }
     }

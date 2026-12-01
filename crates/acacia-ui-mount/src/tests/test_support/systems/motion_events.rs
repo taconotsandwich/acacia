@@ -90,3 +90,42 @@ pub fn hold_opacity(world: &mut World, entity: Entity, node: u32, value: f64) {
         )
         .expect("opacity takes a number");
 }
+
+pub fn a_listening_element_hears_its_transition_begin_after_the_delay_and_end() {
+    let (mut world, entity, [_, boxed, _]) = moving("", r#"data-on="transition""#);
+    state(&mut world, entity).write_class_at(boxed, "dim", true);
+
+    assert_eq!(frame(&mut world, 0.1), [], "the change waits out its delay");
+    assert_eq!(
+        frame(&mut world, 0.6),
+        [(boxed, UiEventId::Transition, UiEventPhase::Start, opacity())]
+    );
+    assert_eq!(frame(&mut world, 0.5), [], "still moving");
+    assert_eq!(
+        frame(&mut world, 0.6),
+        [(boxed, UiEventId::Transition, UiEventPhase::End, opacity())]
+    );
+    assert_eq!(frame(&mut world, 1.0), [], "an ended movement says nothing more");
+}
+
+pub fn an_animation_held_past_its_delay_starts_on_the_frame_it_is_let_go() {
+    let (mut world, entity, [_, _, spin]) = moving("", r#"data-on="animation""#);
+    state(&mut world, entity).write_class_at(spin, "on", true);
+    frame(&mut world, 0.1);
+    hold_opacity(&mut world, entity, spin, 0.8);
+    assert_eq!(frame(&mut world, 0.6), [], "held past its delay");
+
+    let opacity_id = acacia_ui_style::longhand_id("opacity").expect("a canonical longhand");
+    state(&mut world, entity)
+        .clear_style_at(spin, opacity_id)
+        .expect("opacity is a longhand");
+    assert_eq!(
+        frame(&mut world, 0.1),
+        [(spin, UiEventId::Animation, UiEventPhase::Start, fade())],
+        "it starts for a listener once a value of it shows"
+    );
+    assert_eq!(
+        frame(&mut world, 0.8),
+        [(spin, UiEventId::Animation, UiEventPhase::End, fade())]
+    );
+}

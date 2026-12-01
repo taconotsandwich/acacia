@@ -18,7 +18,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttri
 use super::path::{fill_path, stroke_path};
 use super::{MountedDom, NodeGeometry, UiDocumentStore, linear_rgba};
 use acacia_ui_mount::presentation::{DrawShapes, UiDrawItem};
-use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs};
+use acacia_ui_mount::systems::text::{populate_glyph_atlas, refresh_glyph_uvs, use_sdf_text};
 
 /// Set the text of every draw list that is not yet set for the scale, the faces
 /// and the font it will be drawn with, place its glyphs, and then point every list's
@@ -31,23 +31,32 @@ pub(super) fn shape_draw_lists(store: &mut UiDocumentStore, fonts: &mut FontSyst
     let faces = fonts.face_count();
     for (_, state) in store.iter_mut() {
         let scale = state.atlas_scale;
+        let render_mode = state.render_mode;
         for node in &mut state.nodes {
             let Some(list) = node.draw_list.as_deref_mut() else {
                 continue;
             };
             let style = &node.computed_style;
+            let use_sdf = use_sdf_text(render_mode, style.text_rendering);
             let font = (style.font_family.as_str(), style.font_weight, style.line_height);
             if list.shapes.as_ref().is_some_and(|shapes| {
                 shapes.scale == scale
                     && shapes.faces == faces
                     && (shapes.font.0.as_str(), shapes.font.1, shapes.font.2) == font
+                    && shapes.text.iter().flatten().all(|shaped| shaped.sdf == use_sdf)
             }) {
                 continue;
             }
             let text: Vec<Option<ShapedText>> = list
                 .items
                 .iter()
-                .map(|item| (item.kind == UiDrawKind::Text).then(|| shape(fonts, style, item)))
+                .map(|item| {
+                    (item.kind == UiDrawKind::Text).then(|| {
+                        let mut shaped = shape(fonts, style, item);
+                        shaped.sdf = use_sdf;
+                        shaped
+                    })
+                })
                 .collect();
             for shaped in text.iter().flatten() {
                 populate_glyph_atlas(shaped, fonts, atlas, scale);
@@ -164,7 +173,11 @@ fn append_text(geometry: &mut NodeGeometry, shaped: &ShapedText, origin: [f32; 2
             if glyph.width <= 0.0 || glyph.height <= 0.0 {
                 continue;
             }
-            geometry.text_baselines.insert(geometry.text.len(), origin[1] + line.y);
+            let index = geometry.text.len();
+            geometry.text_baselines.insert(index, origin[1] + line.y);
+            if glyph.sdf_px_range > 0.0 {
+                geometry.text_sdf_ranges.insert(index, glyph.sdf_px_range);
+            }
             geometry.text.push(UiTextInstance {
                 position: [
                     origin[0] + glyph.x + glyph.raster_offset[0],

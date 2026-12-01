@@ -10,8 +10,8 @@ use crate::property::{
     LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
     OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle,
     ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth,
+    TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -94,6 +94,9 @@ pub struct ComputedStyle {
     /// The sizes a text may be shaped at to fit its box's width. Inherited,
     /// as `font-size` is, so it reaches the text nodes under the element.
     pub font_size_fit: FontSizeFit,
+    /// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
+    /// or geometric precision (SDF). Inherited alongside font properties.
+    pub text_rendering: TextRendering,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -379,6 +382,7 @@ impl Default for ComputedStyle {
             text_stroke_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
             font_size_fit: FontSizeFit::None,
+            text_rendering: TextRendering::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,

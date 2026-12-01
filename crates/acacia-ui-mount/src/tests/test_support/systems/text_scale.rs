@@ -58,3 +58,38 @@ pub fn atlas_region(
     let (key, _) = glyph.raster_keys(target_scale);
     world.resource::<GlyphAtlas>().lookup(&key).copied()
 }
+
+pub fn text_rendering_selects_sdf_for_geometric_precision_and_world_space() {
+    let screen_small_doc = r#"<html><head><style>
+        #auto { font-size: 14px; }
+        #speed { font-size: 14px; text-rendering: optimizeSpeed; }
+        #legible { font-size: 14px; text-rendering: optimizeLegibility; }
+        #geo { font-size: 14px; text-rendering: geometricPrecision; }
+    </style></head><body>
+        <div id="auto">Ag</div><div id="speed">Ag</div><div id="legible">Ag</div><div id="geo">Ag</div>
+    </body></html>"#;
+    let (screen_world, screen_entity) = input_canvas(screen_small_doc, 200, 100);
+    let is_sdf = |world: &World, entity: acacia_core::Entity, selector: &str| {
+        let el = node_index(world, entity, selector);
+        let text_node = canvas(world, entity).dom().direct_text_nodes(el).next().unwrap();
+        let instance = canvas(world, entity);
+        let shape = instance.shaped_text.get(&text_node).unwrap();
+        (shape.sdf, shape.lines[0].glyphs[0].sdf_px_range)
+    };
+    assert_eq!(is_sdf(&screen_world, screen_entity, "#auto"), (false, 0.0));
+    assert_eq!(is_sdf(&screen_world, screen_entity, "#speed"), (false, 0.0));
+    assert_eq!(is_sdf(&screen_world, screen_entity, "#legible"), (false, 0.0));
+    let (geo_sdf, geo_range) = is_sdf(&screen_world, screen_entity, "#geo");
+    assert!(geo_sdf && geo_range > 0.0, "geometricPrecision must use SDF");
+
+    let (world_space_world, entity) = input_canvas_with_mode(
+        screen_small_doc,
+        200,
+        100,
+        1.0,
+        crate::canvas::RenderMode::WorldSpace,
+    );
+    let (ws_auto, ws_range) = is_sdf(&world_space_world, entity, "#auto");
+    assert!(ws_auto && ws_range > 0.0, "WorldSpace canvas default text must use SDF");
+    assert_eq!(is_sdf(&world_space_world, entity, "#speed"), (false, 0.0));
+}

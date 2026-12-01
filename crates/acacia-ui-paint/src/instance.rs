@@ -76,6 +76,32 @@ pub struct UiTextInstance {
     pub color: [f32; 4],
 }
 
+/// GPU storage layout for `shaders/ui/ui_text.wgsl`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
+pub struct UiTextGpuInstance {
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    pub uv_min: [f32; 2],
+    pub uv_max: [f32; 2],
+    pub color: [f32; 4],
+    /// `sdf_params[0]` is the full SDF range in atlas texels (`0.0` for bitmap).
+    pub sdf_params: [f32; 4],
+}
+
+impl UiTextGpuInstance {
+    pub fn from_text(instance: UiTextInstance, sdf_px_range: f32) -> Self {
+        Self {
+            position: instance.position,
+            size: instance.size,
+            uv_min: instance.uv_min,
+            uv_max: instance.uv_max,
+            color: instance.color,
+            sdf_params: [sdf_px_range, 0.0, 0.0, 0.0],
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UiImageLength {
     Px(f32),

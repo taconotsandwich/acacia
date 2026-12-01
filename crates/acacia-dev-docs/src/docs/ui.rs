@@ -21,6 +21,10 @@ use super::{Content, Entry, Language, NameList, site_link};
 /// features select: `just docs` selects every package `acacia-ui-authoring` has a
 /// fragment for, the same as a default build.
 pub(super) fn entries() -> Result<Vec<Entry>, String> {
+    #[cfg(feature = "acacia-vfx")]
+    acacia_ui_authoring::register_ui_authoring_fragment(acacia_vfx::unstable::ui::vfx_authoring_fragment);
+    #[cfg(feature = "acacia-video")]
+    acacia_ui_authoring::register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
     let manifest =
         acacia_ui_authoring::ui_authoring_manifest().map_err(|error| format!("UI authoring manifest: {error}"))?;
     Ok(entries_from(&manifest))

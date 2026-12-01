@@ -1,4 +1,4 @@
-use acacia_ui_style::{RangeClass, TextShadow};
+use acacia_ui_style::{FilterOp, RangeClass, TextShadow};
 
 use super::decoration::Rules;
 use super::glyphs::{Ink, LineOrigin, push_line_glyphs, push_line_shadow, range_class};
@@ -248,8 +248,11 @@ pub(super) fn append_shaped_text(
         TextPositioning::Positioned => 0.0,
     };
     // A blurred shadow is the drop shadow of the glyphs, drawn beneath them
-    // by the effect a layer of their own is composited through.
-    let blurred = style.text_shadow.blurred().map(FilterOp::DropShadow);
+    // by the effect a layer of their own is composited through. When any
+    // foreground glyph is translucent or transparent, a DropShadow over the
+    // foreground layer would fade or erase the shadow; instead, emit opaque
+    // shifted shadow casters into their own blurred layer before the glyphs.
+    let blurred = style.text_shadow.blurred();
     if blurred.is_none()
         && let TextShadow::Offset { x, y, color, .. } = style.text_shadow
     {
@@ -263,6 +266,37 @@ pub(super) fn append_shaped_text(
                 baseline: layout.y + line.y + y,
             };
             push_line_shadow(geo, style, line, origin, shadow);
+        }
+    }
+    let all_opaque = all_foreground_glyphs_opaque(&shaped.lines, style, opacity, color, &shaped.ranges, selected);
+    if let Some(shadow) = blurred
+        && !all_opaque
+    {
+        let shadow_rgba = linear_rgba(shadow.color.resolve(color), opacity);
+        if shadow_rgba[3] > 0.0 {
+            let caster_color = [shadow_rgba[0], shadow_rgba[1], shadow_rgba[2], 1.0];
+            let shadow_first = geo.text.len();
+            for line in &shaped.lines {
+                let origin = LineOrigin {
+                    x: layout.x + text_offset_x(line) + shadow.offset_x,
+                    y: layout.y + shadow.offset_y,
+                    baseline: layout.y + line.y + shadow.offset_y,
+                };
+                push_line_shadow(geo, style, line, origin, caster_color);
+            }
+            if shadow_first < geo.text.len() {
+                let deviation = shadow.deviation();
+                let mut effects = vec![UiEffect::Blur(deviation)];
+                if shadow_rgba[3] < 1.0 - f32::EPSILON {
+                    effects.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(shadow_rgba[3])));
+                }
+                geo.text_effects.push(TextEffect {
+                    glyphs: shadow_first..geo.text.len(),
+                    reach: FilterOp::Blur(deviation).reach(),
+                    effects,
+                    shadow_only: true,
+                });
+            }
         }
     }
     let first_glyph = geo.text.len();
@@ -287,13 +321,47 @@ pub(super) fn append_shaped_text(
         };
         push_line_glyphs(geo, style, line, origin, opacity, ink, selected);
     }
-    if let Some(op) = blurred {
-        geo.text_effect = Some(TextEffect {
+    if let Some(shadow) = blurred
+        && all_opaque
+        && first_glyph < geo.text.len()
+    {
+        let op = FilterOp::DropShadow(shadow);
+        geo.text_effects.push(TextEffect {
             glyphs: first_glyph..geo.text.len(),
             reach: op.reach(),
-            effect: super::cache::paint_filter_op(&op, color),
+            effects: vec![super::cache::paint_filter_op(&op, color)],
+            shadow_only: false,
         });
     }
+}
+
+fn all_foreground_glyphs_opaque(
+    lines: &[acacia_ui_text::ShapedLine],
+    style: &ComputedStyle,
+    opacity: f32,
+    color: Color,
+    ranges: &[RangeClass],
+    selected: Option<&SelectedRun>,
+) -> bool {
+    if opacity < 1.0 - f32::EPSILON {
+        return false;
+    }
+    let ink = Ink { color, ranges };
+    for line in lines {
+        for glyph in &line.glyphs {
+            let fill = match selected {
+                Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
+                _ => ink.of(glyph),
+            };
+            if fill.a < 1.0 - f32::EPSILON {
+                return false;
+            }
+            if style.text_stroke_width > 0.0 && style.text_stroke_color.resolve(ink.of(glyph)).a < 1.0 - f32::EPSILON {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// Emit the rules `text-decoration` asks for on one shaped line.
@@ -419,19 +487,30 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
     }
     // The casting glyphs go in a layer of their own, grown to where they are
     // drawn: its reach is what the shadow adds around them.
-    let cast = geo.text_effect.as_ref().filter(|cast| !cast.glyphs.is_empty());
+    let mut active_effect = None;
     for (index, t) in geo.text.iter().enumerate() {
-        if let Some(cast) = cast.filter(|cast| cast.glyphs.start == index) {
-            builder.push_layer(cast.reach, vec![cast.effect.clone()]);
+        if active_effect.is_none()
+            && let Some(cast) = geo
+                .text_effects
+                .iter()
+                .find(|cast| !cast.glyphs.is_empty() && cast.glyphs.start == index)
+        {
+            builder.push_layer(cast.reach, cast.effects_for_opacity(opacity, apply));
             builder.grow_layers_by_instances(text_bounds(&geo.text[cast.glyphs.clone()]));
+            active_effect = Some(cast);
         }
         let mut t = *t;
-        if apply {
+        if apply && !active_effect.is_some_and(|cast| cast.shadow_only) {
             t.color[3] *= opacity;
         }
-        builder.push_line_text(t, geo.text_baselines.get(&index).copied());
-        if cast.is_some_and(|cast| cast.glyphs.end == index + 1) {
+        builder.push_line_text_with_sdf(
+            t,
+            geo.text_baselines.get(&index).copied(),
+            geo.text_sdf_ranges.get(&index).copied().unwrap_or(0.0),
+        );
+        if active_effect.is_some_and(|cast| cast.glyphs.end == index + 1) {
             builder.pop_layer();
+            active_effect = None;
         }
     }
     for (index, r) in geo.over_text_rects.iter().enumerate() {

@@ -13,6 +13,8 @@
 #[cfg(test)]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;
+#[cfg(any(feature = "ui-authoring", feature = "ui"))]
+mod authoring;
 mod budget;
 mod buffer;
 mod compiled;
@@ -41,6 +43,8 @@ mod sub_emitter;
 #[cfg(test)]
 #[path = "tests/support/mod.rs"]
 mod test_support;
+#[cfg(feature = "ui")]
+mod ui;
 mod validate;
 mod value;
 
@@ -78,6 +82,16 @@ pub mod spec {}
 pub mod unstable {
     #[cfg(feature = "shader-authoring")]
     pub use crate::shader_registry::*;
+
+    /// Authoring metadata and mounted UI extension for `<vfx-view>`.
+    #[cfg(any(feature = "ui-authoring", feature = "ui"))]
+    pub mod ui {
+        pub use crate::authoring::{
+            VFX_AUTHORING_OWNER, VFX_AUTHORING_SCHEMA_VERSION, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment,
+        };
+        #[cfg(feature = "ui")]
+        pub use crate::ui::VfxUiExtension;
+    }
 
     /// What a particle system component is built from:
     /// [`define_particle_system!`](crate::define_particle_system) and the

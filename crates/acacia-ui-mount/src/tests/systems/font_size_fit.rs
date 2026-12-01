@@ -6,20 +6,7 @@ use super::*;
 
 #[test]
 fn a_fitted_line_takes_the_largest_size_that_fits_its_box() {
-    let fitted = shape("font-size-fit: 8px 64px;", "Fitted title", 120);
-    let size = shaped_size(&fitted);
-    assert!(
-        (8.0..64.0).contains(&size) && (size * 2.0).fract() == 0.0,
-        "a half-pixel step below the largest size: {size}"
-    );
-    assert!(fitted.width <= 120.0, "the line fits: {}", fitted.width);
-    let larger = shape(&format!("font-size: {}px;", size + 0.5), "Fitted title", 120);
-    assert!(
-        larger.width > 120.0,
-        "half a pixel larger would not fit: {} at {}px",
-        larger.width,
-        size + 0.5
-    );
+    crate::test_support::systems::font_size_fit::a_fitted_line_takes_the_largest_size_that_fits_its_box();
 }
 
 #[test]

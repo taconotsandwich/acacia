@@ -199,6 +199,7 @@ public enum UiPropertyId : uint
     TextStrokeColor = 361,
     TextShadow = 362,
     FontSizeFit = 363,
+    TextRendering = 364,
 
     Perspective = 440,
     PerspectiveOrigin = 441,

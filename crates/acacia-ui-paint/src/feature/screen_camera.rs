@@ -98,7 +98,11 @@ impl RenderFeature for UiScreenCameraTargetFeature {
         let Some(draw_list) = world.get_resource::<UiDrawList>() else {
             return;
         };
-        for entry in entries {
+        let render_window = current_render_window(world);
+        for entry in entries
+            .into_iter()
+            .filter(|entry| entry_targets_render_window(entry, render_window))
+        {
             let canvas = entry.id();
             let plans = Arc::clone(&plans);
             add_ui_layer_passes("camera", target, format, graph, &plans, &draw_list.layers, &entry);

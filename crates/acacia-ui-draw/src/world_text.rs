@@ -45,12 +45,13 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
         } else {
             renderer.max_width * renderer.pixels_per_unit
         };
-        let shaped = shaper.shape(
+        let mut shaped = shaper.shape(
             &mut fonts,
             &PreparedText::verbatim(&renderer.text),
             font.as_ref().map(|font| font.text_attributes()).unwrap_or_default(),
             width,
         );
+        shaped.sdf = true;
         let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
         let entry = UiCanvasDrawEntry {
             entity,
@@ -106,7 +107,7 @@ pub(super) fn append_world_text(
                 if glyph.width <= 0.0 || glyph.height <= 0.0 {
                     continue;
                 }
-                builder.push_line_text(
+                builder.push_line_text_with_sdf(
                     UiTextInstance {
                         position: [glyph.x + glyph.raster_offset[0], glyph.y + glyph.raster_offset[1]],
                         size: [glyph.width, glyph.height],
@@ -115,6 +116,7 @@ pub(super) fn append_world_text(
                         color: text.color,
                     },
                     Some(line.y),
+                    glyph.sdf_px_range,
                 );
             }
         }

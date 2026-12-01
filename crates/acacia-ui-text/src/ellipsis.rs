@@ -227,6 +227,7 @@ fn shape_ellipsis(buffer: &mut Buffer, font_system: &mut FontSystem, attrs: &Att
         height: 0.0,
         uv_min: [0.0, 0.0],
         uv_max: [0.0, 0.0],
+        sdf_px_range: 0.0,
         stroke: GlyphQuad::default(),
     })
 }

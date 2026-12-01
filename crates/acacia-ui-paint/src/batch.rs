@@ -92,6 +92,8 @@ pub struct UiDrawList {
     /// Line baselines in instance coordinates, retained until the final
     /// physical grid is known. Rect entries are text adornments only.
     pub text_baselines: HashMap<usize, f32>,
+    /// SDF distance range in atlas texels per text instance when rendered as SDF.
+    pub text_sdf_ranges: HashMap<usize, f32>,
     pub rect_baselines: HashMap<usize, f32>,
     pub shadow_instances: Vec<UiShadowInstance>,
     pub image_instances: Vec<UiImageDrawInstance>,
@@ -216,6 +218,7 @@ impl UiDrawList {
             path_vertices: Vec::new(),
             text_instances: Vec::new(),
             text_baselines: HashMap::new(),
+            text_sdf_ranges: HashMap::new(),
             rect_baselines: HashMap::new(),
             shadow_instances: Vec::new(),
             image_instances: Vec::new(),
@@ -232,6 +235,7 @@ impl UiDrawList {
         self.path_vertices.clear();
         self.text_instances.clear();
         self.text_baselines.clear();
+        self.text_sdf_ranges.clear();
         self.rect_baselines.clear();
         self.shadow_instances.clear();
         self.image_instances.clear();

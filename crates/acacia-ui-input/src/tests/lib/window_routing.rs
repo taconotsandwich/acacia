@@ -222,3 +222,128 @@ fn the_canvas_drawn_on_top_states_the_windows_pointer() {
         "the window takes the shape of the canvas drawn over the other, not of the one underneath"
     );
 }
+
+#[test]
+fn pointer_capture_releases_when_canvas_retargets_to_another_window() {
+    let (mut world, on_primary, _on_second) =
+        two_window_input_world(&routing_doc("text"), &routing_doc("grab"));
+    let field = node_index(&world, on_primary, "#f");
+
+    pointer_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
+    assert_eq!(
+        held_on(&world, PRIMARY_WINDOW_ID),
+        vec![(on_primary, field)],
+        "pressing on primary window captures on_primary"
+    );
+
+    // Retarget on_primary while the pointer button is still held down on PRIMARY_WINDOW_ID.
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(on_primary).unwrap();
+        state.target_window = SECOND_WINDOW;
+        state.sort_order = 1;
+    }
+    settle_documents(&mut world);
+    pointer_on(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &["LeftButton"]);
+
+    assert!(
+        held_on(&world, PRIMARY_WINDOW_ID).is_empty(),
+        "retargeted canvas must not retain pointer capture on the window it left"
+    );
+    assert!(
+        held_on(&world, SECOND_WINDOW).is_empty(),
+        "moving windows must not fabricate a capture on the destination window either"
+    );
+
+    pointer_on(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &[]);
+    pointer_on(&mut world, SECOND_WINDOW, ON_FIELD, &["LeftButton"]);
+    assert_eq!(
+        held_on(&world, SECOND_WINDOW),
+        vec![(on_primary, field)],
+        "after retargeting, pressing on the destination window captures cleanly"
+    );
+}
+
+#[test]
+fn modal_and_menu_popups_stay_isolated_to_their_own_window() {
+    let (mut world, on_primary, on_second) = two_window_input_world(MODAL_DOC, MODAL_DOC);
+    let opener_primary = node_index(&world, on_primary, "#opener");
+    let opener_second = node_index(&world, on_second, "#opener");
+
+    let dialog = raise(
+        &mut world,
+        on_primary,
+        "#dialog",
+        "#opener",
+        UiPopupBehavior::modal(),
+    );
+    let menu = raise(&mut world, on_second, "#menu", "#field", UiPopupBehavior::menu());
+
+    // Primary's modal blocks hover behind it on primary, never on secondary.
+    pointer_on(&mut world, PRIMARY_WINDOW_ID, [30.0, 10.0], &[]);
+    assert_eq!(canvas(&world, on_primary).hovered_node, None);
+    pointer_on(&mut world, SECOND_WINDOW, [30.0, 10.0], &[]);
+    assert_eq!(
+        canvas(&world, on_second).hovered_node,
+        Some(opener_second),
+        "primary window modal must not block hover on secondary window"
+    );
+
+    // Pressing away on secondary dismisses only secondary's menu, leaving primary's modal intact.
+    click_on(&mut world, SECOND_WINDOW, [150.0, 90.0]);
+    assert!(
+        !up(&world, on_second, menu),
+        "pressing away on secondary closes secondary menu"
+    );
+    assert!(
+        up(&world, on_primary, dialog),
+        "secondary press must not dismiss primary modal"
+    );
+
+    // Re-raise menu on secondary, then press Escape on primary: only primary modal closes.
+    let menu_again = raise(&mut world, on_second, "#menu", "#field", UiPopupBehavior::menu());
+    focus_window(&mut world, PRIMARY_WINDOW_ID);
+    ui_input_system(&mut world);
+    world
+        .resource_mut::<acacia_window::WindowInputFrames>()
+        .begin_frame();
+    window_keys(&mut world, PRIMARY_WINDOW_ID, &["Escape"]);
+    ui_input_system(&mut world);
+    assert!(!up(&world, on_primary, dialog));
+    assert!(
+        up(&world, on_second, menu_again),
+        "Escape on primary must not close secondary menu"
+    );
+    pointer_on(&mut world, PRIMARY_WINDOW_ID, [30.0, 10.0], &[]);
+    assert_eq!(canvas(&world, on_primary).hovered_node, Some(opener_primary));
+}
+
+#[test]
+fn wheel_scroll_remains_isolated_per_window() {
+    let scroll_doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#v { width: 100px; height: 50px; overflow-y: scroll; }
+#c { width: 100px; height: 400px; }
+</style></head><body><div id="v"><div id="c"></div></div></body></html>"#;
+    let (mut world, on_primary, on_second) = two_window_input_world(scroll_doc, scroll_doc);
+
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(SECOND_WINDOW, [25.0, 25.0], &[]);
+    frames.drive_wheel(
+        SECOND_WINDOW,
+        acacia_window::WindowWheel {
+            unit: acacia_window::WindowWheelUnit::Pixels,
+            phase: acacia_window::WindowWheelPhase::Cancelled,
+            delta: [0.0, -40.0],
+        },
+    );
+    ui_input_system(&mut world);
+
+    assert_eq!(offset_of(&world, on_second, "#v"), [0.0, 40.0]);
+    assert_eq!(
+        offset_of(&world, on_primary, "#v"),
+        [0.0, 0.0],
+        "scrolling on secondary window must not move primary window scroll container"
+    );
+}

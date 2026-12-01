@@ -93,3 +93,60 @@ fn standalone_world_text_renders_without_html_or_depth_and_obeys_visibility_and_
     }
     assert!(count > 20, "text must remain visible in a partial viewport");
 }
+
+#[test]
+fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut sdf_count = 0usize;
+    let pixels = render_configured(
+        &gpu,
+        UiDrawList::new(),
+        TextureFormat::Rgba8Unorm,
+        CanvasMode::World {
+            // Zoomed 4x camera view over a 10px TextRenderer glyph so upscaled bitmap
+            // would blur widely without SDF contour evaluation.
+            projection: glam::Mat4::from_scale(glam::Vec3::new(4.0, 4.0, 1.0)),
+            depth_test: false,
+            depth_attachment: false,
+        },
+        |world| {
+            let mut app = acacia_app::App::new();
+            app.world = std::mem::replace(world, World::new());
+            UiPlugin.build(&mut app);
+            let entity = app.world.spawn();
+            app.world.add_component(entity, GlobalTransform2D::identity());
+            app.world.add_component(
+                entity,
+                TextRenderer {
+                    text: "O".into(),
+                    font_size: 10.0,
+                    pixels_per_unit: 40.0,
+                    color: [1.0, 1.0, 1.0, 1.0],
+                    visible: true,
+                    ..Default::default()
+                },
+            );
+            acacia_ui_mount::systems::text::ui_font_asset_sync_system(&mut app.world);
+            acacia_ui_draw::ui_paint_system(&mut app.world);
+            sdf_count = app.world.resource::<UiDrawList>().text_sdf_ranges.len();
+            *world = app.world;
+        },
+    );
+    assert!(sdf_count > 0, "world-space TextRenderer must emit SDF glyph ranges");
+    let texels = pixels.as_chunks::<4>().0;
+    let solid = texels
+        .iter()
+        .filter(|px| px[0] >= 250 && px[1] >= 250 && px[2] >= 250)
+        .count();
+    let mid_grey = texels.iter().filter(|px| px[0] >= 20 && px[0] <= 235).count();
+    assert!(
+        solid > 80,
+        "zoomed world TextRenderer must produce solid stems: {solid}"
+    );
+    assert!(
+        mid_grey < solid,
+        "SDF anti-aliasing must keep the edge band ({mid_grey}) narrower than the solid glyph ({solid})"
+    );
+}

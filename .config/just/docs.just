@@ -9,5 +9,5 @@ docs *args: (local-ready "dotnet" "pkgconf" "ffmpeg")
     action=${1-build}
     [ "$#" -le 1 ] || { echo 'usage: just docs [build|serve]' >&2; exit 2; }
     case "$action" in build|serve) ;; *) echo 'usage: just docs [build|serve]' >&2; exit 2 ;; esac
-    cargo run --quiet -p acacia-dev-docs --features acacia-video --locked
+    cargo run --quiet -p acacia-dev-docs --features acacia-video,acacia-vfx --locked
     if [ "$action" = serve ]; then exec mdbook serve docs; fi

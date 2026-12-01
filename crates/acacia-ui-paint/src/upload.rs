@@ -19,7 +19,7 @@ use crate::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawLi
 use crate::dynamic_source::{UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources};
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::gradient::UiGradientRamps;
-use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance};
+use crate::instance::{UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextGpuInstance};
 use crate::layer::{UiEffect, ui_layer_view_end};
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 
@@ -53,7 +53,7 @@ struct UiGpuUploadScratch {
     pixel_grids: Vec<UiPixelGrid>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiImageGpuInstance>,
-    resolved_text_instances: Vec<UiTextInstance>,
+    resolved_text_instances: Vec<UiTextGpuInstance>,
     resolved_rect_instances: Vec<UiRectInstance>,
     gradient_instances: Vec<UiGradientGpuInstance>,
 }

@@ -85,3 +85,43 @@ pub fn a_box_turned_away_with_its_back_hidden_is_not_pointed_at() {
     let [_, _, width, height] = canvas_rect(&world, entity, face);
     assert_eq!([width, height], [0.0, 0.0], "a hidden back bounds nothing");
 }
+
+pub fn perspective_origin_shifts_the_projected_near_edge() {
+    // At perspective-origin: 50% 50%, the tilted card sits around x = 170.8..221.9, y = 120.8..179.2.
+    let (centered_world, centered_entity) = input_canvas(
+        &stage_doc("perspective: 300px;", "transform: rotateY(60deg);"),
+        400,
+        300,
+    );
+    assert_eq!(
+        hits_at(
+            &centered_world,
+            centered_entity,
+            &[[145.0, 150.0], [235.0, 150.0], [172.0, 100.0]],
+        ),
+        ["#stage", "#stage", "#stage"],
+    );
+
+    // Moving perspective-origin to right 50% (x = 400) projects the rotated card outward right/left
+    // from x = 400 (x ~ 137..247), bringing both [145, 150] and [235, 150] onto the card/face.
+    let (right_world, right_entity) = input_canvas(
+        &stage_doc("perspective: 300px; perspective-origin: right 50%;", "transform: rotateY(60deg);"),
+        400,
+        300,
+    );
+    assert_eq!(
+        hits_at(&right_world, right_entity, &[[145.0, 150.0], [235.0, 150.0]]),
+        ["#card", "#face"],
+    );
+
+    // Moving perspective-origin to 50% bottom (y = 300) projects the near edge upward to y ~ 95.5..153.9.
+    let (bottom_world, bottom_entity) = input_canvas(
+        &stage_doc("perspective: 300px; perspective-origin: 50% bottom;", "transform: rotateY(60deg);"),
+        400,
+        300,
+    );
+    assert_eq!(
+        hits_at(&bottom_world, bottom_entity, &[[172.0, 100.0], [172.0, 170.0]]),
+        ["#card", "#stage"],
+    );
+}

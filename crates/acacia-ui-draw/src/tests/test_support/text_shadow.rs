@@ -59,6 +59,83 @@ pub(crate) fn shadowed_canvas(text: &str, css: &str) -> World {
     world
 }
 
+/// Transparent and translucent text with a blurred `text-shadow` emit an
+/// opaque shifted caster layer blurred independently of foreground alpha, so
+/// `color: transparent` still casts its full shadow.
+pub fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
+    let transparent = shadowed_canvas("Ag", "color: transparent; text-shadow: 2px 3px 8px #00ff00;");
+    let draw_list = transparent.resource::<UiDrawList>();
+    let chains: Vec<_> = draw_list.layers.chains().collect();
+    assert_eq!(chains.len(), 1);
+    let (layer, chain) = chains[0];
+    assert_eq!(chain, [UiEffect::Blur(4.0)]);
+    let batch_count: u32 = draw_list.batches[draw_list.layers.batches(layer)]
+        .iter()
+        .map(|batch| batch.instance_count)
+        .sum();
+    assert_eq!(batch_count, 2);
+    assert_eq!(draw_list.text_instances.len(), 2);
+    assert!(draw_list.text_instances.iter().all(|quad| quad.color == GREEN));
+
+    let translucent = shadowed_canvas(
+        "Ag",
+        "color: rgba(255, 0, 0, 0.5); text-shadow: 2px 3px 8px rgba(0, 255, 0, 0.5);",
+    );
+    let draw_list = translucent.resource::<UiDrawList>();
+    let chains: Vec<_> = draw_list.layers.chains().collect();
+    assert_eq!(chains.len(), 1);
+    let (layer, chain) = chains[0];
+    assert_eq!(
+        chain,
+        [
+            UiEffect::Blur(4.0),
+            UiEffect::ColorMatrix(acacia_ui_paint::UiColorMatrix::opacity(0.5)),
+        ]
+    );
+    let batch_count: u32 = draw_list.batches[draw_list.layers.batches(layer)]
+        .iter()
+        .map(|batch| batch.instance_count)
+        .sum();
+    assert_eq!(batch_count, 2);
+    assert_eq!(draw_list.text_instances.len(), 4);
+    assert_eq!(draw_list.text_instances[0].color, GREEN);
+    assert!((draw_list.text_instances[2].color[3] - 0.5).abs() < 1e-5);
+}
+
+pub(crate) fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UiTextInstance> {
+    world.resource::<UiDrawList>().text_instances.clone()
+}
+
+pub(crate) fn assert_cast(
+    shadow: &acacia_ui_paint::UiTextInstance,
+    cast: &acacia_ui_paint::UiTextInstance,
+    (dx, dy): (f32, f32),
+) {
+    let moved = [
+        shadow.position[0] - cast.position[0],
+        shadow.position[1] - cast.position[1],
+    ];
+    assert!(
+        (moved[0] - dx).abs() < 1e-3 && (moved[1] - dy).abs() < 1e-3,
+        "the shadow sits ({dx}, {dy}) from what casts it: {shadow:?} from {cast:?}"
+    );
+    assert_eq!(shadow.size, cast.size);
+    assert_eq!(shadow.uv_min, cast.uv_min, "the shadow reuses the bitmap");
+    assert_eq!(shadow.uv_max, cast.uv_max);
+}
+
+/// A hard shadow is every glyph's bitmap again, moved by its offset and drawn first.
+pub fn a_shadow_is_every_glyph_again_moved_and_drawn_first() {
+    let quads = painted_glyphs(&shadowed_canvas("Ag", "text-shadow: 2px 3px #00ff00;"));
+    assert_eq!(quads.len(), 4, "a shadow and a fill per glyph: {quads:?}");
+    let (shadows, fills) = quads.split_at(2);
+    assert!(shadows.iter().all(|quad| quad.color == GREEN), "{shadows:?}");
+    assert!(fills.iter().all(|quad| quad.color == RED), "{fills:?}");
+    for (shadow, fill) in shadows.iter().zip(fills) {
+        assert_cast(shadow, fill, (2.0, 3.0));
+    }
+}
+
 pub(crate) const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
 pub(crate) const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];

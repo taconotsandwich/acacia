@@ -153,6 +153,8 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
         height: 2,
         left: -1,
         top: 8,
+        raster_size: 12.0,
+        sdf_px_range: 0.0,
         fallback: None,
     };
     let region_b = AtlasRegion {
@@ -162,6 +164,8 @@ fn atlas_growth_relocates_cached_glyph_pixels() {
         height: 1,
         left: 0,
         top: 6,
+        raster_size: 12.0,
+        sdf_px_range: 0.0,
         fallback: None,
     };
     let pixels_a = [1, 2, 3, 4];
@@ -192,6 +196,8 @@ fn atlas_growth_drops_uncached_pixels() {
         height: 2,
         left: 0,
         top: 8,
+        raster_size: 12.0,
+        sdf_px_range: 0.0,
         fallback: None,
     };
     let mut atlas = test_atlas(8, 8);
@@ -432,6 +438,7 @@ fn color_and_subpixel_images_normalize_to_alpha_masks() {
             data: vec![1, 2, 3, 4, 5, 6, 7, 8],
             ..Default::default()
         },
+        16.0,
         None,
     )
     .unwrap();
@@ -444,6 +451,7 @@ fn color_and_subpixel_images_normalize_to_alpha_masks() {
             data: vec![1, 9, 3, 255, 7, 2, 4, 255],
             ..Default::default()
         },
+        16.0,
         None,
     )
     .unwrap();
@@ -487,4 +495,91 @@ fn bold_asked_of_a_regular_face_is_drawn_emboldened() {
     );
     assert!(bold_width >= regular_width, "emboldening never narrows a glyph");
     assert!((bold_advance - regular_advance - 16.0 / 24.0).abs() < 0.001);
+}
+
+#[test]
+fn edt_matches_exact_euclidean_distances() {
+    let w = 9usize;
+    let h = 7usize;
+    let mut grid = vec![false; w * h];
+    for y in 2..=4 {
+        for x in 3..=6 {
+            grid[y * w + x] = true;
+        }
+    }
+    let dist_to_true = crate::atlas::sdf::edt_2d(&grid, w, h, true);
+    for y in 0..h {
+        for x in 0..w {
+            let expected = (0..h)
+                .flat_map(|sy| (0..w).map(move |sx| (sx, sy)))
+                .filter(|&(sx, sy)| grid[sy * w + sx])
+                .map(|(sx, sy)| {
+                    let dx = x as f32 - sx as f32;
+                    let dy = y as f32 - sy as f32;
+                    dx * dx + dy * dy
+                })
+                .fold(f32::MAX, f32::min);
+            assert!(
+                (dist_to_true[y * w + x] - expected).abs() < 1e-4,
+                "at ({x}, {y}) expected {expected}, got {}",
+                dist_to_true[y * w + x]
+            );
+        }
+    }
+}
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn sdf_glyph_generates_single_channel_distance_field_and_shares_canonical_cache() {
+    let mut font_system = FontSystem::new();
+    let mut atlas = GlyphAtlas::new();
+    let shaped_small = shape(&mut font_system, "O", 16.0, 20.0);
+    let shaped_large = shape(&mut font_system, "O", 48.0, 56.0);
+    let g_small = &shaped_small.lines[0].glyphs[0];
+    let g_large = &shaped_large.lines[0].glyphs[0];
+
+    let (sdf_key_small, sdf_cache_small) = g_small.raster_keys_with_mode(1.0, true);
+    let (sdf_key_large, _) = g_large.raster_keys_with_mode(2.0, true);
+    assert_eq!(sdf_key_small, sdf_key_large);
+    assert!(sdf_key_small.sdf);
+
+    let region = atlas
+        .get_or_insert(&mut font_system, sdf_key_small, sdf_cache_small)
+        .expect("embedded font builds SDF glyph");
+    assert_eq!(region.sdf_px_range, crate::atlas::SDF_PX_RANGE);
+    assert_eq!(region.raster_size, crate::atlas::SDF_CANONICAL_RASTER_SIZE);
+    assert_eq!(atlas.glyph_count(), 1);
+
+    let pixels = read_region(&atlas, region);
+    let w = region.width as usize;
+    let h = region.height as usize;
+    let min_border = (0..w)
+        .map(|x| pixels[x].max(pixels[(h - 1) * w + x]))
+        .chain((0..h).map(|y| pixels[y * w].max(pixels[y * w + w - 1])))
+        .max()
+        .unwrap_or(255);
+    assert_eq!(min_border, 0, "outer SDF spread border decays cleanly to zero");
+    let has_edge = pixels.iter().any(|&v| (96..=160).contains(&v));
+    let max_val = *pixels.iter().max().unwrap();
+    // At 64px JetBrainsMono's 'O' stroke half-width is ~2.7 texels -> ~183/255.
+    assert!(
+        has_edge && max_val > 160,
+        "SDF encodes contour edge and interior: max={max_val}"
+    );
+
+    let (bitmap_key, bitmap_cache) = g_small.raster_keys_with_mode(1.0, false);
+    assert_ne!(bitmap_key, sdf_key_small);
+    let bitmap_region = atlas
+        .get_or_insert(&mut font_system, bitmap_key, bitmap_cache)
+        .expect("embedded font builds bitmap glyph");
+    assert_eq!(bitmap_region.sdf_px_range, 0.0);
+    assert_eq!(atlas.glyph_count(), 2);
+
+    let solid = shape(&mut font_system, "\u{2588}", 16.0, 20.0);
+    let (solid_key, solid_cache) = solid.lines[0].glyphs[0].raster_keys_with_mode(1.0, true);
+    let solid_region = atlas
+        .get_or_insert(&mut font_system, solid_key, solid_cache)
+        .expect("embedded font builds full-block SDF glyph");
+    let solid_max = *read_region(&atlas, solid_region).iter().max().unwrap();
+    assert_eq!(solid_max, u8::MAX, "deep interior saturates cleanly to 255");
 }
