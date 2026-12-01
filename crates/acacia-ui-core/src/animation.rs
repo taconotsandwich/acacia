@@ -10,11 +10,11 @@
 use std::collections::HashMap;
 
 use acacia_ui_api::UiEventPhase;
-use acacia_ui_style::animation::AnimatableValue;
 use acacia_ui_style::animation::timeline::Timeline;
 use acacia_ui_style::property::PlayState;
 use acacia_ui_style::property::registry;
 use acacia_ui_style::{ComputedStyle, UiPropertyId};
+use acacia_value::Value;
 
 /// One animation running on one node.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,7 +26,7 @@ pub struct AnimationState {
     pub timeline: Timeline,
     /// The value the cascade gave every longhand the timeline moves, as it
     /// stood when the animation was last mounted.
-    underlying: Vec<(UiPropertyId, AnimatableValue)>,
+    underlying: Vec<(UiPropertyId, Value)>,
     /// When the animation was started, on the clock the animation tick reads.
     start_time_secs: f64,
     /// Where the clock stopped, for as long as the animation is paused.

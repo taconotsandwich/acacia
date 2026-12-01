@@ -26,6 +26,16 @@ pub enum UiSelectionKey {
     Text(String),
 }
 
+impl UiSelectionKey {
+    /// Canonical `acacia-value` shape carried by this selection key.
+    pub const fn value_shape(&self) -> acacia_value::ValueShape {
+        match self {
+            Self::Integer(_) => acacia_value::ValueShape::Int,
+            Self::Text(_) => acacia_value::ValueShape::String,
+        }
+    }
+}
+
 /// What one element has selected.
 ///
 /// A selection is one fact with two spellings: the position of a record among

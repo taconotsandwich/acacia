@@ -71,7 +71,7 @@ pub fn bound_key_claims_toggle_navigation() {
             acacia_ui_mount::set_presentation_binding(
                 state,
                 UiBindingId::from_name("claim"),
-                UiBindingValue::Text(keys.to_owned()),
+                UiBindingValue::text(keys.to_owned()),
             )
             .unwrap();
         }

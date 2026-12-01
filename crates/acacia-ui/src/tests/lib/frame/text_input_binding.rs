@@ -20,7 +20,7 @@ fn bind_amount(world: &mut World, entity: acacia_core::Entity, text: &str) {
             .get_mut(entity)
             .unwrap(),
         acacia_ui_api::UiBindingId::from_name("amount"),
-        acacia_ui_mount::UiBindingValue::Text(text.into()),
+        acacia_ui_mount::UiBindingValue::text(text.into()),
     )
     .unwrap();
 }

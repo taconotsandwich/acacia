@@ -19,8 +19,8 @@ pub fn settled_canvas() -> MountedUiInstance {
 /// seconds before the clock reads zero.
 pub fn running(
     css_name: &str,
-    start: transition::AnimatableValue,
-    end: transition::AnimatableValue,
+    start: acacia_value::Value,
+    end: acacia_value::Value,
     elapsed: f64,
 ) -> transition::TransitionState {
     transition::TransitionState::new(

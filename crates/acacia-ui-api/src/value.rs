@@ -1,8 +1,12 @@
 //! The canonical runtime value carried by control values, bindings, semantic
 //! actions, and collection fields.
 
+use acacia_core::{AssetId, Color};
+use acacia_value::{Value, ValueShape};
+use uuid::Uuid;
+
 use crate::abi::{AbiError, AbiPayload8, UiBool8};
-use crate::arena::{UiSliceRef, UiStringRef};
+use crate::arena::{UiSliceRef, UiStringRef, resolve_slice, resolve_str};
 
 crate::abi_enum! {
     /// Which of the two collection key spellings is active.
@@ -66,6 +70,22 @@ impl UiCollectionKey {
             kind: UiCollectionKeyKind::Text,
             integer: 0,
             text,
+        }
+    }
+
+    /// Canonical `acacia-value` shape carried by this key's spelling.
+    pub const fn value_shape(self) -> ValueShape {
+        match self.kind {
+            UiCollectionKeyKind::Integer => ValueShape::Int,
+            UiCollectionKeyKind::Text => ValueShape::String,
+        }
+    }
+
+    /// Project this key into `Value::Int` or `Value::String`, resolving text against `arena`.
+    pub fn to_canonical_value(&self, arena: &[u8]) -> Option<Value> {
+        match self.kind {
+            UiCollectionKeyKind::Integer => Some(Value::Int(self.integer)),
+            UiCollectionKeyKind::Text => resolve_str(arena, self.text).map(|text| Value::String(text.to_owned())),
         }
     }
 }
@@ -135,6 +155,51 @@ impl UiValue {
     /// An asset reference, as its canonical 16 identity bytes.
     pub fn asset(value: [u8; 16]) -> Self {
         Self::new(UiValueData::AssetId(value))
+    }
+
+    /// Canonical `acacia-value` shape carried by this value, or `None` when empty or malformed.
+    pub fn value_shape(&self) -> Option<ValueShape> {
+        match self.data().ok()? {
+            UiValueData::CollectionKey(key) => Some(key.value_shape()),
+            _ => self.kind().value_shape(),
+        }
+    }
+
+    /// Project this wire value into the closed canonical [`Value`] representation using `arena`.
+    pub fn to_canonical_value(&self, arena: &[u8]) -> Option<Value> {
+        match self.data().ok()? {
+            UiValueData::None => None,
+            UiValueData::Boolean(flag) => Some(Value::Bool(flag.get())),
+            UiValueData::Integer(integer) => Some(Value::Int(integer)),
+            UiValueData::Number(number) => Some(Value::Float(number)),
+            UiValueData::Text(text) => resolve_str(arena, text).map(|s| Value::String(s.to_owned())),
+            UiValueData::Color([r, g, b, a]) => Some(Value::Color(Color::new(r, g, b, a))),
+            UiValueData::AssetId(bytes) => Some(Value::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes)))),
+            UiValueData::CollectionKey(key) => key.to_canonical_value(arena),
+            UiValueData::CollectionKeys(keys) => resolve_slice(arena, keys)?
+                .into_iter()
+                .map(|key| key.to_canonical_value(arena))
+                .collect::<Option<Vec<_>>>()
+                .map(Value::List),
+        }
+    }
+}
+
+impl UiValueKind {
+    /// Canonical `acacia-value` shape when one fixed shape covers this kind.
+    ///
+    /// `CollectionKey` carries either an integer or text key and resolves dynamically on [`UiValue`].
+    pub const fn value_shape(self) -> Option<ValueShape> {
+        match self {
+            Self::None | Self::CollectionKey => None,
+            Self::Boolean => Some(ValueShape::Bool),
+            Self::Integer => Some(ValueShape::Int),
+            Self::Number => Some(ValueShape::Float),
+            Self::Text => Some(ValueShape::String),
+            Self::Color => Some(ValueShape::Color),
+            Self::AssetId => Some(ValueShape::Asset),
+            Self::CollectionKeys => Some(ValueShape::List),
+        }
     }
 }
 

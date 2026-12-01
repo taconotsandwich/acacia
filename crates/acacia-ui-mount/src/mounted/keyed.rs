@@ -14,17 +14,18 @@ impl MountedUiInstance {
         target: UiPropertyId,
         value: &crate::UiBindingValue,
     ) -> Result<(), UiCommandError> {
-        use crate::UiBindingValue as Value;
+        use crate::UiBindingValue as BindingValue;
+        use acacia_value::Value;
         let selection = match (target, value) {
-            (UiPropertyId::SELECTED_INDEX, Value::Integer(index)) => MountedSelection {
+            (UiPropertyId::SELECTED_INDEX, BindingValue::Value(Value::Int(index))) => MountedSelection {
                 index: Some(*index),
                 keys: Vec::new(),
             },
-            (UiPropertyId::SELECTED_KEY, Value::CollectionKey(key)) => MountedSelection {
+            (UiPropertyId::SELECTED_KEY, BindingValue::CollectionKey(key)) => MountedSelection {
                 index: None,
                 keys: vec![key.clone()],
             },
-            (UiPropertyId::SELECTED_KEYS, Value::CollectionKeys(keys)) => MountedSelection {
+            (UiPropertyId::SELECTED_KEYS, BindingValue::CollectionKeys(keys)) => MountedSelection {
                 index: None,
                 keys: keys.clone(),
             },

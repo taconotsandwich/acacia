@@ -24,7 +24,7 @@ pub mod transition;
 pub mod units;
 
 pub use acacia_ui_api::{UiPropertyId, UiStateId};
-pub use animation::{AnimatableValue, Composited, Sample, Segment};
+pub use animation::{Composited, Sample, Segment};
 pub use authoring::{
     STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,
     style_authoring_fragment,

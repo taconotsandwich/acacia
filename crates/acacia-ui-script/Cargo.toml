@@ -15,6 +15,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-value = { path = "../acacia-value" }
 acacia-window = { path = "../acacia-window" }
 tracing.workspace = true
 uuid.workspace = true

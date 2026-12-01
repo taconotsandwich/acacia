@@ -23,11 +23,11 @@ pub fn record(value: i64, label: &str) -> UiCollectionRecord {
         vec![
             (
                 UiCollectionFieldId::from_name("label"),
-                UiBindingValue::Text(label.to_owned()),
+                UiBindingValue::text(label.to_owned()),
             ),
             (
                 UiCollectionFieldId::from_name("status"),
-                UiBindingValue::Text("Ready".to_owned()),
+                UiBindingValue::text("Ready".to_owned()),
             ),
         ],
     )

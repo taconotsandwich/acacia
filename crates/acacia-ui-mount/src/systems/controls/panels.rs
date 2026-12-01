@@ -189,7 +189,7 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
         state.set_value_at(control, "expanded", if expanded { "true" } else { "false" });
         return Some((
             control,
-            UiBindingValue::Number(f64::from(super::control_value(state.view(), control))),
+            UiBindingValue::number(f64::from(super::control_value(state.view(), control))),
         ));
     }
     if state.view().node(control).tag == "tab" {
@@ -207,12 +207,12 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
         let UiSelectionKey::Text(text) = value else {
             return None;
         };
-        return Some((owner, UiBindingValue::Text(text)));
+        return Some((owner, UiBindingValue::text(text)));
     }
     let owner = foldout_owner(state.view(), control)?;
     let value = !expanded(state.view(), owner);
     set_expanded(state, owner, value);
-    Some((owner, UiBindingValue::Boolean(value)))
+    Some((owner, UiBindingValue::boolean(value)))
 }
 
 pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {

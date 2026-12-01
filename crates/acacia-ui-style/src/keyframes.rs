@@ -133,7 +133,7 @@ pub fn compile(
                 tracks
                     .entry(descriptor.id().get())
                     .or_default()
-                    .push(Track::key(offset, value, timing));
+                    .push(Track::key(offset, value.clone(), timing));
             }
         }
     }
@@ -206,7 +206,7 @@ fn filled(mut keys: Vec<CurveKey<Value>>, property: UiPropertyId, base: &Compute
         return keys;
     };
     if keys.first().is_some_and(|key| key.time > 0.0) {
-        keys.insert(0, Track::key(0.0, underlying, None));
+        keys.insert(0, Track::key(0.0, underlying.clone(), None));
     }
     if keys.last().is_some_and(|key| key.time < 1.0) {
         keys.push(Track::key(1.0, underlying, None));

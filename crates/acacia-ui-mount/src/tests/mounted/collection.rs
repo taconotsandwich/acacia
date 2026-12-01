@@ -30,11 +30,11 @@ fn record(value: i64, label: &str) -> UiCollectionRecord {
         vec![
             (
                 UiCollectionFieldId::from_name("label"),
-                UiBindingValue::Text(label.into()),
+                UiBindingValue::text(label.into()),
             ),
             (
                 UiCollectionFieldId::from_name("checked"),
-                UiBindingValue::Boolean(false),
+                UiBindingValue::boolean(false),
             ),
         ],
     )
@@ -125,7 +125,7 @@ fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
             key: key(1),
             fields: vec![(
                 UiCollectionFieldId::from_name("label"),
-                UiBindingValue::Text("server edit".into()),
+                UiBindingValue::text("server edit".into()),
             )],
         }],
     )
@@ -184,9 +184,9 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
     let mut unknown = record(2, "second");
     unknown
         .fields
-        .push((UiCollectionFieldId::from_name("absent"), UiBindingValue::Boolean(true)));
+        .push((UiCollectionFieldId::from_name("absent"), UiBindingValue::boolean(true)));
     let mut wrong = record(2, "second");
-    wrong.fields[0].1 = UiBindingValue::Number(f64::NAN);
+    wrong.fields[0].1 = UiBindingValue::number(f64::NAN);
     for records in [
         vec![record(2, "a"), record(2, "b")],
         vec![duplicate],
@@ -223,11 +223,11 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
                 fields: vec![
                     (
                         UiCollectionFieldId::from_name("label"),
-                        UiBindingValue::Text("a".into())
+                        UiBindingValue::text("a".into())
                     ),
                     (
                         UiCollectionFieldId::from_name("label"),
-                        UiBindingValue::Text("b".into())
+                        UiBindingValue::text("b".into())
                     )
                 ]
             },]

@@ -15,7 +15,9 @@ use acacia_ui_style::ComputedStyle;
 use acacia_ui_style::property::registry::{self, UiPropertyDescriptor};
 use acacia_ui_style::transition::transition_for;
 
-pub use acacia_ui_style::animation::{AnimatableValue, Segment};
+use acacia_value::Value;
+
+pub use acacia_ui_style::animation::Segment;
 
 /// State of an active CSS transition for a single property on a single node.
 #[derive(Debug, Clone)]
@@ -31,7 +33,7 @@ pub struct TransitionState {
     /// The value this movement counts as having come from when it is asked to
     /// reverse. It is the start value, except for a reversal, where it is the
     /// value the movement being reversed was heading for.
-    reversing_adjusted_start: AnimatableValue,
+    reversing_adjusted_start: Value,
     /// How much of a full duration this movement takes, which is less than all
     /// of it when it is undoing one that had not finished.
     reversing_shortening_factor: f32,
@@ -44,7 +46,7 @@ impl TransitionState {
     /// `delay_secs` first.
     pub fn new(segment: Segment, start_time_secs: f64, delay_secs: f32) -> Self {
         Self {
-            reversing_adjusted_start: segment.start,
+            reversing_adjusted_start: segment.start.clone(),
             reversing_shortening_factor: 1.0,
             segment,
             start_time_secs,
@@ -220,13 +222,13 @@ fn movement_for(
             match active.reversing_adjusted_start == new_value {
                 true => (
                     current,
-                    active.segment.end,
+                    active.segment.end.clone(),
                     reversing_shortening_factor(active, time_secs),
                 ),
-                false => (current, current, 1.0),
+                false => (current.clone(), current, 1.0),
             }
         }
-        None => (old_value, old_value, 1.0),
+        None => (old_value.clone(), old_value, 1.0),
     };
 
     Outcome::Start(TransitionState {

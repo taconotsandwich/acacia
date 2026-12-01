@@ -54,7 +54,7 @@ pub fn foldout_header_activation_and_boolean_binding_share_expanded_and_focus() 
     set_presentation_binding(
         state,
         acacia_ui_api::UiBindingId::from_name("expanded"),
-        UiBindingValue::Boolean(false),
+        UiBindingValue::boolean(false),
     )
     .unwrap();
     assert_eq!(state.focused_node, Some(header));

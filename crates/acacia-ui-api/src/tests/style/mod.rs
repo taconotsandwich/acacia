@@ -356,3 +356,68 @@ fn the_empty_scalar_and_a_structured_value_have_no_counterpart() {
         assert_eq!(UiPropertyValue::new(data).to_value(), None);
     }
 }
+
+#[test]
+fn ui_values_project_onto_canonical_acacia_value_shapes() {
+    use acacia_value::{Length, Value, ValueShape};
+
+    let mut arena = b"helloalpha".to_vec();
+    let hello = UiStringRef { offset: 0, byte_len: 5 };
+    let alpha = UiStringRef { offset: 5, byte_len: 5 };
+    let prop_offset = arena.len() as u32;
+    arena.extend_from_slice(&42u32.to_le_bytes());
+
+    let scalar = UiValue::text(hello);
+    assert_eq!(scalar.value_shape(), Some(ValueShape::String));
+    assert_eq!(
+        scalar.to_canonical_value(&arena),
+        Some(Value::String("hello".to_owned()))
+    );
+    assert_eq!(UiValue::none().value_shape(), None);
+    assert_eq!(UiValue::none().to_canonical_value(&arena), None);
+    assert_eq!(
+        UiValue::color([0.1, 0.2, 0.3, 1.0]).value_shape(),
+        Some(ValueShape::Color)
+    );
+
+    let text_key = UiValue::new(crate::value::UiValueData::CollectionKey(UiCollectionKey::text(alpha)));
+    assert_eq!(text_key.value_shape(), Some(ValueShape::String));
+    assert_eq!(
+        text_key.to_canonical_value(&arena),
+        Some(Value::String("alpha".to_owned()))
+    );
+
+    let px = UiLengthPercentage::px(12.5);
+    assert_eq!(px.to_value_length(), Some(Length::px(12.5)));
+    assert_eq!(
+        UiLengthPercentage::from_value_length(Length::percent(40.0)),
+        UiLengthPercentage::percent(40.0)
+    );
+    let em = UiLengthPercentage {
+        value: 2.0,
+        unit: UiLengthPercentageUnit::Em,
+    };
+    assert_eq!(em.to_value_length(), None);
+
+    let prop_px = UiPropertyValue::new(UiPropertyValueData::LengthPercentage(px));
+    assert_eq!(prop_px.value_shape(), Some(ValueShape::Length));
+    assert_eq!(
+        prop_px.to_canonical_value(&arena),
+        Some(Value::Length(Length::px(12.5)))
+    );
+    assert_eq!(
+        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(em)).value_shape(),
+        None
+    );
+
+    let prop_ids = UiPropertyValue::new(UiPropertyValueData::PropertyIdList(UiSliceRef::new(prop_offset, 1)));
+    assert_eq!(prop_ids.value_shape(), Some(ValueShape::List));
+    assert_eq!(
+        prop_ids.to_canonical_value(&arena),
+        Some(Value::List(vec![Value::Id(42)]))
+    );
+    assert_eq!(
+        UiPropertyValue::new(UiPropertyValueData::Rect(UiElementRect::empty(1))).value_shape(),
+        None
+    );
+}

@@ -1,7 +1,7 @@
 //! Clip audition, input, MIDI and recording in the running editor.
 
 use acacia_ui_api::UiBindingId;
-use acacia_ui_mount::{UiBindingValue, presentation_binding};
+use acacia_ui_mount::presentation_binding;
 
 use crate::audio_documents::Documents;
 use crate::*;
@@ -24,7 +24,7 @@ fn bound(editor: &Documents, name: &str) -> String {
         .resource::<UiDocumentStore>()
         .iter()
         .find_map(|(_, document)| match presentation_binding(document, id) {
-            Ok(Some(UiBindingValue::Text(text))) => Some(text.to_string()),
+            Ok(Some(value)) => value.as_text().map(str::to_owned),
             _ => None,
         })
         .unwrap_or_default()

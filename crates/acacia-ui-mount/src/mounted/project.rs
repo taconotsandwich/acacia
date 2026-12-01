@@ -437,11 +437,11 @@ fn item_value(binding: &UiItemBinding, record: &UiCollectionRecord, position: us
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {
             UiPropertyId::SELECTED_KEY => UiBindingValue::CollectionKey(record.key.clone()),
-            _ => UiBindingValue::Text(key_text(&record.key)),
+            _ => UiBindingValue::text(key_text(&record.key)),
         }),
         CompiledItemSource::Index => Some(match binding.target {
-            UiPropertyId::SELECTED_INDEX => UiBindingValue::Integer(position as i64),
-            _ => UiBindingValue::Text(position.to_string()),
+            UiPropertyId::SELECTED_INDEX => UiBindingValue::integer(position as i64),
+            _ => UiBindingValue::text(position.to_string()),
         }),
     }
 }

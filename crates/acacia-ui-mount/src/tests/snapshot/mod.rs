@@ -23,7 +23,7 @@ fn record(key: UiSelectionKey, text: &str) -> UiCollectionRecord {
         key,
         vec![(
             crate::UiCollectionFieldId::from_name("label"),
-            UiBindingValue::Text(text.into()),
+            UiBindingValue::text(text.into()),
         )],
     )
 }

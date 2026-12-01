@@ -1,6 +1,6 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
-use acacia_core::{AssetRef, Entity};
+use acacia_core::{AssetRef, Color, Entity};
 use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
@@ -8,21 +8,20 @@ use acacia_scripting_core::{
     FfiBool, FfiColor, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
     FfiParticleSystemStatus, StatusCode, report,
 };
+use acacia_value::{Value, ValueShape};
 use acacia_vfx::unstable::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
-use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterValue, Particle, ParticleEffect, SeedMode, StopBehavior,
-};
+use acacia_vfx::{EmitParams, EmitterState, FinishedAction, Particle, ParticleEffect, SeedMode, StopBehavior};
 use glam::{Vec2, Vec3, Vec4};
 
 const CPU: u8 = 1;
 const GPU: u8 = 2;
 
-const KIND_FLOAT: u8 = 0;
-const KIND_INT: u8 = 1;
-const KIND_BOOL: u8 = 2;
-const KIND_VEC2: u8 = 3;
-const KIND_VEC3: u8 = 4;
-const KIND_COLOR: u8 = 5;
+const SHAPE_BOOL: u8 = ValueShape::Bool as u8;
+const SHAPE_INT: u8 = ValueShape::Int as u8;
+const SHAPE_FLOAT: u8 = ValueShape::Float as u8;
+const SHAPE_VEC2: u8 = ValueShape::Vec2 as u8;
+const SHAPE_VEC3: u8 = ValueShape::Vec3 as u8;
+const SHAPE_COLOR: u8 = ValueShape::Color as u8;
 
 const EMIT_POSITION: u32 = 1;
 const EMIT_VELOCITY: u32 = 2;
@@ -207,7 +206,7 @@ pub fn particle_system_get_status<Cpu: ParticleSystemComponent, Gpu: ParticleSys
     })
 }
 
-fn decode_parameter(value: &FfiParticleParameterValue) -> Result<ParameterValue, StatusCode> {
+fn decode_parameter(value: &FfiParticleParameterValue) -> Result<Value, StatusCode> {
     if ![value.x, value.y, value.z, value.w]
         .iter()
         .all(|component| component.is_finite())
@@ -215,48 +214,36 @@ fn decode_parameter(value: &FfiParticleParameterValue) -> Result<ParameterValue,
         return Err(invalid("parameter values must be finite"));
     }
     match value.kind {
-        KIND_FLOAT => Ok(ParameterValue::Float(value.x)),
-        KIND_INT => Ok(ParameterValue::Int(value.int_value)),
-        KIND_BOOL => Ok(ParameterValue::Bool(value.x != 0.0)),
-        KIND_VEC2 => Ok(ParameterValue::Vec2(Vec2::new(value.x, value.y))),
-        KIND_VEC3 => Ok(ParameterValue::Vec3(Vec3::new(value.x, value.y, value.z))),
-        KIND_COLOR => Ok(ParameterValue::Color(Vec4::new(value.x, value.y, value.z, value.w))),
-        _ => Err(invalid("value.kind must be 0 to 5")),
+        SHAPE_BOOL => Ok(Value::Bool(value.x != 0.0)),
+        SHAPE_INT => Ok(Value::Int(i64::from(value.int_value))),
+        SHAPE_FLOAT => Ok(Value::from_f32(value.x)),
+        SHAPE_VEC2 => Ok(Value::Vec2(Vec2::new(value.x, value.y))),
+        SHAPE_VEC3 => Ok(Value::Vec3(Vec3::new(value.x, value.y, value.z))),
+        SHAPE_COLOR => Ok(Value::Color(Color::new(value.x, value.y, value.z, value.w))),
+        _ => Err(invalid("value.kind must match a supported particle ValueShape")),
     }
 }
 
-fn encode_parameter(value: ParameterValue) -> Option<FfiParticleParameterValue> {
+fn encode_parameter(value: Value) -> Option<FfiParticleParameterValue> {
     let mut out = FfiParticleParameterValue {
         x: 0.0,
         y: 0.0,
         z: 0.0,
         w: 0.0,
         int_value: 0,
-        kind: KIND_FLOAT,
+        kind: value.shape() as u8,
     };
     match value {
-        ParameterValue::Float(x) => out.x = x,
-        ParameterValue::Int(i) => {
-            out.kind = KIND_INT;
-            out.int_value = i;
-            out.x = i as f32;
+        Value::Bool(b) => out.x = if b { 1.0 } else { 0.0 },
+        Value::Int(i) => {
+            let int = i32::try_from(i).ok()?;
+            out.int_value = int;
+            out.x = int as f32;
         }
-        ParameterValue::Bool(b) => {
-            out.kind = KIND_BOOL;
-            out.x = if b { 1.0 } else { 0.0 };
-        }
-        ParameterValue::Vec2(v) => {
-            out.kind = KIND_VEC2;
-            [out.x, out.y] = v.to_array();
-        }
-        ParameterValue::Vec3(v) => {
-            out.kind = KIND_VEC3;
-            [out.x, out.y, out.z] = v.to_array();
-        }
-        ParameterValue::Color(v) => {
-            out.kind = KIND_COLOR;
-            [out.x, out.y, out.z, out.w] = v.to_array();
-        }
+        Value::Float(x) => out.x = x as f32,
+        Value::Vec2(v) => [out.x, out.y] = v.to_array(),
+        Value::Vec3(v) => [out.x, out.y, out.z] = v.to_array(),
+        Value::Color(c) => [out.x, out.y, out.z, out.w] = [c.r, c.g, c.b, c.a],
         _ => return None,
     }
     Some(out)

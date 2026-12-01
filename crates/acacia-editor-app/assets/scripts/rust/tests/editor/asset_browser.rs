@@ -290,7 +290,7 @@ fn open_zoom_input(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_moun
     assert_eq!(
         acacia_ui_mount::presentation_binding(document, acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"),)
             .unwrap(),
-        Some(acacia_ui_mount::UiBindingValue::Boolean(true)),
+        Some(acacia_ui_mount::UiBindingValue::boolean(true)),
     );
     acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
 }
@@ -407,7 +407,7 @@ fn hiding_or_reloading_the_asset_panel_discards_its_inline_draft() {
     assert_eq!(
         acacia_ui_mount::presentation_binding(document, acacia_ui_api::UiBindingId::from_name("asset-zoom-editing"))
             .unwrap(),
-        Some(acacia_ui_mount::UiBindingValue::Boolean(false)),
+        Some(acacia_ui_mount::UiBindingValue::boolean(false)),
     );
     drop(store);
     app.shutdown().unwrap();

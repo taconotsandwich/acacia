@@ -6,8 +6,12 @@
 //! only ever grow at the end, so a value written against an older table still
 //! reads.
 
+use acacia_core::{AssetId, Color};
+use acacia_value::{Value, ValueShape};
+use uuid::Uuid;
+
 use crate::abi::{AbiPayload8, UiBool, UiBool8};
-use crate::arena::{UiSliceRef, UiStringRef};
+use crate::arena::{UiSliceRef, UiStringRef, resolve_slice, resolve_str};
 use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
 use crate::value::{UiCollectionKey, UiValue, UiValueData};
@@ -139,6 +143,88 @@ impl UiPropertyValue {
             _ => return None,
         };
         Some(UiValue::new(data))
+    }
+
+    /// Canonical `acacia-value` shape this property value projects onto, when one exists.
+    pub fn value_shape(&self) -> Option<ValueShape> {
+        match self.data().ok()? {
+            UiPropertyValueData::LengthPercentage(length) => length.to_value_length().map(|_| ValueShape::Length),
+            UiPropertyValueData::CollectionKey(key) => Some(key.value_shape()),
+            _ => self.kind().value_shape(),
+        }
+    }
+
+    /// Project this property value into the closed canonical [`Value`] set using `arena`.
+    ///
+    /// UI-specific CSS compound payloads (`Position2`, `Gradient`, `ClipPath`, `Rect`, `Range`,
+    /// transform/shadow/filter/track/timing lists) and relative CSS lengths return `None`.
+    pub fn to_canonical_value(&self, arena: &[u8]) -> Option<Value> {
+        use UiPropertyValueData as P;
+        match self.data().ok()? {
+            P::Keyword(keyword) => Some(Value::Id(u64::from(keyword.get()))),
+            P::Boolean(flag) => Some(Value::Bool(flag.get())),
+            P::Integer(integer) => Some(Value::Int(integer)),
+            P::Number(number) => Some(Value::Float(number)),
+            P::LengthPercentage(length) => length.to_value_length().map(Value::Length),
+            P::Angle(angle) => Some(Value::from_f32(angle.radians)),
+            P::Duration(duration) => Some(Value::from_f32(duration.seconds)),
+            P::Color([r, g, b, a]) => Some(Value::Color(Color::new(r, g, b, a))),
+            P::AssetId(bytes) => Some(Value::Asset(AssetId::from_uuid(Uuid::from_bytes(bytes)))),
+            P::String(text) => resolve_str(arena, text).map(|s| Value::String(s.to_owned())),
+            P::PropertyIdList(ids) => resolve_slice(arena, ids)
+                .map(|items| Value::List(items.into_iter().map(|id| Value::Id(u64::from(id.get()))).collect())),
+            P::AnimationNameList(names) => resolve_slice(arena, names)?
+                .into_iter()
+                .map(|name| resolve_str(arena, name).map(|s| Value::String(s.to_owned())))
+                .collect::<Option<Vec<_>>>()
+                .map(Value::List),
+            P::CollectionKey(key) => key.to_canonical_value(arena),
+            P::CollectionKeyList(keys) => resolve_slice(arena, keys)?
+                .into_iter()
+                .map(|key| key.to_canonical_value(arena))
+                .collect::<Option<Vec<_>>>()
+                .map(Value::List),
+            P::Position2(_)
+            | P::TrackList(_)
+            | P::TransformList(_)
+            | P::ShadowList(_)
+            | P::Gradient(_)
+            | P::ClipPath(_)
+            | P::FilterList(_)
+            | P::TimingFunctionList(_)
+            | P::Rect(_)
+            | P::Range(_)
+            | P::RangeList(_) => None,
+        }
+    }
+}
+
+impl UiPropertyValueKind {
+    /// Canonical `acacia-value` shape when one fixed shape covers this kind.
+    pub const fn value_shape(self) -> Option<ValueShape> {
+        match self {
+            Self::Keyword => Some(ValueShape::Id),
+            Self::Boolean => Some(ValueShape::Bool),
+            Self::Integer => Some(ValueShape::Int),
+            Self::Number | Self::Angle | Self::Duration => Some(ValueShape::Float),
+            Self::Color => Some(ValueShape::Color),
+            Self::AssetId => Some(ValueShape::Asset),
+            Self::String => Some(ValueShape::String),
+            Self::PropertyIdList | Self::AnimationNameList | Self::CollectionKeyList => Some(ValueShape::List),
+            Self::LengthPercentage
+            | Self::Position2
+            | Self::TrackList
+            | Self::TransformList
+            | Self::ShadowList
+            | Self::Gradient
+            | Self::ClipPath
+            | Self::FilterList
+            | Self::TimingFunctionList
+            | Self::CollectionKey
+            | Self::Rect
+            | Self::Range
+            | Self::RangeList => None,
+        }
     }
 }
 

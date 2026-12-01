@@ -95,7 +95,7 @@ impl Curve {
             .editor
             .read(|document| presentation_binding(document, UiBindingId::from_name("curve-line")))
         {
-            Ok(Some(UiBindingValue::Text(path))) => path.to_string(),
+            Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
             _ => String::new(),
         }
     }
@@ -236,7 +236,7 @@ fn a_press_without_travel_writes_nothing(curve: &mut Curve) {
         curve
             .editor
             .read(|document| presentation_binding(document, UiBindingId::from_name("curve-readout"))),
-        Ok(Some(UiBindingValue::Text("2.000 s, 0.250 ".into()))),
+        Ok(Some(UiBindingValue::text("2.000 s, 0.250 ".into()))),
         "the press selected the point"
     );
 }

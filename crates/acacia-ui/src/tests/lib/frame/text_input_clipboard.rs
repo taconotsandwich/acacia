@@ -297,7 +297,7 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
                 .get_mut(entity)
                 .unwrap(),
             acacia_ui_api::UiBindingId::from_name("locked"),
-            acacia_ui_mount::UiBindingValue::Boolean(locked),
+            acacia_ui_mount::UiBindingValue::boolean(locked),
         )
         .unwrap();
     };
@@ -331,7 +331,7 @@ fn digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change() {
                     .get_mut(entity)
                     .unwrap(),
                 acacia_ui_api::UiBindingId::from_name("digits"),
-                acacia_ui_mount::UiBindingValue::Boolean(digits),
+                acacia_ui_mount::UiBindingValue::boolean(digits),
             )
             .unwrap();
         };

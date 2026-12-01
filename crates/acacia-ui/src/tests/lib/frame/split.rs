@@ -134,14 +134,14 @@ button {width:40px;height:20px;}
         set_presentation_binding(
             state,
             acacia_ui_api::UiBindingId::from_name("expanded"),
-            UiBindingValue::Boolean(false),
+            UiBindingValue::boolean(false),
         )
         .unwrap();
         assert_eq!(state.focused_node, Some(owner));
         set_presentation_binding(
             state,
             acacia_ui_api::UiBindingId::from_name("ratio"),
-            UiBindingValue::Number(0.5),
+            UiBindingValue::number(0.5),
         )
         .unwrap();
         settle_documents(&mut world);
@@ -218,7 +218,7 @@ button {width:40px;height:20px;}
         set_presentation_binding(
             state,
             acacia_ui_api::UiBindingId::from_name("ratio"),
-            UiBindingValue::Number(f64::MAX),
+            UiBindingValue::number(f64::MAX),
         )
         .unwrap();
         settle_documents(&mut world);
@@ -241,11 +241,11 @@ button {width:40px;height:20px;}
                 vec![
                     (
                         acacia_ui_api::UiCollectionFieldId::from_name("ratio"),
-                        UiBindingValue::Number(0.75),
+                        UiBindingValue::number(0.75),
                     ),
                     (
                         acacia_ui_api::UiCollectionFieldId::from_name("expanded"),
-                        UiBindingValue::Boolean(expanded),
+                        UiBindingValue::boolean(expanded),
                     ),
                 ],
             )

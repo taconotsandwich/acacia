@@ -222,4 +222,30 @@ public sealed class UiPropertyValueTests
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.MinMax(uint.MaxValue));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTrack.FitContent(UiLengthPercentage.Pixels(-1)));
     }
+
+    [Fact]
+    public void CanonicalValueShapesMatchProjectedKindsAndUnits()
+    {
+        Assert.Equal(ValueShape.Id, UiPropertyValue.Keyword(UiKeywordId.Absolute).ValueShape);
+        Assert.Equal(ValueShape.Bool, UiPropertyValue.Boolean(true).ValueShape);
+        Assert.Equal(ValueShape.Int, UiPropertyValue.Integer(3).ValueShape);
+        Assert.Equal(ValueShape.Float, UiPropertyValue.Number(1.5).ValueShape);
+        Assert.Equal(ValueShape.Length, UiPropertyValue.Pixels(8).ValueShape);
+        Assert.Equal(ValueShape.Length, UiPropertyValue.Percent(50).ValueShape);
+        Assert.Null(UiPropertyValue.Length(2, UiLengthPercentageUnit.Em).ValueShape);
+        Assert.Equal(ValueShape.Float, UiPropertyValue.Angle(0.5f).ValueShape);
+        Assert.Equal(ValueShape.Float, UiPropertyValue.Duration(0.25f).ValueShape);
+        Assert.Equal(ValueShape.Color, UiPropertyValue.Color(1, 0, 0, 1).ValueShape);
+        Assert.Equal(ValueShape.Asset, UiPropertyValue.AssetId(Guid.Empty).ValueShape);
+        Assert.Equal(ValueShape.String, UiPropertyValue.Text("hi").ValueShape);
+        Assert.Equal(ValueShape.List, UiPropertyValue.Properties([UiPropertyId.Opacity]).ValueShape);
+        Assert.Equal(ValueShape.Int, UiPropertyValue.Key(new(UiCollectionKeyKind.Integer, 7, string.Empty)).ValueShape);
+        Assert.Equal(ValueShape.String, UiPropertyValue.Key(new(UiCollectionKeyKind.Text, 0, "k")).ValueShape);
+        Assert.Null(UiPropertyValue.Position(0, UiLengthPercentageUnit.Px, 0, UiLengthPercentageUnit.Px).ValueShape);
+
+        Assert.Null(UiValue.None.Instance.ValueShape);
+        Assert.Equal(ValueShape.Bool, new UiValue.Boolean(false).ValueShape);
+        Assert.Equal(ValueShape.String, new UiValue.CollectionKey(new(UiCollectionKeyKind.Text, 0, "row")).ValueShape);
+        Assert.Equal(ValueShape.List, new UiValue.CollectionKeys([]).ValueShape);
+    }
 }

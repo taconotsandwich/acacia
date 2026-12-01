@@ -99,7 +99,14 @@ public enum UiActionReadErrorKind : uint
 }
 
 /// <summary>One key of a collection-valued control.</summary>
-public readonly record struct UiCollectionKey(UiCollectionKeyKind Kind, long Integer, string Text);
+public readonly record struct UiCollectionKey(UiCollectionKeyKind Kind, long Integer, string Text)
+{
+    /// <summary>The canonical <see cref="global::Acacia.Engine.ValueShape"/> carried by this key.</summary>
+    public global::Acacia.Engine.ValueShape ValueShape =>
+        Kind == UiCollectionKeyKind.Integer
+            ? global::Acacia.Engine.ValueShape.Int
+            : global::Acacia.Engine.ValueShape.String;
+}
 
 /// <summary>
 /// Everything a pointer action reports about the pointer itself.
@@ -125,6 +132,24 @@ public abstract record UiValue
 
     /// <summary>Which shape this value has.</summary>
     public abstract UiValueKind Kind { get; }
+
+    /// <summary>
+    /// The canonical <see cref="global::Acacia.Engine.ValueShape"/> this value projects onto,
+    /// or <see langword="null"/> when empty.
+    /// </summary>
+    public global::Acacia.Engine.ValueShape? ValueShape => this switch
+    {
+        None => null,
+        Boolean => global::Acacia.Engine.ValueShape.Bool,
+        Integer => global::Acacia.Engine.ValueShape.Int,
+        Number => global::Acacia.Engine.ValueShape.Float,
+        Text => global::Acacia.Engine.ValueShape.String,
+        Color => global::Acacia.Engine.ValueShape.Color,
+        AssetId => global::Acacia.Engine.ValueShape.Asset,
+        CollectionKey(var key) => key.ValueShape,
+        CollectionKeys => global::Acacia.Engine.ValueShape.List,
+        _ => null,
+    };
 
     /// <summary>The control has no value.</summary>
     public sealed record None : UiValue

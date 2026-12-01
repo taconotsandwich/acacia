@@ -562,7 +562,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     let before = document(parts.clone());
     let mut mounted = mount(&before);
     let handle = mounted.identify(1);
-    crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(false)).unwrap();
+    crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::boolean(false)).unwrap();
     parts.binding_slots[0].id = new;
     parts.binding_slots[0].name = fixture.owner;
     let after = document(parts);
@@ -570,6 +570,6 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     assert_eq!(before.rules(), after.rules());
     crate::systems::replace_canvas_state_document(&mut mounted, &after);
     assert!(mounted.resolve(handle).is_err());
-    assert!(crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::Boolean(true)).is_err());
-    assert!(crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::Boolean(false)).unwrap());
+    assert!(crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::boolean(true)).is_err());
+    assert!(crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::boolean(false)).unwrap());
 }

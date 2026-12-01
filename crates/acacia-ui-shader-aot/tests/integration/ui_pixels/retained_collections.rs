@@ -196,7 +196,7 @@ fn record(value: i64) -> UiCollectionRecord {
         UiSelectionKey::Integer(value),
         vec![(
             UiCollectionFieldId::from_name("label"),
-            UiBindingValue::Text(format!("Row {value}")),
+            UiBindingValue::text(format!("Row {value}")),
         )],
     )
 }

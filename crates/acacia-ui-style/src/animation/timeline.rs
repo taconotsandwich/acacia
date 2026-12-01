@@ -16,30 +16,8 @@ use acacia_curve::{CurveKey, Ease, ValueCurve};
 use acacia_ui_api::UiPropertyId;
 use acacia_value::Value;
 
-use crate::animation::{AnimatableValue, Segment};
-use crate::property::{Color, FillMode, IterationCount, PlaybackDirection};
-
-/// Convert an animatable property value to a dynamic [`Value`].
-pub(crate) fn to_curve_value(value: AnimatableValue) -> Value {
-    match value {
-        AnimatableValue::Float(v) => Value::Float(f64::from(v)),
-        AnimatableValue::Color(c) => Value::Color(acacia_core::Color::new(c.r, c.g, c.b, c.a)),
-    }
-}
-
-/// Read an animatable property value back out of a dynamic [`Value`].
-pub(crate) fn from_curve_value(value: &Value) -> AnimatableValue {
-    match value {
-        Value::Float(v) => AnimatableValue::Float(*v as f32),
-        Value::Color(c) => AnimatableValue::Color(Color {
-            r: c.r,
-            g: c.g,
-            b: c.b,
-            a: c.a,
-        }),
-        _ => AnimatableValue::Float(0.0),
-    }
-}
+use crate::animation::Segment;
+use crate::property::{FillMode, IterationCount, PlaybackDirection};
 
 /// One longhand's compiled keys, in the order a run passes through them.
 #[derive(Debug, Clone, PartialEq)]
@@ -64,11 +42,11 @@ impl Track {
         })
     }
 
-    /// Build a single track keyframe from a CSS offset, animatable value, and optional ease.
-    pub fn key(offset: f32, value: AnimatableValue, ease: Option<Ease>) -> CurveKey<Value> {
+    /// Build a single track keyframe from a CSS offset, value, and optional ease.
+    pub fn key(offset: f32, value: Value, ease: Option<Ease>) -> CurveKey<Value> {
         CurveKey {
             time: offset,
-            value: to_curve_value(value),
+            value,
             in_tangent: None,
             out_tangent: None,
             ease,
@@ -104,8 +82,8 @@ impl Track {
         let end = keys.get(index + 1).unwrap_or(start);
         let segment = Segment {
             property: self.property,
-            start: from_curve_value(&start.value),
-            end: from_curve_value(&end.value),
+            start: start.value.clone(),
+            end: end.value.clone(),
             duration_secs: (end.time - start.time).max(0.0) * run_secs,
             timing: start.ease.unwrap_or(timing),
         };

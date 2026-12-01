@@ -87,13 +87,13 @@ use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 #[cfg(test)]
 use crate::canvas_state::UiFontAssets;
 #[cfg(test)]
+use crate::css_loader::CascadingStyleSheets;
+#[cfg(test)]
 use crate::dom::DomTree;
 #[cfg(test)]
 use crate::geometry_cache::NodeGeometry;
 #[cfg(test)]
 use crate::mounted::UiDocumentStore;
-#[cfg(test)]
-use crate::{css_loader::CascadingStyleSheets, transition};
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]

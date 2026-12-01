@@ -111,17 +111,16 @@ pub(super) fn diagnostics(
 }
 
 fn text(row: &UiCollectionRecord, name: &str) -> Result<String, DriverErrorProjection> {
-    match row.field(UiCollectionFieldId::from_name(name)) {
-        Some(UiBindingValue::Text(text)) => Ok(text.clone()),
-        _ => Err(failed(format!("published hierarchy field {name} is not text"))),
-    }
+    row.field(UiCollectionFieldId::from_name(name))
+        .and_then(UiBindingValue::as_text)
+        .map(str::to_owned)
+        .ok_or_else(|| failed(format!("published hierarchy field {name} is not text")))
 }
 
 fn flag(row: &UiCollectionRecord, name: &str) -> Result<bool, DriverErrorProjection> {
-    match row.field(UiCollectionFieldId::from_name(name)) {
-        Some(UiBindingValue::Boolean(value)) => Ok(*value),
-        _ => Err(failed(format!("published hierarchy field {name} is not a flag"))),
-    }
+    row.field(UiCollectionFieldId::from_name(name))
+        .and_then(UiBindingValue::as_bool)
+        .ok_or_else(|| failed(format!("published hierarchy field {name} is not a flag")))
 }
 
 pub(super) fn drag_active(host: &ApplicationHost, canvas: Entity) -> Result<bool, DriverErrorProjection> {
