@@ -1,20 +1,13 @@
 //! The 3D particle systems' managed C ABI.
 //!
 //! The `acacia_particle_system3d_*` exports drive a `CpuParticleSystem3D` or
-//! `GpuParticleSystem3D`, named by a backend byte, and the
-//! `acacia_particle_*3d_events_read` readers copy out the frame's death,
-//! collision and finished events that 3D systems emitted. The descriptor is
+//! `GpuParticleSystem3D`, named by a backend byte, while 3D death,
+//! collision, and finished events travel through `EngineEventQueue`. The descriptor is
 //! `api/particle_system3d.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the shared value types stay in the core catalog's
 //! `particle_system.toml`.
 
 mod component_probe;
-
-mod particle_events;
-pub use particle_events::{
-    acacia_particle_collision3d_events_read, acacia_particle_death3d_events_read,
-    acacia_particle_finished3d_events_read,
-};
 
 mod particle_system;
 pub use particle_system::{
@@ -35,9 +28,6 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "particles3d",
     exports: [
-        acacia_particle_collision3d_events_read,
-        acacia_particle_death3d_events_read,
-        acacia_particle_finished3d_events_read,
         acacia_particle_system3d_clear,
         acacia_particle_system3d_emit,
         acacia_particle_system3d_emit_with,

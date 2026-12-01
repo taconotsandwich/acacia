@@ -1,5 +1,4 @@
 use super::*;
-
 /// The context of an element whose font size is `font_size` in a document
 /// whose root font size is `root_font_size`, laid out in no viewport.
 fn context(font_size: f32, root_font_size: f32) -> Context {

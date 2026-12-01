@@ -1,5 +1,4 @@
 use crate::{UiBool, UiCollectionKey, UiCommandId, UiElementId};
-
 crate::abi_record! {
     /// A tree view and one full record key, independent of row materialization.
     pub struct UiCommandTreeKey {

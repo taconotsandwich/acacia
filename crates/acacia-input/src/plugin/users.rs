@@ -17,6 +17,9 @@ impl InputResource {
         }
         self.users.end_play();
         self.scheme_event_cursor = self.frame;
+        self.engine_scheme_cursor = self.frame;
+        self.published_device_frame = None;
+        self.published_action_frame = None;
         self.fixed_readers.clear();
         self.pending_rebind_finished.clear();
         self.pending_unpaired_device_uses.clear();

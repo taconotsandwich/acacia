@@ -165,6 +165,7 @@ fn frame(
                 physics_world: None,
                 entity_global: None,
                 tag_events: None,
+                engine_events: None,
                 motion_match_lod_level: 0,
                 motion_match_lod_config: None,
                 motion_match_async_queries: None,

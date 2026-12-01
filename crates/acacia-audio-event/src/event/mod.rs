@@ -17,7 +17,6 @@ mod listeners;
 mod modulation;
 mod music;
 mod nested;
-pub mod notices;
 mod parameters;
 mod progress;
 mod reference;

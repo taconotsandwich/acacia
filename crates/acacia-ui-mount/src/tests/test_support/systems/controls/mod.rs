@@ -1,7 +1,6 @@
-use std::sync::Arc;
-
 use super::*;
 use crate::dom::DomTree;
+use std::sync::Arc;
 
 /// Mount a document holding one control, so the readers can be asked what that
 /// control says. The control is the root's only child, at index 1.

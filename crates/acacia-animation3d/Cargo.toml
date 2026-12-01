@@ -23,6 +23,7 @@ runtime = [
     "dep:acacia-app",
     "dep:acacia-derive",
     "dep:acacia-ecs",
+    "dep:acacia-events",
     "acacia-ecs/dimension-3d",
     "dep:acacia-inspection",
     "dep:acacia-loader",
@@ -48,6 +49,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"] }
 acacia-derive = { path = "../acacia-derive", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }

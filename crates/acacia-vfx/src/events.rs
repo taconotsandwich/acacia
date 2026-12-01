@@ -191,3 +191,71 @@ impl CollisionProvider for NoCollisions {
 #[cfg(test)]
 #[path = "tests/events/mod.rs"]
 mod tests;
+
+/// Publish a particle death event into [`acacia_events::EngineEventQueue`].
+pub fn publish_death_to_engine_queue(
+    queue: &mut acacia_events::EngineEventQueue,
+    dimension: ParticleDimension,
+    emitter: acacia_core::Entity,
+    position: glam::Vec3,
+    velocity: glam::Vec3,
+    lifetime: f32,
+) {
+    let event_id = match dimension {
+        ParticleDimension::D2 => acacia_events::EventId::PARTICLE_DEATH_2D,
+        ParticleDimension::D3 => acacia_events::EventId::PARTICLE_DEATH_3D,
+    };
+    queue.push(acacia_events::EventDraft {
+        source_entity: emitter,
+        f32_0: position.x,
+        f32_1: position.y,
+        f32_2: position.z,
+        f32_3: velocity.x,
+        f32_4: velocity.y,
+        f32_5: velocity.z,
+        f32_6: lifetime,
+        ..acacia_events::EventDraft::new(event_id, acacia_events::EventPhase::End)
+    });
+}
+
+/// Publish a particle collision event into [`acacia_events::EngineEventQueue`].
+pub fn publish_collision_to_engine_queue(
+    queue: &mut acacia_events::EngineEventQueue,
+    dimension: ParticleDimension,
+    emitter: acacia_core::Entity,
+    position: glam::Vec3,
+    normal: glam::Vec3,
+    collided: Option<acacia_core::Entity>,
+) {
+    let event_id = match dimension {
+        ParticleDimension::D2 => acacia_events::EventId::PARTICLE_COLLISION_2D,
+        ParticleDimension::D3 => acacia_events::EventId::PARTICLE_COLLISION_3D,
+    };
+    queue.push(acacia_events::EventDraft {
+        source_entity: emitter,
+        target_entity: collided.unwrap_or(acacia_core::Entity::PLACEHOLDER),
+        f32_0: position.x,
+        f32_1: position.y,
+        f32_2: position.z,
+        f32_3: normal.x,
+        f32_4: normal.y,
+        f32_5: normal.z,
+        ..acacia_events::EventDraft::new(event_id, acacia_events::EventPhase::End)
+    });
+}
+
+/// Publish a particle system finished event into [`acacia_events::EngineEventQueue`].
+pub fn publish_finished_to_engine_queue(
+    queue: &mut acacia_events::EngineEventQueue,
+    dimension: ParticleDimension,
+    emitter: acacia_core::Entity,
+) {
+    let event_id = match dimension {
+        ParticleDimension::D2 => acacia_events::EventId::PARTICLE_FINISHED_2D,
+        ParticleDimension::D3 => acacia_events::EventId::PARTICLE_FINISHED_3D,
+    };
+    queue.push(acacia_events::EventDraft {
+        source_entity: emitter,
+        ..acacia_events::EventDraft::new(event_id, acacia_events::EventPhase::End)
+    });
+}

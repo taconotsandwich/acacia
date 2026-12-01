@@ -1,5 +1,4 @@
 use super::*;
-
 fn context() -> ValueContext<'static> {
     ValueContext {
         value: 0.5,

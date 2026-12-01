@@ -1,5 +1,4 @@
 use super::*;
-
 /// Append the editor-only selection outline as four thin edge rects around
 /// `rect` (`[x, y, width, height]`, in canvas layout space). The left/right
 /// edges sit between the top/bottom edges so no corner is double-blended, and

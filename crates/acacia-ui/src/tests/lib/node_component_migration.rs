@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use acacia_api_desc::{
     self as desc, ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey,
     DescriptorRef, FieldType,
@@ -13,6 +11,7 @@ use acacia_node::{EditorIcons, NodeComponent, NodeComponentRegistry, NodePlugin,
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, TextRenderer, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
+use std::path::Path;
 
 use crate::{UiPlugin, register_text_renderer_descriptor, register_ui_canvas_descriptor};
 

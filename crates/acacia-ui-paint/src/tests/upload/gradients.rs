@@ -1,5 +1,4 @@
 use super::*;
-
 use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
 use crate::gradient::GradientGeometry;

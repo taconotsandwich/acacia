@@ -38,6 +38,31 @@ internal static class NetPump
     /// thread from <c>ScriptBridge.InvokeSwapEvents</c>. Safe to call when
     /// no session has been created (no work is done).
     /// </summary>
+    internal static void DispatchEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
+    {
+        NetSession[] snapshot;
+        lock (_lock)
+        {
+            if (_sessions.Count == 0) return;
+            snapshot = _sessions.ToArray();
+        }
+
+        NetLifecycleEvent lifecycleEvent = NetSession.DecodeEngineEvent(in evt, payload);
+        foreach (var session in snapshot)
+        {
+            if (!session.CanReceiveNativeEngineEvent)
+                continue;
+            try
+            {
+                session.ApplyLifecycleEvent(in lifecycleEvent);
+            }
+            catch (Exception ex) when (!ScriptBridge.IsDispatchFatal(ex))
+            {
+                Console.Error.WriteLine($"[Acacia.Net] Engine event dispatch failed: {ex}");
+            }
+        }
+    }
+
     internal static void Tick()
     {
         NetSession[] snapshot;

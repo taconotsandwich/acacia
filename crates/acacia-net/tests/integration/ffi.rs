@@ -15,11 +15,13 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use acacia_app::App;
+use acacia_events::{
+    ArenaReader, DRAIN_FLAG_ADVANCE_CURSOR, EventBlock, EventId, FfiEngineEvent, FfiEngineEventBatchInfo,
+};
 use acacia_net::core::plugin::TransportChoice;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 use acacia_net::ffi::{
-    self, FFI_NET_EVENT_QUEUE_CAPACITY, FfiNetEvent, FfiNetEventKind, FfiRawIncoming,
-    FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease, FfiSessionStatus, net_status,
+    self, FfiRawIncoming, FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease, FfiSessionStatus, net_status,
 };
 #[cfg(feature = "quic")]
 use acacia_net::ffi::{FfiByteSlice, FfiSessionRole, FfiSessionState};

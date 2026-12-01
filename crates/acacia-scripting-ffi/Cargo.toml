@@ -30,6 +30,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
 acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", features = ["ecs"] }
 acacia-app = { path = "../acacia-app" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "scripting"] }

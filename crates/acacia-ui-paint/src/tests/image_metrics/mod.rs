@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn frame_replacement_releases_missing_sources_and_tracks_new_dimensions() {
     let id = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(10, 1));

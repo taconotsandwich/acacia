@@ -1,13 +1,19 @@
 use super::{Harness, definition};
-use crate::events::notices::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
-use crate::ffi_types::FfiAudioNotice;
+use crate::events::notices::{acacia_audio_event_get_marker_name, drain_audio_engine_events};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event::AudioEvents;
+use acacia_audio_device::notices::publish_notice_to_engine_queue;
 use acacia_audio_event_model::{Instrument, Marker};
 use acacia_ecs::World;
+use acacia_events::{
+    ArenaReader, DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventId, FfiEngineEvent,
+    FfiEngineEventBatchInfo,
+};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
@@ -36,54 +42,53 @@ fn finished_world(release: bool) -> (World, AudioEventId) {
     let mut world = World::new();
     world.insert_resource(h.events);
     world.insert_resource(h.beat);
+    world.insert_resource(h.queue);
     (world, id)
 }
 
-fn empty() -> FfiAudioNotice {
-    FfiAudioNotice {
-        input_session: 0,
-        kind: 0,
-        instance: 0,
-        index: 0,
-        bar: 0,
-        beat: 0.0,
-        dsp_sample: 0,
-        sample_rate: 0,
-        position: 0.0,
-    }
-}
-
 #[test]
-fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rust_events() {
+fn ffi_notice_batches_preserve_order_stamps_and_marker_text() {
     let (mut world, id) = finished_world(false);
-    let all = enter_world(&mut world, |_| {
-        assert_eq!(std::mem::size_of::<FfiAudioNotice>(), 48);
-        assert_eq!(std::mem::offset_of!(FfiAudioNotice, dsp_sample), 24);
-        let mut all = Vec::new();
-        // SAFETY: a null buffer is rejected or, at capacity 0, never touched.
+    let (events, arena) = enter_world(&mut world, |_| {
+        let mut dummy = FfiEngineEvent::default();
+        let mut info = FfiEngineEventBatchInfo::default();
+        // SAFETY: validating null/negative/misaligned arguments in unified drain.
         unsafe {
-            assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 1), -1);
-            assert_eq!(peek_last_error(), "out: null pointer with length 1");
-            assert_eq!(acacia_audio_poll_notices(std::ptr::null_mut(), 0), 0);
+            assert_eq!(
+                acacia_events_drain(
+                    EventBlock::AUDIO_MASK,
+                    0,
+                    0,
+                    DRAIN_FLAG_ADVANCE_CURSOR,
+                    std::ptr::null_mut(),
+                    1,
+                    std::ptr::null_mut(),
+                    0,
+                    Out::from(&mut info),
+                ),
+                StatusCode::InvalidArgument
+            );
+            assert!(!peek_last_error().is_empty());
         }
-        let mut words = [0u64; 6];
-        let misaligned = words.as_mut_ptr().cast::<u8>().wrapping_add(1);
-        // SAFETY: the misaligned pointer is rejected before anything is
-        // written, and nothing is drained.
-        let count = unsafe { acacia_audio_poll_notices(misaligned.cast(), 1) };
-        assert_eq!(count, -1);
-        assert_eq!(peek_last_error(), "out: misaligned pointer for alignment 8");
-        let mut batch = [empty(); 2];
-        loop {
-            // SAFETY: `batch` holds 2 writable notices.
-            let count = unsafe { acacia_audio_poll_notices(batch.as_mut_ptr(), 2) };
-            assert!((0..=2).contains(&count));
-            if count == 0 {
-                break;
-            }
-            all.extend_from_slice(&batch[..count as usize]);
-        }
-        // SAFETY: a null buffer is a size query and is never touched.
+        let mut info = FfiEngineEventBatchInfo::default();
+        // SAFETY: capacity 0 writes nothing through out_events.
+        let status = unsafe {
+            acacia_events_drain(
+                EventBlock::AUDIO_MASK,
+                0,
+                0,
+                DRAIN_FLAG_ADVANCE_CURSOR,
+                &mut dummy,
+                0,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut info),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(info.read_count, 0);
+        let (all, arena) = drain_audio_engine_events();
+        // SAFETY: null buffer queries length without writing.
         let length = unsafe { acacia_audio_event_get_marker_name(id.0, 0, std::ptr::null_mut(), 0) };
         assert_eq!(length, 6);
         let mut short = [0x7f; 2];
@@ -91,176 +96,137 @@ fn ffi_notice_batches_preserve_order_stamps_and_marker_text_without_draining_rus
         let copied = unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), 2) };
         assert_eq!(copied, length);
         assert_eq!(short, [0x7f; 2]);
-        // SAFETY: a negative capacity is rejected before the buffer is touched.
+        // SAFETY: negative capacity is rejected before touching the buffer.
         let rejected = unsafe { acacia_audio_event_get_marker_name(id.0, 0, short.as_mut_ptr(), -1) };
         assert_eq!(rejected, -1);
-        assert_eq!(peek_last_error(), "out: negative length -1");
-        let mut name = [0; 6];
-        // SAFETY: `name` holds 6 writable bytes.
-        let copied = unsafe { acacia_audio_event_get_marker_name(id.0, 0, name.as_mut_ptr(), 6) };
-        assert_eq!(copied, length);
-        assert_eq!(std::str::from_utf8(&name).unwrap(), "開頭");
-        all
+        (all, arena)
     })
     .expect("no world is bound");
-    let rust: Vec<_> = world.resource_mut::<AudioEvents>().drain_notices().collect();
-    assert_eq!(all.len(), rust.len());
-    assert!(
-        all.iter()
-            .any(|notice| notice.kind == 0 && notice.position == 0.5 && notice.dsp_sample == 24_000)
-    );
-    assert!(all.iter().any(|notice| notice.kind == 1));
-    assert!(all.iter().any(|notice| notice.kind == 2));
-    for (native, rust) in all.iter().zip(rust) {
-        assert_eq!(native.sample_rate, 48_000);
-        match rust {
-            AudioNotice::Marker {
-                event,
-                marker,
-                dsp_sample,
-            } => {
-                assert_eq!(
-                    (native.kind, native.instance, native.index, native.dsp_sample),
-                    (0, event.0, marker, dsp_sample)
-                );
-            }
-            AudioNotice::Beat {
-                beat,
-                bar,
-                beat_in_bar,
-                dsp_sample,
-            } => {
-                assert_eq!(
-                    (native.kind, native.beat, native.bar, native.index, native.dsp_sample),
-                    (1, beat, bar, u32::from(beat_in_bar), dsp_sample)
-                );
-            }
-            AudioNotice::Bar { bar, dsp_sample } => {
-                assert_eq!((native.kind, native.bar, native.dsp_sample), (2, bar, dsp_sample))
-            }
-            AudioNotice::EventStopped { event } => {
-                assert_eq!((native.kind, native.instance, native.index), (4, event.0, 0))
-            }
-            AudioNotice::ProgrammerRequest { .. } => {
-                panic!("single clip emitted a programmer request")
-            }
-            other => panic!("no clock subdivision or device change in this world: {other:?}"),
+    assert!(events.iter().any(|e| {
+        if e.event_id != EventId::AUDIO_MARKER.0 || e.u32_0 != id.0 || e.u32_1 != 0 {
+            return false;
         }
-    }
-    assert!(world.resource_mut::<AudioEvents>().poll_managed_notice().is_none());
-}
-
-#[test]
-fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_notice() {
-    let (mut world, id) = finished_world(true);
-    let (mut output, count) = enter_world(&mut world, |_| {
-        let mut output = [empty(); 32];
-        // SAFETY: `output` holds 32 writable notices.
-        let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
-        (output, count)
-    })
-    .expect("no world is bound");
+        let start = e.payload_offset as usize;
+        let end = start + e.payload_len as usize;
+        let mut r = ArenaReader::new(&arena[start..end]);
+        r.read_str() == Some("開頭")
+    }));
     assert!(
-        world
-            .resource_mut::<AudioEvents>()
-            .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::Marker { .. }))
-    );
-    let notices = &output[..count as usize];
-    assert!(notices.iter().all(|notice| notice.kind != 0));
-    assert!(
-        notices
+        events
             .iter()
-            .any(|notice| notice.kind == 4 && notice.instance == id.0 && notice.index == 1)
+            .any(|e| e.event_id == EventId::AUDIO_BEAT.0 && e.u32_2 == 48_000)
     );
-    // SAFETY: `output` holds 32 writable notices.
-    let count = unsafe { acacia_audio_poll_notices(output.as_mut_ptr(), 32) };
-    assert_eq!(count, 0);
+    assert!(
+        events
+            .iter()
+            .any(|e| e.event_id == EventId::AUDIO_EVENT_STOPPED.0 && e.u32_0 == id.0)
+    );
+    assert_eq!(
+        enter_world(&mut world, |_| drain_audio_engine_events().0.len()).unwrap(),
+        0
+    );
 }
 
 #[test]
-fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_fields() {
+fn released_events_before_update_omit_stale_markers_and_emit_stopped_released() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 48_000);
+    let mut definition = definition(Instrument::Single { clip: "tone".into() });
+    definition.timeline.markers.push(Marker {
+        name: "cue".into(),
+        position_seconds: 0.0,
+    });
+    let id = h.events.create(Arc::new(definition)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(96_000);
+    h.events.release(id).unwrap();
+    h.tick();
+    let mut world = World::new();
+    world.insert_resource(h.events);
+    world.insert_resource(h.queue);
+    let (events, _) = enter_world(&mut world, |_| drain_audio_engine_events()).unwrap();
+    assert!(events.iter().all(|e| e.event_id != EventId::AUDIO_MARKER.0));
+    assert!(
+        events
+            .iter()
+            .any(|e| e.event_id == EventId::AUDIO_EVENT_STOPPED.0 && e.u32_0 == id.0 && e.u32_1 == 1)
+    );
+}
+
+#[test]
+fn device_permission_output_and_subdivision_notices_cross_with_their_ids_and_fields() {
     use acacia_audio_core::{
         AudioInputPermission::Denied, AudioInputPermission::Granted, AudioInputPermission::Pending,
         AudioInputPermission::Undetermined,
     };
     let mut world = World::new();
-    let h = Harness::new(1);
-    world.insert_resource(h.events);
-    {
-        let events = world.resource_mut::<AudioEvents>();
-        events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
-        events.push_managed_notice(AudioNotice::InputDeviceLost {
+    let mut queue = EngineEventQueue::new();
+    let sample_rate = 48_000;
+    for notice in [
+        AudioNotice::DeviceListChanged(Default::default()),
+        AudioNotice::InputDeviceLost {
             session: acacia_audio_io::AudioInputSessionId(42),
-        });
-        for state in [Undetermined, Pending, Granted, Denied] {
-            events.push_managed_notice(AudioNotice::InputPermission(state));
-        }
-        events.push_managed_notice(AudioNotice::OutputDeviceChanged);
-        events.push_managed_notice(AudioNotice::OutputDeviceFailed);
-        events.push_managed_notice(AudioNotice::Subdivision {
+        },
+        AudioNotice::InputPermission(Undetermined),
+        AudioNotice::InputPermission(Pending),
+        AudioNotice::InputPermission(Granted),
+        AudioNotice::InputPermission(Denied),
+        AudioNotice::OutputDeviceChanged,
+        AudioNotice::OutputDeviceFailed,
+        AudioNotice::Subdivision {
             quantization: Quantization::NextSixteenthNote,
             index: 3,
             bar: 2,
             beat: 4.75,
             dsp_sample: 12_000,
-        });
-        assert!(
-            events.drain_notices().next().is_none(),
-            "managed-only pushes leave the Rust queue alone"
-        );
+        },
+    ] {
+        assert!(publish_notice_to_engine_queue(
+            &mut queue,
+            &notice,
+            sample_rate,
+            None,
+            false
+        ));
     }
-    let mut batch = [empty(); 16];
-    let count = enter_world(&mut world, |_| {
-        // SAFETY: `batch` holds 16 writable notices.
-        unsafe { acacia_audio_poll_notices(batch.as_mut_ptr(), 16) }
-    })
-    .expect("no world is bound");
-    assert_eq!(count, 9);
-    let kinds: Vec<u32> = batch[..9].iter().map(|notice| notice.kind).collect();
-    assert_eq!(kinds, [6, 7, 8, 8, 8, 8, 9, 10, 5]);
-    let permissions: Vec<u32> = batch[2..6].iter().map(|notice| notice.index).collect();
+    world.insert_resource(queue);
+    let (batch, _) = enter_world(&mut world, |_| drain_audio_engine_events()).expect("no world is bound");
+    assert_eq!(batch.len(), 9);
+    let ids: Vec<u16> = batch.iter().map(|e| e.event_id).collect();
+    assert_eq!(
+        ids,
+        [
+            EventId::AUDIO_DEVICE_LIST_CHANGED.0,
+            EventId::AUDIO_INPUT_DEVICE_LOST.0,
+            EventId::AUDIO_INPUT_PERMISSION.0,
+            EventId::AUDIO_INPUT_PERMISSION.0,
+            EventId::AUDIO_INPUT_PERMISSION.0,
+            EventId::AUDIO_INPUT_PERMISSION.0,
+            EventId::AUDIO_OUTPUT_DEVICE_CHANGED.0,
+            EventId::AUDIO_OUTPUT_DEVICE_FAILED.0,
+            EventId::AUDIO_SUBDIVISION.0,
+        ]
+    );
+    let permissions: Vec<u32> = batch[2..6].iter().map(|e| e.u32_0).collect();
     assert_eq!(permissions, [0, 1, 2, 3]);
+    assert_eq!(batch[1].source_id, 42);
     let subdivision = batch[8];
-    assert_eq!(subdivision.position, 1.0);
     assert_eq!(
         (
-            subdivision.instance,
-            subdivision.index,
-            subdivision.bar,
-            subdivision.beat,
-            subdivision.dsp_sample
+            subdivision.u32_0 & 0xFF,
+            (subdivision.u32_0 >> 8) & 0xFF,
+            subdivision.u32_3,
+            subdivision.u32_1,
+            subdivision.f64_0,
+            subdivision.u64_aux
         ),
-        (9, 3, 2, 4.75, 12_000)
+        (9, 1, 3, 2, 4.75, 12_000)
     );
-    for notice in [batch[0], batch[1], batch[6], batch[7]] {
-        assert_eq!(
-            (notice.instance, notice.index, notice.bar, notice.dsp_sample),
-            (0, 0, 0, 0)
-        );
-    }
-    assert!(world.resource_mut::<AudioEvents>().poll_managed_notice().is_none());
 }
 
 #[test]
-fn managed_only_notices_share_the_queue_cap_and_the_drop_count() {
-    use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
-    let h = Harness::new(1);
-    let mut events = h.events;
-    for _ in 0..=MAX_PENDING_NOTICES {
-        events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
-    }
-    assert_eq!(events.dropped_notices(), 1);
-    let mut polled = 0;
-    while events.poll_managed_notice().is_some() {
-        polled += 1;
-    }
-    assert_eq!(polled, MAX_PENDING_NOTICES);
-    assert_eq!(events.drain_notices().count(), 0);
-}
-
-#[test]
-fn the_plugin_forwards_stream_only_notices_to_managed_scripts_once() {
+fn the_plugin_forwards_stream_only_notices_to_unified_engine_queue_once() {
     use acacia_app::App;
     use acacia_audio_core::AudioInputPermission;
     use acacia_audio_event::AudioPlugin;
@@ -279,20 +245,16 @@ fn the_plugin_forwards_stream_only_notices_to_managed_scripts_once() {
         dsp_sample: 0,
     });
     app.update();
-    let mut batch = [empty(); 4];
-    let count = enter_world(&mut app.world, |_| {
-        // SAFETY: `batch` holds 4 writable notices.
-        unsafe { acacia_audio_poll_notices(batch.as_mut_ptr(), 4) }
-    })
-    .expect("no world is bound");
+    let (batch, _) = enter_world(&mut app.world, |_| drain_audio_engine_events()).expect("no world is bound");
     assert_eq!(
-        count, 1,
-        "the beat already reached the managed queue through `Notices::push` when the clock produced it"
+        batch.len(),
+        1,
+        "only stream/device/permission notices are forwarded from ECS AudioNotice events"
     );
-    assert_eq!((batch[0].kind, batch[0].index), (8, 2));
+    assert_eq!(
+        (batch[0].event_id, batch[0].u32_0),
+        (EventId::AUDIO_INPUT_PERMISSION.0, 2)
+    );
     app.update();
-    assert!(
-        app.world.resource_mut::<AudioEvents>().poll_managed_notice().is_none(),
-        "the front buffer is read once"
-    );
+    assert!(enter_world(&mut app.world, |_| drain_audio_engine_events().0.is_empty()).unwrap());
 }

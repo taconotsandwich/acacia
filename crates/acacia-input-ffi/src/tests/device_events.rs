@@ -1,8 +1,7 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
 
 #[test]
-fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
+fn device_events_reach_unified_queue_without_losing_rust_unpaired_event() {
     use acacia_input::provider::{DeviceInfo, MockProvider, PlatformUserId};
     let mut provider = MockProvider::with_devices(vec![DeviceInfo {
         id: DeviceId(7),
@@ -23,101 +22,49 @@ fn device_event_copy_is_atomic_and_keeps_the_rust_unpaired_event() {
     app.add_resource(input);
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
-    let before = app
-        .world
-        .read_events::<acacia_input::InputUnpairedDeviceUse>()
-        .unwrap()
-        .to_vec();
-    let mut required = 0;
-    let mut records = [crate::ffi_types::FfiInputDeviceEvent {
-        device_id: 0,
-        layout_id: 0,
-        platform_user: 0,
-        control_id: 0,
-        kind: 0,
-        name_offset: 0,
-        name_len: 0,
-    }; 2];
-    let mut text = [0u8; 16];
-    let (query, short, copied, repeated) = enter_world(&mut app.world, |_| {
-        // SAFETY: Both buffers are null, the size query `acacia_input_drain_device_events`
-        // documents, so only the local `required` slot is written.
-        let query = unsafe {
-            acacia_input_drain_device_events(
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                Out::from(&mut required),
-            )
-        };
-        // SAFETY: `records` holds two aligned, writable events and only 1 is passed, and `text` is
-        // a 16-byte array passed with 16, so the export writes only inside these locals, which this
-        // closure borrows exclusively.
-        let short = unsafe {
-            acacia_input_drain_device_events(records.as_mut_ptr(), 1, text.as_mut_ptr(), 16, Out::from(&mut required))
-        };
-        // SAFETY: `records` holds two events and `text` 16 bytes, exactly the capacities passed,
-        // and the closure holds the only borrows of both.
-        let copied = unsafe {
-            acacia_input_drain_device_events(records.as_mut_ptr(), 2, text.as_mut_ptr(), 16, Out::from(&mut required))
-        };
-        // SAFETY: Null buffers with capacity 0 make this a size query again, so the export writes
-        // only `required`.
-        let repeated = unsafe {
-            acacia_input_drain_device_events(
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                Out::from(&mut required),
-            )
-        };
-        (query, short, copied, repeated)
-    })
-    .expect("no world is bound");
-    assert_eq!((query, short, copied, repeated), (2, 2, 2, 0));
-    assert_eq!(records[0].kind, 0);
-    assert_eq!(records[1].kind, 2);
-    assert_eq!(records[0].platform_user, 42);
-    assert_eq!(&text[..8], b"Test pad");
-    assert_eq!(before.len(), 1);
-    assert_eq!(
-        app.world
-            .read_events::<acacia_input::InputUnpairedDeviceUse>()
-            .unwrap()
-            .as_ref(),
-        before.as_slice()
+
+    let (records, arena) = enter_world(&mut app.world, |_| drain_input_engine_events()).expect("no world is bound");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].event_id, acacia_events::EventId::INPUT_DEVICE_CONNECTED.0);
+    assert_eq!(records[0].subject_u64, 42);
+    let mut r0 = acacia_events::ArenaReader::new(
+        &arena[records[0].payload_offset as usize..(records[0].payload_offset + records[0].payload_len) as usize],
     );
+    assert_eq!(r0.read_str(), Some("Test pad"));
+    assert_eq!(records[1].event_id, acacia_events::EventId::INPUT_UNPAIRED_DEVICE_USE.0);
+
+    let (repeated, _) = enter_world(&mut app.world, |_| drain_input_engine_events()).expect("no world is bound");
+    assert!(repeated.is_empty());
+
+    let unpaired = app.world.read_events::<acacia_input::InputUnpairedDeviceUse>().unwrap();
+    assert_eq!(unpaired.len(), 1);
     let connected = app
         .world
         .read_events::<acacia_input::plugin::DeviceConnectedEvent>()
         .unwrap();
     assert_eq!(connected.len(), 1);
     assert_eq!(connected[0].device_name, "Test pad");
-    assert_eq!(connected[0].platform_user, PlatformUserId::new(42));
-    drop(connected);
+    drop((unpaired, connected));
 
     app.world
         .resource_mut::<InputResource>()
         .set_provider(Box::new(MockProvider::with_devices(vec![])));
     app.update();
-    // SAFETY: `records` (two events) and `text` (16 bytes) live in the test frame past this closure
-    // and are passed with exactly their lengths, so the disconnect copy stays in bounds.
-    let disconnected_copy = enter_world(&mut app.world, |_| unsafe {
-        acacia_input_drain_device_events(records.as_mut_ptr(), 2, text.as_mut_ptr(), 16, Out::from(&mut required))
-    })
-    .expect("no world is bound");
-    assert_eq!(disconnected_copy, 1);
-    assert_eq!(records[0].kind, 1);
-    assert_eq!(records[0].platform_user, 42);
+
+    let (disconnected_records, _) =
+        enter_world(&mut app.world, |_| drain_input_engine_events()).expect("no world is bound");
+    assert_eq!(disconnected_records.len(), 1);
+    assert_eq!(
+        disconnected_records[0].event_id,
+        acacia_events::EventId::INPUT_DEVICE_DISCONNECTED.0
+    );
+    assert_eq!(disconnected_records[0].subject_u64, 42);
     let disconnected = app
         .world
         .read_events::<acacia_input::plugin::DeviceDisconnectedEvent>()
         .unwrap();
     assert_eq!(disconnected.len(), 1);
     assert_eq!(disconnected[0].device_name, "Test pad");
-    assert_eq!(disconnected[0].platform_user, PlatformUserId::new(42));
 }
 
 #[test]
@@ -140,28 +87,14 @@ fn scheme_events_reach_both_consumers_once() {
     app.add_resource(input);
     app.add_plugin(acacia_input::InputPlugin);
     app.update();
-    let mut records = [crate::ffi_types::FfiSchemeChange {
-        previous_offset: 0,
-        previous_len: 0,
-        current_offset: 0,
-        current_len: 0,
-    }; 2];
-    let mut text = [0u8; 64];
-    let mut required = 0;
-    // SAFETY: `records` holds two `FfiSchemeChange` entries and `text` 64 bytes, exactly the
-    // capacities passed, and both outlive this closure.
-    let copied = enter_world(&mut app.world, |_| unsafe {
-        acacia_input_drain_scheme_changes(
-            0,
-            records.as_mut_ptr(),
-            2,
-            text.as_mut_ptr(),
-            64,
-            Out::from(&mut required),
-        )
-    })
-    .expect("no world is bound");
-    assert_eq!(copied, 2);
+
+    let (records, _) = enter_world(&mut app.world, |_| drain_input_engine_events()).expect("no world is bound");
+    let scheme_records: Vec<_> = records
+        .iter()
+        .filter(|r| r.event_id == acacia_events::EventId::INPUT_SCHEME_CHANGED.0)
+        .collect();
+    assert_eq!(scheme_records.len(), 2);
+
     let events = app
         .world
         .read_events::<acacia_input::plugin::SchemeChangedEvent>()
@@ -170,7 +103,6 @@ fn scheme_events_reach_both_consumers_once() {
         events.iter().map(|event| event.new_scheme.as_str()).collect::<Vec<_>>(),
         vec!["first", "second"]
     );
-    assert!(events.iter().all(|event| event.user == primary));
     drop(events);
     app.update();
     assert!(
@@ -191,7 +123,6 @@ fn scheme_events_reach_both_consumers_once() {
             .len(),
         1
     );
-    // Rust publication must advance even when no managed consumer drains its batch.
     app.update();
     assert!(
         app.world

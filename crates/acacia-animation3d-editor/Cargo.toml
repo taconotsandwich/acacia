@@ -93,6 +93,7 @@ toml_edit = { workspace = true, optional = true }
 uuid.workspace = true
 
 [dev-dependencies]
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-animation3d = { path = "../acacia-animation3d", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }

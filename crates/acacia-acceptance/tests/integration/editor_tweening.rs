@@ -22,7 +22,7 @@ fn scripting_play_app_registers_tween_runtime() {
         "scripted editor play must install the native tween registry used by C# Tween APIs"
     );
     assert!(
-        app.world.get_resource::<acacia_tween::CompletionQueueFfi>().is_some(),
-        "scripted editor play must install tween completion storage"
+        app.world.get_resource::<acacia_events::EngineEventQueue>().is_some(),
+        "scripted editor play must install unified engine event queue storage"
     );
 }

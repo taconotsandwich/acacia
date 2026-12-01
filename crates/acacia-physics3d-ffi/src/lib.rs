@@ -19,7 +19,6 @@ pub mod character;
 pub mod collider;
 mod component_probe;
 pub mod conversions;
-mod dispatch;
 pub mod joints;
 pub mod overlays;
 pub mod physics_debug;
@@ -122,13 +121,6 @@ acacia_scripting_core::domain_ffi_exports! {
 pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
-    acacia_scripting_ffi::ffi::collision_events::dispatch::register_collision_dispatch::<Package>(
-        acacia_scripting_ffi::ffi::collision_events::dispatch::CollisionDispatchHooks {
-            collision_3d: Some(dispatch::dispatch_collision_events_3d),
-            trigger_3d: Some(dispatch::dispatch_trigger_events_3d),
-            ..Default::default()
-        },
-    );
 }
 
 #[cfg(test)]

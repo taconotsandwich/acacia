@@ -11,7 +11,7 @@ use acacia_ecs::World;
 
 use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
 
-use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::UiActionQueueExt;
 
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 

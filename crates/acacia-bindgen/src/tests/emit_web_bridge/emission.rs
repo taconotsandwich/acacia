@@ -32,14 +32,12 @@
     }
 
     #[test]
-    fn full_api_bridge_marshals_device_event_utf8_size_during_the_zero_capacity_probe() {
+    fn full_api_bridge_marshals_provider_user_size_during_the_zero_capacity_probe() {
         let model = ApiModel::load_workspace(&crate::api_sources::workspace_root()).unwrap();
         let js = emit_web_bridge_js(&model);
-        let start = js.find("\"acacia_input_drain_device_events\"").unwrap();
+        let start = js.find("\"acacia_input_provider_take_maps\"").unwrap();
         let spec = &js[start..];
         let end = spec.find("\n  },").unwrap();
-        // Sized by `out_capacity`, this output would reach Rust as null on the probe,
-        // and the managed pump would size its name buffer from an unwritten zero.
         assert!(spec[..end].contains(
             "{ kind: \"ptr\", inner: \"i32\", size: 4, align: 4, mutable: true, pointerDepth: 1, lengthParam: null },"
         ));
@@ -78,7 +76,7 @@
         for (symbol, pointer_spec) in [
             (
                 "acacia_net_session_status",
-                "{ kind: \"ptr\", inner: \"FfiSessionStatus\", size: 32, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
+                "{ kind: \"ptr\", inner: \"FfiSessionStatus\", size: 24, align: 8, mutable: true, pointerDepth: 1, lengthParam: null },",
             ),
             (
                 "acacia_net_session_stats",

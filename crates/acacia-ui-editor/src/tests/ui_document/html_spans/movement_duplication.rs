@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn move_element_reorders_siblings() {
     // Move quit before start; only the two touched regions differ.

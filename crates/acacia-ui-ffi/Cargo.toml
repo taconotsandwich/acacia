@@ -23,6 +23,7 @@ test-support = [
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }

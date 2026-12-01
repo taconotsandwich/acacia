@@ -31,6 +31,7 @@ pub(crate) fn audio_event_update(
     mut beat: ResMut<'_, BeatClock>,
     assets: Res<'_, AssetServer>,
     mut notices: EventWriter<'_, AudioNotice>,
+    mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
     time: Option<Res<'_, acacia_app::Time>>,
     #[cfg(feature = "dimension-3d")] positions_3d: acacia_ecs::Query<
         '_,
@@ -70,7 +71,36 @@ pub(crate) fn audio_event_update(
         |path| resolve_asset(&assets, path),
         |path| resolve_asset(&assets, path),
     );
-    for notice in events.drain_notices() {
+    let sample_rate = beat.sample_rate();
+    let drained: Vec<_> = events.drain_notices().collect();
+    for notice in drained {
+        if let Some(queue) = engine_events.as_deref_mut() {
+            events.publish_notice_to_engine_queue(queue, &notice, sample_rate);
+        }
+        notices.send(notice);
+    }
+}
+
+pub(crate) fn audio_concurrency_flush(
+    mut state: Option<ResMut<'_, AudioState>>,
+    beat: Option<Res<'_, BeatClock>>,
+    mut notices: EventWriter<'_, AudioNotice>,
+    mut engine_events: Option<ResMut<'_, acacia_events::EngineEventQueue>>,
+) {
+    let Some(state) = state.as_deref_mut() else {
+        return;
+    };
+    let default_rate = beat.as_ref().map_or(0, |clock| clock.sample_rate());
+    for decision in state.drain_concurrency_notices() {
+        let rate = if decision.sample_rate != 0 {
+            decision.sample_rate
+        } else {
+            default_rate
+        };
+        let notice = AudioNotice::ConcurrencyDecision(decision);
+        if let Some(queue) = engine_events.as_deref_mut() {
+            acacia_audio_device::notices::publish_notice_to_engine_queue(queue, &notice, rate, None, false);
+        }
         notices.send(notice);
     }
 }

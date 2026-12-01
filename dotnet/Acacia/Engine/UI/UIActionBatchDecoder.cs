@@ -37,6 +37,20 @@ internal static partial class UiWire
     /// Decode one ActionBatch message.
     /// </summary>
     /// <exception cref="InvalidDataException">The message is not a well-formed action batch.</exception>
+    internal static UiActionEvent ReadEngineUiEvent(ReadOnlySpan<byte> payload, ulong frame, ulong sequence)
+    {
+        if (payload.Length < EventBytes)
+            throw Malformed($"UI action payload {payload.Length} is shorter than {EventBytes} bytes");
+        ReadOnlySpan<byte> record = payload[..EventBytes];
+        ReadOnlySpan<byte> localArena = payload[EventBytes..];
+        var envelope = new Envelope(0, 0, (uint)localArena.Length);
+        return ReadEvent(localArena, envelope, record) with
+        {
+            Frame = frame,
+            Sequence = sequence,
+        };
+    }
+
     internal static UiActionBatch DecodeActions(ReadOnlySpan<byte> message)
     {
         Envelope envelope = Envelope.Read(message, RootKindActionBatch, BatchBytes);

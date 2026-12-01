@@ -31,7 +31,7 @@ internal static class ManagedWebSocketCloseWorkload
         Require(backend.PendingOutboundSendCount == 0, "Stop releases queued sends.");
         Require(backend.PendingOutboundFrameBytes == 0, "Stop releases queued bytes.");
         await UntilAsync(() => socket.CloseCancellationObserved);
-        var events = new FfiNetEvent[4];
+        var events = new NetLifecycleEvent[4];
         Require(backend.DrainEvents(events) == 0, "Stop leaves no disconnect event.");
     }
 
@@ -61,9 +61,9 @@ internal static class ManagedWebSocketCloseWorkload
         Require(socket.CloseOutputCallCount == 1, "Concurrent disconnect closes the peer once.");
         Require(socket.CloseCancellationObserved, "The hanging handshake observes cancellation.");
         Require(socket.AbortCalled, "Disconnect aborts the hanging close.");
-        var events = new FfiNetEvent[4];
+        var events = new NetLifecycleEvent[4];
         Require(backend.DrainEvents(events) == 1, "Disconnect reports exactly one event.");
-        Require(events[0].Kind == 1, "The event is a disconnect.");
+        Require(events[0].Kind == NetLifecycleEventKind.Disconnected, "The event is a disconnect.");
         Require(events[0].DisconnectReason == 0, "The reason is ClosedByPeer.");
         Require(backend.DrainEvents(events) == 0, "The disconnect event is not duplicated.");
     }

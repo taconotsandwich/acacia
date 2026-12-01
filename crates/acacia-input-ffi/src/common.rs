@@ -105,6 +105,16 @@ pub(super) fn validated_control_value(input: &InputResource, value: ActionValue)
     }
 }
 
+pub(crate) fn publish_world_input_events(world: &mut acacia_ecs::world::World) {
+    let mut queue = world
+        .remove_resource::<acacia_events::EngineEventQueue>()
+        .unwrap_or_default();
+    if let Some(input) = world.get_resource_mut::<InputResource>() {
+        input.publish_pending_engine_events(&mut queue);
+    }
+    world.insert_resource(queue);
+}
+
 pub(super) fn validated_action_value(input: &InputResource, action_id: ActionId, value: ActionValue) -> ActionValue {
     let value = input.action_maps.normalize_action_value(value);
     let Some(value_type) = input.action_maps.action_value_type(action_id) else {

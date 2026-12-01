@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn digit_only_fields_reject_whole_invalid_edits_and_keep_the_selection() {
     let policy = TextFieldPolicy {

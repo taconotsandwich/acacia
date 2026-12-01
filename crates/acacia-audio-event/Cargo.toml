@@ -102,6 +102,7 @@ acacia-core   = { path = "../acacia-core" }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }
 acacia-node   = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }

@@ -5,42 +5,64 @@ namespace Acacia.Engine.Tests;
 
 public class AudioConcurrencyTests
 {
+    internal static byte[] EncodeConcurrencyPayload(
+        byte kind, byte playbackKind, byte replacementKind, byte scope, byte reason, byte rule, string name)
+    {
+        byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(name);
+        byte[] buf = new byte[6 + 4 + nameBytes.Length];
+        buf[0] = kind;
+        buf[1] = playbackKind;
+        buf[2] = replacementKind;
+        buf[3] = scope;
+        buf[4] = reason;
+        buf[5] = rule;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buf.AsSpan(6, 4), (uint)nameBytes.Length);
+        nameBytes.CopyTo(buf, 10);
+        return buf;
+    }
+
     [Fact]
     public void DecisionConversionKeepsIdsOwnerAndTimingAndRejectsInvalidNativeFields()
     {
-        var value = new FfiAudioConcurrencyDecision {
-            Owner = ulong.MaxValue, DspSample = ulong.MaxValue - 1, SampleRate = 48_000,
-            Playback = uint.MaxValue, Replacement = 42, Kind = 1,
-            PlaybackKind = 1, ReplacementKind = 0, Scope = 0, Reason = 0, Rule = 1,
+        var evt = new FfiEngineEvent {
+            EventId = EngineEventId.AudioConcurrencyDecision,
+            Phase = (byte)EngineEventPhase.End,
+            SourceId = ulong.MaxValue,
+            U64Aux = ulong.MaxValue - 1,
+            U320 = 48_000,
+            U321 = uint.MaxValue,
+            U322 = 42,
         };
-        var decision = AudioConcurrencyDecision.FromNative(value, "對話");
+        var payload = EncodeConcurrencyPayload(1, 1, 0, 0, 0, 1, "對話");
+        var decision = AudioConcurrencyDecision.DecodeEngineEvent(in evt, payload);
         Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Voice, uint.MaxValue), decision.Playback);
         Assert.Equal(new AudioConcurrencyPlayback(AudioConcurrencyPlaybackKind.Event, 42), decision.Replacement);
         Assert.Equal(ulong.MaxValue, decision.Owner);
         Assert.Equal(ulong.MaxValue - 1, decision.DspSample);
         Assert.Equal("對話", decision.Name);
-        Assert.Equal(40, Marshal.SizeOf<FfiAudioConcurrencyDecision>());
         Assert.Equal(24, Marshal.SizeOf<FfiAudioConcurrencyDiagnostics>());
         for (int field = 0; field < 8; field++)
         {
-            var invalid = value;
+            var badEvt = evt;
+            byte k = 1, pk = 1, rk = 0, sc = 0, rs = 0, rl = 1;
             switch (field)
             {
-                case 0: invalid.Kind = 2; break;
-                case 1: invalid.PlaybackKind = 2; break;
-                case 2: invalid.ReplacementKind = byte.MaxValue; break;
-                case 3: invalid.Scope = 3; break;
-                case 4: invalid.Reason = 9; break;
-                case 5: invalid.Rule = 7; break;
-                case 6: invalid.SampleRate = 0; break;
-                default: invalid.Kind = 0; break;
+                case 0: k = 2; break;
+                case 1: pk = 2; break;
+                case 2: rk = byte.MaxValue; break;
+                case 3: sc = 3; break;
+                case 4: rs = 9; break;
+                case 5: rl = 7; break;
+                case 6: badEvt.U320 = 0; break;
+                default: k = 0; break;
             }
-            Assert.Throws<InvalidOperationException>(() => AudioConcurrencyDecision.FromNative(invalid, "x"));
+            byte[] badPayload = EncodeConcurrencyPayload(k, pk, rk, sc, rs, rl, "x");
+            Assert.Throws<InvalidOperationException>(
+                () => AudioConcurrencyDecision.DecodeEngineEvent(in badEvt, badPayload));
         }
-        value.Kind = 0;
-        value.ReplacementKind = byte.MaxValue;
-        value.Rule = byte.MaxValue;
-        decision = AudioConcurrencyDecision.FromNative(value, "unconfigured");
+        byte[] unconfiguredPayload = EncodeConcurrencyPayload(
+            0, 1, byte.MaxValue, 0, 0, byte.MaxValue, "unconfigured");
+        decision = AudioConcurrencyDecision.DecodeEngineEvent(in evt, unconfiguredPayload);
         Assert.Null(decision.Replacement);
         Assert.Null(decision.Rule);
     }

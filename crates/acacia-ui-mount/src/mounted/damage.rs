@@ -1,6 +1,5 @@
-use acacia_ui_layout::DirtyFlags;
-
 use super::MountedUiInstance;
+use acacia_ui_layout::DirtyFlags;
 
 impl MountedUiInstance {
     /// Mark what one change costs, and what it costs the nodes around it.

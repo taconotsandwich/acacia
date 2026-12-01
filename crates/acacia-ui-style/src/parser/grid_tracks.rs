@@ -1,5 +1,4 @@
 use super::*;
-
 pub(crate) fn parse_track_list(input: &mut Parser<'_>) -> Result<Vec<TrackComponent>, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(Vec::new());

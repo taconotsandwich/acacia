@@ -213,10 +213,6 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             ScriptDispatchControl::Awake
             | ScriptDispatchControl::RetireReferences
             | ScriptDispatchControl::PumpEvents
-            | ScriptDispatchControl::Collision3D
-            | ScriptDispatchControl::Trigger3D
-            | ScriptDispatchControl::Collision2D
-            | ScriptDispatchControl::Trigger2D
             | ScriptDispatchControl::EntityDestroyed
             | ScriptDispatchControl::InvokeMethod
             | ScriptDispatchControl::InputFixedStep

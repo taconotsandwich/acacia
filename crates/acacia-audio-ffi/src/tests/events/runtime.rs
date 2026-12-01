@@ -26,6 +26,7 @@ mod timeline_actions;
 
 struct Harness {
     events: AudioEvents,
+    queue: acacia_events::EngineEventQueue,
     audio: AudioState,
     mixer: AudioMixer,
     engine: MixerEngine,
@@ -50,6 +51,7 @@ impl Harness {
         let events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
         Self {
             events,
+            queue: acacia_events::EngineEventQueue::new(),
             audio,
             mixer,
             engine,
@@ -96,6 +98,15 @@ impl Harness {
                     .ok_or_else(|| AudioError::InvalidEvent(path.into()))
             },
         );
+        self.flush_notices_to_queue();
+    }
+    fn flush_notices_to_queue(&mut self) {
+        let rate = self.beat.sample_rate();
+        let notices: Vec<_> = self.events.drain_notices().collect();
+        for notice in notices {
+            self.events
+                .publish_notice_to_engine_queue(&mut self.queue, &notice, rate);
+        }
     }
     fn render(&mut self, frames: usize) -> Vec<f32> {
         while let Ok(command) = self.receiver.try_recv() {

@@ -101,7 +101,8 @@ fn emit_sampled_clip_tag_events(
     sampled_clips: &[SampledClipRange],
     montages: &HashMap<String, Vec<ActiveMontageSample>>,
     asset_server: Option<&AssetServer>,
-    tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
+    mut tag_events: Option<&mut EventWriter<'_, AnimationTagEvent>>,
+    mut engine_events: Option<&mut acacia_events::EngineEventQueue>,
     sampled_assets: &mut Vec<(Arc<AnimationClip3D>, f32, f32)>,
     sampled_sections: &mut Vec<SampledSection>,
 ) {
@@ -136,14 +137,74 @@ fn emit_sampled_clip_tag_events(
             ),
     );
 
-    if let Some(writer) = tag_events {
-        for (tag_name, event_type, payload) in events {
+    if tag_events.is_none() && engine_events.is_none() {
+        return;
+    }
+    for (tag_name, event_type, payload) in events {
+        if let Some(queue) = engine_events.as_deref_mut() {
+            let phase = match event_type {
+                crate::tags::TagEventType::Enter => acacia_events::EventPhase::Start,
+                crate::tags::TagEventType::Exit => acacia_events::EventPhase::End,
+            };
+            let mut draft = acacia_events::EventDraft::new(acacia_events::EventId::ANIMATION_TAG, phase);
+            draft.source_entity = entity;
+            draft.value_shape = Some(acacia_events::ValueShape::List);
+            queue.push_with_arena(draft, |writer| encode_tag_payload(writer, &tag_name, &payload));
+        }
+        if let Some(writer) = tag_events.as_deref_mut() {
             writer.send(AnimationTagEvent {
                 entity,
                 tag_name,
                 event_type,
                 payload,
             });
+        }
+    }
+}
+
+fn encode_tag_payload(
+    writer: &mut acacia_events::ArenaWriter<'_>,
+    tag_name: &str,
+    payload: &crate::tags::TagPayload,
+) -> bool {
+    if !writer.write_str(tag_name) {
+        return false;
+    }
+    match payload {
+        crate::tags::TagPayload::None => writer.write_u32(0),
+        crate::tags::TagPayload::Map(map) => {
+            let mut entries: Vec<_> = map.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            let Ok(count) = u32::try_from(entries.len()) else {
+                return false;
+            };
+            if !writer.write_u32(count) {
+                return false;
+            }
+            for (key, value) in entries {
+                if !writer.write_str(key) {
+                    return false;
+                }
+                let ok = match value {
+                    acacia_value::Value::Float(v) => writer.write_u8(0) && writer.write_f32(*v as f32),
+                    acacia_value::Value::Int(v) => {
+                        i32::try_from(*v).is_ok_and(|n| writer.write_u8(1) && writer.write_i32(n))
+                    }
+                    acacia_value::Value::Bool(v) => writer.write_u8(2) && writer.write_u8(u8::from(*v)),
+                    acacia_value::Value::String(s) => writer.write_u8(3) && writer.write_str(s),
+                    acacia_value::Value::Vec3(v) => {
+                        writer.write_u8(4) && writer.write_f32(v.x) && writer.write_f32(v.y) && writer.write_f32(v.z)
+                    }
+                    acacia_value::Value::Asset(id) => {
+                        writer.write_u8(5) && writer.write_bytes(id.uuid().as_bytes())
+                    }
+                    _ => false,
+                };
+                if !ok {
+                    return false;
+                }
+            }
+            true
         }
     }
 }

@@ -3,14 +3,15 @@ use super::{
     arena::{UiMessageArena, arena_slice},
 };
 use acacia_ecs::World;
+use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     AbiError, AbiType, UiClipPath, UiClipPathData, UiClipPolygon, UiCommandResult, UiCommandResultValue,
     UiCommandResultValueData, UiDirectResult, UiFilterList, UiGradient, UiMessage, UiMessageRootKind, UiMessageWriter,
     UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef, UiTransformList,
 };
 use acacia_ui_mount::{
-    UiActionStream, UiDocumentStore,
-    action_stream::read::{rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
+    UiDocumentStore,
+    action_events::{UiActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
 };
 
 /// Execute one validated batch exactly once and return its owned canonical result message.
@@ -58,11 +59,12 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
     let resources = world.resources();
     let mut store = resources.borrow_mut::<UiDocumentStore>();
     let mut empty = UiDocumentStore::default();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut queue = resources.borrow_mut::<EngineEventQueue>();
+    let mut actions = queue.as_deref_mut().map(UiActionSink::new);
     let results = apply_commands(
         world,
         store.as_deref_mut().unwrap_or(&mut empty),
-        stream.as_deref_mut(),
+        actions.as_mut(),
         &commands,
         input,
         &mut arena,

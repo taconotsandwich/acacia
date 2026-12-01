@@ -31,85 +31,14 @@ pub struct FfiActionValueParts {
 }
 
 pub fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiActionValueParts {
-    match value {
-        acacia_input::ActionValue::None => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::None.ffi_kind(),
-            values: [0.0; 7],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Bool(value) => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::Button.ffi_kind(),
-            values: [if *value { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Axis(value) => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::Axis.ffi_kind(),
-            values: [*value, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Vector2([x, y]) => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::Vector2.ffi_kind(),
-            values: [*x, *y, 0.0, 0.0, 0.0, 0.0, 0.0],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Vector3([x, y, z]) => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::Vector3.ffi_kind(),
-            values: [*x, *y, *z, 0.0, 0.0, 0.0, 0.0],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Quaternion([x, y, z, w]) => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::Quaternion.ffi_kind(),
-            values: [*x, *y, *z, *w, 0.0, 0.0, 0.0],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Pose { position, rotation } => FfiActionValueParts {
-            value_type: acacia_input::ActionValueType::Pose.ffi_kind(),
-            values: [
-                position[0],
-                position[1],
-                position[2],
-                rotation[0],
-                rotation[1],
-                rotation[2],
-                rotation[3],
-            ],
-            custom_type_id: 0,
-            custom_schema_hash: 0,
-            custom_actuated: 0,
-            payload_len: 0,
-        },
-        acacia_input::ActionValue::Custom {
-            type_id,
-            schema_hash,
-            actuated,
-            actuation_amount: _,
-            bytes,
-        } => FfiActionValueParts {
-            value_type: 255,
-            values: [0.0; 7],
-            custom_type_id: *type_id,
-            custom_schema_hash: *schema_hash,
-            custom_actuated: u8::from(*actuated),
-            payload_len: i32::try_from(bytes.len()).unwrap_or(i32::MAX),
-        },
+    let parts = value.ffi_parts();
+    FfiActionValueParts {
+        value_type: parts.value_type,
+        values: parts.values,
+        custom_type_id: parts.custom_type_id,
+        custom_schema_hash: parts.custom_schema_hash,
+        custom_actuated: parts.custom_actuated,
+        payload_len: i32::try_from(parts.payload.len()).unwrap_or(i32::MAX),
     }
 }
 

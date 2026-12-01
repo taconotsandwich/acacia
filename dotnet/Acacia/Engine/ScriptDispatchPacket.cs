@@ -54,39 +54,6 @@ internal static partial class ScriptDispatchPacket
             state.EntityBits,
             state.DeltaSeconds,
             state.FixedBlob);
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    private static readonly Action<Collision3DInvocation> Collision3DCallback =
-        static state => ScriptBridge.InvokeCollision3D(
-            state.GcHandle,
-            state.EntityBits,
-            state.OtherEntityBits,
-            state.Kind,
-            state.Contacts,
-            state.TotalImpulse);
-    private static readonly Action<TriggerInvocation> Trigger3DCallback =
-        static state => ScriptBridge.InvokeTrigger3D(
-            state.GcHandle,
-            state.EntityBits,
-            state.OtherEntityBits,
-            state.Kind);
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    private static readonly Action<Collision2DInvocation> Collision2DCallback =
-        static state => ScriptBridge.InvokeCollision2D(
-            state.GcHandle,
-            state.EntityBits,
-            state.OtherEntityBits,
-            state.Kind,
-            state.Contacts,
-            state.TotalNormalImpulse,
-            state.TotalTangentImpulse);
-    private static readonly Action<TriggerInvocation> Trigger2DCallback =
-        static state => ScriptBridge.InvokeTrigger2D(
-            state.GcHandle,
-            state.EntityBits,
-            state.OtherEntityBits,
-            state.Kind);
-#endif
 
     internal static unsafe uint Invoke(nint packetPtr, uint packetLen)
     {
@@ -319,7 +286,6 @@ internal static partial class ScriptDispatchPacket
             controlCount * ScriptPacketWire.DispatchControlSize));
         int nestedTailOffset = cursor;
         bool hasNestedTail = false;
-        ulong aggregateContactCount = 0;
         ulong dispatchSerial = 0;
         for (int index = 0; index < controlCount; index++)
         {
@@ -344,22 +310,10 @@ internal static partial class ScriptDispatchPacket
                     throw new InvalidDataException("Dispatch control entries are not canonically packed.");
                 cursor = ScriptPacketWire.Align8(checked(
                     cursor + checked((int)control.EntryCount) * entrySize));
-                if (control.Kind is ScriptDispatchControlKind.Collision3D or
-                    ScriptDispatchControlKind.Collision2D)
-                {
-                    cursor = ValidateCollisionContacts(
-                        packet,
-                        control,
-                        cursor,
-                        ref aggregateContactCount);
-                }
+                if (control.Kind == ScriptDispatchControlKind.InvokeMethod)
+                    cursor = ValidateMethodArguments(packet, control, cursor);
                 else
-                {
-                    if (control.Kind == ScriptDispatchControlKind.InvokeMethod)
-                        cursor = ValidateMethodArguments(packet, control, cursor);
-                    else
-                        ValidateFlatControlEntries(packet, control, entrySize);
-                }
+                    ValidateFlatControlEntries(packet, control, entrySize);
             }
         }
         if (header.UsedBytes != checked((uint)cursor))
@@ -394,14 +348,6 @@ internal static partial class ScriptDispatchPacket
 
     private static void ValidateControlAvailability(ScriptDispatchControlKind kind)
     {
-#if ACACIA_ENGINE_PACKAGE_FILTERED && !ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        if (kind is ScriptDispatchControlKind.Collision3D or ScriptDispatchControlKind.Trigger3D)
-            throw new InvalidDataException("3D physics dispatch is unavailable in this managed build.");
-#endif
-#if ACACIA_ENGINE_PACKAGE_FILTERED && !ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        if (kind is ScriptDispatchControlKind.Collision2D or ScriptDispatchControlKind.Trigger2D)
-            throw new InvalidDataException("2D physics dispatch is unavailable in this managed build.");
-#endif
 #if ACACIA_ENGINE_PACKAGE_FILTERED && !ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         if (kind is ScriptDispatchControlKind.InputFixedStep or ScriptDispatchControlKind.InputProviders)
             throw new InvalidDataException("Input fixed-step dispatch is unavailable in this managed build.");
@@ -420,10 +366,6 @@ internal static partial class ScriptDispatchPacket
         ScriptDispatchControlKind.ApplicationFocusGained or
         ScriptDispatchControlKind.ApplicationFocusLost => ScriptPacketWire.DispatchLifecycleEntrySize,
         ScriptDispatchControlKind.RetireReferences => ScriptPacketWire.RetirementIdentitySize,
-        ScriptDispatchControlKind.Collision3D or
-        ScriptDispatchControlKind.Collision2D => ScriptPacketWire.DispatchCollisionEntrySize,
-        ScriptDispatchControlKind.Trigger3D or
-        ScriptDispatchControlKind.Trigger2D => ScriptPacketWire.DispatchTriggerEntrySize,
         _ => 0,
     };
 
@@ -459,14 +401,6 @@ internal static partial class ScriptDispatchPacket
                 {
                     ScriptPacketWire.ReadDispatchLifecycleEntry(
                         entries[(index * ScriptPacketWire.DispatchLifecycleEntrySize)..]);
-                }
-                return;
-            case ScriptDispatchControlKind.Trigger3D:
-            case ScriptDispatchControlKind.Trigger2D:
-                for (int index = 0; index < entryCount; index++)
-                {
-                    ScriptPacketWire.ReadDispatchTriggerEntry(
-                        entries[(index * ScriptPacketWire.DispatchTriggerEntrySize)..]);
                 }
                 return;
             case ScriptDispatchControlKind.RetireReferences:
@@ -514,59 +448,5 @@ internal static partial class ScriptDispatchPacket
                 throw new InvalidDataException(
                     "Nonempty dispatch control uses an unsupported entry schema.");
         }
-    }
-
-    private static int ValidateCollisionContacts(
-        ReadOnlySpan<byte> packet,
-        ScriptDispatchControlRecord control,
-        int cursor,
-        ref ulong aggregateContactCount)
-    {
-        int contactSize = control.Kind == ScriptDispatchControlKind.Collision3D
-            ? ScriptPacketWire.DispatchContactPoint3DSize
-            : ScriptPacketWire.DispatchContactPoint2DSize;
-        ReadOnlySpan<byte> entryBytes = ScriptPacketWire.SliceRecords(
-            packet,
-            control.EntriesOffset,
-            control.EntryCount,
-            ScriptPacketWire.DispatchCollisionEntrySize,
-            "dispatch collision entries");
-        int entryCount = checked((int)control.EntryCount);
-        for (int index = 0; index < entryCount; index++)
-        {
-            ScriptDispatchCollisionEntry entry = ScriptPacketWire.ReadDispatchCollisionEntry(
-                entryBytes[(index * ScriptPacketWire.DispatchCollisionEntrySize)..]);
-            aggregateContactCount = checked(aggregateContactCount + entry.ContactsCount);
-            if (aggregateContactCount > ScriptPacketWire.MaxCollectionElements)
-            {
-                throw new InvalidDataException(
-                    "Dispatch collision aggregate contact count exceeds the ABI limit.");
-            }
-            if (control.Kind == ScriptDispatchControlKind.Collision3D &&
-                BitConverter.SingleToInt32Bits(entry.Impulse1) != 0)
-            {
-                throw new InvalidDataException("A 3D collision entry has a nonzero impulse1 lane.");
-            }
-            uint expectedOffset = entry.ContactsCount == 0 ? 0U : checked((uint)cursor);
-            if (entry.ContactsOffset != expectedOffset)
-                throw new InvalidDataException("Dispatch collision contacts are not canonically packed.");
-            ReadOnlySpan<byte> contactBytes = ScriptPacketWire.SliceRecords(
-                packet,
-                entry.ContactsOffset,
-                entry.ContactsCount,
-                contactSize,
-                "dispatch collision contacts");
-            int contactCount = checked((int)entry.ContactsCount);
-            for (int contactIndex = 0; contactIndex < contactCount; contactIndex++)
-            {
-                ReadOnlySpan<byte> contact = contactBytes[(contactIndex * contactSize)..];
-                if (control.Kind == ScriptDispatchControlKind.Collision3D)
-                    ScriptPacketWire.ReadDispatchContactPoint3D(contact);
-                else
-                    ScriptPacketWire.ReadDispatchContactPoint2D(contact);
-            }
-            cursor = ScriptPacketWire.Align8(checked(cursor + contactCount * contactSize));
-        }
-        return cursor;
     }
 }

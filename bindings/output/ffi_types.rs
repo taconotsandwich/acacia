@@ -193,33 +193,6 @@ pub struct FfiParticleParameterValue {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiParticleDeathEvent {
-    pub emitter: FfiEntity,
-    pub position: Vec3,
-    pub velocity: Vec3,
-    pub lifetime: f32,
-    pub dimension: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiParticleCollisionEvent {
-    pub emitter: FfiEntity,
-    pub collided_entity: FfiEntity,
-    pub position: Vec3,
-    pub normal: Vec3,
-    pub dimension: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiParticleSystemFinishedEvent {
-    pub emitter: FfiEntity,
-    pub dimension: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiClockState {
     pub elapsed_secs: f64,
     pub scale: f32,

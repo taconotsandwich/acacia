@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn runtime_ui_snapshots_remount_the_compiled_asset_and_restore_presentation() {
     let mut renderer = ContributionView::new(160, 90);

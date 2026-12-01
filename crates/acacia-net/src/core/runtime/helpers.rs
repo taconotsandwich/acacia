@@ -31,15 +31,7 @@ pub(super) fn push_bounded_event(queue: &Mutex<VecDeque<NetEvent>>, capacity: us
 
 pub(super) fn reset_session_event_queues(shared: &RuntimeShared) {
     shared.event_buffer.lock().unwrap_or_else(|e| e.into_inner()).clear();
-    #[cfg(feature = "script-bridge")]
-    shared
-        .ffi_event_buffer
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clear();
     shared.engine_events_dropped.store(0, Ordering::Relaxed);
-    #[cfg(feature = "script-bridge")]
-    shared.ffi_events_dropped.store(0, Ordering::Relaxed);
 }
 
 pub(super) fn bound_event_detail(mut event: NetEvent) -> NetEvent {

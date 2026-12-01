@@ -151,117 +151,50 @@ public readonly struct VideoEvent
     public Node? Node => Entity.Node;
 }
 
+/// <summary>Frame events raised by mounted <c>&lt;video&gt;</c> UI surfaces.</summary>
 public static class VideoEvents
 {
-    private const int ChunkSize = 64;
-
-    /// Long enough for the paths and decoder messages that make up nearly every
-    /// failure text; anything longer falls back to a heap buffer.
-    private const int MessageBufferSize = 512;
-
-    public static IReadOnlyList<VideoEvent> DrainEvents()
+    internal static void DispatchEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        var result = new List<VideoEvent>();
-        Span<FfiVideoEvent> nativeEvents = stackalloc FfiVideoEvent[ChunkSize];
-
-        while (true)
-        {
-            int count;
-            unsafe
-            {
-                fixed (FfiVideoEvent* ptr = nativeEvents)
-                    count = NativeMethods.acacia_video_events_read(
-                        VideoAbi.V1,
-                        (nint)ptr,
-                        nativeEvents.Length);
-            }
-
-            if (count < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe("Native video event drain failed"));
-
-            // Failure messages live in a native buffer that the next drain
-            // replaces, so they are read here rather than deferred.
-            AppendNativeEvents(result, nativeEvents[..count], withMessages: true);
-
-            if (count < ChunkSize)
-                return result;
-        }
+        VideoEventType type = MapEventType(evt.EventId);
+        VideoPlaybackError? error = type == VideoEventType.Error
+            ? DecodeError(in evt, payload)
+            : null;
+        Events.Send(new VideoEvent(
+            type,
+            new EntityRef(new Entity { Bits = evt.SourceEntity }),
+            new VideoSurface(evt.SourceId),
+            evt.Flags != 0,
+            evt.U320,
+            error));
     }
 
-    internal static void DrainAndDispatch()
+    private static VideoEventType MapEventType(ushort eventId) => eventId switch
     {
-        foreach (var videoEvent in DrainEvents())
-            Events.Send(videoEvent);
-    }
+        EngineEventId.VideoSourceLoading => VideoEventType.SourceLoading,
+        EngineEventId.VideoSourceReplaced => VideoEventType.SourceReplaced,
+        EngineEventId.VideoReady => VideoEventType.Ready,
+        EngineEventId.VideoStarted => VideoEventType.Started,
+        EngineEventId.VideoPaused => VideoEventType.Paused,
+        EngineEventId.VideoStopped => VideoEventType.Stopped,
+        EngineEventId.VideoSeekCompleted => VideoEventType.SeekCompleted,
+        EngineEventId.VideoEnded => VideoEventType.Ended,
+        EngineEventId.VideoLooped => VideoEventType.Looped,
+        EngineEventId.VideoStalled => VideoEventType.Stalled,
+        EngineEventId.VideoError => VideoEventType.Error,
+        _ => throw new InvalidOperationException($"Unknown video engine event id 0x{eventId:X4}."),
+    };
 
-    internal static void DispatchNative(ReadOnlySpan<FfiVideoEvent> nativeEvents)
+    private static VideoPlaybackError? DecodeError(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        foreach (var videoEvent in ConvertNativeEvents(nativeEvents))
-            Events.Send(videoEvent);
-    }
-
-    private static IReadOnlyList<VideoEvent> ConvertNativeEvents(ReadOnlySpan<FfiVideoEvent> nativeEvents)
-    {
-        var result = new List<VideoEvent>(nativeEvents.Length);
-        // These events did not come from a drain, so there is no native message
-        // buffer to index into: they carry their structured fields and no text.
-        AppendNativeEvents(result, nativeEvents, withMessages: false);
-        return result;
-    }
-
-    private static void AppendNativeEvents(
-        List<VideoEvent> result,
-        ReadOnlySpan<FfiVideoEvent> nativeEvents,
-        bool withMessages)
-    {
-        for (int index = 0; index < nativeEvents.Length; index++)
-        {
-            var native = nativeEvents[index];
-            VideoAbi.Validate(native.AbiVersion, nameof(FfiVideoEvent));
-            EnumGuards.ThrowIfUndefined(native.EventType, nameof(VideoEvent.Type));
-            result.Add(new VideoEvent(
-                native.EventType,
-                new EntityRef(new Entity { Bits = native.Entity }),
-                new VideoSurface(native.Surface),
-                native.SurfaceStable != 0,
-                native.Generation,
-                ReadError(native, withMessages ? index : -1)));
-        }
-    }
-
-    private static VideoPlaybackError? ReadError(in FfiVideoEvent native, int messageIndex)
-    {
-        if (native.ErrorCategory == VideoErrorCategory.None)
+        var category = (VideoErrorCategory)checked((byte)evt.U321);
+        if (category == VideoErrorCategory.None)
             return null;
 
-        EnumGuards.ThrowIfUndefined(native.ErrorCategory, nameof(VideoPlaybackError.Category));
-        EnumGuards.ThrowIfUndefined(native.ErrorBackend, nameof(VideoPlaybackError.Backend));
-        return new VideoPlaybackError(
-            native.ErrorCategory,
-            native.ErrorBackend,
-            native.ErrorRetryable != 0,
-            messageIndex < 0 ? string.Empty : ReadMessage(messageIndex));
-    }
-
-    private static unsafe string ReadMessage(int index)
-    {
-        Span<byte> buffer = stackalloc byte[MessageBufferSize];
-        int required;
-        fixed (byte* ptr = buffer)
-            required = NativeMethods.acacia_video_event_message(index, (nint)ptr, buffer.Length);
-
-        // One byte is the null terminator alone; anything less is a rejection.
-        if (required <= 1)
-            return string.Empty;
-        if (required <= buffer.Length)
-            return RuntimeReferenceGuards.StrictUtf8.GetString(buffer[..(required - 1)]);
-
-        var heap = new byte[required];
-        fixed (byte* ptr = heap)
-            required = NativeMethods.acacia_video_event_message(index, (nint)ptr, heap.Length);
-        return required <= 1
-            ? string.Empty
-            : RuntimeReferenceGuards.StrictUtf8.GetString(heap.AsSpan(0, required - 1));
+        var backend = (VideoBackend)checked((byte)evt.U322);
+        EnumGuards.ThrowIfUndefined(category, nameof(VideoPlaybackError.Category));
+        EnumGuards.ThrowIfUndefined(backend, nameof(VideoPlaybackError.Backend));
+        string message = payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString();
+        return new VideoPlaybackError(category, backend, evt.U323 != 0, message);
     }
 }

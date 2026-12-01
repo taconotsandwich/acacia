@@ -1,6 +1,5 @@
-use quick_xml::XmlVersion;
-
 use super::*;
+use quick_xml::XmlVersion;
 
 pub(super) fn scan_elements(original: &str, is_void: VoidTags) -> Result<Vec<Element>, RewriteError> {
     let bytes = original.as_bytes();

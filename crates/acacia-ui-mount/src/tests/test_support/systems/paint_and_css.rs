@@ -141,7 +141,7 @@ pub fn input_canvas_with_mode(
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());

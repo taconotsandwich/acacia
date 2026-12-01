@@ -44,6 +44,7 @@ fn settled_static_graph_waits_for_parameter_revision() {
             physics_world: None,
             entity_global: None,
             tag_events: None,
+            engine_events: None,
             motion_match_lod_level: 0,
             motion_match_lod_config: None,
             motion_match_async_queries: None,

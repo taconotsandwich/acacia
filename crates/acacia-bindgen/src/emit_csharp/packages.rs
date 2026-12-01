@@ -156,7 +156,6 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiAudioBusMeter"
         | "FfiAudioSidechain"
         | "FfiAudioCone"
-        | "FfiAudioNotice"
         | "FfiAudioDeviceInfo"
         | "FfiAudioOutputFormat"
         | "FfiAudioInputFormat"
@@ -216,17 +215,13 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "FfiParticleSystemStatus"
         | "FfiParticleEmitParams"
         | "FfiParticle"
-        | "FfiParticleParameterValue"
-        | "FfiParticleDeathEvent"
-        | "FfiParticleCollisionEvent"
-        | "FfiParticleSystemFinishedEvent" => Some("acacia-particles"),
-        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
+        | "FfiParticleParameterValue" => Some("acacia-particles"),
+        "FfiTweenDebugInfo" => Some("acacia-tweening"),
         "FfiTextRenderer" | "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
         "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "FfiUiCanvasMount" => Some("acacia-ui"),
         "UiBindingValueKind" | "FfiUiBindingWrite" | "FfiUiBindingValue" => Some("acacia-ui"),
         "UiCollectionKeyEncoding" | "UiCollectionDiffKind" => Some("acacia-ui"),
         "FfiUiCollectionKey" | "FfiUiCollectionField" | "FfiUiCollectionChange" => Some("acacia-ui"),
-        "FfiVideoEvent" => Some("acacia-video"),
         "FfiAtmosphere"
         | "FfiAtmosphereMedium"
         | "FfiMediumSample"
@@ -236,11 +231,27 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         "FfiTerrainSettings" | "FfiTerrainPhysics" => Some("acacia-terrain3d"),
         "FfiWaterSurface" | "FfiWaterSample" | "FfiBuoyancy" => Some("acacia-water"),
         "FfiWindowDescriptor" | "WindowMode" => Some("acacia-window"),
-        "AssetState" | "Entity" | "Vec2" | "Vec3" | "Quat" | "FfiTransform3D" | "FfiTransform2D"
-        | "ComponentTypeId" | "ScriptTypeId" | "GCHandle" | "StatusCode" | "FfiColor" | "ValueShape"
-        | "StepPosition" | "EaseDirection" | "CurveInterpolation" | "FfiEase" | "FfiCurveValue" | "FfiCurveKey" => {
-            Some("acacia-core")
-        }
+        "AssetState"
+        | "Entity"
+        | "Vec2"
+        | "Vec3"
+        | "Quat"
+        | "FfiTransform3D"
+        | "FfiTransform2D"
+        | "ComponentTypeId"
+        | "ScriptTypeId"
+        | "GCHandle"
+        | "StatusCode"
+        | "FfiColor"
+        | "ValueShape"
+        | "FfiEngineEvent"
+        | "FfiEngineEventBatchInfo"
+        | "StepPosition"
+        | "EaseDirection"
+        | "CurveInterpolation"
+        | "FfiEase"
+        | "FfiCurveValue"
+        | "FfiCurveKey" => Some("acacia-core"),
         _ => None,
     }
 }

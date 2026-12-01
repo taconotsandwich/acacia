@@ -1,11 +1,11 @@
 /// Keep the managed P/Invoke surface in a statically linked host executable.
 pub fn retain_managed_exports() {
+    std::hint::black_box(acacia_scripting_core::acacia_events_drain as *const () as usize);
     std::hint::black_box(super::acacia_net_authenticated_abi_v1 as *const () as usize);
     std::hint::black_box(super::acacia_net_authenticated_identity_v1 as *const () as usize);
     std::hint::black_box(super::acacia_net_broadcast_bytes as *const () as usize);
     std::hint::black_box(super::acacia_net_connections as *const () as usize);
     std::hint::black_box(super::acacia_net_disconnect as *const () as usize);
-    std::hint::black_box(super::acacia_net_drain_events as *const () as usize);
     std::hint::black_box(super::acacia_net_ecs_ir_disconnect_complete as *const () as usize);
     std::hint::black_box(super::acacia_net_ecs_ir_disconnect_lease as *const () as usize);
     std::hint::black_box(super::acacia_net_ecs_ir_message_type_id as *const () as usize);

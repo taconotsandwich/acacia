@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn linked_stylesheet_resolves_relative_to_the_document() {
     let project = tempfile::tempdir().unwrap();

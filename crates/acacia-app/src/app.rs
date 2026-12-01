@@ -16,7 +16,9 @@ pub use native_plugins::{PluginLibraryNotifier, PluginRegisterFn, PluginUnregist
 #[cfg(feature = "std")]
 pub use runtime::TickPanic;
 pub use shutdown::{ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
-pub use signals::{ApplicationFocus, ApplicationSignal, ApplicationSignalCursor};
+pub use signals::{
+    ApplicationFocus, ApplicationFocusEvent, ApplicationQuitEvent, ApplicationSignal, ApplicationSignalCursor,
+};
 
 /// The root engine object. Owns the World and Schedule, provides a builder
 /// API for adding plugins, systems, resources, and events.

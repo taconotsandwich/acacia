@@ -21,8 +21,9 @@ pub use acacia_ui_core::{
     DomNodeKind, DomTree, PseudoState,
 };
 pub use acacia_ui_core::{animation, css_loader, dom, transition};
-pub use acacia_ui_mount::action_stream::{
-    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionRecord, UiActionSource, UiActionStream,
+pub use acacia_ui_mount::action_events::{
+    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionQueueExt, UiActionRecord, UiActionSink,
+    UiActionSource,
 };
 pub use acacia_ui_mount::canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiCanvasMountRefusal,

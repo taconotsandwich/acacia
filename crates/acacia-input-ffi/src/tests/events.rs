@@ -1,27 +1,33 @@
-/// A blank event buffer slot for the drain exports to overwrite.
-const EMPTY_EVENT: FfiActionEvent = FfiActionEvent {
-    action_id: 0,
-    phase: FfiActionPhase::WAITING,
-    is_actuated: 0,
-    value_type: 0,
-    value_f0: 0.0,
-    value_f1: 0.0,
-    value_f2: 0.0,
-    value_f3: 0.0,
-    value_f4: 0.0,
-    value_f5: 0.0,
-    value_f6: 0.0,
-    custom_type_id: 0,
-    custom_schema_hash: 0,
-    custom_actuated: 0,
-    payload_offset: 0,
-    payload_len: 0,
-    timestamp: 0.0,
-    frame: 0,
-};
+fn drain_input_engine_events() -> (Vec<acacia_events::FfiEngineEvent>, Vec<u8>) {
+    use acacia_events::{DRAIN_FLAG_ADVANCE_CURSOR, EventBlock, FfiEngineEvent, FfiEngineEventBatchInfo};
+    use acacia_scripting_core::abi::Out;
+    use acacia_scripting_core::ffi::events::acacia_events_drain;
+
+    let mut events = vec![FfiEngineEvent::default(); 64];
+    let mut arena = vec![0u8; 4096];
+    let mut info = FfiEngineEventBatchInfo::default();
+    // SAFETY: caller passes writable buffers matching the declared capacities and a valid info pointer.
+    let status = unsafe {
+        acacia_events_drain(
+            EventBlock::INPUT_MASK,
+            0,
+            0,
+            DRAIN_FLAG_ADVANCE_CURSOR,
+            events.as_mut_ptr(),
+            events.len() as i32,
+            arena.as_mut_ptr(),
+            arena.len() as i32,
+            Out::from(&mut info),
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    events.truncate(info.read_count as usize);
+    arena.truncate(info.arena_written as usize);
+    (events, arena)
+}
 
 #[test]
-fn drain_events_reports_actuated_after_phase_changes() {
+fn engine_event_drain_reports_actuated_after_phase_changes() {
     let (mut world, _) = setup_world_with_action("Jump");
     {
         let input = world.resource_mut::<InputResource>();
@@ -38,72 +44,43 @@ fn drain_events_reports_actuated_after_phase_changes() {
         input.drive_keyboard_held(&["Space"]);
         input.resolve_current_raw_state(1.0 / 60.0);
     }
+    crate::common::publish_world_input_events(&mut world);
     enter_world(&mut world, |scope| {
-        assert_eq!(
-            // SAFETY: A null `out_ptr` is the count query `acacia_input_drain_events` documents, so
-            // the export writes no events.
-            unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
-            3
-        );
-        let mut events = vec![EMPTY_EVENT; 3];
-        assert_eq!(
-            // SAFETY: `events` holds three initialized, aligned events and 3 is passed as the
-            // capacity, so the copy stays inside the vector.
-            unsafe { acacia_input_drain_events(0, events.as_mut_ptr(), 3) },
-            3
-        );
-        assert_eq!(
-            events
-                .iter()
-                .map(|event| event.is_actuated)
-                .collect::<Vec<_>>(),
-            vec![0, 0, 1]
-        );
-        assert_eq!(events[0].phase, FfiActionPhase::STARTED);
-        assert_eq!(events[1].phase, FfiActionPhase::PERFORMED);
-        assert_eq!(events[2].phase, FfiActionPhase::PERFORMED);
+        let (events, arena) = drain_input_engine_events();
+        assert!(arena.is_empty());
+        assert_eq!(events.len(), 3);
+        assert_eq!(events[0].event_id, acacia_events::EventId::INPUT_ACTION.0);
+        assert_eq!((events[0].flags >> 8) & 0xFF, 1); // Started
+        assert_eq!((events[0].flags >> 16) & 0xFF, 0);
+        assert_eq!(events[1].event_id, acacia_events::EventId::INPUT_ACTION.0);
+        assert_eq!((events[1].flags >> 8) & 0xFF, 2); // Performed
+        assert_eq!((events[1].flags >> 16) & 0xFF, 0);
+        assert_eq!(events[2].event_id, acacia_events::EventId::INPUT_ACTION_ACTUATED.0);
+        assert_eq!((events[2].flags >> 16) & 0xFF, 1);
+
         scope.with_mut(|world| {
             world
                 .resource_mut::<InputResource>()
                 .resolve_current_raw_state(1.0 / 60.0);
+            crate::common::publish_world_input_events(world);
         });
-        assert_eq!(
-            // SAFETY: Null `out_ptr`, which the contract allows, makes this a count query with no
-            // writes.
-            unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
-            1
-        );
-        let mut required = -1;
-        assert_eq!(
-            // SAFETY: Both buffers are null, the documented size query, so only the local
-            // `required` slot is written.
-            unsafe {
-                acacia_input_drain_events_with_payloads(
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    Out::from(&mut required),
-                )
-            },
-            1
-        );
-        assert_eq!(required, 0);
+        let (held_events, held_arena) = drain_input_engine_events();
+        assert!(held_arena.is_empty());
+        assert_eq!(held_events.len(), 1);
+        assert_eq!(held_events[0].event_id, acacia_events::EventId::INPUT_ACTION_ACTUATED.0);
+        assert_eq!((held_events[0].flags >> 16) & 0xFF, 1);
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
-    let (mut world, action_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
-    let input = world.resource_mut::<InputResource>();
+fn engine_event_drain_excludes_waiting_custom_payloads() {
+    let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
     let type_id = acacia_input::custom_value_type_id("HandJoint");
-    let schema = input.action_maps.custom_value_schema_hash(type_id);
-    input
-        .primary_mut()
-        .inject_frame_input(acacia_input::FrameInput {
+    let schema = {
+        let input = world.resource_mut::<InputResource>();
+        let schema = input.action_maps.custom_value_schema_hash(type_id);
+        input.primary_mut().inject_frame_input(acacia_input::FrameInput {
             delta_actions: Vec::new(),
             actuated: Vec::new(),
             frame: 9,
@@ -121,128 +98,60 @@ fn drain_events_excludes_waiting_custom_payloads_from_counts_and_copies() {
                 },
             ],
         });
-    input.poll_tick(1.0 / 60.0).unwrap();
+        input.poll_tick(1.0 / 60.0).unwrap();
+        schema
+    };
+    crate::common::publish_world_input_events(&mut world);
     enter_world(&mut world, |_| {
-        assert_eq!(
-            // SAFETY: With `out_ptr` null the export only counts the pending events and writes
-            // nothing.
-            unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), 0) },
-            1
-        );
-        let mut required = -1;
-        assert_eq!(
-            // SAFETY: Null event and payload buffers make this the size query the contract allows,
-            // which writes only `required`.
-            unsafe {
-                acacia_input_drain_events_with_payloads(
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    Out::from(&mut required),
-                )
-            },
-            1
-        );
-        assert_eq!(required, 4);
-        let mut events = [EMPTY_EVENT; 1];
-        let mut payload = [0; 4];
-        assert_eq!(
-            // SAFETY: `events` is a one-element array passed with capacity 1, and `payload` a
-            // 4-byte array passed with 4, so the copy writes only into these locals.
-            unsafe {
-                acacia_input_drain_events_with_payloads(
-                    0,
-                    events.as_mut_ptr(),
-                    1,
-                    payload.as_mut_ptr(),
-                    4,
-                    Out::from(&mut required),
-                )
-            },
-            1
-        );
-        assert_eq!(events[0].phase, FfiActionPhase::PERFORMED);
-        assert_eq!(events[0].payload_offset, 0);
+        let (events, arena) = drain_input_engine_events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].target_id, action_id);
+        assert_eq!(events[0].flags & 0xFF, 255);
+        assert_eq!((events[0].flags >> 8) & 0xFF, 2); // Performed
+        assert_eq!(events[0].subject_u64, type_id);
+        assert_eq!(events[0].u64_aux, schema);
+        assert_eq!((events[0].flags >> 24) & 0xFF, 1);
         assert_eq!(events[0].payload_len, 4);
-        assert_eq!(payload, [1, 2, 3, 4]);
+        assert_eq!(
+            &arena[events[0].payload_offset as usize..(events[0].payload_offset + events[0].payload_len) as usize],
+            &[1, 2, 3, 4]
+        );
     })
     .expect("no world is bound");
 }
 
 #[test]
 fn actuated_custom_payloads_follow_the_phase_payloads() {
-    let (mut world, action_id) =
-        setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
-    let input = world.resource_mut::<InputResource>();
-    let type_id = acacia_input::custom_value_type_id("HandJoint");
-    let schema = input.action_maps.custom_value_schema_hash(type_id);
-    let state = acacia_input::FrameActionState {
-        action_id: ActionId(action_id),
-        phase: ActionPhase::Performed,
-        value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
-    };
-    input
-        .primary_mut()
-        .inject_frame_input(acacia_input::FrameInput {
+    let (mut world, action_id) = setup_world_with_typed_value_action("HandJoint", "PassThrough", Some("HandJoint"));
+    {
+        let input = world.resource_mut::<InputResource>();
+        let type_id = acacia_input::custom_value_type_id("HandJoint");
+        let schema = input.action_maps.custom_value_schema_hash(type_id);
+        let state = acacia_input::FrameActionState {
+            action_id: ActionId(action_id),
+            phase: ActionPhase::Performed,
+            value: ActionValue::custom(type_id, schema, [1, 2, 3, 4]),
+        };
+        input.primary_mut().inject_frame_input(acacia_input::FrameInput {
             delta_actions: Vec::new(),
             frame: 1,
             timestamp: 0.125,
             actions: vec![state.clone()],
             actuated: vec![state],
         });
-    input.poll_tick(0.125).unwrap();
+        input.poll_tick(0.125).unwrap();
+    }
+    crate::common::publish_world_input_events(&mut world);
     enter_world(&mut world, |_| {
-        let mut required = 0;
-        assert_eq!(
-            // SAFETY: Both buffers are null with capacity 0, the size query the contract allows;
-            // only `required` is written.
-            unsafe {
-                acacia_input_drain_events_with_payloads(
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    Out::from(&mut required),
-                )
-            },
-            2
-        );
-        assert_eq!(required, 8);
-        let mut events = vec![EMPTY_EVENT; 2];
-        let mut payload = vec![0; 8];
-        assert_eq!(
-            // SAFETY: `events` holds two events and `payload` eight bytes, and those exact counts
-            // are the capacities passed, so both copies stay in bounds.
-            unsafe {
-                acacia_input_drain_events_with_payloads(
-                    0,
-                    events.as_mut_ptr(),
-                    2,
-                    payload.as_mut_ptr(),
-                    8,
-                    Out::from(&mut required),
-                )
-            },
-            2
-        );
-        assert_eq!(
-            events
-                .iter()
-                .map(|event| event.is_actuated)
-                .collect::<Vec<_>>(),
-            vec![0, 1]
-        );
-        assert_eq!(
-            events
-                .iter()
-                .map(|event| (event.payload_offset, event.payload_len))
-                .collect::<Vec<_>>(),
-            vec![(0, 4), (4, 4)]
-        );
-        assert_eq!(payload, vec![1, 2, 3, 4, 1, 2, 3, 4]);
+        let (events, arena) = drain_input_engine_events();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].event_id, acacia_events::EventId::INPUT_ACTION.0);
+        assert_eq!(events[1].event_id, acacia_events::EventId::INPUT_ACTION_ACTUATED.0);
+        assert_eq!(events.iter().map(|e| e.payload_len).collect::<Vec<_>>(), vec![4, 4]);
+        let s0 = &arena[events[0].payload_offset as usize..(events[0].payload_offset + 4) as usize];
+        let s1 = &arena[events[1].payload_offset as usize..(events[1].payload_offset + 4) as usize];
+        assert_eq!(s0, &[1, 2, 3, 4]);
+        assert_eq!(s1, &[1, 2, 3, 4]);
     })
     .expect("no world is bound");
 }

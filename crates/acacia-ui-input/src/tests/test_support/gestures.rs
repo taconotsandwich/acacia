@@ -1,7 +1,7 @@
 /// Route one frame of whatever the window is holding, publishing into an action
 /// frame of its own so a test reads exactly what this frame decided.
 pub fn route_frame(world: &mut World) {
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_input_system(world);
 }
 
@@ -42,9 +42,9 @@ pub(crate) fn drive_contacts(world: &mut World, contacts: &[(u64, [f32; 2], bool
 }
 
 pub(crate) fn frame_pan(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
-    let stream = world.resource::<UiActionStream>();
-    let record = stream
-        .current_frame_actions()
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.current_frame_ui_actions();
+    let record = actions
         .iter()
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));

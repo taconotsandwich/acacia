@@ -1,5 +1,4 @@
 use super::*;
-
 /// Shape `text` under an authored slant.
 fn shape_slanted(fs: &mut FontSystem, text: &str, style: FontStyle) -> ShapedText {
     let mut shaper = TextShaper::new(fs, 16.0, 20.0);

@@ -236,11 +236,23 @@ fn completion_emits_markers_only_through_the_audible_end_and_releases() {
             .count(),
         1
     );
-    let mut managed = Vec::new();
-    while let Some(notice) = h.events.poll_managed_notice() {
-        managed.push(notice);
-    }
-    assert_eq!(notices, managed);
+    let mut queue = acacia_events::EngineEventQueue::new();
+    let expected_published = notices
+        .iter()
+        .filter(|notice| match notice {
+            AudioNotice::Marker { event, marker, .. } => h.events.marker(*event, *marker).is_some(),
+            AudioNotice::ProgrammerRequest { event, .. } => h.events.instance(*event).is_some_and(|i| !i.is_released()),
+            _ => true,
+        })
+        .count();
+    let published = notices
+        .iter()
+        .filter(|notice| {
+            h.events
+                .publish_notice_to_engine_queue(&mut queue, notice, h.beat.sample_rate())
+        })
+        .count();
+    assert_eq!(published, expected_published);
 }
 
 #[test]

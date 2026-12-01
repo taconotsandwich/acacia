@@ -1,7 +1,6 @@
-use acacia_ui_style::ComputedStyle;
-
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedUiInstance;
+use acacia_ui_style::ComputedStyle;
 
 impl InlineLayoutState {
     /// A write reaches the lines that read this node's text, inline edges or

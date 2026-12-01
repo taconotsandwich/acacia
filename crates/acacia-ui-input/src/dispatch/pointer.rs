@@ -38,7 +38,7 @@ impl Primary {
 
 fn push_pointer(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     node: u32,
     key: UiEventKey,
@@ -59,7 +59,7 @@ fn push_pointer(
 /// what it is over now.
 pub(super) fn cross(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     pointer: &PointerFrame,
     hovering: Option<u32>,
@@ -86,7 +86,7 @@ pub(super) fn cross(
 /// is entitled to hear about even once the pointer has left it.
 pub(super) fn report(
     state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
 ) {
@@ -119,7 +119,7 @@ pub(super) fn report(
 /// hosts has `covered`.
 pub(super) fn press(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     covered: bool,
@@ -171,7 +171,7 @@ pub(super) fn press(
 /// selection.
 pub(super) fn hold(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     extend: bool,
@@ -243,7 +243,7 @@ pub(super) fn hold(
 /// completed drag is no click.
 pub(super) fn release(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
     dragged: bool,

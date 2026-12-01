@@ -12,6 +12,7 @@ pub(crate) use batch::mark_started;
 pub use clone::install_script_clone_observer;
 pub use index::ScriptDispatchIndex;
 pub(crate) use index::{index_attached_script, indexed_handles_for_entity, remove_indexed_script, set_indexed_enabled};
+#[cfg(test)]
 pub(crate) use sequential::run_script_dispatch_scope;
 pub use sequential::run_script_dispatch_scope_dyn;
 pub use sequential::{

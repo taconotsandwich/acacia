@@ -70,57 +70,11 @@ fn all_status_opcode_encoding_and_flag_values_are_frozen() {
     assert_eq!(u16::from(ScriptDispatchControl::Destroy), 5);
     assert_eq!(u16::from(ScriptDispatchControl::RetireReferences), 6);
     assert_eq!(u16::from(ScriptDispatchControl::PumpEvents), 7);
-    assert_eq!(u16::from(ScriptDispatchControl::Collision3D), 8);
-    assert_eq!(u16::from(ScriptDispatchControl::Trigger3D), 9);
-    assert_eq!(u16::from(ScriptDispatchControl::Collision2D), 10);
-    assert_eq!(u16::from(ScriptDispatchControl::Trigger2D), 11);
     assert_eq!(u16::from(ScriptDispatchControl::EntityDestroyed), 12);
     assert_eq!(u16::from(ScriptDispatchControl::BindAttachment), 13);
     assert_eq!(u16::from(ScriptDispatchControl::InvokeMethod), 17);
     assert_eq!(u16::from(ScriptDispatchControl::InputFixedStep), 18);
     assert_eq!(PACKET_KNOWN_FLAGS, 0x000f);
-}
-
-#[test]
-fn v1_physics_records_round_trip_at_locked_sizes() {
-    v1_round_trip(DispatchCollisionEntry {
-        gc_handle: 1,
-        entity_bits: 2,
-        other_entity_bits: 3,
-        contacts_offset: 112,
-        contacts_count: 2,
-        impulse0: 4.0,
-        impulse1: 5.0,
-        kind: 1,
-    });
-    v1_round_trip(DispatchTriggerEntry {
-        gc_handle: 6,
-        entity_bits: 7,
-        other_entity_bits: 8,
-        kind: 2,
-    });
-    v1_round_trip(DispatchContactPoint3D {
-        position_x: 1.0,
-        position_y: 2.0,
-        position_z: 3.0,
-        normal_x: 4.0,
-        normal_y: 5.0,
-        normal_z: 6.0,
-        penetration: 7.0,
-        impulse: 8.0,
-    });
-    v1_round_trip(DispatchContactPoint2D {
-        position_x: 1.0,
-        position_y: 2.0,
-        normal_x: 3.0,
-        normal_y: 4.0,
-        penetration: 5.0,
-        impulse: 6.0,
-    });
-    assert_eq!(DispatchCollisionEntry::SIZE, 48);
-    assert_eq!(DispatchTriggerEntry::SIZE, 32);
-    assert_eq!(DispatchContactPoint3D::SIZE, 32);
-    assert_eq!(DispatchContactPoint2D::SIZE, 24);
 }
 
 #[test]

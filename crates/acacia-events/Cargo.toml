@@ -1,0 +1,29 @@
+[package]
+name = "acacia-events"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["std"]
+std = [
+    "acacia-core/std",
+    "acacia-value/std",
+    "acacia-ecs?/std",
+    "glam/std",
+    "serde/std",
+]
+ecs = ["dep:acacia-ecs"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-value = { path = "../acacia-value", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, optional = true }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm", "serde"] }
+hashbrown.workspace = true
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+smallvec.workspace = true
+uuid = { version = "=1.29.0", default-features = false }
+
+[lints]
+workspace = true

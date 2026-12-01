@@ -1,5 +1,4 @@
 use acacia_ecs::World;
-
 pub fn image_metrics(world: &mut World, size: [f32; 2]) {
     let images = std::collections::HashMap::from([(
         acacia_ui_paint::UiImageSource::Asset("test/tween-wide".into()),

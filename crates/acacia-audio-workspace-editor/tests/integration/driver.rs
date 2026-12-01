@@ -146,13 +146,16 @@ fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UiDocumentSna
 }
 
 fn unread_actions(app: &App) -> bool {
-    let (Some(stream), Some(cursor)) = (
-        app.world.get_resource::<acacia_ui_mount::UiActionStream>(),
+    let (Some(queue), Some(cursor)) = (
+        app.world.get_resource::<acacia_events::EngineEventQueue>(),
         app.world.get_resource::<acacia_ui_script::UiScriptActionCursor>(),
     ) else {
         return false;
     };
-    stream.next_cursor() > cursor.cursor().get()
+    queue
+        .iter_from(acacia_events::EventBlock::UI_MASK, cursor.cursor().get())
+        .next()
+        .is_some()
 }
 
 fn compiled_document_bytes(markup: &str) -> Vec<u8> {

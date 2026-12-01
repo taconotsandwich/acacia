@@ -107,6 +107,7 @@ uuid = { workspace = true, optional = true }
 acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-asset = { path = "../acacia-asset" }
 acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-app = { path = "../acacia-app" }

@@ -327,6 +327,7 @@ libloading = { workspace = true, optional = true }
 acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 
 [dev-dependencies]
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 sha2.workspace = true
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

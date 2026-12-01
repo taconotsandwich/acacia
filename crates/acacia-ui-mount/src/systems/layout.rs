@@ -5,7 +5,7 @@ use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPh
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::FontSystem;
 
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_events::{UiActionSink, UiActionSource};
 use crate::containers;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
@@ -51,7 +51,8 @@ pub fn ui_layout_system(world: &mut World) {
     let resources = world.resources();
     let time = resources.borrow::<Time>();
     let mut font_system = resources.borrow_mut::<FontSystem>();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -151,7 +152,7 @@ pub fn ui_layout_system(world: &mut World) {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
         }
-        publish_layout_end(state, stream.as_deref_mut(), entity);
+        publish_layout_end(state, stream.as_mut(), entity);
     }
 }
 
@@ -161,7 +162,7 @@ pub fn ui_layout_system(world: &mut World) {
 /// The record is addressed to the listener alone: it reports that the
 /// listener's own layout was resolved, so it neither bubbles nor reaches an
 /// element that did not ask. A canvas no element listens on publishes nothing.
-fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActionStream>, canvas: Entity) {
+fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
     if stream.is_none() {
         return;
     }

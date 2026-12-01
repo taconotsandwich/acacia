@@ -9,6 +9,26 @@ internal static class NetworkPayloadLimits
         MaxTransportFrameBytes - NativeCodecHeaderBytes;
 }
 
+internal enum NetLifecycleEventKind : byte
+{
+    Connected = 0,
+    Disconnected = 1,
+    Error = 2,
+}
+
+internal readonly record struct NetLifecycleEvent(
+    NetLifecycleEventKind Kind,
+    ClientId Connection,
+    bool HasConnection,
+    byte DisconnectReason,
+    string Detail = "",
+    bool DetailTruncated = false);
+
+internal interface IManagedNetEventSource
+{
+    int DrainEvents(Span<NetLifecycleEvent> destination);
+}
+
 internal interface INetBackend : IDisposable
 {
     NetworkTransportKind Kind { get; }
@@ -23,7 +43,6 @@ internal interface INetBackend : IDisposable
     void SendBytes(ClientId target, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload);
     void BroadcastBytes(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload);
     uint RpcSend(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload);
-    int DrainEvents(Span<FfiNetEvent> destination);
     int InboxLen(ulong typeId);
     int InboxNextPayloadLen(ulong typeId);
     int DrainInbox(

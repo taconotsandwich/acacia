@@ -1,7 +1,6 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
-
 use acacia_ui_core::dom::is_inline_text_element;
 use acacia_ui_layout::LayoutTree;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::canvas_state::{InlineContextState, InlineLayoutState};
 use crate::mounted::{MountedDom, MountedUiInstance};

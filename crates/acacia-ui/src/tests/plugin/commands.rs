@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ui_api::UiCollectionId;
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::{UiCollectionRecord, UiSelectionKey};
 
 #[test]
@@ -29,8 +30,9 @@ html, body { margin: 0; padding: 0; }
     let state = store.get(canvas).unwrap();
     let owner = state.element_handle("owner").unwrap();
     let label = state.element_handle("label").unwrap();
-    let stream = app.world.resource::<UiActionStream>();
-    let click = stream
+    let stream = app.world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.ui_actions();
+    let click = actions
         .iter()
         .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .unwrap();
@@ -38,7 +40,7 @@ html, body { margin: 0; padding: 0; }
         click.event.source, label,
         "pointer actions retain the actual hit element"
     );
-    let commands = stream
+    let commands = actions
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .collect::<Vec<_>>();
@@ -89,13 +91,15 @@ span { display: block; width: 100px; height: 40px; }
     let rows = state.element_handle("rows").unwrap();
     let item = state.collection_item_handle(rows, &key, "item").unwrap();
     let label = state.collection_item_handle(rows, &key, "label").unwrap();
-    let stream = app.world.resource::<UiActionStream>();
-    let click = stream
+    let stream = app.world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.ui_actions();
+    let click = actions
         .iter()
         .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .unwrap();
     assert_eq!(click.event.source, label);
-    let command = stream
+    let actions2 = stream.ui_actions();
+    let command = actions2
         .iter()
         .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .unwrap();

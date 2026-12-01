@@ -1,4 +1,4 @@
-use crate::action_stream::UiActionStream;
+use crate::action_events::UiActionSink;
 use crate::{MountedUiInstance, UiSelectionKey};
 use acacia_core::Entity;
 use acacia_ui_api::{UiCommandError, UiElementId};
@@ -6,7 +6,7 @@ use acacia_ui_api::{UiCommandError, UiElementId};
 /// Focus a record's local element, expanding its ancestors and scrolling it into view.
 pub fn try_presentation_collection_focus(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     key: &UiSelectionKey,

@@ -15,7 +15,7 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render2d::effective_sprite::{EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite};
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::animator::{Animator2D, animator2d_tick_system};
+use crate::animator::{Animator2D, Animator2DFinishedEvent, animator2d_tick_system};
 use crate::loader::SpriteAnimationClipLoader;
 use crate::node_descriptors::register_animator2d_descriptor;
 
@@ -54,6 +54,7 @@ pub fn register_animator2d_effective_sprite(app: &mut App) {
 /// already holds needs.
 pub(crate) fn add_animator_tick(app: &mut App) {
     app.world.register_component::<Animator2D>("Animator2D");
+    app.world.register_event::<Animator2DFinishedEvent>();
     // The tick only writes its own component — no cross-system hazards.
     app.schedule
         .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);

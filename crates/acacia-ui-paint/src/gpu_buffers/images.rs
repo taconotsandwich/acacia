@@ -1,5 +1,4 @@
 use super::*;
-
 impl UiGpuBuffers {
     /// Upload `image` as the pixels `source` names, replacing whatever was
     /// resident under it.

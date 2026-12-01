@@ -43,6 +43,7 @@ path = "examples/editor_perf/tests.rs"
 test = false
 
 [dev-dependencies]
+acacia-events = { path = "../../../../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-editor-app = { path = "../../..", default-features = false, features = ["editor-package-acacia-editor"] }
 acacia-ui-editor = { path = "../../../../acacia-ui-editor", features = ["host"] }
 acacia-rendering-editor = { path = "../../../../acacia-rendering-editor", default-features = false, features = ["host"] }

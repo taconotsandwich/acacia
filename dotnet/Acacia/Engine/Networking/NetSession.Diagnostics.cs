@@ -369,16 +369,19 @@ public sealed partial class NetSession {
         if (!_backendActive && _standaloneHandle == 0)
             return;
         TryActivatePendingEcsIrBridge();
-        Span<FfiNetEvent> small = stackalloc FfiNetEvent[16];
-        int total = 0;
-        int written;
-        do
+        if (_backend is IManagedNetEventSource managedEvents)
         {
-            written = _backend.DrainEvents(small);
-            DispatchEvents(small[..written]);
-            total += written;
+            Span<NetLifecycleEvent> small = _managedDrainBuffer;
+            int total = 0;
+            int written;
+            do
+            {
+                written = managedEvents.DrainEvents(small);
+                DispatchManagedEvents(small[..written]);
+                total += written;
+            }
+            while (written == small.Length && total < 4096);
         }
-        while (written == small.Length && total < 4096);
         ObserveSessionStatus();
         ObserveNetStats();
     }

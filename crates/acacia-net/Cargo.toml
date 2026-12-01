@@ -62,6 +62,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-core = { path = "../acacia-core" }
 acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }

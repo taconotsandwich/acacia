@@ -319,35 +319,12 @@ pub struct FfiAudioDiagnostics {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioNotice {
-    pub kind: u32,
-    pub instance: u32,
-    pub index: u32,
-    pub bar: u32,
-    pub beat: f64,
-    pub dsp_sample: u64,
-    pub sample_rate: u32,
-    pub position: f32,
-    pub input_session: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioDeviceInfo {
     pub kind: u8,
     pub is_default: u8,
     pub channels: u16,
     pub sample_rate: u32,
     pub backend: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioDeviceListChange {
-    pub previous_generation: u64,
-    pub generation: u64,
-    pub previous_count: u32,
-    pub current_count: u32,
 }
 
 #[repr(C)]
@@ -579,22 +556,6 @@ pub struct FfiAudioQuantization {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioConcurrencyDecision {
-    pub owner: u64,
-    pub dsp_sample: u64,
-    pub playback: u32,
-    pub replacement: u32,
-    pub sample_rate: u32,
-    pub kind: u8,
-    pub playback_kind: u8,
-    pub replacement_kind: u8,
-    pub scope: u8,
-    pub reason: u8,
-    pub rule: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioConcurrencyDiagnostics {
     pub rejected: u64,
     pub stolen: u64,
@@ -628,4 +589,48 @@ pub struct FfiAudioTransitionStatus {
     pub late_policy: u8,
     pub has_start_sample: u8,
     pub cancellation_requested: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioBackendInfo {
+    pub backend: u8,
+    pub compiled: u8,
+    pub available: u8,
+    pub is_default: u8,
+    pub input: u8,
+    pub output: u8,
+    pub server_controls_rate_and_buffer: u8,
+    pub shared_duplex_rate_and_buffer: u8,
+    pub external_port_routing: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioLatencyCompensationStatus {
+    pub budget_frames: u32,
+    pub required_frames: u32,
+    pub state: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPcmRead {
+    pub source_frame: u64,
+    pub host_time_nanos: u64,
+    pub dsp_sample: u64,
+    pub dropped_frames: u64,
+    pub frames: u32,
+    pub dsp_sample_rate: u32,
+    pub discontinuous: u8,
+    pub timestamp_source: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioInputDriftStatus {
+    pub correction_ppm: f32,
+    pub buffered_frames: u32,
+    pub target_frames: u32,
+    pub limited: u8,
 }

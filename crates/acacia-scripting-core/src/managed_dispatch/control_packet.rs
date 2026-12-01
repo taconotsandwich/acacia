@@ -1,10 +1,9 @@
 use crate::script_packet::{
-    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D,
-    DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry, Opcode, PACKET_HEADER_BYTES, PacketBuilder,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, Opcode, PACKET_HEADER_BYTES, PacketBuilder,
     PacketView, RetirementIdentity, WireRange, WireRecord,
 };
 
-use super::{DispatchCollisionBatchEntry, DispatchControlBatch, ManagedDispatchState, align8};
+use super::{DispatchControlBatch, ManagedDispatchState, align8};
 
 pub(super) fn encode_request(
     state: &mut ManagedDispatchState,
@@ -99,78 +98,7 @@ fn encode_control_payload(
                 .expect("failed to encode retirement entries");
             assert_record_range(encoded, record, RetirementIdentity::SIZE);
         }
-        DispatchControlBatch::Collision3D { entries, contacts } => {
-            encode_collision_payload(builder, record, entries, contacts, DispatchContactPoint3D::SIZE, "3D");
-        }
-        DispatchControlBatch::Trigger3D { entries } => {
-            let encoded = builder
-                .append_records(entries, "dispatch 3D trigger entries")
-                .expect("failed to encode 3D trigger entries");
-            assert_record_range(encoded, record, DispatchTriggerEntry::SIZE);
-        }
-        DispatchControlBatch::Collision2D { entries, contacts } => {
-            encode_collision_payload(builder, record, entries, contacts, DispatchContactPoint2D::SIZE, "2D");
-        }
-        DispatchControlBatch::Trigger2D { entries } => {
-            let encoded = builder
-                .append_records(entries, "dispatch 2D trigger entries")
-                .expect("failed to encode 2D trigger entries");
-            assert_record_range(encoded, record, DispatchTriggerEntry::SIZE);
-        }
     }
-}
-
-fn encode_collision_payload<T: WireRecord>(
-    builder: &mut PacketBuilder<'_>,
-    record: &DispatchControlRecord,
-    entries: &[DispatchCollisionBatchEntry],
-    contacts: &[T],
-    contact_size: usize,
-    dimension: &str,
-) {
-    let contacts_offset = align8(record.entries_offset as usize + entries.len() * DispatchCollisionEntry::SIZE);
-    let wire_entries = collision_wire_entries(entries, contacts_offset, contact_size);
-    let encoded = builder
-        .append_records(&wire_entries, "dispatch collision entries")
-        .unwrap_or_else(|_| panic!("failed to encode {dimension} collision entries"));
-    assert_record_range(encoded, record, DispatchCollisionEntry::SIZE);
-    if !contacts.is_empty() {
-        let encoded_contacts = builder
-            .append_records(contacts, "dispatch contacts")
-            .unwrap_or_else(|_| panic!("failed to encode {dimension} contacts"));
-        assert_eq!(encoded_contacts.offset() as usize, contacts_offset);
-    }
-}
-
-fn collision_wire_entries(
-    entries: &[DispatchCollisionBatchEntry],
-    contacts_offset: usize,
-    contact_size: usize,
-) -> Vec<DispatchCollisionEntry> {
-    let mut cursor = contacts_offset;
-    entries
-        .iter()
-        .map(|entry| {
-            let offset = if entry.contacts_count == 0 {
-                0
-            } else {
-                u32::try_from(cursor).expect("dispatch contact offset exceeds u32")
-            };
-            cursor = cursor
-                .checked_add(entry.contacts_count as usize * contact_size)
-                .expect("dispatch contact range overflow");
-            DispatchCollisionEntry {
-                gc_handle: entry.gc_handle,
-                entity_bits: entry.entity_bits,
-                other_entity_bits: entry.other_entity_bits,
-                contacts_offset: offset,
-                contacts_count: entry.contacts_count,
-                impulse0: entry.impulse0,
-                impulse1: entry.impulse1,
-                kind: entry.kind,
-            }
-        })
-        .collect()
 }
 
 fn assert_record_range(range: WireRange, record: &DispatchControlRecord, record_size: usize) {

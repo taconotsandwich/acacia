@@ -223,33 +223,7 @@ pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut FfiAudioQ
 }
 
 pub fn ffi_quantization(value: Quantization) -> FfiAudioQuantization {
-    let (kind, multiple) = match value {
-        Quantization::Immediate => (0, 1),
-        Quantization::NextBeat => (1, 1),
-        Quantization::NextHalfBeat => (2, 1),
-        Quantization::NextBar => (3, 1),
-        Quantization::NextBeatMultiple(value) => (4, value),
-        Quantization::NextWholeNote => (5, 1),
-        Quantization::NextHalfNote => (6, 1),
-        Quantization::NextQuarterNote => (7, 1),
-        Quantization::NextEighthNote => (8, 1),
-        Quantization::NextSixteenthNote => (9, 1),
-        Quantization::NextThirtySecondNote => (10, 1),
-        Quantization::NextDottedWholeNote => (11, 1),
-        Quantization::NextDottedHalfNote => (12, 1),
-        Quantization::NextDottedQuarterNote => (13, 1),
-        Quantization::NextDottedEighthNote => (14, 1),
-        Quantization::NextDottedSixteenthNote => (15, 1),
-        Quantization::NextDottedThirtySecondNote => (16, 1),
-        Quantization::NextWholeNoteTriplet => (17, 1),
-        Quantization::NextHalfNoteTriplet => (18, 1),
-        Quantization::NextQuarterNoteTriplet => (19, 1),
-        Quantization::NextEighthNoteTriplet => (20, 1),
-        Quantization::NextSixteenthNoteTriplet => (21, 1),
-        Quantization::NextThirtySecondNoteTriplet => (22, 1),
-        Quantization::NextTick => (23, 1),
-        Quantization::NextNoteDivision(value) => (24, value),
-    };
+    let (kind, multiple) = value.wire_code();
     FfiAudioQuantization { kind, multiple }
 }
 

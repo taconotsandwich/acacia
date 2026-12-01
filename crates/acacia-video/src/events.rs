@@ -1,13 +1,12 @@
 //! Playback lifecycle events.
 //!
-//! For the foundational slice these are collected into a bounded queue on
-//! [`crate::instance::VideoState`] (mirroring `UiEventQueue`), rather than
-//! routed through the ECS event system. Native and managed consumers drain
-//! them each frame.
+//! Events raised on [`crate::instance::VideoState`] are flushed into ECS
+//! `Events<VideoEvent>` and the unified [`acacia_events::EngineEventQueue`].
 
 use std::collections::VecDeque;
 
 use acacia_core::Entity;
+use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase};
 
 use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
@@ -126,6 +125,8 @@ pub struct VideoEvent {
     pub kind: VideoEventKind,
 }
 
+impl acacia_ecs::Event for VideoEvent {}
+
 impl VideoEvent {
     /// The canvas the event's surface lives on.
     pub fn entity(&self) -> Entity {
@@ -196,6 +197,11 @@ impl VideoEventQueue {
         self.events.drain(0..count)
     }
 
+    /// Remove and return every queued event in emission order.
+    pub fn drain_all(&mut self) -> std::collections::vec_deque::Drain<'_, VideoEvent> {
+        self.events.drain(..)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &VideoEvent> {
         self.events.iter()
     }
@@ -253,6 +259,102 @@ impl<'a> IntoIterator for &'a VideoEventQueue {
 
     fn into_iter(self) -> Self::IntoIter {
         self.events.iter()
+    }
+}
+
+/// Engine event identifier and phase for a [`VideoEventKind`].
+pub const fn video_event_spec(kind: &VideoEventKind) -> (EventId, EventPhase) {
+    match kind {
+        VideoEventKind::SourceLoading => (EventId::VIDEO_SOURCE_LOADING, EventPhase::Start),
+        VideoEventKind::SourceReplaced => (EventId::VIDEO_SOURCE_REPLACED, EventPhase::End),
+        VideoEventKind::Ready => (EventId::VIDEO_READY, EventPhase::Start),
+        VideoEventKind::Started => (EventId::VIDEO_STARTED, EventPhase::Start),
+        VideoEventKind::Paused => (EventId::VIDEO_PAUSED, EventPhase::Start),
+        VideoEventKind::Stopped => (EventId::VIDEO_STOPPED, EventPhase::End),
+        VideoEventKind::SeekCompleted => (EventId::VIDEO_SEEK_COMPLETED, EventPhase::End),
+        VideoEventKind::Ended => (EventId::VIDEO_ENDED, EventPhase::End),
+        VideoEventKind::Looped => (EventId::VIDEO_LOOPED, EventPhase::End),
+        VideoEventKind::Stalled => (EventId::VIDEO_STALLED, EventPhase::Update),
+        VideoEventKind::Error(_) => (EventId::VIDEO_ERROR, EventPhase::Cancel),
+    }
+}
+
+/// Publish one [`VideoEvent`] onto the unified [`EngineEventQueue`].
+pub fn publish_video_event_to_queue(queue: &mut EngineEventQueue, event: &VideoEvent) {
+    let (event_id, phase) = video_event_spec(&event.kind);
+    let (u32_1, u32_2, u32_3, message) = match &event.kind {
+        VideoEventKind::Error(error) => (
+            u32::from(error.category().code()),
+            u32::from(error.backend().map_or(0, |backend| backend.code())),
+            u32::from(error.is_retryable()),
+            Some(error.message()),
+        ),
+        _ => (0, 0, 0, None),
+    };
+    let draft = EventDraft {
+        source_entity: event.entity(),
+        source_id: event.token().get(),
+        flags: u32::from(event.surface.is_stable()),
+        u32_0: event.generation,
+        u32_1,
+        u32_2,
+        u32_3,
+        ..EventDraft::new(event_id, phase)
+    };
+    match message.filter(|m| !m.is_empty()) {
+        Some(msg) => queue.push_with_arena(draft, |arena| arena.write_str(msg)),
+        None => queue.push(draft),
+    };
+}
+
+/// Drain staged events from [`crate::instance::VideoState`] into ECS
+/// `Events<VideoEvent>` and [`EngineEventQueue`].
+pub fn flush_video_events(world: &mut acacia_ecs::World) {
+    let Some(mut state) = world.remove_resource::<crate::instance::VideoState>() else {
+        return;
+    };
+    let drained: Vec<VideoEvent> = if state.events.is_empty() {
+        Vec::new()
+    } else {
+        state.events.drain_all().collect()
+    };
+    world.insert_resource(state);
+    if drained.is_empty() {
+        return;
+    }
+    world.register_event::<VideoEvent>();
+    let mut queue = world.remove_resource::<EngineEventQueue>();
+    for event in drained {
+        if let Some(ref mut queue) = queue {
+            publish_video_event_to_queue(queue, &event);
+        }
+        world.send_event(event);
+    }
+    if let Some(queue) = queue {
+        world.insert_resource(queue);
+    }
+}
+
+pub(crate) fn flush_video_events_early_system(
+    mut state: acacia_ecs::ResMut<crate::instance::VideoState>,
+    mut events: acacia_ecs::EventWriter<VideoEvent>,
+    mut queue: Option<acacia_ecs::ResMut<EngineEventQueue>>,
+) {
+    if state.events.is_empty() {
+        return;
+    }
+    for event in state.events.drain_all() {
+        if let Some(queue) = queue.as_deref_mut() {
+            publish_video_event_to_queue(queue, &event);
+        }
+        events.send_current(event);
+    }
+}
+
+#[cfg(feature = "ui")]
+pub(crate) fn flush_video_events_if_queue_present(world: &mut acacia_ecs::World) {
+    if world.get_resource::<EngineEventQueue>().is_some() {
+        flush_video_events(world);
     }
 }
 

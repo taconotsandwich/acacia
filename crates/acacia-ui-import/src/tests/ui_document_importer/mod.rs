@@ -1,9 +1,8 @@
-use std::fs;
-
 use super::*;
 use acacia_asset::ImportExecuteRequest;
 use acacia_core::AssetId;
 use acacia_ui_core::CompiledUiDocument;
+use std::fs;
 
 fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
     acacia_import_test_support::requests::execute_request(

@@ -4,11 +4,18 @@
 use acacia_app::FrameExecution;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
+use acacia_events::{
+    BATCH_STATUS_INSUFFICIENT_BUFFER, DRAIN_FLAG_ALLOW_UI_PROXY, EngineEventQueue, EventBlock, FfiEngineEvent,
+    FfiEngineEventBatchInfo,
+};
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_ui_api::{UiEventId, UiEventPhase};
-use acacia_ui_ffi::{FfiUiCanvas, acacia_ui_canvas_add, acacia_ui_presentation_actions_read};
+use acacia_ui_ffi::{FfiUiCanvas, acacia_ui_canvas_add};
+use acacia_ui_mount::action_events::{UiActionQueueExt, decode_ui_engine_record};
 use std::sync::{Arc, Mutex};
 
 mod direct;
@@ -18,7 +25,7 @@ fn setup() -> World {
     let mut world = World::new();
     world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
     world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
-    world.insert_resource(acacia_ui_mount::UiActionStream::new());
+    world.insert_resource(EngineEventQueue::new());
     world
 }
 
@@ -132,35 +139,48 @@ fn canvas_add_loads_document_through_asset_server() {
     .expect("no world is bound");
 }
 
-/// Read one canvas's batch through the FFI exactly the way a managed caller
-/// does: probe for the size, allocate it, then read.
-fn read_action_message(canvas: FfiEntity, cursor: u64) -> Vec<u8> {
-    // SAFETY: a zero capacity never touches the buffer.
-    let required = unsafe { acacia_ui_presentation_actions_read(canvas, cursor, core::ptr::null_mut(), 0) };
-    assert!(
-        required < -1,
-        "an empty buffer must report the length it needs, got {required}: {}",
-        acacia_scripting_core::error_buffer::peek_last_error()
-    );
-    let mut buffer = vec![0u8; (-required) as usize];
-    // SAFETY: `buffer` is writable for its whole length.
-    let written =
-        unsafe { acacia_ui_presentation_actions_read(canvas, cursor, buffer.as_mut_ptr(), buffer.len() as i32) };
-    assert_eq!(written, -required, "the reported length is the written one");
-    buffer
-}
-
-/// The events one batch message carries, with the cursor to resume from.
-fn decode_actions(bytes: &[u8]) -> (Vec<acacia_ui_api::UiActionEvent>, u64) {
-    let message = acacia_ui_api::UiMessage::parse(bytes).expect("the FFI writes a valid message");
-    let batch = message
-        .root::<acacia_ui_api::UiActionBatch>()
-        .expect("the root is an action batch");
-    assert!(!batch.error.is_present(), "an in-window read reports no error");
-    (
-        message.list(batch.events).expect("the events decode"),
-        batch.next_cursor.get(),
-    )
+/// Read one canvas's batch through the unified FFI drain and decode its UI action events.
+fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UiActionEvent>, u64) {
+    let mut out = Vec::new();
+    let mut events = vec![FfiEngineEvent::default(); 64];
+    let mut arena = vec![0u8; 16 * 1024];
+    loop {
+        let mut info = FfiEngineEventBatchInfo::default();
+        // SAFETY: writable event and arena slices with matching capacities and aligned Out info.
+        let status = unsafe {
+            acacia_events_drain(
+                EventBlock::UI_MASK,
+                canvas.0,
+                cursor,
+                DRAIN_FLAG_ALLOW_UI_PROXY,
+                events.as_mut_ptr(),
+                events.len() as i32,
+                arena.as_mut_ptr(),
+                arena.len() as i32,
+                Out::from(&mut info),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        if (info.status_flags & BATCH_STATUS_INSUFFICIENT_BUFFER) != 0 && info.read_count == 0 {
+            events.resize(
+                (info.total_available as usize).max(events.len() * 2),
+                FfiEngineEvent::default(),
+            );
+            arena.resize((info.arena_written as usize).max(arena.len() * 2), 0);
+            continue;
+        }
+        for rec in &events[..info.read_count as usize] {
+            let start = rec.payload_offset as usize;
+            let end = start + rec.payload_len as usize;
+            let (action_rec, _local) = decode_ui_engine_record(rec, &arena[start..end]).expect("UI action decodes");
+            out.push(action_rec.event);
+        }
+        cursor = info.next_cursor;
+        if info.read_count >= info.total_available {
+            break;
+        }
+    }
+    (out, cursor)
 }
 
 #[test]
@@ -169,8 +189,8 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
     enter_world(&mut world, |scope| {
         let (canvas, child, source) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
-            let stream = world.resource_mut::<acacia_ui_mount::UiActionStream>();
-            assert!(stream.push(
+            let queue = world.resource_mut::<EngineEventQueue>();
+            assert!(queue.push_ui_action(
                 canvas,
                 acacia_ui_mount::UiActionSource {
                     node: child,
@@ -189,7 +209,7 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
             ));
         });
 
-        let (events, next) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+        let (events, next) = read_decoded_actions(FfiEntity::from(canvas), 0);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].what(), (UiEventId::Command, UiEventPhase::End));
         assert_eq!(
@@ -206,9 +226,9 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
         }
 
         // The same cursor answers the same batch: reads do not drain.
-        let (again, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+        let (again, _) = read_decoded_actions(FfiEntity::from(canvas), 0);
         assert_eq!(again.len(), 1);
-        let (empty, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), next));
+        let (empty, _) = read_decoded_actions(FfiEntity::from(canvas), next);
         assert!(empty.is_empty(), "resuming at the reported cursor is caught up");
     })
     .expect("no world is bound");
@@ -220,7 +240,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
     enter_world(&mut world, |scope| {
         let (canvas, child, source) = scope.with_mut(mount_test_document);
         scope.with_mut(|world| {
-            assert!(world.resource_mut::<acacia_ui_mount::UiActionStream>().push(
+            assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
                 canvas,
                 acacia_ui_mount::UiActionSource {
                     node: child,
@@ -239,19 +259,27 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
             ));
         });
 
-        // SAFETY: a zero capacity never touches the buffer.
-        let required =
-            unsafe { acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, core::ptr::null_mut(), 0) };
-        assert!(required < -1);
-        let mut small = vec![0u8; (-required) as usize - 1];
-        // SAFETY: `small` is writable for its whole length.
-        let refused = unsafe {
-            acacia_ui_presentation_actions_read(FfiEntity::from(canvas), 0, small.as_mut_ptr(), small.len() as i32)
+        let mut info = FfiEngineEventBatchInfo::default();
+        let mut small = vec![0u8; 4];
+        let mut slot = [FfiEngineEvent::default(); 1];
+        // SAFETY: zero/short arena reports insufficient buffer without overwriting out-of-bounds.
+        let status = unsafe {
+            acacia_events_drain(
+                EventBlock::UI_MASK,
+                FfiEntity::from(canvas).0,
+                0,
+                DRAIN_FLAG_ALLOW_UI_PROXY,
+                slot.as_mut_ptr(),
+                1,
+                small.as_mut_ptr(),
+                small.len() as i32,
+                Out::from(&mut info),
+            )
         };
-        assert_eq!(
-            refused, required,
-            "a buffer one byte short is refused with the length it needs"
-        );
+        assert_eq!(status, StatusCode::Ok);
+        assert_ne!(info.status_flags & BATCH_STATUS_INSUFFICIENT_BUFFER, 0);
+        assert_eq!(info.read_count, 0);
+        assert!(info.arena_written > small.len() as u32);
         assert!(small.iter().all(|byte| *byte == 0), "a refused read writes nothing");
     })
     .expect("no world is bound");
@@ -306,7 +334,7 @@ fn drive_pointer(app: &mut acacia_app::App, position: [f32; 2], buttons: &[&str]
 /// The managed runtime dispatches `Start`/`Update` from an exclusive `Update`
 /// system that owns the world pointer for the call. Input routed in
 /// `EarlyUpdate` must therefore be readable through
-/// `acacia_ui_presentation_actions_read` in the frame that produced it, not the
+/// `acacia_events_drain` in the frame that produced it, not the
 /// next one.
 #[test]
 fn presentation_actions_read_sees_this_frame_input_from_update() {
@@ -332,7 +360,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
             // A managed consumer keeps its own cursor and resumes from it, which is
             // what makes the read non-draining across frames.
             let mut cursor = cursor_sink.lock().unwrap();
-            let (events, next) = decode_actions(&read_action_message(canvas, *cursor));
+            let (events, next) = read_decoded_actions(canvas, *cursor);
             *cursor = next;
             sink.lock()
                 .unwrap()
@@ -380,7 +408,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     let play = acacia_ui_api::UiActionId::from_name("play");
     drop(reads);
     enter_world(&mut app.world, |_| {
-        let (events, _) = decode_actions(&read_action_message(FfiEntity::from(canvas), 0));
+        let (events, _) = read_decoded_actions(FfiEntity::from(canvas), 0);
         assert!(
             events
                 .iter()

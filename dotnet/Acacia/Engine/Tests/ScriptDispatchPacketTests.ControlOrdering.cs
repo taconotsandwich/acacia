@@ -26,7 +26,7 @@ public sealed partial class ScriptDispatchPacketTests {
                 7));
         BinaryPrimitives.WriteUInt16LittleEndian(
             packet.AsSpan(ScriptPacketWire.HeaderSize),
-            (ushort)ScriptDispatchControlKind.Trigger3D);
+            (ushort)ScriptDispatchControlKind.Awake);
         BinaryPrimitives.WriteUInt32LittleEndian(
             packet.AsSpan(ScriptPacketWire.HeaderSize + 8),
             96);
@@ -54,12 +54,12 @@ public sealed partial class ScriptDispatchPacketTests {
                     ScriptPacketOpcode.DispatchControl,
                     ScriptPacketFlags.None,
                     ScriptPacketStatus.Ok,
-                    184,
+                    176,
                     0,
                     2,
                     ScriptPacketWire.HeaderSize,
                     128,
-                    56,
+                    48,
                     15,
                     0,
                     7));
@@ -74,7 +74,7 @@ public sealed partial class ScriptDispatchPacketTests {
             ScriptPacketWire.WriteDispatchControl(
                 packet.AsSpan(96),
                 new ScriptDispatchControlRecord(
-                    ScriptDispatchControlKind.Trigger3D,
+                    ScriptDispatchControlKind.Awake,
                     152,
                     1,
                     1,
@@ -82,10 +82,10 @@ public sealed partial class ScriptDispatchPacketTests {
             ScriptPacketWire.WriteDispatchLifecycleEntry(
                 packet.AsSpan(128),
                 new ScriptDispatchLifecycleEntry(handle, 1, 1));
-            ScriptPacketWire.WriteDispatchTriggerEntry(
+            ScriptPacketWire.WriteDispatchLifecycleEntry(
                 packet.AsSpan(152),
-                new ScriptDispatchTriggerEntry(handle, 1, 2, 0));
-            packet[177] = 1;
+                new ScriptDispatchLifecycleEntry(handle, 1, 1));
+            BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(152), 0);
 
             AssertInvalidPacket(packet);
             Assert.Equal(0, DispatchPacketCountingScript.AwakeCount);

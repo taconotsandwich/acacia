@@ -1,3 +1,4 @@
+use acacia_ui_mount::UiActionQueueExt;
 // A mounted canvas takes input through its host: inside its element's content
 // box, where the host itself would have reached the element, and never where
 // the host draws something over it. What it takes, the host does not see.
@@ -30,7 +31,7 @@ pub(super) fn input_world() -> (World, acacia_core::Entity) {
 /// [`host_world_of`] with everything routing reads.
 pub(super) fn input_world_of(markup: &str) -> (World, acacia_core::Entity) {
     let (mut world, host) = host_world_of(markup);
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(FontSystem::new());
@@ -74,8 +75,8 @@ fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 /// The canvas and node of every action of `kind` this frame published.
 pub(super) fn sent(world: &World, kind: (UiEventId, UiEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == kind)
         .map(|record| (record.canvas, record.node))

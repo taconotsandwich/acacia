@@ -350,23 +350,6 @@ impl NetRuntimeHandle {
             .collect()
     }
 
-    /// Destructively drain at most `capacity` C-ABI lifecycle events. Events
-    /// beyond the requested capacity remain queued for the next call.
-    #[cfg(feature = "script-bridge")]
-    pub(crate) fn drain_ffi_events(&self, capacity: usize) -> Vec<NetEvent> {
-        let mut events = self.inner.ffi_event_buffer.lock().unwrap_or_else(|e| e.into_inner());
-        let count = capacity.min(events.len());
-        events.drain(..count).collect()
-    }
-
-    #[cfg(feature = "script-bridge")]
-    pub(crate) fn event_drop_counts(&self) -> (u64, u64) {
-        (
-            self.engine_events_dropped(),
-            self.inner.ffi_events_dropped.load(Ordering::Relaxed),
-        )
-    }
-
     pub(crate) fn engine_events_dropped(&self) -> u64 {
         self.inner.engine_events_dropped.load(Ordering::Relaxed)
     }

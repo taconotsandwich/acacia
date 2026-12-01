@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn selection_highlight_emits_four_edge_rects_in_layout_space() {
     let mut builder = DrawListBuilder::new();

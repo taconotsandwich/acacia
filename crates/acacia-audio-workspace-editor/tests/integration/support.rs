@@ -36,8 +36,9 @@ pub(crate) fn type_field(
 ) {
     let store = app.world.resource_mut::<UiDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
-    stream.begin_frame();
+    let mut queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    queue.begin_frame();
+    let mut stream = acacia_ui_mount::UiActionSink::new(&mut queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,

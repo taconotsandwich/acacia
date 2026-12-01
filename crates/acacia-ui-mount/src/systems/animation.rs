@@ -30,7 +30,6 @@ use acacia_ui_style::{ComputedStyle, MediaEnvironment, Stylesheet, UiDamage, uni
 use acacia_value::Value;
 
 use super::motion_events;
-use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 // ---------------------------------------------------------------------------
@@ -155,14 +154,15 @@ fn take_named(running: &mut [Option<AnimationState>], name: &str) -> Option<Anim
 pub fn ui_animation_system(world: &mut World) {
     let resources = world.resources();
     let time = resources.borrow::<Time>();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
     for (&canvas, state) in store.iter_mut() {
         let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
         tick_animations_for_canvas(state, time_secs);
-        motion_events::publish(state, stream.as_deref_mut(), canvas);
+        motion_events::publish(state, stream.as_mut(), canvas);
     }
 }
 

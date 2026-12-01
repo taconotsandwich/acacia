@@ -1,97 +1,115 @@
+use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_particles2d::{ParticleDeathEvent2D, ParticleSystemFinishedEvent2D};
-use acacia_particles2d_ffi::{acacia_particle_death2d_events_read, acacia_particle_finished2d_events_read};
-use acacia_script_time::time::TimeResource;
+use acacia_events::{
+    DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventId, FfiEngineEvent, FfiEngineEventBatchInfo,
+};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiEntity, FfiParticleDeathEvent, FfiParticleSystemFinishedEvent};
-#[derive(Clone)]
-struct OtherFinishedEvent;
-impl acacia_ecs::Event for OtherFinishedEvent {}
-use glam::Vec3;
+use acacia_vfx::ParticleDimension;
+use acacia_vfx::unstable::component_kit::{publish_death_to_engine_queue, publish_finished_to_engine_queue};
 
-const ORIGIN: Vec3 = Vec3::ZERO;
-
-fn no_death() -> FfiParticleDeathEvent {
-    FfiParticleDeathEvent {
-        emitter: FfiEntity(0),
-        position: ORIGIN,
-        velocity: ORIGIN,
-        lifetime: 0.0,
-        dimension: 0,
-    }
-}
-
-fn read_deaths(out: &mut [FfiParticleDeathEvent]) -> i32 {
-    // SAFETY: `out` is `out.len()` writable records.
-    unsafe { acacia_particle_death2d_events_read(out.as_mut_ptr(), out.len() as i32) }
-}
-
-fn read_finished(out: &mut [FfiParticleSystemFinishedEvent]) -> i32 {
-    // SAFETY: `out` is `out.len()` writable records.
-    unsafe { acacia_particle_finished2d_events_read(out.as_mut_ptr(), out.len() as i32) }
+fn drain_particles() -> Vec<FfiEngineEvent> {
+    let mut out = [FfiEngineEvent::default(); 16];
+    let mut info = FfiEngineEventBatchInfo::default();
+    // SAFETY: `out` has 16 writable `FfiEngineEvent` slots.
+    let status = unsafe {
+        acacia_events_drain(
+            EventBlock::PARTICLES_MASK,
+            0,
+            0,
+            DRAIN_FLAG_ADVANCE_CURSOR,
+            out.as_mut_ptr(),
+            out.len() as i32,
+            std::ptr::null_mut(),
+            0,
+            Out::from(&mut info),
+        )
+    };
+    assert_eq!(status, StatusCode::Ok);
+    out[..info.read_count as usize].to_vec()
 }
 
 #[test]
-fn death_event_drain_copies_front_buffer_once_per_frame() {
+fn death_event_drain_copies_engine_queue_once_per_frame() {
     let mut world = World::new();
-    world.register_event::<ParticleDeathEvent2D>();
-    world.insert_resource(TimeResource {
-        frame_count: 7,
-        ..Default::default()
-    });
-    let event = ParticleDeathEvent2D::new(
-        acacia_core::Entity::new(5, 1),
-        glam::Vec2::new(1.0, 2.0),
-        glam::Vec2::new(4.0, 5.0),
+    let mut queue = EngineEventQueue::new();
+    publish_death_to_engine_queue(
+        &mut queue,
+        ParticleDimension::D2,
+        Entity::new(5, 1),
+        glam::Vec3::new(1.0, 2.0, 0.0),
+        glam::Vec3::new(4.0, 5.0, 0.0),
         0.5,
     );
-    world.send_event(event);
-    world.swap_events();
+    world.insert_resource(queue);
 
     enter_world(&mut world, |_| {
-        assert_eq!(read_deaths(&mut []), 1, "a zero-capacity read counts without consuming");
-        let mut out = [no_death(); 1];
-        let copied = read_deaths(&mut out);
-        assert_eq!(copied, 1);
-        assert_eq!(out[0].emitter, FfiEntity::from(acacia_core::Entity::new(5, 1)));
-        assert_eq!(out[0].dimension, 1, "2D");
-        assert_eq!(out[0].position.x, 1.0);
-        assert_eq!(out[0].velocity.y, 5.0);
-        assert_eq!(out[0].velocity.z, 0.0);
-        assert_eq!(out[0].lifetime, 0.5);
-        assert_eq!(read_deaths(&mut out), 0);
+        let mut info = FfiEngineEventBatchInfo::default();
+        // SAFETY: zero-capacity probe counts without advancing or writing.
+        let status = unsafe {
+            acacia_events_drain(
+                EventBlock::PARTICLES_MASK,
+                0,
+                0,
+                0,
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut info),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(info.total_available, 1);
+
+        let batch = drain_particles();
+        assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].event_id, EventId::PARTICLE_DEATH_2D.0);
+        assert_eq!(batch[0].source_entity, acacia_events::entity_to_u64(Entity::new(5, 1)));
+        assert_eq!(batch[0].f32_0, 1.0);
+        assert_eq!(batch[0].f32_4, 5.0);
+        assert_eq!(batch[0].f32_5, 0.0);
+        assert_eq!(batch[0].f32_6, 0.5);
+        assert!(drain_particles().is_empty());
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn finished_event_drain_names_the_system() {
+fn finished_event_drain_names_the_system_and_rejects_invalid_capacity() {
     let mut world = World::new();
-    world.register_event::<ParticleSystemFinishedEvent2D>();
-    world.register_event::<OtherFinishedEvent>();
-    world.insert_resource(TimeResource {
-        frame_count: 3,
-        ..Default::default()
-    });
-    let emitter = acacia_core::Entity::new(8, 2);
-    world.send_event(OtherFinishedEvent);
-    world.send_event(ParticleSystemFinishedEvent2D::new(emitter));
-    world.swap_events();
+    let mut queue = EngineEventQueue::new();
+    let emitter = Entity::new(8, 2);
+    publish_finished_to_engine_queue(&mut queue, ParticleDimension::D2, emitter);
+    world.insert_resource(queue);
 
     enter_world(&mut world, |_| {
-        let none = FfiParticleSystemFinishedEvent {
-            emitter: FfiEntity(0),
-            dimension: 0,
+        let mut out = [FfiEngineEvent::default(); 4];
+        let mut info = FfiEngineEventBatchInfo::default();
+        // SAFETY: `out` has 4 writable slots; negative capacity is rejected before touching it.
+        let refused = unsafe {
+            acacia_events_drain(
+                EventBlock::PARTICLES_MASK,
+                0,
+                0,
+                DRAIN_FLAG_ADVANCE_CURSOR,
+                out.as_mut_ptr(),
+                -1,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut info),
+            )
         };
-        let mut out = [none; 4];
-        assert_eq!(read_finished(&mut out), 1, "unrelated event types are not read");
-        assert_eq!(out[0].emitter, FfiEntity::from(emitter));
-        assert_eq!(out[0].dimension, 1);
-        // SAFETY: `out` is four writable records; the export rejects the length first.
-        let refused = unsafe { acacia_particle_finished2d_events_read(out.as_mut_ptr(), -1) };
-        assert_eq!(refused, -1, "a negative capacity is refused");
-        assert_eq!(peek_last_error(), "out_events: negative length -1");
+        assert_eq!(refused, StatusCode::InvalidArgument);
+        assert!(!peek_last_error().is_empty());
+
+        let batch = drain_particles();
+        assert_eq!(batch.len(), 1);
+        assert_eq!(batch[0].event_id, EventId::PARTICLE_FINISHED_2D.0);
+        assert_eq!(batch[0].source_entity, acacia_events::entity_to_u64(emitter));
     })
     .expect("no world is bound");
 }

@@ -22,11 +22,9 @@ pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason, ConcurrencyScope,
 };
 pub use decisions::{DecisionCause, PlanError, Rejection, Victims};
+use std::sync::{Arc, Mutex, MutexGuard};
 pub(crate) use storage::AdmissionUndo;
 use storage::GroupSettings;
-#[cfg(feature = "script-bridge")]
-pub const MAX_POLLED_DECISIONS: usize = 2 * acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
-use std::sync::{Arc, Mutex, MutexGuard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConcurrencyPlayback {
@@ -85,13 +83,6 @@ impl SharedConcurrency {
             acacia_audio_core::memory::arc_storage_bytes::<Mutex<Concurrency>>() as u64,
         )?;
         let decisions = super::notices::Notices::new(memory)?;
-        #[cfg(feature = "script-bridge")]
-        let polled_decisions = {
-            let mut values = acacia_audio_core::memory::vector::DspVec::retaining_capacity();
-            let growth = values.prepare_growth(MAX_POLLED_DECISIONS, memory)?;
-            values.commit_growth(growth);
-            values
-        };
         Ok(Self(Arc::new(Mutex::new(Concurrency {
             clock,
             settings: Table::default(),
@@ -107,8 +98,6 @@ impl SharedConcurrency {
             decisions,
             rejected: 0,
             stolen: 0,
-            #[cfg(feature = "script-bridge")]
-            polled_decisions,
             listeners: Default::default(),
         }))))
     }
@@ -126,11 +115,6 @@ pub struct Concurrency {
     pub decisions: super::notices::Notices,
     pub rejected: u64,
     pub stolen: u64,
-    #[cfg(feature = "script-bridge")]
-    pub polled_decisions: acacia_audio_core::memory::vector::DspVec<(
-        ConcurrencyDecision,
-        Option<acacia_audio_core::memory::MemoryReservation>,
-    )>,
     pub clock: Arc<acacia_audio_clock::DspClock>,
     pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSet,
     pub(super) settings: Table<String, GroupSettings>,

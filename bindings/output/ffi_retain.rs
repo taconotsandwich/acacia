@@ -402,21 +402,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_command_replay_take_recording();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_concurrency_decision_get();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_concurrency_decision_get_name();
-        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_concurrency_get_diagnostics();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_configure_concurrency();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_delivery_set_language();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_device_change_get();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_device_change_get_device();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_device_change_get_device_text();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_devices_count();
         #[cfg(feature = "acacia-audio")]
@@ -1131,8 +1121,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_plugin_load();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_plugin_unload();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_poll_notices();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_processor_find();
         #[cfg(feature = "acacia-audio")]
@@ -1927,6 +1915,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_environment_sky_cubemap_get();
         #[cfg(feature = "acacia-environment3d")]
         fn acacia_environment_sky_cubemap_set();
+        fn acacia_events_drain();
         fn acacia_field_map_load();
         fn acacia_find_entity_by_name();
         fn acacia_get_last_error();
@@ -2022,14 +2011,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_device_type();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_device_user();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_input_drain_device_events();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_input_drain_events();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_input_drain_events_with_payloads();
-        #[cfg(feature = "acacia-input")]
-        fn acacia_input_drain_scheme_changes();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_find_action();
         #[cfg(feature = "acacia-input")]
@@ -2598,18 +2579,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_options_reset();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_save();
-        #[cfg(feature = "acacia-particles2d")]
-        fn acacia_particle_collision2d_events_read();
-        #[cfg(feature = "acacia-particles3d")]
-        fn acacia_particle_collision3d_events_read();
-        #[cfg(feature = "acacia-particles2d")]
-        fn acacia_particle_death2d_events_read();
-        #[cfg(feature = "acacia-particles3d")]
-        fn acacia_particle_death3d_events_read();
-        #[cfg(feature = "acacia-particles2d")]
-        fn acacia_particle_finished2d_events_read();
-        #[cfg(feature = "acacia-particles3d")]
-        fn acacia_particle_finished3d_events_read();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_clear();
         #[cfg(feature = "acacia-particles2d")]
@@ -3379,8 +3348,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_drain_callbacks();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_drain_completions();
-        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_get_statistics();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_init();
@@ -3451,8 +3418,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_texture_set();
         #[cfg(feature = "acacia-ui")]
-        fn acacia_ui_presentation_actions_read();
-        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_canvas_alive();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_execute();
@@ -3472,10 +3437,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_text_renderer_text_set();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_clear_source();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_event_message();
-        #[cfg(feature = "acacia-video")]
-        fn acacia_video_events_read();
         #[cfg(feature = "acacia-video")]
         fn acacia_video_pause();
         #[cfg(feature = "acacia-video")]
@@ -3986,21 +3947,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_command_replay_take_recording as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_concurrency_decision_get as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_concurrency_decision_get_name as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_concurrency_get_diagnostics as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_configure_concurrency as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_delivery_set_language as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_device_change_get as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_device_change_get_device as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_device_change_get_device_text as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_devices_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -4715,8 +4666,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_plugin_load as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_plugin_unload as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_poll_notices as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_processor_find as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -5511,6 +5460,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_environment_sky_cubemap_get as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]
     black_box(acacia_environment_sky_cubemap_set as *const () as usize);
+    black_box(acacia_events_drain as *const () as usize);
     black_box(acacia_field_map_load as *const () as usize);
     black_box(acacia_find_entity_by_name as *const () as usize);
     black_box(acacia_get_last_error as *const () as usize);
@@ -5606,14 +5556,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_device_type as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_user as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_drain_device_events as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_drain_events as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_drain_events_with_payloads as *const () as usize);
-    #[cfg(feature = "acacia-input")]
-    black_box(acacia_input_drain_scheme_changes as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_find_action as *const () as usize);
     #[cfg(feature = "acacia-input")]
@@ -6182,18 +6124,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_options_reset as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_save as *const () as usize);
-    #[cfg(feature = "acacia-particles2d")]
-    black_box(acacia_particle_collision2d_events_read as *const () as usize);
-    #[cfg(feature = "acacia-particles3d")]
-    black_box(acacia_particle_collision3d_events_read as *const () as usize);
-    #[cfg(feature = "acacia-particles2d")]
-    black_box(acacia_particle_death2d_events_read as *const () as usize);
-    #[cfg(feature = "acacia-particles3d")]
-    black_box(acacia_particle_death3d_events_read as *const () as usize);
-    #[cfg(feature = "acacia-particles2d")]
-    black_box(acacia_particle_finished2d_events_read as *const () as usize);
-    #[cfg(feature = "acacia-particles3d")]
-    black_box(acacia_particle_finished3d_events_read as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_clear as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
@@ -6963,8 +6893,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_drain_callbacks as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_drain_completions as *const () as usize);
-    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_get_statistics as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_init as *const () as usize);
@@ -7035,8 +6963,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
-    black_box(acacia_ui_presentation_actions_read as *const () as usize);
-    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_canvas_alive as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_execute as *const () as usize);
@@ -7056,10 +6982,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_text_renderer_text_set as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_clear_source as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_event_message as *const () as usize);
-    #[cfg(feature = "acacia-video")]
-    black_box(acacia_video_events_read as *const () as usize);
     #[cfg(feature = "acacia-video")]
     black_box(acacia_video_pause as *const () as usize);
     #[cfg(feature = "acacia-video")]

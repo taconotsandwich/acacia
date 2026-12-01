@@ -9,9 +9,9 @@ use acacia_ui_paint::{
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
+use acacia_events::EngineEventQueue;
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
-use acacia_ui_mount::action_stream::UiActionStream;
 use acacia_ui_mount::canvas_state::{UiDocumentAssets, UiFontAssets};
 use acacia_ui_mount::element_image::{UiElementImages, ui_element_image_pump, ui_element_image_system};
 use acacia_ui_mount::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
@@ -34,8 +34,8 @@ use {
     acacia_ui_mount::systems::surface::ui_surface_layout_system,
     acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
     acacia_ui_mount::systems::transitions::UiTransitionScratch,
-    acacia_ui_mount::systems::transitions::ui_transition_system,
-    acacia_ui_mount::systems::ui_action_stream_begin_frame_system, acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::transitions::ui_transition_system, acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::ui_selection_actions_flush_system,
 };
 
 pub struct UiPlugin;
@@ -76,7 +76,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     let _ = crate::inspection::UI_INSPECTION_DOMAIN;
     acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
     app.add_resource(UiDocumentStore::new());
-    app.add_resource(UiActionStream::new());
+    EngineEventQueue::ensure_mut(&mut app.world);
     app.add_resource(UiPointerCapture::new());
     // The script-facing presentation surface: a queue commands are written
     // into, the snapshot the frame publishes back, and one consumer's position
@@ -181,7 +181,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // published: a reader holding a cursor still sees the LateUpdate actions of
     // the frame before, which is how a mount published after `Update` reaches
     // the next frame's `Update`.
-    app.add_exclusive_system(Phase::EarlyUpdate, ui_action_stream_begin_frame_system);
+    app.add_exclusive_system(Phase::EarlyUpdate, ui_selection_actions_flush_system);
     app.add_exclusive_system(Phase::EarlyUpdate, ui_frame_context_system);
     // What a platform accessibility client asked for happened while the
     // previous frame was on screen, so it is applied before this frame's

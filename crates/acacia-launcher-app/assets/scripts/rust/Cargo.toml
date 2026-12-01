@@ -14,6 +14,7 @@ acacia-ui-mount = { path = "../../../../acacia-ui-mount" }
 acacia-ui-api = { path = "../../../../acacia-ui-api" }
 
 [dev-dependencies]
+acacia-events = { path = "../../../../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-ui = { path = "../../../../acacia-ui" }
 acacia-test = { path = "../../../../acacia-test" }
 acacia-test-host = { path = "../../../../acacia-test-host", features = ["application", "ui"] }

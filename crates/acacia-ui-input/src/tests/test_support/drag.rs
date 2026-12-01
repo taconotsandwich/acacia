@@ -65,9 +65,9 @@ pub(crate) fn start_drag(world: &mut World) {
 
 /// The node and drag state of this frame's first action of `kind`.
 pub(crate) fn drag_action(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiActionDrag) {
-    let stream = world.resource::<UiActionStream>();
-    let record = stream
-        .current_frame_actions()
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.current_frame_ui_actions();
+    let record = actions
         .iter()
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));

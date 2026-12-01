@@ -30,7 +30,7 @@ use crate::core::auth::AuthHandler;
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
 use crate::core::message::{NetInbox, NetMessage};
-use crate::core::net::{NetEvent, NetworkSession};
+use crate::core::net::{NetEvent, NetworkSession, publish_net_event_to_queue};
 use crate::core::runtime::{self, NetRuntimeHandle};
 use crate::core::sender::Sender;
 use crate::core::transport::EndpointFactory;
@@ -286,20 +286,19 @@ fn install_drain(app: &mut App, handle: NetRuntimeHandle, owner: Arc<runtime::Ru
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "net_drain", move |world| {
         owner.pump();
         let events = handle.drain_events();
-        // Mirror Connected/Disconnected onto the NetworkSession resource's connection
-        // list, then dispatch to NetEvent.
-        if let Some(net) = world.get_resource::<NetworkSession>() {
-            for ev in &events {
-                match ev {
-                    NetEvent::Connected { conn, .. } => net.record_connection(*conn),
-                    NetEvent::Disconnected { conn, .. } => net.forget_connection(*conn),
-                    NetEvent::Error { conn: Some(conn), .. } => net.clear_pending_dial_for(*conn),
-                    NetEvent::Error { conn: None, .. } => {}
-                }
+        if !events.is_empty() {
+            let mut queue = world.remove_resource::<acacia_events::EngineEventQueue>();
+            if let Some(net) = world.get_resource::<NetworkSession>() {
+                dispatch_events_to_session_and_queue(Some(&net), &events, queue.as_mut());
+            } else {
+                dispatch_events_to_session_and_queue(None, &events, queue.as_mut());
             }
-        }
-        for ev in events {
-            world.send_event(ev);
+            if let Some(queue) = queue {
+                world.insert_resource(queue);
+            }
+            for ev in events {
+                world.send_event(ev);
+            }
         }
     });
     // Provide a marker in the same set so tests and non-exclusive systems can
@@ -324,3 +323,23 @@ fn install_flush(app: &mut App, _handle: NetRuntimeHandle, owner: Arc<runtime::R
 // same ordering graph.
 fn net_drain_marker(_: ResMut<NetworkSession>) {}
 fn net_flush_marker(_: ResMut<NetworkSession>) {}
+
+pub(crate) fn dispatch_events_to_session_and_queue(
+    net: Option<&NetworkSession>,
+    events: &[NetEvent],
+    mut queue: Option<&mut acacia_events::EngineEventQueue>,
+) {
+    for ev in events {
+        if let Some(net) = net {
+            match ev {
+                NetEvent::Connected { conn, .. } => net.record_connection(*conn),
+                NetEvent::Disconnected { conn, .. } => net.forget_connection(*conn),
+                NetEvent::Error { conn: Some(conn), .. } => net.clear_pending_dial_for(*conn),
+                NetEvent::Error { conn: None, .. } => {}
+            }
+        }
+        if let Some(q) = queue.as_deref_mut() {
+            publish_net_event_to_queue(q, ev);
+        }
+    }
+}

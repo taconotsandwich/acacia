@@ -1,5 +1,4 @@
 use super::*;
-
 /// How the marks of a broken outline are measured, in multiples of the stroke's
 /// own thickness: `mark` of every `period` steps takes ink.
 ///

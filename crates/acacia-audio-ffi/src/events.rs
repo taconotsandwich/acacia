@@ -9,8 +9,6 @@ pub const FFI_ERROR_BOOL: u8 = 255;
 use crate::value::status_from_audio_error;
 
 pub mod clock;
-mod concurrency_notices;
-pub mod device_changes;
 pub mod event;
 pub mod inspection;
 pub mod live_update;

@@ -85,21 +85,9 @@ fn history_and_trace_with_payloads_reject_negative_capacities() {
 }
 
 #[test]
-fn drain_events_and_fixed_sample_reject_negative_capacities() {
+fn fixed_sample_rejects_negative_capacities() {
     let mut world = setup_world_with_input();
     enter_world(&mut world, |_| {
-        // SAFETY: a null buffer is never written.
-        let count = unsafe { acacia_input_drain_events(0, std::ptr::null_mut(), -1) };
-        assert_eq!(count, 0);
-        assert_eq!(peek_last_error(), "out_ptr: negative length -1");
-
-        // SAFETY: null buffers are never written.
-        let count = unsafe {
-            acacia_input_drain_events_with_payloads(0, std::ptr::null_mut(), 0, std::ptr::null_mut(), -1, Out::null())
-        };
-        assert_eq!(count, 0);
-        assert_eq!(peek_last_error(), "payload_ptr: negative length -1");
-
         // SAFETY: null buffers are never written.
         let count = unsafe {
             acacia_input_fixed_reader_sample(
@@ -175,16 +163,6 @@ fn size_queries_reject_negative_capacities() {
         assert_eq!(peek_last_error(), negative);
         assert_eq!(acacia_input_test_world_haptics(std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), negative);
-        assert_eq!(
-            acacia_input_drain_device_events(std::ptr::null_mut(), -1, std::ptr::null_mut(), 0, Out::null()),
-            0
-        );
-        assert_eq!(peek_last_error(), negative);
-        assert_eq!(
-            acacia_input_drain_scheme_changes(0, std::ptr::null_mut(), 0, std::ptr::null_mut(), -1, Out::null()),
-            0
-        );
-        assert_eq!(peek_last_error(), "utf8_ptr: negative length -1");
         assert_eq!(acacia_input_provider_map_name(1, std::ptr::null_mut(), -1), 0);
         assert_eq!(peek_last_error(), "buffer: negative length -1");
     }

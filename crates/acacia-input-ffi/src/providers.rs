@@ -228,10 +228,16 @@ pub extern "C" fn acacia_input_provider_take_rumble(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
-    acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
+    let status = acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
         input
             .poll_tick(1.0 / 60.0)
             .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)
     })
-    .unwrap_or(StatusCode::InternalError)
+    .unwrap_or(StatusCode::InternalError);
+    if status == StatusCode::Ok {
+        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+            crate::common::publish_world_input_events(world);
+        });
+    }
+    status
 }

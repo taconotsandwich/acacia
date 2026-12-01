@@ -1,5 +1,4 @@
 use super::*;
-
 fn at_weight(text: &str, weight: u16, width: f32) -> ShapedText {
     let mut fonts = FontSystem::new();
     let mut shaper = TextShaper::new(&mut fonts, 24.0, 30.0);

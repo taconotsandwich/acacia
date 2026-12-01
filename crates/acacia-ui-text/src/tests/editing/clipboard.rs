@@ -1,5 +1,4 @@
 use super::*;
-
 /// A field that refuses nothing.
 const OPEN: TextFieldPolicy = TextFieldPolicy {
     multiline: false,

@@ -20,25 +20,6 @@ params = [
     { name = "output", type = "*mut u32" },
 ]
 
-[[types]]
-name = "TweenCompletedFfi"
-kind = "struct"
-generate_ffi = true
-rust_module = "tween"
-csharp_name = "FfiTweenCompleted"
-fields = [
-    { name = "tween_id_index", type = "u32" },
-    { name = "tween_id_generation", type = "u32" },
-    { name = "entity", type = "u64" },
-    { name = "callback_id", type = "u64" },
-    { name = "invoke", type = "u8" },
-    { name = "value_shape", type = "u8" },
-    { name = "value_x", type = "f32" },
-    { name = "value_y", type = "f32" },
-    { name = "value_z", type = "f32" },
-    { name = "value_w", type = "f32" },
-]
-
 [[functions]]
 name = "acacia_tween_init"
 returns = "StatusCode"
@@ -68,16 +49,6 @@ params = [
     { name = "out_count", type = "*mut u32" },
 ]
 doc = "Write the number of currently-live tweens into out_count."
-
-[[functions]]
-name = "acacia_tween_drain_completions"
-returns = "StatusCode"
-params = [
-    { name = "out_buffer", type = "*mut TweenCompletedFfi" },
-    { name = "buffer_capacity", type = "u32" },
-    { name = "out_count", type = "*mut u32" },
-]
-doc = "Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count."
 
 [[types]]
 name = "TweenStartFfi"

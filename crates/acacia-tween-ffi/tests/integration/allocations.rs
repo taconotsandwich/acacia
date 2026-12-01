@@ -1,12 +1,18 @@
 use acacia_benchmark_support::allocations_during;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_events::{
+    DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent,
+    FfiEngineEventBatchInfo,
+};
 use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
+use acacia_scripting_core::{
+    StatusCode,
+    ffi::{events::acacia_events_drain, world_ptr::enter_world},
+};
 use acacia_tween::{TweenPlugin, runtime};
 use acacia_tween_ffi::{
-    TweenCompletedFfi, TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play, acacia_tween_drain_completions,
-    acacia_tween_lease_release, acacia_tween_playback_observe,
+    TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play, acacia_tween_lease_release, acacia_tween_playback_observe,
 };
 
 #[test]
@@ -55,33 +61,39 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         }
         leases.push(Lease(lease));
     }
-    let mut batch = [TweenCompletedFfi {
-        tween_id_index: 0,
-        tween_id_generation: 0,
-        entity: 0,
-        callback_id: 0,
-        invoke: 0,
-        value_shape: 0,
-        value_x: 0.,
-        value_y: 0.,
-        value_z: 0.,
-        value_w: 0.,
-    }; 64];
+    let mut batch = [FfiEngineEvent::default(); 64];
     let mut dispositions = [0_usize; 5];
     let (_, allocations) = allocations_during(|| {
         assert_eq!(acacia_tween_advance(1., 2, 0), StatusCode::Ok);
         assert_eq!(acacia_tween_ffi::acacia_tween_dispatch(), StatusCode::Ok);
         loop {
-            let mut count = 0;
+            let mut info = FfiEngineEventBatchInfo::default();
             assert_eq!(
-                // SAFETY: complete writable batch and aligned count storage.
-                unsafe { acacia_tween_drain_completions(batch.as_mut_ptr(),  64, Out::from(&mut count)) },
+                // SAFETY: complete writable batch and aligned info storage.
+                unsafe {
+                    acacia_events_drain(
+                        EventBlock::TWEEN_MASK,
+                        0,
+                        0,
+                        DRAIN_FLAG_ADVANCE_CURSOR,
+                        batch.as_mut_ptr(),
+                        64,
+                        std::ptr::null_mut(),
+                        0,
+                        Out::from(&mut info),
+                    )
+                },
                 StatusCode::Ok
             );
-            for record in &batch[..count as usize] {
-                dispositions[record.invoke as usize] += 1;
+            for record in &batch[..info.read_count as usize] {
+                if matches!(
+                    EventId(record.event_id),
+                    EventId::TWEEN_CALLBACK | EventId::TWEEN_OUTPUT | EventId::TWEEN_RELEASE | EventId::TWEEN_OBSERVER
+                ) {
+                    dispositions[record.u32_0 as usize] += 1;
+                }
             }
-            if count == 0 {
+            if info.read_count == 0 {
                 break;
             }
         }
@@ -95,69 +107,68 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
 
 #[test]
 fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() {
-    use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
-    use acacia_tween::{CompletionQueueFfi, TweenCompletedFfiEntry};
-    use acacia_tween_ffi::{TweenCompletedFfi, acacia_tween_drain_completions};
     let mut world = World::new();
-    let mut queue = CompletionQueueFfi::default();
+    let mut queue = EngineEventQueue::new();
+    queue.reserve_records(1024);
     for callback_id in 0..1024 {
-        queue.pending.push_back(TweenCompletedFfiEntry {
-            tween_id_index: 0,
-            tween_id_generation: 0,
-            entity_bits: 0,
-            callback_id,
-            invoke: 1,
-            value_shape: 0,
-            value: [0.; 4],
-        });
+        let mut draft = EventDraft::new(EventId::TWEEN_CALLBACK, EventPhase::End);
+        draft.subject_u64 = callback_id;
+        draft.u32_0 = 2;
+        assert!(queue.push(draft).is_some());
     }
-    let tail_address = &queue.pending[1023] as *const _;
     world.insert_resource(queue);
     enter_world(&mut world, |scope| {
-        let mut queued = 0;
-        // Initialize bridge world-borrow bookkeeping without consuming queue entries.
+        let mut probe = FfiEngineEventBatchInfo::default();
         assert_eq!(
-            // SAFETY: zero capacity permits a null buffer; queued is writable/aligned.
-            unsafe { acacia_tween_drain_completions(std::ptr::null_mut(), 0, Out::from(&mut queued)) },
+            // SAFETY: zero capacity permits null buffers; info is writable/aligned.
+            unsafe {
+                acacia_events_drain(
+                    EventBlock::TWEEN_MASK,
+                    0,
+                    0,
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                    Out::from(&mut probe),
+                )
+            },
             StatusCode::Ok
         );
-        assert_eq!(queued, 1024);
-        let mut records = [TweenCompletedFfi {
-            tween_id_index: 0,
-            tween_id_generation: 0,
-            entity: 0,
-            callback_id: 0,
-            invoke: 0,
-            value_shape: 0,
-            value_x: 0.,
-            value_y: 0.,
-            value_z: 0.,
-            value_w: 0.,
-        }; 64];
+        assert_eq!(probe.total_available, 1024);
+        let mut records = [FfiEngineEvent::default(); 64];
         let (_, allocations) = allocations_during(|| {
             for batch in 0..16 {
-                let mut count = 0;
+                let mut info = FfiEngineEventBatchInfo::default();
                 assert_eq!(
-                    // SAFETY: array and count provide the advertised writable, aligned storage.
-                    unsafe { acacia_tween_drain_completions(records.as_mut_ptr(), 64, Out::from(&mut count),) },
+                    // SAFETY: array and info provide writable, aligned storage.
+                    unsafe {
+                        acacia_events_drain(
+                            EventBlock::TWEEN_MASK,
+                            0,
+                            0,
+                            DRAIN_FLAG_ADVANCE_CURSOR,
+                            records.as_mut_ptr(),
+                            64,
+                            std::ptr::null_mut(),
+                            0,
+                            Out::from(&mut info),
+                        )
+                    },
                     StatusCode::Ok
                 );
-                assert_eq!(count, 64);
+                assert_eq!(info.read_count, 64);
                 for (index, record) in records.iter().enumerate() {
-                    assert_eq!(record.callback_id, batch * 64 + index as u64);
-                }
-                if batch < 15 {
-                    assert_eq!(
-                        scope.with_mut(
-                            |world| world.resource::<CompletionQueueFfi>().pending.back().unwrap() as *const _
-                        ),
-                        tail_address
-                    );
+                    assert_eq!(record.subject_u64, batch * 64 + index as u64);
                 }
             }
         });
         assert_eq!(allocations, 0);
-        assert!(scope.with_mut(|world| world.resource::<CompletionQueueFfi>().pending.is_empty()));
+        assert_eq!(
+            scope.with_mut(|world| world.resource::<EngineEventQueue>().unread_len(EventBlock::TWEEN_MASK)),
+            0
+        );
     })
     .unwrap();
 }

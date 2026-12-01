@@ -1,5 +1,4 @@
 use super::*;
-
 fn styled(work: Vec<Work>) -> Vec<u32> {
     work.into_iter()
         .filter_map(|work| match work {

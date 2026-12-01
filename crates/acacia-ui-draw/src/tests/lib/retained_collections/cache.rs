@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn chart_layout_keeps_unchanged_installed_shapes_and_atlas_placement() {
     let (mut world, entity) = fixture(600);

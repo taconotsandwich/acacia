@@ -417,6 +417,88 @@ impl ActionValue {
             _ => None,
         }
     }
+
+    pub fn ffi_parts(&self) -> ActionValueParts<'_> {
+        match self {
+            ActionValue::None => ActionValueParts {
+                value_type: ActionValueType::None.ffi_kind(),
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Bool(value) => ActionValueParts {
+                value_type: ActionValueType::Button.ffi_kind(),
+                values: [if *value { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Axis(value) => ActionValueParts {
+                value_type: ActionValueType::Axis.ffi_kind(),
+                values: [*value, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Vector2([x, y]) => ActionValueParts {
+                value_type: ActionValueType::Vector2.ffi_kind(),
+                values: [*x, *y, 0.0, 0.0, 0.0, 0.0, 0.0],
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Vector3([x, y, z]) => ActionValueParts {
+                value_type: ActionValueType::Vector3.ffi_kind(),
+                values: [*x, *y, *z, 0.0, 0.0, 0.0, 0.0],
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Quaternion([x, y, z, w]) => ActionValueParts {
+                value_type: ActionValueType::Quaternion.ffi_kind(),
+                values: [*x, *y, *z, *w, 0.0, 0.0, 0.0],
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Pose { position, rotation } => ActionValueParts {
+                value_type: ActionValueType::Pose.ffi_kind(),
+                values: [
+                    position[0],
+                    position[1],
+                    position[2],
+                    rotation[0],
+                    rotation[1],
+                    rotation[2],
+                    rotation[3],
+                ],
+                ..ActionValueParts::EMPTY
+            },
+            ActionValue::Custom {
+                type_id,
+                schema_hash,
+                actuated,
+                actuation_amount: _,
+                bytes,
+            } => ActionValueParts {
+                value_type: 255,
+                values: [0.0; 7],
+                custom_type_id: *type_id,
+                custom_schema_hash: *schema_hash,
+                custom_actuated: u8::from(*actuated),
+                payload: bytes.as_slice(),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActionValueParts<'a> {
+    pub value_type: u8,
+    pub values: [f32; 7],
+    pub custom_type_id: u64,
+    pub custom_schema_hash: u64,
+    pub custom_actuated: u8,
+    pub payload: &'a [u8],
+}
+
+impl ActionValueParts<'static> {
+    const EMPTY: Self = Self {
+        value_type: 0,
+        values: [0.0; 7],
+        custom_type_id: 0,
+        custom_schema_hash: 0,
+        custom_actuated: 0,
+        payload: &[],
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

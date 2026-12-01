@@ -42,35 +42,36 @@ internal static class TweenDispatch
 {
     [ThreadStatic] private static bool _dispatching;
     [ThreadStatic] private static ulong _epoch;
-    private const int BatchSize = 64;
+    [ThreadStatic] private static bool _hasScopedState;
+    [ThreadStatic] private static TweenDispatchState _scopedState;
 
     internal static unsafe TweenDispatchState Run(bool dispatchNative = true, bool reset = false)
     {
         TweenDispatchState state = default;
         if (_dispatching && !reset) return state;
         bool wasDispatching = _dispatching;
+        bool hadScopedState = _hasScopedState;
+        TweenDispatchState previousState = _scopedState;
         _dispatching = true;
         if (reset) _epoch++;
         ulong epoch = _epoch;
+        _scopedState = default;
+        _hasScopedState = true;
         try
         {
-            if (dispatchNative) Native(ref state, reset);
-            uint remaining = 0;
-            TweenLease.Check(NativeMethods.acacia_tween_drain_completions(IntPtr.Zero, 0, (IntPtr)(&remaining)));
-            Span<FfiTweenCompleted> buffer = stackalloc FfiTweenCompleted[BatchSize];
-            while (remaining != 0)
-            {
-                uint count = 0;
-                uint requested = Math.Min(remaining, (uint)buffer.Length);
-                fixed (FfiTweenCompleted* pointer = buffer)
-                    TweenLease.Check(NativeMethods.acacia_tween_drain_completions((IntPtr)pointer, requested, (IntPtr)(&count)));
-                if (count == 0) break;
-                Batch(buffer[..checked((int)count)], ref state);
-                remaining -= count;
-                if (_epoch != epoch) break;
-            }
+            if (dispatchNative) Native(ref _scopedState, reset);
+            EngineEventDispatcher.DrainAndDispatch(
+                EngineEventBlock.TweenMask,
+                static expected => _epoch != expected,
+                epoch);
+            state = _scopedState;
         }
-        finally { _dispatching = wasDispatching; }
+        finally
+        {
+            _dispatching = wasDispatching;
+            _scopedState = previousState;
+            _hasScopedState = hadScopedState;
+        }
         return state;
     }
 
@@ -99,34 +100,69 @@ internal static class TweenDispatch
         }
     }
 
-    internal static void Batch(ReadOnlySpan<FfiTweenCompleted> records, ref TweenDispatchState state)
+    internal static void DeliverEngineEvent(in FfiEngineEvent evt, ref TweenDispatchState? fallbackState)
     {
-        foreach (var record in records)
+        if (_hasScopedState)
         {
-            if (!TweenCallbackRegistry.TryGet(record.CallbackId, record.Invoke is not (2 or 5), out var entry)) continue;
-            if (record.Invoke == 5)
+            DeliverOne(in evt, ref _scopedState);
+            return;
+        }
+        TweenDispatchState state = fallbackState ?? default;
+        DeliverOne(in evt, ref state);
+        fallbackState = state;
+    }
+
+    internal static void Batch(ReadOnlySpan<FfiEngineEvent> records, ref TweenDispatchState state)
+    {
+        foreach (ref readonly var record in records)
+            DeliverOne(in record, ref state);
+    }
+
+    private static void DeliverOne(in FfiEngineEvent evt, ref TweenDispatchState state)
+    {
+        switch (evt.EventId)
+        {
+            case EngineEventId.TweenOutput:
             {
-                if (entry.Suppressed) continue;
+                if (!TweenCallbackRegistry.TryGet(evt.SubjectU64, remove: false, out var entry)) return;
+                if (entry.Suppressed) return;
                 state.Invoked++;
                 try
                 {
                     if (entry.Output is not { } output) throw new InvalidOperationException("Invalid tween output registration.");
-                    output.Invoke(record.ValueShape, new(record.ValueX, record.ValueY, record.ValueZ, record.ValueW));
+                    output.Invoke(checked((byte)(evt.Flags & 0xFF)), new(evt.F320, evt.F321, evt.F322, evt.F323));
                 }
                 catch (Exception error) { state.Failed(entry.Owner, error); }
-                continue;
+                return;
             }
-            if (entry.Playback is { } playback)
-            {
-                try { playback.Deliver(entry.Suppressed || record.Invoke == 3, ref state, record.Invoke == 0); }
-                catch (Exception error) { state.Failed(entry.Owner, error); }
-                continue;
-            }
-            if (record.Invoke != 2) state.Released++;
-            if (record.Invoke == 0 || entry.Suppressed) continue;
-            if (record.Invoke is < 1 or > 4)
-                state.Failed(entry.Owner, new InvalidOperationException("Invalid tween notification disposition."));
-            else if (entry.Callback is { } callback) state.Invoke(entry.Owner, callback);
+            case EngineEventId.TweenCallback:
+                DeliverCallback(evt.SubjectU64, release: false, releaseOnly: false, suppressedByReset: false, ref state);
+                return;
+            case EngineEventId.TweenRelease:
+                DeliverCallback(evt.SubjectU64, release: true, releaseOnly: true, suppressedByReset: false, ref state);
+                return;
+            case EngineEventId.TweenObserver:
+                DeliverCallback(
+                    evt.SubjectU64,
+                    release: true,
+                    releaseOnly: false,
+                    suppressedByReset: (EngineEventPhase)evt.Phase == EngineEventPhase.Cancel,
+                    ref state);
+                return;
         }
+    }
+
+    private static void DeliverCallback(ulong callbackId, bool release, bool releaseOnly, bool suppressedByReset, ref TweenDispatchState state)
+    {
+        if (!TweenCallbackRegistry.TryGet(callbackId, release, out var entry)) return;
+        if (entry.Playback is { } playback)
+        {
+            try { playback.Deliver(entry.Suppressed || suppressedByReset, ref state, releaseOnly); }
+            catch (Exception error) { state.Failed(entry.Owner, error); }
+            return;
+        }
+        if (release) state.Released++;
+        if (releaseOnly || entry.Suppressed || suppressedByReset) return;
+        if (entry.Callback is { } callback) state.Invoke(entry.Owner, callback);
     }
 }

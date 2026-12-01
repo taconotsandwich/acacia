@@ -15,6 +15,8 @@ pub trait ParticleEvents: Debug + Clone + Send + Sync + 'static {
     fn collision(position: Vec3, normal: Vec3, collided: Option<Entity>) -> Self::Collision;
     fn death_vectors(event: &Self::Death) -> (Vec3, Vec3);
     fn collision_vectors(event: &Self::Collision) -> (Vec3, Vec3);
+    fn death_meta(event: &Self::Death) -> (Entity, f32);
+    fn collision_meta(event: &Self::Collision) -> (Entity, Option<Entity>);
     fn name_death(event: &mut Self::Death, emitter: Entity, dimension: ParticleDimension);
     fn name_collision(event: &mut Self::Collision, emitter: Entity, dimension: ParticleDimension);
     fn finished(emitter: Entity, dimension: ParticleDimension) -> Self::Finished;
@@ -132,6 +134,14 @@ macro_rules! define_particle_events {
                     <$vec as $crate::unstable::component_kit::ParticleVec>::to_vec3(event.position),
                     <$vec as $crate::unstable::component_kit::ParticleVec>::to_vec3(event.normal),
                 )
+            }
+
+            fn death_meta(event: &Self::Death) -> (Entity, f32) {
+                (event.emitter, event.lifetime)
+            }
+
+            fn collision_meta(event: &Self::Collision) -> (Entity, Option<Entity>) {
+                (event.emitter, event.collided)
             }
 
             fn name_death(event: &mut Self::Death, emitter: Entity, _: $crate::ParticleDimension) {

@@ -78,7 +78,6 @@ fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_inbox_drain);
     retain!(acacia_net::ffi::acacia_net_inbox_len);
     retain!(acacia_net::ffi::acacia_net_inbox_next_payload_len);
-    retain!(acacia_net::ffi::acacia_net_drain_events);
     retain!(acacia_net::ffi::acacia_net_rpc_send);
     retain!(acacia_net::ffi::acacia_net_standalone_create);
     retain!(acacia_net::ffi::acacia_net_standalone_tick);

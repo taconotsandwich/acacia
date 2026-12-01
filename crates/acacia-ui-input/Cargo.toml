@@ -10,6 +10,7 @@ test-support = ["acacia-ui-mount/test-support"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-image = { path = "../acacia-image", default-features = false }

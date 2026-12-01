@@ -4,6 +4,7 @@
 //! that it came to rest, when nothing moves or holds it any more.
 
 use super::*;
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::test_support::systems::scroll_rest::tall;
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 
@@ -75,8 +76,8 @@ fn notch() -> WindowWheel {
 /// The boxes this frame said came to rest.
 fn rests(world: &World) -> Vec<u32> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::End))
         .map(|record| record.node)

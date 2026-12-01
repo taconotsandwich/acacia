@@ -1,3 +1,4 @@
+use crate::action_events::UiActionQueueExt;
 // -----------------------------------------------------------------------
 // Focus: who may hold it, where it goes next, and what that publishes.
 // -----------------------------------------------------------------------
@@ -17,42 +18,61 @@ fn focus_canvas() -> acacia_core::Entity {
 }
 
 /// The kinds one stream published, in order.
-fn published(stream: &UiActionStream) -> Vec<(UiEventId, UiEventPhase)> {
-    stream.iter().map(|record| record.event.what()).collect()
+fn published(queue: &acacia_events::EngineEventQueue) -> Vec<(UiEventId, UiEventPhase)> {
+    queue.ui_actions().iter().map(|record| record.event.what()).collect()
 }
 
 #[test]
 fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     let mut state = focus_state();
-    let mut stream = UiActionStream::new();
+    let mut queue = acacia_events::EngineEventQueue::new();
     let first = node(&state, "first");
     let second = node(&state, "second");
     let first_handle = handle(&state, "first");
     let second_handle = handle(&state, "second");
 
     assert_eq!(
-        try_presentation_focus(&mut state, Some(&mut stream), focus_canvas(), first_handle),
+        try_presentation_focus(
+            &mut state,
+            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            focus_canvas(),
+            first_handle,
+        ),
         Ok(true)
     );
     assert_eq!(state.focused_node, Some(first));
-    assert_eq!(published(&stream), vec![(UiEventId::Focus, UiEventPhase::Start)]);
+    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::Start)]);
 
     // Asking for the focus an element already holds changes nothing, so
     // nothing more is published.
     assert_eq!(
-        try_presentation_focus(&mut state, Some(&mut stream), focus_canvas(), first_handle),
+        try_presentation_focus(
+            &mut state,
+            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            focus_canvas(),
+            first_handle,
+        ),
         Ok(false)
     );
-    assert_eq!(published(&stream), vec![(UiEventId::Focus, UiEventPhase::Start)]);
+    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::Start)]);
 
     assert_eq!(
-        try_presentation_focus(&mut state, Some(&mut stream), focus_canvas(), second_handle),
+        try_presentation_focus(
+            &mut state,
+            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            focus_canvas(),
+            second_handle,
+        ),
         Ok(true)
     );
     assert_eq!(state.focused_node, Some(second));
     assert_eq!(
-        published(&stream),
-        vec![(UiEventId::Focus, UiEventPhase::Start), (UiEventId::Focus, UiEventPhase::End), (UiEventId::Focus, UiEventPhase::Start)],
+        published(&queue),
+        vec![
+            (UiEventId::Focus, UiEventPhase::Start),
+            (UiEventId::Focus, UiEventPhase::End),
+            (UiEventId::Focus, UiEventPhase::Start),
+        ],
         "moving focus blurs where it was before it focuses where it went"
     );
 }
@@ -97,7 +117,7 @@ fn a_stale_handle_is_refused_before_focus_moves() {
 #[test]
 fn clearing_focus_publishes_one_blur_and_is_idempotent() {
     let mut state = focus_state();
-    let mut stream = UiActionStream::new();
+    let mut queue = acacia_events::EngineEventQueue::new();
     let dial = handle(&state, "dial");
     assert_eq!(
         try_presentation_focus(&mut state, None, focus_canvas(), dial),
@@ -106,17 +126,21 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
 
     assert!(clear_presentation_focus(
         &mut state,
-        Some(&mut stream),
+        Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
         focus_canvas()
     ));
     assert_eq!(state.focused_node, None);
-    assert_eq!(published(&stream), vec![(UiEventId::Focus, UiEventPhase::End)]);
+    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::End)]);
 
     assert!(
-        !clear_presentation_focus(&mut state, Some(&mut stream), focus_canvas()),
+        !clear_presentation_focus(
+            &mut state,
+            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            focus_canvas(),
+        ),
         "a document with no focus is already clear"
     );
-    assert_eq!(published(&stream), vec![(UiEventId::Focus, UiEventPhase::End)]);
+    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::End)]);
 }
 
 #[test]

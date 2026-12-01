@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn selection_refresh_does_not_scroll_and_new_rows_respect_the_reader() {
     let mut state = FollowScroll::default();

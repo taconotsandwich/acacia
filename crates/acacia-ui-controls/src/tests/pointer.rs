@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn tree_drag_requires_vertical_threshold_and_releases_only_once() {
     let mut gesture = PointerGesture::default();

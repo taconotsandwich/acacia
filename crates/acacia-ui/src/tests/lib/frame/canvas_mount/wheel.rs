@@ -1,3 +1,4 @@
+use acacia_ui_mount::UiActionQueueExt;
 // A mounted canvas is drawn inside the boxes holding its element, so a wheel
 // none of its own boxes takes goes on to those boxes on its host, the way a
 // component embedded in a Slint Flickable leaves it the wheel it cannot use.
@@ -79,8 +80,8 @@ fn scrolled(world: &World, canvas: acacia_core::Entity, selector: &str) -> f32 {
 /// each took.
 fn scrolls(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
         .map(|record| match record.event.payload.data() {

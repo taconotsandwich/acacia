@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn shift_swaps_the_wheel_axes_everywhere_but_macos() {
     let shift = UiActionModifiers::SHIFT;

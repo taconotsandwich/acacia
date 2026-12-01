@@ -1,5 +1,4 @@
 use acacia_app::App;
-
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_render::RenderPipeline;
 

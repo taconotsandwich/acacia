@@ -1,5 +1,4 @@
 use super::*;
-
 /// The geometry of a linear gradient at `degrees`, measured as CSS measures it.
 fn at_angle(degrees: f32) -> GradientGeometry {
     GradientGeometry::Linear {

@@ -2,7 +2,7 @@ using System.Net.WebSockets;
 
 namespace Acacia.Engine.Networking;
 
-internal sealed partial class ManagedWebSocketNetBackend : INetBackend
+internal sealed partial class ManagedWebSocketNetBackend : INetBackend, IManagedNetEventSource
 {
     private const int ServerConnectionId = 1;
     internal const int MaxEventCount = 2048;
@@ -26,7 +26,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
     private readonly Dictionary<ulong, ChannelKind> _sendTypes = new();
     private readonly Dictionary<ulong, Queue<ManagedIncoming>> _inboxes = new();
     private readonly Dictionary<ClientId, PeerInboxUsage> _inboxUsageByPeer = new();
-    private readonly Queue<FfiNetEvent> _events = new();
+    private readonly Queue<NetLifecycleEvent> _events = new();
     private readonly Dictionary<ClientId, Peer> _peers = new();
     private readonly Dictionary<Task, long> _backgroundTasks = new();
     private readonly ManagedWebSocketBudget _budget = new(
@@ -381,7 +381,7 @@ internal sealed partial class ManagedWebSocketNetBackend : INetBackend
         }
     }
 
-    public int DrainEvents(Span<FfiNetEvent> destination)
+    public int DrainEvents(Span<NetLifecycleEvent> destination)
     {
         lock (_lock)
         {

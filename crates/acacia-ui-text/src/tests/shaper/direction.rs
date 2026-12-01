@@ -1,5 +1,4 @@
 use super::*;
-
 /// A Hebrew letter: a strong right-to-left character, which is what the
 /// bidirectional algorithm reads a paragraph's own direction from. The shaping
 /// font need not draw it for the reading to be the same.

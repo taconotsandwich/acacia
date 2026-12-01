@@ -9,7 +9,7 @@ use acacia_ui_api::{
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
-use crate::action_stream::{UiActionListener, UiActionSource, UiActionStream};
+use crate::action_events::{UiActionListener, UiActionSink, UiActionSource};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub mod accessibility;
@@ -144,10 +144,10 @@ pub use transitions::ui_transition_system;
 /// producing frame. Earlier frames stay retained until they leave the stream's
 /// bounded window, so a cursor read still reaches the mount actions the
 /// previous frame's LateUpdate published.
-pub fn ui_action_stream_begin_frame_system(world: &mut World) {
-    if let Some(stream) = world.get_resource_mut::<UiActionStream>() {
-        stream.begin_frame();
-    }
+/// Flush pending selection action dispatches at the start of EarlyUpdate.
+/// The unified [`acacia_events::EngineEventQueue`] advances its frame window
+/// automatically in `App::run_frame`.
+pub fn ui_selection_actions_flush_system(world: &mut World) {
     selection_actions::flush_world(world);
 }
 
@@ -272,7 +272,7 @@ pub fn canvas_window_frame(world: &World, state: &crate::mounted::MountedUiInsta
 /// refuses any other pair rather than encoding a record no decoder would
 /// accept.
 pub fn push_ui_event(
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
     window: WindowId,
@@ -296,7 +296,7 @@ pub fn push_ui_event(
 /// box published here is followed by one `End` once nothing moves or holds
 /// it.
 pub fn push_scroll(
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     state: &mut MountedUiInstance,
     node: u32,
@@ -323,7 +323,7 @@ pub fn push_scroll(
 /// arena; a frame whose arena is full publishes no action rather than one
 /// naming bytes it does not hold.
 pub fn push_text_changed(
-    stream: &mut UiActionStream,
+    stream: &mut UiActionSink<'_>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
     window: acacia_window::WindowId,

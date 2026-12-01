@@ -42,6 +42,7 @@ pub(super) fn start_authority(
         Err(code) => {
             lease.revoke();
             let _ = remove_managed_validator_lease(lease_id);
+            let _ = super::support::flush_net_events_to_engine_queue();
             code
         }
     }

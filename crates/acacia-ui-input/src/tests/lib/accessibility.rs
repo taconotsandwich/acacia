@@ -87,7 +87,7 @@ fn a_frame_that_settled_the_same_way_states_nothing_new() {
 fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
     let (mut world, entity) = accessible_canvas(PLATFORM_DOC, 300, 200, 1.0);
     publish(&mut world).expect("the first frame states everything");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
 
     let name = platform_id(&world, entity, "name");
     let go = platform_id(&world, entity, "go");
@@ -128,7 +128,8 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
     // Every change published the action an ordinary interaction publishes, and
     // no action of its own.
     let published: Vec<_> = world
-        .resource::<UiActionStream>()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
         .map(|record| (record.event.what(), record.event.changed()))
@@ -148,7 +149,7 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
 fn a_client_may_only_act_on_what_it_was_told() {
     let (mut world, entity) = accessible_canvas(PLATFORM_DOC, 300, 200, 1.0);
     publish(&mut world).expect("the first frame states everything");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
 
     // A node no canvas on this window ever published: a request naming it is
     // dropped rather than landing on whatever now sits at that slot.
@@ -164,7 +165,8 @@ fn a_client_may_only_act_on_what_it_was_told() {
 
     assert!(
         world
-            .resource::<UiActionStream>()
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
             .iter()
             .all(|record| record.event.sequence < cursor),
         "neither request may reach the document"

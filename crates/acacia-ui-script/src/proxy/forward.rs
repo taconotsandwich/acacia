@@ -5,8 +5,9 @@ use acacia_ecs::{Resource, World};
 
 use super::{PresentedCanvas, PresentedDocument};
 use crate::action::UiActionEvent;
-use acacia_ui_mount::action_stream::read::UiActionWindow;
-use acacia_ui_mount::{UiActionStream, UiDocumentStore};
+use acacia_events::EngineEventQueue;
+use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::action_events::{UiActionQueueExt, UiActionWindow};
 
 /// One delivery from the owning thread to a proxy: the canvases it presents,
 /// when they changed, and the actions they raised since the last delivery.
@@ -77,8 +78,8 @@ impl UiPresentationForwarder {
             canvases
         });
         let forwarded = self.cursor;
-        let (window, actions) = match resources.borrow::<UiActionStream>() {
-            Some(stream) => self.actions(&stream),
+        let (window, actions) = match resources.borrow::<EngineEventQueue>() {
+            Some(queue) => self.actions(&queue),
             None => (UiActionWindow::default(), Vec::new()),
         };
         (canvases.is_some() || self.cursor != forwarded).then_some(UiPresentationForward {
@@ -119,8 +120,8 @@ impl UiPresentationForwarder {
 
     /// The presented canvases' actions since the last delivery, each owning
     /// its bytes, and the window `stream` holds now.
-    fn actions(&mut self, stream: &UiActionStream) -> (UiActionWindow, Vec<UiActionEvent>) {
-        let window = stream.window();
+    fn actions(&mut self, queue: &EngineEventQueue) -> (UiActionWindow, Vec<UiActionEvent>) {
+        let window = queue.ui_action_window();
         let from = match self.cursor {
             Some(cursor) if cursor < window.oldest => {
                 tracing::warn!(
@@ -134,10 +135,11 @@ impl UiPresentationForwarder {
             None => window.oldest,
         };
         self.cursor = Some(window.next);
-        let actions = stream
-            .iter_with_arena()
+        let actions = queue
+            .ui_actions_with_arena()
+            .into_iter()
             .filter(|(record, _)| record.event.sequence >= from && self.presented.contains(&record.canvas))
-            .map(|(record, arena)| UiActionEvent::copied(record, arena))
+            .map(|(record, arena)| UiActionEvent::copied(&record, arena))
             .collect();
         (window, actions)
     }

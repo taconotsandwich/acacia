@@ -98,19 +98,29 @@ public static unsafe partial class AudioDevices
         return Decode(value, id, name);
     }
 
-    private static AudioDeviceInfo Decode(FfiAudioDeviceInfo value, string id, string name)
+    private static AudioDeviceInfo Decode(FfiAudioDeviceInfo value, string id, string name) =>
+        DecodeDeviceInfo(value.Kind, value.IsDefault, value.Backend, value.Channels, value.SampleRate, id, name);
+
+    internal static AudioDeviceInfo DecodeDeviceInfo(
+        byte kindValue,
+        byte isDefaultValue,
+        byte backendValue,
+        ushort channels,
+        uint sampleRate,
+        string id,
+        string name)
     {
-        var kind = (AudioDeviceKind)value.Kind;
+        var kind = (AudioDeviceKind)kindValue;
         if (!Enum.IsDefined(kind))
-            throw new InvalidOperationException($"Unknown native audio device kind {value.Kind}.");
+            throw new InvalidOperationException($"Unknown native audio device kind {kindValue}.");
         return new AudioDeviceInfo(
             id,
-            AudioBackends.Decode(value.Backend),
+            AudioBackends.Decode(backendValue),
             name,
             kind,
-            AudioGuards.ReadBoolByte(value.IsDefault, nameof(FfiAudioDeviceInfo.IsDefault)),
-            value.Channels == 0 ? null : value.Channels,
-            value.SampleRate == 0 ? null : value.SampleRate);
+            AudioGuards.ReadBoolByte(isDefaultValue, nameof(AudioDeviceInfo.IsDefault)),
+            channels == 0 ? null : channels,
+            sampleRate == 0 ? null : sampleRate);
     }
 
     private static IReadOnlyList<AudioDeviceInfo> OfKind(AudioDeviceKind kind)

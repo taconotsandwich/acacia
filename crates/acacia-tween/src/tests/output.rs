@@ -43,11 +43,31 @@ fn undrained_output_transport_is_bounded_and_keeps_cleanup_and_restore_space() {
         let stats = TweenPlugin::get_statistics(&world);
         assert_eq!(stats.reserved_callbacks, 0);
         assert!(stats.pending_notifications <= 3);
-        let queue = world.get_resource::<CompletionQueueFfi>().unwrap();
-        assert_eq!(queue.pending.front().unwrap().invoke, 5);
-        assert_eq!(queue.pending.back().unwrap().invoke, 0);
+        let queue = world.get_resource::<acacia_events::EngineEventQueue>().unwrap();
+        let records: Vec<_> = queue
+            .iter_from(acacia_events::EventBlock::TWEEN_MASK, 0)
+            .filter(|entry| {
+                matches!(
+                    acacia_events::EventId(entry.record.event_id),
+                    acacia_events::EventId::TWEEN_OUTPUT
+                        | acacia_events::EventId::TWEEN_RELEASE
+                        | acacia_events::EventId::TWEEN_CALLBACK
+                        | acacia_events::EventId::TWEEN_OBSERVER
+                )
+            })
+            .collect();
+        assert_eq!(
+            records.first().unwrap().record.event_id,
+            acacia_events::EventId::TWEEN_OUTPUT.0
+        );
+        assert_eq!(
+            records.last().unwrap().record.event_id,
+            acacia_events::EventId::TWEEN_RELEASE.0
+        );
         if preview {
-            assert_eq!(queue.pending[1].value, [0.; 4]);
+            let entry = records[1].record;
+            assert_eq!(entry.event_id, acacia_events::EventId::TWEEN_OUTPUT.0);
+            assert_eq!([entry.f32_0, entry.f32_1, entry.f32_2, entry.f32_3], [0.; 4]);
         }
     }
 }

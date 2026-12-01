@@ -1,5 +1,6 @@
 use super::{UiDocumentStore, input_canvas};
 use crate::UiCollectionRecord;
+use crate::action_events::UiActionQueueExt;
 use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyId};
 
 #[test]
@@ -14,7 +15,7 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
         "",
     );
     crate::systems::selection_actions::flush_world(&world);
-    let cursor = world.resource::<crate::UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     crate::apply_presentation_collection_diff(
         world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
         collection(),
@@ -24,9 +25,10 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
     layout(&mut world);
     crate::systems::selection_actions::flush_world(&world);
     crate::systems::selection_actions::flush_world(&world);
-    let stream = world.resource::<crate::UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     let changes: Vec<_> = stream
-        .iter_with_arena()
+        .ui_actions_with_arena()
+        .into_iter()
         .filter(|(record, _)| {
             record.event.sequence >= cursor
                 && matches!(
@@ -66,7 +68,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     }
     layout(&mut world);
     crate::systems::selection_actions::flush_world(&world);
-    let start = world.resource::<crate::UiActionStream>().next_cursor();
+    let start = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     {
         let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
         assert!(
@@ -91,9 +93,10 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
         .unwrap();
     }
     crate::systems::selection_actions::flush_world(&world);
-    let stream = world.resource::<crate::UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     let events: Vec<_> = stream
-        .iter_with_arena()
+        .ui_actions_with_arena()
+        .into_iter()
         .filter(|(record, _)| {
             record.event.sequence >= start
                 && matches!(

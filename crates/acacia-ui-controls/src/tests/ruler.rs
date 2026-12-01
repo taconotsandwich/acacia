@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn ruler_keeps_familiar_short_ticks_and_bounds_extreme_durations() {
     assert_eq!(ruler_ticks(1.0), (0..=10).map(|i| i as f32 / 10.0).collect::<Vec<_>>());

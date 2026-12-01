@@ -1,7 +1,6 @@
-use std::collections::BTreeSet;
-
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 use acacia_shader_test_support::set_names;
+use std::collections::BTreeSet;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();

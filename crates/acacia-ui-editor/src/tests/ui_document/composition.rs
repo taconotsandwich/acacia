@@ -1,5 +1,4 @@
 use crate::ui_document::*;
-
 const LIBRARY: &str = concat!(
     "<ui-component name=card>\n",
     "<ui-param name=count type=number></ui-param>\n",

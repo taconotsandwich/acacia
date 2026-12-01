@@ -113,6 +113,34 @@ public readonly struct TriggerEvent3D
         Phase = phase;
     }
 }
+
+/// <summary>Describes a 3D joint that exceeded its break force or torque threshold.</summary>
+public readonly struct JointBrokenEvent3D
+{
+    public Node? Joint { get; }
+
+    public Node? BodyA { get; }
+
+    public Node? BodyB { get; }
+
+    public float BreakingForce { get; }
+
+    public float BreakingTorque { get; }
+
+    public JointBrokenEvent3D(
+        Node? joint,
+        Node? bodyA,
+        Node? bodyB,
+        float breakingForce,
+        float breakingTorque)
+    {
+        Joint = joint;
+        BodyA = bodyA;
+        BodyB = bodyB;
+        BreakingForce = breakingForce;
+        BreakingTorque = breakingTorque;
+    }
+}
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -205,7 +233,41 @@ public readonly struct TriggerEvent2D
         Phase = phase;
     }
 }
+
+/// <summary>Describes a 2D joint that exceeded its break force or torque threshold.</summary>
+public readonly struct JointBreakEvent2D
+{
+    public Node? Joint { get; }
+
+    public Node? BodyA { get; }
+
+    public Node? BodyB { get; }
+
+    public float BreakingForce { get; }
+
+    public float BreakingTorque { get; }
+
+    public JointBreakEvent2D(
+        Node? joint,
+        Node? bodyA,
+        Node? bodyB,
+        float breakingForce,
+        float breakingTorque)
+    {
+        Joint = joint;
+        BodyA = bodyA;
+        BodyB = bodyB;
+        BreakingForce = breakingForce;
+        BreakingTorque = breakingTorque;
+    }
+}
 #endif
+
+/// <summary>Raised when the application exit has been requested.</summary>
+public readonly struct ApplicationQuitEvent;
+
+/// <summary>Raised when the application gains or loses input focus.</summary>
+public readonly record struct ApplicationFocusEvent(bool Focused);
 
 /// <summary>Raised after a node has been fully loaded.</summary>
 public readonly struct NodeLoadedEvent

@@ -172,7 +172,6 @@ impl AudioEvents {
         Ok(())
     }
 
-    #[cfg(feature = "script-bridge")]
     pub fn marker(&self, id: AudioEventId, index: u32) -> Option<&acacia_audio_event_model::Marker> {
         self.instance(id)
             .filter(|instance| !instance.released)

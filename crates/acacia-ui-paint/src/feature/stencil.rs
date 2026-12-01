@@ -1,5 +1,4 @@
 use super::*;
-
 use crate::clip::{ClipId, ClipTree};
 
 /// A clip intersection in one stencil bit. Start filled, then erase each shape's exterior.

@@ -596,6 +596,7 @@ acacia-app = { path = "../acacia-app", default-features = false, features = ["st
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", features = ["ecs"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 thiserror.workspace = true

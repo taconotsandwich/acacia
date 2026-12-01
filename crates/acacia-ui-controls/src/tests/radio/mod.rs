@@ -1,5 +1,4 @@
 use super::*;
-
 /// A group written as `checked`/`disabled` pairs, in document order.
 fn group(members: &[(bool, bool)]) -> Vec<RadioMember> {
     members

@@ -1,5 +1,4 @@
 use super::*;
-
 pub(super) fn scan_attributes(bytes: &[u8], open_span: &Range<usize>) -> Result<Vec<AttrSpan>, RewriteError> {
     let start = open_span.start;
     let end = open_span.end;

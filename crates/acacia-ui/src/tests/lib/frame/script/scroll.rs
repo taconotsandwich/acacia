@@ -20,7 +20,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         assert_eq!(state.nodes[index as usize].scroll_offset, [0.0, 200.0]);
         assert_eq!(state.focused_node, Some(state.resolve(input).unwrap()));
     }
-    let scrolls = world.resource::<UiActionStream>().iter()
+    let scrolls = world.resource::<acacia_events::EngineEventQueue>().ui_actions().iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update)).count();
     assert_eq!(scrolls, 1);
     let (again, gone, stale) = queue(&mut world, |commands| (
@@ -32,7 +32,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     assert_eq!(served(&world, again), UiCommandResultValueData::None);
     assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
     assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
-    assert_eq!(world.resource::<UiActionStream>().iter()
+    assert_eq!(world.resource::<acacia_events::EngineEventQueue>().ui_actions().iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update)).count(), scrolls);
 }
 
@@ -61,7 +61,8 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         assert_eq!(state.nodes[index as usize].scroll_offset, [0.0, 120.0]);
     }
     let scrolls = world
-        .resource::<UiActionStream>()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
         .count();
@@ -84,7 +85,8 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
     assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
     assert_eq!(
         world
-            .resource::<UiActionStream>()
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
             .iter()
             .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
             .count(),

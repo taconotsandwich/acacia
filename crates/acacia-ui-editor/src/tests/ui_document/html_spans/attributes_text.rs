@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn set_attribute_replaces_double_quoted_value() {
     let edited = set_attribute(None, SMALL, "start", "class", "danger").unwrap();

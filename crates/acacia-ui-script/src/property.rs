@@ -24,7 +24,7 @@ use acacia_value::Value;
 use super::{owner, read, write};
 use crate::arena::{UiMessageArena, arena_slice, arena_str};
 use crate::value::{binding_value, collection_key};
-use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
@@ -143,7 +143,7 @@ fn state_value(
 /// Write one property of `element`, reporting whether anything changed.
 pub(super) fn set(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     element: UiElementId,
     property: UiPropertyId,
     value: &UiPropertyValue,
@@ -162,7 +162,7 @@ pub(super) fn set(
 /// Write one piece of element state.
 fn set_state(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     element: UiElementId,
     row: &UiStateProperty,
     value: &UiPropertyValue,

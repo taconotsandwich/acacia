@@ -20,7 +20,7 @@ use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiActionPopup, UiEventId, UiEventPhase, UiPopupPlacement, UiPopupReason,
 };
 
-use crate::action_stream::UiActionStream;
+use crate::action_events::UiActionSink;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::popup::{UiPopupAnchor, UiPopupBehavior, authored};
 
@@ -33,12 +33,13 @@ use super::{UiActionSource, push_ui_event};
 /// that closed leaves the flow at once.
 pub fn ui_popup_state_system(world: &mut World) {
     let resources = world.resources();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
     for (&canvas, state) in store.iter_mut() {
-        reconcile(state, stream.as_deref_mut(), canvas);
+        reconcile(state, stream.as_mut(), canvas);
     }
 }
 
@@ -56,7 +57,7 @@ pub fn ui_popup_placement_system(world: &mut World) {
 
 /// Bring one canvas's layer into line with what its popup elements say, and
 /// show each of them exactly while it is up.
-fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionStream>, canvas: Entity) {
+fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
     let elements: Vec<u32> = (0..state.view().len() as u32)
         .filter(|&node| authored::tag(state.view(), node).is_some())
         .collect();
@@ -127,7 +128,7 @@ impl PopupOpening {
 /// Open one popup the way it is written, and say that it opened.
 pub fn open(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     node: u32,
     modifiers: UiActionModifiers,
@@ -140,7 +141,7 @@ pub fn open(
 /// anything changed.
 pub fn open_as(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     node: u32,
     opening: PopupOpening,
@@ -193,7 +194,7 @@ pub fn open_as(
 /// it goes because the menu it hangs off went.
 pub fn close(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     node: u32,
     reason: UiPopupReason,

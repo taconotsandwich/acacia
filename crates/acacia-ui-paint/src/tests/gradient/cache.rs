@@ -1,5 +1,4 @@
 use super::*;
-
 const RAMP_BYTES: usize = RAMP_WIDTH as usize * 4;
 
 fn texel(ramps: &UiGradientRamps, row: u32, texel: usize) -> [u8; 4] {

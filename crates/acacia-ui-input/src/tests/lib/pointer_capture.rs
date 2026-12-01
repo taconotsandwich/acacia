@@ -1,5 +1,6 @@
 
 
+
 /// What every pointer bound on `window` is holding: the canvas it pressed on
 /// and the element it is bound to there, in pointer order.
 fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::Entity, u32)> {
@@ -192,8 +193,8 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
         vec![(canvas_entity, field)],
         "the travel belongs to the field still holding the pointer"
     );
-    let stream = world.resource::<UiActionStream>();
-    let actions = stream.current_frame_actions();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.current_frame_ui_actions();
     let index_of = |kind| {
         actions
             .iter()

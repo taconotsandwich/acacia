@@ -171,3 +171,41 @@ fn plugin_registers_the_video_ui_frame_pump() {
     // offered to paint exactly one time per frame.
     assert_eq!(pumps.len(), 1);
 }
+
+#[test]
+fn plugin_flushes_staged_events_to_ecs_and_engine_queue() {
+    let mut app = App::new();
+    app.add_resource(acacia_events::EngineEventQueue::new());
+    app.add_plugin(VideoPlugin);
+
+    let entity = app.world.spawn();
+    let id = crate::VideoSurfaceId::authored(entity, "flush-test");
+    app.world
+        .resource_mut::<VideoState>()
+        .raise(&id, crate::VideoEventKind::Started);
+
+    app.update();
+
+    let ecs_events = app
+        .world
+        .read_events::<crate::VideoEvent>()
+        .map(|s| s.to_vec())
+        .unwrap_or_default();
+    assert_eq!(ecs_events.len(), 1);
+    assert_eq!(ecs_events[0].kind, crate::VideoEventKind::Started);
+
+    let mut out = [acacia_events::FfiEngineEvent::default(); 4];
+    let mut arena = Vec::new();
+    let info = app.world.resource_mut::<acacia_events::EngineEventQueue>().read_batch(
+        acacia_events::EventDrainQuery {
+            domain_mask: acacia_events::EventBlock::VIDEO_NET_MASK,
+            entity_filter: 0,
+            cursor: 0,
+            flags: 0,
+        },
+        &mut out,
+        &mut arena,
+    );
+    assert_eq!(info.read_count, 1);
+    assert_eq!(out[0].event_id, acacia_events::EventId::VIDEO_STARTED.raw());
+}

@@ -49,10 +49,10 @@ option:active { background-color: red; }
         assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_INDEX).len(), 1);
         assert_eq!(addressed_change(&world, UiPropertyId::SELECTED_KEYS).len(), 1);
         {
-            let stream = world.resource::<UiActionStream>();
+            let stream = world.resource::<acacia_events::EngineEventQueue>();
             let changed = |subject: acacia_ui_api::UiPropertyId| {
                 let (record, arena) = stream
-                    .iter_with_arena()
+                    .ui_actions_with_arena().into_iter()
                     .find(|(record, _)| {
                         matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
                             && record.event.subject == subject.get()

@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u
         metadata: frame.devices,
         haptics: read_resource::<super::test_haptics::HapticLog, _>(Clone::clone).unwrap_or_default(),
     };
-    write_resource::<InputResource, _>(|input| {
+    let status = write_resource::<InputResource, _>(|input| {
         if input.layouts().get("TestPad").is_none() {
             input.add_layouts([test_pad_layout()]).expect("valid test layout");
         }
@@ -152,7 +152,13 @@ pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u
             }
         }
     })
-    .unwrap_or(StatusCode::InternalError)
+    .unwrap_or(StatusCode::InternalError);
+    if status == StatusCode::Ok {
+        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+            crate::common::publish_world_input_events(world);
+        });
+    }
+    status
 }
 
 struct DisplayProvider {

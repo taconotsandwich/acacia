@@ -70,7 +70,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     );
     assert_eq!(focused(&world, canvas), Some(only));
 
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     assert_eq!(
         move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next),
         None,

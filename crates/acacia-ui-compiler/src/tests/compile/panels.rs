@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn tab_keys_and_disclosure_headers_are_unambiguous() {
     for markup in [

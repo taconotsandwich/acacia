@@ -112,7 +112,6 @@ fields = [
     { name = "_pad0_5", type = "u8" },
     { name = "generation", type = "u64" },
     { name = "engine_events_dropped", type = "u64" },
-    { name = "ffi_events_dropped", type = "u64" },
 ]
 
 [[types]]

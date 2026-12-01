@@ -102,6 +102,8 @@ pub use acacia_ffi_abi as abi;
 pub use error_buffer::report;
 #[cfg(feature = "managed")]
 pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
+#[cfg(feature = "managed")]
+pub use ffi::events::acacia_events_drain;
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
 // vector/quat types that authored `#[field]` values deserialize into without
 // taking a second, direct `glam` dependency. Because `glam` is workspace-pinned

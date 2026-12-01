@@ -1,5 +1,4 @@
 use std::ops::Range;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct CssRuleSpan {
     pub(super) selector_range: Range<usize>,

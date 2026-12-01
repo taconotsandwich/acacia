@@ -1,5 +1,4 @@
 use unicode_segmentation::UnicodeSegmentation;
-
 /// The start of the word before `byte`, or `0` when there is none.
 ///
 /// Words are UAX #29 words, so the runs of spaces, punctuation and symbols

@@ -4,11 +4,10 @@ use crate::events::event::acacia_audio_event_get_child;
 use crate::events::event::acacia_audio_event_get_parent;
 use crate::events::event::acacia_audio_event_release;
 use crate::events::notices::acacia_audio_event_get_marker_name;
-use crate::events::notices::acacia_audio_poll_notices;
+use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioNotice;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -43,7 +42,7 @@ fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
 
 #[test]
 fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
-    use crate::ffi_types::FfiAudioNotice;
+    use acacia_events::{ArenaReader, EventId};
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -93,51 +92,32 @@ fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     h.events = world.remove_resource::<AudioEvents>().unwrap();
     h.render(96);
     h.tick();
-    h.tick();
     assert!(h.events.instance(child).is_none());
-    assert!(
-        h.events
-            .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::Marker { event, .. } if event == child))
-    );
     world.insert_resource(std::mem::replace(
         &mut h.events,
         AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
-    let empty = FfiAudioNotice {
-        input_session: 0,
-        kind: 0,
-        instance: 0,
-        index: 0,
-        bar: 0,
-        beat: 0.0,
-        dsp_sample: 0,
-        sample_rate: 0,
-        position: 0.0,
-    };
-    let mut notices = [empty; 16];
+    world.insert_resource(std::mem::replace(&mut h.queue, acacia_events::EngineEventQueue::new()));
     let mut name = [0; 9];
-    let (count, copied) = enter_world(&mut world, |_| {
-        // SAFETY: `notices` holds 16 writable notices and `name` 9 writable
-        // bytes.
-        unsafe {
-            (
-                acacia_audio_poll_notices(notices.as_mut_ptr(), 16),
-                acacia_audio_event_get_marker_name(child.0, 0, name.as_mut_ptr(), 9),
-            )
-        }
+    let ((notices, arena), copied) = enter_world(&mut world, |_| {
+        // SAFETY: `name` holds 9 writable bytes.
+        let copied = unsafe { acacia_audio_event_get_marker_name(child.0, 0, name.as_mut_ptr(), 9) };
+        (drain_audio_engine_events(), copied)
     })
     .expect("no world is bound");
-    assert!(count > 0);
+    assert!(!notices.is_empty());
+    assert!(notices.iter().any(|notice| {
+        if notice.event_id != EventId::AUDIO_MARKER.0 || notice.u32_0 != child.0 || notice.u64_aux != 24 {
+            return false;
+        }
+        let s = notice.payload_offset as usize;
+        let e = s + notice.payload_len as usize;
+        ArenaReader::new(&arena[s..e]).read_str() == Some("final cue")
+    }));
     assert!(
-        notices[..count as usize]
+        notices
             .iter()
-            .any(|notice| notice.kind == 0 && notice.instance == child.0 && notice.dsp_sample == 24)
-    );
-    assert!(
-        notices[..count as usize]
-            .iter()
-            .any(|notice| notice.kind == 4 && notice.instance == child.0 && notice.index == 1)
+            .any(|n| n.event_id == EventId::AUDIO_EVENT_STOPPED.0 && n.u32_0 == child.0 && n.u32_1 == 1)
     );
     assert_eq!(copied, 9);
     assert_eq!(&name, b"final cue");

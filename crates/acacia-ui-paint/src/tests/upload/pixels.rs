@@ -1,5 +1,4 @@
 use super::*;
-
 use acacia_window::WindowState;
 
 /// The grids of `draw_list`'s batches, with every canvas in `world` drawing

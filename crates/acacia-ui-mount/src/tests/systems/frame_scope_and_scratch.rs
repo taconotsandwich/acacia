@@ -1,6 +1,7 @@
+use crate::action_events::UiActionQueueExt;
 use acacia_ui_api::{UiActionScroll, UiElementId};
 
-use crate::action_stream::UI_RETAINED_ACTION_FRAMES;
+use crate::action_events::UI_RETAINED_ACTION_FRAMES;
 
 // -----------------------------------------------------------------------
 // Per-frame scoping and reused per-pass scratch
@@ -30,13 +31,14 @@ fn canvas_sync_reuses_entity_scratch_capacity() {
 #[test]
 fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
     let mut world = World::new();
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     let canvas = world.spawn();
 
     for _ in 0..(UI_RETAINED_ACTION_FRAMES + 3) {
-        ui_action_stream_begin_frame_system(&mut world);
-        let stream = world.resource_mut::<UiActionStream>();
-        assert!(stream.push(
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
+        let stream = world.resource_mut::<acacia_events::EngineEventQueue>();
+        assert!(stream.push_ui_action(
             canvas,
             crate::UiActionSource {
                 node: 0,
@@ -52,24 +54,24 @@ fn action_stream_begin_frame_scopes_the_frame_and_bounds_retention() {
             })),
         ));
         assert_eq!(
-            stream.current_frame_actions().len(),
+            stream.current_frame_ui_actions().len(),
             1,
             "the open frame holds only what was published into it"
         );
         assert!(
-            stream.iter().count() <= UI_RETAINED_ACTION_FRAMES,
+            stream.ui_actions().len() <= UI_RETAINED_ACTION_FRAMES,
             "retention is bounded by the retained frame window"
         );
     }
 
-    let stream = world.resource::<UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     assert_eq!(
-        stream.iter().count(),
+        stream.ui_actions().len(),
         UI_RETAINED_ACTION_FRAMES,
         "the window fills and then retires its oldest frame"
     );
     assert!(
-        stream.oldest_cursor() > 0,
+        stream.ui_oldest_cursor() > 0,
         "retiring a frame moves the oldest cursor the stream can still serve"
     );
 }

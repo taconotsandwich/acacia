@@ -32,7 +32,8 @@ const rust = {{
     if (allocations.get(ptr) !== size) throw new Error('allocation size changed');
     allocations.delete(ptr);
   }},
-  {export}(user, out, capacity, bytes, bytesCapacity, outRequired) {{
+  {export}(...callArgs) {{
+    const outRequired = callArgs[callArgs.length - 1];
     if (writes && outRequired !== 0) {{
       outputAllocation = allocations.get(outRequired);
       nativeView.setInt32(outRequired, required, true);
@@ -56,14 +57,14 @@ if (allocations.size !== 0) throw new Error('temporary buffers leaked');
 }
 
 const PROBE: &str = r#"
-if (invoke([1, 0, 0, 0, 0, slot]) !== records) throw new Error('probe count');
+if (invoke([1, 0n, 0, 0, 0, 0, slot]) !== records) throw new Error('probe count');
 const probed = managedView.getInt32(slot, true);
 if (probed !== required) throw new Error(`probe reported ${probed} bytes, not ${required}`);
 "#;
 
 const DRAIN: &str = r#"
 managedView.setInt32(slot, required, true);
-if (invoke([1, 4096, records, 32768, required, slot]) !== records) throw new Error('drain count');
+if (invoke([1, 0n, 4096, records, 32768, required, slot]) !== records) throw new Error('drain count');
 if (managedView.getInt32(slot, true) !== required) throw new Error('drain lost the size');
 const smashed = managed.subarray(canary, canaryEnd).findIndex(byte => byte !== 0x55);
 if (smashed !== -1) throw new Error(`copied past the 4-byte output, ${records} records, byte ${canary + smashed}`);
@@ -73,15 +74,15 @@ if (outputAllocation !== 4) throw new Error(`allocated ${outputAllocation} bytes
 const UNTOUCHED: &str = r#"
 writes = false;
 managedView.setInt32(slot, 7, true);
-invoke([1, 0, 0, 0, 0, slot]);
+invoke([1, 0n, 0, 0, 0, 0, slot]);
 const kept = managedView.getInt32(slot, true);
 if (kept !== 7) throw new Error(`untouched output became ${kept}`);
 "#;
 
 #[test]
-fn scheme_drain_reports_its_utf8_size_during_the_zero_capacity_probe() {
+fn trace_drain_reports_its_payload_size_during_the_zero_capacity_probe() {
     run_js_module(&drain_script(
-        "acacia_input_drain_scheme_changes",
+        "acacia_input_read_trace_with_payloads",
         21,
         1,
         PROBE,
@@ -89,30 +90,10 @@ fn scheme_drain_reports_its_utf8_size_during_the_zero_capacity_probe() {
 }
 
 #[test]
-fn scheme_drain_of_several_records_stays_inside_the_size_output() {
+fn trace_drain_of_several_records_stays_inside_the_size_output() {
     run_js_module(&drain_script(
-        "acacia_input_drain_scheme_changes",
+        "acacia_input_read_trace_with_payloads",
         21,
-        3,
-        DRAIN,
-    ));
-}
-
-#[test]
-fn event_drain_reports_its_payload_size_during_the_zero_capacity_probe() {
-    run_js_module(&drain_script(
-        "acacia_input_drain_events_with_payloads",
-        16,
-        1,
-        PROBE,
-    ));
-}
-
-#[test]
-fn event_drain_of_several_records_stays_inside_the_size_output() {
-    run_js_module(&drain_script(
-        "acacia_input_drain_events_with_payloads",
-        16,
         3,
         DRAIN,
     ));
@@ -121,7 +102,7 @@ fn event_drain_of_several_records_stays_inside_the_size_output() {
 #[test]
 fn an_output_the_export_leaves_untouched_keeps_its_managed_value() {
     run_js_module(&drain_script(
-        "acacia_input_drain_scheme_changes",
+        "acacia_input_read_trace_with_payloads",
         21,
         0,
         UNTOUCHED,
@@ -148,8 +129,7 @@ fn full_api_outputs_after_a_buffer_length_are_one_value() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = ApiModel::load_workspace(&root).unwrap();
     for (function, parameter) in [
-        ("acacia_input_drain_scheme_changes", "out_utf8_required"),
-        ("acacia_input_drain_events_with_payloads", "out_payload_required"),
+        ("acacia_events_drain", "out_info"),
         ("acacia_input_read_control_custom", "out_required"),
         ("acacia_input_fixed_reader_sample", "out_tick"),
         ("acacia_input_fixed_reader_sample", "out_overrun"),

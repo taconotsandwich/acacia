@@ -95,6 +95,11 @@ pub extern "C" fn acacia_input_test_world_inject_button(
             }
         }
     });
+    if status == Some(StatusCode::Ok) {
+        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+            crate::common::publish_world_input_events(world);
+        });
+    }
     status.unwrap_or_else(|| {
         set_last_error("no world pointer set");
         StatusCode::InternalError
@@ -139,14 +144,20 @@ pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(name_ptr: *const
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
-    write_resource::<InputResource, _>(|input| {
+    let status = write_resource::<InputResource, _>(|input| {
         input.resolve_current_raw_state(1.0 / 60.0);
         StatusCode::Ok
     })
     .unwrap_or_else(|status| {
         set_last_error("input resource is unavailable");
         status
-    })
+    });
+    if status == StatusCode::Ok {
+        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+            crate::common::publish_world_input_events(world);
+        });
+    }
+    status
 }
 
 /// Loads the input asset `json` (an input asset's tables, as JSON) into the
@@ -207,7 +218,7 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8,
         Err(err) => return report("names_ptr", err),
     };
     let keys: Vec<&str> = names.split('\n').filter(|name| !name.is_empty()).collect();
-    write_resource::<InputResource, _>(|input| {
+    let status = write_resource::<InputResource, _>(|input| {
         input.drive_keyboard_held(&keys);
         input.resolve_current_raw_state(1.0 / 60.0);
         StatusCode::Ok
@@ -215,7 +226,13 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8,
     .unwrap_or_else(|status| {
         set_last_error("input resource is unavailable");
         status
-    })
+    });
+    if status == StatusCode::Ok {
+        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+            crate::common::publish_world_input_events(world);
+        });
+    }
+    status
 }
 
 /// Enters the test world's next fixed step: its fixed clock's tick advances

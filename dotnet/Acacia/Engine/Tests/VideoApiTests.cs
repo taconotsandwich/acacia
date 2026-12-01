@@ -8,48 +8,14 @@ namespace Acacia.Engine.Tests;
 public class VideoApiTests
 {
     [Fact]
-    public void FfiVideoEvent_LayoutIsStable()
-    {
-        Assert.Equal(32, Marshal.SizeOf<FfiVideoEvent>());
-        Assert.Equal(0, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Entity)).ToInt32());
-        Assert.Equal(8, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Surface)).ToInt32());
-        Assert.Equal(16, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.EventType)).ToInt32());
-        Assert.Equal(17, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorCategory)).ToInt32());
-        Assert.Equal(18, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorBackend)).ToInt32());
-        Assert.Equal(19, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.ErrorRetryable)).ToInt32());
-        Assert.Equal(20, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.SurfaceStable)).ToInt32());
-        Assert.Equal(24, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.Generation)).ToInt32());
-        Assert.Equal(28, Marshal.OffsetOf<FfiVideoEvent>(nameof(FfiVideoEvent.AbiVersion)).ToInt32());
-    }
-
-    [Fact]
     public void VideoAbi_RejectsVersionsOutsideTheFirstContract()
     {
         Assert.Equal(1u, VideoAbi.V1);
 
         var exception = Assert.Throws<InvalidOperationException>(
-            () => VideoAbi.Validate(uint.MaxValue, nameof(FfiVideoEvent)));
+            () => VideoAbi.Validate(uint.MaxValue, nameof(FfiVideoSnapshot)));
         Assert.Equal(
-            $"FfiVideoEvent ABI: unsupported version {uint.MaxValue}; expected 1.",
-            exception.Message);
-    }
-
-    [Fact]
-    public void VideoEvent_RejectsAbiBeforeReadingDiscriminants()
-    {
-        FfiVideoEvent[] nativeEvents =
-        [
-            new()
-            {
-                EventType = (VideoEventType)byte.MaxValue,
-                AbiVersion = uint.MaxValue,
-            },
-        ];
-
-        var exception = Assert.Throws<InvalidOperationException>(
-            () => VideoEvents.DispatchNative(nativeEvents));
-        Assert.Contains(
-            $"unsupported version {uint.MaxValue}; expected {VideoAbi.V1}",
+            $"FfiVideoSnapshot ABI: unsupported version {uint.MaxValue}; expected 1.",
             exception.Message);
     }
 
@@ -75,31 +41,33 @@ public class VideoApiTests
     }
 
     [Fact]
-    public void VideoEvents_ExposesDrainSurface()
+    public void VideoEvents_HasNoLegacyNativeDrainSurface()
     {
         var type = typeof(VideoEvents);
-        Assert.NotNull(type.GetMethod("DrainEvents"));
+        Assert.Null(type.GetMethod("DrainEvents"));
         Assert.Null(type.GetMethod("ReadEvents"));
+        Assert.Null(type.GetMethod("DispatchNative"));
     }
 
     [Fact]
-    public void VideoEvents_DispatchNativeEvents()
+    public void VideoEvents_DispatchEngineEventsThroughCentralDispatcher()
     {
         Events.ClearForTests();
         var entity = new Entity { Bits = 0x0000_0002_0000_0001UL };
 
-        VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
-        {
-            new()
-            {
-                Entity = entity.Bits,
-                Surface = 0x00AB_CDEF_0000_0001UL,
-                EventType = VideoEventType.Looped,
-                SurfaceStable = 1,
-                Generation = 3,
-                AbiVersion = VideoAbi.V1,
-            },
-        });
+        EngineEventDispatcher.DispatchBatch(
+            [
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.VideoLooped,
+                    Phase = (byte)EngineEventPhase.End,
+                    SourceEntity = entity.Bits,
+                    SourceId = 0x00AB_CDEF_0000_0001UL,
+                    Flags = 1,
+                    U320 = 3,
+                },
+            ],
+            []);
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();
@@ -113,24 +81,31 @@ public class VideoApiTests
     }
 
     [Fact]
-    public void VideoEvents_ErrorEventCarriesItsCategory()
+    public void VideoEvents_ErrorEventCarriesItsCategoryAndMessage()
     {
         Events.ClearForTests();
         var entity = new Entity { Bits = 0x0000_0002_0000_0001UL };
+        byte[] msg = System.Text.Encoding.UTF8.GetBytes("clip missing");
+        byte[] arena = new byte[4 + msg.Length];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(arena, (uint)msg.Length);
+        msg.CopyTo(arena.AsSpan(4));
 
-        VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
-        {
-            new()
-            {
-                Entity = entity.Bits,
-                Surface = 0x00AB_CDEF_0000_0002UL,
-                EventType = VideoEventType.Error,
-                ErrorCategory = VideoErrorCategory.Source,
-                ErrorBackend = VideoBackend.Unknown,
-                ErrorRetryable = 1,
-                AbiVersion = VideoAbi.V1,
-            },
-        });
+        EngineEventDispatcher.DispatchBatch(
+            [
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.VideoError,
+                    Phase = (byte)EngineEventPhase.Cancel,
+                    SourceEntity = entity.Bits,
+                    SourceId = 0x00AB_CDEF_0000_0002UL,
+                    U321 = (uint)VideoErrorCategory.Source,
+                    U322 = (uint)VideoBackend.Unknown,
+                    U323 = 1,
+                    PayloadOffset = 0,
+                    PayloadLen = (uint)arena.Length,
+                },
+            ],
+            arena);
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();
@@ -140,6 +115,7 @@ public class VideoApiTests
         Assert.Equal(VideoErrorCategory.Source, error!.Value.Category);
         Assert.Equal(VideoBackend.Unknown, error.Value.Backend);
         Assert.True(error.Value.IsRetryable);
+        Assert.Equal("clip missing", error.Value.Message);
     }
 
     [Fact]
@@ -349,16 +325,17 @@ public class VideoApiTests
     {
         Events.ClearForTests();
 
-        VideoEvents.DispatchNative(stackalloc FfiVideoEvent[]
-        {
-            new()
-            {
-                Entity = 1,
-                Surface = 42,
-                EventType = VideoEventType.Started,
-                AbiVersion = VideoAbi.V1,
-            },
-        });
+        EngineEventDispatcher.DispatchBatch(
+            [
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.VideoStarted,
+                    Phase = (byte)EngineEventPhase.Start,
+                    SourceEntity = 1,
+                    SourceId = 42,
+                },
+            ],
+            []);
         Events.Swap();
 
         var events = Events.Read<VideoEvent>();

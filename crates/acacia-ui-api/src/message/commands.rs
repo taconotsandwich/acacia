@@ -1,5 +1,4 @@
 use crate::*;
-
 impl UiMessage<'_> {
     /// Validate the complete batch and every nested arena reference before execution.
     pub fn presentation_commands(&self) -> Result<Vec<UiPresentationCommand>, AbiError> {

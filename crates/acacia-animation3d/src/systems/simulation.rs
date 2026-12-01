@@ -28,6 +28,7 @@ pub fn animation_evaluate<const FIXED: bool>(
     streaming: (
         Res<crate::clip_source::ClipStreamingBudget>,
         ResMut<crate::clip_source::ClipStreamingStats>,
+        Option<ResMut<acacia_events::EngineEventQueue>>,
     ),
 ) {
     let mode = if FIXED {
@@ -42,7 +43,7 @@ pub fn animation_evaluate<const FIXED: bool>(
     let evaluation_frame = evaluation_cache.begin_frame();
     let mut bindings = std::mem::take(&mut evaluation_cache.bindings);
     bindings.begin_pass(sockets.iter());
-    let (budget, mut stats) = streaming;
+    let (budget, mut stats, mut engine_events) = streaming;
     let mut prefetch = evaluation_cache.begin_prefetch(FIXED, &budget);
 
     for (
@@ -224,6 +225,7 @@ pub fn animation_evaluate<const FIXED: bool>(
                 physics_world,
                 entity_global: global.map(|transform| global_transform_to_mat4(*transform)),
                 tag_events: Some(&mut tag_events),
+                engine_events: engine_events.as_deref_mut(),
                 motion_match_lod_level,
                 motion_match_lod_config: Some(&motion_lod),
                 motion_match_async_queries: Some(&motion_async_queries),

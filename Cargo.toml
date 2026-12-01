@@ -7,6 +7,7 @@ members = [
     "crates/acacia-inspection",
     "crates/acacia-value",
     "crates/acacia-curve",
+    "crates/acacia-events",
     "crates/acacia-ffi-abi",
     "crates/acacia-reflect",
     "crates/acacia-derive",

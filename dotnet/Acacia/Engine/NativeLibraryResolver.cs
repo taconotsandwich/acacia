@@ -44,13 +44,13 @@ internal static class NativeLibraryResolver
         "acacia_net_inbox_len",
         "acacia_net_inbox_next_payload_len",
         "acacia_net_inbox_drain",
-        "acacia_net_drain_events",
         "acacia_net_rpc_send",
         "acacia_net_local_client_id",
         "acacia_net_standalone_create",
         "acacia_net_standalone_create_quic_server_authenticated_v1",
         "acacia_net_standalone_tick",
         "acacia_net_standalone_destroy",
+        "acacia_events_drain",
         "acacia_get_last_error",
         "acacia_clear_error",
     ];
@@ -337,6 +337,8 @@ internal static class NativeLibraryResolver
         return path == null ? IntPtr.Zero : NativeLibrary.Load(path);
 #endif
     }
+
+    internal static IntPtr GetAuthenticatedNetLibraryHandle() => ResolveAuthenticatedNetLibrary(null);
 
     private static IntPtr ResolveAuthenticatedNetLibrary(DllImportSearchPath? searchPath)
     {

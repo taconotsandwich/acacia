@@ -1,7 +1,6 @@
-use acacia_ui_core::compiled::collection::CompiledListLayout;
-
 use super::project::ProjectionGeometry;
 use super::{UiCollectionRecord, UiSelectionKey};
+use acacia_ui_core::compiled::collection::CompiledListLayout;
 
 /// Extents belong to record keys; mounted copies are only the visible window.
 #[derive(Clone, Debug, Default)]

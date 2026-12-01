@@ -17,7 +17,7 @@ fn setup() -> World {
     let mut world = World::new();
     world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
     world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
-    world.insert_resource(acacia_ui_mount::UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     world
 }
 
@@ -179,15 +179,28 @@ fn canvas_remove_no_component() {
 }
 
 #[test]
-fn presentation_actions_read_names_a_bad_output_buffer() {
+fn unified_events_drain_names_a_bad_output_buffer() {
+    let mut info = acacia_events::FfiEngineEventBatchInfo::default();
     for (capacity, error) in [
-        (-1, "out_message: negative length -1"),
-        (4, "out_message: null pointer with length 4"),
+        (-1, "out_events: negative length -1"),
+        (4, "out_events: null pointer with length 4"),
     ] {
         // SAFETY: a null buffer with a nonzero capacity is refused before it
         // is touched.
-        let read = unsafe { acacia_ui_presentation_actions_read(FfiEntity(1), 0, core::ptr::null_mut(), capacity) };
-        assert_eq!(read, -1);
+        let status = unsafe {
+            acacia_scripting_core::ffi::events::acacia_events_drain(
+                acacia_events::EventBlock::UI_MASK,
+                0,
+                0,
+                acacia_events::DRAIN_FLAG_ALLOW_UI_PROXY,
+                core::ptr::null_mut(),
+                capacity,
+                core::ptr::null_mut(),
+                0,
+                Out::from(&mut info),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(acacia_scripting_core::error_buffer::peek_last_error(), error);
     }
 }

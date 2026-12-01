@@ -1,6 +1,5 @@
-use serde::{Deserialize, Serialize};
-
 use super::Color;
+use serde::{Deserialize, Serialize};
 
 /// A colour a property takes, or the `currentcolor` keyword that defers to the
 /// element's own `color`.

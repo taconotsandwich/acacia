@@ -39,7 +39,7 @@ pub(super) struct Typed {
 /// navigation and the command a chord or an activation key stands for.
 pub(super) fn route(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
     scrolling: &mut Scrolling<'_>,
@@ -126,7 +126,7 @@ pub(super) fn route(
 
 fn command(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
 ) {

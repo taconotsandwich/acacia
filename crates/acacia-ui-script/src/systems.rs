@@ -18,7 +18,8 @@ use super::arena::UiMessageArena;
 use super::commands::UiPresentationCommands;
 use super::project::{mount_marks, project};
 use super::snapshot::{UiPresentationSnapshot, UiScriptCommandResults};
-use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_events::EngineEventQueue;
+use acacia_ui_mount::action_events::{UiActionQueueExt, UiActionSink};
 use acacia_ui_mount::mounted::UiDocumentStore;
 
 /// Publish the actions the stream has produced since this consumer last read
@@ -46,31 +47,29 @@ pub fn ui_script_action_publish_system(world: &mut World) {
 /// of the frames that produced it.
 fn collect_actions(world: &World) -> Vec<UiActionEvent> {
     let resources = world.resources();
-    let Some(stream) = resources.borrow::<UiActionStream>() else {
+    let Some(queue) = resources.borrow::<EngineEventQueue>() else {
         return Vec::new();
     };
     let Some(mut cursor) = resources.borrow_mut::<UiScriptActionCursor>() else {
         return Vec::new();
     };
-    // A cursor behind the oldest action the stream still holds has lost the
-    // actions in between. It is told so, and the read restarts from the oldest
-    // one there is rather than answering with nothing.
-    let oldest = stream.oldest_cursor();
+    let window = queue.ui_action_window();
     let mut from = cursor.cursor().get();
     let mut overrun = None;
-    if from < oldest {
+    if from < window.oldest {
         overrun = Some(UiActionCursorOverrun {
-            oldest_available: UiActionCursor::new(oldest),
-            oldest_frame: stream.oldest_frame(),
+            oldest_available: UiActionCursor::new(window.oldest),
+            oldest_frame: window.oldest_frame,
         });
-        from = oldest;
+        from = window.oldest;
     }
-    let published = stream
-        .iter_with_arena()
+    let published = queue
+        .ui_actions_with_arena()
+        .into_iter()
         .filter(|(record, _)| record.event.sequence >= from)
-        .map(|(record, arena)| UiActionEvent::copied(record, arena))
+        .map(|(record, arena)| UiActionEvent::copied(&record, arena))
         .collect();
-    cursor.read(stream.next_cursor(), overrun);
+    cursor.read(window.next, overrun);
     published
 }
 
@@ -94,8 +93,9 @@ pub fn ui_script_command_system(world: &mut World) {
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
             return;
         };
-        let mut stream = resources.borrow_mut::<UiActionStream>();
-        apply_commands(world, &mut store, stream.as_deref_mut(), &now, arena.bytes(), &mut out)
+        let mut queue = resources.borrow_mut::<EngineEventQueue>();
+        let mut actions = queue.as_deref_mut().map(UiActionSink::new);
+        apply_commands(world, &mut store, actions.as_mut(), &now, arena.bytes(), &mut out)
     };
     if let Some(mut pending) = world.resources().borrow_mut::<UiScriptCommandResults>() {
         pending.hold(results, out, reads);
@@ -146,8 +146,9 @@ fn answer_reads(
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
             return results;
         };
-        let mut stream = resources.borrow_mut::<UiActionStream>();
-        apply_commands(world, &mut store, stream.as_deref_mut(), &commands, &[], arena)
+        let mut queue = resources.borrow_mut::<EngineEventQueue>();
+        let mut actions = queue.as_deref_mut().map(UiActionSink::new);
+        apply_commands(world, &mut store, actions.as_mut(), &commands, &[], arena)
     };
     let mut answers = positions.into_iter().zip(answers).peekable();
     let mut merged = Vec::with_capacity(results.len() + commands.len());
@@ -207,8 +208,8 @@ pub fn ui_script_snapshot_system(world: &mut World) {
     let results = answer_reads(world, results, reads, &mut arena);
     let frame = world
         .resources()
-        .borrow::<UiActionStream>()
-        .map_or(0, |stream| stream.frame());
+        .borrow::<EngineEventQueue>()
+        .map_or(0, |queue| queue.frame());
     let news = {
         let resources = world.resources();
         let (Some(commands), Some(store)) = (
@@ -247,11 +248,11 @@ fn has_unread_actions(world: &World) -> bool {
         return false;
     }
     let resources = world.resources();
-    let (Some(stream), Some(cursor)) = (
-        resources.borrow::<UiActionStream>(),
+    let (Some(queue), Some(cursor)) = (
+        resources.borrow::<EngineEventQueue>(),
         resources.borrow::<UiScriptActionCursor>(),
     ) else {
         return false;
     };
-    stream.next_cursor() > cursor.cursor().get()
+    queue.ui_next_cursor() > cursor.cursor().get()
 }

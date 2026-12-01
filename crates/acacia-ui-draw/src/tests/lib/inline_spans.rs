@@ -1,5 +1,4 @@
 use super::*;
-
 fn paragraph(text: &str, class: &str) -> String {
     format!(
         r#"<style>

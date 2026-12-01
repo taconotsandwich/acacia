@@ -10,8 +10,8 @@
 /// The kinds this frame published, in order.
 pub fn frame_kinds(world: &World) -> Vec<(UiEventId, UiEventPhase)> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .map(|record| record.event.what())
         .collect()

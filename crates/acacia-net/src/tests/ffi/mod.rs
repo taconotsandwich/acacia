@@ -109,10 +109,6 @@ fn structurally_valid_join_ticket() -> Vec<u8> {
     ticket
 }
 
-fn detail(record: &FfiNetEvent) -> &str {
-    std::str::from_utf8(&record.detail[..record.detail_len as usize]).unwrap()
-}
-
 #[test]
 fn session_stats_exports_every_counter_and_rejects_null_output() {
     let _test_gate = STANDALONE_TEST_GATE.lock().unwrap();
@@ -203,32 +199,66 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
 }
 
 #[test]
-fn disconnect_detail_is_inline_and_truncated_on_utf8_boundary() {
-    let original = "network-lost-é".repeat(64);
-    let event = NetEvent::Disconnected {
-        conn: ConnectionId(7),
-        reason: DisconnectReason::Lost(original.clone()),
-    };
-    let record = encode_event(&event);
-    assert_eq!(record.kind, FfiNetEventKind::Disconnected as u8);
-    assert_eq!(record.disconnect_reason, FfiDisconnectReason::Lost as u8);
-    assert_eq!(record.detail_truncated, 1);
-    assert!(record.detail_len as usize <= FFI_NET_EVENT_DETAIL_CAPACITY);
-    assert!(original.starts_with(detail(&record)));
-}
+fn disconnect_and_error_records_keep_independent_utf8_details_in_engine_queue() {
+    use crate::core::net::{NetEvent, publish_net_event_to_queue};
+    use acacia_events::{ArenaReader, EngineEventQueue, EventBlock, EventDrainQuery, EventId, FfiEngineEvent};
 
-#[test]
-fn error_records_keep_independent_detail() {
-    let first = encode_event(&NetEvent::Error {
-        conn: Some(ConnectionId(1)),
-        error: "first failure".into(),
-    });
-    let second = encode_event(&NetEvent::Error {
-        conn: Some(ConnectionId(2)),
-        error: "second failure".into(),
-    });
-    assert_eq!(detail(&first), "first failure");
-    assert_eq!(detail(&second), "second failure");
+    let original = "network-lost-é".repeat(64);
+    let mut queue = EngineEventQueue::new();
+    publish_net_event_to_queue(
+        &mut queue,
+        &NetEvent::Disconnected {
+            conn: ConnectionId(7),
+            reason: DisconnectReason::Lost(original.clone()),
+        },
+    );
+    publish_net_event_to_queue(
+        &mut queue,
+        &NetEvent::Error {
+            conn: Some(ConnectionId(1)),
+            error: "first failure".into(),
+        },
+    );
+    publish_net_event_to_queue(
+        &mut queue,
+        &NetEvent::Error {
+            conn: Some(ConnectionId(2)),
+            error: "second failure".into(),
+        },
+    );
+
+    let mut out = [FfiEngineEvent::default(); 8];
+    let mut arena = Vec::new();
+    let info = queue.read_batch(
+        EventDrainQuery {
+            domain_mask: EventBlock::VIDEO_NET_MASK,
+            entity_filter: 0,
+            cursor: 0,
+            flags: acacia_events::DRAIN_FLAG_ADVANCE_CURSOR,
+        },
+        &mut out,
+        &mut arena,
+    );
+    assert_eq!(info.read_count, 3);
+    assert_eq!(out[0].event_id, EventId::NET_DISCONNECTED.raw());
+    assert_eq!(out[0].u32_0, FfiDisconnectReason::Lost as u32);
+    let d0 =
+        ArenaReader::new(&arena[out[0].payload_offset as usize..(out[0].payload_offset + out[0].payload_len) as usize])
+            .read_str()
+            .expect("lost reason utf-8")
+            .to_owned();
+    assert_eq!(d0, original);
+
+    let d1 =
+        ArenaReader::new(&arena[out[1].payload_offset as usize..(out[1].payload_offset + out[1].payload_len) as usize])
+            .read_str()
+            .expect("first failure");
+    let d2 =
+        ArenaReader::new(&arena[out[2].payload_offset as usize..(out[2].payload_offset + out[2].payload_len) as usize])
+            .read_str()
+            .expect("second failure");
+    assert_eq!(d1, "first failure");
+    assert_eq!(d2, "second failure");
 }
 
 #[test]

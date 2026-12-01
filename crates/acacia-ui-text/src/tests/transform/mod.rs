@@ -1,5 +1,4 @@
 use super::*;
-
 fn cased(text: &str, transform: TextTransform) -> String {
     let case = TextCase::resolve(text, transform);
     let mut out = String::new();

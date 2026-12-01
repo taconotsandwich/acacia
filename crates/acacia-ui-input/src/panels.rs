@@ -1,8 +1,7 @@
 use super::*;
-
 pub(super) fn keyboard(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     keyboard: &frame::KeyboardFrame,
 ) {

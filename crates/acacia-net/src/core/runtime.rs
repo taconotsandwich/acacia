@@ -163,15 +163,9 @@ pub(crate) struct RuntimeShared {
     raw_inbox_budget: Arc<RawInboxBudget>,
     /// Engine-facing lifecycle queue drained into ECS events in EarlyUpdate.
     pub(crate) event_buffer: Mutex<VecDeque<NetEvent>>,
-    /// Independent destructive queue for the C ABI. It must not read the ECS
-    /// front buffer because that would repeat events on partial drains.
-    #[cfg(feature = "script-bridge")]
-    pub(crate) ffi_event_buffer: Mutex<VecDeque<NetEvent>>,
-    /// Generation-scoped overflow counters. They reset when a new session
-    /// start command is applied and remain observable after stop.
+    /// Generation-scoped overflow counter. Resets when a new session
+    /// start command is applied and remains observable after stop.
     pub(crate) engine_events_dropped: std::sync::atomic::AtomicU64,
-    #[cfg(feature = "script-bridge")]
-    pub(crate) ffi_events_dropped: std::sync::atomic::AtomicU64,
     pub(crate) stats: Mutex<NetStats>,
     pub(crate) session: Mutex<SessionStatus>,
     /// Server-issued identity for this client, expressed in the authority's

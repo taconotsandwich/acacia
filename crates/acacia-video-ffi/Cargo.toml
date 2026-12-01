@@ -11,6 +11,7 @@ acacia-video = { path = "../acacia-video", default-features = false }
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]

@@ -42,8 +42,6 @@ pub use super::super::command_capture::acacia_audio_command_replay_read_spectrum
 pub use super::super::command_capture::acacia_audio_command_replay_release;
 pub use super::super::command_capture::acacia_audio_command_replay_render;
 pub use super::super::command_capture::acacia_audio_command_replay_take_recording;
-pub use super::super::concurrency_notices::acacia_audio_concurrency_decision_get;
-pub use super::super::concurrency_notices::acacia_audio_concurrency_decision_get_name;
 pub use super::super::concurrency_notices::acacia_audio_concurrency_get_diagnostics;
 pub use super::super::constant_q::acacia_audio_mixer_is_constant_q_running;
 pub use super::super::constant_q::acacia_audio_mixer_read_constant_q;

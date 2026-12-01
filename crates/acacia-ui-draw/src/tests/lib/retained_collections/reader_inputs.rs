@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn structural_input_subject_attributes_survive_an_unrelated_subtree_edit() {
     let markup = MARKUP

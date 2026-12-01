@@ -4,7 +4,7 @@ fn presentation_bridge_copies_owned_results_and_releases_each_heap_once() {
     let model = ApiModel::load_workspace(&root).unwrap();
     let c = emit_web_bridge_c(&model);
     assert!(c.contains("uint8_t** out_message, int32_t* out_len"));
-    assert!(c.contains("uint8_t* out_message, int32_t out_capacity"));
+    assert!(c.contains("acacia_events_drain"));
     let mut script = emit_web_bridge_js(&model);
     script.push_str(r#"
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -67,13 +67,6 @@ const rust = {
     releaseCalls++;
     release(ptr, len, 1);
   },
-  acacia_ui_presentation_actions_read(entity, cursor, output, capacity) {
-    assert(entity === 7n && cursor === 9n, "action cursor");
-    assert(allocations.get(output).size === capacity, "action caller-owned buffer size");
-    if (capacity < response.length) return -response.length;
-    rustHeap().set(response, output);
-    return response.length;
-  },
 };
 const bridge = installAcaciaWebBridge(rust);
 const invoke = (name, args) => bridge.invoke(name, dotHeap, dotMalloc, dotFree, args);
@@ -102,10 +95,6 @@ try { invoke("acacia_ui_presentation_execute", [64, 3, 128, 132]); }
 catch (error) { allocationFailed = error.message.includes("could not allocate output buffer"); }
 assert(allocationFailed && allocations.size === 0, "managed allocation failure must release Rust result");
 assert(executeCalls === 12, "each command must execute exactly once");
-assert(invoke("acacia_ui_presentation_actions_read", [7n, 9n, 256, 2]) === -response.length, "action capacity status");
-assert(invoke("acacia_ui_presentation_actions_read", [7n, 9n, 256, 32]) === response.length, "action bytes written");
-assert(dotHeap().subarray(256, 256 + response.length).every((byte, index) => byte === response[index]), "action bytes");
-assert(allocations.size === 0, "action read leaked temporary allocations");
 "#);
     run_js_module(&script);
 }

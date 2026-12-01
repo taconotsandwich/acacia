@@ -12,6 +12,7 @@ test-support = []
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-style = { path = "../acacia-ui-style" }

@@ -1,4 +1,5 @@
 use super::{UiDocumentStore, input_canvas, tap_key, ui_layout_system, ui_style_resolution_system};
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::test_support::systems::tree::{MARKUP, fill, key};
 
 #[test]
@@ -50,7 +51,7 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         );
     }
     for expanded in [true, false] {
-        let cursor = world.resource::<acacia_ui_mount::UiActionStream>().next_cursor();
+        let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
         super::click_at(&mut world, [8.0, 10.0]);
         ui_style_resolution_system(&mut world);
         ui_layout_system(&mut world);
@@ -66,8 +67,8 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
             "folding must preserve the selected record"
         );
         let bytes = world
-            .resource::<acacia_ui_mount::UiActionStream>()
-            .read(acacia_ui_api::UiActionCursor::new(cursor), Some(entity))
+            .resource::<acacia_events::EngineEventQueue>()
+            .read_ui_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(entity))
             .unwrap();
         let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
         let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();

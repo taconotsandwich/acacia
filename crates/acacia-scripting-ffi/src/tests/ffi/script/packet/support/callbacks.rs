@@ -20,10 +20,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(packet_ptr: *mut u8,
             )
             .unwrap();
         assert_eq!(controls.len(), 1);
-        assert!(matches!(
-            controls[0].control,
-            ScriptDispatchControl::Collision3D | ScriptDispatchControl::Trigger3D
-        ));
+        assert_eq!(controls[0].control, ScriptDispatchControl::PumpEvents);
         let owner = REVERSE_TRANSACTION_OWNER.with(Cell::get).unwrap();
         let request_id = REVERSE_TRANSACTION_REQUEST.fetch_add(4, Ordering::SeqCst);
         let reference_layout = acacia_scripting_core::ffi::access::read_world(|world| {

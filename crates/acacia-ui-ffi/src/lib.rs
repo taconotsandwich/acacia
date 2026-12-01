@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, out_slice, query_out_slice, required, slice, utf8};
+use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world as with_world, write_world as with_world_mut,
@@ -29,7 +29,7 @@ pub use mount::{acacia_ui_canvas_mount_get, acacia_ui_canvas_mount_set};
 
 #[path = "ui/presentation.rs"]
 mod presentation;
-pub use presentation::{acacia_ui_presentation_actions_read, acacia_ui_presentation_canvas_alive};
+pub use presentation::acacia_ui_presentation_canvas_alive;
 
 #[path = "ui/render_texture.rs"]
 mod render_texture;
@@ -80,7 +80,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_canvas_set_clock,
         acacia_ui_canvas_mount_get,
         acacia_ui_canvas_mount_set,
-        acacia_ui_presentation_actions_read,
         acacia_ui_presentation_canvas_alive,
         acacia_ui_element_render_texture_set,
         acacia_ui_element_texture_set,
@@ -104,6 +103,7 @@ pub mod tween_test_fixtures;
 
 #[cfg(feature = "test-support")]
 pub mod test_support {
+    pub use acacia_events::EngineEventQueue;
     pub use acacia_ui::UiPlugin;
     pub use acacia_ui_api::{
         UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionId, UiElementId, UiEventId, UiEventPhase,
@@ -112,8 +112,8 @@ pub mod test_support {
     pub use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
     pub use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
     pub use acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionSource, UiActionStream, UiDocumentStore,
-        UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionQueueExt, UiActionSink, UiActionSource,
+        UiDocumentStore, UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
     };
     pub use acacia_ui_script;
 }

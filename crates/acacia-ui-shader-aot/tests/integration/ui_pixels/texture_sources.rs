@@ -1,5 +1,3 @@
-use std::sync::Mutex;
-
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
@@ -7,6 +5,7 @@ use acacia_render::feature::RenderFeature;
 use acacia_rhi::TextureFormat;
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::*;
+use std::sync::Mutex;
 
 const OUTPUT: TextureFormat = TextureFormat::Rgba8Unorm;
 

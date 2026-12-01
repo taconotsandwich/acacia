@@ -10,6 +10,10 @@ impl App {
     pub fn new() -> Self {
         let mut world = World::new();
         world.insert_resource(FrameDemand::default());
+        world.insert_resource(acacia_events::EngineEventQueue::new());
+        world.insert_resource(super::signals::AppEventSignalCursor::default());
+        world.register_event::<super::signals::ApplicationQuitEvent>();
+        world.register_event::<super::signals::ApplicationFocusEvent>();
         Self {
             world,
             schedule: Schedule::new(),

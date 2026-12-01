@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn pack_single_rect() {
     let mut packer = ShelfPacker::new(256, 256);

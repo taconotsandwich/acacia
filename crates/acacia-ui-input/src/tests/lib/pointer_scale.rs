@@ -38,14 +38,15 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
         "a physical [20, 20] pointer on a 2x window hovers the element covering logical [10, 10]"
     );
 
-    let stream = world.resource::<UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     for kind in [
         (UiEventId::Hover, UiEventPhase::Start),
         (UiEventId::Press, UiEventPhase::Start),
         (UiEventId::Press, UiEventPhase::End),
         (UiEventId::Click, UiEventPhase::End),
     ] {
-        let record = stream
+        let actions = stream.ui_actions();
+        let record = actions
             .iter()
             .find(|record| record.event.what() == kind)
             .unwrap_or_else(|| panic!("{kind:?} should be published"));
@@ -97,8 +98,9 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
         Some(far),
         "without a display scale the physical pointer is already logical"
     );
-    let stream = world.resource::<UiActionStream>();
-    let down = stream
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.ui_actions();
+    let down = actions
         .iter()
         .find(|record| record.event.what() == (UiEventId::Press, UiEventPhase::Start))
         .expect("the pointer press should be published");
@@ -107,7 +109,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
 }
 
 /// The logical window position one published pointer action reports.
-fn pointer_window_position(record: &acacia_ui_mount::action_stream::UiActionRecord) -> [f32; 2] {
+fn pointer_window_position(record: &acacia_ui_mount::action_events::UiActionRecord) -> [f32; 2] {
     match record.event.payload.data() {
         Ok(UiActionPayloadData::Pointer(facts)) => [facts.window_x, facts.window_y],
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),

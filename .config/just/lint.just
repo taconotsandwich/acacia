@@ -101,6 +101,7 @@ _lint-runtime *args:
         -p acacia-derive \
         -p acacia-dylib \
         -p acacia-ecs \
+        -p acacia-events \
         -p acacia-fs \
         -p acacia-editor-manifest \
         -p acacia-editor-play \

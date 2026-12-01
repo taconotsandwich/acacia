@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn a_row_of_boxes_mounts_no_node_for_the_indentation_between_them() {
     let (world, entity) = input_canvas(

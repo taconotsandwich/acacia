@@ -50,7 +50,7 @@ pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection,
 pub use bindings::TweenBindings;
 pub use capacity::{TweenCapacity, TweenStatistics};
 pub use clip::TweenClip;
-pub use completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry};
+pub use completion::TweenCompleted;
 pub use dispatch::{TweenCallbackFailure, TweenDispatchReport};
 pub use effects::{TweenEffectValue, TweenEffects, TweenPunchSettings, TweenShakeSettings};
 pub use error::TweenError;
@@ -116,25 +116,21 @@ impl TweenPlugin {
         if world.get_resource::<TweenRegistry>().is_none() {
             world.insert_resource(TweenRegistry::default());
         }
-        if world.get_resource::<CompletionQueueFfi>().is_none() {
-            world.insert_resource(CompletionQueueFfi::default());
-        }
         // Write ordering queries hierarchy even for targets without transforms.
         // Provision the global and thread-local type caches before advancement.
         let _ = acacia_core::ComponentTypeId::of::<acacia_ecs::hierarchy::Parent>();
         world.register_event::<TweenCompleted>();
         world.register_event::<TweenTerminated>();
-        let capacity = world
-            .get_resource::<runtime::TweenRuntime>()
-            .expect("initialized runtime")
-            .capacity();
+        let (capacity, pending_budget) = {
+            let runtime = world
+                .get_resource::<runtime::TweenRuntime>()
+                .expect("initialized runtime");
+            (runtime.capacity(), runtime.limits().pending_notifications as usize)
+        };
         world.events().send_queue::<TweenCompleted>().reserve(capacity);
         world.events().send_queue::<TweenTerminated>().reserve(capacity);
-        world
-            .get_resource_mut::<CompletionQueueFfi>()
-            .expect("initialized queue")
-            .pending
-            .reserve(capacity);
+        acacia_events::EngineEventQueue::ensure_mut(world)
+            .reserve_records(capacity.saturating_mul(2).saturating_add(pending_budget));
         let resetting = runtime::session::is_resetting(world);
         world
             .get_resource_mut::<runtime::TweenRuntime>()

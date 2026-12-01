@@ -26,57 +26,16 @@ fn set_test_scheme(name: &str) -> StatusCode {
 }
 
 fn read_scheme_batch() -> Vec<(String, String)> {
-    let mut required = 0;
-    // SAFETY: Both buffers are null, the size query `acacia_input_drain_scheme_changes` documents,
-    // so only `required`, a local slot borrowed exclusively, is written.
-    let count = unsafe {
-        acacia_input_drain_scheme_changes(
-            0,
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            0,
-            Out::from(&mut required),
-        )
-    };
-    if count == 0 {
-        return vec![];
-    }
-    let mut records = vec![
-        crate::ffi_types::FfiSchemeChange {
-            previous_offset: 0,
-            previous_len: 0,
-            current_offset: 0,
-            current_len: 0
-        };
-        count as usize
-    ];
-    let utf8_len = required;
-    let mut utf8 = vec![0; utf8_len as usize];
-    // SAFETY: `records` holds exactly `count` entries and `utf8` exactly `utf8_len` bytes, and
-    // those lengths are the capacities passed, so the export writes only inside these two live
-    // vectors.
-    let written = unsafe {
-        acacia_input_drain_scheme_changes(
-            0,
-            records.as_mut_ptr(),
-            count,
-            utf8.as_mut_ptr(),
-            utf8_len,
-            Out::from(&mut required),
-        )
-    };
-    assert_eq!(written, count);
-    records
-        .iter()
-        .map(|record| {
-            let read = |offset: i32, len: i32| {
-                String::from_utf8(utf8[offset as usize..(offset + len) as usize].to_vec()).unwrap()
-            };
-            (
-                read(record.previous_offset, record.previous_len),
-                read(record.current_offset, record.current_len),
-            )
+    let (events, arena) = drain_input_engine_events();
+    events
+        .into_iter()
+        .filter(|e| e.event_id == acacia_events::EventId::INPUT_SCHEME_CHANGED.0)
+        .map(|e| {
+            let slice = &arena[e.payload_offset as usize..(e.payload_offset + e.payload_len) as usize];
+            let mut reader = acacia_events::ArenaReader::new(slice);
+            let prev = reader.read_str().unwrap().to_owned();
+            let curr = reader.read_str().unwrap().to_owned();
+            (prev, curr)
         })
         .collect()
 }
@@ -180,6 +139,7 @@ fn scheme_changes_wait_until_the_next_frame_and_drain_once_in_order() {
     world
         .resource_mut::<InputResource>()
         .resolve_current_raw_state(0.125);
+    crate::common::publish_world_input_events(&mut world);
     let (next_frame, repeated) = enter_world(&mut world, |_| {
         let next_frame = read_scheme_batch();
         let repeated = read_scheme_batch();
@@ -200,7 +160,7 @@ fn scheme_changes_wait_until_the_next_frame_and_drain_once_in_order() {
 }
 
 #[test]
-fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8() {
+fn scheme_batch_preserves_long_utf8_names() {
     let long = "\u{524d}".repeat(120);
     let mut world = scheme_test_world();
     declare_test_schemes(
@@ -216,62 +176,14 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
     world
         .resource_mut::<InputResource>()
         .resolve_current_raw_state(0.125);
-    let (batch, queried, repeated, too_few_bytes, too_few_records) =
-        enter_world(&mut world, |_| {
-            let mut required = 0;
-            // SAFETY: Null record and UTF-8 buffers make this the documented size query, so the
-            // export writes only the local `required` slot.
-            let queried = unsafe {
-                acacia_input_drain_scheme_changes(
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    std::ptr::null_mut(),
-                    0,
-                    Out::from(&mut required),
-                )
-            };
-            let mut records = [crate::ffi_types::FfiSchemeChange {
-                previous_offset: 0,
-                previous_len: 0,
-                current_offset: 0,
-                current_len: 0,
-            }; 2];
-            let utf8_len = required;
-            let mut bytes = vec![0; utf8_len as usize];
-            // SAFETY: `records` has two writable entries and only 1 is passed as the capacity, and
-            // `bytes` holds exactly `utf8_len` bytes, the UTF-8 capacity passed, so all writes stay
-            // in these locals.
-            let too_few_records = unsafe {
-                acacia_input_drain_scheme_changes(
-                    0,
-                    records.as_mut_ptr(),
-                    1,
-                    bytes.as_mut_ptr(),
-                    utf8_len,
-                    Out::from(&mut required),
-                )
-            };
-            // SAFETY: `records` has two entries and 2 is passed; `bytes` holds `utf8_len` bytes and
-            // `utf8_len - 1` is passed, a capacity below its length that is not negative because
-            // the size query reported two nonempty scheme names.
-            let too_few_bytes = unsafe {
-                acacia_input_drain_scheme_changes(
-                    0,
-                    records.as_mut_ptr(),
-                    2,
-                    bytes.as_mut_ptr(),
-                    utf8_len - 1,
-                    Out::from(&mut required),
-                )
-            };
-            let batch = read_scheme_batch();
-            let repeated = read_scheme_batch();
-            (batch, queried, repeated, too_few_bytes, too_few_records)
-        })
-        .expect("no world is bound");
+    crate::common::publish_world_input_events(&mut world);
+    let (batch, repeated) = enter_world(&mut world, |_| {
+        let batch = read_scheme_batch();
+        let repeated = read_scheme_batch();
+        (batch, repeated)
+    })
+    .expect("no world is bound");
     assert_eq!([first, second], [StatusCode::Ok; 2]);
-    assert_eq!([queried, too_few_records, too_few_bytes], [2; 3]);
     assert_eq!(
         batch,
         [
@@ -280,25 +192,4 @@ fn scheme_batch_size_queries_and_short_buffers_do_not_consume_or_truncate_utf8()
         ]
     );
     assert!(repeated.is_empty());
-}
-
-#[test]
-fn drain_scheme_changes_without_input_resource_is_empty() {
-    let mut world = World::new();
-    enter_world(&mut world, |_| {
-        // SAFETY: Both buffers are null with capacity 0 and no required slot, the size query the
-        // contract allows, so the export writes nothing.
-        let count = unsafe {
-            acacia_input_drain_scheme_changes(
-                0,
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                0,
-                Out::null(),
-            )
-        };
-        assert_eq!(count, 0);
-    })
-    .expect("no world is bound");
 }

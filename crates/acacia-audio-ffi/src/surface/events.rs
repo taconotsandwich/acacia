@@ -38,8 +38,6 @@ pub use crate::device::command_capture::acacia_audio_command_replay_read_spectru
 pub use crate::device::command_capture::acacia_audio_command_replay_release;
 pub use crate::device::command_capture::acacia_audio_command_replay_render;
 pub use crate::device::command_capture::acacia_audio_command_replay_take_recording;
-pub use crate::device::concurrency_notices::acacia_audio_concurrency_decision_get;
-pub use crate::device::concurrency_notices::acacia_audio_concurrency_decision_get_name;
 pub use crate::device::concurrency_notices::acacia_audio_concurrency_get_diagnostics;
 pub use crate::device::constant_q::{
     acacia_audio_mixer_is_constant_q_running, acacia_audio_mixer_read_constant_q, acacia_audio_mixer_start_constant_q,
@@ -185,7 +183,6 @@ pub use crate::events::live_update::acacia_audio_live_session_process;
 pub use crate::events::live_update::acacia_audio_live_session_read;
 pub use crate::events::live_update::acacia_audio_live_status;
 pub use crate::events::notices::acacia_audio_event_get_marker_name;
-pub use crate::events::notices::acacia_audio_poll_notices;
 pub use crate::events::snapshots::acacia_audio_snapshot_activate;
 pub use crate::events::snapshots::acacia_audio_snapshot_deactivate;
 pub use crate::events::snapshots::acacia_audio_snapshot_get_fade_in;

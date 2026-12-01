@@ -54,18 +54,6 @@ fields = [
 ]
 
 [[types]]
-name = "SchemeChange"
-kind = "struct"
-generate_ffi = true
-rust_module = "input"
-fields = [
-    { name = "previous_offset", type = "i32" },
-    { name = "previous_len", type = "i32" },
-    { name = "current_offset", type = "i32" },
-    { name = "current_len", type = "i32" },
-]
-
-[[types]]
 name = "IntentEntry"
 kind = "struct"
 generate_ffi = true

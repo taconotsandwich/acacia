@@ -24,11 +24,14 @@ public sealed partial class NetSession {
             return;
         using (admission)
         {
+#if !ACACIA_BROWSER
         if (_standaloneHandle != 0)
         {
             uint status = NativeMethods.acacia_net_standalone_tick(_standaloneHandle);
             NetStatus.ThrowIfError(status, "acacia_net_standalone_tick");
+            EngineEventDispatcher.DrainAndDispatchStandalone(EngineEventBlock.NetMask);
         }
+#endif
         _backend.Tick();
         // After the App update, drain the C# managed pumps (events + inboxes).
         DrainEvents();

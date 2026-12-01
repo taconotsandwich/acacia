@@ -140,15 +140,12 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
         assert_eq!(snapshot.state, FfiSessionState::Stopped as u8);
         assert!(snapshot.generation > 0);
 
-        let mut event = FfiNetEvent::default();
-        let mut count = 0;
-        assert_eq!(
-            call_drain_events(std::slice::from_mut(&mut event), &mut count),
-            StatusCode::Ok as u32
-        );
+        let mut event = FfiEngineEvent::default();
+        let mut arena = [0u8; 2048];
+        let (count, arena_used) = drain_engine_net_events(std::slice::from_mut(&mut event), &mut arena);
         assert_eq!(count, 1);
-        assert_eq!(event.kind, FfiNetEventKind::Error as u8);
-        assert!(!event_detail(&event).is_empty());
+        assert_eq!(event.event_id, EventId::NET_ERROR.raw());
+        assert!(!engine_event_detail(&event, &arena[..arena_used]).is_empty());
     })
     .expect("no world is bound");
     drop(occupied);

@@ -25,7 +25,7 @@ use acacia_ecs::World;
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_window::{WindowInputFrame, WindowInputFrames};
 
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_events::UiActionSource;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 /// Step every canvas's scrollbars and caret to this frame, say which boxes
@@ -38,7 +38,8 @@ pub fn ui_motion_frame_system(world: &mut World) {
         let resources = world.resources();
         let time = resources.borrow::<Time>();
         let frames = resources.borrow::<WindowInputFrames>();
-        let mut stream = resources.borrow_mut::<UiActionStream>();
+        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
         if let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() {
             for (&canvas, state) in store.iter_mut() {
                 let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
@@ -59,7 +60,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                 }
                 for node in super::scroll::wheel::rest::settle(state) {
                     super::push_ui_event(
-                        stream.as_deref_mut(),
+                        stream.as_mut(),
                         canvas,
                         UiActionSource::new(state, node),
                         state.target_window,

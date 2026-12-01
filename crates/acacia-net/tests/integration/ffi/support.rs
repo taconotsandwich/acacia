@@ -98,15 +98,34 @@ pub(super) fn call_inbox_drain(
     }
 }
 
-pub(super) fn call_drain_events(events: &mut [FfiNetEvent], count: &mut i32) -> u32 {
+pub(super) fn drain_engine_net_events(events: &mut [FfiEngineEvent], arena: &mut [u8]) -> (usize, usize) {
+    let mut info = FfiEngineEventBatchInfo::default();
     let events_ptr = if events.is_empty() {
         std::ptr::null_mut()
     } else {
         events.as_mut_ptr()
     };
-    // SAFETY: `events_ptr` is null exactly for zero capacity or points to the checked number
-    // of writable records.
-    unsafe { ffi::acacia_net_drain_events(events_ptr, ffi_len(events.len()), Out::from(count)) }
+    let arena_ptr = if arena.is_empty() {
+        std::ptr::null_mut()
+    } else {
+        arena.as_mut_ptr()
+    };
+    // SAFETY: `events` and `arena` point to checked writable capacities for this call.
+    let status = unsafe {
+        acacia_scripting_core::ffi::events::acacia_events_drain(
+            EventBlock::VIDEO_NET_MASK,
+            0,
+            0,
+            DRAIN_FLAG_ADVANCE_CURSOR,
+            events_ptr,
+            ffi_len(events.len()),
+            arena_ptr,
+            ffi_len(arena.len()),
+            Out::from(&mut info),
+        )
+    };
+    assert_eq!(status, StatusCode::Ok, "last error: {}", read_error());
+    (info.read_count as usize, info.arena_written as usize)
 }
 
 pub(super) fn call_session_status(status: &mut FfiSessionStatus) -> u32 {
@@ -285,6 +304,12 @@ pub(super) fn read_error() -> String {
     std::str::from_utf8(&buf[..len as usize - 1]).unwrap().to_owned()
 }
 
-pub(super) fn event_detail(event: &FfiNetEvent) -> &str {
-    std::str::from_utf8(&event.detail[..event.detail_len as usize]).expect("FFI event detail must be valid UTF-8")
+pub(super) fn engine_event_detail<'a>(event: &FfiEngineEvent, arena: &'a [u8]) -> &'a str {
+    if event.payload_len == 0 {
+        return "";
+    }
+    let slice = &arena[event.payload_offset as usize..(event.payload_offset + event.payload_len) as usize];
+    ArenaReader::new(slice)
+        .read_str()
+        .expect("FFI engine net event detail must be valid length-prefixed UTF-8")
 }

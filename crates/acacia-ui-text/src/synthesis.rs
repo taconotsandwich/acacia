@@ -1,6 +1,5 @@
-use cosmic_text::{Buffer, Ellipsize, LayoutLine, ShapeBuffer};
-
 use crate::FontSystem;
+use cosmic_text::{Buffer, Ellipsize, LayoutLine, ShapeBuffer};
 
 /// Total stem and advance growth, matching FreeType's ppem / 24 strength.
 /// Outline expansion takes half this value on each edge and translates by

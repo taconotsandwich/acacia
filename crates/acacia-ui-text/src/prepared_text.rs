@@ -1,5 +1,4 @@
 use std::ops::Range;
-
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Text handed to the shaper together with the mapping back to the source it

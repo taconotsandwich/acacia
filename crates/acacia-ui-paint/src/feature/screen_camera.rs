@@ -1,5 +1,4 @@
 use super::*;
-
 /// Screen-space UI rendered into its camera's viewport of the LDR target,
 /// depth tested against the scene.
 pub struct UiScreenCameraFeature;

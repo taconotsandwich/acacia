@@ -1,7 +1,6 @@
-use std::path::Path;
-
 use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
+use std::path::Path;
 
 use acacia_ui_compiler::UiSourceDocument;
 

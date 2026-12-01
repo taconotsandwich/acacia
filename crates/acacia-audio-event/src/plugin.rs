@@ -331,6 +331,10 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         );
         app.add_system(acacia_ecs::Phase::Update, crate::event::systems::audio_event_update);
         app.add_system(acacia_ecs::Phase::Update, crate::event::forward::audio_notice_forward);
+        app.add_system(
+            acacia_ecs::Phase::LateUpdate,
+            crate::event::systems::audio_concurrency_flush,
+        );
         #[cfg(target_arch = "wasm32")]
         app.add_system(acacia_ecs::Phase::EarlyUpdate, audio_stream_pump);
         #[cfg(feature = "convolution")]

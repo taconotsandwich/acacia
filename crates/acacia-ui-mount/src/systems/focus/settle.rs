@@ -11,7 +11,7 @@ use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPh
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_events::{UiActionSink, UiActionSource};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::systems::controls::{field_edit, is_within_disabled_control};
 use crate::systems::mount::routing_order;
@@ -37,7 +37,8 @@ pub(crate) fn settle_focus_after_layout(world: &mut World) {
 /// same goes for the canvases mounted on a host a scope is up on.
 pub fn settle(world: &mut World) {
     let resources = world.resources();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -50,11 +51,11 @@ pub fn settle(world: &mut World) {
     };
     for (&entity, state) in store.iter_mut() {
         let modifiers = modifiers(state.target_window);
-        settle_state(state, stream.as_deref_mut(), entity, modifiers);
+        settle_state(state, stream.as_mut(), entity, modifiers);
     }
     let canvases: Vec<acacia_core::Entity> = store.iter().map(|(&entity, _)| entity).collect();
-    release_covered(&mut store, stream.as_deref_mut(), &canvases, modifiers);
-    restore_uncovered(&mut store, stream.as_deref_mut(), &canvases, modifiers);
+    release_covered(&mut store, stream.as_mut(), &canvases, modifiers);
+    restore_uncovered(&mut store, stream.as_mut(), &canvases, modifiers);
 }
 
 /// Settle one canvas's focus against the modal scopes it now has.
@@ -65,7 +66,7 @@ pub fn settle(world: &mut World) {
 /// Both callers want the same act, so both call the same one.
 pub(crate) fn settle_state(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
 ) {
@@ -92,7 +93,7 @@ pub(crate) fn settle_state(
 /// it is published as one.
 pub fn drop_disabled(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
@@ -133,7 +134,8 @@ pub fn settle_owners(
     took: &[(WindowId, acacia_core::Entity)],
 ) {
     let resources = world.resources();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -147,7 +149,7 @@ pub fn settle_owners(
             .iter()
             .find(|(other, _)| other == window)
             .map(|&(_, canvas)| canvas);
-        settle_window_owner(&mut store, stream.as_deref_mut(), *window, canvases, holder, modifiers);
+        settle_window_owner(&mut store, stream.as_mut(), *window, canvases, holder, modifiers);
     }
 }
 
@@ -160,7 +162,7 @@ pub fn settle_owners(
 /// where nothing else on the window holds focus.
 pub fn settle_window_owner(
     store: &mut UiDocumentStore,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     window: WindowId,
     canvases: &[acacia_core::Entity],
     holder: Option<acacia_core::Entity>,
@@ -234,7 +236,7 @@ pub fn covered(store: &UiDocumentStore, canvas: acacia_core::Entity) -> bool {
 /// never comes back onto whatever took that place while it was covered.
 fn release_covered(
     store: &mut UiDocumentStore,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvases: &[acacia_core::Entity],
     modifiers: impl Fn(WindowId) -> UiActionModifiers,
 ) {
@@ -269,7 +271,7 @@ fn release_covered(
 /// the element is still there to take it.
 fn restore_uncovered(
     store: &mut UiDocumentStore,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvases: &[acacia_core::Entity],
     modifiers: impl Fn(WindowId) -> UiActionModifiers,
 ) {

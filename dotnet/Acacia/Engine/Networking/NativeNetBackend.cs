@@ -366,27 +366,6 @@ internal sealed partial class NativeNetBackend : INetBackend
         }
     }
 
-    public int DrainEvents(Span<FfiNetEvent> destination)
-    {
-        unsafe
-        {
-            int written = 0;
-            fixed (FfiNetEvent* dst = destination)
-            {
-                uint status = NativeMethods.acacia_net_drain_events(
-                    (IntPtr)dst,
-                    destination.Length,
-                    (IntPtr)(&written));
-                if (status != 0)
-                {
-                    NetStatus.ConsumeAndIgnoreLastError();
-                    return 0;
-                }
-            }
-            return written;
-        }
-    }
-
     public int InboxLen(ulong typeId)
     {
         unsafe

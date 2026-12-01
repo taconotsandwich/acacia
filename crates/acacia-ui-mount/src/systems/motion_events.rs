@@ -16,7 +16,7 @@
 use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventKey};
 
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_events::{UiActionSink, UiActionSource};
 use crate::dom::DomTree;
 use crate::mounted::MountedUiInstance;
 
@@ -45,7 +45,7 @@ pub(crate) fn owe(state: &mut MountedUiInstance, node: u32, key: UiEventKey) {
 }
 
 /// Publish every movement event `state` owes, in the order they were owed.
-pub fn publish(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionStream>, canvas: Entity) {
+pub fn publish(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
     let window = state.target_window;
     for (source, key) in state.motion_events.drain(..) {
         super::push_ui_event(

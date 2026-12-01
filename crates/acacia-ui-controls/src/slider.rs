@@ -1,5 +1,4 @@
 use crate::range::normalize;
-
 /// Which way `step_value` nudges the current value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepOp {

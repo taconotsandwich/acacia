@@ -11,8 +11,8 @@
 /// in order. A click by touch is a tap; one by mouse is not.
 fn frame_clicks(world: &World, pointer: UiPointerType) -> Vec<u32> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .filter(|record| {
@@ -27,9 +27,9 @@ fn frame_clicks(world: &World, pointer: UiPointerType) -> Vec<u32> {
 
 /// The node and pinch this frame's first action of `kind` reports.
 fn frame_pinch(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiActionPinch) {
-    let stream = world.resource::<UiActionStream>();
-    let record = stream
-        .current_frame_actions()
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.current_frame_ui_actions();
+    let record = actions
         .iter()
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));

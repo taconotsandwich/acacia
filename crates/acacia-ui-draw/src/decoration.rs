@@ -1,5 +1,4 @@
 use super::*;
-
 use acacia_ui_style::{RangeClass, TextDecorationLine, TextDecorationThickness};
 use acacia_ui_text::DecorationRun;
 

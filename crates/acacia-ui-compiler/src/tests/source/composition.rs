@@ -1,7 +1,6 @@
-use std::path::Path;
-
 use crate::source::load_ui_source;
 use crate::{assemble_authoring_manifest, compile_ui_document, compile_ui_source};
+use std::path::Path;
 
 fn write(root: &Path, name: &str, text: &str) {
     let path = root.join(name);

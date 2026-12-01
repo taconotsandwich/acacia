@@ -1,5 +1,4 @@
 use crate::{StepOp, normalize, parse_value, step_value};
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ValueEdit {
     pub dragging: bool,

@@ -128,7 +128,7 @@ public sealed partial class NetworkingIntegrationTests {
     }
 
     [Fact]
-    public unsafe void ManagedWebSocketBackend_ErrorDetailIsUtf8Bounded()
+    public void ManagedWebSocketBackend_ErrorDetailIsUtf8Bounded()
     {
         using var backend = new ManagedWebSocketNetBackend();
         string detail = string.Concat(Enumerable.Repeat("network-failure-測試-", 40));
@@ -140,15 +140,14 @@ public sealed partial class NetworkingIntegrationTests {
             reason: DisconnectReason.Error,
             detail: detail));
 
-        Span<FfiNetEvent> events = stackalloc FfiNetEvent[1];
+        var events = new NetLifecycleEvent[1];
         Assert.Equal(1, backend.DrainEvents(events));
-        FfiNetEvent netEvent = events[0];
-        Assert.InRange(netEvent.DetailLen, (ushort)1, (ushort)240);
-        Assert.Equal((byte)1, netEvent.DetailTruncated);
-        byte* detailPtr = netEvent.Detail;
-        string decoded = System.Text.Encoding.UTF8.GetString(detailPtr, netEvent.DetailLen);
-        Assert.StartsWith("network-failure-測試-", decoded, StringComparison.Ordinal);
-        Assert.DoesNotContain('\uFFFD', decoded);
+        NetLifecycleEvent netEvent = events[0];
+        int byteCount = System.Text.Encoding.UTF8.GetByteCount(netEvent.Detail);
+        Assert.InRange(byteCount, 1, ManagedWebSocketNetBackend.MaxEventDetailBytes);
+        Assert.True(netEvent.DetailTruncated);
+        Assert.StartsWith("network-failure-測試-", netEvent.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain('\uFFFD', netEvent.Detail);
     }
 
     [Fact]

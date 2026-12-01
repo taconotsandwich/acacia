@@ -9,6 +9,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-paths",
  "serde",
  "thiserror 2.0.21",
@@ -176,6 +177,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-loader",
  "cpal",
  "crossbeam-channel",
@@ -231,6 +233,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-events",
  "acacia-loader",
  "cpal",
  "crossbeam-channel",
@@ -551,6 +554,20 @@ dependencies = [
  "serde_json",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-events"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-value",
+ "glam",
+ "hashbrown 0.17.1",
+ "serde",
+ "smallvec",
+ "uuid",
 ]
 
 [[package]]

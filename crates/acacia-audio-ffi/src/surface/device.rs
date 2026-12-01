@@ -137,6 +137,3 @@ pub use crate::device::output::acacia_audio_resume_session;
 pub use crate::device::output::acacia_audio_set_output_fallback_backend;
 pub use crate::device::output::acacia_audio_set_output_mode;
 pub use crate::device::output::acacia_audio_switch_output_device;
-pub use crate::events::device_changes::acacia_audio_device_change_get;
-pub use crate::events::device_changes::acacia_audio_device_change_get_device;
-pub use crate::events::device_changes::acacia_audio_device_change_get_device_text;

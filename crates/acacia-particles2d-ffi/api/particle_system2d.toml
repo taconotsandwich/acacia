@@ -220,36 +220,3 @@ params = [
     { name = "out_written", type = "*mut i32" },
 ]
 doc = "Replace the live particles; out_written (optional) receives how many fit the pool. CPU systems only."
-
-[[functions]]
-name = "acacia_particle_death2d_events_read"
-package = "acacia-particles2d"
-ffi_mode = "event_buffer"
-returns = "i32"
-params = [
-    { name = "out_events", type = "*mut ParticleDeathEvent" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = "Copy this frame's unread death events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."
-
-[[functions]]
-name = "acacia_particle_collision2d_events_read"
-package = "acacia-particles2d"
-ffi_mode = "event_buffer"
-returns = "i32"
-params = [
-    { name = "out_events", type = "*mut ParticleCollisionEvent" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = "Copy this frame's unread collision events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."
-
-[[functions]]
-name = "acacia_particle_finished2d_events_read"
-package = "acacia-particles2d"
-ffi_mode = "event_buffer"
-returns = "i32"
-params = [
-    { name = "out_events", type = "*mut ParticleSystemFinishedEvent" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = "Copy this frame's unread finished events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments."

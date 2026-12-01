@@ -1,5 +1,4 @@
 use super::*;
-
 fn color([r, g, b, a]: [f32; 4]) -> Option<Color> {
     Some(Color {
         r: finite(r)?,

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::ffi_types::{FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout};
+use crate::ffi_types::{FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout};
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
 use acacia_scripting_core::StatusCode;
@@ -18,7 +18,7 @@ use crate::device::output::{
     acacia_audio_get_output_device_name, acacia_audio_get_output_error, acacia_audio_get_output_format,
     acacia_audio_output_device_selection_supported, acacia_audio_switch_output_device,
 };
-use crate::events::notices::acacia_audio_poll_notices;
+use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
@@ -342,21 +342,11 @@ fn switch(device: &str) -> StatusCode {
 
 /// The kinds of the managed notices queued so far.
 fn managed_kinds() -> Vec<u32> {
-    let mut batch = [FfiAudioNotice {
-        input_session: 0,
-        kind: 0,
-        instance: 0,
-        index: 0,
-        bar: 0,
-        beat: 0.0,
-        dsp_sample: 0,
-        sample_rate: 0,
-        position: 0.0,
-    }; 8];
-    // SAFETY: `batch` holds 8 writable notices.
-    let count = unsafe { acacia_audio_poll_notices(batch.as_mut_ptr(), 8) };
-    assert!(count >= 0);
-    batch[..count as usize].iter().map(|notice| notice.kind).collect()
+    let (batch, _) = drain_audio_engine_events();
+    batch
+        .iter()
+        .map(|notice| u32::from(notice.event_id - acacia_events::EventBlock::AUDIO))
+        .collect()
 }
 
 #[test]

@@ -147,10 +147,12 @@ fn embedded_canvas_mounts_linked_css_selects_elements_and_isolates_child_input()
     );
 
     // Clicking the designed <button> must never fire UI actions on the embedded child canvas.
+    use acacia_ui_mount::UiActionQueueExt;
     let received_child_actions = app
         .world
-        .resource::<acacia_ui_mount::UiActionStream>()
-        .iter()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .into_iter()
         .any(|record| record.canvas == designer_canvas);
     assert!(!received_child_actions, "child canvas must not receive pointer actions");
 

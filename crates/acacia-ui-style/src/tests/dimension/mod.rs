@@ -1,5 +1,4 @@
 use super::*;
-
 /// The degrees `css` writes, which it must write.
 fn degrees(css: &str) -> f32 {
     parse_angle(css)

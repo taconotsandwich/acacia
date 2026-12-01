@@ -21,6 +21,7 @@ render = [
     "acacia-render2d/render",
     "acacia-node/dimension-2d",
     "dep:acacia-ecs",
+    "dep:acacia-events",
     "dep:acacia-app",
     "dep:acacia-inspection",
 ]
@@ -29,6 +30,7 @@ render = [
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }

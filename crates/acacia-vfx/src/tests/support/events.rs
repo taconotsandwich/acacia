@@ -121,6 +121,14 @@ impl ParticleEvents for TestEvents {
         (event.position, event.normal)
     }
 
+    fn death_meta(event: &Self::Death) -> (Entity, f32) {
+        (event.emitter, event.lifetime)
+    }
+
+    fn collision_meta(event: &Self::Collision) -> (Entity, Option<Entity>) {
+        (event.emitter, event.collided)
+    }
+
     fn name_death(event: &mut Self::Death, emitter: Entity, dimension: ParticleDimension) {
         event.emitter = emitter;
         event.dimension = dimension;

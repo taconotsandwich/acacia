@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn z_index_controls_paint_and_hit_test_order() {
     let doc = r#"<html><head><style>

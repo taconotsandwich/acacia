@@ -160,9 +160,9 @@ public sealed partial class NetworkingIntegrationTests {
 
         Assert.Equal(0, backend.PendingOutboundFrameBytes);
         Assert.Equal(WebSocketState.Aborted, socket.State);
-        var events = new FfiNetEvent[4];
+        var events = new NetLifecycleEvent[4];
         Assert.Equal(1, backend.DrainEvents(events));
-        Assert.Equal((byte)1, events[0].Kind);
+        Assert.Equal(NetLifecycleEventKind.Disconnected, events[0].Kind);
         Assert.Equal((byte)0, events[0].DisconnectReason);
     }
 
@@ -189,10 +189,10 @@ public sealed partial class NetworkingIntegrationTests {
 
         Assert.Equal(WebSocketState.Aborted, socket.State);
         Assert.Equal(0, backend.PendingOutboundFrameBytes);
-        var events = new FfiNetEvent[4];
+        var events = new NetLifecycleEvent[4];
         Assert.Equal(2, backend.DrainEvents(events));
-        Assert.Equal((byte)2, events[0].Kind);
-        Assert.Equal((byte)1, events[1].Kind);
+        Assert.Equal(NetLifecycleEventKind.Error, events[0].Kind);
+        Assert.Equal(NetLifecycleEventKind.Disconnected, events[1].Kind);
         Assert.Equal((byte)2, events[1].DisconnectReason);
         Assert.Equal(0, backend.DrainEvents(events));
     }

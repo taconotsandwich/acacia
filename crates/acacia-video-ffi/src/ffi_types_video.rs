@@ -106,17 +106,3 @@ impl FfiVideoEventType {
     pub const SEEK_COMPLETED: Self = Self(9);
     pub const STALLED: Self = Self(10);
 }
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiVideoEvent {
-    pub entity: u64,
-    pub surface: u64,
-    pub event_type: FfiVideoEventType,
-    pub error_category: FfiVideoErrorCategory,
-    pub error_backend: FfiVideoBackend,
-    pub error_retryable: u8,
-    pub surface_stable: u8,
-    pub generation: u32,
-    pub abi_version: u32,
-}

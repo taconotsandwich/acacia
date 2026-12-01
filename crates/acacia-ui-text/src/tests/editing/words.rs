@@ -1,5 +1,4 @@
 use super::*;
-
 /// `"one, two"` with the offsets a test wants to talk about.
 const SENTENCE: &str = "one,  two three";
 
