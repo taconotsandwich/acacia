@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use acacia_gpu::api::Color;
-use acacia_gpu::{BufferPool, BufferStore, TextureHandle, TexturePool};
+use acacia_gpu::{BufferPool, BufferStore, GpuTextureId, TexturePool};
+use acacia_rhi::Color;
 
 use super::*;
 use crate::frame_target::{FrameTargetDescriptor, FrameTargetKind};
@@ -45,7 +45,7 @@ fn waiting(world: &World) -> bool {
 fn rendered_swapchain() -> FrameTarget {
     let target = FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         WIDTH,
         HEIGHT,
         TextureFormat::Bgra8UnormSrgb,
@@ -72,14 +72,14 @@ fn a_frame_off_the_screen_or_not_rendered_leaves_requests_waiting() {
     let off_screen = rendered_swapchain().off_screen();
     let not_rendered = FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         WIDTH,
         HEIGHT,
         TextureFormat::Bgra8UnormSrgb,
     );
     let editor = FrameTarget::imported(
         FrameTargetKind::EditorViewport,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         WIDTH,
         HEIGHT,
         TextureFormat::Rgba8UnormSrgb,

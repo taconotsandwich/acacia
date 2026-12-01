@@ -121,18 +121,18 @@ impl GpuParticleState {
         let no_events = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.gpu.no_events"),
             contents: bytemuck::cast_slice(&header),
-            usage: acacia_gpu::api::BufferUsages::STORAGE,
+            usage: acacia_rhi::BufferUsages::STORAGE,
         })?;
         // One zeroed `MeshTriangle` (96 bytes).
         let no_mesh = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.gpu.no_mesh"),
             contents: &[0u8; 96],
-            usage: acacia_gpu::api::BufferUsages::STORAGE,
+            usage: acacia_rhi::BufferUsages::STORAGE,
         })?;
         let trail_indices = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.gpu.trail_indices"),
             contents: bytemuck::cast_slice(&trail_indices()),
-            usage: acacia_gpu::api::BufferUsages::INDEX,
+            usage: acacia_rhi::BufferUsages::INDEX,
         })?;
         Ok(Self {
             pipelines,
@@ -186,7 +186,7 @@ impl GpuParticleState {
                 .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                     label: Some("acacia.particles.gpu.mesh_triangles"),
                     contents: bytemuck::cast_slice(&triangles),
-                    usage: acacia_gpu::api::BufferUsages::STORAGE,
+                    usage: acacia_rhi::BufferUsages::STORAGE,
                 })
                 .map_err(|error| tracing::warn!(%error, "failed to upload particle mesh triangles"))
                 .ok()?;
@@ -217,13 +217,13 @@ impl GpuParticleState {
             let built = upload(
                 "acacia.particles.gpu.mesh_vertices",
                 bytemuck::cast_slice(&vertices),
-                acacia_gpu::api::BufferUsages::VERTEX,
+                acacia_rhi::BufferUsages::VERTEX,
             )
             .and_then(|vertex_buffer| {
                 upload(
                     "acacia.particles.gpu.mesh_indices",
                     bytemuck::cast_slice(&indices),
-                    acacia_gpu::api::BufferUsages::INDEX,
+                    acacia_rhi::BufferUsages::INDEX,
                 )
                 .map(|index_buffer| (vertex_buffer, index_buffer))
             });

@@ -1,7 +1,8 @@
 use acacia_ecs::Resource;
 
 use crate::api::{Buffer, CommandEncoderDescriptor};
-use crate::{BufferHandle, BufferStore, GpuDevice, GpuError};
+use crate::handle::GpuBufferId;
+use crate::{BufferStore, GpuDevice, GpuError};
 
 struct PendingBufferWrite {
     buffer: Buffer,
@@ -29,7 +30,7 @@ impl FrameUploadBatch {
     pub fn write(
         &mut self,
         buffers: &BufferStore,
-        handle: BufferHandle,
+        handle: GpuBufferId,
         offset: u64,
         data: &[u8],
     ) -> Result<(), GpuError> {

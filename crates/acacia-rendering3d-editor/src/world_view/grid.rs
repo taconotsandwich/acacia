@@ -4,7 +4,7 @@ use acacia_core::Aabb3D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
-use acacia_mesh::{Mesh, VertexFormat, cube_mesh};
+use acacia_mesh::{Mesh, MeshVertexAttributes, cube_mesh};
 use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
@@ -124,7 +124,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
             Vec3::new(-half, -axis_thickness, -half),
             Vec3::new(half, axis_thickness, half),
         ),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }

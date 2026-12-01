@@ -1,7 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use serde::{Deserialize, Serialize};
 
-use acacia_gpu::api::{VertexAttribute, VertexBufferLayout, VertexFormat as GpuVertexFormat, VertexStepMode};
+use acacia_rhi::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 
 use crate::Mesh;
 
@@ -9,45 +9,45 @@ pub const SURFACE_VERTEX_STRIDE: u64 = std::mem::size_of::<SurfaceVertex>() as u
 
 const SURFACE_VERTEX_ATTRIBUTES: [VertexAttribute; 6] = [
     VertexAttribute {
-        format: GpuVertexFormat::Float32x3,
+        format: VertexFormat::Float32x3,
         offset: 0,
         shader_location: 0,
     },
     VertexAttribute {
-        format: GpuVertexFormat::Float32x3,
+        format: VertexFormat::Float32x3,
         offset: 12,
         shader_location: 1,
     },
     VertexAttribute {
-        format: GpuVertexFormat::Float32x2,
+        format: VertexFormat::Float32x2,
         offset: 24,
         shader_location: 2,
     },
     VertexAttribute {
-        format: GpuVertexFormat::Float32x4,
+        format: VertexFormat::Float32x4,
         offset: 32,
         shader_location: 3,
     },
     VertexAttribute {
-        format: GpuVertexFormat::Float32x4,
+        format: VertexFormat::Float32x4,
         offset: 48,
         shader_location: 4,
     },
     VertexAttribute {
-        format: GpuVertexFormat::Float32x2,
+        format: VertexFormat::Float32x2,
         offset: 64,
         shader_location: 5,
     },
 ];
 
 const SURFACE_POSITION_ATTRIBUTE: [VertexAttribute; 1] = [VertexAttribute {
-    format: GpuVertexFormat::Float32x3,
+    format: VertexFormat::Float32x3,
     offset: 0,
     shader_location: 0,
 }];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum VertexFormat {
+pub enum MeshVertexAttributes {
     Position,
     PositionNormal,
     PositionNormalUv,
@@ -69,20 +69,20 @@ impl SurfaceVertex {
         bytemuck::cast_slice(vertices).to_vec()
     }
 
-    pub fn layout() -> VertexBufferLayout<'static> {
-        VertexBufferLayout {
-            array_stride: SURFACE_VERTEX_STRIDE,
-            step_mode: VertexStepMode::Vertex,
-            attributes: &SURFACE_VERTEX_ATTRIBUTES,
-        }
+    pub fn layout() -> VertexBufferLayout {
+        VertexBufferLayout::new(
+            SURFACE_VERTEX_STRIDE,
+            VertexStepMode::Vertex,
+            SURFACE_VERTEX_ATTRIBUTES.to_vec(),
+        )
     }
 
-    pub fn position_only_layout() -> VertexBufferLayout<'static> {
-        VertexBufferLayout {
-            array_stride: SURFACE_VERTEX_STRIDE,
-            step_mode: VertexStepMode::Vertex,
-            attributes: &SURFACE_POSITION_ATTRIBUTE,
-        }
+    pub fn position_only_layout() -> VertexBufferLayout {
+        VertexBufferLayout::new(
+            SURFACE_VERTEX_STRIDE,
+            VertexStepMode::Vertex,
+            SURFACE_POSITION_ATTRIBUTE.to_vec(),
+        )
     }
 }
 
@@ -98,8 +98,8 @@ impl Mesh {
     ) -> Vec<SurfaceVertex> {
         let vertex_count = positions.len();
         let normals = match self.vertex_format {
-            VertexFormat::Position => generate_normals(positions, &self.indices),
-            VertexFormat::PositionNormal | VertexFormat::PositionNormalUv => (0..vertex_count)
+            MeshVertexAttributes::Position => generate_normals(positions, &self.indices),
+            MeshVertexAttributes::PositionNormal | MeshVertexAttributes::PositionNormalUv => (0..vertex_count)
                 .map(|index| {
                     authored_normals
                         .get(index)
@@ -110,10 +110,10 @@ impl Mesh {
                 .collect(),
         };
         let uvs = match self.vertex_format {
-            VertexFormat::Position | VertexFormat::PositionNormal => {
+            MeshVertexAttributes::Position | MeshVertexAttributes::PositionNormal => {
                 vec![[0.0, 0.0]; vertex_count]
             }
-            VertexFormat::PositionNormalUv => (0..vertex_count)
+            MeshVertexAttributes::PositionNormalUv => (0..vertex_count)
                 .map(|index| self.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
                 .collect(),
         };

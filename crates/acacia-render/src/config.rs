@@ -1,4 +1,4 @@
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;

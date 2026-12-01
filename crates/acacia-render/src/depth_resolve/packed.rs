@@ -36,14 +36,14 @@ impl PackedResolveGpu {
                     },
                     count: None,
                 };
-                resolved.bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                    label: Some("packed_normal_resolve"),
-                    entries: &[
+                resolved.bind_group_layout = gpu.create_bind_group_layout(
+                    &BindGroupLayoutDescriptor::new(vec![
                         texture(0, TextureSampleType::Depth),
                         texture(1, TextureSampleType::Uint),
                         texture(2, TextureSampleType::Float { filterable: false }),
-                    ],
-                })?;
+                    ])
+                    .with_label("packed_normal_resolve"),
+                )?;
                 resolved.pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
                     label: Some("packed_normal_resolve"),
                     bind_group_layouts: &[Some(&resolved.bind_group_layout)],
@@ -166,7 +166,7 @@ impl PackedResolveGpu {
                     view: &target,
                     depth_slice: None,
                     resolve_target: None,
-                    ops: Operations {
+                    ops: AttachmentOps {
                         load: LoadOp::Clear(Color::TRANSPARENT),
                         store: StoreOp::Store,
                     },

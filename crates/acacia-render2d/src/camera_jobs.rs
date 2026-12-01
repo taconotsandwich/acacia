@@ -66,7 +66,7 @@ pub(crate) fn camera2d_render_output(
         is_main_camera: is_main,
         viewport,
         clear_mode,
-        color_clear: clears_color.then_some(acacia_gpu::api::Color {
+        color_clear: clears_color.then_some(acacia_rhi::Color {
             r: r as f64,
             g: g as f64,
             b: b as f64,

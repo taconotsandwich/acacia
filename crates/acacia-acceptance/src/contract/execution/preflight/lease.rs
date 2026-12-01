@@ -30,7 +30,7 @@ pub enum CapabilityProbeFacts {
         backend_name: String,
         adapter_backend_index: u32,
         adapter_name: String,
-        device_class: acacia_gpu::DeviceClass,
+        device_class: acacia_rhi::DeviceClass,
         vendor_id: Option<u32>,
         device_id: Option<u32>,
         driver: Option<String>,

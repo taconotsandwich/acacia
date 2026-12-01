@@ -22,7 +22,7 @@ fn check_volume(gpu: &GpuDevice, role: &str) {
                 .lookup()
                 .texture
                 .format(),
-            acacia_gpu::TextureFormat::Rgba16Float
+            acacia_rhi::TextureFormat::Rgba16Float
         );
         let environment = crate::lighting::fixture::reflection_sky(gpu, Vec3::ZERO);
         let mut coefficients = [[0.0f32; 4]; 9];

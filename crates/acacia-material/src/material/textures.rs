@@ -2,11 +2,11 @@ use acacia_core::{FilterMode, TextureWrapMode};
 
 use super::*;
 
-fn address_mode(wrap: TextureWrapMode) -> acacia_gpu::api::AddressMode {
+fn address_mode(wrap: TextureWrapMode) -> acacia_rhi::AddressMode {
     match wrap {
-        TextureWrapMode::Repeat => acacia_gpu::api::AddressMode::Repeat,
-        TextureWrapMode::Clamp => acacia_gpu::api::AddressMode::ClampToEdge,
-        TextureWrapMode::Mirror => acacia_gpu::api::AddressMode::MirrorRepeat,
+        TextureWrapMode::Repeat => acacia_rhi::AddressMode::Repeat,
+        TextureWrapMode::Clamp => acacia_rhi::AddressMode::ClampToEdge,
+        TextureWrapMode::Mirror => acacia_rhi::AddressMode::MirrorRepeat,
     }
 }
 
@@ -45,9 +45,9 @@ impl Default for TextureSampler {
 impl TextureSampler {
     /// The wgpu sampler descriptor for these settings. Deduplicated by
     /// [`SamplerCache`] on the descriptor contents (the label is not hashed).
-    pub fn descriptor(&self) -> acacia_gpu::api::SamplerDescriptor<'static> {
-        acacia_gpu::api::SamplerDescriptor {
-            label: Some("material_texture_sampler"),
+    pub fn descriptor(&self) -> acacia_rhi::SamplerDescriptor {
+        acacia_rhi::SamplerDescriptor {
+            label: Some("material_texture_sampler".into()),
             address_mode_u: address_mode(self.wrap_u),
             address_mode_v: address_mode(self.wrap_v),
             mag_filter: self.mag,
@@ -117,8 +117,8 @@ pub enum MaterialTextureSources<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResolvedTextureBinding {
-    pub texture: TextureHandle,
-    pub sampler: SamplerHandle,
+    pub texture: GpuTextureId,
+    pub sampler: GpuSamplerId,
     pub ready: bool,
 }
 
@@ -174,11 +174,11 @@ impl PbrTextureBindings {
         ]
     }
 
-    pub fn texture_handles(self) -> [TextureHandle; PBR_TEXTURE_SLOT_COUNT] {
+    pub fn texture_handles(self) -> [GpuTextureId; PBR_TEXTURE_SLOT_COUNT] {
         self.slots().map(|binding| binding.texture)
     }
 
-    pub fn sampler_handles(self) -> [SamplerHandle; PBR_TEXTURE_SLOT_COUNT] {
+    pub fn sampler_handles(self) -> [GpuSamplerId; PBR_TEXTURE_SLOT_COUNT] {
         self.slots().map(|binding| binding.sampler)
     }
 

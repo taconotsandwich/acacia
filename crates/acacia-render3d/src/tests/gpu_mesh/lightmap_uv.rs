@@ -1,7 +1,7 @@
 use acacia_core::{Aabb3D, AssetId};
 use acacia_gpu::BufferStore;
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes};
 use glam::Vec3;
 
 use crate::gpu_mesh::MeshGpuStore;
@@ -16,7 +16,7 @@ fn loaded_triangle(uv_sets: Vec<Vec<[f32; 2]>>) -> Handle<Mesh> {
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 1.0, 0.0)),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     };
     let handle = Handle::new(AssetId::new());

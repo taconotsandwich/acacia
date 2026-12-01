@@ -17,9 +17,9 @@ mod tests;
 #[derive(Clone, Debug)]
 pub struct MultiBatchDraw {
     /// Unified vertex buffer holding every batch's vertices, concatenated.
-    pub vertex_buffer: BufferHandle,
+    pub vertex_buffer: GpuBufferId,
     /// Unified index buffer holding every batch's indices, concatenated.
-    pub index_buffer: BufferHandle,
+    pub index_buffer: GpuBufferId,
     /// Number of batches (= number of `multi_draw_indexed_indirect` sub-draws).
     pub batch_count: u32,
 }

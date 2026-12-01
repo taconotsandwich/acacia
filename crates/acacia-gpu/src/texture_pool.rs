@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use acacia_ecs::Resource;
+use acacia_rhi::{MemoryIntent, TextureDescriptor, TextureDimension, TextureFormat};
 
 use crate::device::GpuDevice;
-use crate::handle::TextureHandle;
-use crate::texture_store::{TextureDescriptor, TextureStore};
-use crate::{MemoryIntent, TextureDimension, TextureFormat};
+use crate::handle::GpuTextureId;
+use crate::texture_store::TextureStore;
 
 #[derive(Hash, Eq, PartialEq, Clone)]
 struct PoolKey {
@@ -18,16 +18,17 @@ struct PoolKey {
     dimension: TextureDimension,
     usage_bits: u32,
     memory: MemoryIntent,
+    view_formats: Vec<TextureFormat>,
 }
 
 struct PoolEntry {
-    handle: TextureHandle,
+    handle: GpuTextureId,
     idle_frames: u32,
 }
 
 pub struct TexturePool {
     available: HashMap<PoolKey, Vec<PoolEntry>>,
-    in_use: HashMap<TextureHandle, PoolKey>,
+    in_use: HashMap<GpuTextureId, PoolKey>,
 }
 
 impl Resource for TexturePool {}
@@ -40,17 +41,7 @@ impl TexturePool {
         }
     }
 
-    pub fn acquire(&mut self, textures: &mut TextureStore, gpu: &GpuDevice, desc: &TextureDescriptor) -> TextureHandle {
-        self.acquire_with_memory(textures, gpu, desc, MemoryIntent::GpuOnly)
-    }
-
-    pub fn acquire_with_memory(
-        &mut self,
-        textures: &mut TextureStore,
-        gpu: &GpuDevice,
-        desc: &TextureDescriptor,
-        memory: MemoryIntent,
-    ) -> TextureHandle {
+    pub fn acquire(&mut self, textures: &mut TextureStore, gpu: &GpuDevice, desc: &TextureDescriptor) -> GpuTextureId {
         let key = PoolKey {
             format: desc.format,
             width: desc.size.width,
@@ -60,7 +51,8 @@ impl TexturePool {
             sample_count: desc.sample_count,
             dimension: desc.dimension,
             usage_bits: desc.usage.bits(),
-            memory,
+            memory: desc.memory,
+            view_formats: desc.view_formats.clone(),
         };
 
         if let Some(entries) = self.available.get_mut(&key)
@@ -70,12 +62,12 @@ impl TexturePool {
             return entry.handle;
         }
 
-        let handle = textures.create_with_memory(gpu, desc, memory);
+        let handle = textures.create(gpu, desc);
         self.in_use.insert(handle, key);
         handle
     }
 
-    pub fn release(&mut self, handle: TextureHandle) {
+    pub fn release(&mut self, handle: GpuTextureId) {
         if let Some(key) = self.in_use.remove(&handle) {
             self.available
                 .entry(key)

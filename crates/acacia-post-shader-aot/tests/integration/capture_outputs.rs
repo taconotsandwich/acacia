@@ -5,18 +5,19 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture, RenderTextureFormat,
-    RenderTextureRegistry, StencilState, TextureFormat, TextureHandle, TexturePool, TextureStore,
+    GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore,
 };
 use acacia_render::{
     CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
     RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE,
     drive_render_pipeline,
 };
+use acacia_rhi::{Color, ColorWrites, Handle, MultisampleState, PrimitiveState, StencilState, TextureFormat};
+use acacia_rhi::{ColorTargetState, DepthStencilState};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
@@ -59,7 +60,7 @@ impl Resource for ScenePipeline {}
 
 struct CaptureTarget {
     handle: Handle<RenderTexture>,
-    texture: TextureHandle,
+    texture: GpuTextureId,
     viewport: CameraViewport,
 }
 impl Resource for CaptureTarget {}

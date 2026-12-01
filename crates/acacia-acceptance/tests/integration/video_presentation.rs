@@ -15,8 +15,8 @@
 //! `#[ignore]`d like this crate's other GPU tests, so an ordinary package run
 //! needs no adapter and the `GpuReadback` tier runs them with `--ignored`.
 
-use acacia_gpu::DeviceClass;
-use acacia_gpu::api::TextureFormat;
+use acacia_rhi::DeviceClass;
+use acacia_rhi::TextureFormat;
 use acacia_video::decode::compose;
 use acacia_video::{
     ColorMatrix, ColorPrimaries, ColorRange, DisplayGeometry, FrameColor, Rotation, TransferFunction, VideoError,

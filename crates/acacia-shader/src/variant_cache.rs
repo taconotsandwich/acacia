@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, ShaderArtifactPackage, ShaderModuleHandle, ShaderModuleStore};
+use acacia_gpu::{GpuDevice, GpuShaderModuleId, ShaderArtifactPackage, ShaderModuleStore};
 
 use crate::error::ShaderError;
 
@@ -82,7 +82,7 @@ impl ShaderLibrary {
 
 pub struct ShaderVariantCache {
     library: Arc<ShaderLibrary>,
-    entries: HashMap<VariantKey, ShaderModuleHandle>,
+    entries: HashMap<VariantKey, GpuShaderModuleId>,
 }
 
 impl Resource for ShaderVariantCache {}
@@ -100,7 +100,7 @@ impl ShaderVariantCache {
         key: &VariantKey,
         gpu: &GpuDevice,
         store: &mut ShaderModuleStore,
-    ) -> Result<ShaderModuleHandle, ShaderError> {
+    ) -> Result<GpuShaderModuleId, ShaderError> {
         if let Some(&handle) = self.entries.get(key) {
             if store.get(handle).is_ok() {
                 return Ok(handle);

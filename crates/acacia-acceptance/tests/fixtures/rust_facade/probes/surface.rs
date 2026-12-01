@@ -9,7 +9,7 @@ use acacia::{
     core::AssetId,
     ecs::World,
     environment::Atmosphere,
-    gpu::ComputeShaderRegistry,
+    gpu::{ComputeShaderMetadata, ComputeShaderRegistry},
     graph::GraphViewUi,
     http::HttpPlugin,
     image::Texture,
@@ -34,7 +34,7 @@ use acacia::{
     rendering::RenderGraph,
     rendering2d::Camera2D,
     rendering3d::Camera3D,
-    shader::ComputeShaderMetadata,
+    shader::Shader,
     terrain2d::Terrain2D,
     terrain3d::TerrainData,
     tilemap2d::Tilemap2D,
@@ -61,6 +61,7 @@ fn main() {
     existing_public_symbol::<AssetId>();
     existing_public_symbol::<World>();
     existing_public_symbol::<Atmosphere>();
+    existing_public_symbol::<Shader>();
     existing_public_symbol::<ComputeShaderRegistry>();
     existing_public_symbol::<GraphViewUi>();
     existing_public_symbol::<HttpPlugin>();

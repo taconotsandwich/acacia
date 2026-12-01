@@ -98,7 +98,7 @@ pub(crate) fn plan_probe_face(entity: Entity, position: Vec3, culling_mask: u32,
     let settings = ActiveCameraSettings {
         viewport: CameraViewport::FULL,
         clear_mode: CameraClearMode::Sky,
-        color_clear: Some(acacia_gpu::api::Color::BLACK),
+        color_clear: Some(acacia_rhi::Color::BLACK),
         clear_depth: true,
         draws_sky: true,
         environment_effects: acacia_render::EnvironmentEffects::ALL,

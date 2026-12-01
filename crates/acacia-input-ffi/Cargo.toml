@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
-window = ["dep:acacia-window", "dep:acacia-gpu", "dep:acacia-window-ffi"]
+window = ["dep:acacia-window", "dep:acacia-gpu", "dep:acacia-rhi", "dep:acacia-window-ffi"]
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
@@ -18,6 +18,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 serde_json.workspace = true
 serde.workspace = true
 uuid.workspace = true

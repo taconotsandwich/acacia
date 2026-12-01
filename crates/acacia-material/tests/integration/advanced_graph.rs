@@ -1,7 +1,7 @@
 //! Integration test: full advanced rendering pipeline graph compilation.
 
 use acacia_ecs::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_material::{DecalFeature, DeferredLightingFeature, GBufferFeature};
 use acacia_post::{CompositeFeature, DepthCopyFeature, SsaoFeature, SsrFeature, TonemapFeature, VolumetricFeature};
 use acacia_render::debug::compiled_pass_names;
@@ -10,7 +10,7 @@ use acacia_render::graph::RenderGraph;
 
 fn fog_world() -> World {
     let mut world = World::new();
-    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::BufferHandle::PLACEHOLDER));
+    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::GpuBufferId::PLACEHOLDER));
     world.insert_resource(acacia_render3d::VolumetricMedium {
         density: 0.02,
         scattering: 0.5,
@@ -36,7 +36,7 @@ fn full_advanced_pipeline_compiles() {
     VolumetricFeature::new().build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
@@ -85,7 +85,7 @@ fn pipeline_without_ssao_eliminates_ssao_passes() {
     DeferredLightingFeature.build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
@@ -106,7 +106,7 @@ fn pipeline_without_volumetrics_eliminates_volumetric_passes() {
     TonemapFeature::new().build(&mut graph, &world);
     // No VolumetricFeature
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
@@ -133,7 +133,7 @@ fn render_graph_pass_order_snapshot() {
     VolumetricFeature::new().build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 

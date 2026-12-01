@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::App;
 use acacia_core::Aabb3D;
 use acacia_ecs::FixedTimestep;
-use acacia_mesh::{MeshLoader, VertexFormat, encode_mesh};
+use acacia_mesh::{MeshLoader, MeshVertexAttributes, encode_mesh};
 use glam::Vec3;
 
 use crate::cloth_data::ClothSkinningCoefficient;
@@ -20,7 +20,7 @@ fn quad_mesh() -> Mesh {
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 1, 3, 2],
         bounds: Aabb3D::new(Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, 0.0, 0.0)),
-        vertex_format: VertexFormat::PositionNormal,
+        vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     }
 }

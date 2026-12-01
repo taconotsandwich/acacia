@@ -5,10 +5,11 @@
 use acacia_app::App;
 use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureFormat, TextureHandle};
+use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{CameraClearMode, RenderPipeline};
 use acacia_render2d::{Sprite, SpriteRenderer};
+use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use glam::{Vec2, Vec3};
 
@@ -27,7 +28,7 @@ const WINDOW_FORMATS: [TextureFormat; 2] = [TextureFormat::Rgba8UnormSrgb, Textu
 
 /// A 2D app with 2D lighting and a sprite of [`GREY`] covering the view of
 /// its one `Camera2D`, rendering into a 64x64 window of `format`.
-fn lit_app(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
+fn lit_app(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
     let (mut app, output) = lit_app_without_camera(gpu, format);
     spawn_full_camera(&mut app);
     (app, output)
@@ -48,7 +49,7 @@ fn spawn_full_camera(app: &mut App) {
 }
 
 /// [`lit_app`] with no camera yet.
-fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
+fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
     let (mut app, output) = lit_scene(gpu, format);
     let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
     let sprite = loaded(Sprite::from_atlas(
@@ -65,7 +66,7 @@ fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, Textu
 
 /// A 2D app with 2D lighting, nothing to draw and no camera, rendering into a
 /// 64x64 window of `format`.
-fn lit_scene(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
+fn lit_scene(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()

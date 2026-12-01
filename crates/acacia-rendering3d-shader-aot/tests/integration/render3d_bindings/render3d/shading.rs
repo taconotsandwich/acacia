@@ -2,13 +2,13 @@
 //! same `shaders/pbr/shading` functions.
 
 use super::*;
-use acacia_gpu::BindGroupHandle;
+use acacia_gpu::GpuBindGroupId;
 use acacia_material::material::MATERIAL_FLAG_TRANSMISSION;
 use acacia_material::{Environment, GpuLight3D, PbrMaterial, PbrPass, PbrVariantKey, SceneColorTarget};
 use geometry::{SIZE, Target};
 
 /// The model and material groups drawing `material` on the fixture triangle.
-fn pbr_groups(fixture: &mut Fixture, material: &PbrMaterial) -> [BindGroupHandle; 2] {
+fn pbr_groups(fixture: &mut Fixture, material: &PbrMaterial) -> [GpuBindGroupId; 2] {
     let gpu = fixture.gpu.clone();
     let (_, model) = acacia_material::draw::create_model_bind_group(
         &gpu,
@@ -37,7 +37,7 @@ fn draw_pbr(
     fixture: &Fixture,
     pipeline: &api::RenderPipeline,
     [camera, lighting]: [&api::BindGroup; 2],
-    [model, material]: [BindGroupHandle; 2],
+    [model, material]: [GpuBindGroupId; 2],
 ) -> [u8; 4] {
     let target = Target::new(&fixture.gpu);
     let groups = [
@@ -189,7 +189,7 @@ fn upload(fixture: &mut Fixture, lights: &[GpuLight3D]) {
 }
 
 /// The model and material groups of the surface [`GBUFFER`] holds.
-fn surface_groups(fixture: &mut Fixture) -> [BindGroupHandle; 2] {
+fn surface_groups(fixture: &mut Fixture) -> [GpuBindGroupId; 2] {
     let surface = PbrMaterial {
         base_color: [0.8, 0.6, 0.4, 1.0],
         metallic: 64.0 / 255.0,
@@ -201,7 +201,7 @@ fn surface_groups(fixture: &mut Fixture) -> [BindGroupHandle; 2] {
 
 /// The centre pixels the deferred pass and forward PBR, drawing the
 /// surface `groups` hold, shade with the lighting `sources`.
-fn shade(fixture: &Fixture, groups: [BindGroupHandle; 2], sources: &LightingSources<'_>) -> [[u8; 4]; 2] {
+fn shade(fixture: &Fixture, groups: [GpuBindGroupId; 2], sources: &LightingSources<'_>) -> [[u8; 4]; 2] {
     let deferred = deferred::lit_pixel(fixture, GBUFFER, sources);
     let camera = fixture.groups.get_group(fixture.init.camera_ub.bind_group).unwrap();
     let pipelines = &fixture.init.pbr_pipeline;

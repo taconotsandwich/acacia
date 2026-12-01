@@ -2,7 +2,16 @@ use std::collections::BTreeSet;
 
 use acacia_core::{CompareFunction, FilterMode};
 use acacia_gpu::GpuDevice;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroupLayout, FragmentState, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    ShaderModuleDescriptor, VertexState,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
+    BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState,
+    PrimitiveState, SamplerBindingType, SamplerDescriptor, ShaderStages, StencilState, TextureSampleType,
+    TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::{ApplyTarget, Media};
@@ -71,10 +80,9 @@ impl ApplyGpu {
                 TextureViewDimension::D3,
             ));
         }
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("atmosphere apply"),
-            entries: &entries,
-        })?;
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("atmosphere apply"),
+        )?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("atmosphere apply"),
             package: library.package(&VariantKey::new("atmosphere_apply", defines))?,
@@ -160,7 +168,7 @@ impl ApplyGpu {
             None
         };
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("atmosphere apply"),
+            label: Some("atmosphere apply".into()),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             ..Default::default()

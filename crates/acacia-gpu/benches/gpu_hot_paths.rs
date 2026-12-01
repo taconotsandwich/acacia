@@ -2,13 +2,12 @@ use std::{collections::HashSet, time::Duration};
 
 use acacia_benchmark_support::{criterion_case, record_measurement};
 use acacia_gpu::api::{
-    Buffer, BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment,
-    RenderPassDescriptor, Texture, TextureDescriptor as DeviceTextureDescriptor, TextureView, TextureViewDescriptor,
+    Buffer, CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor, Texture, TextureView,
 };
-use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Color, Extent3d, FrameUploadBatch,
-    GpuDevice, GpuError, LoadOp, Operations, StoreOp, SubmissionId, TextureDimension, TextureFormat, TextureUsages,
-    TimestampQueryPool,
+use acacia_gpu::{BufferPool, BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice, GpuError, TimestampQueryPool};
+use acacia_rhi::{
+    AttachmentOps, BufferDescriptor, BufferUsages, Color, Extent3d, LoadOp, StoreOp, SubmissionId, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
 };
 use criterion::measurement::{Measurement, ValueFormatter};
 use criterion::{Bencher, Criterion, SamplingMode, Throughput, criterion_group, criterion_main};
@@ -31,19 +30,19 @@ struct FrameFixture {
 impl FrameFixture {
     fn new(gpu: &GpuDevice, sample_seed: u64) -> Self {
         let transfer_buffer = gpu
-            .create_buffer(&DeviceBufferDescriptor {
-                label: Some("benchmark ordered transfer"),
-                size: 4,
-                usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-            })
+            .create_buffer(&BufferDescriptor::labeled(
+                "benchmark ordered transfer",
+                4,
+                BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+            ))
             .expect("create benchmark transfer buffer");
         let small_write_buffers = (0..SMALL_WRITE_COUNT)
             .map(|_| {
-                gpu.create_buffer(&DeviceBufferDescriptor {
-                    label: Some("benchmark frame small write"),
-                    size: SMALL_WRITE_SIZE as u64,
-                    usage: BufferUsages::COPY_DST | BufferUsages::UNIFORM,
-                })
+                gpu.create_buffer(&BufferDescriptor::labeled(
+                    "benchmark frame small write",
+                    SMALL_WRITE_SIZE as u64,
+                    BufferUsages::COPY_DST | BufferUsages::UNIFORM,
+                ))
                 .expect("create benchmark small-write buffer")
             })
             .collect();
@@ -52,20 +51,19 @@ impl FrameFixture {
             *value = sample_seed.wrapping_add(index as u64) as u8;
         }
         let color_texture = gpu
-            .create_texture(&DeviceTextureDescriptor {
-                label: Some("benchmark clear target"),
-                size: Extent3d {
-                    width: 512,
-                    height: 512,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            })
+            .create_texture(
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 512,
+                        height: 512,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Rgba8Unorm,
+                    TextureUsages::RENDER_ATTACHMENT,
+                )
+                .with_label("benchmark clear target"),
+            )
             .expect("create benchmark clear target");
         let color_view = color_texture.create_view(&TextureViewDescriptor::default());
         let clear_color = Color {
@@ -89,7 +87,7 @@ impl FrameFixture {
             view: &self.color_view,
             depth_slice: None,
             resolve_target: None,
-            ops: Operations {
+            ops: AttachmentOps {
                 load: LoadOp::Clear(self.clear_color),
                 store: StoreOp::Store,
             },
@@ -157,7 +155,7 @@ fn acquire_buffers(
     pool: Option<&mut BufferPool>,
     gpu: &GpuDevice,
     sample_rotation: usize,
-) -> Vec<BufferHandle> {
+) -> Vec<GpuBufferId> {
     let mut handles = Vec::with_capacity(BUFFER_COUNT);
     match pool {
         Some(pool) => {
@@ -165,11 +163,11 @@ fn acquire_buffers(
                 handles.push(pool.acquire(
                     store,
                     gpu,
-                    &BufferDescriptor {
-                        label: "benchmark pooled",
-                        size: BUFFER_SIZES[(index + sample_rotation) % BUFFER_SIZES.len()],
-                        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                    },
+                    &BufferDescriptor::labeled(
+                        "benchmark pooled",
+                        BUFFER_SIZES[(index + sample_rotation) % BUFFER_SIZES.len()],
+                        BufferUsages::STORAGE | BufferUsages::COPY_DST,
+                    ),
                 ));
             }
         }
@@ -177,11 +175,11 @@ fn acquire_buffers(
             for index in 0..BUFFER_COUNT {
                 handles.push(store.create(
                     gpu,
-                    &BufferDescriptor {
-                        label: "benchmark unpooled",
-                        size: BUFFER_SIZES[(index + sample_rotation) % BUFFER_SIZES.len()],
-                        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                    },
+                    &BufferDescriptor::labeled(
+                        "benchmark unpooled",
+                        BUFFER_SIZES[(index + sample_rotation) % BUFFER_SIZES.len()],
+                        BufferUsages::STORAGE | BufferUsages::COPY_DST,
+                    ),
                 ));
             }
         }
@@ -292,7 +290,7 @@ impl ValueFormatter for OperationCount {
     }
 }
 
-fn allocation_metrics(store: &BufferStore, handles: &[BufferHandle]) -> u64 {
+fn allocation_metrics(store: &BufferStore, handles: &[GpuBufferId]) -> u64 {
     let bytes = handles
         .iter()
         .map(|handle| store.get(*handle).expect("newly allocated benchmark buffer").size())

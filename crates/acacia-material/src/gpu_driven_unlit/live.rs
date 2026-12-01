@@ -437,7 +437,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
 
             let level = lod.map(|l| l.0).unwrap_or(0);
             let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
-            if gpu_mesh.vertex_format != VertexFormat::PositionNormalUv {
+            if gpu_mesh.vertex_format != MeshVertexAttributes::PositionNormalUv {
                 return None;
             }
             let mesh = mesh_filter.mesh.get()?;

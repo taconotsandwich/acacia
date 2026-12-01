@@ -72,7 +72,7 @@ impl Report {
         if !timing {
             acacia_ecs::enable_profiling(false);
         }
-        let adapter = if gpu.adapter_info().device_class == acacia_gpu::DeviceClass::Software {
+        let adapter = if gpu.adapter_info().device_class == acacia_rhi::DeviceClass::Software {
             "software"
         } else {
             "hardware"
@@ -181,7 +181,7 @@ impl Report {
 /// The graphics API `gpu` draws with, or the name of its backend for one
 /// this harness does not know.
 fn graphics_api(gpu: &GpuDevice) -> String {
-    use acacia_gpu::BackendId;
+    use acacia_rhi::BackendId;
     let backend = gpu.backend();
     [
         (BackendId::VULKAN, "Vulkan"),

@@ -6,7 +6,7 @@
 //! which no writer writes; a reader rebuilds such a pixel's motion from the
 //! depth and the camera's matrices (`shaders/common/motion.wgsl`).
 
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 /// The graph texture the object motion is written to.
 pub const MOTION: &str = "motion";

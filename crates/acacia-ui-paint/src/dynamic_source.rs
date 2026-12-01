@@ -157,7 +157,7 @@ pub enum UiDynamicSourceRefusal {
     ForeignDevice,
     /// A texture paint cannot sample as an image: only sRGB-encoded eight-bit
     /// color decodes to what the image shader blends.
-    UnsupportedFormat(acacia_gpu::TextureFormat),
+    UnsupportedFormat(acacia_rhi::TextureFormat),
     /// A texture whose size disagrees with the frame's dimensions.
     SizeMismatch {
         declared: [u32; 2],
@@ -328,7 +328,7 @@ impl UiDynamicImageSources {
                 let format = texture.format();
                 if !matches!(
                     format,
-                    acacia_gpu::TextureFormat::Rgba8UnormSrgb | acacia_gpu::TextureFormat::Bgra8UnormSrgb
+                    acacia_rhi::TextureFormat::Rgba8UnormSrgb | acacia_rhi::TextureFormat::Bgra8UnormSrgb
                 ) {
                     return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
                 }

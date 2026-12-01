@@ -27,7 +27,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::RenderLayers;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
 use acacia_render::camera_pass_rect;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -74,7 +74,7 @@ pub struct CollectedSprite {
     /// GPU texture handle for the atlas. `None` means the atlas asset is
     /// loaded but its texture upload hasn't completed; the render feature
     /// skips draws in this case.
-    pub atlas_texture: Option<acacia_gpu::TextureHandle>,
+    pub atlas_texture: Option<acacia_gpu::GpuTextureId>,
     /// Alpha mode baked into the atlas at import time. Selects the matching
     /// blend pipeline.
     pub atlas_alpha_mode: crate::sprite_asset::SpriteAlphaEncoding,
@@ -86,7 +86,7 @@ pub struct CollectedSprite {
     /// Resolved GPU normal-map texture for this sprite. Filled during frame
     /// prep from `normal_map` + `SpriteNormalMapBindings`; `None` means the
     /// draw path should use the renderer's default neutral normal.
-    pub normal_texture: Option<TextureHandle>,
+    pub normal_texture: Option<GpuTextureId>,
 }
 
 /// Collect output: sprites sorted ascending by `sort_key`, plus the per-

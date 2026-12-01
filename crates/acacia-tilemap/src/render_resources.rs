@@ -37,7 +37,7 @@ pub struct TilemapRenderResources {
     /// Linear-filtering sampler bound at group 2 binding 1 of every atlas
     /// bind group. Per-tileset filter mode selection lands later.
     pub sampler: acacia_gpu::api::Sampler,
-    pub color_format: acacia_gpu::api::TextureFormat,
+    pub color_format: acacia_rhi::TextureFormat,
     /// Pipelines for the other targets cameras render into, by colour format,
     /// sample count, the light they hold and whether the pass is lit, built
     /// on first use. A failed build is kept as `None`.
@@ -64,7 +64,7 @@ impl TilemapRenderResources {
     pub fn with_color_format(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        color_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
         view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
         let shader = compile_tilemap_shader(gpu, shaders, Self::default_target(color_format))?;
@@ -83,8 +83,8 @@ impl TilemapRenderResources {
                 lit: false,
             },
         )?;
-        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("acacia.render2d.sampler"),
+        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("acacia.render2d.sampler".into()),
             mag_filter: acacia_core::FilterMode::Nearest,
             min_filter: acacia_core::FilterMode::Nearest,
             mipmap_filter: acacia_core::FilterMode::Nearest,
@@ -105,7 +105,7 @@ impl TilemapRenderResources {
 
     /// The single-sampled, unlit target of display colours [`Self::pipeline`]
     /// writes.
-    fn default_target(color_format: acacia_gpu::api::TextureFormat) -> RenderPassTarget2D {
+    fn default_target(color_format: acacia_rhi::TextureFormat) -> RenderPassTarget2D {
         RenderPassTarget2D {
             color_format,
             sample_count: 1,
@@ -163,7 +163,7 @@ impl TilemapRenderResources {
     /// bind against.
     pub fn matches(
         &self,
-        target_format: acacia_gpu::api::TextureFormat,
+        target_format: acacia_rhi::TextureFormat,
         view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> bool {
         self.color_format == target_format && self.view_bgl == *view_bgl
@@ -218,7 +218,7 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
 fn tilemap_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
-) -> acacia_gpu::api::TextureFormat {
+) -> acacia_rhi::TextureFormat {
     if let Some(pipeline) = world.get_resource::<RenderPipeline>()
         && let Some(feature) = pipeline
             .feature_info()

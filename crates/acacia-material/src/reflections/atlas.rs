@@ -14,58 +14,57 @@ pub(crate) struct ReflectionAtlas {
 
 impl ReflectionAtlas {
     pub fn new(gpu: &GpuDevice, count: usize, copy: Arc<ReflectionCopy>) -> Result<Self, acacia_gpu::GpuError> {
-        let texture = gpu.create_texture(&api::TextureDescriptor {
-            label: Some("reflection_probe_array"),
-            size: api::Extent3d {
-                width: PREFILTER_BASE_SIZE,
-                height: PREFILTER_BASE_SIZE,
-                depth_or_array_layers: (count as u32 + 1) * 6,
-            },
-            mip_level_count: PREFILTER_MIP_COUNT,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba16Float,
-            usage: api::TextureUsages::TEXTURE_BINDING
-                | api::TextureUsages::STORAGE_BINDING
-                | api::TextureUsages::COPY_DST
-                | api::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
-        let blank = gpu.create_texture(&api::TextureDescriptor {
-            label: Some("reflection_empty_sky"),
-            size: api::Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba16Float,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: PREFILTER_BASE_SIZE,
+                    height: PREFILTER_BASE_SIZE,
+                    depth_or_array_layers: (count as u32 + 1) * 6,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba16Float,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING
+                    | acacia_rhi::TextureUsages::STORAGE_BINDING
+                    | acacia_rhi::TextureUsages::COPY_DST
+                    | acacia_rhi::TextureUsages::COPY_SRC,
+            )
+            .with_label("reflection_probe_array")
+            .with_mip_level_count(PREFILTER_MIP_COUNT),
+        )?;
+        let blank = gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 6,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba16Float,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("reflection_empty_sky"),
+        )?;
         gpu.write_texture(
             api::TexelCopyTextureInfo {
                 texture: &blank,
                 mip_level: 0,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             &[0; 48],
-            api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(8),
                 rows_per_image: Some(1),
             },
             blank.size(),
         )?;
-        let view = texture.create_view(&api::TextureViewDescriptor {
-            dimension: Some(api::TextureViewDimension::CubeArray),
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor {
+            dimension: Some(acacia_rhi::TextureViewDimension::CubeArray),
             ..Default::default()
         });
-        let sampler = gpu.create_sampler(&api::SamplerDescriptor {
-            label: Some("reflection_probe_sampler"),
+        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("reflection_probe_sampler".into()),
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             mipmap_filter: acacia_core::FilterMode::Linear,
@@ -92,15 +91,17 @@ impl ReflectionAtlas {
     ) -> Result<Vec<api::BindGroup>, acacia_gpu::GpuError> {
         (0..PREFILTER_MIP_COUNT)
             .map(|mip| {
-                let source = sky.unwrap_or(&self.blank).create_view(&api::TextureViewDescriptor {
-                    dimension: Some(api::TextureViewDimension::D2Array),
-                    base_mip_level: if sky.is_some() { mip } else { 0 },
-                    mip_level_count: Some(1),
-                    array_layer_count: Some(6),
-                    ..Default::default()
-                });
-                let destination = self.texture.create_view(&api::TextureViewDescriptor {
-                    dimension: Some(api::TextureViewDimension::D2Array),
+                let source = sky
+                    .unwrap_or(&self.blank)
+                    .create_view(&acacia_rhi::TextureViewDescriptor {
+                        dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
+                        base_mip_level: if sky.is_some() { mip } else { 0 },
+                        mip_level_count: Some(1),
+                        array_layer_count: Some(6),
+                        ..Default::default()
+                    });
+                let destination = self.texture.create_view(&acacia_rhi::TextureViewDescriptor {
+                    dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
                     base_mip_level: mip,
                     mip_level_count: Some(1),
                     base_array_layer: layer * 6,
@@ -142,20 +143,20 @@ fn upload(
             api::TexelCopyTextureInfo {
                 texture,
                 mip_level: mip,
-                origin: api::Origin3d {
+                origin: acacia_rhi::Origin3d {
                     x: 0,
                     y: 0,
                     z: layer * 6,
                 },
-                aspect: api::TextureAspect::All,
+                aspect: acacia_rhi::TextureAspect::All,
             },
             bytemuck::cast_slice(&pixels),
-            api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(edge * 8),
                 rows_per_image: Some(edge),
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: edge,
                 height: edge,
                 depth_or_array_layers: 6,

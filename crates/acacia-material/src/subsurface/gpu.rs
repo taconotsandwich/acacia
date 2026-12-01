@@ -1,8 +1,16 @@
 use acacia_core::CompareFunction;
 use acacia_ecs::World;
-use acacia_gpu::api::*;
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState,
+    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderResources;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState, ColorWrites,
+    DepthStencilState, MultisampleState, PrimitiveState, ShaderStages, TextureAspect, TextureFormat, TextureSampleType,
+    TextureViewDescriptor, TextureViewDimension,
+};
 
 #[derive(Clone, Copy)]
 pub(super) struct Target {
@@ -53,10 +61,8 @@ impl Pipeline {
             },
             count: None,
         });
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("subsurface"),
-            entries: &entries,
-        })?;
+        let layout =
+            gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("subsurface"))?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("subsurface"),
             bind_group_layouts: &[Some(camera_layout), Some(&layout)],

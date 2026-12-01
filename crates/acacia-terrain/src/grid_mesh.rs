@@ -71,7 +71,7 @@ pub struct ClipmapGridMesh {
     /// Resolution this mesh was built for, after clamping.
     pub base_resolution: u32,
     /// `U16` for resolutions `<= 256`, `U32` for larger.
-    pub index_format: acacia_gpu::api::IndexFormat,
+    pub index_format: acacia_rhi::IndexFormat,
 }
 
 impl ClipmapGridMesh {
@@ -90,13 +90,13 @@ impl ClipmapGridMesh {
             let index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.terrain.clipmap_grid_indices_u16"),
                 contents: bytemuck::cast_slice(&indices),
-                usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_rhi::BufferUsages::INDEX | acacia_rhi::BufferUsages::COPY_DST,
             })?;
             Ok(Self {
                 index_buffer,
                 index_count,
                 base_resolution: resolution,
-                index_format: acacia_gpu::api::IndexFormat::Uint16,
+                index_format: acacia_rhi::IndexFormat::Uint16,
             })
         } else {
             let indices = build_u32_indices(resolution);
@@ -104,13 +104,13 @@ impl ClipmapGridMesh {
             let index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.terrain.clipmap_grid_indices_u32"),
                 contents: bytemuck::cast_slice(&indices),
-                usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
+                usage: acacia_rhi::BufferUsages::INDEX | acacia_rhi::BufferUsages::COPY_DST,
             })?;
             Ok(Self {
                 index_buffer,
                 index_count,
                 base_resolution: resolution,
-                index_format: acacia_gpu::api::IndexFormat::Uint32,
+                index_format: acacia_rhi::IndexFormat::Uint32,
             })
         }
     }
@@ -119,8 +119,8 @@ impl ClipmapGridMesh {
     /// and memory-budget probes.
     pub fn index_byte_size(&self) -> u64 {
         let per_index: u64 = match self.index_format {
-            acacia_gpu::api::IndexFormat::Uint16 => 2,
-            acacia_gpu::api::IndexFormat::Uint32 => 4,
+            acacia_rhi::IndexFormat::Uint16 => 2,
+            acacia_rhi::IndexFormat::Uint32 => 4,
         };
         per_index * (self.index_count as u64)
     }

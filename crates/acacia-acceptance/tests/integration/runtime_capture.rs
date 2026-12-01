@@ -102,7 +102,7 @@ fn capture_running_world() {
         .device_class;
     if let Some(adapter) = adapter {
         assert_eq!(
-            selected == acacia_gpu::DeviceClass::Software,
+            selected == acacia_rhi::DeviceClass::Software,
             adapter == acacia_test::TestGpuAdapter::Software
         );
     }

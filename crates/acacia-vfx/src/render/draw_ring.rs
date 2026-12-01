@@ -29,7 +29,7 @@ impl DrawUniformRing {
         Self {
             buffer: acacia_gpu::StreamedBuffer::new(
                 "acacia.particles.draw_uniforms",
-                acacia_gpu::api::BufferUsages::UNIFORM,
+                acacia_rhi::BufferUsages::UNIFORM,
             ),
             bind_group: None,
             stride: draw_slot_stride(size, gpu.min_uniform_buffer_offset_alignment()),
@@ -68,9 +68,10 @@ impl DrawUniformRing {
                         acacia_gpu::api::BufferBinding {
                             buffer,
                             offset: 0,
-                            size: acacia_gpu::api::BufferSize::new(
-                                std::mem::size_of::<VfxDrawUniform>() as u64,
-                            ),
+                            size: {
+                                let size = std::mem::size_of::<VfxDrawUniform>() as u64;
+                                (size > 0).then_some(size)
+                            },
                         },
                     ),
                 }],

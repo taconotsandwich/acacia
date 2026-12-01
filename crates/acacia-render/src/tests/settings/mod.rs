@@ -1,6 +1,6 @@
 use super::*;
 use crate::{DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat};
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 #[test]
 fn render_pipeline_settings_round_trip() {

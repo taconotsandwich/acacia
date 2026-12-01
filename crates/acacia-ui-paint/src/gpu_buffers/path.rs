@@ -33,7 +33,7 @@ impl UiPathGpuBuffer {
                 gpu,
                 "ui_path_buffer",
                 (self.capacity * std::mem::size_of::<UiPathVertex>()) as u64,
-                api::BufferUsages::STORAGE | api::BufferUsages::COPY_DST,
+                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
             )?);
             self.bytes.clear();
         }
@@ -48,7 +48,10 @@ impl UiPathGpuBuffer {
                         resource: api::BindingResource::Buffer(api::BufferBinding {
                             buffer: view,
                             offset: 0,
-                            size: api::BufferSize::new(super::VIEW_MATRIX_SIZE),
+                            size: {
+                                let size = super::VIEW_MATRIX_SIZE;
+                                (size > 0).then_some(size)
+                            },
                         }),
                     },
                     api::BindGroupEntry {

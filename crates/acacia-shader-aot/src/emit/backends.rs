@@ -2,7 +2,9 @@
 //! writers. The option choices mirror what wgpu's Metal and Vulkan HALs use
 //! at their defaults; exact parity with wgpu internals is not a goal.
 
-use super::{EmittedEntryPoint, EntryPointStage};
+use acacia_rhi::ShaderStage;
+
+use super::EmittedEntryPoint;
 
 #[path = "vulkan_spirv.rs"]
 mod vulkan_spirv;
@@ -418,11 +420,11 @@ fn spirv_string(words: &[u32]) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "SPIR-V extension name is not UTF-8".to_string())
 }
 
-pub(super) fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointStage, String> {
+pub(super) fn entry_point_stage(stage: naga::ShaderStage) -> Result<ShaderStage, String> {
     match stage {
-        naga::ShaderStage::Vertex => Ok(EntryPointStage::Vertex),
-        naga::ShaderStage::Fragment => Ok(EntryPointStage::Fragment),
-        naga::ShaderStage::Compute => Ok(EntryPointStage::Compute),
+        naga::ShaderStage::Vertex => Ok(ShaderStage::Vertex),
+        naga::ShaderStage::Fragment => Ok(ShaderStage::Fragment),
+        naga::ShaderStage::Compute => Ok(ShaderStage::Compute),
         naga::ShaderStage::Task
         | naga::ShaderStage::Mesh
         | naga::ShaderStage::RayGeneration

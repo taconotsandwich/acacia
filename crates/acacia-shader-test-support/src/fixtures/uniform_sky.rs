@@ -11,7 +11,7 @@ pub(crate) fn uniform_sky(gpu: &GpuDevice, irradiance: f32) -> EnvironmentLighti
             .create_buffer_init(&api::BufferInitDescriptor {
                 label: Some("uniform fixture sky"),
                 contents: bytemuck::cast_slice(&coefficients),
-                usage: api::BufferUsages::UNIFORM,
+                usage: acacia_rhi::BufferUsages::UNIFORM,
             })
             .unwrap(),
         version: 1,

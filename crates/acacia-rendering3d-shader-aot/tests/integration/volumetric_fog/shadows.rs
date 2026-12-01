@@ -1,18 +1,17 @@
 //! The fog consumer reads the same persistent array layout as surface lighting.
 //! Opposite depths in unused layers make a wrong layer observably wrong.
 use super::*;
-use acacia_gpu::api::{
-    CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp,
-    TextureViewDescriptor, TextureViewDimension,
-};
-use acacia_gpu::{BufferStore, Extent3d, TextureDimension, TextureHandle, TextureUsages};
+use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor};
+use acacia_gpu::{BufferStore, GpuTextureId};
 use acacia_light3d::shadow::{ShadowBuffer, ShadowUniformBuffer};
+use acacia_rhi::{AttachmentOps, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
+use acacia_rhi::{Extent3d, TextureDimension, TextureUsages};
 use bytemuck::Zeroable;
 
 struct ShadowMaps {
-    cascades: TextureHandle,
-    points: TextureHandle,
-    spots: TextureHandle,
+    cascades: GpuTextureId,
+    points: GpuTextureId,
+    spots: GpuTextureId,
     clustered: bool,
 }
 impl Resource for ShadowMaps {}
@@ -51,22 +50,20 @@ fn depth_array(
     layers: u32,
     selected: std::ops::Range<u32>,
     depth: f32,
-) -> TextureHandle {
+) -> GpuTextureId {
     let handle = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "fog_shadow_array",
-            size: Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            Extent3d {
                 width: 4,
                 height: 4,
                 depth_or_array_layers: layers,
             },
-            format: TextureFormat::Depth32Float,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Depth32Float,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("fog_shadow_array"),
     );
     let texture = textures.texture(handle).unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -82,7 +79,7 @@ fn depth_array(
         encoder.begin_render_pass(&RenderPassDescriptor {
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: &view,
-                depth_ops: Some(Operations {
+                depth_ops: Some(AttachmentOps {
                     load: LoadOp::Clear(if selected.contains(&layer) { depth } else { 1.0 - depth }),
                     store: StoreOp::Store,
                 }),

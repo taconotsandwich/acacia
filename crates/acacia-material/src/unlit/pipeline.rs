@@ -15,10 +15,10 @@ pub struct UnlitPipelineRes {
     cutoff_pipeline_double_sided: RenderPipelineRequest,
     /// Double-sided variant of [`Self::blend_pipeline`].
     blend_pipeline_double_sided: RenderPipelineRequest,
-    pub camera_bg_layout: BindGroupLayoutHandle,
-    pub media_camera_bg_layout: BindGroupLayoutHandle,
-    pub model_bg_layout: BindGroupLayoutHandle,
-    pub material_bg_layout: BindGroupLayoutHandle,
+    pub camera_bg_layout: GpuBindGroupLayoutId,
+    pub media_camera_bg_layout: GpuBindGroupLayoutId,
+    pub model_bg_layout: GpuBindGroupLayoutId,
+    pub material_bg_layout: GpuBindGroupLayoutId,
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// Opaque pipeline compiled with the `GPU_DRIVEN_INSTANCING` define and a
     /// two-binding group-2 layout (instances + visible_indices). Selected by
@@ -55,8 +55,8 @@ impl UnlitPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &mut BindGroupStore,
-        camera_layouts: [BindGroupLayoutHandle; 2],
-        model_bg_layout: BindGroupLayoutHandle,
+        camera_layouts: [GpuBindGroupLayoutId; 2],
+        model_bg_layout: GpuBindGroupLayoutId,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let material_bg_layout = UnlitMaterial::bind_group_layout(gpu, bind_groups);
@@ -100,9 +100,9 @@ impl UnlitPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
-        camera_layouts: [BindGroupLayoutHandle; 2],
-        model_bg_layout: BindGroupLayoutHandle,
-        material_bg_layout: BindGroupLayoutHandle,
+        camera_layouts: [GpuBindGroupLayoutId; 2],
+        model_bg_layout: GpuBindGroupLayoutId,
+        material_bg_layout: GpuBindGroupLayoutId,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let [camera_bg_layout, media_camera_bg_layout] = camera_layouts;
@@ -123,10 +123,8 @@ impl UnlitPipelineRes {
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
         let material_layout = bind_groups.get_layout(material_bg_layout).unwrap();
 
-        let empty_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("empty"),
-            entries: &[],
-        })?;
+        let empty_layout =
+            gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(Vec::new()).with_label("empty"))?;
 
         let empty_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("empty"),
@@ -155,9 +153,9 @@ impl UnlitPipelineRes {
 
         let make_pipeline = |label: &str,
                              module: &acacia_gpu::api::ShaderModule,
-                             blend: Option<acacia_gpu::api::BlendState>,
+                             blend: Option<acacia_rhi::BlendState>,
                              depth_write: bool,
-                             cull_mode: Option<acacia_gpu::api::Face>|
+                             cull_mode: Option<acacia_rhi::Face>|
          -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
             RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
@@ -175,27 +173,27 @@ impl UnlitPipelineRes {
                 fragment: Some(acacia_gpu::api::FragmentState {
                     module,
                     entry_point: Some("fs_main"),
-                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    targets: &[Some(acacia_rhi::ColorTargetState {
                         format: hdr_format,
                         blend,
-                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                        write_mask: acacia_rhi::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: acacia_gpu::api::PrimitiveState {
-                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
                     cull_mode,
                     ..Default::default()
                 },
-                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(depth_write),
                     depth_compare: Some(acacia_core::CompareFunction::Less),
-                    stencil: acacia_gpu::api::StencilState::default(),
-                    bias: acacia_gpu::api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: acacia_gpu::api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: sample_count,
                     ..Default::default()
                 },
@@ -204,13 +202,13 @@ impl UnlitPipelineRes {
             })
         };
 
-        let cull_back = Some(acacia_gpu::api::Face::Back);
+        let cull_back = Some(acacia_rhi::Face::Back);
         let opaque_pipeline = make_pipeline("unlit_opaque", &shader_module, None, true, cull_back)?;
         let cutoff_pipeline = make_pipeline("unlit_cutoff", &shader_module, None, true, cull_back)?;
         let blend_pipeline = make_pipeline(
             "unlit_blend",
             &shader_module,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+            Some(acacia_rhi::BlendState::ALPHA_BLENDING),
             false,
             cull_back,
         )?;
@@ -221,7 +219,7 @@ impl UnlitPipelineRes {
         let blend_pipeline_double_sided = make_pipeline(
             "unlit_blend_double_sided",
             &shader_module,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+            Some(acacia_rhi::BlendState::ALPHA_BLENDING),
             false,
             None,
         )?;
@@ -252,10 +250,10 @@ impl UnlitPipelineRes {
             package: &gpu_driven_package,
         })?;
 
-        let gpu_driven_instance_bgl = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("instance_buffer_gpu_driven"),
-            entries: &crate::binding_layouts::instance_entries(true),
-        })?;
+        let gpu_driven_instance_bgl = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::instance_entries(true).to_vec())
+                .with_label("instance_buffer_gpu_driven"),
+        )?;
 
         let gpu_driven_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: camera_layout,
@@ -277,27 +275,27 @@ impl UnlitPipelineRes {
             fragment: Some(acacia_gpu::api::FragmentState {
                 module: &gpu_driven_shader_module,
                 entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
+                targets: &[Some(acacia_rhi::ColorTargetState {
                     format: hdr_format,
                     blend: None,
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    write_mask: acacia_rhi::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            primitive: acacia_rhi::PrimitiveState {
+                topology: acacia_rhi::PrimitiveTopology::TriangleList,
                 front_face: acacia_core::FrontFace::Ccw,
-                cull_mode: Some(acacia_gpu::api::Face::Back),
+                cull_mode: Some(acacia_rhi::Face::Back),
                 ..Default::default()
             },
-            depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+            depth_stencil: Some(acacia_rhi::DepthStencilState {
                 format: depth_format,
                 depth_write_enabled: Some(true),
                 depth_compare: Some(acacia_core::CompareFunction::Less),
-                stencil: acacia_gpu::api::StencilState::default(),
-                bias: acacia_gpu::api::DepthBiasState::default(),
+                stencil: acacia_rhi::StencilState::default(),
+                bias: acacia_rhi::DepthBiasState::default(),
             }),
-            multisample: acacia_gpu::api::MultisampleState {
+            multisample: acacia_rhi::MultisampleState {
                 count: sample_count,
                 ..Default::default()
             },
@@ -312,9 +310,9 @@ impl UnlitPipelineRes {
         // bindless features, so on adapters lacking them this is `None` and the
         // gated bindless draw branch is simply never taken (transparent
         // fallback). The request creates a pipeline only when selected.
-        let bindless_features = acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-            | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-            | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+        let bindless_features = acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+            | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+            | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
         let (bindless_pipeline, bindless_textures_bgl) = if gpu.features().contains(bindless_features) {
             let mut bindless_defines = BTreeSet::new();
             bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
@@ -326,10 +324,12 @@ impl UnlitPipelineRes {
             })?;
 
             // Retain this layout for both the pipeline and its material registry.
-            let bindless_textures_bgl = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("bindless_textures"),
-                entries: &crate::binding_layouts::bindless_entries(crate::bindless::DEFAULT_BINDLESS_CAPACITY),
-            })?;
+            let bindless_textures_bgl = gpu.create_bind_group_layout(
+                &acacia_rhi::BindGroupLayoutDescriptor::new(
+                    crate::binding_layouts::bindless_entries(crate::bindless::DEFAULT_BINDLESS_CAPACITY).to_vec(),
+                )
+                .with_label("bindless_textures"),
+            )?;
 
             // The material group selects the bindless layout for this variant.
             let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
@@ -352,27 +352,27 @@ impl UnlitPipelineRes {
                 fragment: Some(acacia_gpu::api::FragmentState {
                     module: &bindless_shader_module,
                     entry_point: Some("fs_main"),
-                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    targets: &[Some(acacia_rhi::ColorTargetState {
                         format: hdr_format,
                         blend: None,
-                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                        write_mask: acacia_rhi::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: acacia_gpu::api::PrimitiveState {
-                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
-                    cull_mode: Some(acacia_gpu::api::Face::Back),
+                    cull_mode: Some(acacia_rhi::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(true),
                     depth_compare: Some(acacia_core::CompareFunction::Less),
-                    stencil: acacia_gpu::api::StencilState::default(),
-                    bias: acacia_gpu::api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: acacia_gpu::api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: sample_count,
                     ..Default::default()
                 },

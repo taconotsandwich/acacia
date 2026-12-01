@@ -3,11 +3,11 @@ use super::*;
 fn graph_with_side_effect(kind: crate::pass::PassKind, enabled: bool) -> RenderGraph {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_compute_pass("inputs", |b| {
-        b.write_color("depth", acacia_gpu::TextureFormat::R32Float);
-        b.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 16);
+        b.write_color("depth", acacia_rhi::TextureFormat::R32Float);
+        b.write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 16);
     });
     graph.add_pass("before", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     let setup = |b: &mut crate::PassBuilder<'_>| {
         b.read("depth");
@@ -21,7 +21,7 @@ fn graph_with_side_effect(kind: crate::pass::PassKind, enabled: bool) -> RenderG
         crate::pass::PassKind::Compute => graph.add_compute_pass("external_write", setup),
     };
     graph.add_pass("after", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.set_output("color");
     graph
@@ -82,7 +82,7 @@ fn side_effects_without_reads_or_tracked_outputs_remain_live() {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_compute_pass("external_only", |b| b.set_side_effect());
     graph.add_pass("output", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.set_output("color");
     let compiled = graph.compile().unwrap();

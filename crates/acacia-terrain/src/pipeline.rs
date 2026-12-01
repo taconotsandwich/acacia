@@ -29,13 +29,15 @@ use std::collections::BTreeSet;
 
 use acacia_core::CompareFunction;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType,
-    ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, FragmentState, MultisampleState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat,
-    VertexState,
+    BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendState, BufferBindingType, ColorTargetState,
+    ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderStages,
+    StencilState, TextureFormat,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
@@ -265,9 +267,8 @@ pub fn compile_debug_shader(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<
 
 /// Group 0: view uniform.
 pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.terrain.view_bgl"),
-        entries: &[BindGroupLayoutEntry {
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
             binding: 0,
             visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
             ty: BindingType::Buffer {
@@ -276,8 +277,9 @@ pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErr
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })
+        }])
+        .with_label("acacia.terrain.view_bgl"),
+    )
 }
 
 /// Group 1: per-frame uniform (binding 0) + per-ring uniform with
@@ -287,9 +289,8 @@ pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErr
 /// the frame and layer-params bindings are constant for the whole
 /// terrain so they're bound once per terrain.
 pub fn frame_ring_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.terrain.frame_ring_bgl"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
@@ -320,8 +321,9 @@ pub fn frame_ring_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, 
                 },
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label("acacia.terrain.frame_ring_bgl"),
+    )
 }
 
 // ---------------------------------------------------------------------------

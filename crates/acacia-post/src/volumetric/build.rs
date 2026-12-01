@@ -60,9 +60,9 @@ macro_rules! volumetric_build {
                 b.read_buffer("light_cluster_params");
                 b.write_buffer(
                     "volumetric_cluster_params",
-                    acacia_gpu::BufferUsages::STORAGE
-                        | acacia_gpu::BufferUsages::UNIFORM
-                        | acacia_gpu::BufferUsages::COPY_DST,
+                    acacia_rhi::BufferUsages::STORAGE
+                        | acacia_rhi::BufferUsages::UNIFORM
+                        | acacia_rhi::BufferUsages::COPY_DST,
                     LIGHT_CLUSTER_PARAMS_BYTES,
                 );
                 b.set_compute_execute(move |ctx, res| {
@@ -135,7 +135,7 @@ macro_rules! volumetric_build {
                 b.read_buffer("light_clusters");
                 b.read_buffer("light_cluster_indices");
             }
-            b.write_buffer("froxel_grid", acacia_gpu::BufferUsages::STORAGE, buffer_size);
+            b.write_buffer("froxel_grid", acacia_rhi::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&fg_id) = res.resource_names.get("froxel_grid") else {
                     tracing::warn!("volumetric_scatter: froxel_grid resource not found");
@@ -204,7 +204,7 @@ macro_rules! volumetric_build {
                     let handle = res.allocations.texture_handle(id)?;
                     let texture = res.textures.texture(handle).ok()?;
                     Some(texture.create_view(&TextureViewDescriptor {
-                        label: Some("volumetric_shadow_view"),
+                        label: Some("volumetric_shadow_view".into()),
                         dimension: Some(dimension),
                         ..Default::default()
                     }))

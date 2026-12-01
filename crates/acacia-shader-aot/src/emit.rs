@@ -28,6 +28,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use acacia_rhi::ShaderStage;
 use acacia_shader::validate_variant_set;
 
 use acacia_shader_groups::CrateRegistry;
@@ -36,7 +37,7 @@ use backends::{emit_msl, emit_spirv, parse_and_validate, resolve_overrides};
 
 pub use reflect::{
     BindingArraySize, BindingType, ReflectedBinding, ReflectedEntryPoint, ReflectedGroup, StorageTextureAccess,
-    TextureSampleType, TextureViewDimension, VariantReflection,
+    TextureSampleType, VariantReflection,
 };
 
 /// One emission backend.
@@ -75,20 +76,10 @@ impl fmt::Display for EmitTarget {
     }
 }
 
-/// Pipeline stage of one entry point. The engine corpus only authors these
-/// three; task/mesh stages are rejected during emission.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EntryPointStage {
-    Vertex,
-    Fragment,
-    Compute,
-}
-
 /// One entry point of an emitted artifact.
 #[derive(Debug, Clone)]
 pub struct EmittedEntryPoint {
-    pub stage: EntryPointStage,
+    pub stage: ShaderStage,
     /// Entry point name in the composed WGSL.
     pub name: String,
     /// Name in the emitted artifact. SPIR-V keeps WGSL names; MSL may rename

@@ -37,30 +37,31 @@ impl CloudNoiseState {
 }
 
 pub(crate) fn upload_volume(gpu: &GpuDevice, size: u32, data: &[u8]) -> Result<api::Texture, GpuError> {
-    let extent = api::Extent3d {
+    let extent = acacia_rhi::Extent3d {
         width: size,
         height: size,
         depth_or_array_layers: size,
     };
-    let texture = gpu.create_texture(&api::TextureDescriptor {
-        label: Some("cloud noise"),
-        size: extent,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: api::TextureDimension::D3,
-        format: api::TextureFormat::Rgba8Unorm,
-        usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST | api::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })?;
+    let texture = gpu.create_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            extent,
+            acacia_rhi::TextureDimension::D3,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING
+                | acacia_rhi::TextureUsages::COPY_DST
+                | acacia_rhi::TextureUsages::COPY_SRC,
+        )
+        .with_label("cloud noise"),
+    )?;
     gpu.write_texture(
         api::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,
-            origin: api::Origin3d::default(),
-            aspect: api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         data,
-        api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(size * 4),
             rows_per_image: Some(size),

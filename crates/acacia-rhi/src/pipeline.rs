@@ -127,11 +127,23 @@ pub struct VertexAttribute {
     pub shader_location: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VertexBufferLayout {
     pub array_stride: u64,
     pub step_mode: VertexStepMode,
     pub attributes: Vec<VertexAttribute>,
+}
+
+impl VertexBufferLayout {
+    /// Creates a vertex buffer layout from stride, step mode, and attributes.
+    #[must_use]
+    pub fn new(array_stride: u64, step_mode: VertexStepMode, attributes: impl Into<Vec<VertexAttribute>>) -> Self {
+        Self {
+            array_stride,
+            step_mode,
+            attributes: attributes.into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

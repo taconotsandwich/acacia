@@ -19,7 +19,7 @@ pub struct StylizedPipelineRes {
     cutoff_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
     blend_pipeline_crossfade: RenderPipelineRequest,
-    pub material_bg_layout: BindGroupLayoutHandle,
+    pub material_bg_layout: GpuBindGroupLayoutId,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
     layouts: ForwardPipelineLayouts,
@@ -61,7 +61,7 @@ impl StylizedPipelineRes {
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
         layouts: ForwardPipelineLayouts,
-        material_bg_layout: BindGroupLayoutHandle,
+        material_bg_layout: GpuBindGroupLayoutId,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let shader_package = crate::shader_package::fixed(shaders, "stylized_forward")?;
@@ -104,7 +104,7 @@ impl StylizedPipelineRes {
 
         let make_pipeline = |label: &str,
                              module: &acacia_gpu::api::ShaderModule,
-                             blend: Option<acacia_gpu::api::BlendState>,
+                             blend: Option<acacia_rhi::BlendState>,
                              depth_write: bool|
          -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
             RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
@@ -123,27 +123,27 @@ impl StylizedPipelineRes {
                 fragment: Some(acacia_gpu::api::FragmentState {
                     module,
                     entry_point: Some("fs_main"),
-                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    targets: &[Some(acacia_rhi::ColorTargetState {
                         format: target_settings.hdr_format,
                         blend,
-                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                        write_mask: acacia_rhi::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: acacia_gpu::api::PrimitiveState {
-                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
                     cull_mode: None,
                     ..Default::default()
                 },
-                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: target_settings.depth_format,
                     depth_write_enabled: Some(depth_write),
                     depth_compare: Some(acacia_core::CompareFunction::Less),
-                    stencil: acacia_gpu::api::StencilState::default(),
-                    bias: acacia_gpu::api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: acacia_gpu::api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: target_settings.sample_count,
                     ..Default::default()
                 },
@@ -158,7 +158,7 @@ impl StylizedPipelineRes {
             blend_pipeline: make_pipeline(
                 "stylized_blend",
                 &shader_module,
-                Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                Some(acacia_rhi::BlendState::ALPHA_BLENDING),
                 false,
             )?,
             opaque_pipeline_crossfade: make_pipeline(
@@ -176,7 +176,7 @@ impl StylizedPipelineRes {
             blend_pipeline_crossfade: make_pipeline(
                 "stylized_blend_crossfade",
                 &crossfade_shader_module,
-                Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                Some(acacia_rhi::BlendState::ALPHA_BLENDING),
                 false,
             )?,
             material_bg_layout,

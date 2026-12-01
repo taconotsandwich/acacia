@@ -10,7 +10,7 @@
 //! that share of the pixel from the current frame. Every other pixel keeps
 //! the clear's zero and resolves as usual.
 
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 /// The graph texture the reactive coverage is written to.
 pub const REACTIVE: &str = "reactive";

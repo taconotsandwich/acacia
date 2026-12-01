@@ -1,8 +1,8 @@
 use acacia_ecs::World;
-use acacia_gpu::handle::Handle;
 use acacia_gpu::render_texture::{RenderTexture, RenderTextureRegistry};
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
-use acacia_gpu::{Extent3d, TexelCopyBufferLayout, TextureFormat};
+use acacia_rhi::Handle;
+use acacia_rhi::{BufferDataLayout, Extent3d, TextureFormat};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -23,8 +23,8 @@ pub extern "C" fn acacia_graphics_blit(src: u64, dst: u64) -> StatusCode {
 }
 
 fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> StatusCode {
-    let src_handle: Handle<RuntimeTexture> = Handle::from_bits(src);
-    let dst_handle: Handle<RenderTexture> = Handle::from_bits(dst);
+    let src_handle: Handle<RuntimeTexture> = Handle::from_bits(src).unwrap_or(Handle::PLACEHOLDER);
+    let dst_handle: Handle<RenderTexture> = Handle::from_bits(dst).unwrap_or(Handle::PLACEHOLDER);
     let (src_width, src_height, src_format, src_pixels) = {
         let textures = world.resource::<Tex2DRegistry>();
         let Some(texture) = textures.get(src_handle) else {
@@ -73,7 +73,7 @@ fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> Stat
         gpu,
         target.color_texture,
         &target_pixels,
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(target.width * bytes_per_pixel),
             rows_per_image: Some(target.height),

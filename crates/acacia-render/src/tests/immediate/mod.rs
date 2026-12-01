@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2};
 
@@ -83,20 +83,20 @@ fn features_register_on_opposite_sides_of_presentation() {
 
     let mut graph = RenderGraph::new(128, 128);
     graph.add_pass("scene", |builder| {
-        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
-        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+        builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     graph.add_pass("diffusion", |builder| {
         builder.read("hdr");
-        builder.write_color("sss_hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        builder.write_color("sss_hdr", acacia_rhi::TextureFormat::Rgba16Float);
         builder.publish_scene_color("sss_hdr");
     });
     ImmediateDepthFeature.build(&mut graph, &world);
     graph.add_pass("tonemap", |builder| {
         builder.read_scene_color();
-        builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
         builder.read("ldr");
         builder.write_to("swapchain");
@@ -131,8 +131,8 @@ fn depth_feature_draws_vertex_colours_as_authored_under_any_exposure() {
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
-        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
-        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+        builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     let pass_count = graph.pass_count();
 
@@ -174,15 +174,15 @@ fn a_jittered_view_marks_what_its_depth_tested_primitives_cover_reactive() {
 
         let mut graph = RenderGraph::new(64, 64);
         graph.add_pass("scene", |builder| {
-            builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
-            builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+            builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+            builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
         });
         ImmediateDepthFeature.build(&mut graph, &world);
         assert_eq!(graph.has_resource(REACTIVE), jitters, "jitters {jitters}");
 
         // The resolve that jitters the view reads the reactive pixels.
         let reactive = graph.has_resource(REACTIVE);
-        graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+        graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
         graph.add_pass("resolve", |builder| {
             builder.read("hdr");
             if reactive {
@@ -223,10 +223,10 @@ fn a_2d_view_draws_overlay_primitives_without_the_3d_depth_pass() {
 
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
-        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
-        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+        builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     let pass_count = graph.pass_count();
 
     ImmediateDepthFeature.build(&mut graph, &world);

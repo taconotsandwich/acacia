@@ -14,7 +14,7 @@ fn upload_buffer_reuses_capacity_and_skips_unchanged_payloads() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let usage = acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST;
+    let usage = acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST;
     let mut buffer = GpuUploadBuffer::new(usage);
 
     buffer.write(&gpu, "tilemap-test", &[1; 16], true).unwrap();

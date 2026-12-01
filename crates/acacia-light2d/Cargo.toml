@@ -20,6 +20,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }

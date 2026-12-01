@@ -62,7 +62,7 @@ pub struct UnlitBatchInput {
     /// (`params.has_texture == 0`): the slot is left to the white fallback in
     /// the texture array and the fragment never samples it (the `has_texture`
     /// gate skips the sample), exactly like the legacy non-bindless path.
-    pub albedo_texture: Option<TextureHandle>,
+    pub albedo_texture: Option<GpuTextureId>,
     /// The material's per-slot params (base_color / tiling / offset /
     /// alpha_cutoff / has_texture), uploaded into the bindless params storage
     /// buffer at this material's slot and read per-instance by the fragment.
@@ -104,7 +104,7 @@ pub struct UnlitBatches {
 /// `PositionNormalUv` layout, so a mesh in any other format cannot be batched
 /// (it stays on the legacy path, which sets its own per-draw vertex buffer).
 fn is_eligible_format(mesh: &GpuMesh) -> bool {
-    mesh.vertex_format == VertexFormat::PositionNormalUv
+    mesh.vertex_format == MeshVertexAttributes::PositionNormalUv
 }
 
 /// Dense first-appearance index for batch/material keys.
@@ -152,8 +152,8 @@ where
 /// `shininess`, come from the same [`BindlessTextures`] regardless of the
 /// fragment shader that reads them).
 pub(crate) struct BatchResources {
-    pub unified_vertex: BufferHandle,
-    pub unified_index: BufferHandle,
+    pub unified_vertex: GpuBufferId,
+    pub unified_index: GpuBufferId,
     pub batch_count: u32,
     pub instances: InstanceBuffer,
     pub bindless_textures: BindlessTextures,
@@ -269,19 +269,19 @@ pub(crate) fn build_batch_resources(
 
     let unified_vertex = buffers.create(
         gpu,
-        &acacia_gpu::BufferDescriptor {
-            label: "gpu_driven_unified_vertex",
-            size: total_vertex_bytes.max(vertex_stride),
-            usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
-        },
+        &acacia_rhi::BufferDescriptor::labeled(
+            "gpu_driven_unified_vertex",
+            total_vertex_bytes.max(vertex_stride),
+            acacia_rhi::BufferUsages::VERTEX | acacia_rhi::BufferUsages::COPY_DST,
+        ),
     );
     let unified_index = buffers.create(
         gpu,
-        &acacia_gpu::BufferDescriptor {
-            label: "gpu_driven_unified_index",
-            size: total_index_bytes.max(index_stride),
-            usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
-        },
+        &acacia_rhi::BufferDescriptor::labeled(
+            "gpu_driven_unified_index",
+            total_index_bytes.max(index_stride),
+            acacia_rhi::BufferUsages::INDEX | acacia_rhi::BufferUsages::COPY_DST,
+        ),
     );
 
     let mut args: Vec<DrawIndexedIndirectArgs> = Vec::with_capacity(batch_geom.len());
@@ -387,12 +387,12 @@ pub fn build_unlit_batches(
 
 impl UnlitBatches {
     /// The unified vertex buffer handle (or `None` if somehow homogeneous).
-    pub fn vertex_buffer(&self) -> Option<BufferHandle> {
+    pub fn vertex_buffer(&self) -> Option<GpuBufferId> {
         self.gpu_driven_draw.batches.as_ref().map(|b| b.vertex_buffer)
     }
 
     /// The unified index buffer handle.
-    pub fn index_buffer(&self) -> Option<BufferHandle> {
+    pub fn index_buffer(&self) -> Option<GpuBufferId> {
         self.gpu_driven_draw.batches.as_ref().map(|b| b.index_buffer)
     }
 

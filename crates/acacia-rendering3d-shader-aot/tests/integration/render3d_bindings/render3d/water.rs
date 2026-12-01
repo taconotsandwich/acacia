@@ -10,10 +10,8 @@ use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, ColorWrites, FragmentState, MultisampleState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, RenderPipeline, RenderPipelineDescriptor,
-    ShaderModuleDescriptor, ShaderStages, TextureSampleType, TextureViewDimension, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
 use acacia_light3d::DirectionalLight3D;
@@ -23,6 +21,10 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, MultisampleState,
+    PrimitiveState, ShaderStages, TextureSampleType, TextureViewDimension,
+};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_groups::ShaderRegistry;
 use acacia_shader_test_support::{loaded, portable_gpu, shader_backend, shared_library};
@@ -486,9 +488,8 @@ impl DepthProbe {
             .get_layout(world.resource::<CameraUniformBuffer>().layout)
             .unwrap();
         let layout = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some("water_depth_probe"),
-                entries: &[BindGroupLayoutEntry {
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::FRAGMENT,
                     ty: BindingType::Texture {
@@ -497,8 +498,9 @@ impl DepthProbe {
                         multisampled: false,
                     },
                     count: None,
-                }],
-            })
+                }])
+                .with_label("water_depth_probe"),
+            )
             .unwrap();
         let pipeline_layout = gpu
             .create_pipeline_layout(&PipelineLayoutDescriptor {

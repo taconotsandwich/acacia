@@ -2,16 +2,19 @@ mod scene;
 
 use super::history::{each_device, read_texture_center};
 use crate::lighting::direct::scene::shader_library;
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType, BufferDescriptor, CommandEncoderDescriptor,
-    ComputePassDescriptor, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TexelCopyTextureInfo, Texture,
-    TextureDescriptor, TextureDimension, TextureViewDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding,
+    CommandEncoderDescriptor, ComputePassDescriptor, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor, TexelCopyTextureInfo, Texture,
 };
-use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, Origin3d, ShaderStages, TexelCopyBufferLayout, TextureAspect, TextureFormat,
-    TextureSampleType, TextureUsages, TextureViewDimension,
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor,
+    StorageTextureAccess, TextureDescriptor, TextureDimension, TextureViewDescriptor,
+};
+use acacia_rhi::{
+    BufferDataLayout, BufferUsages, Extent3d, Origin3d, ShaderStages, TextureAspect, TextureFormat, TextureSampleType,
+    TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, VariantKey};
 use glam::{Mat4, Vec3, Vec4};
@@ -50,9 +53,8 @@ impl Kernel {
             count: None,
         };
         let layout = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some("ssr_kernel_geometry"),
-                entries: &[
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(vec![
                     sampled(0),
                     sampled(1),
                     sampled(2),
@@ -70,8 +72,9 @@ impl Kernel {
                     buffer(5, BufferBindingType::Uniform),
                     sampled(6),
                     buffer(8, BufferBindingType::Storage { read_only: true }),
-                ],
-            })
+                ])
+                .with_label("ssr_kernel_geometry"),
+            )
             .unwrap();
         let module = gpu
             .create_shader_module(&ShaderModuleDescriptor {
@@ -233,11 +236,11 @@ fn whole(binding: u32, buffer: &Buffer) -> BindGroupEntry<'_> {
 
 fn buffer(gpu: &GpuDevice, bytes: &[u8], usage: BufferUsages) -> Buffer {
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("ssr_kernel_geometry"),
-            size: bytes.len() as u64,
-            usage: usage | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "ssr_kernel_geometry",
+            bytes.len() as u64,
+            usage | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     gpu.write_buffer(&buffer, 0, bytes).unwrap();
     buffer
@@ -250,20 +253,19 @@ fn texture(gpu: &GpuDevice, size: u32, format: TextureFormat, bytes: Option<&[u8
         depth_or_array_layers: 1,
     };
     let texture = gpu
-        .create_texture(&TextureDescriptor {
-            label: Some("ssr_kernel_geometry"),
-            size: extent,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format,
-            usage: if bytes.is_some() {
-                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST
-            } else {
-                TextureUsages::STORAGE_BINDING | TextureUsages::COPY_SRC
-            },
-            view_formats: &[],
-        })
+        .create_texture(
+            &TextureDescriptor::new(
+                extent,
+                TextureDimension::D2,
+                format,
+                if bytes.is_some() {
+                    TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST
+                } else {
+                    TextureUsages::STORAGE_BINDING | TextureUsages::COPY_SRC
+                },
+            )
+            .with_label("ssr_kernel_geometry"),
+        )
         .unwrap();
     if let Some(bytes) = bytes {
         assert_eq!(bytes.len() % (size * size) as usize, 0);
@@ -275,7 +277,7 @@ fn texture(gpu: &GpuDevice, size: u32, format: TextureFormat, bytes: Option<&[u8
                 aspect: TextureAspect::All,
             },
             bytes,
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(bytes.len() as u32 / size),
                 rows_per_image: Some(size),

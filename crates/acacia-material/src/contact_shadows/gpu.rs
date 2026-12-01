@@ -1,12 +1,12 @@
 use acacia_ecs::World;
-use acacia_gpu::{BindGroupLayoutHandle, GpuDeviceId, GpuError, api};
+use acacia_gpu::{GpuBindGroupLayoutId, GpuDeviceId, GpuError, api};
 use acacia_render::RenderResources;
 use acacia_shader::ShaderVariantCache;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct PipelineKey {
     pub device: GpuDeviceId,
-    pub layouts: [BindGroupLayoutHandle; 2],
+    pub layouts: [GpuBindGroupLayoutId; 2],
 }
 
 pub(super) struct ContactPipeline {
@@ -26,47 +26,47 @@ impl ContactPipeline {
             label: Some("contact_shadows"),
             package: &package,
         })?;
-        let entry = |binding, ty| api::BindGroupLayoutEntry {
+        let entry = |binding, ty| acacia_rhi::BindGroupLayoutEntry {
             binding,
-            visibility: api::ShaderStages::COMPUTE,
+            visibility: acacia_rhi::ShaderStages::COMPUTE,
             ty,
             count: None,
         };
-        let sampled = api::BindingType::Texture {
-            sample_type: api::TextureSampleType::Float { filterable: false },
-            view_dimension: api::TextureViewDimension::D2,
+        let sampled = acacia_rhi::BindingType::Texture {
+            sample_type: acacia_rhi::TextureSampleType::Float { filterable: false },
+            view_dimension: acacia_rhi::TextureViewDimension::D2,
             multisampled: false,
         };
-        let layout = res.gpu.create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("contact_shadows"),
-            entries: &[
+        let layout = res.gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
                 entry(0, sampled),
                 entry(
                     1,
-                    api::BindingType::Texture {
-                        sample_type: api::TextureSampleType::Uint,
-                        view_dimension: api::TextureViewDimension::D2,
+                    acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Uint,
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                         multisampled: false,
                     },
                 ),
                 entry(
                     2,
-                    api::BindingType::StorageTexture {
-                        access: api::StorageTextureAccess::WriteOnly,
-                        format: api::TextureFormat::Rg32Uint,
-                        view_dimension: api::TextureViewDimension::D2,
+                    acacia_rhi::BindingType::StorageTexture {
+                        access: acacia_rhi::StorageTextureAccess::WriteOnly,
+                        format: acacia_rhi::TextureFormat::Rg32Uint,
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                     },
                 ),
                 entry(
                     3,
-                    api::BindingType::Buffer {
-                        ty: api::BufferBindingType::Uniform,
+                    acacia_rhi::BindingType::Buffer {
+                        ty: acacia_rhi::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
                 ),
-            ],
-        })?;
+            ])
+            .with_label("contact_shadows"),
+        )?;
         let pipeline_layout = res.gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
             label: Some("contact_shadows"),
             bind_group_layouts: &[

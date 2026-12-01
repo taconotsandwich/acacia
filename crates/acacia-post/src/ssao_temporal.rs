@@ -22,9 +22,11 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::World;
-use acacia_gpu::api::{Texture, TextureDescriptor};
-use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
+use acacia_gpu::api::Texture;
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::CurrentViewHistory;
+use acacia_rhi::TextureDescriptor;
+use acacia_rhi::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use glam::{Mat4, Vec2, Vec3};
 
 /// Half-resolution down-scale applied to AO targets (must match the
@@ -203,25 +205,22 @@ impl SsaoTemporalState {
 }
 
 fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(&TextureDescriptor {
-        label: Some(label),
-        size: Extent3d {
-            width: width.max(1),
-            height: height.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::R32Float,
-        // Sampled by the temporal-resolve pass and written by the
-        // history-population copy dispatch; COPY_DST lets tests seed it.
-        usage: TextureUsages::TEXTURE_BINDING
-            | TextureUsages::STORAGE_BINDING
-            | TextureUsages::COPY_DST
-            | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: width.max(1),
+                height: height.max(1),
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::R32Float,
+            TextureUsages::TEXTURE_BINDING
+                | TextureUsages::STORAGE_BINDING
+                | TextureUsages::COPY_DST
+                | TextureUsages::COPY_SRC,
+        )
+        .with_label(label),
+    )
 }
 
 /// Result of reprojecting a world position into a previous frame.

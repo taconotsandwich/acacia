@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{
-    GpuDevice, GpuDeviceId, TextureHandle,
+    GpuDevice, GpuDeviceId, GpuTextureId,
     api::{BindGroup, Texture},
 };
 use acacia_material::PipelineTarget;
@@ -46,7 +46,7 @@ struct PreparedCloudView {
     inputs: BindGroup,
     noise: Arc<[Texture; 2]>,
     physical: GpuClouds,
-    weather: TextureHandle,
+    weather: GpuTextureId,
     sky: history::CloudSkyKey,
     wind: glam::Vec2,
     time: f64,
@@ -196,7 +196,7 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: Cloud
         for name in [TRANSPORT, BACKGROUND] {
             builder.write_color_scaled_matching(
                 name,
-                acacia_gpu::api::TextureFormat::Rgba16Float,
+                acacia_rhi::TextureFormat::Rgba16Float,
                 "depth",
                 resolution_scale,
             );
@@ -204,7 +204,7 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: Cloud
         for name in [DEPTH, METADATA] {
             builder.write_color_scaled_matching(
                 name,
-                acacia_gpu::api::TextureFormat::Rgba32Float,
+                acacia_rhi::TextureFormat::Rgba32Float,
                 "depth",
                 resolution_scale,
             );

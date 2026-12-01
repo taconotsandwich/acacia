@@ -4,9 +4,7 @@ use acacia_app::{App, FrameExecution, MinimalPlugins};
 use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
-use acacia_gpu::{
-    BufferPool, BufferStore, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TexturePool, TextureStore,
-};
+use acacia_gpu::{BufferPool, BufferStore, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
 use acacia_loader::AssetServer;
 use acacia_particles2d::{CpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_render::{
@@ -14,6 +12,7 @@ use acacia_render::{
     RenderTargetSettings, ScreenSize,
 };
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, render2d_pipeline_system};
+use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, shader_backend, texture};

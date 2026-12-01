@@ -18,7 +18,7 @@ pub(crate) enum QualificationCapabilityFacts {
         backend_name: String,
         adapter_backend_index: u32,
         adapter_name: String,
-        device_class: acacia_gpu::DeviceClass,
+        device_class: acacia_rhi::DeviceClass,
         vendor_id: Option<u32>,
         device_id: Option<u32>,
         driver: Option<String>,
@@ -345,15 +345,15 @@ pub(super) const fn platform_target(value: WirePlatformTarget) -> PlatformTarget
     }
 }
 
-const fn device_class_to_domain(value: WireGpuDeviceClass) -> acacia_gpu::DeviceClass {
+const fn device_class_to_domain(value: WireGpuDeviceClass) -> acacia_rhi::DeviceClass {
     match value {
-        WireGpuDeviceClass::Integrated => acacia_gpu::DeviceClass::Integrated,
-        WireGpuDeviceClass::Discrete => acacia_gpu::DeviceClass::Discrete,
-        WireGpuDeviceClass::External => acacia_gpu::DeviceClass::External,
-        WireGpuDeviceClass::Virtual => acacia_gpu::DeviceClass::Virtual,
-        WireGpuDeviceClass::Software => acacia_gpu::DeviceClass::Software,
-        WireGpuDeviceClass::Other => acacia_gpu::DeviceClass::Other,
-        WireGpuDeviceClass::Unknown => acacia_gpu::DeviceClass::Unknown,
+        WireGpuDeviceClass::Integrated => acacia_rhi::DeviceClass::Integrated,
+        WireGpuDeviceClass::Discrete => acacia_rhi::DeviceClass::Discrete,
+        WireGpuDeviceClass::External => acacia_rhi::DeviceClass::External,
+        WireGpuDeviceClass::Virtual => acacia_rhi::DeviceClass::Virtual,
+        WireGpuDeviceClass::Software => acacia_rhi::DeviceClass::Software,
+        WireGpuDeviceClass::Other => acacia_rhi::DeviceClass::Other,
+        WireGpuDeviceClass::Unknown => acacia_rhi::DeviceClass::Unknown,
     }
 }
 

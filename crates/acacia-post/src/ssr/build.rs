@@ -59,7 +59,7 @@ macro_rules! ssr_build {
                 b.read("depth_linear");
                 b.write_buffer(
                     "ssr_hiz_pyramid",
-                    acacia_gpu::BufferUsages::STORAGE,
+                    acacia_rhi::BufferUsages::STORAGE,
                     hiz_buf_size,
                 );
                 b.set_compute_execute(move |ctx, res| {
@@ -180,7 +180,7 @@ macro_rules! ssr_build {
                 if source_frame.is_some() {
                     b.read("ssr_source_previous");
                 }
-                b.write_color(trace_name, acacia_gpu::TextureFormat::Rgba16Float);
+                b.write_color(trace_name, acacia_rhi::TextureFormat::Rgba16Float);
                 b.set_compute_execute(move |ctx, res| {
                     if trace_attempt
                         .as_ref()
@@ -407,7 +407,7 @@ macro_rules! ssr_build {
                 graph.add_compute_pass("ssr_temporal", |b| {
                     b.read("ssr_trace");
                     b.read("depth_linear");
-                    b.write_color("ssr_result", acacia_gpu::TextureFormat::Rgba16Float);
+                    b.write_color("ssr_result", acacia_rhi::TextureFormat::Rgba16Float);
                     b.set_compute_execute(move |ctx, res| {
                         if resolve_attempt.as_ref().is_some_and(|attempt| {
                             !attempt.stages_ready(HIZ_ENCODED | TRACE_ENCODED)

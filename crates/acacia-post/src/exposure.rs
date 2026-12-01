@@ -23,11 +23,12 @@ use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor, CommandEncoderDescriptor,
 };
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError, SubmissionId};
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{CurrentViewHistory, RenderGraph, ViewHistoryStore, ViewKey};
 use acacia_render3d::{Camera3D, ExposureMetering, adapt_automatic_exposure, camera3d_exposure_mode};
+use acacia_rhi::{BufferUsages, SubmissionId};
 use glam::{UVec2, Vec2};
 
 use crate::uniforms::ExposureHistogramParamsGpu;

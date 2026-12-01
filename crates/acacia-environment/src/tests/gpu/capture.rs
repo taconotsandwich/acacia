@@ -5,17 +5,15 @@
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::api::{
-    Extent3d, Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect, TextureDimension, TextureFormat,
-    TextureUsages,
-};
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::api::TexelCopyTextureInfo;
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::{
     AtmosphereLight, DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv, PREFILTER_BASE_SIZE,
     PREFILTER_MIP_COUNT,
 };
 use acacia_render3d::SkyEnvironmentUpdate;
 use acacia_render3d::skybox::Skybox;
+use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDimension, TextureFormat, TextureUsages};
 use glam::{Quat, Vec3};
 
 use super::sky_view::{set_output, spawn_light, sun, towards};
@@ -280,19 +278,18 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
 
 /// A cubemap sky in the world's store, `size` texels across: mip `mip` of
 /// face `face` all `colors[mip][face]`.
-pub(super) fn cubemap(app: &mut App, gpu: &GpuDevice, size: u32, colors: &[[[u8; 4]; 6]]) -> TextureHandle {
+pub(super) fn cubemap(app: &mut App, gpu: &GpuDevice, size: u32, colors: &[[[u8; 4]; 6]]) -> GpuTextureId {
     let textures = app.world.resource_mut::<TextureStore>();
     let handle = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "environment capture test sky",
-            size: cube_size(size),
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING,
-            mip_level_count: colors.len() as u32,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+        &acacia_rhi::TextureDescriptor::new(
+            cube_size(size),
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("environment capture test sky")
+        .with_mip_level_count(colors.len() as u32),
     );
     let texture = textures.texture(handle).expect("the sky's texture").clone();
     for (mip, faces) in (0..).zip(colors) {
@@ -310,7 +307,7 @@ pub(super) fn cubemap(app: &mut App, gpu: &GpuDevice, size: u32, colors: &[[[u8;
                     aspect: TextureAspect::All,
                 },
                 &data,
-                TexelCopyBufferLayout {
+                BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(side * 4),
                     rows_per_image: Some(side),

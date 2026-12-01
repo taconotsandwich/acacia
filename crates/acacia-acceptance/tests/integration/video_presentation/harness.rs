@@ -1,14 +1,15 @@
 //! The device, the pipeline, and the one call that renders a frame and reads
 //! it back. Everything here is the apparatus rather than a claim.
 
-use acacia_gpu::api::{
-    Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor,
-    StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
-};
+use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
 use acacia_gpu::test_helpers::{
     GpuFacts, GpuProbeDisposition, GpuProbeFailure, REQUIRE_GPU_ENV, classify_probe, gpu_requirement,
 };
 use acacia_gpu::{GpuDevice, read_texture_rgba8};
+use acacia_rhi::{
+    AttachmentOps, Color, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDescriptor,
+};
 use acacia_shader::ShaderLibrary;
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
@@ -185,20 +186,19 @@ impl Presenter {
             .expect("upload the admitted frame planes");
 
         let target = gpu
-            .create_texture(&TextureDescriptor {
-                label: Some("video presentation target"),
-                size: Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: self.pipeline_res.target_format,
-                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-                view_formats: &[],
-            })
+            .create_texture(
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    self.pipeline_res.target_format,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+                )
+                .with_label("video presentation target"),
+            )
             .expect("create the presentation target");
         let view = target.create_view(&TextureViewDescriptor::default());
 
@@ -210,7 +210,7 @@ impl Presenter {
                 view: &view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: Operations {
+                ops: AttachmentOps {
                     load: LoadOp::Clear(Color {
                         r: 0.0,
                         g: 0.0,

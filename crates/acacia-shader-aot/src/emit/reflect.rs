@@ -19,12 +19,43 @@
 
 use std::collections::BTreeMap;
 
+use acacia_rhi::{ShaderStage, TextureViewDimension};
+use naga::common::wgsl::ToWgsl;
 use serde::{Deserialize, Serialize};
 
-use naga::common::wgsl::ToWgsl;
-
-use super::EntryPointStage;
 use super::backends::entry_point_stage;
+
+mod view_dimension_serde {
+    use acacia_rhi::TextureViewDimension;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(dim: &TextureViewDimension, s: S) -> Result<S::Ok, S::Error> {
+        let token = match dim {
+            TextureViewDimension::D1 => "1d",
+            TextureViewDimension::D2 => "2d",
+            TextureViewDimension::D2Array => "2d_array",
+            TextureViewDimension::Cube => "cube",
+            TextureViewDimension::CubeArray => "cube_array",
+            TextureViewDimension::D3 => "3d",
+        };
+        s.serialize_str(token)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<TextureViewDimension, D::Error> {
+        let token = String::deserialize(d)?;
+        match token.as_str() {
+            "1d" => Ok(TextureViewDimension::D1),
+            "2d" => Ok(TextureViewDimension::D2),
+            "2d_array" => Ok(TextureViewDimension::D2Array),
+            "cube" => Ok(TextureViewDimension::Cube),
+            "cube_array" => Ok(TextureViewDimension::CubeArray),
+            "3d" => Ok(TextureViewDimension::D3),
+            other => Err(serde::de::Error::custom(format!(
+                "unknown texture view dimension '{other}'"
+            ))),
+        }
+    }
+}
 
 /// Texture sample type of a sampled-texture binding. `Float` filterability
 /// is a device/format fact the backend decides; naga modules cannot express
@@ -36,23 +67,6 @@ pub enum TextureSampleType {
     Depth,
     Sint,
     Uint,
-}
-
-/// Texture view dimension of a texture binding.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TextureViewDimension {
-    #[serde(rename = "1d")]
-    D1,
-    #[serde(rename = "2d")]
-    D2,
-    #[serde(rename = "2d_array")]
-    D2Array,
-    #[serde(rename = "cube")]
-    Cube,
-    #[serde(rename = "cube_array")]
-    CubeArray,
-    #[serde(rename = "3d")]
-    D3,
 }
 
 /// Access mode of a storage-texture binding.
@@ -95,6 +109,7 @@ pub enum BindingType {
     },
     SampledTexture {
         sample_type: TextureSampleType,
+        #[serde(with = "view_dimension_serde")]
         view_dimension: TextureViewDimension,
         multisampled: bool,
     },
@@ -108,6 +123,7 @@ pub enum BindingType {
         /// WGSL texel format token (e.g. `r32float`, `rgba16float`).
         format: String,
         access: StorageTextureAccess,
+        #[serde(with = "view_dimension_serde")]
         view_dimension: TextureViewDimension,
     },
 }
@@ -120,7 +136,7 @@ pub struct ReflectedBinding {
     /// vertex/fragment/compute order. Empty when the module declares the
     /// binding but no entry point references it; such entries may be
     /// omitted from (or zero-visibility in) the created layout.
-    pub visibility: Vec<EntryPointStage>,
+    pub visibility: Vec<ShaderStage>,
     /// `Some` when the binding is a `binding_array`; `None` for scalar
     /// bindings.
     pub count: Option<BindingArraySize>,
@@ -139,7 +155,7 @@ pub struct ReflectedGroup {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReflectedEntryPoint {
     pub name: String,
-    pub stage: EntryPointStage,
+    pub stage: ShaderStage,
     /// `Some` for compute entry points; `None` for vertex/fragment.
     pub workgroup_size: Option<[u32; 3]>,
 }
@@ -180,11 +196,7 @@ pub(super) fn reflect_module(
         let Some(res) = &var.binding else { continue };
 
         let mut visibility = Vec::new();
-        for stage in [
-            EntryPointStage::Vertex,
-            EntryPointStage::Fragment,
-            EntryPointStage::Compute,
-        ] {
+        for stage in [ShaderStage::Vertex, ShaderStage::Fragment, ShaderStage::Compute] {
             let used = module.entry_points.iter().enumerate().any(|(index, ep)| {
                 entry_point_stage(ep.stage) == Ok(stage) && !info.get_entry_point(index)[handle].is_empty()
             });
@@ -232,8 +244,8 @@ pub(super) fn reflect_module(
             name: ep.name.clone(),
             stage,
             workgroup_size: match stage {
-                EntryPointStage::Compute => Some(ep.workgroup_size),
-                EntryPointStage::Vertex | EntryPointStage::Fragment => None,
+                ShaderStage::Compute => Some(ep.workgroup_size),
+                ShaderStage::Vertex | ShaderStage::Fragment => None,
             },
         });
     }

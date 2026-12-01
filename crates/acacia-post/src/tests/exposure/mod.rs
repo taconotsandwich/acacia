@@ -1,9 +1,10 @@
 use super::*;
-use acacia_gpu::{TextureFormat, TextureHandle};
+use acacia_gpu::GpuTextureId;
 use acacia_render::CameraSourceKind;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::settings::RenderPipelineSettings;
 use acacia_render3d::ExposureSettings;
+use acacia_rhi::TextureFormat;
 
 #[test]
 fn bins_split_sixteen_stops_either_side_of_one_evenly() {
@@ -68,7 +69,7 @@ fn the_meter_measures_nothing_without_its_pipeline() {
         builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
     ExposureMeterFeature.build(&mut graph, &World::new());
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("present", |builder| {
         builder.read("hdr");
         builder.write_to("swapchain");

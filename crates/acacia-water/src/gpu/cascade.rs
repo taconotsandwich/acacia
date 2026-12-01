@@ -1,5 +1,11 @@
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, Buffer, CommandEncoder, ComputePassDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
+};
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureUsages,
+};
 use glam::Vec2;
 
 use super::pipelines::WavePipelines;
@@ -58,13 +64,7 @@ impl GpuCascade {
                 f64::from(deep_water_frequency(k.length()))
             })
             .collect();
-        let buffer = |label, bytes, usage| {
-            gpu.create_buffer(&BufferDescriptor {
-                label: Some(label),
-                size: bytes,
-                usage,
-            })
-        };
+        let buffer = |label, bytes, usage| gpu.create_buffer(&BufferDescriptor::labeled(label, bytes, usage));
         let bytes = u64::from(resolution) * u64::from(resolution) * 16;
         let parameters = buffer("water parameters", 16, BufferUsages::UNIFORM | BufferUsages::COPY_DST)?;
         let amplitudes = buffer(
@@ -85,20 +85,19 @@ impl GpuCascade {
             BufferUsages::STORAGE | BufferUsages::COPY_SRC,
         )?;
         let texture = |label| {
-            gpu.create_texture(&TextureDescriptor {
-                label: Some(label),
-                size: Extent3d {
-                    width: resolution,
-                    height: resolution,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: TextureFormat::Rgba32Float,
-                usage: TextureUsages::COPY_DST | TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
+            gpu.create_texture(
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: resolution,
+                        height: resolution,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Rgba32Float,
+                    TextureUsages::COPY_DST | TextureUsages::COPY_SRC | TextureUsages::TEXTURE_BINDING,
+                )
+                .with_label(label),
+            )
         };
         let previous_texture = texture("previous water displacement")?;
         let texture = texture("water displacement")?;
@@ -154,7 +153,7 @@ impl GpuCascade {
         encoder.copy_buffer_to_texture(
             TexelCopyBufferInfo {
                 buffer: &self.displacement,
-                layout: TexelCopyBufferLayout {
+                layout: BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(self.resolution * 16),
                     rows_per_image: Some(self.resolution),

@@ -1,24 +1,24 @@
 use super::*;
 
 fn attachment_texture(gpu: &GpuDevice, samples: u32, depth: bool) -> api::TextureView {
-    gpu.create_texture(&api::TextureDescriptor {
-        label: Some("split_lighting_attachment"),
-        size: api::Extent3d {
-            width: geometry::SIZE,
-            height: geometry::SIZE,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: samples,
-        dimension: api::TextureDimension::D2,
-        format: if depth {
-            api::TextureFormat::Depth32Float
-        } else {
-            api::TextureFormat::Rgba8Unorm
-        },
-        usage: api::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: geometry::SIZE,
+                height: geometry::SIZE,
+                depth_or_array_layers: 1,
+            },
+            acacia_rhi::TextureDimension::D2,
+            if depth {
+                acacia_rhi::TextureFormat::Depth32Float
+            } else {
+                acacia_rhi::TextureFormat::Rgba8Unorm
+            },
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
+        )
+        .with_label("split_lighting_attachment")
+        .with_sample_count(samples),
+    )
     .unwrap()
     .create_view(&Default::default())
 }
@@ -46,9 +46,9 @@ fn draw_variant(fixture: &Fixture, gbuffer: &api::BindGroup, split: bool) -> Vec
                 view: msaa.as_ref().unwrap_or(view),
                 depth_slice: None,
                 resolve_target: msaa.as_ref().map(|_| view),
-                ops: api::Operations {
-                    load: api::LoadOp::Clear(api::Color::TRANSPARENT),
-                    store: api::StoreOp::Store,
+                ops: acacia_rhi::AttachmentOps {
+                    load: acacia_rhi::LoadOp::Clear(acacia_rhi::Color::TRANSPARENT),
+                    store: acacia_rhi::StoreOp::Store,
                 },
             })
         })
@@ -60,9 +60,9 @@ fn draw_variant(fixture: &Fixture, gbuffer: &api::BindGroup, split: bool) -> Vec
             color_attachments: &attachments,
             depth_stencil_attachment: depth.as_ref().map(|view| api::RenderPassDepthStencilAttachment {
                 view,
-                depth_ops: Some(api::Operations {
-                    load: api::LoadOp::Clear(0.5),
-                    store: api::StoreOp::Store,
+                depth_ops: Some(acacia_rhi::AttachmentOps {
+                    load: acacia_rhi::LoadOp::Clear(0.5),
+                    store: acacia_rhi::StoreOp::Store,
                 }),
                 stencil_ops: None,
             }),
@@ -90,7 +90,7 @@ pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
             &fixture.groups,
             fixture.init.deferred_lighting_pipeline.layouts,
             &RenderTargetSettings {
-                hdr_format: api::TextureFormat::Rgba8Unorm,
+                hdr_format: acacia_rhi::TextureFormat::Rgba8Unorm,
                 sample_count: samples,
                 ..Default::default()
             },
@@ -252,20 +252,19 @@ fn split_inputs(fixture: &Fixture, colors: [[u8; 4]; 4], profile: bool) -> [api:
     });
     let texture = fixture
         .gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("split_lighting_profile_payload"),
-            size: api::Extent3d {
-                width: geometry::SIZE,
-                height: geometry::SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba16Float,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: geometry::SIZE,
+                    height: geometry::SIZE,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba16Float,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("split_lighting_profile_payload"),
+        )
         .unwrap();
     fixture
         .gpu
@@ -274,10 +273,10 @@ fn split_inputs(fixture: &Fixture, colors: [[u8; 4]; 4], profile: bool) -> [api:
                 texture: &texture,
                 mip_level: 0,
                 origin: Default::default(),
-                aspect: api::TextureAspect::All,
+                aspect: acacia_rhi::TextureAspect::All,
             },
             bytemuck::cast_slice(&pixel.repeat((geometry::SIZE * geometry::SIZE) as usize)),
-            api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(geometry::SIZE * 8),
                 rows_per_image: Some(geometry::SIZE),

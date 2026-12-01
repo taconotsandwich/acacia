@@ -29,6 +29,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-render = { path = "../acacia-render", features = ["shader-authoring"] }

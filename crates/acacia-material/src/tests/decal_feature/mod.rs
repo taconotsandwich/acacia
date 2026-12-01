@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 
 #[test]
@@ -195,7 +195,7 @@ fn decals_pass_appears_after_gbuffer_and_depth_copy() {
     DecalFeature::new().build(&mut graph, &world);
     crate::pbr_features::DeferredLightingFeature.build(&mut graph, &world);
     acacia_post::TonemapFeature::new().build(&mut graph, &world);
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     acacia_post::CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
@@ -221,7 +221,7 @@ fn graph_compiles_with_decals_pass() {
 
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
-        b.write_color("depth_linear", acacia_gpu::api::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
     DecalFeature::new().build(&mut graph, &world);
@@ -230,10 +230,10 @@ fn graph_compiles_with_decals_pass() {
         b.read("albedo");
         b.read("normal");
         b.read("metallic_roughness");
-        b.write_color("hdr", acacia_gpu::api::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("hdr");
         b.write_to("swapchain");

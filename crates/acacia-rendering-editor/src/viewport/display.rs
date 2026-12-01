@@ -1,7 +1,8 @@
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureFormat, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::ScreenSize;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor, FrameTargetKind};
+use acacia_rhi::TextureFormat;
 use acacia_window::{WindowState, Windows};
 
 pub(super) fn sanitize_scale_factor(scale_factor: f64) -> f64 {
@@ -82,7 +83,7 @@ pub(super) fn create_frame_target(world: &mut World, width: u32, height: u32) ->
             }
             FrameTarget::imported(
                 FrameTargetKind::EditorViewport,
-                TextureHandle::PLACEHOLDER,
+                GpuTextureId::PLACEHOLDER,
                 width,
                 height,
                 TextureFormat::Rgba8UnormSrgb,

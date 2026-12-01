@@ -39,58 +39,58 @@ impl DeferredLightingPipelineRes {
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let target = PipelineTarget::of(target_settings);
-        let gbuffer_texture = |binding| acacia_gpu::api::BindGroupLayoutEntry {
+        let gbuffer_texture = |binding| acacia_rhi::BindGroupLayoutEntry {
             binding,
-            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-            ty: acacia_gpu::api::BindingType::Texture {
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Texture {
                 sample_type: if binding < 3 {
-                    acacia_gpu::api::TextureSampleType::Uint
+                    acacia_rhi::TextureSampleType::Uint
                 } else {
-                    acacia_gpu::api::TextureSampleType::Float { filterable: true }
+                    acacia_rhi::TextureSampleType::Float { filterable: true }
                 },
-                view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                view_dimension: acacia_rhi::TextureViewDimension::D2,
                 multisampled: false,
             },
             count: None,
         };
-        let gbuffer_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("gbuffer_textures"),
-            entries: &[
+        let gbuffer_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
                 // 0-3: albedo, normal, metallic-roughness, emissive
                 gbuffer_texture(0),
                 gbuffer_texture(1),
                 gbuffer_texture(2),
                 gbuffer_texture(3),
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 4,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
                     count: None,
                 },
                 // 5: the single-sampled depth, which positions each pixel
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 5,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Depth,
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Depth,
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
                 // 6: the model target, which names each pixel's extension
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 6,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Uint,
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Uint,
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("gbuffer_textures"),
+        )?;
 
         let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true);
         let mut defines = BTreeSet::new();
@@ -170,10 +170,10 @@ impl DeferredLightingPipelineRes {
         target: PipelineTarget,
         split: bool,
     ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-        let color = Some(acacia_gpu::api::ColorTargetState {
+        let color = Some(acacia_rhi::ColorTargetState {
             format: target.hdr_format,
             blend: None,
-            write_mask: acacia_gpu::api::ColorWrites::ALL,
+            write_mask: acacia_rhi::ColorWrites::ALL,
         });
         let targets = [color, color];
         gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
@@ -191,8 +191,8 @@ impl DeferredLightingPipelineRes {
                 targets: &targets[..if split { 2 } else { 1 }],
                 compilation_options: Default::default(),
             }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            primitive: acacia_rhi::PrimitiveState {
+                topology: acacia_rhi::PrimitiveTopology::TriangleList,
                 ..Default::default()
             },
             // Single-sampled, the pass samples the depth it would test
@@ -201,7 +201,7 @@ impl DeferredLightingPipelineRes {
             // The pass draws into `hdr` at the sample count of the depth the
             // gbuffer pass writes. Each pixel is shaded once, from the
             // resolved gbuffer, into the samples its geometry covers.
-            multisample: acacia_gpu::api::MultisampleState {
+            multisample: acacia_rhi::MultisampleState {
                 count: target.sample_count,
                 ..Default::default()
             },
@@ -215,15 +215,13 @@ impl DeferredLightingPipelineRes {
 /// triangle lies on the far plane, so Greater passes only for the samples the
 /// gbuffer pass wrote a closer depth to; elsewhere the gbuffer holds the
 /// camera's clear, which is no surface.
-pub(super) fn lighting_depth_stencil(
-    depth_format: acacia_gpu::api::TextureFormat,
-) -> acacia_gpu::api::DepthStencilState {
-    acacia_gpu::api::DepthStencilState {
+pub(super) fn lighting_depth_stencil(depth_format: acacia_rhi::TextureFormat) -> acacia_rhi::DepthStencilState {
+    acacia_rhi::DepthStencilState {
         format: depth_format,
         depth_write_enabled: Some(false),
         depth_compare: Some(acacia_core::CompareFunction::Greater),
-        stencil: acacia_gpu::api::StencilState::default(),
-        bias: acacia_gpu::api::DepthBiasState::default(),
+        stencil: acacia_rhi::StencilState::default(),
+        bias: acacia_rhi::DepthBiasState::default(),
     }
 }
 

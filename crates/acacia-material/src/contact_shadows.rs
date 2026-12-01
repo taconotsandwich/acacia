@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
-use acacia_gpu::api::{self, BindingResource};
+use acacia_gpu::{api, api::BindingResource};
 use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderResources};
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -88,7 +88,7 @@ impl RenderFeature for ContactShadowFeature {
         graph.add_compute_pass("contact_shadows", move |b| {
             b.read("depth_linear");
             b.read("normal");
-            b.write_color_scaled(CONTACT_SHADOW_MASK, api::TextureFormat::Rg32Uint, scale);
+            b.write_color_scaled(CONTACT_SHADOW_MASK, acacia_rhi::TextureFormat::Rg32Uint, scale);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let result = (|| {
                     let camera = world.get_resource::<CameraUniformBuffer>()?;
@@ -126,7 +126,7 @@ impl RenderFeature for ContactShadowFeature {
                         .create_buffer_init(&api::BufferInitDescriptor {
                             label: Some("contact_shadow_params"),
                             contents: bytemuck::bytes_of(&params),
-                            usage: api::BufferUsages::UNIFORM,
+                            usage: acacia_rhi::BufferUsages::UNIFORM,
                         })
                         .ok()?;
                     let group = res

@@ -4,20 +4,20 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
-    ShaderModuleDescriptor, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePipeline, ComputePipelineDescriptor,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
-use acacia_gpu::{
-    ColorWrites, Extent3d, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, StorageTextureAccess,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureSampleType, TextureStore,
-    TextureUsages, TextureViewDimension,
-};
+use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin,
     RenderFeature, RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings,
     ResourceSizing, drive_render_pipeline,
+};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
+use acacia_rhi::{
+    ColorWrites, Extent3d, MultisampleState, PrimitiveState, ShaderStages, StorageTextureAccess, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -66,7 +66,7 @@ struct VolumePipelines {
     show: Arc<GpuPipeline>,
     storage_layout: Arc<BindGroupLayout>,
     sampled_layout: Arc<BindGroupLayout>,
-    array: TextureHandle,
+    array: GpuTextureId,
 }
 impl Resource for VolumePipelines {}
 
@@ -141,7 +141,7 @@ impl RenderFeature for VolumeFeature {
     }
 }
 
-fn volume_handle(resources: &RenderResources) -> TextureHandle {
+fn volume_handle(resources: &RenderResources) -> GpuTextureId {
     resources
         .allocations
         .texture_handle(resources.resource_names["volume"])
@@ -179,15 +179,13 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32) 
     let array = pool.acquire(
         &mut textures,
         gpu,
-        &TextureDescriptor {
-            label: "graph_volumes_array",
-            size: extent(),
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+        &TextureDescriptor::new(
+            extent(),
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+        )
+        .with_label("graph_volumes_array"),
     );
     pool.release(array);
     app.world.insert_resource(textures);
@@ -256,11 +254,10 @@ fn graph_volumes_compute_and_sample_each_slice_without_reusing_arrays() {
     }
 }
 
-fn pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, array: TextureHandle) -> VolumePipelines {
+fn pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, array: GpuTextureId) -> VolumePipelines {
     let storage_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("graph_volumes_storage"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::COMPUTE,
                 ty: BindingType::StorageTexture {
@@ -269,13 +266,13 @@ fn pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, array: TextureHandle) -> 
                     view_dimension: TextureViewDimension::D3,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("graph_volumes_storage"),
+        )
         .unwrap();
     let sampled_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("graph_volumes_sampled"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -284,8 +281,9 @@ fn pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, array: TextureHandle) -> 
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("graph_volumes_sampled"),
+        )
         .unwrap();
     let fill_shader = module(gpu, shaders, "graph_volumes_fill");
     let fill_layout = gpu

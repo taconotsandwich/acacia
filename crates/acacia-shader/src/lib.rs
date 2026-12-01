@@ -23,8 +23,6 @@ pub mod source_map;
 pub mod source_provider;
 pub mod variant_cache;
 
-#[cfg(feature = "compute")]
-pub use asset::ComputeShaderMetadata;
 pub use asset::{Shader, ShaderCodecError, ShaderLoader};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]

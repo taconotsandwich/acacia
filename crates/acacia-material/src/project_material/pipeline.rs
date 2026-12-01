@@ -1,15 +1,18 @@
-use acacia_gpu::api::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferSize, ColorTargetState,
-    SamplerBindingType, TextureSampleType, TextureViewDimension,
-};
 use acacia_gpu::{
-    BindGroupLayoutHandle, BindGroupStore, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites,
-    DepthBiasState, DepthStencilState, Face, FragmentState, GpuDevice, MultisampleState, PipelineCache, PrimitiveState,
-    PrimitiveTopology, RenderPipelineDescriptor, RenderPipelineHandle, ShaderModuleHandle, ShaderModuleStore,
-    StencilState, VertexState,
+    BindGroupStore, GpuBindGroupLayoutId, GpuDevice, GpuRenderPipelineId, GpuShaderModuleId, PipelineCache,
+    ShaderModuleStore,
+    pipeline_cache::{CachedFragmentState, CachedRenderPipelineDesc, CachedVertexState},
 };
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
+    SamplerBindingType, TextureSampleType, TextureViewDimension,
+};
+use acacia_rhi::{
+    BlendComponent, BlendFactor, BlendOperation, BlendState, ColorWrites, DepthBiasState, DepthStencilState, Face,
+    MultisampleState, PrimitiveState, PrimitiveTopology, StencilState,
+};
 
 use crate::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassPhase, MaterialShader};
 
@@ -24,7 +27,7 @@ pub(super) fn create_material_layout(
     gpu: &GpuDevice,
     bind_groups: &mut BindGroupStore,
     shader: &MaterialShader,
-) -> BindGroupLayoutHandle {
+) -> GpuBindGroupLayoutId {
     let mut entries = Vec::with_capacity(shader.properties.len() + shader.samplers.len() + 1);
     if shader.uniform_size > 0 {
         entries.push(BindGroupLayoutEntry {
@@ -33,7 +36,10 @@ pub(super) fn create_material_layout(
             ty: BindingType::Buffer {
                 ty: BufferBindingType::Uniform,
                 has_dynamic_offset: false,
-                min_binding_size: BufferSize::new(u64::from(shader.uniform_size)),
+                min_binding_size: {
+                    let size = u64::from(shader.uniform_size);
+                    (size > 0).then_some(size)
+                },
             },
             count: None,
         });
@@ -63,10 +69,7 @@ pub(super) fn create_material_layout(
     entries.sort_by_key(|entry| entry.binding);
     bind_groups.create_layout(
         gpu,
-        &BindGroupLayoutDescriptor {
-            label: Some("authored_material"),
-            entries: &entries,
-        },
+        &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("authored_material"),
     )
 }
 
@@ -76,12 +79,12 @@ pub(super) fn create_surface_pipeline(
     shaders: &ShaderModuleStore,
     bind_groups: &BindGroupStore,
     pipelines: &mut PipelineCache,
-    shader_module: ShaderModuleHandle,
-    fixed_layouts: [BindGroupLayoutHandle; 3],
-    material_layout: BindGroupLayoutHandle,
+    shader_module: GpuShaderModuleId,
+    fixed_layouts: [GpuBindGroupLayoutId; 3],
+    material_layout: GpuBindGroupLayoutId,
     target: RenderTargetSettings,
     pass: &MaterialPass,
-) -> Result<RenderPipelineHandle, acacia_gpu::GpuError> {
+) -> Result<GpuRenderPipelineId, acacia_gpu::GpuError> {
     let layouts = crate::binding_layouts::GeometryLayouts {
         camera: fixed_layouts[0],
         scene: fixed_layouts[1],
@@ -95,7 +98,7 @@ pub(super) fn create_surface_pipeline(
         blend: blend_state(pass.blend),
         write_mask: ColorWrites::ALL,
     })];
-    let fragment = pass.fragment_entry.as_deref().map(|entry_point| FragmentState {
+    let fragment = pass.fragment_entry.as_deref().map(|entry_point| CachedFragmentState {
         shader: shader_module,
         entry_point,
         targets: &color_targets,
@@ -105,10 +108,10 @@ pub(super) fn create_surface_pipeline(
         gpu,
         shaders,
         bind_groups,
-        &RenderPipelineDescriptor {
+        &CachedRenderPipelineDesc {
             label: &label,
             layout: &layouts,
-            vertex: VertexState {
+            vertex: CachedVertexState {
                 shader: shader_module,
                 entry_point: &pass.vertex_entry,
                 buffers: std::slice::from_ref(&vertex_layout),

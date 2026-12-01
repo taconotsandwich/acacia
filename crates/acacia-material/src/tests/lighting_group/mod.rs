@@ -55,14 +55,14 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
         assert!(
             entries
                 .iter()
-                .all(|entry| entry.visibility == acacia_gpu::api::ShaderStages::FRAGMENT)
+                .all(|entry| entry.visibility == acacia_rhi::ShaderStages::FRAGMENT)
         );
         let images = entries
             .iter()
-            .filter(|entry| matches!(entry.ty, acacia_gpu::api::BindingType::Texture { .. }))
+            .filter(|entry| matches!(entry.ty, acacia_rhi::BindingType::Texture { .. }))
             .count();
         assert_eq!(images, expected, "{variant:?}");
-        use acacia_gpu::api::{BindingType, BufferBindingType};
+        use acacia_rhi::{BindingType, BufferBindingType};
         let storage = entries
             .iter()
             .filter(|entry| {
@@ -114,7 +114,7 @@ fn fragment_layout_image_counts_match_the_variant_budget() {
 
 #[test]
 fn thin_profiles_use_one_uniform_without_an_image_or_storage_binding() {
-    use acacia_gpu::api::{BindingType, BufferBindingType, ShaderStages};
+    use acacia_rhi::{BindingType, BufferBindingType, ShaderStages};
     assert_eq!(
         std::mem::size_of::<[crate::GpuDiffusionProfile; crate::DIFFUSION_PROFILE_SLOTS]>(),
         768
@@ -182,7 +182,7 @@ fn screen_reflections_preserve_existing_shadows_and_probe_fallback() {
 
 #[test]
 fn lighting_variants_count_the_canonical_lookup_once() {
-    use acacia_gpu::api::{BindingType, SamplerBindingType, ShaderStages};
+    use acacia_rhi::{BindingType, SamplerBindingType, ShaderStages};
     for (variant, images, samplers) in [
         (LightingVariant::Lights, 0, 0),
         (LightingVariant::Unshadowed, 5, 2),
@@ -211,7 +211,7 @@ fn lighting_variants_count_the_canonical_lookup_once() {
             assert!(matches!(
                 entries.iter().find(|entry| entry.binding == 13).unwrap().ty,
                 BindingType::Texture {
-                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
+                    sample_type: acacia_rhi::TextureSampleType::Float { filterable: false },
                     view_dimension: TextureViewDimension::D3,
                     multisampled: false
                 }
@@ -219,7 +219,7 @@ fn lighting_variants_count_the_canonical_lookup_once() {
             assert!(matches!(
                 entries.iter().find(|entry| entry.binding == 14).unwrap().ty,
                 BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     ..
                 }
             ));
@@ -228,7 +228,7 @@ fn lighting_variants_count_the_canonical_lookup_once() {
             assert!(matches!(
                 lookup.ty,
                 BindingType::Texture {
-                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
+                    sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
                     view_dimension: TextureViewDimension::D2Array,
                     multisampled: false,
                 }

@@ -6,9 +6,9 @@
 use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
+use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::error_buffer::set_last_error;

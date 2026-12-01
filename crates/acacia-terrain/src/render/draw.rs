@@ -216,7 +216,7 @@ pub(crate) fn draw_terrain_passes(
                         offset: 0,
                         // Only one ring is visible at a time via the
                         // dynamic offset; size matches one ring.
-                        size: acacia_gpu::api::BufferSize::new(std::mem::size_of::<RingUniform>() as u64),
+                        size: Some(std::mem::size_of::<RingUniform>() as u64),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -236,30 +236,26 @@ pub(crate) fn draw_terrain_passes(
         // albedo/normal) + samplers. Identical layout for every
         // pass — the shadow pipeline only reads bindings 0+1 but
         // binds the rest for layout compatibility.
-        let heightmap_view = textures.heightmap.create_view(&acacia_gpu::api::TextureViewDescriptor {
-            label: Some("acacia.terrain.heightmap.view"),
-            dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+        let heightmap_view = textures.heightmap.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("acacia.terrain.heightmap.view".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
             ..Default::default()
         });
-        let splatmap_view = textures.splatmap.create_view(&acacia_gpu::api::TextureViewDescriptor {
-            label: Some("acacia.terrain.splatmap.view"),
-            dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
+        let splatmap_view = textures.splatmap.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("acacia.terrain.splatmap.view".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
             ..Default::default()
         });
-        let layer_albedo_view = textures
-            .layer_albedo
-            .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                label: Some("acacia.terrain.layer_albedo.view"),
-                dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
-        let layer_normal_view = textures
-            .layer_normal
-            .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                label: Some("acacia.terrain.layer_normal.view"),
-                dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
+        let layer_albedo_view = textures.layer_albedo.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("acacia.terrain.layer_albedo.view".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        let layer_normal_view = textures.layer_normal.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("acacia.terrain.layer_normal.view".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
         // Per-tile precomputed world-space normal map (spec §5 / §11
         // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer
         // layout as the heightmap so the vertex stage's
@@ -269,13 +265,11 @@ pub(crate) fn draw_terrain_passes(
         // `frame.use_precomputed_normals` (set elsewhere in this
         // function based on whether any slot has uploaded data), so
         // sampling the zero-init memory never happens.
-        let terrain_normal_view = textures
-            .terrain_normal
-            .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                label: Some("acacia.terrain.terrain_normal.view"),
-                dimension: Some(acacia_gpu::api::TextureViewDimension::D2Array),
-                ..Default::default()
-            });
+        let terrain_normal_view = textures.terrain_normal.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("acacia.terrain.terrain_normal.view".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
         // The slot map buffer must exist (rebuilt by the upload
         // system after slot writes). If it's missing, skip this
         // terrain — the BGL binding 7 has no fallback.

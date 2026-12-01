@@ -6,8 +6,8 @@ use acacia_ecs::Resource;
 use super::{BYTES_PER_PIXEL, TextureCopy};
 use crate::api::{Buffer, Texture};
 use crate::device::GpuDevice;
-use crate::handle::Handle;
 use crate::slot_map::SlotMap;
+use acacia_rhi::Handle;
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -12,31 +12,31 @@ pub(super) struct SceneColorPipelines {
 impl SceneColorPipelines {
     pub(super) fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
         let device = gpu;
-        let build_bg_layout = device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("scene_color_build_bgl"),
-            entries: &[
-                acacia_gpu::api::BindGroupLayoutEntry {
+        let build_bg_layout = device.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Float { filterable: false },
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-                    ty: acacia_gpu::api::BindingType::StorageTexture {
-                        access: acacia_gpu::api::StorageTextureAccess::WriteOnly,
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::StorageTexture {
+                        access: acacia_rhi::StorageTextureAccess::WriteOnly,
                         format: SCENE_COLOR_FORMAT,
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("scene_color_build_bgl"),
+        )?;
 
         let pipeline_layout = device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
             label: Some("scene_color_build_layout"),

@@ -10,20 +10,20 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     VertexState,
 };
-use acacia_gpu::{
-    Color, ColorWrites, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture, RenderTextureFormat,
-    RenderTextureRegistry, ShaderStages, StencilState, TextureFormat, TexturePool, TextureSampleType, TextureStore,
-    TextureViewDimension,
-};
+use acacia_gpu::{GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
 use acacia_render::{
     CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
     FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
     RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState};
+use acacia_rhi::{
+    Color, ColorWrites, Handle, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureFormat,
+    TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -198,7 +198,7 @@ fn texture_bind_group(
     gpu: &GpuDevice,
     layout: &BindGroupLayout,
     textures: &TextureStore,
-    texture: acacia_gpu::TextureHandle,
+    texture: acacia_gpu::GpuTextureId,
 ) -> acacia_gpu::api::BindGroup {
     gpu.create_bind_group(&BindGroupDescriptor {
         label: Some("temporal_views"),
@@ -332,7 +332,7 @@ impl TemporalApp {
         halves(&self.read(texture, TEXTURE_SIZE, TEXTURE_SIZE))
     }
 
-    fn read(&self, texture: acacia_gpu::TextureHandle, width: u32, height: u32) -> Image {
+    fn read(&self, texture: acacia_gpu::GpuTextureId, width: u32, height: u32) -> Image {
         let textures = self.app.world.resource::<TextureStore>();
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             &self.gpu,
@@ -445,9 +445,8 @@ fn each_camera_view_carries_its_kept_texture_to_its_next_frame() {
 
 fn counter_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32) -> CounterPipelines {
     let texture_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("temporal_views_texture"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -456,8 +455,9 @@ fn counter_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("temporal_views_texture"),
+        )
         .unwrap();
     let counter_depth = DepthStencilState {
         format: TextureFormat::Depth32Float,

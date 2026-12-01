@@ -1,5 +1,5 @@
-use acacia_gpu::TextureFormat;
 use acacia_render::ScreenSize;
+use acacia_rhi::TextureFormat;
 use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawEntryId, UiEffect, UiLayerId, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, configured_world, render_prepared, scene};

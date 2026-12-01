@@ -1,5 +1,5 @@
 use acacia_ecs::{Entity, Resource};
-use acacia_gpu::BufferHandle;
+use acacia_gpu::GpuBufferId;
 use acacia_gpu::api::{Texture, TextureView};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
@@ -138,7 +138,7 @@ impl Resource for ShadowAtlas {}
 /// `ShadowDepthPipelineRes` type which lives downstream in `acacia-material`.
 #[derive(Debug, Clone, Copy)]
 pub struct ShadowUniformBuffer {
-    pub buffer: BufferHandle,
+    pub buffer: GpuBufferId,
 }
 
 impl Resource for ShadowUniformBuffer {}

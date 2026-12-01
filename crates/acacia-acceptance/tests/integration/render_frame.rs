@@ -159,20 +159,19 @@ fn graphics_config() -> acacia_gpu::GraphicsConfig {
 }
 
 fn shares_textures(gpu: &acacia_gpu::GpuDevice) -> bool {
-    gpu.create_shared_texture(&acacia_gpu::api::TextureDescriptor {
-        label: Some("play frame slot"),
-        size: acacia_gpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: acacia_gpu::TextureDimension::D2,
-        format: acacia_gpu::TextureFormat::Rgba8UnormSrgb,
-        usage: acacia_editor_play::frame_handles::FRAME_SLOT_USAGE,
-        view_formats: &[],
-    })
+    gpu.create_shared_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            acacia_editor_play::frame_handles::FRAME_SLOT_USAGE,
+        )
+        .with_label("play frame slot"),
+    )
     .is_ok()
 }
 

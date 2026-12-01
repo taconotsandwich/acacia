@@ -1,12 +1,8 @@
 use super::*;
 use crate::test_helpers::try_init_gpu;
 
-fn test_desc() -> BufferDescriptor<'static> {
-    BufferDescriptor {
-        label: "pool_test",
-        size: 256,
-        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-    }
+fn test_desc() -> BufferDescriptor {
+    BufferDescriptor::labeled("pool_test", 256, BufferUsages::UNIFORM | BufferUsages::COPY_DST)
 }
 
 #[test]
@@ -78,19 +74,11 @@ fn different_usages_separate_pools() {
     let mut buffers = BufferStore::new();
     let mut pool = BufferPool::new();
 
-    let desc1 = BufferDescriptor {
-        label: "uniform",
-        size: 256,
-        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-    };
+    let desc1 = BufferDescriptor::labeled("uniform", 256, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
     let h1 = pool.acquire(&mut buffers, &gpu, &desc1);
     pool.release(h1);
 
-    let desc2 = BufferDescriptor {
-        label: "storage",
-        size: 256,
-        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-    };
+    let desc2 = BufferDescriptor::labeled("storage", 256, BufferUsages::STORAGE | BufferUsages::COPY_DST);
     let h2 = pool.acquire(&mut buffers, &gpu, &desc2);
 
     assert_ne!(h1, h2);
@@ -102,19 +90,11 @@ fn different_sizes_separate_pools() {
     let mut buffers = BufferStore::new();
     let mut pool = BufferPool::new();
 
-    let desc1 = BufferDescriptor {
-        label: "small",
-        size: 64,
-        usage: BufferUsages::STORAGE,
-    };
+    let desc1 = BufferDescriptor::labeled("small", 64, BufferUsages::STORAGE);
     let h1 = pool.acquire(&mut buffers, &gpu, &desc1);
     pool.release(h1);
 
-    let desc2 = BufferDescriptor {
-        label: "large",
-        size: 4096,
-        usage: BufferUsages::STORAGE,
-    };
+    let desc2 = BufferDescriptor::labeled("large", 4096, BufferUsages::STORAGE);
     let h2 = pool.acquire(&mut buffers, &gpu, &desc2);
 
     assert_ne!(h1, h2);

@@ -10,15 +10,11 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::CompareFunction;
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
-    BufferBindingType, BufferInitDescriptor, ColorTargetState, DepthStencilState, FragmentState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BufferInitDescriptor, FragmentState,
     PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
     ShaderModuleDescriptor, VertexState,
 };
-use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureFormat,
-    TextureStore,
-};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_post::exposure::{luminance_bin, luminance_grid};
 use acacia_post::{
     ExposureMeterFeature, LuminanceHistogram, adapt_camera_exposure, install_exposure_meter, read_back_view_luminance,
@@ -31,6 +27,13 @@ use acacia_render::{
     RenderTargetSettings, ViewKey, ViewTarget, drive_render_pipeline,
 };
 use acacia_render3d::{AutomaticExposure, Camera3D, ExposureMetering, ExposureSettings};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
+    DepthStencilState,
+};
+use acacia_rhi::{
+    BufferUsages, ColorWrites, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureFormat,
+};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
@@ -397,9 +400,8 @@ fn each_automatic_camera_view_measures_the_scene_luminance_it_sees() {
 
 fn scene_pipeline(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32) -> ScenePipeline {
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("exposure_meter_scene"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Buffer {
@@ -408,8 +410,9 @@ fn scene_pipeline(gpu: &GpuDevice, shaders: &ShaderLibrary, sample_count: u32) -
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("exposure_meter_scene"),
+        )
         .unwrap();
     let shader = gpu
         .create_shader_module(&ShaderModuleDescriptor {

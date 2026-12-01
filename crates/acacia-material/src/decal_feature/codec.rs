@@ -1,7 +1,14 @@
 use super::*;
 use acacia_core::CompareFunction;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindingResource, FragmentState, PipelineLayoutDescriptor,
+    RenderPipelineDescriptor, ShaderArtifactPackage, ShaderModuleDescriptor, VertexState,
+};
 use acacia_render::{RenderPassContext, RenderResources};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, DepthStencilState,
+    MultisampleState, ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
+};
 
 const SCRATCH: [(&str, TextureFormat); 6] = [
     ("decal_albedo", TextureFormat::Rgba8Unorm),
@@ -91,10 +98,8 @@ fn draw(
         })
         .collect::<Vec<_>>();
     let gpu = resources.gpu;
-    let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("decal_codec"),
-        entries: &entries,
-    })?;
+    let layout =
+        gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("decal_codec"))?;
     let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("decal_codec"),
         bind_group_layouts: &[Some(&layout)],

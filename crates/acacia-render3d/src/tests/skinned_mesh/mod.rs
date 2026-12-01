@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::Aabb3D;
-use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
 use glam::{Mat4, Vec3};
 
 mod bounds;
@@ -23,9 +23,9 @@ fn component_name_matches_public_api() {
     assert_eq!(SkinnedMeshRenderer3D::name(), "SkinnedMeshRenderer3D");
 }
 
-fn triangle_mesh(vertex_format: VertexFormat) -> Mesh {
-    let has_normals = !matches!(vertex_format, VertexFormat::Position);
-    let has_uvs = matches!(vertex_format, VertexFormat::PositionNormalUv);
+fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
+    let has_normals = !matches!(vertex_format, MeshVertexAttributes::Position);
+    let has_uvs = matches!(vertex_format, MeshVertexAttributes::PositionNormalUv);
     let uvs = if has_uvs {
         vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
     } else {
@@ -64,9 +64,9 @@ fn triangle_renderer() -> SkinnedMeshRenderer3D {
 fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
     let stride = SURFACE_VERTEX_STRIDE as usize;
     for vertex_format in [
-        VertexFormat::Position,
-        VertexFormat::PositionNormal,
-        VertexFormat::PositionNormalUv,
+        MeshVertexAttributes::Position,
+        MeshVertexAttributes::PositionNormal,
+        MeshVertexAttributes::PositionNormalUv,
     ] {
         let mesh = triangle_mesh(vertex_format);
         let renderer = triangle_renderer();
@@ -90,7 +90,7 @@ fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
 #[test]
 fn position_only_meshes_supply_bind_pose_normals() {
     let stride = SURFACE_VERTEX_STRIDE as usize;
-    let mesh = triangle_mesh(VertexFormat::Position);
+    let mesh = triangle_mesh(MeshVertexAttributes::Position);
     let bytes = mesh.interleaved_vertex_data();
 
     for index in 0..mesh.positions.len() {

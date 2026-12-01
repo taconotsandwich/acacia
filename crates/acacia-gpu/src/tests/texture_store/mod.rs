@@ -1,20 +1,19 @@
 use super::*;
 use crate::test_helpers::try_init_gpu;
+use acacia_rhi::TextureDimension;
 
-fn descriptor(label: &'static str) -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label,
-        size: Extent3d {
+fn descriptor(label: &'static str) -> TextureDescriptor {
+    TextureDescriptor::new(
+        Extent3d {
             width: 64,
             height: 64,
             depth_or_array_layers: 1,
         },
-        format: TextureFormat::Rgba8UnormSrgb,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-    }
+        TextureDimension::D2,
+        TextureFormat::Rgba8UnormSrgb,
+        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+    )
+    .with_label(label)
 }
 
 #[test]
@@ -57,18 +56,9 @@ fn imported_copy_only_texture_survives_release_and_readback() {
     };
     let usage = TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
     let external = gpu
-        .create_texture_with_memory(
-            &DeviceTextureDescriptor {
-                label: Some("imported readback"),
-                size,
-                format: TextureFormat::Rgba8Unorm,
-                usage,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                view_formats: &[],
-            },
-            MemoryIntent::GpuOnly,
+        .create_texture(
+            &TextureDescriptor::new(size, TextureDimension::D2, TextureFormat::Rgba8Unorm, usage)
+                .with_label("imported readback"),
         )
         .unwrap();
     let mut store = TextureStore::new();
@@ -84,7 +74,7 @@ fn imported_copy_only_texture_survives_release_and_readback() {
             &gpu,
             handle,
             &pixels,
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(4),
                 rows_per_image: Some(1),
@@ -104,8 +94,7 @@ fn imported_copy_only_texture_survives_release_and_readback() {
 fn write_mip_rejects_out_of_range_level() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut store = TextureStore::new();
-    let mut desc = descriptor("mips");
-    desc.mip_level_count = 2;
+    let desc = descriptor("mips").with_mip_level_count(2);
     let handle = store.create(&gpu, &desc);
     let error = store
         .write_mip(
@@ -113,7 +102,7 @@ fn write_mip_rejects_out_of_range_level() {
             handle,
             2,
             &[255, 255, 255, 255],
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(4),
                 rows_per_image: Some(1),

@@ -53,7 +53,7 @@ struct ReadbackJob {
     gpu: GpuDevice,
     staging: acacia_gpu::api::Buffer,
     bytes: u64,
-    after: acacia_gpu::SubmissionId,
+    after: acacia_rhi::SubmissionId,
     entries: Vec<ReadbackEntry>,
 }
 
@@ -132,7 +132,7 @@ impl AliveReadback {
         gpu: &GpuDevice,
         staging: acacia_gpu::api::Buffer,
         bytes: u64,
-        after: acacia_gpu::SubmissionId,
+        after: acacia_rhi::SubmissionId,
         entries: Vec<ReadbackEntry>,
     ) {
         if self.worker.is_none() {
@@ -210,11 +210,12 @@ fn copy_alive_counts(
         return Ok(None);
     }
     let bytes = pools.len() as u64 * 4;
-    let staging = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-        label: Some("acacia.particles.gpu.alive_readback"),
-        size: bytes,
-        usage: acacia_gpu::api::BufferUsages::MAP_READ | acacia_gpu::api::BufferUsages::COPY_DST,
-    })?;
+    let desc = acacia_rhi::BufferDescriptor::labeled(
+        "acacia.particles.gpu.alive_readback",
+        bytes,
+        acacia_rhi::BufferUsages::MAP_READ | acacia_rhi::BufferUsages::COPY_DST,
+    );
+    let staging = gpu.create_buffer(&desc)?;
     for (index, indirect) in pools.into_iter().enumerate() {
         // `instance_count`, the pool's live particles after the frame.
         encoder.copy_buffer_to_buffer(indirect, 4, &staging, index as u64 * 4, 4);

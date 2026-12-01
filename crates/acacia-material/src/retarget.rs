@@ -1,8 +1,9 @@
 //! Material pipelines that follow the render target settings.
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{BindGroupStore, GpuDevice, TextureFormat};
+use acacia_gpu::{BindGroupStore, GpuDevice};
 use acacia_render::RenderTargetSettings;
+use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::lit::LitPipelineRes;

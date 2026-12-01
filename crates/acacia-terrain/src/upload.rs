@@ -21,9 +21,8 @@
 //!   tile = 16 layers total (spec §3 "Splatmap Format").
 
 use acacia_gpu::GpuDevice;
-use acacia_gpu::api::{
-    Extent3d, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
-};
+use acacia_gpu::api::Texture;
+use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension};
 
 use crate::components::TexelRect;
 use acacia_core::HeightmapFormat;
@@ -155,20 +154,20 @@ pub fn allocate_terrain_textures(
     let natural_mips = heightmap_mip_levels_for(alloc.heightmap_resolution);
     let heightmap_mip_count = alloc.heightmap_mip_levels.max(1).min(natural_mips);
 
-    let heightmap = gpu.create_texture(&TextureDescriptor {
-        label: Some("acacia.terrain.heightmap"),
-        size: Extent3d {
-            width: alloc.heightmap_resolution,
-            height: alloc.heightmap_resolution,
-            depth_or_array_layers: alloc.tile_capacity,
-        },
-        mip_level_count: heightmap_mip_count,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: heightmap_texture_format(alloc.heightmap_format),
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
+    let heightmap = gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: alloc.heightmap_resolution,
+                height: alloc.heightmap_resolution,
+                depth_or_array_layers: alloc.tile_capacity,
+            },
+            TextureDimension::D2,
+            heightmap_texture_format(alloc.heightmap_format),
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.terrain.heightmap")
+        .with_mip_level_count(heightmap_mip_count),
+    )?;
 
     // Splatmap layout reserves 4 array layers per tile so a single
     // terrain can carry the spec's maximum of 16 material layers
@@ -178,20 +177,19 @@ pub fn allocate_terrain_textures(
     // samples chunk 0 only; the upload system already writes every
     // chunk so the data is GPU-resident and ready for the shader-
     // side extension.
-    let splatmap = gpu.create_texture(&TextureDescriptor {
-        label: Some("acacia.terrain.splatmap"),
-        size: Extent3d {
-            width: alloc.splatmap_resolution,
-            height: alloc.splatmap_resolution,
-            depth_or_array_layers: alloc.tile_capacity * SPLATMAP_CHUNKS_PER_TILE,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
+    let splatmap = gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: alloc.splatmap_resolution,
+                height: alloc.splatmap_resolution,
+                depth_or_array_layers: alloc.tile_capacity * SPLATMAP_CHUNKS_PER_TILE,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.terrain.splatmap"),
+    )?;
 
     // FORMAT COUPLING: these texture formats are pinned by
     // `crate::pipeline::terrain_texture_bind_group_layout` which declares
@@ -200,35 +198,33 @@ pub fn allocate_terrain_textures(
     // float-castable and filterable — changing any of them requires a
     // matching change to the BGL or wgpu will reject the bind group at
     // runtime with a cryptic message.
-    let layer_albedo = gpu.create_texture(&TextureDescriptor {
-        label: Some("acacia.terrain.layer_albedo"),
-        size: Extent3d {
-            width: alloc.layer_resolution,
-            height: alloc.layer_resolution,
-            depth_or_array_layers: alloc.layer_capacity,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
+    let layer_albedo = gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: alloc.layer_resolution,
+                height: alloc.layer_resolution,
+                depth_or_array_layers: alloc.layer_capacity,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.terrain.layer_albedo"),
+    )?;
 
-    let layer_normal = gpu.create_texture(&TextureDescriptor {
-        label: Some("acacia.terrain.layer_normal"),
-        size: Extent3d {
-            width: alloc.layer_resolution,
-            height: alloc.layer_resolution,
-            depth_or_array_layers: alloc.layer_capacity,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
+    let layer_normal = gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: alloc.layer_resolution,
+                height: alloc.layer_resolution,
+                depth_or_array_layers: alloc.layer_capacity,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.terrain.layer_normal"),
+    )?;
 
     // Precomputed per-tile world-space normal map (spec §5 / §11
     // `TERRAIN_PRECOMPUTED_NORMALS`). Same per-tile array-layer layout
@@ -243,20 +239,19 @@ pub fn allocate_terrain_textures(
     // `COPY_SRC` keeps a diagnostic/readback copy legal if one is requested.
     // No current runtime path copies out of this texture (the vertex shader
     // samples it directly), and the usage bit carries no per-frame copy cost.
-    let terrain_normal = gpu.create_texture(&TextureDescriptor {
-        label: Some("acacia.terrain.terrain_normal"),
-        size: Extent3d {
-            width: alloc.heightmap_resolution,
-            height: alloc.heightmap_resolution,
-            depth_or_array_layers: alloc.tile_capacity,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })?;
+    let terrain_normal = gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: alloc.heightmap_resolution,
+                height: alloc.heightmap_resolution,
+                depth_or_array_layers: alloc.tile_capacity,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
+        )
+        .with_label("acacia.terrain.terrain_normal"),
+    )?;
 
     Ok(TerrainGpuTextures {
         heightmap,
@@ -337,11 +332,11 @@ pub fn upload_tile_heightmap_mip(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.heightmap,
             mip_level,
-            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: slot },
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d { x: 0, y: 0, z: slot },
+            aspect: acacia_rhi::TextureAspect::All,
         },
         bytes,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(mip_res * bpt as u32),
             rows_per_image: Some(mip_res),
@@ -400,15 +395,15 @@ pub fn upload_tile_heightmap_rect(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.heightmap,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d {
+            origin: acacia_rhi::Origin3d {
                 x: clipped.x,
                 y: clipped.y,
                 z: slot,
             },
-            aspect: acacia_gpu::api::TextureAspect::All,
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &packed,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(clipped.width * bpt as u32),
             rows_per_image: Some(clipped.height),
@@ -466,15 +461,15 @@ pub fn upload_tile_splatmap_chunk_rect(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.splatmap,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d {
+            origin: acacia_rhi::Origin3d {
                 x: clipped.x,
                 y: clipped.y,
                 z: layer,
             },
-            aspect: acacia_gpu::api::TextureAspect::All,
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &packed,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(clipped.width * 4),
             rows_per_image: Some(clipped.height),
@@ -541,11 +536,11 @@ pub fn upload_tile_splatmap_chunk(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.splatmap,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: layer },
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d { x: 0, y: 0, z: layer },
+            aspect: acacia_rhi::TextureAspect::All,
         },
         bytes,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(res * 4),
             rows_per_image: Some(res),

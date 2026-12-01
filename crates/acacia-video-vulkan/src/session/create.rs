@@ -1,6 +1,6 @@
 use std::ptr;
 
-use acacia_gpu::VulkanInterop;
+use acacia_rhi_ash::VulkanInterop;
 use ash::vk;
 use ash::vk::native::StdVideoAV1SequenceHeader;
 

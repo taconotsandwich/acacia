@@ -1,5 +1,5 @@
 use acacia_core::{AssetRef, TextureColorSpace};
-use acacia_gpu::ShaderStages;
+use acacia_rhi::ShaderStages;
 use acacia_shader::Shader;
 
 use super::*;

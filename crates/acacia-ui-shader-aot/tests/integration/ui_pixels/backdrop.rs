@@ -59,7 +59,7 @@ fn backdrop_reads_earlier_paint_and_preserves_own_content_and_later_siblings() {
         if isolated {
             list.layers.close(parent, list.batches.len());
         }
-        let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+        let pixels = render_in(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode);
         assert_pixel(&pixels, [22, 28], [128, 0, 0, 255], 2);
         assert_pixel(&pixels, [17, 28], [255, 0, 0, 255], 1);
         assert_pixel(&pixels, [20, 20], [255, 0, 0, 255], 1);
@@ -87,7 +87,7 @@ fn consecutive_backdrops_read_the_prior_result_with_source_over() {
     );
     rect(&mut list, [24.0, 24.0], [0.0, 1.0, 0.0, 1.0]);
     list.layers.close(parent, list.batches.len());
-    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [22, 28], [96, 0, 0, 255], 2);
     assert_pixel(&pixels, [17, 28], [128, 0, 0, 255], 2);
     assert_pixel(&pixels, [25, 25], [0, 255, 0, 255], 1);
@@ -104,7 +104,7 @@ fn an_empty_backdrop_box_captures_the_existing_render_target() {
         UiLayerId::ROOT,
         vec![UiEffect::ColorMatrix(UiColorMatrix::contrast(0.0))],
     );
-    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [28, 28], [128, 128, 128, 255], 2);
     assert_pixel(&pixels, [20, 20], [0, 0, 0, 255], 1);
 }
@@ -142,7 +142,7 @@ fn a_backdrop_on_a_later_empty_canvas_reads_the_previous_canvas() {
     let pixels = super::render_configured(
         &gpu,
         list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         |world| {
             let entries = world.resource_mut::<acacia_ui_paint::UiOverlayDrawList>();
@@ -167,7 +167,7 @@ fn a_fully_transparent_backdrop_filter_leaves_the_parent_pixels_unchanged() {
         UiLayerId::ROOT,
         vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.0))],
     );
-    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
 }
 
@@ -180,7 +180,7 @@ fn backdrop_blur_reads_neighboring_parent_pixels_before_its_own_clip() {
     list.rect_instances[0] = UiRectInstance::solid([16.0, 16.0], [12.0, 24.0], [1.0, 0.0, 0.0, 1.0]);
     backdrop(&mut list, UiLayerId::ROOT, vec![UiEffect::Blur(2.0)]);
     rect(&mut list, [24.0, 24.0], [0.0, 1.0, 0.0, 1.0]);
-    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
     let blurred = super::pixel(&pixels, [30, 28]);
     assert!(blurred[0] > 0 && blurred[0] < 100, "{blurred:?}");
     assert_pixel(&pixels, [25, 25], [0, 255, 0, 255], 1);
@@ -206,6 +206,6 @@ fn backdrop_visibility_blends_the_filtered_image_with_its_parent() {
             UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
         ],
     );
-    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [28, 28], [192, 0, 0, 255], 2);
 }

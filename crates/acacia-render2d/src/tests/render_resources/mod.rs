@@ -13,8 +13,8 @@ fn lazy_init_no_op_without_gpu() {
 fn sprite_color_target_uses_hdr_format() {
     let mut world = World::new();
     let settings = RenderTargetSettings {
-        hdr_format: acacia_gpu::api::TextureFormat::Rgba16Float,
-        ldr_format: acacia_gpu::api::TextureFormat::Bgra8UnormSrgb,
+        hdr_format: acacia_rhi::TextureFormat::Rgba16Float,
+        ldr_format: acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         ..RenderTargetSettings::default()
     };
     let mut pipeline = RenderPipeline::new();
@@ -23,6 +23,6 @@ fn sprite_color_target_uses_hdr_format() {
 
     assert_eq!(
         sprite_target_format(&world, &settings),
-        acacia_gpu::api::TextureFormat::Rgba16Float
+        acacia_rhi::TextureFormat::Rgba16Float
     );
 }

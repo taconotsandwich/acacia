@@ -114,6 +114,6 @@ impl Resource for EnvironmentPasses {}
 
 /// The renderer's existing camera uniform allocation, shared with media passes.
 /// The material renderer remains the sole owner of its upload and bind group.
-pub struct SceneCameraBuffer(pub acacia_gpu::BufferHandle);
+pub struct SceneCameraBuffer(pub acacia_gpu::GpuBufferId);
 
 impl Resource for SceneCameraBuffer {}

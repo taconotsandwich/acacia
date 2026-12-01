@@ -11,8 +11,10 @@ use acacia_editor::play::FrameDescriptor;
 use acacia_editor::play::frame_handles::{FRAME_SLOT_USAGE, SharedTextureMemory};
 use acacia_editor::play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
 use acacia_editor::session::FrameSlotExporter;
-use acacia_gpu::api::{Texture, TextureDescriptor};
-use acacia_gpu::{GpuDevice, GpuError, TextureConsumer, TextureDimension, TextureProducer, texture_exchange_over};
+use acacia_gpu::api::Texture;
+use acacia_gpu::{GpuDevice, GpuError, TextureConsumer, TextureProducer, texture_exchange_over};
+use acacia_rhi::TextureDescriptor;
+use acacia_rhi::TextureDimension;
 
 use super::ViewportRenderer;
 
@@ -91,17 +93,14 @@ impl ExportedSlots {
 
 /// The texture behind each slot of a `width` x `height` ring on the GPU. The
 /// session imports the memory with the same.
-fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label: Some("play frame slot"),
-        size: descriptor.texture_size(),
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: descriptor.texture_format(),
-        usage: FRAME_SLOT_USAGE,
-        view_formats: &[],
-    }
+fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor {
+    TextureDescriptor::new(
+        descriptor.texture_size(),
+        TextureDimension::D2,
+        descriptor.texture_format(),
+        FRAME_SLOT_USAGE,
+    )
+    .with_label("play frame slot")
 }
 
 /// The textures behind the slots of one ring, in slot order, as

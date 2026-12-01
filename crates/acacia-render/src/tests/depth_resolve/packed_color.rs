@@ -24,7 +24,7 @@ fn packed_normal_resolve_retains_decal_vectors_and_repeats_when_they_change() {
         builder.read("first");
         builder.write_color("normal_vectors", TextureFormat::Rgba16Float);
     });
-    graph.import_texture("output", TextureHandle::PLACEHOLDER);
+    graph.import_texture("output", GpuTextureId::PLACEHOLDER);
     graph.add_pass("second_lighting", |builder| {
         builder.read("normal");
         builder.write_to("output");

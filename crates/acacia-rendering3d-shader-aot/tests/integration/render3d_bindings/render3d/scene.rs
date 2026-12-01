@@ -4,35 +4,34 @@ use geometry::{SIZE, Target};
 
 pub fn sampled_texture(gpu: &GpuDevice, rgba: [u8; 4]) -> api::Texture {
     let texture = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("scene_binding_input"),
-            size: api::Extent3d {
-                width: SIZE,
-                height: SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba8Unorm,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("scene_binding_input"),
+        )
         .unwrap();
     gpu.write_texture(
         api::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,
             origin: Default::default(),
-            aspect: api::TextureAspect::All,
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &rgba.repeat((SIZE * SIZE) as usize),
-        api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
         },
-        api::Extent3d {
+        acacia_rhi::Extent3d {
             width: SIZE,
             height: SIZE,
             depth_or_array_layers: 1,
@@ -203,8 +202,8 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         let texture = sampled_texture(gpu, pixel);
         fixture.textures.import_external(
             &texture,
-            api::TextureFormat::Rgba8Unorm,
-            api::Extent3d {
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,

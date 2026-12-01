@@ -32,12 +32,14 @@ use std::sync::{
 };
 
 use acacia_ecs::World;
-use acacia_gpu::TextureHandle;
-use acacia_gpu::api::{Texture, TextureDescriptor};
-use acacia_gpu::{Extent3d, GpuDevice, GpuError, TextureDimension, TextureFormat, TextureUsages};
+use acacia_gpu::GpuTextureId;
+use acacia_gpu::api::Texture;
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CurrentRenderView, CurrentViewHistory, RenderGraph};
 use acacia_render3d::render_camera3d;
+use acacia_rhi::TextureDescriptor;
+use acacia_rhi::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 use glam::Mat4;
 
 /// Disocclusion rejection tolerance for the SSR temporal resolve, expressed as
@@ -122,7 +124,7 @@ pub struct SsrAttempt {
     pub(crate) camera: Option<SsrCamera>,
     required: AtomicU32,
     encoded: AtomicU32,
-    result: Mutex<Option<TextureHandle>>,
+    result: Mutex<Option<GpuTextureId>>,
 }
 
 impl SsrAttempt {
@@ -149,14 +151,14 @@ impl SsrAttempt {
         self.inputs_ready() && self.encoded.load(Ordering::Acquire) & stages == stages
     }
 
-    pub(crate) fn record_result(&self, handle: TextureHandle) {
+    pub(crate) fn record_result(&self, handle: GpuTextureId) {
         *self.result.lock().expect("SSR attempt poisoned") = Some(handle);
         self.mark_encoded(HISTORY_ENCODED);
     }
 
     /// Whether this exact texture contains this output's successfully encoded
     /// SSR result. Missing/error paths bind confidence zero instead.
-    pub fn result_ready(&self, handle: TextureHandle) -> bool {
+    pub fn result_ready(&self, handle: GpuTextureId) -> bool {
         let required = self.required.load(Ordering::Relaxed) & SSR_STAGES;
         required & (HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED) == HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED
             && self.stages_ready(required)
@@ -176,7 +178,7 @@ impl SsrAttempt {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SsrSourceFrame {
     pub(crate) frame: u64,
-    pub(crate) handle: TextureHandle,
+    pub(crate) handle: GpuTextureId,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) pre_exposure: f32,
@@ -339,7 +341,7 @@ impl SsrTemporalState {
             .then_some(source)
     }
 
-    pub(crate) fn record_source(&self, attempt: &Arc<SsrAttempt>, handle: TextureHandle, width: u32, height: u32) {
+    pub(crate) fn record_source(&self, attempt: &Arc<SsrAttempt>, handle: GpuTextureId, width: u32, height: u32) {
         if !attempt.source_ready() {
             return;
         }
@@ -453,46 +455,41 @@ impl SsrTemporalState {
 }
 
 fn create_rgba16f(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(&TextureDescriptor {
-        label: Some(label),
-        size: Extent3d {
-            width: width.max(1),
-            height: height.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba16Float,
-        // Sampled by the temporal-resolve pass and written by the
-        // history-population copy dispatch; COPY_DST lets tests seed it and
-        // COPY_SRC lets them read it back.
-        usage: TextureUsages::TEXTURE_BINDING
-            | TextureUsages::STORAGE_BINDING
-            | TextureUsages::COPY_DST
-            | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: width.max(1),
+                height: height.max(1),
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba16Float,
+            TextureUsages::TEXTURE_BINDING
+                | TextureUsages::STORAGE_BINDING
+                | TextureUsages::COPY_DST
+                | TextureUsages::COPY_SRC,
+        )
+        .with_label(label),
+    )
 }
 
 fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(&TextureDescriptor {
-        label: Some(label),
-        size: Extent3d {
-            width: width.max(1),
-            height: height.max(1),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::R32Float,
-        usage: TextureUsages::TEXTURE_BINDING
-            | TextureUsages::STORAGE_BINDING
-            | TextureUsages::COPY_DST
-            | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: width.max(1),
+                height: height.max(1),
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::R32Float,
+            TextureUsages::TEXTURE_BINDING
+                | TextureUsages::STORAGE_BINDING
+                | TextureUsages::COPY_DST
+                | TextureUsages::COPY_SRC,
+        )
+        .with_label(label),
+    )
 }
 
 #[cfg(test)]

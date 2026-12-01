@@ -169,7 +169,7 @@ fn gpu_steps_collision_and_spawn_records_use_direct_writes() {
             frame.total().0 >= camera.total().0 + 3,
             "step ring, collision and spawn records: {written:?}"
         );
-        if gpu.backend().id != acacia_gpu::BackendId::WGPU {
+        if gpu.backend().id != acacia_rhi::BackendId::WGPU {
             // Temporal camera uploads may be staged; particle records add
             // only direct writes to the camera-only frame.
             assert_eq!(frame.staged, camera.staged, "{written:?}; camera {camera_writes:?}");

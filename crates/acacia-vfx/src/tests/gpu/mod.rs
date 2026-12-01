@@ -14,7 +14,7 @@ fn parsed_modules() -> Vec<Parsed> {
         .iter()
         .map(|(key, package)| {
             let artifact = package
-                .artifact(acacia_gpu::BackendId::WGPU)
+                .artifact(acacia_rhi::BackendId::WGPU)
                 .expect("the baked package contains WGSL");
             let wgsl = std::str::from_utf8(&artifact.artifact.payload).expect("the Wgpu artifact is UTF-8 WGSL");
             let module = naga::front::wgsl::parse_str(wgsl).unwrap_or_else(|error| panic!("{}: {error}", key.shader));

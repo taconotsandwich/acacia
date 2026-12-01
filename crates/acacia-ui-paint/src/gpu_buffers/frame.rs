@@ -66,15 +66,10 @@ pub(super) fn frame_buffer(
     gpu: &acacia_gpu::GpuDevice,
     label: &'static str,
     size: u64,
-    usage: acacia_gpu::api::BufferUsages,
+    usage: acacia_rhi::BufferUsages,
 ) -> Result<acacia_gpu::api::Buffer, acacia_gpu::GpuError> {
-    gpu.create_buffer_with_memory(
-        &acacia_gpu::api::BufferDescriptor {
-            label: Some(label),
-            size,
-            usage,
-        },
-        Some(acacia_gpu::MemoryIntent::CpuWriteOften),
+    gpu.create_buffer(
+        &acacia_rhi::BufferDescriptor::labeled(label, size, usage).with_memory(acacia_rhi::MemoryIntent::CpuWriteOften),
     )
 }
 
@@ -135,7 +130,7 @@ impl UiFrameBuffers {
         gradient_count: usize,
         pipeline_res: &UiPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
-        use acacia_gpu::api::BufferUsages;
+        use acacia_rhi::BufferUsages;
         let mut changed = false;
 
         let needed_view = view_matrix_count.max(1);
@@ -323,7 +318,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: view_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                        size: Some(VIEW_MATRIX_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -331,7 +326,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: mask_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(CLIP_MASK_UNIFORM_SIZE),
+                        size: Some(CLIP_MASK_UNIFORM_SIZE),
                     }),
                 },
             ],
@@ -357,7 +352,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: view_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                        size: Some(VIEW_MATRIX_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -387,7 +382,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: view_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                        size: Some(VIEW_MATRIX_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -417,7 +412,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: view_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                        size: Some(VIEW_MATRIX_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -447,7 +442,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: view_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                        size: Some(VIEW_MATRIX_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -477,7 +472,7 @@ impl UiFrameBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer: view_buf,
                         offset: 0,
-                        size: acacia_gpu::api::BufferSize::new(VIEW_MATRIX_SIZE),
+                        size: Some(VIEW_MATRIX_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {

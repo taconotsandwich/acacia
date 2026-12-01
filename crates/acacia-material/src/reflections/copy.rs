@@ -11,47 +11,47 @@ pub(crate) struct ReflectionCopy {
 
 impl ReflectionCopy {
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let layout = gpu.create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("reflection_array_copy"),
-            entries: &[
-                api::BindGroupLayoutEntry {
+        let layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Texture {
-                        sample_type: api::TextureSampleType::Float { filterable: false },
-                        view_dimension: api::TextureViewDimension::D2Array,
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Float { filterable: false },
+                        view_dimension: acacia_rhi::TextureViewDimension::D2Array,
                         multisampled: false,
                     },
                     count: None,
                 },
-                api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::StorageTexture {
-                        access: api::StorageTextureAccess::WriteOnly,
-                        format: api::TextureFormat::Rgba16Float,
-                        view_dimension: api::TextureViewDimension::D2Array,
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::StorageTexture {
+                        access: acacia_rhi::StorageTextureAccess::WriteOnly,
+                        format: acacia_rhi::TextureFormat::Rgba16Float,
+                        view_dimension: acacia_rhi::TextureViewDimension::D2Array,
                     },
                     count: None,
                 },
-                api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 2,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Sampler(api::SamplerBindingType::NonFiltering),
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::NonFiltering),
                     count: None,
                 },
-                api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 3,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Buffer {
-                        ty: api::BufferBindingType::Uniform,
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::Buffer {
+                        ty: acacia_rhi::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("reflection_array_copy"),
+        )?;
         let pipeline_layout = gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
             label: Some("reflection_array_copy"),
             bind_group_layouts: &[Some(&layout)],
@@ -74,14 +74,14 @@ impl ReflectionCopy {
             gpu.create_buffer_init(&api::BufferInitDescriptor {
                 label: Some("reflection_copy_orientation"),
                 contents: bytemuck::cast_slice(&[mirror, 0, 0, 0]),
-                usage: api::BufferUsages::UNIFORM,
+                usage: acacia_rhi::BufferUsages::UNIFORM,
             })
         };
         Ok(Self {
             layout,
             pipeline,
-            sampler: gpu.create_sampler(&api::SamplerDescriptor {
-                label: Some("reflection_copy_sampler"),
+            sampler: gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+                label: Some("reflection_copy_sampler".into()),
                 mag_filter: acacia_core::FilterMode::Nearest,
                 min_filter: acacia_core::FilterMode::Nearest,
                 mipmap_filter: acacia_core::FilterMode::Nearest,

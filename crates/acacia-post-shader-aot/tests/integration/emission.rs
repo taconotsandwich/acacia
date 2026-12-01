@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
 
-use acacia_shader_aot::{
-    BindingType, EmitTarget, EntryPointStage, TextureSampleType, TextureViewDimension, emit_registries,
-};
+use acacia_rhi::{ShaderStage, TextureViewDimension};
+use acacia_shader_aot::{BindingType, EmitTarget, TextureSampleType, emit_registries};
 use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{binding_at, find_reflection};
 
@@ -24,12 +23,7 @@ fn bloom_msl_contains_shared_entry_points_without_blur() {
         BTreeSet::from(["vs_main", "fs_prefilter", "fs_combine"]),
         "bloom WGSL entry points after moving blur to acacia-render"
     );
-    assert!(
-        artifact
-            .entry_points
-            .iter()
-            .any(|ep| ep.stage == EntryPointStage::Vertex)
-    );
+    assert!(artifact.entry_points.iter().any(|ep| ep.stage == ShaderStage::Vertex));
 
     let source = std::str::from_utf8(&artifact.bytes).expect("MSL must be UTF-8");
     for ep in &artifact.entry_points {
@@ -56,7 +50,7 @@ fn depth_copy_reflection_carries_storage_texture_format() {
     );
 
     let dst = binding_at!(depth_copy, 0, 1);
-    assert_eq!(dst.visibility, vec![EntryPointStage::Compute]);
+    assert_eq!(dst.visibility, vec![ShaderStage::Compute]);
     match &dst.ty {
         BindingType::StorageTexture {
             format,
@@ -73,7 +67,7 @@ fn depth_copy_reflection_carries_storage_texture_format() {
     let compute = depth_copy
         .entry_points
         .iter()
-        .find(|ep| ep.stage == EntryPointStage::Compute)
+        .find(|ep| ep.stage == ShaderStage::Compute)
         .expect("depth_copy compute entry point");
     assert_eq!(compute.workgroup_size, Some([8, 8, 1]));
 }

@@ -1,6 +1,7 @@
 use acacia_ecs::World;
-use acacia_gpu::api::{RenderPass, TextureFormat};
+use acacia_gpu::api::RenderPass;
 use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_rhi::TextureFormat;
 
 use crate::camera_selection::RenderCamera2D;
 use crate::pipeline::SpriteTargetSpace;

@@ -12,10 +12,12 @@ use acacia_editor_play::frame_handles::FRAME_SLOT_USAGE;
 use acacia_editor_play::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameStorage};
 use acacia_editor_play::{FrameDescriptor, PlayError, PlayModeBackend, PresentTarget, SharedFrameSlots};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_gpu::api::{Texture, TextureDescriptor};
-use acacia_gpu::{Extent3d, GpuDevice, TextureDimension, TextureFormat, read_texture_rgba8};
+use acacia_gpu::api::Texture;
+use acacia_gpu::{GpuDevice, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
 use acacia_paths::AcaciaPaths;
+use acacia_rhi::TextureDescriptor;
+use acacia_rhi::{Extent3d, TextureDimension, TextureFormat};
 
 use super::one_render_at_a_time;
 use super::player_parity::{
@@ -224,21 +226,18 @@ fn new_ring(temp: &Path, generation: u64, storage: FrameStorage) -> (FrameRing, 
 }
 
 /// The texture behind each slot, as the editor makes it.
-fn slot_descriptor() -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label: Some("shared play frame slot"),
-        size: Extent3d {
+fn slot_descriptor() -> TextureDescriptor {
+    TextureDescriptor::new(
+        Extent3d {
             width: WIDTH,
             height: HEIGHT,
             depth_or_array_layers: 1,
         },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8UnormSrgb,
-        usage: FRAME_SLOT_USAGE,
-        view_formats: &[],
-    }
+        TextureDimension::D2,
+        TextureFormat::Rgba8UnormSrgb,
+        FRAME_SLOT_USAGE,
+    )
+    .with_label("shared play frame slot")
 }
 
 /// Wait for the child to publish a frame newer than `shown` and claim it.

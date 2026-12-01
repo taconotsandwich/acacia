@@ -20,7 +20,7 @@ pub struct TextureCopyView {
     pub aspect: TextureAspect,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct BufferDataLayout {
     pub offset: u64,
     pub bytes_per_row: Option<u32>,
@@ -282,15 +282,30 @@ pub struct OrderedSubmission<'a> {
     pub packets: Vec<CommandPacket<'a>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum QueryType {
     Occlusion,
     Timestamp,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct QuerySetDescriptor {
     pub label: Option<String>,
     pub ty: QueryType,
     pub count: u32,
+}
+
+impl QuerySetDescriptor {
+    /// Creates an unlabeled query set descriptor.
+    #[must_use]
+    pub const fn new(ty: QueryType, count: u32) -> Self {
+        Self { label: None, ty, count }
+    }
+
+    /// Sets the debug label on this query set descriptor.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
 }

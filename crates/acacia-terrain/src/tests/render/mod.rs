@@ -65,7 +65,7 @@ fn shadow_feature_attaches_when_atlas_is_declared() {
         builder.write_depth_region(
             resources::SHADOW_ATLAS,
             TextureFormat::Depth32Float,
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 1024,
                 height: 1024,
                 depth_or_array_layers: 1,
@@ -85,7 +85,7 @@ fn shadow_feature_stays_live_before_the_atlas_is_sampled() {
         b.write_depth_region(
             resources::SHADOW_ATLAS,
             TextureFormat::Depth32Float,
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 128,
                 height: 128,
                 depth_or_array_layers: 1,
@@ -129,7 +129,7 @@ fn debug_lod_feature_respects_settings() {
     enabled.insert_resource(TerrainDebugSettings { lod_overlay: true });
     enabled.insert_resource(acacia_render::FrameTarget::imported(
         acacia_render::FrameTargetKind::Test,
-        acacia_gpu::TextureHandle::PLACEHOLDER,
+        acacia_gpu::GpuTextureId::PLACEHOLDER,
         1280,
         720,
         TextureFormat::Rgba8UnormSrgb,
@@ -298,7 +298,7 @@ fn terrain_shadow_array_contribution_keeps_the_shared_producer_live() {
         builder.write_depth_region(
             "shadow_atlas",
             TextureFormat::Depth32Float,
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 128,
                 height: 128,
                 depth_or_array_layers: 1,
@@ -426,8 +426,8 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
     assert!(index("terrain_shadow_spot_2") < lighting);
     for _ in 0..2 {
         let mut output = RenderGraph::new(64, 64);
-        output.import_texture("shadow_point_cubes", acacia_gpu::TextureHandle::PLACEHOLDER);
-        output.import_texture("shadow_spot_array", acacia_gpu::TextureHandle::PLACEHOLDER);
+        output.import_texture("shadow_point_cubes", acacia_gpu::GpuTextureId::PLACEHOLDER);
+        output.import_texture("shadow_spot_array", acacia_gpu::GpuTextureId::PLACEHOLDER);
         TerrainShadowFeature.build(&mut output, &world);
         assert_eq!(output.pass_count(), 0, "local maps must not be rebuilt by outputs");
     }

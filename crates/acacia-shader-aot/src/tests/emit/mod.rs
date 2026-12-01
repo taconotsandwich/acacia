@@ -1,4 +1,5 @@
 use super::*;
+use acacia_rhi::{ShaderStage, TextureViewDimension};
 use acacia_shader::ShaderVariantSet;
 
 /// Exercises one of each resource class plus a written storage buffer.
@@ -95,7 +96,7 @@ fn reflection_captures_resource_shapes_and_visibility() {
 
     let params = &group0.entries[0];
     assert_eq!(params.binding, 0);
-    assert_eq!(params.visibility, vec![EntryPointStage::Vertex]);
+    assert_eq!(params.visibility, vec![ShaderStage::Vertex]);
     assert_eq!(params.count, None);
     assert_eq!(
         params.ty,
@@ -107,7 +108,7 @@ fn reflection_captures_resource_shapes_and_visibility() {
 
     let tex = &group0.entries[1];
     assert_eq!(tex.binding, 1);
-    assert_eq!(tex.visibility, vec![EntryPointStage::Fragment]);
+    assert_eq!(tex.visibility, vec![ShaderStage::Fragment]);
     assert_eq!(
         tex.ty,
         BindingType::SampledTexture {
@@ -119,7 +120,7 @@ fn reflection_captures_resource_shapes_and_visibility() {
 
     let samp = &group0.entries[2];
     assert_eq!(samp.binding, 2);
-    assert_eq!(samp.visibility, vec![EntryPointStage::Fragment]);
+    assert_eq!(samp.visibility, vec![ShaderStage::Fragment]);
     assert_eq!(samp.ty, BindingType::Sampler { comparison: false });
 
     let group1 = &reflection.groups[1];
@@ -127,7 +128,7 @@ fn reflection_captures_resource_shapes_and_visibility() {
     assert_eq!(group1.entries.len(), 1);
     let out_data = &group1.entries[0];
     assert_eq!(out_data.binding, 0);
-    assert_eq!(out_data.visibility, vec![EntryPointStage::Fragment]);
+    assert_eq!(out_data.visibility, vec![ShaderStage::Fragment]);
     assert_eq!(
         out_data.ty,
         BindingType::StorageBuffer {
@@ -139,10 +140,10 @@ fn reflection_captures_resource_shapes_and_visibility() {
 
     assert_eq!(reflection.entry_points.len(), 2);
     assert_eq!(reflection.entry_points[0].name, "vs_main");
-    assert_eq!(reflection.entry_points[0].stage, EntryPointStage::Vertex);
+    assert_eq!(reflection.entry_points[0].stage, ShaderStage::Vertex);
     assert_eq!(reflection.entry_points[0].workgroup_size, None);
     assert_eq!(reflection.entry_points[1].name, "fs_main");
-    assert_eq!(reflection.entry_points[1].stage, EntryPointStage::Fragment);
+    assert_eq!(reflection.entry_points[1].stage, ShaderStage::Fragment);
     assert_eq!(reflection.entry_points[1].workgroup_size, None);
 }
 

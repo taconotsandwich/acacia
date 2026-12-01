@@ -1,9 +1,9 @@
 use std::ops::Range;
 
-use acacia_rhi::{BufferReadback, SubmissionId};
+use acacia_rhi::{BufferDescriptor, BufferReadback, BufferUsages, SubmissionId};
 
 use super::GpuDevice;
-use crate::api::{Buffer, BufferDescriptor, BufferUsages, CommandEncoderDescriptor};
+use crate::api::{Buffer, CommandEncoderDescriptor};
 use crate::error::GpuError;
 
 impl GpuDevice {
@@ -63,11 +63,11 @@ impl GpuDevice {
                 "unaligned buffer tail cannot be copied for readback".to_string(),
             ));
         }
-        let staging = self.create_buffer(&BufferDescriptor {
-            label: Some("buffer readback staging"),
-            size: copy_size,
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })?;
+        let staging = self.create_buffer(&BufferDescriptor::labeled(
+            "buffer readback staging",
+            copy_size,
+            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        ))?;
         let mut encoder = self.create_command_encoder(&CommandEncoderDescriptor {
             label: Some("buffer readback copy"),
         });

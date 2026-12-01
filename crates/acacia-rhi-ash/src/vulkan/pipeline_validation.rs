@@ -2,15 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindingType, BufferBindingType, GraphicsCapabilities, PipelineConstant,
-    PipelineConstantValue, RhiError, RhiResult, SamplerBindingType, ShaderEntryPointId, ShaderStage, ShaderStages,
-    TextureSampleType, validation::ShaderBindingRequirement,
+    PipelineConstantValue, RhiError, RhiResult, SamplerBindingType, ShaderBindingArray, ShaderBindingType,
+    ShaderEntryPointId, ShaderStage, ShaderStages, ShaderTextureClass, TextureSampleType,
+    validation::ShaderBindingRequirement,
 };
 use ash::vk;
 
-use super::shader_reflection::{
-    NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair,
-    ShaderTextureClass,
-};
+use super::shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingKey, ShaderSamplingPair};
 
 #[derive(Clone, Copy)]
 struct MergedBinding {

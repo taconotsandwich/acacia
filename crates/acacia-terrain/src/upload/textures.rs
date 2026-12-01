@@ -37,11 +37,11 @@ pub fn upload_tile_normal_map(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &textures.terrain_normal,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: slot },
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d { x: 0, y: 0, z: slot },
+            aspect: acacia_rhi::TextureAspect::All,
         },
         bytes,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(res * crate::tile_loader::NORMAL_MAP_BYTES_PER_TEXEL as u32),
             rows_per_image: Some(res),

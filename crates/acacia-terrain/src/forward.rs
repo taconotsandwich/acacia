@@ -3,10 +3,17 @@ use std::sync::Mutex;
 
 use acacia_core::CompareFunction;
 use acacia_ecs::World;
-use acacia_gpu::api::*;
-use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, ShaderArtifactPackage};
+use acacia_gpu::api::{
+    BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
+};
+use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, api::ShaderArtifactPackage};
 use acacia_material::{CameraUniformBuffer, LightingGroup, LightingInputs, LightingVariant};
 use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderingPath, RenderingPaths};
+use acacia_rhi::{
+    BlendState, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
+    PrimitiveTopology, StencilState, TextureFormat,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use crate::render::{TerrainPassKind, draw_terrain_passes};
@@ -104,12 +111,12 @@ impl RenderFeature for TerrainForwardFeature {
 struct ForwardLayouts<'a> {
     camera: &'a BindGroupLayout,
     lighting: &'a BindGroupLayout,
-    camera_key: BindGroupLayoutHandle,
-    lighting_key: BindGroupLayoutHandle,
+    camera_key: GpuBindGroupLayoutId,
+    lighting_key: GpuBindGroupLayoutId,
     variant: LightingVariant,
 }
 
-type PipelineCache = HashMap<(TextureFormat, BindGroupLayoutHandle, BindGroupLayoutHandle), Option<RenderPipeline>>;
+type PipelineCache = HashMap<(TextureFormat, GpuBindGroupLayoutId, GpuBindGroupLayoutId), Option<RenderPipeline>>;
 
 pub(crate) struct TerrainForwardPipeline {
     shader: ShaderModule,

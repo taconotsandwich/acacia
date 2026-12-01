@@ -1,13 +1,14 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_gpu::{TextureFormat, TextureHandle};
+use acacia_gpu::GpuTextureId;
 use acacia_render::{FrameTarget, FrameTargetKind, RenderTargetSettings};
+use acacia_rhi::TextureFormat;
 
 fn target_world() -> World {
     let mut world = World::new();
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Test,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         1920,
         1080,
         TextureFormat::Rgba8UnormSrgb,

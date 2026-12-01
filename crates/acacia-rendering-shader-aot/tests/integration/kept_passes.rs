@@ -9,19 +9,22 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType, BufferDescriptor, ColorTargetState,
-    ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, ComputePipeline,
+    ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
-use acacia_gpu::{
-    BufferUsages, Color, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, TextureFormat,
-    TextureSampleType, TextureStore, TextureViewDimension,
-};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::{
     CameraSourceKind, CameraViewport, CurrentViewHistory, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget,
     FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph,
     RenderOutputDescriptor, RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, ColorTargetState,
+};
+use acacia_rhi::{
+    BufferUsages, Color, ColorWrites, MultisampleState, PrimitiveState, ShaderStages, TextureFormat, TextureSampleType,
+    TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -301,18 +304,17 @@ fn a_graph_runs_the_passes_whose_only_result_leaves_it() {
 /// that draw and show the history.
 fn kept(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Kept {
     let runs = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("kept_passes_runs"),
-            size: 4,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "kept_passes_runs",
+            4,
+            BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     // A new buffer holds whatever its memory held; the kept pass adds to it.
     gpu.write_buffer(&runs, 0, &0u32.to_le_bytes()).unwrap();
     let runs_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("kept_passes_runs"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::COMPUTE,
                 ty: BindingType::Buffer {
@@ -321,8 +323,9 @@ fn kept(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Kept {
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("kept_passes_runs"),
+        )
         .unwrap();
     let runs_bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {
@@ -357,9 +360,8 @@ fn kept(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Kept {
         })
         .unwrap();
     let texture_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("kept_passes_history"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -368,8 +370,9 @@ fn kept(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Kept {
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("kept_passes_history"),
+        )
         .unwrap();
     Kept {
         runs: Arc::new(runs),

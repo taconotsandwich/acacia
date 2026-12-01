@@ -13,9 +13,8 @@
 pub(crate) fn gpu_emitter_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
-    use acacia_gpu::api::{
-        BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages, TextureSampleType,
-        TextureViewDimension,
+    use acacia_rhi::{
+        BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages, TextureSampleType, TextureViewDimension,
     };
     let entry = |binding, ty| BindGroupLayoutEntry {
         binding,
@@ -29,9 +28,7 @@ pub(crate) fn gpu_emitter_bind_group_layout(
         min_binding_size: None,
     };
     let storage = || buffer(BufferBindingType::Storage { read_only: true });
-    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("acacia.particles.gpu.draw_emitter_bgl"),
-        entries: &[
+    let desc = acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             entry(0, buffer(BufferBindingType::Uniform)),
             entry(1, storage()),
             entry(2, storage()),
@@ -45,8 +42,9 @@ pub(crate) fn gpu_emitter_bind_group_layout(
                     multisampled: false,
                 },
             ),
-        ],
-    })
+        ])
+        .with_label("acacia.particles.gpu.draw_emitter_bgl");
+    gpu.create_bind_group_layout(&desc)
 }
 
 /// The GPU particle draw pipelines: each draw shape once per blend mode.
@@ -284,12 +282,12 @@ fn draw_gpu_pool(
             pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
             pass.set_index_buffer(
                 resources.quad_index_buffer.slice(..),
-                acacia_gpu::api::IndexFormat::Uint16,
+                acacia_rhi::IndexFormat::Uint16,
             );
         }
         GpuDrawShape::Trail => pass.set_index_buffer(
             state.trail_index_buffer().slice(..),
-            acacia_gpu::api::IndexFormat::Uint16,
+            acacia_rhi::IndexFormat::Uint16,
         ),
         GpuDrawShape::Mesh(mesh) => {
             let Some(geometry) = state.mesh_geometry(mesh) else {
@@ -298,7 +296,7 @@ fn draw_gpu_pool(
             pass.set_vertex_buffer(0, geometry.vertices.slice(..));
             pass.set_index_buffer(
                 geometry.indices.slice(..),
-                acacia_gpu::api::IndexFormat::Uint32,
+                acacia_rhi::IndexFormat::Uint32,
             );
         }
     }

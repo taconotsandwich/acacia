@@ -4,18 +4,20 @@
 
 use acacia_core::FilterMode;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType, TextureView,
-    TextureViewDescriptor, TextureViewDimension, VertexState,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    Sampler, ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
 };
-use acacia_gpu::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites, GpuDevice, GpuError,
-    MultisampleState, PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, TextureAspect,
-    TextureFormat,
-};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderResources;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
+    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_rhi::{
+    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites, MultisampleState,
+    PrimitiveState, PrimitiveTopology, ShaderStages, TextureAspect, TextureFormat,
+};
 
 use crate::uniforms::DepthOfFieldParamsGpu;
 
@@ -104,9 +106,8 @@ fn shader_module(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Sha
 
 fn bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     let visibility = ShaderStages::FRAGMENT;
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("depth_of_field"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility,
@@ -143,8 +144,9 @@ fn bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
                 },
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label("depth_of_field"),
+    )
 }
 
 fn render_pipeline(
@@ -218,7 +220,7 @@ pub(super) fn depth_view(resources: &RenderResources<'_>, name: &str) -> Option<
 /// the edge texel.
 pub(super) fn linear_sampler(gpu: &GpuDevice) -> Result<Sampler, GpuError> {
     gpu.create_sampler(&SamplerDescriptor {
-        label: Some("depth_of_field"),
+        label: Some("depth_of_field".into()),
         mag_filter: FilterMode::Linear,
         min_filter: FilterMode::Linear,
         ..Default::default()

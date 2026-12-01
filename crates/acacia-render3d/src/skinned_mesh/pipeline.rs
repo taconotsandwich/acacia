@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingType, BufferBindingType, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor, ShaderStages,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{BufferHandle, BufferStore, GpuDevice, GpuError};
+use acacia_gpu::{BufferStore, GpuBufferId, GpuDevice, GpuError};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
 use acacia_shader::{ShaderLibrary, VariantKey};
 
 #[derive(Clone)]
@@ -23,9 +23,8 @@ impl SkinnedMeshDeformerGpu {
     }
 
     fn new(gpu: &GpuDevice, package: &acacia_gpu::ShaderArtifactPackage) -> Result<Self, GpuError> {
-        let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("skinned_mesh_deform"),
-            entries: &[
+        let bind_group_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 storage_layout_entry(0, true),
                 storage_layout_entry(1, true),
                 storage_layout_entry(2, false),
@@ -40,8 +39,9 @@ impl SkinnedMeshDeformerGpu {
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("skinned_mesh_deform"),
+        )?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("skinned_mesh_deform"),
             bind_group_layouts: &[Some(&bind_group_layout)],
@@ -70,11 +70,11 @@ impl SkinnedMeshDeformerGpu {
         &self,
         gpu: &GpuDevice,
         buffers: &BufferStore,
-        base_vertices: BufferHandle,
-        deformation_inputs: BufferHandle,
-        output_vertices: BufferHandle,
-        previous_vertices: BufferHandle,
-        params: BufferHandle,
+        base_vertices: GpuBufferId,
+        deformation_inputs: GpuBufferId,
+        output_vertices: GpuBufferId,
+        previous_vertices: GpuBufferId,
+        params: GpuBufferId,
     ) -> Result<BindGroup, GpuError> {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("skinned_mesh_deform"),

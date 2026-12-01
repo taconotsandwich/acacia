@@ -13,14 +13,14 @@ fn draw_lists_clear() {
 #[test]
 fn draw_command_prefers_vertex_buffer_override() {
     let gpu_mesh = GpuMesh {
-        vertex_buffer: BufferHandle::PLACEHOLDER,
-        index_buffer: BufferHandle::PLACEHOLDER,
+        vertex_buffer: GpuBufferId::PLACEHOLDER,
+        index_buffer: GpuBufferId::PLACEHOLDER,
         vertex_count: 3,
         index_count: 3,
-        vertex_format: acacia_mesh::VertexFormat::Position,
+        vertex_format: acacia_mesh::MeshVertexAttributes::Position,
         has_lightmap_uvs: false,
     };
-    let override_buffer = BufferHandle::from_bits(1 << 32);
+    let override_buffer = GpuBufferId::from_bits(1 << 32).unwrap();
     let cmd = DrawCommand {
         entity_index: 0,
         material_id: MaterialId(AssetId::NIL),
@@ -31,9 +31,9 @@ fn draw_command_prefers_vertex_buffer_override() {
         bounds_radius: 1.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::FORWARD,
-            BindGroupHandle::PLACEHOLDER,
+            GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: AlphaMode::Opaque,
@@ -50,7 +50,7 @@ fn draw_command_prefers_vertex_buffer_override() {
     assert_eq!(cmd.vertex_buffer(), override_buffer);
     assert_eq!(
         cmd.material_bind_group_for(MaterialPassMask::FORWARD),
-        Some(BindGroupHandle::PLACEHOLDER)
+        Some(GpuBindGroupId::PLACEHOLDER)
     );
     assert_eq!(cmd.material_bind_group_for(MaterialPassMask::GBUFFER), None);
 }
@@ -58,11 +58,11 @@ fn draw_command_prefers_vertex_buffer_override() {
 #[test]
 fn rebuild_instance_buffer_uses_sorted_draw_order() {
     let gpu_mesh = GpuMesh {
-        vertex_buffer: BufferHandle::PLACEHOLDER,
-        index_buffer: BufferHandle::PLACEHOLDER,
+        vertex_buffer: GpuBufferId::PLACEHOLDER,
+        index_buffer: GpuBufferId::PLACEHOLDER,
         vertex_count: 3,
         index_count: 3,
-        vertex_format: acacia_mesh::VertexFormat::Position,
+        vertex_format: acacia_mesh::MeshVertexAttributes::Position,
         has_lightmap_uvs: false,
     };
     let material_id = MaterialId(AssetId::NIL);
@@ -77,9 +77,9 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         bounds_radius: 2.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::FORWARD,
-            BindGroupHandle::PLACEHOLDER,
+            GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: AlphaMode::Opaque,
@@ -102,9 +102,9 @@ fn rebuild_instance_buffer_uses_sorted_draw_order() {
         bounds_radius: 4.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::GBUFFER,
-            BindGroupHandle::PLACEHOLDER,
+            GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: AlphaMode::Opaque,
@@ -155,20 +155,20 @@ fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDraw
         entity_index,
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: GpuMesh {
-            vertex_buffer: BufferHandle::PLACEHOLDER,
-            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
             vertex_count: 3,
             index_count: 3,
-            vertex_format: acacia_mesh::VertexFormat::Position,
+            vertex_format: acacia_mesh::MeshVertexAttributes::Position,
             has_lightmap_uvs: false,
         },
         vertex_buffer_override: None,
         model_matrix: Mat4::IDENTITY,
         bounds_center: Vec3::ZERO,
         bounds_radius: 1.0,
-        material_bind_group: BindGroupHandle::PLACEHOLDER,
-        model_bind_group: BindGroupHandle::PLACEHOLDER,
-        pipelines: Arc::from([RenderPipelineHandle::PLACEHOLDER]),
+        material_bind_group: GpuBindGroupId::PLACEHOLDER,
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
+        pipelines: Arc::from([GpuRenderPipelineId::PLACEHOLDER]),
         phase,
         indirect_args_offset: None,
         sort_key: SortKey::encode(0, entity_index as u16, 0, entity_index),
@@ -212,11 +212,11 @@ fn static_commands_keep_their_range_out_of_frame_buffers() {
         entity_index: 7,
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: GpuMesh {
-            vertex_buffer: BufferHandle::PLACEHOLDER,
-            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
             vertex_count: 3,
             index_count: 3,
-            vertex_format: acacia_mesh::VertexFormat::Position,
+            vertex_format: acacia_mesh::MeshVertexAttributes::Position,
             has_lightmap_uvs: false,
         },
         vertex_buffer_override: None,
@@ -225,9 +225,9 @@ fn static_commands_keep_their_range_out_of_frame_buffers() {
         bounds_radius: 1.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::FORWARD,
-            BindGroupHandle::PLACEHOLDER,
+            GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: AlphaMode::Opaque,

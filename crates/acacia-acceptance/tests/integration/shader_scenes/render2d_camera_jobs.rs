@@ -4,11 +4,12 @@ use acacia_core::Entity;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
-    BufferPool, BufferStore, GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureHandle,
-    TexturePool, TextureStore,
+    BufferPool, BufferStore, GpuDevice, GpuTextureId, RenderTextureFormat, RenderTextureRegistry, TexturePool,
+    TextureStore,
 };
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetKind, RenderGraph, RenderTargetSettings};
 use acacia_render2d::{Camera2D, render2d_pipeline_system};
+use acacia_rhi::TextureFormat;
 use acacia_tilemap::Tilemap2D;
 use glam::Vec2;
 
@@ -26,17 +27,17 @@ mod vfx;
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const TEAL: [f32; 4] = [0.0, 0.5, 1.0, 1.0];
 
-fn camera_app(gpu: &GpuDevice) -> (App, TextureHandle) {
+fn camera_app(gpu: &GpuDevice) -> (App, GpuTextureId) {
     camera_app_with_format(gpu, TextureFormat::Rgba8UnormSrgb)
 }
 
-fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, TextureHandle) {
+fn camera_app_with_format(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
     camera_app_from(gpu, tilemap_app(gpu), format)
 }
 
 /// `app` rendering each `Camera2D` as its own job into a 64x64 window of
 /// `format`.
-fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, TextureHandle) {
+fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, GpuTextureId) {
     let (mut app, output) = window_app(gpu, app, format);
     app.add_exclusive_system(Phase::Render, render2d_pipeline_system);
     (app, output)
@@ -44,7 +45,7 @@ fn camera_app_from(gpu: &GpuDevice, app: App, format: TextureFormat) -> (App, Te
 
 /// `app` with the render graph and a 64x64 window of `format` to draw into,
 /// and no system rendering it. It keeps the buffers `app` already created.
-fn window_app(gpu: &GpuDevice, mut app: App, format: TextureFormat) -> (App, TextureHandle) {
+fn window_app(gpu: &GpuDevice, mut app: App, format: TextureFormat) -> (App, GpuTextureId) {
     let output = texture(gpu, app.world.resource_mut::<TextureStore>(), format);
     app.add_resource(RenderGraph::new(SIZE, SIZE));
     if app.world.get_resource::<BufferStore>().is_none() {
@@ -84,7 +85,7 @@ fn camera(priority: i32, viewport: [f32; 4], mode: CameraClearMode, background: 
     }
 }
 
-fn render(app: &mut App, gpu: &GpuDevice, output: TextureHandle) -> Vec<u8> {
+fn render(app: &mut App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
     app.run_frame(FrameExecution::RenderOnly);
     let textures = app.world.resource::<TextureStore>();
     pollster::block_on(acacia_gpu::read_texture_rgba8(

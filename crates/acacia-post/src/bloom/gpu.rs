@@ -1,16 +1,16 @@
 use acacia_core::FilterMode;
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FragmentState,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, FragmentState,
     PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType, TextureView,
-    TextureViewDimension, VertexState,
+    ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
 };
-use acacia_gpu::{
-    ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderArtifactPackage,
-    ShaderStages, TextureFormat,
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
+    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDimension,
 };
+use acacia_rhi::{ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderStages, TextureFormat};
 
 pub(super) struct BloomShaderPackages {
     f16: Option<ShaderArtifactPackage>,
@@ -36,7 +36,7 @@ impl BloomShaderPackages {
 
 pub(super) fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuError> {
     gpu.create_sampler(&SamplerDescriptor {
-        label: Some(label),
+        label: Some(label.into()),
         mag_filter: FilterMode::Linear,
         min_filter: FilterMode::Linear,
         mipmap_filter: FilterMode::Linear,
@@ -49,9 +49,8 @@ fn texture_params_layout(
     label: &'static str,
     visibility: ShaderStages,
 ) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility,
@@ -88,8 +87,9 @@ fn texture_params_layout(
                 },
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label(label),
+    )
 }
 
 fn combine_layout(gpu: &GpuDevice, label: &'static str) -> Result<BindGroupLayout, GpuError> {

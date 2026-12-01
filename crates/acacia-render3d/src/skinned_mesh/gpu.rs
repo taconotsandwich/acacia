@@ -3,8 +3,9 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::{Entity, Resource};
 use acacia_gpu::api::BindGroup;
-use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice};
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
+use acacia_rhi::{BufferDescriptor, BufferUsages};
 
 use super::{SkinInfluence, SkinnedMeshDeformerGpu, SkinnedMeshRenderer3D};
 
@@ -56,16 +57,16 @@ impl DeformationInputLayout {
 
 #[derive(Clone, Debug)]
 pub(super) struct SkinnedMeshGpuBuffer {
-    pub(super) output: BufferHandle,
-    previous: BufferHandle,
+    pub(super) output: GpuBufferId,
+    previous: GpuBufferId,
     seen_frame: u64,
     history_valid: bool,
     moving: bool,
     pub(super) output_capacity: usize,
-    pub(super) deformation_inputs: BufferHandle,
+    pub(super) deformation_inputs: GpuBufferId,
     pub(super) deformation_capacity: usize,
-    pub(super) params: BufferHandle,
-    pub(super) base_vertices: BufferHandle,
+    pub(super) params: GpuBufferId,
+    pub(super) base_vertices: GpuBufferId,
     bind_group: BindGroup,
     deformer_generation: u64,
     pub(super) layout: DeformationInputLayout,
@@ -115,7 +116,7 @@ impl SkinnedMeshGpuStore {
     }
 
     /// Previous vertices only when this frame changed a continuously visible mesh.
-    pub fn previous_vertices(&self, entity: Entity) -> Option<BufferHandle> {
+    pub fn previous_vertices(&self, entity: Entity) -> Option<GpuBufferId> {
         self.buffers
             .get(&entity)
             .and_then(|entry| entry.moving.then_some(entry.previous))
@@ -132,11 +133,11 @@ impl SkinnedMeshGpuStore {
         entity: Entity,
         mesh: Arc<Mesh>,
         renderer: &SkinnedMeshRenderer3D,
-        base_vertices: BufferHandle,
+        base_vertices: GpuBufferId,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         uploads: &mut FrameUploadBatch,
-    ) -> Option<BufferHandle> {
+    ) -> Option<GpuBufferId> {
         if !valid_deformation_inputs(mesh.as_ref(), renderer) {
             self.remove(entity, buffers);
             return None;
@@ -251,11 +252,11 @@ impl SkinnedMeshGpuStore {
         count
     }
 
-    pub fn get(&self, entity: Entity) -> Option<BufferHandle> {
+    pub fn get(&self, entity: Entity) -> Option<GpuBufferId> {
         self.buffers.get(&entity).map(|entry| entry.output)
     }
 
-    pub fn get_current(&mut self, entity: Entity, mesh: &Arc<Mesh>, geometry_revision: u64) -> Option<BufferHandle> {
+    pub fn get_current(&mut self, entity: Entity, mesh: &Arc<Mesh>, geometry_revision: u64) -> Option<GpuBufferId> {
         self.buffers.get_mut(&entity).and_then(|entry| {
             if entry.geometry_revision != geometry_revision || !Arc::ptr_eq(&entry.mesh, mesh) {
                 return None;
@@ -284,7 +285,7 @@ impl Default for SkinnedMeshGpuStore {
 fn create_entry(
     mesh: Arc<Mesh>,
     renderer: &SkinnedMeshRenderer3D,
-    base_vertices: BufferHandle,
+    base_vertices: GpuBufferId,
     layout: DeformationInputLayout,
     output_size: usize,
     deformer_generation: u64,
@@ -294,19 +295,19 @@ fn create_entry(
 ) -> Option<SkinnedMeshGpuBuffer> {
     let output = buffers.create(
         gpu,
-        &BufferDescriptor {
-            label: "skinned_mesh_vertices",
-            size: output_size as u64,
-            usage: BufferUsages::VERTEX | BufferUsages::STORAGE | BufferUsages::COPY_SRC,
-        },
+        &BufferDescriptor::labeled(
+            "skinned_mesh_vertices",
+            output_size as u64,
+            BufferUsages::VERTEX | BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        ),
     );
     let previous = buffers.create(
         gpu,
-        &BufferDescriptor {
-            label: "skinned_mesh_previous_vertices",
-            size: output_size as u64,
-            usage: BufferUsages::VERTEX | BufferUsages::STORAGE,
-        },
+        &BufferDescriptor::labeled(
+            "skinned_mesh_previous_vertices",
+            output_size as u64,
+            BufferUsages::VERTEX | BufferUsages::STORAGE,
+        ),
     );
     let deformation_words = pack_deformation_inputs(renderer, mesh.positions.len(), layout);
     let deformation_inputs = buffers.create_init(
@@ -526,7 +527,7 @@ fn pack_matrices(matrices: &[glam::Mat4]) -> Vec<u32> {
 fn queue_words(
     uploads: &mut FrameUploadBatch,
     buffers: &BufferStore,
-    handle: BufferHandle,
+    handle: GpuBufferId,
     word_offset: usize,
     words: &[u32],
 ) -> Result<(), acacia_gpu::GpuError> {

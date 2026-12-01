@@ -1,7 +1,10 @@
 use super::{Compilation, PipelineCache};
 use crate::test_helpers::backend::Fixture;
 use crate::{GpuError, api};
-use acacia_rhi::{ObjectHandle, ShaderEntryPointId, ShaderHandle, ShaderStage};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, ColorTargetState, ColorWrites, ObjectHandle, ShaderEntryPointId, ShaderHandle,
+    ShaderStage, TextureFormat,
+};
 use std::{collections::BTreeMap, sync::Arc, sync::mpsc, time::Duration};
 
 struct CompilerBlock {
@@ -64,10 +67,7 @@ fn queued_render_compilation_retains_both_shader_modules() {
     let vertex_weak = vertex.downgrade();
     let fragment_weak = fragment.downgrade();
     let binding = gpu
-        .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("queued render bindings"),
-            entries: &[],
-        })
+        .create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![]).with_label("queued render bindings"))
         .unwrap();
     let binding_raw = ObjectHandle::BindGroupLayout(binding.raw());
     let layout = gpu
@@ -93,10 +93,10 @@ fn queued_render_compilation_retains_both_shader_modules() {
                 module: &fragment,
                 entry_point: Some("main"),
                 compilation_options: Default::default(),
-                targets: &[Some(api::ColorTargetState {
-                    format: api::TextureFormat::Rgba8Unorm,
+                targets: &[Some(ColorTargetState {
+                    format: TextureFormat::Rgba8Unorm,
                     blend: None,
-                    write_mask: api::ColorWrites::ALL,
+                    write_mask: ColorWrites::ALL,
                 })],
             }),
             primitive: Default::default(),
@@ -152,10 +152,7 @@ fn queued_compute_compilation_retains_shader_module() {
     let module = shader(&fixture, 0, ShaderStage::Compute);
     let module_weak = module.downgrade();
     let binding = gpu
-        .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("queued compute bindings"),
-            entries: &[],
-        })
+        .create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![]).with_label("queued compute bindings"))
         .unwrap();
     let binding_raw = ObjectHandle::BindGroupLayout(binding.raw());
     let layout = gpu

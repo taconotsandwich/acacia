@@ -1,8 +1,8 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
-use acacia_gpu::TextureFormat;
 use acacia_render::{CameraViewport, CameraViewportProviders, ScreenSize};
+use acacia_rhi::TextureFormat;
 use acacia_ui_paint::UiDrawList;
 use {acacia_ui::UiPlugin, acacia_ui_mount::TextRenderer};
 

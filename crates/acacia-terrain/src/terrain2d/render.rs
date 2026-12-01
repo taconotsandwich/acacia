@@ -155,7 +155,7 @@ fn submit_terrain_draw(
             pass.set_bind_group(3, part.normal.as_ref().expect("lit normal checked"), &[]);
         }
         pass.set_vertex_buffer(0, part.vertices.slice(..));
-        pass.set_index_buffer(part.indices.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(part.indices.slice(..), acacia_rhi::IndexFormat::Uint32);
         pass.draw_indexed(0..part.index_count, 0, 0..1);
     }
 }

@@ -6,7 +6,7 @@ mod zones;
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{GpuDevice, TextureHandle, TexturePool, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::{
     CameraSourceKind, CurrentRenderZones, EnvironmentEffects, RenderGraph, RenderTargetSettings, ViewHistoryStore,
@@ -361,7 +361,7 @@ impl Fixture {
     }
 }
 
-fn read(app: &App, gpu: &GpuDevice, handle: TextureHandle) -> Vec<Vec4> {
+fn read(app: &App, gpu: &GpuDevice, handle: GpuTextureId) -> Vec<Vec4> {
     let textures = app.world.resource::<TextureStore>();
     let texture = textures.texture(handle).unwrap();
     super::read_texture_rgba(gpu, texture, 0, texture.size())

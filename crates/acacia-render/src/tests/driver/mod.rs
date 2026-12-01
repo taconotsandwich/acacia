@@ -86,10 +86,10 @@ fn pipeline_of(pass: &'static str) -> RenderPipeline {
 fn frame_target() -> FrameTarget {
     FrameTarget::imported(
         crate::frame_target::FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         64,
         64,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     )
 }
 
@@ -428,8 +428,8 @@ impl crate::feature::RenderFeature for SceneThenComposite {
 
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
         graph.add_pass("scene", |builder| {
-            builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
-            builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+            builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+            builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
         });
         graph.add_pass("composite", |builder| {
             builder.read("hdr");
@@ -440,11 +440,11 @@ impl crate::feature::RenderFeature for SceneThenComposite {
 
 #[test]
 fn a_partial_viewport_keeps_the_target_but_clears_the_textures_its_graph_allocates() {
-    use acacia_gpu::LoadOp;
+    use acacia_rhi::LoadOp;
 
     use crate::pass::PassId;
 
-    let clear = acacia_gpu::Color {
+    let clear = acacia_rhi::Color {
         r: 0.1,
         g: 0.2,
         b: 0.3,
@@ -503,7 +503,7 @@ mod capture;
 #[test]
 fn dont_clear_loads_imported_output_but_initializes_its_scratch_attachments() {
     use crate::pass::PassId;
-    use acacia_gpu::{Color, LoadOp};
+    use acacia_rhi::{Color, LoadOp};
 
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();

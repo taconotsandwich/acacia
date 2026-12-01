@@ -1,126 +1,11 @@
-use std::num::{NonZeroU32, NonZeroU64};
-
 use super::object::BindGroupResource;
-use super::{
-    BindGroupLayout, Buffer, Sampler, ShaderStages, StorageTextureAccess, TextureFormat, TextureSampleType,
-    TextureView, TextureViewDimension,
-};
-
-pub use acacia_rhi::{BufferBindingType, SamplerBindingType};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[repr(transparent)]
-pub struct BufferSize(NonZeroU64);
-
-impl BufferSize {
-    #[must_use]
-    pub const fn new(value: u64) -> Option<Self> {
-        match NonZeroU64::new(value) {
-            Some(value) => Some(Self(value)),
-            None => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u64 {
-        self.0.get()
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BindingType {
-    Buffer {
-        ty: BufferBindingType,
-        has_dynamic_offset: bool,
-        min_binding_size: Option<BufferSize>,
-    },
-    Sampler(SamplerBindingType),
-    Texture {
-        sample_type: TextureSampleType,
-        view_dimension: TextureViewDimension,
-        multisampled: bool,
-    },
-    StorageTexture {
-        access: StorageTextureAccess,
-        format: TextureFormat,
-        view_dimension: TextureViewDimension,
-    },
-}
-
-impl BindingType {
-    fn to_rhi(self) -> acacia_rhi::BindingType {
-        match self {
-            Self::Buffer {
-                ty,
-                has_dynamic_offset,
-                min_binding_size,
-            } => acacia_rhi::BindingType::Buffer {
-                ty,
-                has_dynamic_offset,
-                min_binding_size: min_binding_size.map(BufferSize::get),
-            },
-            Self::Sampler(value) => acacia_rhi::BindingType::Sampler(value),
-            Self::Texture {
-                sample_type,
-                view_dimension,
-                multisampled,
-            } => acacia_rhi::BindingType::Texture {
-                sample_type,
-                view_dimension,
-                multisampled,
-            },
-            Self::StorageTexture {
-                access,
-                format,
-                view_dimension,
-            } => acacia_rhi::BindingType::StorageTexture {
-                access,
-                format,
-                view_dimension,
-            },
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BindGroupLayoutEntry {
-    pub binding: u32,
-    pub visibility: ShaderStages,
-    pub ty: BindingType,
-    pub count: Option<NonZeroU32>,
-}
-
-impl BindGroupLayoutEntry {
-    fn to_rhi(self) -> acacia_rhi::BindGroupLayoutEntry {
-        acacia_rhi::BindGroupLayoutEntry {
-            binding: self.binding,
-            visibility: self.visibility,
-            ty: self.ty.to_rhi(),
-            count: self.count.map(NonZeroU32::get),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct BindGroupLayoutDescriptor<'a> {
-    pub label: Option<&'a str>,
-    pub entries: &'a [BindGroupLayoutEntry],
-}
-
-impl BindGroupLayoutDescriptor<'_> {
-    pub(crate) fn to_rhi(self) -> acacia_rhi::BindGroupLayoutDescriptor {
-        acacia_rhi::BindGroupLayoutDescriptor {
-            label: self.label.map(str::to_string),
-            entries: self.entries.iter().copied().map(BindGroupLayoutEntry::to_rhi).collect(),
-        }
-    }
-}
+use super::{BindGroupLayout, Buffer, Sampler, TextureView};
 
 #[derive(Debug, Clone, Copy)]
 pub struct BufferBinding<'a> {
     pub buffer: &'a Buffer,
     pub offset: u64,
-    pub size: Option<BufferSize>,
+    pub size: Option<u64>,
 }
 
 impl BufferBinding<'_> {
@@ -128,7 +13,7 @@ impl BufferBinding<'_> {
         acacia_rhi::BufferBinding {
             buffer: self.buffer.raw(),
             offset: self.offset,
-            size: self.size.map(BufferSize::get),
+            size: self.size,
         }
     }
 }

@@ -80,7 +80,7 @@ fn ash_library_contains_spirv_and_decodable_metadata() {
     assert_eq!(reflected.bindings.len(), 1);
     assert!(matches!(
         reflected.bindings[0].ty,
-        acacia_rhi_ash::ShaderBindingType::Buffer {
+        acacia_rhi::ShaderBindingType::Buffer {
             ty: acacia_rhi::BufferBindingType::Storage { read_only: false },
             minimum_size: 4,
         }

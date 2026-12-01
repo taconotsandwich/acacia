@@ -9,11 +9,12 @@
 //! compiles, without fog.
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
+use acacia_gpu::GpuTextureId;
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::RenderFeature;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::{BufferUsages, TextureFormat};
 use glam::UVec3;
 
 /// A lit scene: the lights, then a pass that lights `hdr` and writes `depth`.
@@ -60,7 +61,7 @@ fn zero_grid_frame_compiles_without_fog() {
         b.read("hdr");
         b.write_color("final_out", TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("final_out");
         b.write_to("swapchain");
@@ -76,7 +77,7 @@ fn zero_grid_frame_compiles_without_fog() {
 
 fn fog_world() -> World {
     let mut world = World::new();
-    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::BufferHandle::PLACEHOLDER));
+    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::GpuBufferId::PLACEHOLDER));
     world.insert_resource(acacia_render3d::VolumetricMedium {
         density: 0.02,
         scattering: 0.5,

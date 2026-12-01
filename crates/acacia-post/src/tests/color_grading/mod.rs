@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::filters::{ColorMatrixAlphaMode, ColorMatrixUniform};
 
@@ -51,7 +51,7 @@ fn color_grading_builds_expected_pass_names() {
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
     ColorGradingFeature::new().build(&mut graph, &world);
 
@@ -66,14 +66,14 @@ fn color_grading_passes_survive_when_hdr_is_consumed() {
     let world = World::new();
 
     graph.add_pass("lighting", |b| {
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
     ColorGradingFeature::new().build(&mut graph, &world);
     graph.add_pass("tonemap", |b| {
         b.read("color_graded_hdr");
-        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("ldr");
         b.write_to("swapchain");

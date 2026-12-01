@@ -2,9 +2,10 @@ use std::sync::{Arc, OnceLock};
 
 use acacia_core::ShaderBackend;
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
+use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry};
@@ -45,9 +46,9 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     static METAL: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
     static VULKAN: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
     let (cache, backend) = match gpu.backend().id {
-        acacia_gpu::BackendId::WGPU => (&WGPU, ShaderBackend::Wgpu),
-        acacia_gpu::BackendId::METAL => (&METAL, ShaderBackend::Metal),
-        acacia_gpu::BackendId::VULKAN => (&VULKAN, ShaderBackend::Ash),
+        acacia_rhi::BackendId::WGPU => (&WGPU, ShaderBackend::Wgpu),
+        acacia_rhi::BackendId::METAL => (&METAL, ShaderBackend::Metal),
+        acacia_rhi::BackendId::VULKAN => (&VULKAN, ShaderBackend::Ash),
         backend => panic!("unsupported UI gallery backend: {backend:?}"),
     };
     Arc::clone(cache.get_or_init(|| {
@@ -182,21 +183,19 @@ fn render_prepared(
     let samplers = acacia_gpu::SamplerCache::new();
     let output = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "ui_pixel_output",
-            size: acacia_gpu::Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
+            acacia_rhi::TextureDimension::D2,
             format,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                | acacia_gpu::TextureUsages::COPY_SRC
-                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::TextureDimension::D2,
-        },
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT
+                | acacia_rhi::TextureUsages::COPY_SRC
+                | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("ui_pixel_output"),
     );
     let mut graph = RenderGraph::new(width, height);
     graph.import_texture("ldr", output);

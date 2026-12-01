@@ -2,9 +2,9 @@
 //! their entry points and bind-layout reflection through MSL and SPIR-V.
 //! Each check emits only the registry that owns its set.
 
+use acacia_rhi::{ShaderStage, TextureViewDimension};
 use acacia_shader_aot::{
-    BindingArraySize, BindingType, EmissionReport, EmitTarget, EntryPointStage, TextureSampleType,
-    TextureViewDimension, emit_registries,
+    BindingArraySize, BindingType, EmissionReport, EmitTarget, TextureSampleType, emit_registries,
 };
 use acacia_shader_groups::ShaderRegistry;
 use acacia_shader_test_support::{binding_at, find_reflection};
@@ -32,7 +32,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
     assert_eq!(hiz.crate_name, "acacia-render3d");
 
     let params = binding_at!(hiz, 0, 0);
-    assert_eq!(params.visibility, vec![EntryPointStage::Compute]);
+    assert_eq!(params.visibility, vec![ShaderStage::Compute]);
     assert_eq!(params.count, None);
     assert!(
         matches!(
@@ -66,7 +66,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
     );
 
     let pyramid = binding_at!(hiz, 0, 4);
-    assert_eq!(pyramid.visibility, vec![EntryPointStage::Compute]);
+    assert_eq!(pyramid.visibility, vec![ShaderStage::Compute]);
     assert!(
         matches!(pyramid.ty, BindingType::StorageBuffer { read_only: true, .. }),
         "hiz_pyramid must be a read-only storage buffer, got {:?}",
@@ -74,7 +74,7 @@ fn gpu_cull_reflection_tracks_conditional_hiz_binding() {
     );
 
     assert_eq!(hiz.entry_points.len(), 1);
-    assert_eq!(hiz.entry_points[0].stage, EntryPointStage::Compute);
+    assert_eq!(hiz.entry_points[0].stage, ShaderStage::Compute);
     assert_eq!(hiz.entry_points[0].workgroup_size, Some([64, 1, 1]));
 
     let plain = find_reflection!(&report, "gpu_cull", &[]);

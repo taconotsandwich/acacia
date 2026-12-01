@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_gpu::api::TextureFormat;
+use acacia_rhi::TextureFormat;
 use acacia_video::VideoFrame;
 
 use super::harness::planes_of;

@@ -48,7 +48,7 @@ fn virtual_resource_desc_texture() {
     let desc = VirtualResourceDesc::Texture {
         format: TextureFormat::Rgba8Unorm,
         sizing: ResourceSizing::ViewportRelative(1.0),
-        dimension: acacia_gpu::TextureDimension::D2,
+        dimension: acacia_rhi::TextureDimension::D2,
         depth_or_array_layers: 1,
     };
     match &desc {
@@ -77,11 +77,11 @@ fn virtual_resource_desc_buffer() {
 #[test]
 fn virtual_resource_desc_imported() {
     let desc = VirtualResourceDesc::ImportedTexture {
-        handle: TextureHandle::PLACEHOLDER,
+        handle: GpuTextureId::PLACEHOLDER,
     };
     match &desc {
         VirtualResourceDesc::ImportedTexture { handle } => {
-            assert_eq!(*handle, TextureHandle::PLACEHOLDER);
+            assert_eq!(*handle, GpuTextureId::PLACEHOLDER);
         }
         _ => panic!("expected ImportedTexture"),
     }

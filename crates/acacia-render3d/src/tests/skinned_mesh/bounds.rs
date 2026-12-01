@@ -78,7 +78,7 @@ fn cpu_visibility_and_instance_bounds_follow_skin_motion_outside_bind_pose() {
     );
     let mesh = acacia_loader::Handle::new(acacia_core::AssetId::new());
     mesh.set_loading();
-    assert!(mesh.set_loaded(triangle_mesh(VertexFormat::Position)));
+    assert!(mesh.set_loaded(triangle_mesh(MeshVertexAttributes::Position)));
     world.insert(
         entity,
         MeshFilter3D {

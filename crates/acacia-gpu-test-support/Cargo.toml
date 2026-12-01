@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-gpu = { path = "../acacia-gpu" }
+acacia-rhi = { path = "../acacia-rhi" }
 toml = { workspace = true, features = ["parse", "display"] }
 
 [lints]

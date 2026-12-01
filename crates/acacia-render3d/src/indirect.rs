@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{Buffer, RenderPass};
-use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice};
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
+use acacia_rhi::BufferDescriptor;
 use bytemuck::{Pod, Zeroable};
 
 use acacia_render::config::settings::{setting_bool, setting_u32_at_least};
@@ -149,7 +150,7 @@ pub struct IndirectDrawBuffer {
     batches: Vec<IndirectDrawBatch>,
     /// Byte offsets into the GPU indirect args buffer by entity index.
     entity_offsets: HashMap<u32, u64>,
-    gpu_buffer: Option<BufferHandle>,
+    gpu_buffer: Option<GpuBufferId>,
     gpu_capacity_bytes: u64,
     uploaded_args: Vec<DrawIndexedIndirectArgs>,
     config: IndirectDrawConfig,
@@ -235,7 +236,7 @@ impl IndirectDrawBuffer {
         self.entity_offsets.get(&entity_index).copied()
     }
 
-    pub fn gpu_buffer(&self) -> Option<BufferHandle> {
+    pub fn gpu_buffer(&self) -> Option<GpuBufferId> {
         self.gpu_buffer
     }
 
@@ -248,7 +249,7 @@ impl IndirectDrawBuffer {
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
         uploads: &mut FrameUploadBatch,
-    ) -> Option<BufferHandle> {
+    ) -> Option<GpuBufferId> {
         if self.args.is_empty() {
             return None;
         }
@@ -261,13 +262,13 @@ impl IndirectDrawBuffer {
             let capacity = required_bytes.max(1);
             self.gpu_buffer = Some(buffers.create(
                 gpu,
-                &BufferDescriptor {
-                    label: "indirect_draw_args",
-                    size: capacity,
-                    usage: acacia_gpu::BufferUsages::INDIRECT
-                        | acacia_gpu::BufferUsages::STORAGE
-                        | acacia_gpu::BufferUsages::COPY_DST,
-                },
+                &BufferDescriptor::labeled(
+                    "indirect_draw_args",
+                    capacity,
+                    acacia_rhi::BufferUsages::INDIRECT
+                        | acacia_rhi::BufferUsages::STORAGE
+                        | acacia_rhi::BufferUsages::COPY_DST,
+                ),
             ));
             self.gpu_capacity_bytes = capacity;
             self.uploaded_args.clear();
@@ -338,9 +339,9 @@ impl RenderFeature for IndirectDrawFeature {
         graph.add_compute_pass("prepare_indirect_draws", |b| {
             b.write_buffer(
                 "indirect_draw_args",
-                acacia_gpu::BufferUsages::INDIRECT
-                    | acacia_gpu::BufferUsages::STORAGE
-                    | acacia_gpu::BufferUsages::COPY_DST,
+                acacia_rhi::BufferUsages::INDIRECT
+                    | acacia_rhi::BufferUsages::STORAGE
+                    | acacia_rhi::BufferUsages::COPY_DST,
                 size,
             );
             b.set_compute_execute(|_ctx, _res| {});

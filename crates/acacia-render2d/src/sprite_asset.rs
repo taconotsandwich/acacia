@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -141,7 +141,7 @@ pub struct TextureAtlas {
     /// GPU texture handle. `None` until the GPU upload has completed;
     /// rendering checks this each frame. Omitted from data-only builds.
     #[cfg(feature = "render")]
-    pub gpu_texture: Option<TextureHandle>,
+    pub gpu_texture: Option<GpuTextureId>,
     /// The stored `AssetId` of the packed atlas image, kept in every feature
     /// set so metadata-only builds still know which texture the atlas names.
     pub source_texture: AssetId,

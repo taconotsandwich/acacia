@@ -59,7 +59,7 @@ fn gpu_lease() -> CapabilityProbeLease {
             backend_name: "metal".to_owned(),
             adapter_backend_index: 0,
             adapter_name: "Metal adapter".to_owned(),
-            device_class: acacia_gpu::DeviceClass::Integrated,
+            device_class: acacia_rhi::DeviceClass::Integrated,
             vendor_id: None,
             device_id: None,
             driver: None,

@@ -106,11 +106,11 @@ impl EmitterGeometry {
         Self {
             vertex_buffer: acacia_gpu::StreamedBuffer::new(
                 "acacia.particles.geometry_vb",
-                acacia_gpu::api::BufferUsages::VERTEX,
+                acacia_rhi::BufferUsages::VERTEX,
             ),
             index_buffer: acacia_gpu::StreamedBuffer::new(
                 "acacia.particles.geometry_ib",
-                acacia_gpu::api::BufferUsages::INDEX,
+                acacia_rhi::BufferUsages::INDEX,
             ),
             buffers: None,
             index_count: 0,
@@ -170,9 +170,9 @@ pub struct VfxRenderResources {
     /// order is arbitrary.
     draw_order: Vec<EmitterKey>,
     /// Color format the pipeline was built against.
-    color_format: acacia_gpu::api::TextureFormat,
+    color_format: acacia_rhi::TextureFormat,
     /// Depth format the pipeline was built against.
-    depth_format: acacia_gpu::api::TextureFormat,
+    depth_format: acacia_rhi::TextureFormat,
     /// MSAA sample count the pipeline was built against.
     sample_count: u32,
 }
@@ -184,8 +184,8 @@ impl VfxRenderResources {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        color_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
         sample_count: u32,
     ) -> Result<Self, ShaderError> {
         let shader = compile_billboard_shader(gpu, shaders)?;
@@ -208,23 +208,23 @@ impl VfxRenderResources {
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.particles.identity_instance"),
                 contents: bytemuck::bytes_of(&IDENTITY_INSTANCE),
-                usage: acacia_gpu::api::BufferUsages::VERTEX,
+                usage: acacia_rhi::BufferUsages::VERTEX,
             })?;
 
         let quad_vertex_buffer =
             gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("acacia.particles.unit_quad_vb"),
                 contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
-                usage: acacia_gpu::api::BufferUsages::VERTEX,
+                usage: acacia_rhi::BufferUsages::VERTEX,
             })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
-            usage: acacia_gpu::api::BufferUsages::INDEX,
+            usage: acacia_rhi::BufferUsages::INDEX,
         })?;
 
-        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("acacia.particles.sampler"),
+        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("acacia.particles.sampler".into()),
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             mipmap_filter: acacia_core::FilterMode::Linear,
@@ -262,8 +262,8 @@ impl VfxRenderResources {
     /// sample count. The lazy-init system rebuilds when this is false.
     pub fn matches(
         &self,
-        color_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
         sample_count: u32,
     ) -> bool {
         self.color_format == color_format
@@ -339,7 +339,7 @@ impl VfxRenderResources {
                 buffer: None,
                 streamed: acacia_gpu::StreamedBuffer::new(
                     "acacia.particles.instance_buffer",
-                    acacia_gpu::api::BufferUsages::VERTEX,
+                    acacia_rhi::BufferUsages::VERTEX,
                 ),
                 count: 0,
                 texture: None,

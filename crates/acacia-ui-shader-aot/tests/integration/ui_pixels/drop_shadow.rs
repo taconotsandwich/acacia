@@ -14,7 +14,7 @@ fn shadowed(gpu: &acacia_gpu::GpuDevice, offset: [f32; 2], deviation: f32) -> Ve
             deviation,
             color: HALF_BLUE,
         }]]),
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
     )
 }
 

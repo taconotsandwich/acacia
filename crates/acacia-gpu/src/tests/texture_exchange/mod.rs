@@ -1,9 +1,9 @@
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::api::{
-    Color, CommandEncoderDescriptor, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor, StoreOp,
-};
+use acacia_rhi::{AttachmentOps, Color, LoadOp, StoreOp};
+
+use crate::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
 use crate::test_helpers::{track_gpu_test_thread, try_init_gpu};
 
 fn descriptor(slots: usize) -> TextureExchangeDescriptor {
@@ -30,7 +30,7 @@ fn clear(gpu: &GpuDevice, slot: &ExchangeSlot, color: Color) -> SubmissionId {
                 view: slot.view(),
                 depth_slice: None,
                 resolve_target: None,
-                ops: Operations {
+                ops: AttachmentOps {
                     load: LoadOp::Clear(color),
                     store: StoreOp::Store,
                 },
@@ -269,20 +269,19 @@ fn a_slot_is_written_again_once_the_device_completes_its_sampling() {
 fn given_textures(gpu: &GpuDevice, count: usize) -> Vec<Texture> {
     (0..count)
         .map(|_| {
-            gpu.create_texture(&TextureDescriptor {
-                label: Some("texture exchange given slot"),
-                size: Extent3d {
-                    width: 4,
-                    height: 4,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-                view_formats: &[],
-            })
+            gpu.create_texture(
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 4,
+                        height: 4,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Rgba8Unorm,
+                    TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                )
+                .with_label("texture exchange given slot"),
+            )
             .expect("create a given slot texture")
         })
         .collect()

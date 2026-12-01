@@ -93,7 +93,7 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     assert!(textures.texture(old_handle).is_err());
     assert_eq!(old_texture.width(), 40);
     assert_eq!(old_texture.height(), 20);
-    let _old_view = old_texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+    let _old_view = old_texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
     drop(textures);
 
     let resized = presented(&mut renderer).expect("the resized viewport should present a frame");

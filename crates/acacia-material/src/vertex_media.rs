@@ -1,7 +1,16 @@
 //! Camera bindings used only by the transparent vertex stage.
 use acacia_core::FilterMode;
-use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, GpuDevice, GpuError, api::*};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, Sampler,
+    TexelCopyTextureInfo, Texture, TextureView,
+};
+use acacia_gpu::{BindGroupStore, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuError};
 use acacia_render::{PassBuilder, RenderResources};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDataLayout, Extent3d,
+    Origin3d, SamplerBindingType, SamplerDescriptor, ShaderStages, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureSampleType, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+};
 
 const VOLUMES: [&str; 3] = [
     "atmosphere_aerial_luminance",
@@ -10,7 +19,7 @@ const VOLUMES: [&str; 3] = [
 ];
 
 pub(crate) struct VertexMedia {
-    pub(crate) layout: BindGroupLayoutHandle,
+    pub(crate) layout: GpuBindGroupLayoutId,
     fallback: [Texture; 3],
     sampler: Sampler,
 }
@@ -51,10 +60,7 @@ impl VertexMedia {
     pub(crate) fn new(gpu: &GpuDevice, groups: &mut BindGroupStore) -> Result<Self, GpuError> {
         let layout = groups.create_layout(
             gpu,
-            &BindGroupLayoutDescriptor {
-                label: Some("camera vertex media"),
-                entries: &entries(),
-            },
+            &BindGroupLayoutDescriptor::new(entries().to_vec()).with_label("camera vertex media"),
         );
         let volume = |texel: &[u8; 4]| {
             let size = Extent3d {
@@ -62,16 +68,15 @@ impl VertexMedia {
                 height: 1,
                 depth_or_array_layers: 1,
             };
-            let texture = gpu.create_texture(&TextureDescriptor {
-                label: Some("identity media"),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D3,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-                view_formats: &[],
-            })?;
+            let texture = gpu.create_texture(
+                &TextureDescriptor::new(
+                    size,
+                    TextureDimension::D3,
+                    TextureFormat::Rgba8Unorm,
+                    TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                )
+                .with_label("identity media"),
+            )?;
             gpu.write_texture(
                 TexelCopyTextureInfo {
                     texture: &texture,
@@ -80,7 +85,7 @@ impl VertexMedia {
                     aspect: TextureAspect::All,
                 },
                 texel,
-                TexelCopyBufferLayout {
+                BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(4),
                     rows_per_image: Some(1),
@@ -97,7 +102,7 @@ impl VertexMedia {
                 volume(&[0, 0, 0, 255])?,
             ],
             sampler: gpu.create_sampler(&SamplerDescriptor {
-                label: Some("vertex media"),
+                label: Some("vertex media".into()),
                 mag_filter: FilterMode::Linear,
                 min_filter: FilterMode::Linear,
                 ..Default::default()
@@ -128,7 +133,7 @@ impl VertexMedia {
         Ok([view(0)?, view(1)?, view(2)?])
     }
 
-    pub(crate) fn bind(&self, camera: BufferHandle, res: &RenderResources<'_>) -> Result<BindGroup, GpuError> {
+    pub(crate) fn bind(&self, camera: GpuBufferId, res: &RenderResources<'_>) -> Result<BindGroup, GpuError> {
         let views = self.views(res)?;
         self.bind_views(
             res.gpu,

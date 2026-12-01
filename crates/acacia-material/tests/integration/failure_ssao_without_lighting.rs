@@ -12,7 +12,7 @@
 //! `OrphanWriter` variant on `RenderGraphError`.
 
 use acacia_ecs::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_post::{DepthCopyFeature, SsaoConfig, SsaoFeature};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
@@ -28,8 +28,8 @@ fn build_graph_with_ssao_but_no_lighting() -> RenderGraph {
 
     // GBuffer-like producer for the depth/normal that SSAO requires.
     graph.add_pass("gbuffer", |b| {
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
+        b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
@@ -37,7 +37,7 @@ fn build_graph_with_ssao_but_no_lighting() -> RenderGraph {
     // A separate output chain that does NOT read ao_blurred. This emulates the
     // misconfiguration the spec describes: SSAO is on, but no lighting pass
     // is present to consume its result.
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("normal");
         b.write_to("swap");
@@ -75,8 +75,8 @@ fn ssao_with_consumer_survives_compilation() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
+        b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
     });
     DepthCopyFeature.build(&mut graph, &world);
     SsaoFeature::with_config(SsaoConfig::default()).build(&mut graph, &world);
@@ -84,10 +84,10 @@ fn ssao_with_consumer_survives_compilation() {
     // Lighting-like consumer reads ao_blurred -- keeps SSAO live.
     graph.add_pass("lighting_stub", |b| {
         b.read("ao_blurred");
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
 
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("hdr");
         b.write_to("swap");

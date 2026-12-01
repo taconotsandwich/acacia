@@ -1,7 +1,11 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, Buffer, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+};
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub(crate) struct WavePipelines {
@@ -23,15 +27,15 @@ impl WavePipelines {
             },
             count: None,
         };
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("water cascades"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 entry(0, BufferBindingType::Uniform),
                 entry(1, BufferBindingType::Storage { read_only: true }),
                 entry(2, BufferBindingType::Storage { read_only: false }),
                 entry(3, BufferBindingType::Storage { read_only: true }),
-            ],
-        })?;
+            ])
+            .with_label("water cascades"),
+        )?;
         let package = library.package(&VariantKey::new("water_cascades", BTreeSet::new()))?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("water/cascades.wgsl"),

@@ -1,7 +1,7 @@
 use super::*;
 
 use acacia_core::Entity;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::FrameTarget;
 
 const SECONDARY_CENTRE: Vec2 = Vec2::new(2048.0, 0.0);
@@ -16,7 +16,7 @@ const SEPARATED_TERRAINS: Extra = Extra {
     },
 };
 
-fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, TextureHandle, Entity, Entity) {
+fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity, Entity) {
     let (mut app, target, primary, _) = world_space_app(gpu, 1, glowing_blue(), SEPARATED_TERRAINS);
     show_lod_overlay_only(&mut app);
     app.world.get_component_mut::<Camera3D>(primary).unwrap().priority = 20;
@@ -43,7 +43,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, TextureHandle, Entit
     (app, target, texture, primary, secondary)
 }
 
-fn texture_pixels(app: &App, gpu: &GpuDevice, texture: TextureHandle) -> Vec<u8> {
+fn texture_pixels(app: &App, gpu: &GpuDevice, texture: GpuTextureId) -> Vec<u8> {
     let textures = app.world.resource::<TextureStore>();
     pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,

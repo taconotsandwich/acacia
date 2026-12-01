@@ -1,9 +1,10 @@
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::Component;
-use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
+use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, SurfaceVertex, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes, SurfaceVertex};
 use acacia_node::DescriptorField;
+use acacia_rhi::BufferUsages;
 use glam::Vec2;
 
 use crate::GlobalIllumination;
@@ -209,7 +210,7 @@ fn upload_billboard_mesh(gpu: &GpuDevice, buffers: &mut BufferStore, vertices: &
         index_buffer,
         vertex_count: vertices.len() as u32,
         index_count: indices.len() as u32,
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         has_lightmap_uvs: false,
     }
 }

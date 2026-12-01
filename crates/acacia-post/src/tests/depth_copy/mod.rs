@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 
@@ -61,7 +61,7 @@ fn depth_copy_appears_in_compiled_graph() {
         b.write_color("final_out", TextureFormat::Rgba8Unorm);
     });
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("final_out");
         b.write_to("swapchain");

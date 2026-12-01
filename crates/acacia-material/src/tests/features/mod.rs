@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::debug::compiled_pass_names;
 
@@ -26,7 +26,7 @@ fn frame_graph_pass_order() {
     OpaqueUnlitFeature.build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
@@ -55,7 +55,7 @@ fn no_visible_entities_no_crash() {
     OpaqueUnlitFeature.build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 

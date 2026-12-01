@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_core::{AssetRef, TextureColorSpace};
-use acacia_gpu::ShaderStages;
+use acacia_rhi::ShaderStages;
 use acacia_shader::VariantKey;
 use acacia_value::Value;
 

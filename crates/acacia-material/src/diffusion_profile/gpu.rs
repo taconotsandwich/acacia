@@ -1,12 +1,13 @@
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, BufferUsages, FrameUploadBatch, GpuDevice};
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
+use acacia_rhi::{BufferDescriptor, BufferUsages};
 
 use super::DiffusionProfileTable;
 use crate::upload_snapshot::UploadSnapshot;
 
 /// The one uniform-buffer projection of the stable CPU profile table.
 pub(crate) struct DiffusionProfileGpu {
-    pub(crate) buffer: BufferHandle,
+    pub(crate) buffer: GpuBufferId,
     snapshot: UploadSnapshot,
 }
 
@@ -28,11 +29,11 @@ pub(super) fn upload_profiles(world: &mut World) {
         .unwrap_or_else(|| DiffusionProfileGpu {
             buffer: buffers.create(
                 &gpu,
-                &BufferDescriptor {
-                    label: "diffusion_profiles",
-                    size: std::mem::size_of_val(&data) as u64,
-                    usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-                },
+                &BufferDescriptor::labeled(
+                    "diffusion_profiles",
+                    std::mem::size_of_val(&data) as u64,
+                    BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+                ),
             ),
             snapshot: UploadSnapshot::default(),
         });

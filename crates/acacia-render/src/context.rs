@@ -2,8 +2,9 @@ use std::collections::HashMap;
 
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
-    api::{Buffer, ComputePass, Extent3d, RenderPass, TexelCopyBufferLayout, TexelCopyTextureInfo},
+    api::{Buffer, ComputePass, RenderPass, TexelCopyTextureInfo},
 };
+use acacia_rhi::{BufferDataLayout, Extent3d};
 
 use crate::allocator::ResourceAllocations;
 use crate::resource::VirtualResourceId;
@@ -42,7 +43,7 @@ impl<'a> RenderPassContext<'a> {
         &mut self,
         destination: TexelCopyTextureInfo<'_>,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) {
         self.pass.write_texture_before(destination, data, layout, size);
@@ -70,7 +71,7 @@ impl<'a> ComputePassContext<'a> {
         &mut self,
         destination: TexelCopyTextureInfo<'_>,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) {
         self.pass.write_texture_before(destination, data, layout, size);

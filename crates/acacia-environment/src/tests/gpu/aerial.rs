@@ -2,11 +2,12 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{GpuDevice, TexturePool, api::Extent3d};
+use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::AtmosphereLight;
 use acacia_material::CameraUniforms;
 use acacia_render::{EnvironmentEffects, RenderGraph};
 use acacia_render3d::EnvironmentPasses;
+use acacia_rhi::Extent3d;
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_to_mat4;
 use glam::{DMat3, DMat4, Mat4, Vec3};

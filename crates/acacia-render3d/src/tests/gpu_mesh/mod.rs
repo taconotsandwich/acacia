@@ -6,11 +6,11 @@ use super::*;
 
 fn cached_mesh() -> GpuMesh {
     GpuMesh {
-        vertex_buffer: BufferHandle::PLACEHOLDER,
-        index_buffer: BufferHandle::PLACEHOLDER,
+        vertex_buffer: GpuBufferId::PLACEHOLDER,
+        index_buffer: GpuBufferId::PLACEHOLDER,
         vertex_count: 3,
         index_count: 3,
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         has_lightmap_uvs: false,
     }
 }
@@ -21,11 +21,11 @@ fn mesh_vertex_override_store_tracks_entity_buffers() {
     let mut store = MeshVertexOverrideStore::new();
 
     assert!(store.is_empty());
-    store.insert(entity, BufferHandle::PLACEHOLDER);
+    store.insert(entity, GpuBufferId::PLACEHOLDER);
 
-    assert_eq!(store.get(entity), Some(BufferHandle::PLACEHOLDER));
+    assert_eq!(store.get(entity), Some(GpuBufferId::PLACEHOLDER));
     assert_eq!(store.len(), 1);
-    assert_eq!(store.remove(entity), Some(BufferHandle::PLACEHOLDER));
+    assert_eq!(store.remove(entity), Some(GpuBufferId::PLACEHOLDER));
     assert!(store.get(entity).is_none());
 }
 

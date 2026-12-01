@@ -7,10 +7,10 @@ use acacia_gpu::api::{
     BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
     TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
 };
-use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Color, Extent3d, GpuDevice, LoadOp, Operations, Origin3d, StoreOp,
-    TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
-    TextureStore, TextureUsages, read_texture_rgba8,
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore, read_texture_rgba8};
+use acacia_rhi::{
+    AttachmentOps, BufferDataLayout, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Color, Extent3d, LoadOp, Origin3d,
+    StoreOp, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
 
 use super::GpuTeardownArtifact;
@@ -225,7 +225,7 @@ impl GpuReadbackSession {
         self.clear_texture(handle, WHITE)
     }
 
-    fn create_quadrant_source(&mut self, label: &str, color: Color) -> Result<TextureHandle, String> {
+    fn create_quadrant_source(&mut self, label: &str, color: Color) -> Result<GpuTextureId, String> {
         let handle = self.create_texture(
             label,
             QUADRANT_CELL_WIDTH,
@@ -236,28 +236,26 @@ impl GpuReadbackSession {
         Ok(handle)
     }
 
-    fn create_texture(&mut self, label: &str, width: u32, height: u32, usage: TextureUsages) -> TextureHandle {
+    fn create_texture(&mut self, label: &str, width: u32, height: u32, usage: TextureUsages) -> GpuTextureId {
         let handle = self.textures.create(
             &self.device,
-            &TextureDescriptor {
-                label,
-                size: Extent3d {
+            &TextureDescriptor::new(
+                Extent3d {
                     width,
                     height,
                     depth_or_array_layers: 1,
                 },
-                format: TextureFormat::Rgba8Unorm,
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
                 usage,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-            },
+            )
+            .with_label(label),
         );
         self.live_texture_count += 1;
         handle
     }
 
-    fn release(&mut self, handle: TextureHandle, label: &str) -> Result<(), String> {
+    fn release(&mut self, handle: GpuTextureId, label: &str) -> Result<(), String> {
         self.textures
             .release(handle)
             .map_err(|error| format!("release {label}: {error}"))?;
@@ -268,7 +266,7 @@ impl GpuReadbackSession {
         Ok(())
     }
 
-    fn destroy(&mut self, handle: TextureHandle, label: &str) -> Result<(), String> {
+    fn destroy(&mut self, handle: GpuTextureId, label: &str) -> Result<(), String> {
         self.textures
             .destroy(handle)
             .map_err(|error| format!("destroy {label}: {error}"))?;
@@ -279,7 +277,7 @@ impl GpuReadbackSession {
         Ok(())
     }
 
-    fn clear_texture(&self, handle: TextureHandle, color: Color) -> Result<(), String> {
+    fn clear_texture(&self, handle: GpuTextureId, color: Color) -> Result<(), String> {
         let view = self
             .textures
             .view(handle)
@@ -288,7 +286,7 @@ impl GpuReadbackSession {
             view,
             depth_slice: None,
             resolve_target: None,
-            ops: Operations {
+            ops: AttachmentOps {
                 load: LoadOp::Clear(color),
                 store: StoreOp::Store,
             },
@@ -309,7 +307,7 @@ impl GpuReadbackSession {
         Ok(())
     }
 
-    fn capture(&self, handle: TextureHandle) -> Result<(Rgba8ReadbackProjection, Rgba8ReadbackProjection), String> {
+    fn capture(&self, handle: GpuTextureId) -> Result<(Rgba8ReadbackProjection, Rgba8ReadbackProjection), String> {
         let texture = self
             .textures
             .texture(handle)
@@ -367,7 +365,7 @@ impl GpuReadbackSession {
             },
             TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: TexelCopyBufferLayout {
+                layout: BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(padded_row_bytes),
                     rows_per_image: Some(height),

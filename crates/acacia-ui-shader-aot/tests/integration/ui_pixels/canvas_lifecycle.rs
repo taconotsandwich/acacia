@@ -1,4 +1,4 @@
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 use acacia_ui_paint::{UiColorMatrix, UiEffect, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};

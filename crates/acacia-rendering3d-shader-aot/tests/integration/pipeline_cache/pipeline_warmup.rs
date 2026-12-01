@@ -1,5 +1,5 @@
 use crate::render3d_bindings::render3d::fixture::{Fixture, shader_library};
-use acacia_gpu::{GpuDevice, api};
+use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::{gpu_or_skip, gpu_test_graphics_config};
 use acacia_material::material::ForwardPipelineLayouts;
 use acacia_material::{PbrPass, PbrPipelineRes, PbrVariantKey};
@@ -31,7 +31,7 @@ fn constructing_pbr_requests_does_not_build_native_pipelines() {
         &mut fixture.groups,
         layouts,
         &RenderTargetSettings {
-            hdr_format: api::TextureFormat::Rgba8Unorm,
+            hdr_format: acacia_rhi::TextureFormat::Rgba8Unorm,
             ..Default::default()
         },
     )

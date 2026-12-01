@@ -26,15 +26,13 @@
 //! an occlusion of 1 leaves the indirect light whole.
 
 use acacia_ecs::Resource;
-use acacia_gpu::api::{
-    BindGroup, BindGroupEntry, BindGroupLayoutEntry, BindingResource, Buffer, Sampler, Texture, TextureView,
-    TextureViewDimension,
-};
-use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, GpuDevice, GpuError};
+use acacia_gpu::api::{BindGroup, BindGroupEntry, BindingResource, Buffer, Sampler, Texture, TextureView};
+use acacia_gpu::{BindGroupStore, GpuBindGroupLayoutId, GpuDevice, GpuError};
 use acacia_light3d::shadow::ShadowBuffer;
 use acacia_light3d::{
     AtmosphereTransmittance, CloudShadowView, ENVIRONMENT_SH_COEFFICIENTS, GpuCloudShadow, LightingLookup,
 };
+use acacia_rhi::{BindGroupLayoutEntry, TextureViewDimension};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 mod inputs;
@@ -112,12 +110,12 @@ impl LightingVariant {
 /// The layout of each lighting variant.
 #[derive(Clone, Copy, Debug)]
 pub struct LightingLayouts {
-    pub lights: BindGroupLayoutHandle,
-    pub unshadowed: BindGroupLayoutHandle,
+    pub lights: GpuBindGroupLayoutId,
+    pub unshadowed: GpuBindGroupLayoutId,
     /// `None` when the device lacks cube arrays or comparison samplers.
-    pub shadowed: Option<BindGroupLayoutHandle>,
-    pub unshadowed_reflections: BindGroupLayoutHandle,
-    pub shadowed_reflections: Option<BindGroupLayoutHandle>,
+    pub shadowed: Option<GpuBindGroupLayoutId>,
+    pub unshadowed_reflections: GpuBindGroupLayoutId,
+    pub shadowed_reflections: Option<GpuBindGroupLayoutId>,
 }
 
 impl LightingLayouts {
@@ -125,10 +123,7 @@ impl LightingLayouts {
         let mut create = |label: &'static str, variant| {
             bind_groups.create_layout(
                 gpu,
-                &acacia_gpu::api::BindGroupLayoutDescriptor {
-                    label: Some(label),
-                    entries: &layout_entries(variant),
-                },
+                &acacia_rhi::BindGroupLayoutDescriptor::new(layout_entries(variant).to_vec()).with_label(label),
             )
         };
         Self {
@@ -147,7 +142,7 @@ impl LightingLayouts {
         }
     }
 
-    pub fn layout(&self, variant: LightingVariant) -> BindGroupLayoutHandle {
+    pub fn layout(&self, variant: LightingVariant) -> GpuBindGroupLayoutId {
         match variant {
             LightingVariant::Lights => self.lights,
             LightingVariant::Unshadowed => self.unshadowed,
@@ -174,10 +169,10 @@ impl LightingLayouts {
 }
 
 fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
-    use acacia_gpu::api::{BindingType, BufferBindingType, SamplerBindingType};
+    use acacia_rhi::{BindingType, BufferBindingType, SamplerBindingType};
     let entry = |binding, ty| BindGroupLayoutEntry {
         binding,
-        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
+        visibility: acacia_rhi::ShaderStages::FRAGMENT,
         ty,
         count: None,
     };
@@ -191,9 +186,9 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
         view_dimension,
         multisampled: false,
     };
-    let depth = |view_dimension| texture(acacia_gpu::api::TextureSampleType::Depth, view_dimension);
+    let depth = |view_dimension| texture(acacia_rhi::TextureSampleType::Depth, view_dimension);
     let color =
-        |filterable, view_dimension| texture(acacia_gpu::api::TextureSampleType::Float { filterable }, view_dimension);
+        |filterable, view_dimension| texture(acacia_rhi::TextureSampleType::Float { filterable }, view_dimension);
     let filtering = BindingType::Sampler(SamplerBindingType::Filtering);
     let storage = buffer(BufferBindingType::Storage { read_only: true });
 
@@ -245,7 +240,7 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     if variant.lit_by_environment() {
         entries.push(entry(
             22,
-            texture(acacia_gpu::api::TextureSampleType::Uint, TextureViewDimension::D2),
+            texture(acacia_rhi::TextureSampleType::Uint, TextureViewDimension::D2),
         ));
     }
     if variant.lit_by_environment() {
@@ -355,13 +350,13 @@ impl LightingGroup {
                 usage,
             })
         };
-        let storage = acacia_gpu::api::BufferUsages::STORAGE;
+        let storage = acacia_rhi::BufferUsages::STORAGE;
         // One cluster params record and one element of each array.
         let clusters = [
             zeroed(
                 "lighting_cluster_params_placeholder",
                 48,
-                acacia_gpu::api::BufferUsages::UNIFORM,
+                acacia_rhi::BufferUsages::UNIFORM,
             )?,
             zeroed("lighting_clusters_placeholder", 16, storage)?,
             zeroed("lighting_light_indices_placeholder", 16, storage)?,
@@ -369,7 +364,7 @@ impl LightingGroup {
         let shadow_uniforms = zeroed(
             "lighting_shadow_uniforms_placeholder",
             std::mem::size_of::<ShadowBuffer>(),
-            acacia_gpu::api::BufferUsages::UNIFORM,
+            acacia_rhi::BufferUsages::UNIFORM,
         )?;
         let shadows = if layouts.shadowed.is_some() {
             Some(ShadowPlaceholders::new(gpu)?)
@@ -379,28 +374,28 @@ impl LightingGroup {
         let unoccluded = constant_texture(
             gpu,
             "lighting_occlusion_placeholder",
-            acacia_gpu::api::TextureFormat::R32Float,
-            acacia_gpu::api::TextureDimension::D2,
+            acacia_rhi::TextureFormat::R32Float,
+            acacia_rhi::TextureDimension::D2,
             &1.0_f32.to_ne_bytes(),
         )?;
         let no_contacts = constant_texture(
             gpu,
             "lighting_contact_placeholder",
-            acacia_gpu::api::TextureFormat::Rg32Uint,
-            acacia_gpu::api::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rg32Uint,
+            acacia_rhi::TextureDimension::D2,
             bytemuck::bytes_of(&[0_u32; 2]),
         )?;
         let cloud_identity = constant_texture(
             gpu,
             "lighting_cloud_identity",
-            acacia_gpu::api::TextureFormat::R32Float,
-            acacia_gpu::api::TextureDimension::D3,
+            acacia_rhi::TextureFormat::R32Float,
+            acacia_rhi::TextureDimension::D3,
             &0.0_f32.to_ne_bytes(),
         )?;
         let cloud_parameters = zeroed(
             "lighting_cloud_disabled",
             std::mem::size_of::<GpuCloudShadow>(),
-            acacia_gpu::api::BufferUsages::UNIFORM,
+            acacia_rhi::BufferUsages::UNIFORM,
         )?;
         Ok(Self {
             layouts,
@@ -413,12 +408,12 @@ impl LightingGroup {
             reflection_probes: zeroed(
                 "lighting_reflection_probes_placeholder",
                 std::mem::size_of::<crate::reflections::GpuReflectionTable>(),
-                acacia_gpu::api::BufferUsages::UNIFORM,
+                acacia_rhi::BufferUsages::UNIFORM,
             )?,
             sky_irradiance: zeroed(
                 "lighting_sky_irradiance_placeholder",
                 ENVIRONMENT_SH_COEFFICIENTS * 16,
-                acacia_gpu::api::BufferUsages::UNIFORM,
+                acacia_rhi::BufferUsages::UNIFORM,
             )?,
             unoccluded: view(&unoccluded, TextureViewDimension::D2),
             _unoccluded: unoccluded,
@@ -428,7 +423,7 @@ impl LightingGroup {
             diffusion_profiles: zeroed(
                 "lighting_diffusion_profiles_placeholder",
                 std::mem::size_of::<[crate::GpuDiffusionProfile; crate::DIFFUSION_PROFILE_SLOTS]>(),
-                acacia_gpu::api::BufferUsages::UNIFORM,
+                acacia_rhi::BufferUsages::UNIFORM,
             )?,
             cloud_identity: view(&cloud_identity, TextureViewDimension::D3),
             _cloud_identity: cloud_identity,

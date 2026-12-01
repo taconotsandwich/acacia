@@ -162,10 +162,10 @@ fn a_released_particle_pool_parks_every_buffer() {
 
 #[test]
 fn pool_key_distinguishes_size_and_usage() {
-    let a = PoolKey::new(64, acacia_gpu::api::BufferUsages::STORAGE);
-    let b = PoolKey::new(128, acacia_gpu::api::BufferUsages::STORAGE);
-    let c = PoolKey::new(64, acacia_gpu::api::BufferUsages::INDIRECT);
+    let a = PoolKey::new(64, acacia_rhi::BufferUsages::STORAGE);
+    let b = PoolKey::new(128, acacia_rhi::BufferUsages::STORAGE);
+    let c = PoolKey::new(64, acacia_rhi::BufferUsages::INDIRECT);
     assert_ne!(a, b);
     assert_ne!(a, c);
-    assert_eq!(a, PoolKey::new(64, acacia_gpu::api::BufferUsages::STORAGE));
+    assert_eq!(a, PoolKey::new(64, acacia_rhi::BufferUsages::STORAGE));
 }

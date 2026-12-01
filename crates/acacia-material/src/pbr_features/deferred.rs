@@ -81,7 +81,7 @@ impl RenderFeature for DeferredLightingFeature {
 
             b.write_color("hdr", hdr_format);
             if split {
-                b.write_color_with_clear("sss_irradiance", hdr_format, acacia_gpu::Color::TRANSPARENT);
+                b.write_color_with_clear("sss_irradiance", hdr_format, acacia_rhi::Color::TRANSPARENT);
             }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipeline_res) = world.get_resource::<DeferredLightingPipelineRes>() else {

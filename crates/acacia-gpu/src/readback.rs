@@ -1,14 +1,14 @@
 mod registry;
 pub use registry::{ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus};
 
-use crate::api::{
-    Buffer, BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
+use acacia_rhi::{
+    BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, SubmissionId,
+    TextureAspect,
 };
+
+use crate::api::{Buffer, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, SubmissionId, TexelCopyBufferLayout, TextureAspect,
-};
 
 const BYTES_PER_PIXEL: u32 = 4;
 
@@ -62,11 +62,11 @@ impl TextureCopy {
     /// of the first mip of `texture`.
     pub(crate) fn submit(gpu: &GpuDevice, texture: &Texture, width: u32, height: u32) -> Result<Self, GpuError> {
         let padded_row_bytes = padded_row_bytes(width);
-        let staging = gpu.create_buffer(&BufferDescriptor {
-            label: Some("read texture rgba8"),
-            size: u64::from(padded_row_bytes) * u64::from(height),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })?;
+        let staging = gpu.create_buffer(&BufferDescriptor::labeled(
+            "read texture rgba8",
+            u64::from(padded_row_bytes) * u64::from(height),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))?;
         let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
             label: Some("read texture rgba8"),
         });
@@ -79,7 +79,7 @@ impl TextureCopy {
             },
             TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: TexelCopyBufferLayout {
+                layout: BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(padded_row_bytes),
                     rows_per_image: Some(height),

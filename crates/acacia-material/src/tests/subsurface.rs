@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::{AssetId, MaterialPipelineKind};
-use acacia_gpu::{BindGroupHandle, BufferHandle};
+use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
@@ -45,11 +45,11 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         entity_index: 0,
         material_id,
         gpu_mesh: GpuMesh {
-            vertex_buffer: BufferHandle::PLACEHOLDER,
-            index_buffer: BufferHandle::PLACEHOLDER,
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
             vertex_count: 3,
             index_count: 3,
-            vertex_format: acacia_mesh::VertexFormat::Position,
+            vertex_format: acacia_mesh::MeshVertexAttributes::Position,
             has_lightmap_uvs: false,
         },
         vertex_buffer_override: None,
@@ -58,9 +58,9 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         bounds_radius: 1.0,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::GBUFFER,
-            BindGroupHandle::PLACEHOLDER,
+            GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: BindGroupHandle::PLACEHOLDER,
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: AlphaMode::Opaque,

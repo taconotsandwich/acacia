@@ -1,8 +1,9 @@
 use super::*;
-use crate::{
+use acacia_rhi::{
     AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PowerClass,
-    SelectionOutcome,
 };
+
+use crate::SelectionOutcome;
 
 fn adapter() -> AdapterInfo {
     AdapterInfo {

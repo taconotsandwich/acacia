@@ -64,7 +64,7 @@ fn submit_sprite_batch(
     pass.set_vertex_buffer(1, instance_buffer.slice(..));
     pass.set_index_buffer(
         resources.quad_index_buffer.slice(..),
-        acacia_gpu::api::IndexFormat::Uint16,
+        acacia_rhi::IndexFormat::Uint16,
     );
     pass.set_bind_group(0, &view.bind_group, &[]);
     pass.set_bind_group(1, &atlas_bind_group, &[]);

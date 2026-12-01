@@ -2,7 +2,9 @@ use acacia_ecs::Resource;
 
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
-use crate::handle::Handle;
+use acacia_rhi::{BufferUsages, Handle};
+
+use crate::handle::GpuBufferId;
 use crate::slot_map::SlotMap;
 
 /// Buffer type for compute buffers.
@@ -37,7 +39,7 @@ pub struct ComputeBufferEntry {
     /// Buffer type.
     pub buffer_type: ComputeBufferType,
     /// GPU-side buffer, created lazily.
-    pub gpu_buffer: Option<crate::BufferHandle>,
+    pub gpu_buffer: Option<GpuBufferId>,
     /// True when CPU data has been modified but GPU buffer has not been updated.
     pub dirty: bool,
 }
@@ -98,7 +100,7 @@ impl ComputeBufferRegistry {
         handle: ComputeBufferHandle,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
-    ) -> Option<crate::BufferHandle> {
+    ) -> Option<GpuBufferId> {
         let entry = self.buffers.get_mut(handle).ok()?;
         let usage = compute_buffer_usage(entry.buffer_type);
         match entry.gpu_buffer {
@@ -184,10 +186,10 @@ impl Default for ComputeBufferRegistry {
     }
 }
 
-fn compute_buffer_usage(buffer_type: ComputeBufferType) -> crate::BufferUsages {
-    let mut usage = crate::BufferUsages::STORAGE | crate::BufferUsages::COPY_DST | crate::BufferUsages::COPY_SRC;
+fn compute_buffer_usage(buffer_type: ComputeBufferType) -> BufferUsages {
+    let mut usage = BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC;
     if buffer_type == ComputeBufferType::IndirectArguments {
-        usage |= crate::BufferUsages::INDIRECT;
+        usage |= BufferUsages::INDIRECT;
     }
     usage
 }

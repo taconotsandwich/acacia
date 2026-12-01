@@ -14,10 +14,10 @@
 //! `crates/acacia-render/src/allocator.rs:249-285`).
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::BufferUsages;
 use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::BufferUsages;
 
 use crate::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use crate::shadow::{ShadowLightRange, ShadowLightSlot, ShadowPreparedFrame};
@@ -102,7 +102,7 @@ impl RenderFeature for ShadowRenderFeature2D {
         graph.add_compute_pass("shadow2d", move |b| {
             b.write_color_fixed(
                 SHADOW_MAP_2D_NAME,
-                acacia_gpu::api::TextureFormat::R32Float,
+                acacia_rhi::TextureFormat::R32Float,
                 SHADOW_ANGLE_SAMPLES,
                 SHADOW_LIGHT_SLOTS,
             );
@@ -229,24 +229,24 @@ fn build_dispatch_resources(
     ranges: &acacia_gpu::api::Buffer,
     output: &acacia_gpu::api::TextureView,
 ) -> Result<ShadowDispatchResources, acacia_gpu::GpuError> {
-    let layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("shadow2d_bgl"),
-        entries: &[
+    let layout = gpu.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             storage_buffer_layout_entry(0),
             storage_buffer_layout_entry(1),
             storage_buffer_layout_entry(2),
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 3,
-                visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-                ty: acacia_gpu::api::BindingType::StorageTexture {
-                    access: acacia_gpu::api::StorageTextureAccess::WriteOnly,
-                    format: acacia_gpu::api::TextureFormat::R32Float,
-                    view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                visibility: acacia_rhi::ShaderStages::COMPUTE,
+                ty: acacia_rhi::BindingType::StorageTexture {
+                    access: acacia_rhi::StorageTextureAccess::WriteOnly,
+                    format: acacia_rhi::TextureFormat::R32Float,
+                    view_dimension: acacia_rhi::TextureViewDimension::D2,
                 },
                 count: None,
             },
-        ],
-    })?;
+        ])
+        .with_label("shadow2d_bgl"),
+    )?;
     let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("shadow2d_bg"),
         layout: &layout,
@@ -289,12 +289,12 @@ fn build_dispatch_resources(
     Ok(ShadowDispatchResources { bind_group, pipeline })
 }
 
-fn storage_buffer_layout_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
-    acacia_gpu::api::BindGroupLayoutEntry {
+fn storage_buffer_layout_entry(binding: u32) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
         binding,
-        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-        ty: acacia_gpu::api::BindingType::Buffer {
-            ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
+        visibility: acacia_rhi::ShaderStages::COMPUTE,
+        ty: acacia_rhi::BindingType::Buffer {
+            ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
             has_dynamic_offset: false,
             min_binding_size: None,
         },

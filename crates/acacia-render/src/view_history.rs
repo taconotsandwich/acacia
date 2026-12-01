@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{TextureHandle, TexturePool};
+use acacia_gpu::{GpuTextureId, TexturePool};
 use glam::{Mat4, Vec2};
 
 use crate::camera::CurrentRenderView;
@@ -98,7 +98,7 @@ pub struct CurrentViewHistory {
     key: ViewKey,
     frame_index: u64,
     previous_view_projection: Option<Mat4>,
-    textures: Vec<(String, TextureHandle)>,
+    textures: Vec<(String, GpuTextureId)>,
     state: ViewState,
 }
 
@@ -129,7 +129,7 @@ impl CurrentViewHistory {
 
     /// The texture the view's graph kept under `name` in its previous
     /// frame, with [`RenderGraph::keep_texture`](crate::RenderGraph::keep_texture).
-    pub fn texture(&self, name: &str) -> Option<TextureHandle> {
+    pub fn texture(&self, name: &str) -> Option<GpuTextureId> {
         self.textures
             .iter()
             .find(|(kept, _)| kept == name)
@@ -150,7 +150,7 @@ struct ViewEntry {
     previous_view_projection: Option<Mat4>,
     jitter: Vec2,
     previous_jitter: Vec2,
-    textures: Vec<(String, TextureHandle)>,
+    textures: Vec<(String, GpuTextureId)>,
     state: ViewState,
     rendered: bool,
     cut_pending: bool,
@@ -249,7 +249,7 @@ impl ViewHistoryStore {
 
     /// Hold `textures`, which the graph of the view `key` kept this frame,
     /// for the view's next frame, and return what it kept before to `pool`.
-    pub fn keep(&mut self, key: ViewKey, mut textures: Vec<(String, TextureHandle)>, pool: &mut TexturePool) {
+    pub fn keep(&mut self, key: ViewKey, mut textures: Vec<(String, GpuTextureId)>, pool: &mut TexturePool) {
         match self.views.get_mut(&key) {
             Some(entry) => {
                 release(&mut entry.textures, pool);
@@ -323,7 +323,7 @@ impl ViewHistoryStore {
     }
 }
 
-fn release(textures: &mut Vec<(String, TextureHandle)>, pool: &mut TexturePool) {
+fn release(textures: &mut Vec<(String, GpuTextureId)>, pool: &mut TexturePool) {
     for (_, texture) in textures.drain(..) {
         pool.release(texture);
     }
@@ -366,7 +366,7 @@ pub(crate) fn begin_view_history(world: &mut World, key: ViewKey, shape: ViewSha
 pub(crate) fn keep_view_history(
     world: &mut World,
     key: ViewKey,
-    mut textures: Vec<(String, TextureHandle)>,
+    mut textures: Vec<(String, GpuTextureId)>,
     capture: bool,
 ) {
     if capture {

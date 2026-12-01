@@ -30,7 +30,7 @@ pub(super) fn draw_authored_command(
     pass.set_bind_group(2, model, &[]);
     pass.set_bind_group(3, material, &[]);
     pass.set_vertex_buffer(0, vertex.slice(..));
-    pass.set_index_buffer(index.slice(..), acacia_gpu::IndexFormat::Uint32);
+    pass.set_index_buffer(index.slice(..), acacia_rhi::IndexFormat::Uint32);
     let mut encoded = !command.pipelines.is_empty();
     for handle in command.pipelines.iter() {
         let Ok(pipeline) = resources.pipelines.get_render(*handle) else {

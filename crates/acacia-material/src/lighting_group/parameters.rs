@@ -1,8 +1,9 @@
 use std::sync::{Mutex, PoisonError};
 
-use acacia_gpu::api::{Buffer, BufferInitDescriptor, BufferUsages};
+use acacia_gpu::api::{Buffer, BufferInitDescriptor};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_light3d::{AtmosphereTransmittance, PREFILTER_MIP_COUNT};
+use acacia_rhi::BufferUsages;
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]

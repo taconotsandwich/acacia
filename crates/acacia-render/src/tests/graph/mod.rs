@@ -33,7 +33,7 @@ fn add_pass_increments_count() {
 #[test]
 fn try_add_pass_returns_error_and_rolls_back_existing_resource_edges() {
     let mut graph = RenderGraph::new(1920, 1080);
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
 
     let err = graph
         .try_add_pass("bad", |builder| {
@@ -78,7 +78,7 @@ fn try_add_compute_pass_returns_error_and_rolls_back_new_resources() {
 #[test]
 fn import_texture_creates_resource() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let id = graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    let id = graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     assert_eq!(graph.resource_count(), 1);
     assert_eq!(id, VirtualResourceId(0));
 }
@@ -86,7 +86,7 @@ fn import_texture_creates_resource() {
 #[test]
 fn imported_texture_is_the_handle_imported_under_a_name() {
     let mut graph = RenderGraph::new(1920, 1080);
-    let handle = TextureHandle::from_bits(0x0000_0001_0000_0007);
+    let handle = GpuTextureId::from_bits(0x0000_0001_0000_0007).unwrap();
     graph.import_texture("swapchain", handle);
 
     assert_eq!(graph.imported_texture("swapchain"), Some(handle));
@@ -96,7 +96,7 @@ fn imported_texture_is_the_handle_imported_under_a_name() {
 #[test]
 fn set_output_stores_resource() {
     let mut graph = RenderGraph::new(1920, 1080);
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.set_output("swapchain");
     assert_eq!(graph.output, Some(VirtualResourceId(0)));
 }
@@ -116,7 +116,7 @@ fn clear_resets_state() {
     graph.add_pass("test", |builder| {
         builder.write_color("color", TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.set_output("swap");
     graph.clear();
     assert_eq!(graph.pass_count(), 0);
@@ -169,7 +169,7 @@ fn a_graph_keeping_imported_textures_still_clears_its_own_targets() {
     let draw = graph.add_pass("draw", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
     });
-    graph.import_texture("output", TextureHandle::PLACEHOLDER);
+    graph.import_texture("output", GpuTextureId::PLACEHOLDER);
     let composite = graph.add_pass("composite", |b| {
         b.read("hdr");
         b.write_to("output");
@@ -214,18 +214,18 @@ fn two_pass_read_write_chain() {
 #[should_panic(expected = "duplicate resource name")]
 fn import_duplicate_name_panics() {
     let mut graph = RenderGraph::new(1920, 1080);
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
 }
 
 #[test]
 fn try_import_duplicate_name_returns_error() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph
-        .try_import_texture("swap", TextureHandle::PLACEHOLDER)
+        .try_import_texture("swap", GpuTextureId::PLACEHOLDER)
         .expect("first import should succeed");
     let err = graph
-        .try_import_texture("swap", TextureHandle::PLACEHOLDER)
+        .try_import_texture("swap", GpuTextureId::PLACEHOLDER)
         .expect_err("duplicate import should be an error");
     assert!(matches!(err, RenderGraphError::DuplicateResource(name) if name == "swap"));
 }
@@ -234,7 +234,7 @@ fn try_import_duplicate_name_returns_error() {
 fn full_spec_graph_construction() {
     let mut graph = RenderGraph::new(1920, 1080);
 
-    let _shadow_atlas = graph.import_texture("shadow_atlas", TextureHandle::PLACEHOLDER);
+    let _shadow_atlas = graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);
 
     graph.add_pass("shadow_csm_0", |builder| {
         builder.write_depth("shadow_depth", TextureFormat::Depth32Float);
@@ -271,7 +271,7 @@ fn full_spec_graph_construction() {
         builder.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
         builder.read("ldr");
         builder.write_to("swapchain");
@@ -287,10 +287,10 @@ fn full_spec_graph_construction() {
 
 #[test]
 fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
-    use acacia_gpu::api::LoadOp;
+    use acacia_rhi::LoadOp;
 
     let mut graph = RenderGraph::new(64, 64);
-    let imported = graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    let imported = graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.set_allocated_color_clear(Color::BLACK);
     let first = graph.add_pass("camera", |b| {
         b.write_color("hdr", TextureFormat::Rgba16Float);
@@ -323,14 +323,14 @@ fn camera_local_color_clears_preserve_imports_and_follow_explicit_policies() {
 
 #[test]
 fn imported_and_fresh_attachment_loads_follow_reads_and_explicit_clears() {
-    use acacia_gpu::LoadOp;
+    use acacia_rhi::LoadOp;
 
     let mut graph = RenderGraph::new(32, 32);
     graph.set_allocated_color_clear(Color::BLACK);
     graph.set_depth_clear(false);
-    let color = graph.import_texture("persistent_color", TextureHandle::PLACEHOLDER);
-    let depth = graph.import_texture("persistent_depth", TextureHandle::PLACEHOLDER);
-    let explicit_color = graph.import_texture("explicit_color", TextureHandle::PLACEHOLDER);
+    let color = graph.import_texture("persistent_color", GpuTextureId::PLACEHOLDER);
+    let depth = graph.import_texture("persistent_depth", GpuTextureId::PLACEHOLDER);
+    let explicit_color = graph.import_texture("explicit_color", GpuTextureId::PLACEHOLDER);
     let first = graph.add_pass("first", |b| {
         b.write_to("persistent_color");
         b.write_depth("persistent_depth", TextureFormat::Depth32Float);

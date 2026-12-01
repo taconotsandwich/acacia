@@ -7,20 +7,21 @@ use std::sync::Arc;
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::api::{
-    Color, ColorTargetState, CommandEncoderDescriptor, Extent3d, FragmentState, LoadOp, Operations,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, StoreOp, TextureDescriptor, TextureDimension, TextureUsages,
-    VertexState,
+    CommandEncoderDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    RenderPassColorAttachment, RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
-use acacia_gpu::{
-    BindGroupStore, BufferStore, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, TextureFormat, TextureStore,
-};
+use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TextureStore};
 use acacia_light3d::{
     AtmosphereLight, DirectionalLight3D, PointLight3D, ShadowConfig, SpotLight3D, luminous_intensity,
 };
 use acacia_material::{CameraUniformBuffer, GpuLight3D, LightBuffer3D, LightClustersFeature};
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, ScreenSize};
 use acacia_render3d::Camera3D;
+use acacia_rhi::{
+    AttachmentOps, Color, ColorTargetState, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension,
+    TextureUsages,
+};
+use acacia_rhi::{ColorWrites, MultisampleState, PrimitiveState, TextureFormat};
 use acacia_shader::{ShaderVariantCache, VariantKey};
 use acacia_shader_aot::{
     LIGHTING_SHADER_IMPORT, ProjectShaderSource, build_player_shader_library, build_shader_library,
@@ -62,9 +63,9 @@ fn record_output_shadows(world: &mut acacia_ecs::World) {
 
 #[test]
 fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
-    use acacia_gpu::api::BufferUsages;
     use acacia_light3d::shadow::{ShadowBuffer, ShadowUniformBuffer};
     use acacia_render3d::Projection;
+    use acacia_rhi::BufferUsages;
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -120,11 +121,11 @@ fn shadow_cascades_are_fitted_and_uploaded_for_each_camera_output() {
     // Readback instrumentation keeps the production uniform layout and adds a copy source.
     let buffer = app.world.resource_mut::<BufferStore>().create(
         &gpu,
-        &acacia_gpu::BufferDescriptor {
-            label: "per_output_shadow_readback",
-            size: std::mem::size_of::<ShadowBuffer>() as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
-        },
+        &acacia_rhi::BufferDescriptor::labeled(
+            "per_output_shadow_readback",
+            std::mem::size_of::<ShadowBuffer>() as u64,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+        ),
     );
     app.world
         .resource_mut::<acacia_material::ShadowDepthPipelineRes>()
@@ -487,20 +488,19 @@ fn lighting_abi_probe(app: &App, gpu: &GpuDevice) -> [u8; 4] {
         })
         .unwrap();
     let texture = gpu
-        .create_texture(&TextureDescriptor {
-            label: Some("lighting_abi_probe"),
-            size: Extent3d {
-                width: SIZE,
-                height: SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })
+        .create_texture(
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("lighting_abi_probe"),
+        )
         .unwrap();
     let view = texture.create_view(&Default::default());
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -512,7 +512,7 @@ fn lighting_abi_probe(app: &App, gpu: &GpuDevice) -> [u8; 4] {
                 view: &view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: Operations {
+                ops: AttachmentOps {
                     load: LoadOp::Clear(Color::BLACK),
                     store: StoreOp::Store,
                 },

@@ -1,8 +1,9 @@
-use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
-    SamplerBindingType, ShaderStages, TextureSampleType, TextureViewDimension,
-};
+use acacia_gpu::api::BindGroupLayout;
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType, ShaderStages,
+    TextureSampleType, TextureViewDimension,
+};
 
 /// Group 2: heightmap (binding 0) + sampler (1) + splatmap (2) +
 /// sampler (3) + layer albedo array (4) + layer normal array (5) +
@@ -48,10 +49,9 @@ use acacia_gpu::{GpuDevice, GpuError};
 ///   The render pass binds the per-tile normal texture decoded from
 ///   the tile payload.
 pub fn terrain_texture_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.terrain.texture_bgl"),
-        entries: &texture_entries(),
-    })
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(texture_entries().to_vec()).with_label("acacia.terrain.texture_bgl"),
+    )
 }
 
 pub(crate) fn terrain_fragment_texture_count() -> u32 {

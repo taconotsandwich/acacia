@@ -14,20 +14,19 @@ fn gbuffer_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView;
 /// front of the far plane, where lighting runs.
 fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
     let depth = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("deferred_fixture_depth"),
-            size: api::Extent3d {
-                width: geometry::SIZE,
-                height: geometry::SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Depth32Float,
-            usage: api::TextureUsages::RENDER_ATTACHMENT | api::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: geometry::SIZE,
+                    height: geometry::SIZE,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Depth32Float,
+                acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label("deferred_fixture_depth"),
+        )
         .unwrap()
         .create_view(&Default::default());
     let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
@@ -36,9 +35,9 @@ fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
     encoder.begin_render_pass(&api::RenderPassDescriptor {
         depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
             view: &depth,
-            depth_ops: Some(api::Operations {
-                load: api::LoadOp::Clear(0.5),
-                store: api::StoreOp::Store,
+            depth_ops: Some(acacia_rhi::AttachmentOps {
+                load: acacia_rhi::LoadOp::Clear(0.5),
+                store: acacia_rhi::StoreOp::Store,
             }),
             stencil_ops: None,
         }),
@@ -50,32 +49,31 @@ fn surface_depth(gpu: &GpuDevice) -> api::TextureView {
 
 /// A model target filled with one encoded model and extension slab.
 fn model_target(gpu: &GpuDevice, pixel: [u8; 4]) -> api::TextureView {
-    let size = api::Extent3d {
+    let size = acacia_rhi::Extent3d {
         width: geometry::SIZE,
         height: geometry::SIZE,
         depth_or_array_layers: 1,
     };
     let model = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("deferred_fixture_model"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba8Uint,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                size,
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba8Uint,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("deferred_fixture_model"),
+        )
         .unwrap();
     gpu.write_texture(
         api::TexelCopyTextureInfo {
             texture: &model,
             mip_level: 0,
             origin: Default::default(),
-            aspect: api::TextureAspect::All,
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &pixel.repeat((geometry::SIZE * geometry::SIZE) as usize),
-        api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(geometry::SIZE * 4),
             rows_per_image: Some(geometry::SIZE),
@@ -142,9 +140,9 @@ fn draw(fixture: &Fixture, pipeline: &api::RenderPipeline, groups: &[&api::BindG
         view: &view,
         depth_slice: None,
         resolve_target: None,
-        ops: api::Operations {
-            load: api::LoadOp::Clear(api::Color::BLACK),
-            store: api::StoreOp::Store,
+        ops: acacia_rhi::AttachmentOps {
+            load: acacia_rhi::LoadOp::Clear(acacia_rhi::Color::BLACK),
+            store: acacia_rhi::StoreOp::Store,
         },
     })];
     let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
@@ -186,66 +184,64 @@ pub fn lit_pixel(fixture: &Fixture, colors: [[u8; 4]; 4], sources: &LightingSour
 /// A white 1x1 cube of `label`.
 fn white_cube(gpu: &GpuDevice, label: &'static str) -> (api::Texture, api::TextureView) {
     let cube = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some(label),
-            size: api::Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba8Unorm,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 6,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label(label),
+        )
         .unwrap();
     gpu.write_texture(
         api::TexelCopyTextureInfo {
             texture: &cube,
             mip_level: 0,
             origin: Default::default(),
-            aspect: api::TextureAspect::All,
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &[255; 24],
-        api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(4),
             rows_per_image: Some(1),
         },
-        api::Extent3d {
+        acacia_rhi::Extent3d {
             width: 1,
             height: 1,
             depth_or_array_layers: 6,
         },
     )
     .unwrap();
-    let view = cube.create_view(&api::TextureViewDescriptor {
-        dimension: Some(api::TextureViewDimension::Cube),
+    let view = cube.create_view(&acacia_rhi::TextureViewDescriptor {
+        dimension: Some(acacia_rhi::TextureViewDimension::Cube),
         ..Default::default()
     });
     (cube, view)
 }
 
 /// A 1x1 depth texture of `layers` viewed as `dimension`.
-fn shadow_map(gpu: &GpuDevice, dimension: api::TextureViewDimension, layers: u32) -> api::TextureView {
-    gpu.create_texture(&api::TextureDescriptor {
-        label: Some("deferred_fixture_shadow"),
-        size: api::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: layers,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: api::TextureDimension::D2,
-        format: api::TextureFormat::Depth32Float,
-        usage: api::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
+fn shadow_map(gpu: &GpuDevice, dimension: acacia_rhi::TextureViewDimension, layers: u32) -> api::TextureView {
+    gpu.create_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: layers,
+            },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Depth32Float,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("deferred_fixture_shadow"),
+    )
     .unwrap()
-    .create_view(&api::TextureViewDescriptor {
+    .create_view(&acacia_rhi::TextureViewDescriptor {
         dimension: Some(dimension),
         ..Default::default()
     })
@@ -274,26 +270,27 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         .create_buffer_init(&api::BufferInitDescriptor {
             label: Some("deferred fixture sky SH"),
             contents: bytemuck::cast_slice(&coefficients),
-            usage: api::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })
         .unwrap();
     let lookup = fixture.init.lighting_group.lookup();
-    let brdf_size = api::Extent3d {
+    let brdf_size = acacia_rhi::Extent3d {
         width: BRDF_LUT_SIZE,
         height: BRDF_LUT_SIZE,
         depth_or_array_layers: 1,
     };
-    let original = crate::readback::texture_bytes(gpu, &lookup.texture, 0, api::Origin3d::default(), brdf_size, 8);
+    let original =
+        crate::readback::texture_bytes(gpu, &lookup.texture, 0, acacia_rhi::Origin3d::default(), brdf_size, 8);
     let write_brdf = |bytes: &[u8]| {
         gpu.write_texture(
             api::TexelCopyTextureInfo {
                 texture: &lookup.texture,
                 mip_level: 0,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             bytes,
-            api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(BRDF_LUT_SIZE * 8),
                 rows_per_image: Some(BRDF_LUT_SIZE),
@@ -307,8 +304,8 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         .flat_map(|channel| half::f16::from_f32(channel).to_le_bytes())
         .collect();
     write_brdf(&red.repeat((BRDF_LUT_SIZE * BRDF_LUT_SIZE) as usize));
-    let cube_array = prefiltered.texture.create_view(&api::TextureViewDescriptor {
-        dimension: Some(api::TextureViewDimension::CubeArray),
+    let cube_array = prefiltered.texture.create_view(&acacia_rhi::TextureViewDescriptor {
+        dimension: Some(acacia_rhi::TextureViewDimension::CubeArray),
         ..Default::default()
     });
     let environment = Environment {
@@ -317,9 +314,9 @@ pub fn optional_lighting_groups_render(fixture: &Fixture) {
         reflection_probes: None,
     };
 
-    let atlas = shadow_map(gpu, api::TextureViewDimension::D2, 1);
-    let array = shadow_map(gpu, api::TextureViewDimension::D2Array, 1);
-    let cubes = shadow_map(gpu, api::TextureViewDimension::CubeArray, 6);
+    let atlas = shadow_map(gpu, acacia_rhi::TextureViewDimension::D2, 1);
+    let array = shadow_map(gpu, acacia_rhi::TextureViewDimension::D2Array, 1);
+    let cubes = shadow_map(gpu, acacia_rhi::TextureViewDimension::CubeArray, 6);
     let shadows = ShadowMaps {
         uniforms: Some(
             fixture

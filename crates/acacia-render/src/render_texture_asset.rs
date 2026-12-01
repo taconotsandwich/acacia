@@ -146,7 +146,7 @@ pub fn with_render_texture_asset<C: RenderTextureCamera>(
 
 struct AssetTarget {
     asset: Handle<RenderTextureAsset>,
-    target: Option<acacia_gpu::Handle<RenderTexture>>,
+    target: Option<acacia_rhi::Handle<RenderTexture>>,
 }
 
 #[derive(Default)]

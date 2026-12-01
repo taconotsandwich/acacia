@@ -55,7 +55,9 @@ use acacia_animation3d::{MorphTarget, MorphTargetData, Skin};
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use acacia_core::SkinInfluence;
 #[cfg(feature = "mesh")]
-use acacia_mesh::{Mesh, VertexFormat, encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents};
+use acacia_mesh::{
+    Mesh, MeshVertexAttributes, encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents,
+};
 /// Emit every asset for `doc`, writing outputs into the import context's cache
 /// and returning them. `texture_encoder` handles embedded texture bytes;
 /// [`crate::texture::PassthroughEncoder`] writes them unchanged.

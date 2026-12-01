@@ -17,7 +17,7 @@
 //! --test integration` to bless intentional churn.
 
 use acacia_app::App;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DeferredLightingFeature, GBufferFeature};
 use acacia_post::{CompositeFeature, SsaoConfig, SsrConfig, TonemapFeature};
 use acacia_render::RenderPipeline;
@@ -43,7 +43,7 @@ fn base_pipeline() -> RenderPipeline {
 fn build_full_advanced_graph(app: &App) -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     let pipeline = app.world.resource::<RenderPipeline>();
     pipeline.build_graph(&mut graph, &app.world);
     graph.set_output("swapchain");

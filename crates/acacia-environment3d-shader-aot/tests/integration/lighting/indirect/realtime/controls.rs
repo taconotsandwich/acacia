@@ -1,9 +1,9 @@
 use super::*;
 use acacia_ecs::{Active, World};
-use acacia_gpu::{TextureFormat, TextureFormatFeatures, TextureUsages};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCameraOutput};
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline, RenderingPath};
 use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs, IndirectDrawBuffer};
+use acacia_rhi::{TextureFormat, TextureFormatFeatures, TextureUsages};
 
 pub(super) struct CaptureError;
 

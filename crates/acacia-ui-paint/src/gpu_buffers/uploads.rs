@@ -60,7 +60,7 @@ impl UiGpuBuffers {
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                         buffer,
                         offset: self.composite_offset(index),
-                        size: acacia_gpu::api::BufferSize::new(COMPOSITE_UNIFORM_SIZE),
+                        size: Some(COMPOSITE_UNIFORM_SIZE),
                     }),
                 },
                 acacia_gpu::api::BindGroupEntry {
@@ -337,16 +337,16 @@ impl UiGpuBuffers {
             acacia_gpu::api::TexelCopyTextureInfo {
                 texture: tex,
                 mip_level: 0,
-                origin: acacia_gpu::api::Origin3d::default(),
-                aspect: acacia_gpu::api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             data,
-            acacia_gpu::api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(width),
                 rows_per_image: Some(height),
             },
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,

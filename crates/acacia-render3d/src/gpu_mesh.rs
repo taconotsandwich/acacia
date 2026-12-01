@@ -6,18 +6,18 @@ use acacia_ecs::{
     Resource,
     system::param::{EventReader, ResMut},
 };
-use acacia_gpu::{BufferHandle, BufferStore, GpuDevice};
+use acacia_gpu::{BufferStore, GpuBufferId, GpuDevice};
 use acacia_loader::{AssetEvent, Handle};
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes};
 
 /// GPU-side mesh data: vertex buffer, index buffer, and counts.
 #[derive(Debug, Clone)]
 pub struct GpuMesh {
-    pub vertex_buffer: BufferHandle,
-    pub index_buffer: BufferHandle,
+    pub vertex_buffer: GpuBufferId,
+    pub index_buffer: GpuBufferId,
     pub vertex_count: u32,
     pub index_count: u32,
-    pub vertex_format: VertexFormat,
+    pub vertex_format: MeshVertexAttributes,
     pub has_lightmap_uvs: bool,
 }
 
@@ -66,14 +66,14 @@ impl MeshGpuStore {
             gpu,
             "mesh_vertex",
             &vertex_data,
-            acacia_gpu::BufferUsages::VERTEX | acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_SRC,
+            acacia_rhi::BufferUsages::VERTEX | acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_SRC,
         );
 
         let index_buffer = buffers.create_init(
             gpu,
             "mesh_index",
             index_data,
-            acacia_gpu::BufferUsages::INDEX | acacia_gpu::BufferUsages::COPY_SRC,
+            acacia_rhi::BufferUsages::INDEX | acacia_rhi::BufferUsages::COPY_SRC,
         );
 
         let gpu_mesh = GpuMesh {
@@ -181,7 +181,7 @@ impl Default for MeshGpuStore {
 /// Systems such as cloth simulation can publish a replacement vertex stream
 /// here while keeping the base mesh's index buffer and vertex layout.
 pub struct MeshVertexOverrideStore {
-    overrides: HashMap<Entity, BufferHandle>,
+    overrides: HashMap<Entity, GpuBufferId>,
 }
 
 impl Resource for MeshVertexOverrideStore {}
@@ -193,15 +193,15 @@ impl MeshVertexOverrideStore {
         }
     }
 
-    pub fn insert(&mut self, entity: Entity, buffer: BufferHandle) {
+    pub fn insert(&mut self, entity: Entity, buffer: GpuBufferId) {
         self.overrides.insert(entity, buffer);
     }
 
-    pub fn remove(&mut self, entity: Entity) -> Option<BufferHandle> {
+    pub fn remove(&mut self, entity: Entity) -> Option<GpuBufferId> {
         self.overrides.remove(&entity)
     }
 
-    pub fn get(&self, entity: Entity) -> Option<BufferHandle> {
+    pub fn get(&self, entity: Entity) -> Option<GpuBufferId> {
         self.overrides.get(&entity).copied()
     }
 

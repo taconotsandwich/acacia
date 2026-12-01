@@ -1,9 +1,10 @@
 //! The lighting inputs a pass reads from the render graph.
 
 use acacia_ecs::World;
-use acacia_gpu::api::{BindGroup, Texture, TextureViewDimension};
+use acacia_gpu::api::{BindGroup, Texture};
 use acacia_light3d::EnvironmentLighting;
 use acacia_render::{PassBuilder, RenderResources};
+use acacia_rhi::TextureViewDimension;
 
 use super::{CLUSTER_BUFFERS, Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps};
 use crate::contact_shadows::CONTACT_SHADOW_MASK;
@@ -133,8 +134,8 @@ impl LightingInputs {
         };
         let shadow_map = |present: bool, name: &str| graph_texture(present && variant.shadowed(), name);
         let array_view = |texture: &Texture, dimension| {
-            texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-                label: Some("lighting_shadow_view"),
+            texture.create_view(&acacia_rhi::TextureViewDescriptor {
+                label: Some("lighting_shadow_view".into()),
                 dimension: Some(dimension),
                 ..Default::default()
             })
@@ -147,8 +148,8 @@ impl LightingInputs {
         let spots = shadow_map(self.spots, "shadow_spot_array")
             .map(|texture| array_view(texture, TextureViewDimension::D2Array));
         let occlusion = graph_texture(self.occlusion && variant.lit_by_environment(), OCCLUSION).map(|texture| {
-            texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-                label: Some("lighting_occlusion_view"),
+            texture.create_view(&acacia_rhi::TextureViewDescriptor {
+                label: Some("lighting_occlusion_view".into()),
                 ..Default::default()
             })
         });
@@ -176,7 +177,7 @@ impl LightingInputs {
         let reflections = world.get_resource::<crate::reflections::ReflectionLighting>();
         let reflections = reflections.as_deref().filter(|_| !capture);
         let sky_view = sky.as_deref().map(|sky| {
-            sky.cube.texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
+            sky.cube.texture.create_view(&acacia_rhi::TextureViewDescriptor {
                 dimension: Some(TextureViewDimension::CubeArray),
                 ..Default::default()
             })

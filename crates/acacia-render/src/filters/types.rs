@@ -1,6 +1,6 @@
 //! Shared configuration types and GPU uniform payloads for filter passes.
 
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 /// Maximum samples per side evaluated by one separable blur pass.
 pub const MAX_SEPARABLE_BLUR_TAPS: f32 = 32.0;

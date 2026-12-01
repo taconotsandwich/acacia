@@ -1,5 +1,5 @@
 use acacia_core::{Asset, AssetId, AssetRef, Color, CompareFunction, FrontFace, Resource, TextureColorSpace};
-use acacia_gpu::ShaderStages;
+use acacia_rhi::ShaderStages;
 use acacia_shader::Shader;
 use acacia_value::{Value, ValueShape};
 use glam::{Vec2, Vec3, Vec4};

@@ -25,7 +25,7 @@ use std::{
 use acacia_core::{AssetId, Resource, TypedComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, camera2d::PixelsPerUnit};
 use bytemuck::{Pod, Zeroable};
@@ -228,7 +228,7 @@ pub struct CollectedTilemap {
     /// GPU texture handle for the atlas. `None` means the atlas asset is
     /// loaded but its texture upload hasn't completed; the render feature
     /// skips draws in this case (mirrors `acacia-render2d::CollectedSprite`).
-    pub atlas_texture: Option<TextureHandle>,
+    pub atlas_texture: Option<GpuTextureId>,
     /// Per-frame dense atlas index (also encoded into `sort_key`).
     pub atlas_index: u32,
     /// Convenience access to the tileset handle. Re-emitted so the consuming

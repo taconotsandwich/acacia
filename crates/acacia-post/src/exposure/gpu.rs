@@ -3,12 +3,16 @@
 use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ComputePipeline,
-    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
-    TextureSampleType, TextureViewDimension,
+    BindGroupLayout, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    ShaderModuleDescriptor,
 };
-use acacia_gpu::{GpuDevice, ShaderStages};
+use acacia_rhi::ShaderStages;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
+    TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 /// The pipeline [`ExposureMeterFeature`](super::ExposureMeterFeature) measures
@@ -49,9 +53,8 @@ pub fn install_exposure_meter(world: &mut World) {
 
 impl ExposureMeterPipeline {
     fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("exposure_histogram"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::COMPUTE,
@@ -82,8 +85,9 @@ impl ExposureMeterPipeline {
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("exposure_histogram"),
+        )?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("exposure_histogram"),
             bind_group_layouts: &[Some(&layout)],

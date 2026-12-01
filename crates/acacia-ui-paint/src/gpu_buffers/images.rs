@@ -15,8 +15,7 @@ impl UiGpuBuffers {
         }
 
         let texture_format = image_wgpu_format(image.format);
-        let required_usages =
-            acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+        let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
         if !gpu
             .texture_format_capabilities(texture_format)
             .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -24,20 +23,20 @@ impl UiGpuBuffers {
             return Ok(());
         }
 
-        let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-            label: Some("ui_bg_image"),
-            size: acacia_gpu::api::Extent3d {
-                width: image.width,
-                height: image.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: image.mip_count(),
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-            format: texture_format,
-            usage: required_usages,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: image.width,
+                    height: image.height,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                texture_format,
+                required_usages,
+            )
+            .with_label("ui_bg_image")
+            .with_mip_level_count(image.mip_count()),
+        )?;
 
         for level in 0..image.mip_count() {
             let Some(mip) = image.mip_level(level) else {
@@ -47,11 +46,11 @@ impl UiGpuBuffers {
                 acacia_gpu::api::TexelCopyTextureInfo {
                     texture: &texture,
                     mip_level: level,
-                    origin: acacia_gpu::api::Origin3d::default(),
-                    aspect: acacia_gpu::api::TextureAspect::All,
+                    origin: acacia_rhi::Origin3d::default(),
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 mip.data,
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
@@ -60,7 +59,7 @@ impl UiGpuBuffers {
             )?;
         }
 
-        let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
         let bind_groups = image_source_bind_groups(gpu, pipeline_res, &view, "ui_image_texture_bg")?;
 
         self.sources.insert(

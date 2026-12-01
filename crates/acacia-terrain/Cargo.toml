@@ -48,6 +48,7 @@ source = ["terrain3d", "dep:toml"]
 render-3d = [
     "terrain3d",
     "dep:acacia-gpu",
+    "dep:acacia-rhi",
     "dep:acacia-material",
     "dep:acacia-light3d",
     "dep:acacia-render",
@@ -75,6 +76,7 @@ terrain2d = [
 render-2d = [
     "terrain2d",
     "dep:acacia-gpu",
+    "dep:acacia-rhi",
     "dep:acacia-image",
     "dep:acacia-shader",
     "dep:bytemuck",
@@ -98,6 +100,7 @@ acacia-core = { path = "../acacia-core", optional = true }
 acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }

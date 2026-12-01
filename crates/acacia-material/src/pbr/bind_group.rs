@@ -1,40 +1,37 @@
 use super::*;
+use acacia_gpu::CachedBindGroupEntry;
 
 impl PbrMaterial {
-    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
-        use acacia_gpu::api;
-        let mut entries = vec![api::BindGroupLayoutEntry {
+    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+        let mut entries = vec![acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Buffer {
-                ty: api::BufferBindingType::Uniform,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
         }];
-        entries.extend((1..=10).map(|binding| api::BindGroupLayoutEntry {
+        entries.extend((1..=10).map(|binding| acacia_rhi::BindGroupLayoutEntry {
             binding,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Texture {
-                sample_type: api::TextureSampleType::Float { filterable: true },
-                view_dimension: api::TextureViewDimension::D2,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Texture {
+                sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                view_dimension: acacia_rhi::TextureViewDimension::D2,
                 multisampled: false,
             },
             count: None,
         }));
-        entries.extend((11..=14).map(|binding| api::BindGroupLayoutEntry {
+        entries.extend((11..=14).map(|binding| acacia_rhi::BindGroupLayoutEntry {
             binding,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Sampler(api::SamplerBindingType::Filtering),
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
             count: None,
         }));
         bind_groups.create_layout(
             gpu,
-            &api::BindGroupLayoutDescriptor {
-                label: Some("pbr_material"),
-                entries: &entries,
-            },
+            &acacia_rhi::BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("pbr_material"),
         )
     }
 
@@ -50,10 +47,10 @@ impl PbrMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
-        texture_handle: TextureHandle,
-        sampler_handle: SamplerHandle,
-    ) -> (BufferHandle, BindGroupHandle) {
+        layout: GpuBindGroupLayoutId,
+        texture_handle: GpuTextureId,
+        sampler_handle: GpuSamplerId,
+    ) -> (GpuBufferId, GpuBindGroupId) {
         let texture_flags = if self.albedo_texture.is_some() || self.albedo_runtime_texture.is_some() {
             PBR_TEXTURE_BASE_COLOR
         } else {
@@ -83,11 +80,11 @@ impl PbrMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
+        layout: GpuBindGroupLayoutId,
         uniforms: &PbrMaterialUniforms,
-        texture_handle: TextureHandle,
-        sampler_handle: SamplerHandle,
-    ) -> (BufferHandle, BindGroupHandle) {
+        texture_handle: GpuTextureId,
+        sampler_handle: GpuSamplerId,
+    ) -> (GpuBufferId, GpuBindGroupId) {
         Self::create_bind_group_raw_full(
             gpu,
             buffers,
@@ -120,22 +117,22 @@ impl PbrMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
+        layout: GpuBindGroupLayoutId,
         uniforms: &PbrMaterialUniforms,
-        albedo_texture: TextureHandle,
-        samplers_per_slot: [SamplerHandle; PBR_TEXTURE_SLOT_COUNT],
-        normal_texture: Option<TextureHandle>,
-        emissive_texture: Option<TextureHandle>,
-        mr_texture: Option<TextureHandle>,
-        clearcoat_texture: Option<TextureHandle>,
-        clearcoat_normal_texture: Option<TextureHandle>,
-        sheen_color_texture: Option<TextureHandle>,
-        specular_texture: Option<TextureHandle>,
-        transmission_texture: Option<TextureHandle>,
-        anisotropy_texture: Option<TextureHandle>,
-    ) -> (BufferHandle, BindGroupHandle) {
+        albedo_texture: GpuTextureId,
+        samplers_per_slot: [GpuSamplerId; PBR_TEXTURE_SLOT_COUNT],
+        normal_texture: Option<GpuTextureId>,
+        emissive_texture: Option<GpuTextureId>,
+        mr_texture: Option<GpuTextureId>,
+        clearcoat_texture: Option<GpuTextureId>,
+        clearcoat_normal_texture: Option<GpuTextureId>,
+        sheen_color_texture: Option<GpuTextureId>,
+        specular_texture: Option<GpuTextureId>,
+        transmission_texture: Option<GpuTextureId>,
+        anisotropy_texture: Option<GpuTextureId>,
+    ) -> (GpuBufferId, GpuBindGroupId) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(gpu, "pbr_material", data, acacia_gpu::api::BufferUsages::UNIFORM);
+        let buffer = buffers.create_init(gpu, "pbr_material", data, acacia_rhi::BufferUsages::UNIFORM);
 
         let texture_handles = [
             albedo_texture,
@@ -149,20 +146,17 @@ impl PbrMaterial {
             transmission_texture.unwrap_or(albedo_texture),
             anisotropy_texture.unwrap_or(albedo_texture),
         ];
-        let mut entries = vec![BindGroupEntry::Buffer {
+        let mut entries = vec![CachedBindGroupEntry::Buffer {
             binding: 0,
             handle: buffer,
         }];
-        entries.extend(
-            texture_handles
-                .into_iter()
-                .enumerate()
-                .map(|(slot, handle)| BindGroupEntry::TextureView {
-                    binding: slot as u32 + 1,
-                    handle,
-                }),
-        );
-        entries.extend((0..4).map(|slot| BindGroupEntry::Sampler {
+        entries.extend(texture_handles.into_iter().enumerate().map(|(slot, handle)| {
+            CachedBindGroupEntry::TextureView {
+                binding: slot as u32 + 1,
+                handle,
+            }
+        }));
+        entries.extend((0..4).map(|slot| CachedBindGroupEntry::Sampler {
             binding: slot as u32 + 11,
             handle: samplers_per_slot[slot],
         }));

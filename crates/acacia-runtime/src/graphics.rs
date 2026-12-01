@@ -41,8 +41,8 @@ pub(crate) fn log_active_backend(gpu: &acacia_gpu::GpuDevice) {
 fn log_backend(backend: &acacia_gpu::LinkedBackend, wgpu_api: Option<&str>) {
     let kind = match wgpu_api {
         Some(api) => format!("wgpu on {api}"),
-        None if backend.id == acacia_gpu::BackendId::METAL => "native Metal".to_owned(),
-        None if backend.id == acacia_gpu::BackendId::VULKAN => "native Vulkan".to_owned(),
+        None if backend.id == acacia_rhi::BackendId::METAL => "native Metal".to_owned(),
+        None if backend.id == acacia_rhi::BackendId::VULKAN => "native Vulkan".to_owned(),
         None => backend.name.clone(),
     };
     tracing::info!("graphics backend: {kind}");

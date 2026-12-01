@@ -52,7 +52,7 @@ fn every_blend_mode_has_its_own_pipeline_slot() {
 
 #[test]
 fn blend_states_give_each_mode_its_equation() {
-    use acacia_gpu::api::BlendFactor::{Dst, One, OneMinusSrcAlpha, SrcAlpha, Zero};
+    use acacia_rhi::BlendFactor::{Dst, One, OneMinusSrcAlpha, SrcAlpha, Zero};
     let factors = |blend| {
         let (state, entry) = blend_pipeline_state(blend);
         (
@@ -90,7 +90,7 @@ fn every_fragment_entry_point_exists_in_the_shader() {
             package
                 .entries()
                 .iter()
-                .any(|point| point.stage == acacia_gpu::ShaderStage::Fragment && point.name == entry),
+                .any(|point| point.stage == acacia_rhi::ShaderStage::Fragment && point.name == entry),
             "billboard.wgsl has no `{entry}`"
         );
     }

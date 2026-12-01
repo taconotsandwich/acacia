@@ -56,7 +56,7 @@ fn other_graphics_backend_env_values_are_rejected() {
     }
 }
 
-fn library(backends: &[acacia_gpu::BackendId]) -> acacia_shader::ShaderLibrary {
+fn library(backends: &[acacia_rhi::BackendId]) -> acacia_shader::ShaderLibrary {
     let artifacts = backends
         .iter()
         .map(|&backend| acacia_rhi::ShaderDescriptor {
@@ -75,7 +75,7 @@ fn library(backends: &[acacia_gpu::BackendId]) -> acacia_shader::ShaderLibrary {
     let package = acacia_gpu::ShaderArtifactPackage::new(
         artifacts,
         vec![acacia_gpu::ShaderEntryPoint {
-            stage: acacia_gpu::ShaderStage::Vertex,
+            stage: acacia_rhi::ShaderStage::Vertex,
             name: "vs_main".to_string(),
             id: acacia_rhi::ShaderEntryPointId::new(1, 1).unwrap(),
         }],
@@ -91,7 +91,7 @@ fn library(backends: &[acacia_gpu::BackendId]) -> acacia_shader::ShaderLibrary {
 
 #[test]
 fn baked_shaders_must_hold_the_active_backend_among_any_others() {
-    use acacia_gpu::BackendId;
+    use acacia_rhi::BackendId;
     let metal = acacia_gpu::LinkedBackend {
         id: BackendId::METAL,
         name: "metal".to_string(),
@@ -149,19 +149,19 @@ fn info_lines(action: impl FnOnce()) -> Vec<String> {
 fn startup_logs_the_kind_of_backend_the_device_runs_on() {
     for (id, name, wgpu_api, line) in [
         (
-            acacia_gpu::BackendId::METAL,
+            acacia_rhi::BackendId::METAL,
             "metal",
             None,
             "graphics backend: native Metal",
         ),
         (
-            acacia_gpu::BackendId::VULKAN,
+            acacia_rhi::BackendId::VULKAN,
             "ash",
             None,
             "graphics backend: native Vulkan",
         ),
         (
-            acacia_gpu::BackendId::WGPU,
+            acacia_rhi::BackendId::WGPU,
             "wgpu",
             Some("Vulkan"),
             "graphics backend: wgpu on Vulkan",

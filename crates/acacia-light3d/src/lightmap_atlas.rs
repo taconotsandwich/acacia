@@ -15,7 +15,7 @@ pub struct GpuLightmap {
 }
 
 pub struct LightmapAtlasLayout {
-    extent: api::Extent3d,
+    extent: acacia_rhi::Extent3d,
     rows: Vec<GpuLightmap>,
 }
 
@@ -27,7 +27,7 @@ impl LightmapAtlasLayout {
         }
         if data.is_empty() {
             return Ok(Self {
-                extent: api::Extent3d {
+                extent: acacia_rhi::Extent3d {
                     width: 256,
                     height: 256,
                     depth_or_array_layers: 3,
@@ -103,7 +103,7 @@ impl LightmapAtlasLayout {
             row.layers[1..].copy_from_slice(&[width, height, layers]);
         }
         Ok(Self {
-            extent: api::Extent3d {
+            extent: acacia_rhi::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: layers.max(4),
@@ -116,7 +116,7 @@ impl LightmapAtlasLayout {
         &self.rows
     }
 
-    pub fn extent(&self) -> api::Extent3d {
+    pub fn extent(&self) -> acacia_rhi::Extent3d {
         self.extent
     }
 
@@ -135,19 +135,18 @@ impl LightmapAtlasLayout {
             .revision()
             .checked_add(1)
             .ok_or_else(|| GpuError::Command("lookup revision overflow".into()))?;
-        let texture = gpu.create_texture(&api::TextureDescriptor {
-            label: Some("lighting_lookup"),
-            size: self.extent,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba16Float,
-            usage: api::TextureUsages::TEXTURE_BINDING
-                | api::TextureUsages::STORAGE_BINDING
-                | api::TextureUsages::COPY_DST
-                | api::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                self.extent,
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba16Float,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING
+                    | acacia_rhi::TextureUsages::STORAGE_BINDING
+                    | acacia_rhi::TextureUsages::COPY_DST
+                    | acacia_rhi::TextureUsages::COPY_SRC,
+            )
+            .with_label("lighting_lookup"),
+        )?;
         // Define every texel as zero first, like the canonical lookup's
         // padding. Bilinear taps at a lightmap's or lookup block's edge read
         // the next texel with zero weight, and a native backend leaves new
@@ -158,16 +157,16 @@ impl LightmapAtlasLayout {
                 api::TexelCopyTextureInfo {
                     texture: &texture,
                     mip_level: 0,
-                    origin: api::Origin3d { x: 0, y: 0, z: layer },
-                    aspect: api::TextureAspect::All,
+                    origin: acacia_rhi::Origin3d { x: 0, y: 0, z: layer },
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 &zeros,
-                api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(self.extent.width * 8),
                     rows_per_image: Some(self.extent.height),
                 },
-                api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: self.extent.width,
                     height: self.extent.height,
                     depth_or_array_layers: 1,
@@ -186,20 +185,20 @@ impl LightmapAtlasLayout {
                     api::TexelCopyTextureInfo {
                         texture: &texture,
                         mip_level: 0,
-                        origin: api::Origin3d {
+                        origin: acacia_rhi::Origin3d {
                             x,
                             y,
                             z: placement.layers[0] + coefficient as u32,
                         },
-                        aspect: api::TextureAspect::All,
+                        aspect: acacia_rhi::TextureAspect::All,
                     },
                     bytemuck::cast_slice(&map.rgba16_float()[start..start + channels]),
-                    api::TexelCopyBufferLayout {
+                    acacia_rhi::BufferDataLayout {
                         offset: 0,
                         bytes_per_row: Some(width * 8),
                         rows_per_image: Some(height),
                     },
-                    api::Extent3d {
+                    acacia_rhi::Extent3d {
                         width,
                         height,
                         depth_or_array_layers: 1,
@@ -212,25 +211,25 @@ impl LightmapAtlasLayout {
             api::TexelCopyTextureInfo {
                 texture: &previous.texture,
                 mip_level: 0,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             api::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 256,
                 height: 256,
                 depth_or_array_layers: 3,
             },
         );
         gpu.submit(encoder.finish())?;
-        let view = texture.create_view(&api::TextureViewDescriptor {
-            label: Some("lighting_lookup"),
-            dimension: Some(api::TextureViewDimension::D2Array),
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("lighting_lookup".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
             array_layer_count: Some(self.extent.depth_or_array_layers),
             ..Default::default()
         });

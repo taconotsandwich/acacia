@@ -81,7 +81,7 @@ fn each_camera_resolves_ssr_against_its_own_history() {
     // actual GPU producer/copy completion is covered by rendered regressions.
     let source = SsrSourceFrame {
         frame: history.frame_index(),
-        handle: acacia_gpu::TextureHandle::PLACEHOLDER,
+        handle: acacia_gpu::GpuTextureId::PLACEHOLDER,
         width: SIZE.0,
         height: SIZE.1,
         pre_exposure: 2.0,

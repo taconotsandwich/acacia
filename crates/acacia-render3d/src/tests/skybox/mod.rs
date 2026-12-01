@@ -5,7 +5,7 @@ fn default_skybox_is_disabled() {
     let skybox = Skybox::default();
     assert!(!skybox.enabled);
     assert_eq!(skybox.intensity, 1.0);
-    assert_eq!(skybox.cubemap, TextureHandle::PLACEHOLDER);
+    assert_eq!(skybox.cubemap, GpuTextureId::PLACEHOLDER);
 }
 
 #[test]

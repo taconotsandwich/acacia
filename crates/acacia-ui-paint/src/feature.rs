@@ -184,18 +184,19 @@ impl RenderFeature for UiOverlayTargetFeature {
     }
 }
 
-fn camera_target_format(world: &World) -> Option<acacia_gpu::api::TextureFormat> {
+fn camera_target_format(world: &World) -> Option<acacia_rhi::TextureFormat> {
     let bits = world
         .get_resource::<acacia_render::CurrentRenderCamera>()?
         .target_texture?;
-    let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> = acacia_gpu::Handle::from_bits(bits);
+    let handle: acacia_rhi::Handle<acacia_gpu::RenderTexture> =
+        acacia_rhi::Handle::from_bits(bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
     let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
     targets.get(handle).map(|target| target.format.color_format())
 }
 
 /// The format of the target a UI pass draws into: the current output's for
 /// the graph output, else the LDR format.
-pub(crate) fn ui_target_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
+pub(crate) fn ui_target_format(world: &World, target: &str) -> acacia_rhi::TextureFormat {
     let frame_format = if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
         camera_target_format(world).or_else(|| {
             world
@@ -251,8 +252,8 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
             b.write_color(target, format);
             b.write_depth(&format!("ui_stencil_{target}"), crate::pipeline::UI_STENCIL_FORMAT);
             b.set_stencil(acacia_render::pass::StencilPassConfig {
-                load: acacia_gpu::LoadOp::Clear(0),
-                store: acacia_gpu::StoreOp::Discard,
+                load: acacia_rhi::LoadOp::Clear(0),
+                store: acacia_rhi::StoreOp::Discard,
             });
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(pipelines) = world.get_resource::<UiPipelines>() else {

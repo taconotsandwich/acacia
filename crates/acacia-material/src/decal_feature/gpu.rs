@@ -3,37 +3,37 @@ use super::*;
 pub(super) fn create_depth_bind_group_layout(
     device: &acacia_gpu::GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, acacia_gpu::GpuError> {
-    device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("decal_depth"),
-        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+    device.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-            ty: acacia_gpu::api::BindingType::Texture {
-                sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
-                view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Texture {
+                sample_type: acacia_rhi::TextureSampleType::Float { filterable: false },
+                view_dimension: acacia_rhi::TextureViewDimension::D2,
                 multisampled: false,
             },
             count: None,
-        }],
-    })
+        }])
+        .with_label("decal_depth"),
+    )
 }
 
 pub(super) fn create_decal_bind_group_layout(
     device: &acacia_gpu::GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, acacia_gpu::GpuError> {
-    device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("decal_uniforms"),
-        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+    device.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: acacia_gpu::api::ShaderStages::VERTEX | acacia_gpu::api::ShaderStages::FRAGMENT,
-            ty: acacia_gpu::api::BindingType::Buffer {
-                ty: acacia_gpu::api::BufferBindingType::Uniform,
+            visibility: acacia_rhi::ShaderStages::VERTEX | acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })
+        }])
+        .with_label("decal_uniforms"),
+    )
 }
 
 pub(super) fn create_decal_pipeline(
@@ -64,60 +64,60 @@ pub(super) fn create_decal_pipeline(
             module: shader_module,
             entry_point: Some("fs_main"),
             targets: &[
-                Some(acacia_gpu::api::ColorTargetState {
-                    format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-                    blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                Some(acacia_rhi::ColorTargetState {
+                    format: acacia_rhi::TextureFormat::Rgba8Unorm,
+                    blend: Some(acacia_rhi::BlendState::ALPHA_BLENDING),
                     // The color only: the surface's albedo alpha stays as it
                     // wrote it.
                     write_mask: if channels.contains(DecalChannels::ALBEDO) {
-                        acacia_gpu::api::ColorWrites::COLOR
+                        acacia_rhi::ColorWrites::COLOR
                     } else {
-                        acacia_gpu::api::ColorWrites::empty()
+                        acacia_rhi::ColorWrites::empty()
                     },
                 }),
-                Some(acacia_gpu::api::ColorTargetState {
-                    format: acacia_gpu::api::TextureFormat::Rgba16Float,
-                    blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                Some(acacia_rhi::ColorTargetState {
+                    format: acacia_rhi::TextureFormat::Rgba16Float,
+                    blend: Some(acacia_rhi::BlendState::ALPHA_BLENDING),
                     // The normal only: alpha holds the surface's occlusion,
                     // which the decal leaves as the surface wrote it.
                     write_mask: if channels.contains(DecalChannels::NORMAL) {
-                        acacia_gpu::api::ColorWrites::COLOR
+                        acacia_rhi::ColorWrites::COLOR
                     } else {
-                        acacia_gpu::api::ColorWrites::empty()
+                        acacia_rhi::ColorWrites::empty()
                     },
                 }),
-                Some(acacia_gpu::api::ColorTargetState {
+                Some(acacia_rhi::ColorTargetState {
                     // Rg8Unorm: R=metallic, G=roughness. Alpha-blend (decal
                     // coverage in fragment .a) so decals modulate roughness by
                     // coverage like albedo/normal. GREEN keeps metallic intact.
-                    format: acacia_gpu::api::TextureFormat::Rg8Unorm,
-                    blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+                    format: acacia_rhi::TextureFormat::Rg8Unorm,
+                    blend: Some(acacia_rhi::BlendState::ALPHA_BLENDING),
                     write_mask: if channels.contains(DecalChannels::ROUGHNESS) {
-                        acacia_gpu::api::ColorWrites::GREEN
+                        acacia_rhi::ColorWrites::GREEN
                     } else {
-                        acacia_gpu::api::ColorWrites::empty()
+                        acacia_rhi::ColorWrites::empty()
                     },
                 }),
-                Some(acacia_gpu::api::ColorTargetState {
-                    format: acacia_gpu::api::TextureFormat::R8Uint,
+                Some(acacia_rhi::ColorTargetState {
+                    format: acacia_rhi::TextureFormat::R8Uint,
                     blend: None,
                     write_mask: if channels.contains(DecalChannels::NORMAL) {
-                        acacia_gpu::api::ColorWrites::RED
+                        acacia_rhi::ColorWrites::RED
                     } else {
-                        acacia_gpu::api::ColorWrites::empty()
+                        acacia_rhi::ColorWrites::empty()
                     },
                 }),
             ],
             compilation_options: Default::default(),
         }),
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+        primitive: acacia_rhi::PrimitiveState {
+            topology: acacia_rhi::PrimitiveTopology::TriangleList,
             front_face: acacia_core::FrontFace::Ccw,
-            cull_mode: Some(acacia_gpu::api::Face::Front),
+            cull_mode: Some(acacia_rhi::Face::Front),
             ..Default::default()
         },
         depth_stencil: None,
-        multisample: acacia_gpu::api::MultisampleState {
+        multisample: acacia_rhi::MultisampleState {
             count: sample_count,
             ..Default::default()
         },

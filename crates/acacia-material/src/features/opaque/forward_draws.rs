@@ -76,7 +76,7 @@ pub(super) fn draw_unlit_commands(
             all_draws_encoded = false;
             continue;
         };
-        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
@@ -150,7 +150,7 @@ pub(super) fn draw_lit_commands(
             all_draws_encoded = false;
             continue;
         };
-        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
@@ -212,7 +212,7 @@ pub(super) fn draw_stylized_commands(
             all_draws_encoded = false;
             continue;
         };
-        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
 
         if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);

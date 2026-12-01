@@ -2,16 +2,17 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use acacia_ecs::Resource;
+use acacia_rhi::SamplerDescriptor;
 
-use crate::api::{Sampler, SamplerDescriptor};
+use crate::api::Sampler;
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::SamplerHandle;
+use crate::handle::GpuSamplerId;
 use crate::slot_map::SlotMap;
 
 pub struct SamplerCache {
     slots: SlotMap<Sampler>,
-    cache: HashMap<u64, SamplerHandle>,
+    cache: HashMap<u64, GpuSamplerId>,
 }
 
 impl Resource for SamplerCache {}
@@ -24,7 +25,7 @@ impl SamplerCache {
         }
     }
 
-    pub fn get_or_create(&mut self, gpu: &GpuDevice, desc: &SamplerDescriptor<'_>) -> SamplerHandle {
+    pub fn get_or_create(&mut self, gpu: &GpuDevice, desc: &SamplerDescriptor) -> GpuSamplerId {
         let hash = hash_sampler_desc(desc);
         if let Some(&handle) = self.cache.get(&hash)
             && self.slots.get(handle).is_ok()
@@ -37,7 +38,7 @@ impl SamplerCache {
         handle
     }
 
-    pub fn get(&self, handle: SamplerHandle) -> Result<&Sampler, GpuError> {
+    pub fn get(&self, handle: GpuSamplerId) -> Result<&Sampler, GpuError> {
         self.slots.get(handle)
     }
 }
@@ -48,7 +49,7 @@ impl Default for SamplerCache {
     }
 }
 
-fn hash_sampler_desc(desc: &SamplerDescriptor<'_>) -> u64 {
+fn hash_sampler_desc(desc: &SamplerDescriptor) -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
     desc.address_mode_u.hash(&mut hasher);
     desc.address_mode_v.hash(&mut hasher);
@@ -59,7 +60,7 @@ fn hash_sampler_desc(desc: &SamplerDescriptor<'_>) -> u64 {
     desc.lod_min_clamp.to_bits().hash(&mut hasher);
     desc.lod_max_clamp.to_bits().hash(&mut hasher);
     desc.compare.hash(&mut hasher);
-    desc.anisotropy_clamp.hash(&mut hasher);
+    desc.max_anisotropy.hash(&mut hasher);
     desc.border_color.hash(&mut hasher);
     hasher.finish()
 }

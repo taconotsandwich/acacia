@@ -2,7 +2,7 @@
 
 use std::ffi::CStr;
 
-use acacia_gpu::VulkanInterop;
+use acacia_rhi_ash::VulkanInterop;
 use ash::vk;
 
 /// Records synchronization2 pipeline barriers through whichever entry point

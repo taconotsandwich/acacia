@@ -1,7 +1,7 @@
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_ecs::World;
-use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_texture2d_create(width: u32, height: u32, format: u8, o
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        if destroy(world, Handle::from_bits(handle)) {
+        if destroy(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER)) {
             StatusCode::Ok
         } else {
             set_last_error("invalid texture handle");
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
-    match with_world_mut(|world| apply(world, Handle::from_bits(handle))) {
+    match with_world_mut(|world| apply(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))) {
         Some(status) => status,
         None => {
             set_last_error("no world pointer set");

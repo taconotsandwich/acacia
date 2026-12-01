@@ -5,9 +5,9 @@ use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use acacia_ecs::World;
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, SubmissionId, TexturePool,
-    TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
+use acacia_rhi::SubmissionId;
 
 mod record;
 mod schedule;

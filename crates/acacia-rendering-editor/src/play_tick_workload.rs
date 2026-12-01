@@ -18,9 +18,11 @@ use acacia_editor::{
     play::{PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame},
     session::EditorSession,
 };
-use acacia_gpu::api::{TexelCopyTextureInfo, Texture, TextureDescriptor};
-use acacia_gpu::{Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension};
+use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{TexelCopyTextureInfo, Texture};
 use acacia_node::NodeFile;
+use acacia_rhi::TextureDescriptor;
+use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDimension};
 
 use crate::viewport_world::shared_test_gpu;
 use acacia_editor_host::{
@@ -100,7 +102,7 @@ impl SessionGpu {
                     aspect: TextureAspect::All,
                 },
                 frame,
-                TexelCopyBufferLayout {
+                BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(ring.width() * 4),
                     rows_per_image: Some(ring.height()),
@@ -127,17 +129,14 @@ impl SessionGpu {
 
 /// The texture behind each slot of a ring on the GPU, as the Game View
 /// makes it.
-fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label: Some("play frame slot"),
-        size: descriptor.texture_size(),
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: descriptor.texture_format(),
-        usage: FRAME_SLOT_USAGE,
-        view_formats: &[],
-    }
+fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor {
+    TextureDescriptor::new(
+        descriptor.texture_size(),
+        TextureDimension::D2,
+        descriptor.texture_format(),
+        FRAME_SLOT_USAGE,
+    )
+    .with_label("play frame slot")
 }
 
 /// Whether the renderers' device shares textures at all; where it does not,

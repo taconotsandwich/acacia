@@ -25,6 +25,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-environment = { path = "../acacia-environment", features = ["runtime-render"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-image = { path = "../acacia-image" }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring", "shader-authoring"] }

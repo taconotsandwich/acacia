@@ -1,7 +1,8 @@
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ComputePipelineDescriptor, Fact,
     GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, ObjectHandle, PipelineConstant, PipelineConstantValue,
-    RhiDevice, RhiError, SamplerBindingType, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages,
+    RhiDevice, RhiError, SamplerBindingType, ShaderAbiEntry, ShaderBindingArray, ShaderBindingType, ShaderEntryPointId,
+    ShaderStage, ShaderStages,
     validation::{ShaderBindingRequirement, ValidationResolver},
 };
 
@@ -13,7 +14,7 @@ use super::super::pipeline_validation::{
 };
 use super::super::{
     shader_interfaces::ShaderEntryInterface,
-    shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType},
+    shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingKey},
     shaders::test_compute_shader_descriptor,
 };
 

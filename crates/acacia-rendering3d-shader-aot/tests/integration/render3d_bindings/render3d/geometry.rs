@@ -17,25 +17,22 @@ pub struct Target {
 
 impl Target {
     pub fn new(gpu: &GpuDevice) -> Self {
-        let descriptor = api::TextureDescriptor {
-            label: Some("compact_geometry_pixels"),
-            size: api::Extent3d {
+        let descriptor = acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba8Unorm,
-            usage: api::TextureUsages::RENDER_ATTACHMENT | api::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        };
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::COPY_SRC,
+        )
+        .with_label("compact_geometry_pixels");
         let color = gpu.create_texture(&descriptor).unwrap();
         let depth = gpu
-            .create_texture(&api::TextureDescriptor {
-                format: api::TextureFormat::Depth32Float,
-                usage: api::TextureUsages::RENDER_ATTACHMENT,
+            .create_texture(&acacia_rhi::TextureDescriptor {
+                format: acacia_rhi::TextureFormat::Depth32Float,
+                usage: acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
                 ..descriptor
             })
             .unwrap()
@@ -74,9 +71,9 @@ impl Fixture {
             view: &target.view,
             depth_slice: None,
             resolve_target: None,
-            ops: api::Operations {
-                load: api::LoadOp::Clear(api::Color::BLACK),
-                store: api::StoreOp::Store,
+            ops: acacia_rhi::AttachmentOps {
+                load: acacia_rhi::LoadOp::Clear(acacia_rhi::Color::BLACK),
+                store: acacia_rhi::StoreOp::Store,
             },
         })];
         let mut encoder = self.gpu.create_command_encoder(&api::CommandEncoderDescriptor {
@@ -87,9 +84,9 @@ impl Fixture {
                 color_attachments: &attachments,
                 depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
                     view: &target.depth,
-                    depth_ops: Some(api::Operations {
-                        load: api::LoadOp::Clear(1.0),
-                        store: api::StoreOp::Store,
+                    depth_ops: Some(acacia_rhi::AttachmentOps {
+                        load: acacia_rhi::LoadOp::Clear(1.0),
+                        store: acacia_rhi::StoreOp::Store,
                     }),
                     stencil_ops: None,
                 }),
@@ -102,7 +99,7 @@ impl Fixture {
             pass.set_vertex_buffer(0, self.buffers.get(self.vertices).unwrap().slice(..));
             pass.set_index_buffer(
                 self.buffers.get(self.indices).unwrap().slice(..),
-                api::IndexFormat::Uint32,
+                acacia_rhi::IndexFormat::Uint32,
             );
             pass.draw_indexed(0..3, 0, instances);
         }
@@ -113,9 +110,9 @@ impl Fixture {
         &mut self,
         models: &mut ModelBindGroupStore,
         uploads: &mut FrameUploadBatch,
-        instances: acacia_gpu::BufferHandle,
+        instances: acacia_gpu::GpuBufferId,
         matrix: Mat4,
-    ) -> acacia_gpu::BindGroupHandle {
+    ) -> acacia_gpu::GpuBindGroupId {
         models.get_or_update(
             Entity::new(0, 1),
             ModelBindGroupUpdateResources {
@@ -133,7 +130,7 @@ impl Fixture {
     fn encode_lit(
         &self,
         target: &Target,
-        model: acacia_gpu::BindGroupHandle,
+        model: acacia_gpu::GpuBindGroupId,
         index: u32,
         lighting: &api::BindGroup,
     ) -> api::CommandBuffer {

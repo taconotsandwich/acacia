@@ -62,7 +62,7 @@ fn compiled_chain(graph: &mut RenderGraph) -> Vec<String> {
         builder.read(&scene);
         builder.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
         builder.read("ldr");
         builder.write_to("swapchain");
@@ -164,7 +164,7 @@ fn only_a_continued_history_is_read() {
     assert!(!graph.has_resource(HISTORY));
     store.keep(
         game_view(),
-        vec![(TEMPORAL_HDR.to_owned(), TextureHandle::PLACEHOLDER)],
+        vec![(TEMPORAL_HDR.to_owned(), GpuTextureId::PLACEHOLDER)],
         &mut pool,
     );
     store.end_frame(&mut pool);
@@ -173,7 +173,7 @@ fn only_a_continued_history_is_read() {
     world.insert_resource(store.begin(game_view(), shape(), None, &mut pool));
     let mut graph = scene_graph(true, false);
     TemporalAaFeature::new().build(&mut graph, &world);
-    assert_eq!(graph.imported_texture(HISTORY), Some(TextureHandle::PLACEHOLDER));
+    assert_eq!(graph.imported_texture(HISTORY), Some(GpuTextureId::PLACEHOLDER));
     store.end_frame(&mut pool);
 
     // A frame of another shape starts the history over.
@@ -218,7 +218,7 @@ fn the_view_keeps_its_pre_exposure_between_frames() {
         TemporalAaFeature::new().build(&mut graph, &world);
         store.keep(
             game_view(),
-            vec![(TEMPORAL_HDR.to_owned(), TextureHandle::PLACEHOLDER)],
+            vec![(TEMPORAL_HDR.to_owned(), GpuTextureId::PLACEHOLDER)],
             &mut pool,
         );
         store.end_frame(&mut pool);
@@ -316,7 +316,7 @@ fn temporal_resolve_requests_frames_until_it_settles_and_restarts_after_a_change
         }
         store.keep(
             game_view(),
-            vec![(TEMPORAL_HDR.to_owned(), TextureHandle::PLACEHOLDER)],
+            vec![(TEMPORAL_HDR.to_owned(), GpuTextureId::PLACEHOLDER)],
             &mut pool,
         );
         store.end_frame(&mut pool);

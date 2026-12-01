@@ -98,7 +98,7 @@ impl RenderFeature for VfxBillboardFeature {
             .and_then(|handle| {
                 let textures = world.get_resource::<TextureStore>()?;
                 let texture = textures.texture(handle).ok()?;
-                Some(acacia_gpu::Extent3d {
+                Some(acacia_rhi::Extent3d {
                     width: texture.width(), height: texture.height(), depth_or_array_layers: 1,
                 })
             });
@@ -217,7 +217,7 @@ impl RenderFeature for VfxBillboardFeature {
                             pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
                             pass.set_index_buffer(
                                 resources.quad_index_buffer.slice(..),
-                                acacia_gpu::api::IndexFormat::Uint16,
+                                acacia_rhi::IndexFormat::Uint16,
                             );
                             pass.set_vertex_buffer(1, buffer.slice(..));
                             pass.draw_indexed(0..6, 0, 0..entry.count);
@@ -242,7 +242,7 @@ impl RenderFeature for VfxBillboardFeature {
                             pass.set_vertex_buffer(0, vertices.slice(..));
                             pass.set_index_buffer(
                                 indices.slice(..),
-                                acacia_gpu::api::IndexFormat::Uint32,
+                                acacia_rhi::IndexFormat::Uint32,
                             );
                             pass.draw_indexed(0..geometry.index_count, 0, instances);
                         }

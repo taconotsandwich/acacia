@@ -112,7 +112,7 @@ fn selection_error(outcome: SelectionOutcome) -> GpuError {
         diagnostics: crate::SelectionDiagnostics {
             attempts: vec![crate::SelectionAttempt {
                 backend: crate::LinkedBackend {
-                    id: crate::BackendId::WGPU,
+                    id: acacia_rhi::BackendId::WGPU,
                     name: "wgpu".to_string(),
                 },
                 adapter: None,

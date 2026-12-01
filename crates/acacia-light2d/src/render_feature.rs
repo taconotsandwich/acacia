@@ -7,10 +7,10 @@
 
 use acacia_ecs::World;
 use acacia_gpu::StreamedBuffer;
-use acacia_gpu::api::BufferUsages;
 use acacia_render::RenderTargetSettings;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::BufferUsages;
 
 use crate::components::LightViewport2D;
 
@@ -240,7 +240,7 @@ impl RenderFeature for LightRenderFeature2D {
     }
 }
 
-fn target_clear(color: acacia_gpu::api::Color, encode_output: bool) -> acacia_gpu::api::Color {
+fn target_clear(color: acacia_rhi::Color, encode_output: bool) -> acacia_rhi::Color {
     if !encode_output {
         return color;
     }
@@ -251,7 +251,7 @@ fn target_clear(color: acacia_gpu::api::Color, encode_output: bool) -> acacia_gp
             1.055 * channel.powf(1.0 / 2.4) - 0.055
         }
     };
-    acacia_gpu::api::Color {
+    acacia_rhi::Color {
         r: encode(color.r),
         g: encode(color.g),
         b: encode(color.b),

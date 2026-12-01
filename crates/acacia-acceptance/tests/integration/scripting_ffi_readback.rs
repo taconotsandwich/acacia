@@ -8,10 +8,9 @@ use acacia_compute_ffi::{
 use acacia_ecs::World;
 use acacia_gpu::compute_buffer::ComputeBufferRegistry;
 use acacia_gpu::compute_shader::ComputeShaderRegistry;
-use acacia_gpu::handle::Handle;
 use acacia_gpu::readback::ReadbackRegistry;
 use acacia_gpu::runtime_texture::{RuntimeTextureFormat, Tex2DRegistry};
-use acacia_gpu::{BufferPool, BufferStore, GpuDevice, ReadbackStatus, TextureFormat, TexturePool, TextureStore};
+use acacia_gpu::{BufferPool, BufferStore, GpuDevice, ReadbackStatus, TexturePool, TextureStore};
 use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat};
 use acacia_render::{
     FrameTargetDescriptor, FrameTargetKind, RenderGraph, RenderPipeline, ScreenCaptureRequests, render_pipeline_system,
@@ -21,6 +20,8 @@ use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_request, acacia_screen_capture_size,
 };
 use acacia_rendering_ffi::texture::{acacia_texture2d_create_from_image, acacia_texture2d_destroy};
+use acacia_rhi::Handle;
+use acacia_rhi::TextureFormat;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -230,7 +231,7 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
             scope.with_mut(|world| {
                 let registry = world.resource::<Tex2DRegistry>();
                 let texture = registry
-                    .get(Handle::from_bits(handle))
+                    .get(Handle::from_bits(handle).unwrap())
                     .expect("the handle names the new texture");
                 assert_eq!(texture.format, RuntimeTextureFormat::RGBA8Srgb);
                 assert_eq!(texture.cpu_buffer, rows());

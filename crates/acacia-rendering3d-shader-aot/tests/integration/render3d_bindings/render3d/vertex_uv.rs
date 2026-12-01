@@ -3,13 +3,14 @@ use std::sync::Arc;
 use acacia_core::SkinInfluence;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, FrameUploadBatch, GpuDevice, PipelineCache, SamplerCache, TexturePool,
-    TextureStore, api::*,
+    TextureStore,
 };
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::{
     SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
     SkinnedMeshRenderer3D,
 };
+use acacia_rhi::BufferUsages;
 use acacia_shader_groups::ShaderRegistry;
 
 pub(crate) fn qualify(gpu: &GpuDevice) {

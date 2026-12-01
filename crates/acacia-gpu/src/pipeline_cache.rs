@@ -6,15 +6,17 @@ use request::{ComputeKey, ComputeRequest, RenderKey, ShaderIdentity};
 use worker::Compilation;
 
 use crate::api::{
-    self, ColorTargetState, ComputePipeline, ComputePipelineDescriptor as DeviceComputeDescriptor,
-    FragmentState as DeviceFragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor as DeviceRenderDescriptor, VertexBufferLayout, VertexState as DeviceVertexState,
+    self, ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, VertexState,
 };
-use crate::handle::{BindGroupLayoutHandle, ComputePipelineHandle, RenderPipelineHandle, ShaderModuleHandle};
+use crate::handle::{GpuBindGroupLayoutId, GpuComputePipelineId, GpuRenderPipelineId, GpuShaderModuleId};
 use crate::slot_map::SlotMap;
 use crate::{BindGroupStore, GpuDevice, GpuError, ShaderModuleStore};
-use crate::{DepthStencilState, MultisampleState, PrimitiveState};
 use acacia_ecs::Resource;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, ColorTargetState, DepthStencilState, MultisampleState, PrimitiveState,
+    VertexBufferLayout,
+};
 use std::cell::Cell;
 use std::sync::{Arc, Mutex, Weak};
 #[cfg(not(target_arch = "wasm32"))]
@@ -22,32 +24,32 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
-pub struct VertexState<'a> {
-    pub shader: ShaderModuleHandle,
+pub struct CachedVertexState<'a> {
+    pub shader: GpuShaderModuleId,
     pub entry_point: &'a str,
-    pub buffers: &'a [VertexBufferLayout<'a>],
+    pub buffers: &'a [VertexBufferLayout],
 }
 
-pub struct FragmentState<'a> {
-    pub shader: ShaderModuleHandle,
+pub struct CachedFragmentState<'a> {
+    pub shader: GpuShaderModuleId,
     pub entry_point: &'a str,
     pub targets: &'a [Option<ColorTargetState>],
 }
 
-pub struct RenderPipelineDescriptor<'a> {
+pub struct CachedRenderPipelineDesc<'a> {
     pub label: &'a str,
-    pub layout: &'a [BindGroupLayoutHandle],
-    pub vertex: VertexState<'a>,
-    pub fragment: Option<FragmentState<'a>>,
+    pub layout: &'a [GpuBindGroupLayoutId],
+    pub vertex: CachedVertexState<'a>,
+    pub fragment: Option<CachedFragmentState<'a>>,
     pub primitive: PrimitiveState,
     pub depth_stencil: Option<DepthStencilState>,
     pub multisample: MultisampleState,
 }
 
-pub struct ComputePipelineDescriptor<'a> {
+pub struct CachedComputePipelineDesc<'a> {
     pub label: &'a str,
-    pub layout: &'a [BindGroupLayoutHandle],
-    pub shader: ShaderModuleHandle,
+    pub layout: &'a [GpuBindGroupLayoutId],
+    pub shader: GpuShaderModuleId,
     pub entry_point: &'a str,
 }
 
@@ -144,15 +146,15 @@ impl Drop for CompileTiming {
     }
 }
 
-type Dependencies = (Vec<ShaderModuleHandle>, Vec<BindGroupLayoutHandle>);
+type Dependencies = (Vec<GpuShaderModuleId>, Vec<GpuBindGroupLayoutId>);
 
 struct View {
     core: Arc<Mutex<Core>>,
     device: Option<crate::GpuDeviceId>,
     render: SlotMap<RenderPipelineEntry>,
     compute: SlotMap<ComputePipelineEntry>,
-    render_index: Vec<(RenderKey, Dependencies, RenderPipelineHandle)>,
-    compute_index: Vec<(ComputeKey, Dependencies, ComputePipelineHandle)>,
+    render_index: Vec<(RenderKey, Dependencies, GpuRenderPipelineId)>,
+    compute_index: Vec<(ComputeKey, Dependencies, GpuComputePipelineId)>,
 }
 
 #[derive(Clone)]
@@ -201,10 +203,10 @@ impl PipelineCache {
     pub(crate) fn create_layout(
         &self,
         gpu: &GpuDevice,
-        descriptor: &api::BindGroupLayoutDescriptor<'_>,
+        descriptor: &BindGroupLayoutDescriptor,
     ) -> Result<api::BindGroupLayout, GpuError> {
         let core = self.bind(gpu)?;
-        let mut entries = descriptor.entries.to_vec();
+        let mut entries = descriptor.entries.clone();
         entries.sort_by_key(|entry| entry.binding);
         let mut data = core.lock().expect("pipeline cache poisoned");
         if let Some(layout) = data
@@ -214,7 +216,7 @@ impl PipelineCache {
         {
             return Ok(layout.alias());
         }
-        let raw = gpu.checked(gpu.raw_device().create_bind_group_layout(&descriptor.to_rhi()))?;
+        let raw = gpu.checked(gpu.raw_device().create_bind_group_layout(descriptor))?;
         let layout = api::BindGroupLayout::new(raw, gpu.raw_device().clone(), &entries);
         let alias = layout.alias();
         data.layouts.push(layout);
@@ -261,8 +263,8 @@ impl PipelineCache {
         gpu: &GpuDevice,
         shaders: &ShaderModuleStore,
         bind_groups: &BindGroupStore,
-        desc: &RenderPipelineDescriptor<'_>,
-    ) -> Result<RenderPipelineHandle, GpuError> {
+        desc: &CachedRenderPipelineDesc<'_>,
+    ) -> Result<GpuRenderPipelineId, GpuError> {
         let core = self.bind(gpu)?;
         let layouts = desc
             .layout
@@ -278,7 +280,7 @@ impl PipelineCache {
             .fragment
             .as_ref()
             .map(|fragment| {
-                Ok::<_, GpuError>(DeviceFragmentState {
+                Ok::<_, GpuError>(FragmentState {
                     module: shaders.get(fragment.shader)?,
                     entry_point: Some(fragment.entry_point),
                     compilation_options: PipelineCompilationOptions::default(),
@@ -286,10 +288,10 @@ impl PipelineCache {
                 })
             })
             .transpose()?;
-        let request = RenderPipelineRequest::new(&DeviceRenderDescriptor {
+        let request = RenderPipelineRequest::new(&RenderPipelineDescriptor {
             label: Some(desc.label),
             layout: Some(&layout),
-            vertex: DeviceVertexState {
+            vertex: VertexState {
                 module: shaders.get(desc.vertex.shader)?,
                 entry_point: Some(desc.vertex.entry_point),
                 compilation_options: PipelineCompilationOptions::default(),
@@ -407,8 +409,8 @@ impl PipelineCache {
         gpu: &GpuDevice,
         shaders: &ShaderModuleStore,
         bind_groups: &BindGroupStore,
-        desc: &ComputePipelineDescriptor<'_>,
-    ) -> Result<ComputePipelineHandle, GpuError> {
+        desc: &CachedComputePipelineDesc<'_>,
+    ) -> Result<GpuComputePipelineId, GpuError> {
         let core = self.bind(gpu)?;
         let layouts = desc
             .layout
@@ -420,7 +422,7 @@ impl PipelineCache {
             bind_group_layouts: &layouts,
             immediate_size: 0,
         })?;
-        let request = ComputeRequest::new(&DeviceComputeDescriptor {
+        let request = ComputeRequest::new(&ComputePipelineDescriptor {
             label: Some(desc.label),
             layout: Some(&layout),
             module: shaders.get(desc.shader)?,
@@ -501,7 +503,7 @@ impl PipelineCache {
         Self::native_compute(&self.bind(gpu)?, gpu, ComputeRequest::new(descriptor)?)
     }
 
-    pub fn get_render(&self, handle: RenderPipelineHandle) -> Result<RenderPipeline, GpuError> {
+    pub fn get_render(&self, handle: GpuRenderPipelineId) -> Result<RenderPipeline, GpuError> {
         self.view
             .lock()
             .expect("pipeline cache view poisoned")
@@ -516,7 +518,7 @@ impl PipelineCache {
             })
     }
 
-    pub fn get_compute(&self, handle: ComputePipelineHandle) -> Result<ComputePipeline, GpuError> {
+    pub fn get_compute(&self, handle: GpuComputePipelineId) -> Result<ComputePipeline, GpuError> {
         self.view
             .lock()
             .expect("pipeline cache view poisoned")
@@ -558,11 +560,11 @@ impl PipelineCache {
         });
     }
 
-    pub fn invalidate_shader(&mut self, handles: &[ShaderModuleHandle]) {
+    pub fn invalidate_shader(&mut self, handles: &[GpuShaderModuleId]) {
         self.invalidate(|(shaders, _)| shaders.iter().any(|shader| handles.contains(shader)));
     }
 
-    pub fn invalidate_layout(&mut self, handles: &[BindGroupLayoutHandle]) {
+    pub fn invalidate_layout(&mut self, handles: &[GpuBindGroupLayoutId]) {
         self.invalidate(|(_, layouts)| layouts.iter().any(|layout| handles.contains(layout)));
     }
 }

@@ -15,22 +15,23 @@ use std::sync::Arc;
 use acacia_core::{CompareFunction, FilterMode};
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ComputePipeline,
-    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, SamplerBindingType,
-    SamplerDescriptor, ShaderModuleDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType, TextureView,
-    TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
+    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler,
+    ShaderModuleDescriptor, TextureView,
 };
-use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureDimension,
-    TextureFormat, TextureUsages,
-};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_render::ResourceSizing;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
+    SamplerDescriptor, StorageTextureAccess, TextureDescriptor, TextureSampleType, TextureViewDescriptor,
+    TextureViewDimension,
+};
+use acacia_rhi::{BufferUsages, Extent3d, ShaderStages, TextureDimension, TextureFormat, TextureUsages};
 use glam::{Mat4, UVec3, Vec2};
 
 mod uniforms;

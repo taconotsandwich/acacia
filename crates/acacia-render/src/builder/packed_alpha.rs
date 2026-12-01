@@ -1,6 +1,6 @@
 use super::*;
 use crate::resource::PackedAlphaInputs;
-use acacia_gpu::{TextureAspect, TextureSampleClass};
+use acacia_rhi::{TextureAspect, TextureSampleClass};
 
 impl PassBuilder<'_> {
     /// Declare packed material alpha on its first producer, after writing all

@@ -20,6 +20,7 @@ path = "tests/integration/main.rs"
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app" }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }

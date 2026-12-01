@@ -52,7 +52,7 @@ impl MaterialBindGroupStore {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         samplers: &mut SamplerCache,
-        white_texture: TextureHandle,
+        white_texture: GpuTextureId,
     ) -> ResolvedTextureBinding {
         self.resolve_asset(source, color_space, gpu, textures, samplers, white_texture)
     }
@@ -64,7 +64,7 @@ impl MaterialBindGroupStore {
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
         samplers: &mut SamplerCache,
-        white_texture: TextureHandle,
+        white_texture: GpuTextureId,
     ) -> MaterialTextureBindings {
         match material.texture_sources() {
             MaterialTextureSources::Unlit(sources) => {
@@ -165,7 +165,7 @@ impl MaterialBindGroupStore {
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
         samplers: &mut SamplerCache,
-        white_texture: TextureHandle,
+        white_texture: GpuTextureId,
     ) -> ResolvedTextureBinding {
         let BaseTextureRequest { source, color_space } = request;
         let (texture, ready) = if let Some(runtime) = source.runtime {
@@ -187,7 +187,7 @@ impl MaterialBindGroupStore {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         samplers: &mut SamplerCache,
-        white_texture: TextureHandle,
+        white_texture: GpuTextureId,
     ) -> ResolvedTextureBinding {
         let (texture, ready) = self.texture_for_asset_source(source.asset, color_space, gpu, textures, white_texture);
         ResolvedTextureBinding {
@@ -203,8 +203,8 @@ impl MaterialBindGroupStore {
         color_space: TextureColorSpace,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-        white_texture: TextureHandle,
-    ) -> (TextureHandle, bool) {
+        white_texture: GpuTextureId,
+    ) -> (GpuTextureId, bool) {
         let Some(texture_source) = texture_source else {
             return (white_texture, false);
         };
@@ -241,8 +241,8 @@ impl MaterialBindGroupStore {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
-        white_texture: TextureHandle,
-    ) -> (TextureHandle, bool) {
+        white_texture: GpuTextureId,
+    ) -> (GpuTextureId, bool) {
         let Some(texture) = runtime_textures.ensure_gpu_texture(texture_source, gpu, textures) else {
             return (white_texture, false);
         };

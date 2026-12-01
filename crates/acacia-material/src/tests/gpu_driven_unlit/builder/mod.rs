@@ -31,10 +31,10 @@ fn dedup_index_assigns_dense_first_appearance_indices() {
     assert_eq!(batch_keys.index((1, 5)), (0, false));
 }
 
-fn dummy_mesh(format: VertexFormat) -> GpuMesh {
+fn dummy_mesh(format: MeshVertexAttributes) -> GpuMesh {
     GpuMesh {
-        vertex_buffer: BufferHandle::PLACEHOLDER,
-        index_buffer: BufferHandle::PLACEHOLDER,
+        vertex_buffer: GpuBufferId::PLACEHOLDER,
+        index_buffer: GpuBufferId::PLACEHOLDER,
         vertex_count: 4,
         index_count: 6,
         vertex_format: format,
@@ -44,7 +44,7 @@ fn dummy_mesh(format: VertexFormat) -> GpuMesh {
 
 #[test]
 fn eligible_format_requires_position_normal_uv() {
-    assert!(is_eligible_format(&dummy_mesh(VertexFormat::PositionNormalUv)));
-    assert!(!is_eligible_format(&dummy_mesh(VertexFormat::Position)));
-    assert!(!is_eligible_format(&dummy_mesh(VertexFormat::PositionNormal)));
+    assert!(is_eligible_format(&dummy_mesh(MeshVertexAttributes::PositionNormalUv)));
+    assert!(!is_eligible_format(&dummy_mesh(MeshVertexAttributes::Position)));
+    assert!(!is_eligible_format(&dummy_mesh(MeshVertexAttributes::PositionNormal)));
 }

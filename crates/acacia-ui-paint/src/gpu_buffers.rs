@@ -37,24 +37,24 @@ const VIEW_MATRIX_SIZE: u64 = 64;
 const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
 const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
 
-fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_gpu::api::Extent3d {
+fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_rhi::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
-    acacia_gpu::api::Extent3d {
+    acacia_rhi::Extent3d {
         width: mip_w.div_ceil(block_w) * block_w,
         height: mip_h.div_ceil(block_h) * block_h,
         depth_or_array_layers: 1,
     }
 }
 
-fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
+fn image_wgpu_format(format: ImageFormat) -> acacia_rhi::TextureFormat {
     match format {
-        ImageFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
+        ImageFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => acacia_rhi::TextureFormat::Astc {
+            block: acacia_rhi::AstcBlock::B4x4,
+            channel: acacia_rhi::AstcChannel::UnormSrgb,
         },
-        ImageFormat::Etc2 => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+        ImageFormat::Etc2 => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
     }
 }
 

@@ -1,7 +1,14 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor, TextureView,
+};
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ShaderStages, StorageTextureAccess, TextureFormat,
+    TextureSampleType, TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use crate::cloud_render::{CloudField, inputs::CloudInputs};
@@ -21,9 +28,8 @@ impl CloudCapture {
         sampler: &Sampler,
     ) -> Result<Self, ShaderError> {
         let inputs = CloudInputs::new(gpu)?;
-        let output_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud capture"),
-            entries: &[
+        let output_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::COMPUTE,
@@ -45,8 +51,9 @@ impl CloudCapture {
                     count: None,
                 },
                 super::gpu::sampler_entry(2),
-            ],
-        })?;
+            ])
+            .with_label("cloud capture"),
+        )?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("cloud capture"),
             package: library.package(&VariantKey::new("cloud_capture", BTreeSet::new()))?,

@@ -74,7 +74,7 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
             scope.with_mut(|world| {
                 let registry = world.resource::<Tex2DRegistry>();
                 let texture = registry
-                    .get(Handle::from_bits(handle))
+                    .get(Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))
                     .expect("the handle names the new texture");
                 assert_eq!((texture.width, texture.height), (4, 2));
                 assert_eq!(texture.format, format);
@@ -99,7 +99,7 @@ fn a_source_image_needs_the_runtime_codecs() {
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {
                 let registry = world.resource::<Tex2DRegistry>();
-                let pixels = registry.get_pixels(Handle::from_bits(handle));
+                let pixels = registry.get_pixels(Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER));
                 assert_eq!(pixels, Some(rows().as_slice()));
             });
         } else {

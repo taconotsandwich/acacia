@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 #[test]
 fn output_sizing_uses_the_native_viewport_without_changing_render_sizing() {

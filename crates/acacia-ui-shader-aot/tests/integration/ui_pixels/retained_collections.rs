@@ -1,6 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
+use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas_state::UiFontAssets;
 use acacia_ui_mount::test_support::{Work, take};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};

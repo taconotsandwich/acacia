@@ -5,7 +5,7 @@ struct VfxOutputDepthGpu {
     copy_shader: OutputDepthShader,
     clear_shader: OutputDepthShader,
     pipelines: std::sync::Mutex<
-        HashMap<(acacia_gpu::TextureFormat, bool), acacia_gpu::api::RenderPipeline>,
+        HashMap<(acacia_rhi::TextureFormat, bool), acacia_gpu::api::RenderPipeline>,
     >,
 }
 
@@ -20,7 +20,7 @@ impl OutputDepthShader {
         package: &acacia_gpu::ShaderArtifactPackage,
         layouts: &[Option<&acacia_gpu::api::BindGroupLayout>],
     ) -> Result<Self, GpuError> {
-        use acacia_gpu::api::*;
+        use acacia_gpu::api::{PipelineLayoutDescriptor, ShaderModuleDescriptor};
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.particles.output_depth"),
             bind_group_layouts: layouts,
@@ -42,10 +42,11 @@ impl VfxOutputDepthGpu {
         copy: &acacia_gpu::ShaderArtifactPackage,
         clear: &acacia_gpu::ShaderArtifactPackage,
     ) -> Result<Self, GpuError> {
-        use acacia_gpu::api::*;
-        let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("acacia.particles.output_depth"),
-            entries: &[BindGroupLayoutEntry {
+        use acacia_rhi::{
+            BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ShaderStages, TextureSampleType,
+            TextureViewDimension,
+        };
+        let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -54,8 +55,7 @@ impl VfxOutputDepthGpu {
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })?;
+            }]).with_label("acacia.particles.output_depth"))?;
         let copy_shader = OutputDepthShader::new(gpu, copy, &[Some(&bind_group_layout)])?;
         let clear_shader = OutputDepthShader::new(gpu, clear, &[])?;
         Ok(Self {
@@ -69,10 +69,11 @@ impl VfxOutputDepthGpu {
     fn pipeline(
         &self,
         gpu: &GpuDevice,
-        format: acacia_gpu::TextureFormat,
+        format: acacia_rhi::TextureFormat,
         copy_scene: bool,
     ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
-        use acacia_gpu::api::*;
+        use acacia_gpu::api::{FragmentState, RenderPipelineDescriptor, VertexState};
+        use acacia_rhi::DepthStencilState;
         let mut pipelines = self
             .pipelines
             .lock()
@@ -120,8 +121,8 @@ impl VfxOutputDepthGpu {
 
 fn add_vfx_output_depth(
     graph: &mut RenderGraph,
-    format: acacia_gpu::TextureFormat,
-    extent: acacia_gpu::Extent3d,
+    format: acacia_rhi::TextureFormat,
+    extent: acacia_rhi::Extent3d,
 ) {
     let copy_scene = graph.has_resource(VFX_DEPTH_TARGET);
     let native = graph.native_output_rect();
@@ -133,7 +134,8 @@ fn add_vfx_output_depth(
         }
         builder.write_depth_region(VFX_OUTPUT_DEPTH_TARGET, format, extent);
         builder.set_execute_with_world(move |context, world, resources| {
-            use acacia_gpu::api::*;
+            use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
+            use acacia_rhi::{TextureAspect, TextureViewDescriptor};
             let Some(gpu_resources) = world.get_resource::<VfxOutputDepthGpu>() else {
                 return;
             };

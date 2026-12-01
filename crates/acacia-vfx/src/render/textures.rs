@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 /// Side-table cache mapping an effect's authored `texture` asset id to the
-/// [`TextureHandle`] its image was uploaded into.
+/// [`GpuTextureId`] its image was uploaded into.
 ///
 /// The same bridge `acacia_render2d`'s `SpriteAtlasTextures` provides for sprite
 /// atlases (and `acacia_tilemap` reuses for tilesets): a loaded
@@ -19,7 +19,7 @@
 /// rebuild's bind-group layout and sampler.
 #[derive(Debug, Default)]
 pub struct VfxParticleTextures {
-    entries: HashMap<AssetId, TextureHandle>,
+    entries: HashMap<AssetId, GpuTextureId>,
 }
 
 impl Resource for VfxParticleTextures {}
@@ -32,7 +32,7 @@ impl VfxParticleTextures {
 
     /// The texture uploaded for `texture_id`, or `None` while its image is
     /// still loading (or if it never went through this bridge).
-    pub fn get(&self, texture_id: AssetId) -> Option<TextureHandle> {
+    pub fn get(&self, texture_id: AssetId) -> Option<GpuTextureId> {
         self.entries.get(&texture_id).copied()
     }
 }
@@ -116,15 +116,15 @@ fn resolve_texture_image(world: &World, texture_id: AssetId) -> Option<Arc<Textu
 /// so every image format maps to its sRGB variant: the sample decodes to linear
 /// and the shader multiplies it by the (linear) instance tint, exactly as the
 /// default 1x1 white does today.
-fn particle_texture_format(format: ImageFormat) -> acacia_gpu::api::TextureFormat {
+fn particle_texture_format(format: ImageFormat) -> acacia_rhi::TextureFormat {
     match format {
-        ImageFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
+        ImageFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => acacia_rhi::TextureFormat::Astc {
+            block: acacia_rhi::AstcBlock::B4x4,
+            channel: acacia_rhi::AstcChannel::UnormSrgb,
         },
-        ImageFormat::Etc2 => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+        ImageFormat::Etc2 => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
     }
 }
 
@@ -132,9 +132,9 @@ fn particle_texture_format(format: ImageFormat) -> acacia_gpu::api::TextureForma
 /// `write_texture` rejects copies that are not a whole number of blocks, and the
 /// logical size of a small mip in a block-compressed chain can be smaller than
 /// one block. Uncompressed formats have 1x1 blocks and pass through unchanged.
-fn block_aligned_extent(format: ImageFormat, width: u32, height: u32) -> acacia_gpu::api::Extent3d {
+fn block_aligned_extent(format: ImageFormat, width: u32, height: u32) -> acacia_rhi::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
-    acacia_gpu::api::Extent3d {
+    acacia_rhi::Extent3d {
         width: width.div_ceil(block_w) * block_w,
         height: height.div_ceil(block_h) * block_h,
         depth_or_array_layers: 1,
@@ -148,13 +148,13 @@ fn upload_particle_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     image: &Texture,
-) -> Option<TextureHandle> {
+) -> Option<GpuTextureId> {
     if !image.is_data_complete() {
         return None;
     }
     let format = particle_texture_format(image.format);
     let usage =
-        acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+        acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(usage))
@@ -163,22 +163,19 @@ fn upload_particle_image(
     }
 
     let label = format!("acacia.particles.texture_{}x{}", image.width, image.height);
-    let handle = textures.create(
-        gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: &label,
-            size: acacia_gpu::api::Extent3d {
-                width: image.width,
-                height: image.height,
-                depth_or_array_layers: 1,
-            },
-            format,
-            usage,
-            mip_level_count: image.mip_count(),
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
+    let desc = acacia_rhi::TextureDescriptor::new(
+        acacia_rhi::Extent3d {
+            width: image.width,
+            height: image.height,
+            depth_or_array_layers: 1,
         },
-    );
+        acacia_rhi::TextureDimension::D2,
+        format,
+        usage,
+    )
+    .with_label(&label)
+    .with_mip_level_count(image.mip_count());
+    let handle = textures.create(gpu, &desc);
 
     for level in 0..image.mip_count() {
         let Some(mip) = image.mip_level(level) else {
@@ -191,7 +188,7 @@ fn upload_particle_image(
                 handle,
                 level,
                 mip.data,
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),

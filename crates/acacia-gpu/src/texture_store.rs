@@ -1,16 +1,14 @@
 use acacia_ecs::Resource;
-
-use crate::api::{
-    TexelCopyTextureInfo, Texture, TextureDescriptor as DeviceTextureDescriptor, TextureView, TextureViewDescriptor,
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureFormat, TextureUsages,
+    TextureViewDescriptor,
 };
+
+use crate::api::{TexelCopyTextureInfo, Texture, TextureView};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::{TextureHandle, TextureViewHandle};
+use crate::handle::{GpuTextureId, GpuTextureViewId};
 use crate::slot_map::SlotMap;
-use crate::{
-    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
-    TextureUsages,
-};
 
 pub struct TextureEntry {
     pub texture: Texture,
@@ -20,16 +18,6 @@ pub struct TextureEntry {
     pub mip_level_count: u32,
     pub sample_count: u32,
     pub usage: TextureUsages,
-}
-
-pub struct TextureDescriptor<'a> {
-    pub label: &'a str,
-    pub size: Extent3d,
-    pub format: TextureFormat,
-    pub usage: TextureUsages,
-    pub mip_level_count: u32,
-    pub sample_count: u32,
-    pub dimension: TextureDimension,
 }
 
 pub struct TextureStore {
@@ -47,31 +35,8 @@ impl TextureStore {
         }
     }
 
-    pub fn create(&mut self, gpu: &GpuDevice, desc: &TextureDescriptor<'_>) -> TextureHandle {
-        self.create_with_memory(gpu, desc, MemoryIntent::GpuOnly)
-    }
-
-    pub fn create_with_memory(
-        &mut self,
-        gpu: &GpuDevice,
-        desc: &TextureDescriptor<'_>,
-        memory: MemoryIntent,
-    ) -> TextureHandle {
-        let texture = gpu
-            .create_texture_with_memory(
-                &DeviceTextureDescriptor {
-                    label: Some(desc.label),
-                    size: desc.size,
-                    mip_level_count: desc.mip_level_count,
-                    sample_count: desc.sample_count,
-                    dimension: desc.dimension,
-                    format: desc.format,
-                    usage: desc.usage,
-                    view_formats: &[],
-                },
-                memory,
-            )
-            .expect("validated Acacia texture descriptor");
+    pub fn create(&mut self, gpu: &GpuDevice, desc: &TextureDescriptor) -> GpuTextureId {
+        let texture = gpu.create_texture(desc).expect("validated Acacia texture descriptor");
         self.insert_texture(texture, desc.format, desc.size, desc.sample_count)
     }
 
@@ -81,7 +46,7 @@ impl TextureStore {
         format: TextureFormat,
         size: Extent3d,
         sample_count: u32,
-    ) -> TextureHandle {
+    ) -> GpuTextureId {
         self.insert_texture(texture.clone(), format, size, sample_count)
     }
 
@@ -91,7 +56,7 @@ impl TextureStore {
         format: TextureFormat,
         size: Extent3d,
         sample_count: u32,
-    ) -> TextureHandle {
+    ) -> GpuTextureId {
         let usage = texture.usage();
         let view = usage
             .intersects(
@@ -113,9 +78,9 @@ impl TextureStore {
     pub fn write(
         &self,
         gpu: &GpuDevice,
-        handle: TextureHandle,
+        handle: GpuTextureId,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) -> Result<(), GpuError> {
         self.write_mip(gpu, handle, 0, data, layout, size)
@@ -124,10 +89,10 @@ impl TextureStore {
     pub fn write_mip(
         &self,
         gpu: &GpuDevice,
-        handle: TextureHandle,
+        handle: GpuTextureId,
         mip_level: u32,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) -> Result<(), GpuError> {
         let entry = self.slots.get(handle)?;
@@ -151,7 +116,7 @@ impl TextureStore {
         Ok(())
     }
 
-    pub fn view(&self, handle: TextureHandle) -> Result<&TextureView, GpuError> {
+    pub fn view(&self, handle: GpuTextureId) -> Result<&TextureView, GpuError> {
         self.slots.get(handle)?.view.as_ref().ok_or_else(|| {
             acacia_rhi::RhiError::UsageMismatch {
                 reason: "texture views require sampling, storage, or render-attachment usage".to_string(),
@@ -160,59 +125,59 @@ impl TextureStore {
         })
     }
 
-    pub fn texture(&self, handle: TextureHandle) -> Result<&Texture, GpuError> {
+    pub fn texture(&self, handle: GpuTextureId) -> Result<&Texture, GpuError> {
         Ok(&self.slots.get(handle)?.texture)
     }
 
-    pub fn format(&self, handle: TextureHandle) -> Result<TextureFormat, GpuError> {
+    pub fn format(&self, handle: GpuTextureId) -> Result<TextureFormat, GpuError> {
         Ok(self.slots.get(handle)?.format)
     }
 
-    pub fn size(&self, handle: TextureHandle) -> Result<Extent3d, GpuError> {
+    pub fn size(&self, handle: GpuTextureId) -> Result<Extent3d, GpuError> {
         Ok(self.slots.get(handle)?.size)
     }
 
-    pub fn sample_count(&self, handle: TextureHandle) -> Result<u32, GpuError> {
+    pub fn sample_count(&self, handle: GpuTextureId) -> Result<u32, GpuError> {
         Ok(self.slots.get(handle)?.sample_count)
     }
 
-    pub fn usage(&self, handle: TextureHandle) -> Result<TextureUsages, GpuError> {
+    pub fn usage(&self, handle: GpuTextureId) -> Result<TextureUsages, GpuError> {
         Ok(self.slots.get(handle)?.usage)
     }
 
-    pub fn mip_level_count(&self, handle: TextureHandle) -> Result<u32, GpuError> {
+    pub fn mip_level_count(&self, handle: GpuTextureId) -> Result<u32, GpuError> {
         Ok(self.slots.get(handle)?.mip_level_count)
     }
 
-    pub fn destroy(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
+    pub fn destroy(&mut self, handle: GpuTextureId) -> Result<(), GpuError> {
         self.slots.remove(handle)?.texture.destroy();
         Ok(())
     }
 
-    pub fn release(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
+    pub fn release(&mut self, handle: GpuTextureId) -> Result<(), GpuError> {
         self.slots.remove(handle)?;
         Ok(())
     }
 
-    pub fn remove_imported(&mut self, handle: TextureHandle) -> Result<(), GpuError> {
+    pub fn remove_imported(&mut self, handle: GpuTextureId) -> Result<(), GpuError> {
         self.release(handle)
     }
 
     pub fn create_texture_view(
         &mut self,
-        texture_handle: TextureHandle,
-        desc: &TextureViewDescriptor<'_>,
-    ) -> Result<TextureViewHandle, GpuError> {
+        texture_handle: GpuTextureId,
+        desc: &TextureViewDescriptor,
+    ) -> Result<GpuTextureViewId, GpuError> {
         self.view(texture_handle)?;
         let view = self.slots.get(texture_handle)?.texture.create_view(desc);
         Ok(self.views.insert(view))
     }
 
-    pub fn get_texture_view(&self, handle: TextureViewHandle) -> Result<&TextureView, GpuError> {
+    pub fn get_texture_view(&self, handle: GpuTextureViewId) -> Result<&TextureView, GpuError> {
         self.views.get(handle)
     }
 
-    pub fn destroy_texture_view(&mut self, handle: TextureViewHandle) -> Result<(), GpuError> {
+    pub fn destroy_texture_view(&mut self, handle: GpuTextureViewId) -> Result<(), GpuError> {
         self.views.remove(handle)?.destroy();
         Ok(())
     }

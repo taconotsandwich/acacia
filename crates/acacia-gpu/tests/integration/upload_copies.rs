@@ -3,9 +3,10 @@
 
 use acacia_benchmark_support::bytes_allocated_during;
 use acacia_gpu::api::TexelCopyTextureInfo;
-use acacia_gpu::{
-    Extent3d, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureStore, TextureUsages, read_texture_rgba8, test_helpers::try_init_gpu,
+use acacia_gpu::{TextureStore, read_texture_rgba8, test_helpers::try_init_gpu};
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages,
 };
 
 #[test]
@@ -24,15 +25,13 @@ fn a_texture_write_copies_its_bytes_once_into_staging() {
     let mut textures = TextureStore::new();
     let handle = textures.create(
         &gpu,
-        &TextureDescriptor {
-            label: "written once",
+        &TextureDescriptor::new(
             size,
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        )
+        .with_label("written once"),
     );
     let texture = textures.texture(handle).expect("the written texture");
     let bytes: Vec<u8> = (0..(WIDTH * HEIGHT * 4) as usize).map(|i| (i % 251) as u8).collect();
@@ -45,7 +44,7 @@ fn a_texture_write_copies_its_bytes_once_into_staging() {
                 aspect: TextureAspect::All,
             },
             &bytes,
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(WIDTH * 4),
                 rows_per_image: Some(HEIGHT),

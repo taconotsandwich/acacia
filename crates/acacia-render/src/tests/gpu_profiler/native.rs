@@ -1,10 +1,11 @@
 use std::time::{Duration, Instant};
 
 use acacia_gpu::{
-    BufferUsages, GpuDevice, GraphicsFeatures,
-    api::{Buffer, BufferDescriptor, CommandEncoderDescriptor},
+    GpuDevice,
+    api::{Buffer, CommandEncoderDescriptor},
 };
 use acacia_profiler::GpuFrameTimings;
+use acacia_rhi::{BufferDescriptor, BufferUsages, GraphicsFeatures};
 
 use crate::GpuProfiler;
 
@@ -27,7 +28,7 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     let mut profiler = GpuProfiler::with_limits(&gpu, 2, 3)
         .expect("advertised timestamp support must initialize the native collector");
     #[cfg(feature = "profiler-tracy-gpu")]
-    if gpu.backend().id == acacia_gpu::BackendId::VULKAN {
+    if gpu.backend().id == acacia_rhi::BackendId::VULKAN {
         assert!(
             profiler.tracy.as_ref().is_some_and(|context| context.is_active()),
             "native Vulkan startup timestamp calibration must succeed"
@@ -35,11 +36,11 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     }
 
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("native collector clear target"),
-            size: 65_536,
-            usage: BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "native collector clear target",
+            65_536,
+            BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let expected = [
         (41, ["frame 41 first clear", "frame 41 second clear"]),
@@ -88,7 +89,7 @@ fn native_collector_preserves_frame_ids_and_recycles_timestamp_slots() {
     assert_eq!(profiler.dropped_frames(), 1, "completed samples must be valid");
     assert!(!profiler.disabled);
     #[cfg(feature = "profiler-tracy-gpu")]
-    if gpu.backend().id == acacia_gpu::BackendId::VULKAN {
+    if gpu.backend().id == acacia_rhi::BackendId::VULKAN {
         assert!(profiler.tracy.as_ref().is_some_and(|context| context.is_active()));
     }
 }

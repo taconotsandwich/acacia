@@ -39,11 +39,11 @@ impl Resource for SpriteViewBuffer {}
 
 impl SpriteViewBuffer {
     fn new(gpu: &GpuDevice, layout: &acacia_gpu::api::BindGroupLayout) -> Result<Self, acacia_gpu::GpuError> {
-        let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.render2d.view_uniform"),
-            size: std::mem::size_of::<ViewUniform>() as u64,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
+        let buffer = gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            "acacia.render2d.view_uniform",
+            std::mem::size_of::<ViewUniform>() as u64,
+            acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+        ))?;
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.view_bg"),
             layout,

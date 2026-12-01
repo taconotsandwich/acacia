@@ -92,7 +92,7 @@ pub(super) fn draw(
     pass.set_bind_group(0, camera, &[]);
     pass.set_bind_group(1, &group, &[]);
     pass.set_vertex_buffer(0, vertices.slice(..));
-    pass.set_index_buffer(indices.slice(..), api::IndexFormat::Uint32);
+    pass.set_index_buffer(indices.slice(..), acacia_rhi::IndexFormat::Uint32);
     let mut dispatcher = acacia_render3d::RenderPassDispatcher::new(pass, arguments);
     acacia_render3d::dispatch_indirect_draws(&mut dispatcher, resources.gpu.supports_multi_draw_indirect(), 0, count);
 }

@@ -1,9 +1,9 @@
 use acacia_ecs::Resource;
-use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingType, Buffer, BufferBindingType, BufferUsages, ShaderStages,
-};
+use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, Buffer};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
+};
 use bytemuck::Zeroable;
 
 pub const MAX_LIGHTS_2D: usize = 256;
@@ -51,9 +51,8 @@ impl Resource for LightBuffer2D {}
 
 impl LightBuffer2D {
     pub fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("light2d_buffer"),
-            entries: &[BindGroupLayoutEntry {
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Buffer {
@@ -62,8 +61,9 @@ impl LightBuffer2D {
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("light2d_buffer"),
+        )?;
         Ok(Self {
             lights: StreamedBuffer::new("light2d_buffer", BufferUsages::STORAGE),
             layout,

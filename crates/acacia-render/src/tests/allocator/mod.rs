@@ -1,7 +1,7 @@
 use super::*;
 use crate::graph::RenderGraph;
 use crate::target_settings::RenderTargetSettings;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 
 #[test]
 fn viewport_relative_allocation() {
@@ -15,9 +15,9 @@ fn viewport_relative_allocation() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("test", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("color");
         b.write_to("swap");
@@ -58,19 +58,17 @@ fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
     let native_height = 180;
     let swapchain = textures.create(
         &gpu,
-        &TextureDescriptor {
-            label: "swapchain",
-            size: acacia_gpu::Extent3d {
+        &TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: native_width,
                 height: native_height,
                 depth_or_array_layers: 1,
             },
-            format: acacia_gpu::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT | acacia_gpu::TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::TextureDimension::D2,
-        },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("swapchain"),
     );
 
     let mut graph = RenderGraph::new(native_width, native_height);
@@ -78,7 +76,7 @@ fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
     let (render_width, render_height) = settings.scaled_extent(native_width, native_height);
     graph.set_viewport(render_width, render_height);
     graph.add_pass("scene", |b| {
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
     graph.import_texture("swapchain", swapchain);
     graph.add_pass("composite", |b| {
@@ -129,9 +127,9 @@ fn half_scale_allocation() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("bloom", |b| {
-        b.write_color_scaled("bloom_out", acacia_gpu::TextureFormat::Rgba16Float, 0.5);
+        b.write_color_scaled("bloom_out", acacia_rhi::TextureFormat::Rgba16Float, 0.5);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("bloom_out");
         b.write_to("swap");
@@ -167,9 +165,9 @@ fn fixed_size_allocation() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("shadow", |b| {
-        b.write_color_fixed("shadow_map", acacia_gpu::TextureFormat::Depth32Float, 2048, 2048);
+        b.write_color_fixed("shadow_map", acacia_rhi::TextureFormat::Depth32Float, 2048, 2048);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("shadow_map");
         b.write_to("swap");
@@ -206,8 +204,8 @@ fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.set_sample_count(4);
     graph.add_pass("geometry", |b| {
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     graph.set_output("hdr");
 
@@ -252,12 +250,12 @@ fn an_integer_msaa_attachment_has_no_render_pass_resolve() {
     let mut graph = RenderGraph::new(64, 64);
     graph.set_sample_count(4);
     graph.add_pass("gbuffer", |b| {
-        b.write_color("model", acacia_gpu::TextureFormat::Rgba8Uint);
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        b.write_color("model", acacia_rhi::TextureFormat::Rgba8Uint);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     graph.add_pass("lighting", |b| {
         b.read("model");
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
     graph.set_output("hdr");
 
@@ -294,7 +292,7 @@ fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.set_sample_count(4);
     graph.add_pass("post", |b| {
-        b.write_color("bloomed_hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("bloomed_hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
     graph.set_output("bloomed_hdr");
 
@@ -333,13 +331,13 @@ fn buffer_allocation() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_compute_pass("cluster", |b| {
-        b.write_buffer("clusters", acacia_gpu::BufferUsages::STORAGE, 4096);
+        b.write_buffer("clusters", acacia_rhi::BufferUsages::STORAGE, 4096);
     });
     graph.add_pass("lighting", |b| {
         b.read_buffer("clusters");
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("hdr");
         b.write_to("swap");
@@ -378,13 +376,13 @@ fn buffer_allocation_reuses_buffer_pool() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_compute_pass("cluster", |b| {
-        b.write_buffer("clusters", acacia_gpu::BufferUsages::STORAGE, 4096);
+        b.write_buffer("clusters", acacia_rhi::BufferUsages::STORAGE, 4096);
     });
     graph.add_pass("lighting", |b| {
         b.read_buffer("clusters");
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("hdr");
         b.write_to("swap");
@@ -437,19 +435,17 @@ fn imported_passthrough() {
     // Create a real texture to import
     let imported_handle = textures.create(
         &gpu,
-        &TextureDescriptor {
-            label: "imported",
-            size: acacia_gpu::Extent3d {
+        &TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: 1920,
                 height: 1080,
                 depth_or_array_layers: 1,
             },
-            format: acacia_gpu::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT | acacia_gpu::TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::TextureDimension::D2,
-        },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("imported"),
     );
 
     let mut graph = RenderGraph::new(1920, 1080);
@@ -491,9 +487,9 @@ fn release_returns_to_pool() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("test", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("color");
         b.write_to("swap");
@@ -530,13 +526,13 @@ fn usage_flag_accumulation() {
 
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("writer", |b| {
-        b.write_color("tex", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("tex", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("reader", |b| {
         b.read("tex");
-        b.write_color("out", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("out", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("final", |b| {
         b.read("out");
         b.write_to("swap");
@@ -548,9 +544,9 @@ fn usage_flag_accumulation() {
     // Check accumulated usage for "tex"
     let tex_id = graph.resource_names["tex"];
     let usage = accumulate_texture_usage(&graph, &compiled, tex_id);
-    assert!(usage.contains(acacia_gpu::TextureUsages::RENDER_ATTACHMENT));
-    assert!(usage.contains(acacia_gpu::TextureUsages::TEXTURE_BINDING));
-    assert!(usage.contains(acacia_gpu::TextureUsages::COPY_SRC));
+    assert!(usage.contains(acacia_rhi::TextureUsages::RENDER_ATTACHMENT));
+    assert!(usage.contains(acacia_rhi::TextureUsages::TEXTURE_BINDING));
+    assert!(usage.contains(acacia_rhi::TextureUsages::COPY_SRC));
 
     let _allocs = ResourceAllocations::allocate(
         &compiled,
@@ -568,9 +564,9 @@ fn usage_flag_accumulation() {
 fn compute_writer_requires_storage_binding_usage() {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_compute_pass("depth_copy", |b| {
-        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("consume", |b| {
         b.read("depth_linear");
         b.write_to("swap");
@@ -581,22 +577,22 @@ fn compute_writer_requires_storage_binding_usage() {
     let depth_id = graph.resource_names["depth_linear"];
     let usage = accumulate_texture_usage(&graph, &compiled, depth_id);
 
-    assert!(usage.contains(acacia_gpu::TextureUsages::STORAGE_BINDING));
-    assert!(usage.contains(acacia_gpu::TextureUsages::TEXTURE_BINDING));
-    assert!(usage.contains(acacia_gpu::TextureUsages::COPY_SRC));
-    assert!(!usage.contains(acacia_gpu::TextureUsages::RENDER_ATTACHMENT));
+    assert!(usage.contains(acacia_rhi::TextureUsages::STORAGE_BINDING));
+    assert!(usage.contains(acacia_rhi::TextureUsages::TEXTURE_BINDING));
+    assert!(usage.contains(acacia_rhi::TextureUsages::COPY_SRC));
+    assert!(!usage.contains(acacia_rhi::TextureUsages::RENDER_ATTACHMENT));
 }
 
 #[test]
 fn mixed_render_and_compute_writers_union_usage_flags() {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("render_write", |b| {
-        b.write_color("target", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("target", acacia_rhi::TextureFormat::Rgba16Float);
     });
     graph.add_compute_pass("compute_overwrite", |b| {
-        b.write_color("target", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("target", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("consume", |b| {
         b.read("target");
         b.write_to("swap");
@@ -607,8 +603,8 @@ fn mixed_render_and_compute_writers_union_usage_flags() {
     let target_id = graph.resource_names["target"];
     let usage = accumulate_texture_usage(&graph, &compiled, target_id);
 
-    assert!(usage.contains(acacia_gpu::TextureUsages::RENDER_ATTACHMENT));
-    assert!(usage.contains(acacia_gpu::TextureUsages::STORAGE_BINDING));
-    assert!(usage.contains(acacia_gpu::TextureUsages::TEXTURE_BINDING));
-    assert!(usage.contains(acacia_gpu::TextureUsages::COPY_SRC));
+    assert!(usage.contains(acacia_rhi::TextureUsages::RENDER_ATTACHMENT));
+    assert!(usage.contains(acacia_rhi::TextureUsages::STORAGE_BINDING));
+    assert!(usage.contains(acacia_rhi::TextureUsages::TEXTURE_BINDING));
+    assert!(usage.contains(acacia_rhi::TextureUsages::COPY_SRC));
 }

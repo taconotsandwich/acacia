@@ -2,7 +2,9 @@ use acacia_rhi::{GraphicsFeatures, ShaderAbi};
 use serde::{Deserialize, Serialize};
 
 use super::{AshAbiError, VulkanEntryPointExtension};
-use crate::{ShaderBindingArray, ShaderBindingKey, ShaderBindingType, VulkanEntryReflection};
+use acacia_rhi::{ShaderBindingArray, ShaderBindingType};
+
+use crate::{ShaderBindingKey, VulkanEntryReflection};
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct VulkanShaderReflection {

@@ -11,9 +11,9 @@ pub(super) const SEED: u64 = 0x5eed;
 
 pub(super) fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
     let backend = match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
-        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
-        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        acacia_rhi::BackendId::METAL => ShaderBackend::Metal,
+        acacia_rhi::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_rhi::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported particle fixture backend: {backend:?}"),
     };
     let registries: &[(&str, &[acacia_shader::ShaderVariantSet])] =

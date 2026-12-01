@@ -4,7 +4,8 @@ use std::{
     rc::Rc,
 };
 
-use acacia_gpu::{DeviceClass, GpuError, SelectionFailure};
+use acacia_gpu::{GpuError, SelectionFailure};
+use acacia_rhi::DeviceClass;
 use acacia_script_cs::hosting::hostfxr::HostfxrError;
 
 use super::*;

@@ -1,4 +1,5 @@
-use acacia_gpu::{BufferUsages, TextureDimension, TextureFormat, TextureHandle};
+use acacia_gpu::GpuTextureId;
+use acacia_rhi::{BufferUsages, TextureDimension, TextureFormat};
 
 /// Index into `RenderGraph::resources`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,7 +33,7 @@ pub enum VirtualResourceDesc {
         size: u64,
     },
     ImportedTexture {
-        handle: TextureHandle,
+        handle: GpuTextureId,
     },
     ImportedBuffer {
         buffer: std::sync::Arc<crate::PersistentBuffer>,

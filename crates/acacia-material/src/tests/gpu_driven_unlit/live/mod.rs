@@ -41,7 +41,7 @@ fn double_sided_material_is_not_bindless_compatible() {
 #[test]
 fn runtime_texture_is_not_bindless_compatible() {
     let material = UnlitMaterial {
-        albedo_runtime_texture: Some(acacia_gpu::Handle::<acacia_gpu::RuntimeTexture>::PLACEHOLDER),
+        albedo_runtime_texture: Some(acacia_rhi::Handle::<acacia_gpu::RuntimeTexture>::PLACEHOLDER),
         ..Default::default()
     };
 
@@ -107,7 +107,7 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
     assert_eq!(entity_indices, vec![entity.index()]);
 
     let mut overrides = MeshVertexOverrideStore::new();
-    overrides.insert(entity, BufferHandle::PLACEHOLDER);
+    overrides.insert(entity, GpuBufferId::PLACEHOLDER);
     world.insert_resource(overrides);
 
     let (inputs, entity_indices, any_unlit) = gather_live_unlit_draws(&world);

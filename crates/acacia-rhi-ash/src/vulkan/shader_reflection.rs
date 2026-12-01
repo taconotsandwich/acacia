@@ -1,4 +1,6 @@
-use acacia_rhi::{BufferBindingType, ShaderAbiEntry, StorageTextureAccess, TextureFormat, TextureViewDimension};
+#[cfg(any(feature = "authoring", test))]
+use acacia_rhi::{BufferBindingType, ShaderTextureClass, StorageTextureAccess, TextureFormat, TextureViewDimension};
+use acacia_rhi::{ShaderAbiEntry, ShaderBindingArray, ShaderBindingType};
 
 use crate::VulkanEntryPointExtension;
 
@@ -24,42 +26,6 @@ pub struct ShaderBinding {
 pub struct ShaderBindingKey {
     pub descriptor_set: u32,
     pub binding: u32,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShaderBindingArray {
-    None,
-    Fixed(u32),
-    Runtime,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShaderBindingType {
-    Buffer {
-        ty: BufferBindingType,
-        minimum_size: u64,
-    },
-    Sampler {
-        comparison: bool,
-    },
-    Texture {
-        class: ShaderTextureClass,
-        view_dimension: TextureViewDimension,
-        multisampled: bool,
-    },
-    StorageTexture {
-        access: StorageTextureAccess,
-        format: TextureFormat,
-        view_dimension: TextureViewDimension,
-    },
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShaderTextureClass {
-    Float,
-    Sint,
-    Uint,
-    Depth,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

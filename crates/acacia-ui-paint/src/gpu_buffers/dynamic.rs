@@ -74,16 +74,16 @@ impl UiGpuBuffers {
             acacia_gpu::api::TexelCopyTextureInfo {
                 texture: &entry.texture,
                 mip_level: 0,
-                origin: acacia_gpu::api::Origin3d::default(),
-                aspect: acacia_gpu::api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             pixels,
-            acacia_gpu::api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(frame.width * 4),
                 rows_per_image: Some(frame.height),
             },
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: frame.width,
                 height: frame.height,
                 depth_or_array_layers: 1,
@@ -169,26 +169,25 @@ impl UiGpuBuffers {
         height: u32,
     ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
         let texture_format = match format {
-            UiDynamicSourceFormat::Rgba8 => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+            UiDynamicSourceFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
             UiDynamicSourceFormat::Yuv420Planar | UiDynamicSourceFormat::Texture => {
                 unreachable!("only packed frames are uploaded into a texture of their own")
             }
         };
-        let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-            label: Some("ui_dynamic_source"),
-            size: acacia_gpu::api::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-            format: texture_format,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })?;
-        let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+        let texture = gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                texture_format,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("ui_dynamic_source"),
+        )?;
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
         // A dynamic source is bound exactly like a catalog image, sampler
         // policies included: the two kinds keep separate storage lifecycles,
         // not separate sampling rules.

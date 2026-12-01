@@ -22,8 +22,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use acacia_gpu::{DeviceClass, GpuDevice};
+use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
+use acacia_rhi::DeviceClass;
 
 mod capture;
 

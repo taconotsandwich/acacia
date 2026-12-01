@@ -5,9 +5,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
+use acacia_gpu::GpuTextureId;
 #[cfg(test)]
-use acacia_gpu::{BufferUsages, TextureFormat};
-use acacia_gpu::{Color, LoadOp, TextureHandle};
+use acacia_rhi::{BufferUsages, TextureFormat};
+use acacia_rhi::{Color, LoadOp};
 
 use crate::builder::PassBuilder;
 use crate::compile::CompiledGraph;
@@ -75,7 +76,7 @@ pub struct RenderGraph {
     /// Textures the graph keeps once it has run, by name.
     pub(crate) kept: Vec<String>,
     /// What the last run kept, until the caller takes it.
-    pub(crate) kept_textures: Vec<(String, TextureHandle)>,
+    pub(crate) kept_textures: Vec<(String, GpuTextureId)>,
     pub(crate) compiled_cache: Option<CompiledGraphCache>,
     pub(crate) recording_executor: ReadyExecutor<PassJob, acacia_gpu::api::CommandBuffer>,
 }
@@ -174,7 +175,7 @@ impl RenderGraph {
 
     /// Import an external texture (e.g., swapchain surface) into the graph.
     /// The handle must reference a valid texture in the `TextureStore`.
-    pub fn import_texture(&mut self, name: &str, handle: TextureHandle) -> VirtualResourceId {
+    pub fn import_texture(&mut self, name: &str, handle: GpuTextureId) -> VirtualResourceId {
         self.try_import_texture(name, handle)
             .unwrap_or_else(|_| panic!("duplicate resource name: \"{name}\""))
     }
@@ -183,7 +184,7 @@ impl RenderGraph {
     pub fn try_import_texture(
         &mut self,
         name: &str,
-        handle: TextureHandle,
+        handle: GpuTextureId,
     ) -> Result<VirtualResourceId, RenderGraphError> {
         if self.resource_names.contains_key(name) {
             return Err(RenderGraphError::DuplicateResource(name.to_string()));
@@ -274,7 +275,7 @@ impl RenderGraph {
     /// Take the textures the last run kept, by name. The caller owns them
     /// and returns them to the texture pool; what is not taken goes back
     /// to it when the graph next runs.
-    pub fn take_kept_textures(&mut self) -> Vec<(String, TextureHandle)> {
+    pub fn take_kept_textures(&mut self) -> Vec<(String, GpuTextureId)> {
         std::mem::take(&mut self.kept_textures)
     }
 
@@ -519,7 +520,7 @@ impl RenderGraph {
     }
 
     /// Texture imported under `name`, if that resource is an import.
-    pub fn imported_texture(&self, name: &str) -> Option<TextureHandle> {
+    pub fn imported_texture(&self, name: &str) -> Option<GpuTextureId> {
         let id = self.resource_names.get(name)?;
         match self.resources.get(id.0 as usize)?.desc {
             VirtualResourceDesc::ImportedTexture { handle } => Some(handle),

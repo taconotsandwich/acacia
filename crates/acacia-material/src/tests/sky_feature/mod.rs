@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 
 #[test]
@@ -57,7 +57,7 @@ fn frame_graph_compiles_with_skybox() {
     SkyFeature::default().build(&mut graph, &world);
     acacia_post::TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     acacia_post::CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 
@@ -68,7 +68,7 @@ fn frame_graph_compiles_with_skybox() {
 
 #[test]
 fn skybox_depth_test_keeps_geometry_in_front() {
-    let state = skybox_depth_stencil(acacia_gpu::api::TextureFormat::Depth32Float);
+    let state = skybox_depth_stencil(acacia_rhi::TextureFormat::Depth32Float);
     assert_eq!(state.depth_compare, Some(acacia_core::CompareFunction::LessEqual));
     assert_eq!(state.depth_write_enabled, Some(false));
 }
@@ -165,7 +165,7 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
             SkyEnvironmentUpdate::OnChange => "environment_probe",
             SkyEnvironmentUpdate::EveryFrame => "environment_probe_every_frame",
         };
-        graph.import_texture("environment_probe_target", TextureHandle::PLACEHOLDER);
+        graph.import_texture("environment_probe_target", GpuTextureId::PLACEHOLDER);
         graph.add_pass(name, |b| {
             b.write_to("environment_probe_target");
             b.set_execute(|_, _| {});
@@ -187,7 +187,7 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
         graph.add_pass("environment_view_probe", |b| {
             b.write_color_fixed(
                 "environment_view_probe_target",
-                acacia_gpu::api::TextureFormat::Rgba16Float,
+                acacia_rhi::TextureFormat::Rgba16Float,
                 4,
                 4,
             );
@@ -199,7 +199,7 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
         if self.sky {
             graph.add_pass("sky", |b| {
                 b.read("environment_view_probe_target");
-                b.write_color("hdr", acacia_gpu::api::TextureFormat::Rgba16Float);
+                b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
                 b.set_execute(|_, _| {});
             });
         }

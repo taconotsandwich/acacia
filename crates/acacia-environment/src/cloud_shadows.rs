@@ -8,14 +8,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    GpuDevice, GpuDeviceId, GpuError, TextureHandle, TextureStore,
-    api::{BufferInitDescriptor, BufferUsages, Texture},
+    GpuDevice, GpuDeviceId, GpuError, GpuTextureId, TextureStore,
+    api::{BufferInitDescriptor, Texture},
 };
 use acacia_light3d::{CloudShadowSun, CloudShadowView, GpuCloudShadow};
 use acacia_render::{
     CurrentRenderCamera, CurrentRenderZones, EnvironmentEffects, FrameRenderViews, FrameTarget, RenderGraph,
     camera::CurrentRenderCameraOutput,
 };
+use acacia_rhi::BufferUsages;
 use acacia_shader::{ShaderError, ShaderVariantCache};
 use glam::Vec3;
 
@@ -29,7 +30,7 @@ const CACHE: &str = "cloud_shadow_transmission";
 #[derive(Clone)]
 struct OpticalKey {
     density: [f32; 9],
-    weather: TextureHandle,
+    weather: GpuTextureId,
     noise: Arc<[Texture; 2]>,
     sun: Entity,
     direction: Vec3,

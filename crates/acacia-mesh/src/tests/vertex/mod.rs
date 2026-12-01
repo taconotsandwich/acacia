@@ -35,7 +35,7 @@ fn canonical_vertices_keep_material_and_lightmap_uvs_independent() {
     mesh.indices.clear();
     mesh.normals = vec![[0.0, 1.0, 0.0]; 2];
     mesh.tangents.clear();
-    mesh.vertex_format = VertexFormat::PositionNormalUv;
+    mesh.vertex_format = MeshVertexAttributes::PositionNormalUv;
     mesh.uvs = vec![[0.1, 0.2], [0.3, 0.4]];
     mesh.uv_sets = vec![mesh.uvs.clone(), vec![[0.25, 0.75], [0.5, 1.0]]];
     let vertices = mesh.surface_vertices();

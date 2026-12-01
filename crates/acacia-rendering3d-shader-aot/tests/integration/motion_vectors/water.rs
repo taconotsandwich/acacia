@@ -38,7 +38,7 @@ fn motion_at(image: &[u8], scale: f32, point: Vec2, expected: Option<Vec2>) {
     }
 }
 
-fn other_motion(app: &App, gpu: &GpuDevice, output: TextureHandle) -> Vec<u8> {
+fn other_motion(app: &App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
     let textures = app.world.resource::<TextureStore>();
     pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,
@@ -87,7 +87,7 @@ struct Scene {
     app: App,
     target: FrameTarget,
     other: Entity,
-    other_probe: TextureHandle,
+    other_probe: GpuTextureId,
     water: Entity,
     hidden: Entity,
     outside: Entity,

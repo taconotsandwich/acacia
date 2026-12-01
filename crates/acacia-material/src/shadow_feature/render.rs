@@ -57,7 +57,7 @@ impl RenderFeature for ShadowFeature {
                 acacia_render3d::depend_on_skinned_deformation(b);
                 b.write_depth_array(
                     "shadow_cascades",
-                    acacia_gpu::api::TextureFormat::Depth32Float,
+                    acacia_rhi::TextureFormat::Depth32Float,
                     cascade_resolution,
                     cascade_count,
                 );
@@ -123,8 +123,8 @@ impl RenderFeature for ShadowFeature {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_depth_region(
                 "shadow_atlas",
-                acacia_gpu::api::TextureFormat::Depth32Float,
-                acacia_gpu::api::Extent3d {
+                acacia_rhi::TextureFormat::Depth32Float,
+                acacia_rhi::Extent3d {
                     width: atlas_size,
                     height: atlas_size,
                     depth_or_array_layers: 1,

@@ -77,6 +77,7 @@ acacia-script-fields = { path = "../../../../acacia-script-fields" }
 acacia-binary = { path = "../../../../acacia-binary" }
 acacia-ui-compiler = { path = "../../../../acacia-ui-compiler" }
 acacia-gpu = { path = "../../../../acacia-gpu" }
+acacia-rhi = { path = "../../../../acacia-rhi" }
 acacia-gpu-test-support = { path = "../../../../acacia-gpu-test-support" }
 acacia-render = { path = "../../../../acacia-render" }
 acacia-shader = { path = "../../../../acacia-shader" }

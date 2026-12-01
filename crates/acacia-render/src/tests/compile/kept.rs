@@ -12,9 +12,9 @@ fn live(graph: &RenderGraph, compiled: &CompiledGraph) -> Vec<String> {
 /// Add passes drawing `hdr` to the output, `swap`.
 fn add_tonemapped(graph: &mut RenderGraph) {
     graph.add_pass("scene", |b| {
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
         b.write_to("swap");
@@ -28,11 +28,11 @@ fn a_kept_pass_runs_with_what_it_reads_though_nothing_reads_its_result() {
     add_tonemapped(&mut graph);
     graph.add_compute_pass("downsample", |b| {
         b.read("hdr");
-        b.write_color_fixed("luminance", acacia_gpu::TextureFormat::R32Float, 16, 16);
+        b.write_color_fixed("luminance", acacia_rhi::TextureFormat::R32Float, 16, 16);
     });
     graph.add_compute_pass("histogram", |b| {
         b.read("luminance");
-        b.write_buffer("histogram", acacia_gpu::BufferUsages::STORAGE, 1024);
+        b.write_buffer("histogram", acacia_rhi::BufferUsages::STORAGE, 1024);
         b.keep();
     });
     // Writes a buffer the graph does not know, so it declares nothing.
@@ -56,7 +56,7 @@ fn a_kept_texture_keeps_its_writers_though_nothing_reads_it() {
     add_tonemapped(&mut graph);
     graph.add_pass("history", |b| {
         b.read("hdr");
-        b.write_color("history", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("history", acacia_rhi::TextureFormat::Rgba16Float);
     });
     graph.keep_texture("history");
 
@@ -80,7 +80,7 @@ fn what_a_graph_keeps_is_part_of_its_compiled_form() {
         });
         graph.add_pass("history", |b| {
             b.read("hdr");
-            b.write_color("history", acacia_gpu::TextureFormat::Rgba16Float);
+            b.write_color("history", acacia_rhi::TextureFormat::Rgba16Float);
         });
         if keep_history {
             graph.keep_texture("history");

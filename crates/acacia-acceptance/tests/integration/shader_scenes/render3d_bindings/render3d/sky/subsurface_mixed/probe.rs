@@ -3,9 +3,18 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineLayoutDescriptor,
+    RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
+    MultisampleState, PrimitiveState, ShaderStages, TextureAspect, TextureDimension, TextureFormat, TextureSampleType,
+    TextureUsages, TextureViewDescriptor, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 
 pub(in super::super) const SIZE: u32 = 32;
@@ -58,25 +67,27 @@ impl Probe {
         let shaders =
             acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
         let layout = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some("subsurface_mixed_probe"),
-                entries: &(0..5)
-                    .map(|binding| BindGroupLayoutEntry {
-                        binding,
-                        visibility: ShaderStages::FRAGMENT,
-                        ty: BindingType::Texture {
-                            sample_type: match binding {
-                                0 | 3 => TextureSampleType::Uint,
-                                2 => TextureSampleType::Depth,
-                                _ => TextureSampleType::Float { filterable: false },
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(
+                    (0..5)
+                        .map(|binding| BindGroupLayoutEntry {
+                            binding,
+                            visibility: ShaderStages::FRAGMENT,
+                            ty: BindingType::Texture {
+                                sample_type: match binding {
+                                    0 | 3 => TextureSampleType::Uint,
+                                    2 => TextureSampleType::Depth,
+                                    _ => TextureSampleType::Float { filterable: false },
+                                },
+                                view_dimension: TextureViewDimension::D2,
+                                multisampled: binding < 3,
                             },
-                            view_dimension: TextureViewDimension::D2,
-                            multisampled: binding < 3,
-                        },
-                        count: None,
-                    })
-                    .collect::<Vec<_>>(),
-            })
+                            count: None,
+                        })
+                        .collect::<Vec<_>>(),
+                )
+                .with_label("subsurface_mixed_probe"),
+            )
             .unwrap();
         let pipeline_layout = gpu
             .create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -126,19 +137,17 @@ impl Probe {
     pub(in super::super) fn install(self: &Arc<Self>, app: &mut App, gpu: &GpuDevice) -> Capture {
         let target = app.world.resource_mut::<TextureStore>().create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "subsurface_mixed_probe",
-                size: Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                Extent3d {
                     width: SIZE * RECORDS,
                     height: SIZE,
                     depth_or_array_layers: 1,
                 },
-                format: TextureFormat::Rgba8Uint,
-                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-            },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Uint,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("subsurface_mixed_probe"),
         );
         let source = Arc::new(Mutex::new(String::new()));
         let feature = Diagnostic {
@@ -154,7 +163,7 @@ impl Probe {
 }
 
 pub(in super::super) struct Capture {
-    target: TextureHandle,
+    target: GpuTextureId,
     source: Arc<Mutex<String>>,
 }
 
@@ -183,7 +192,7 @@ impl Capture {
 
 struct Diagnostic {
     probe: Arc<Probe>,
-    target: TextureHandle,
+    target: GpuTextureId,
     source: Arc<Mutex<String>>,
 }
 

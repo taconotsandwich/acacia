@@ -1,11 +1,9 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_host::viewport_contract::PublishedSurface;
-use acacia_gpu::{
-    Extent3d, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureExchangeDescriptor,
-    TextureFormat, TextureUsages, texture_exchange,
-};
+use acacia_gpu::{MAX_TEXTURE_EXCHANGE_SLOTS, TextureExchangeDescriptor, texture_exchange};
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_mount::{UICanvas, UiDocumentStore};
 use acacia_ui_paint::{UiDynamicFramePumps, UiDynamicImageSources, UiDynamicSourceFormat};
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -142,7 +140,7 @@ fn publish(gpu: &acacia_gpu::GpuDevice, producer: &mut acacia_gpu::TextureProduc
             aspect: TextureAspect::All,
         },
         &color.repeat(16 * 16),
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(16 * 4),
             rows_per_image: Some(16),

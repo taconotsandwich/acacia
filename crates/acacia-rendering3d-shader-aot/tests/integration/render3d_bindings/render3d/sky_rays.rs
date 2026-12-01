@@ -23,8 +23,8 @@ const ELEVATION: f64 = 25.0;
 pub fn cubemap_sky_follows_each_pixel_ray(fixture: &Fixture) {
     let gpu = &fixture.gpu;
     let source = colored_cube(gpu);
-    let cube = source.create_view(&api::TextureViewDescriptor {
-        dimension: Some(api::TextureViewDimension::Cube),
+    let cube = source.create_view(&acacia_rhi::TextureViewDescriptor {
+        dimension: Some(acacia_rhi::TextureViewDimension::Cube),
         array_layer_count: Some(6),
         ..Default::default()
     });
@@ -39,7 +39,7 @@ pub fn cubemap_sky_follows_each_pixel_ray(fixture: &Fixture) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let settings = RenderTargetSettings {
-                hdr_format: api::TextureFormat::Rgba8Unorm,
+                hdr_format: acacia_rhi::TextureFormat::Rgba8Unorm,
                 sample_count: samples,
                 render_scale: scale,
                 ..Default::default()
@@ -104,13 +104,13 @@ fn near_an_edge(direction: DVec3) -> bool {
 impl VisibleTarget {
     /// Every pixel of the target, row by row.
     fn frame(&self, gpu: &GpuDevice) -> Vec<[u8; 4]> {
-        let row_bytes = (self.width * 4).next_multiple_of(acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let row_bytes = (self.width * 4).next_multiple_of(acacia_rhi::COPY_BYTES_PER_ROW_ALIGNMENT);
         let staging = gpu
-            .create_buffer(&api::BufferDescriptor {
-                label: Some("sky_rays_frame"),
-                size: u64::from(row_bytes * self.height),
-                usage: api::BufferUsages::COPY_DST | api::BufferUsages::MAP_READ,
-            })
+            .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+                "sky_rays_frame",
+                u64::from(row_bytes * self.height),
+                acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::MAP_READ,
+            ))
             .unwrap();
         let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
             label: Some("sky_rays_frame"),
@@ -119,18 +119,18 @@ impl VisibleTarget {
             api::TexelCopyTextureInfo {
                 texture: &self.color,
                 mip_level: 0,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             api::TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: api::TexelCopyBufferLayout {
+                layout: acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(row_bytes),
                     rows_per_image: Some(self.height),
                 },
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: self.width,
                 height: self.height,
                 depth_or_array_layers: 1,

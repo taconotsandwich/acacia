@@ -2,7 +2,14 @@ use super::*;
 use crate::cloud_noise_upload::CloudNoiseState;
 use crate::cloud_render::inputs::CloudInputs;
 use acacia_core::ShaderBackend;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BufferInitDescriptor, ComputePipelineDescriptor, PipelineLayoutDescriptor,
+    ShaderModuleDescriptor,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    ShaderStages,
+};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 use std::{collections::BTreeSet, sync::LazyLock};
@@ -65,10 +72,9 @@ pub(super) fn direct(gpu: &GpuDevice, field: &CloudField, direction: Vec3, point
         })
         .collect();
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("canonical cloud direct points"),
-            entries: &entries,
-        })
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("canonical cloud direct points"),
+        )
         .unwrap();
     let pipeline_layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -95,11 +101,11 @@ pub(super) fn direct(gpu: &GpuDevice, field: &CloudField, direction: Vec3, point
         })
         .unwrap();
     let output = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("canonical cloud direct values"),
-            size: (points.len() * 4) as u64,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "canonical cloud direct values",
+            (points.len() * 4) as u64,
+            BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        ))
         .unwrap();
     let direction = gpu
         .create_buffer_init(&BufferInitDescriptor {

@@ -15,10 +15,11 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture};
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture};
 use acacia_gpu::device::GpuDevice;
-use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect,
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::{
+    BufferDataLayout, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, MemoryIntent, Origin3d, TextureAspect,
     TextureFormat,
 };
 
@@ -98,13 +99,13 @@ impl FrameCapture {
 
         let bytes_per_row = padded_bytes_per_row(width);
         let readback_size = bytes_per_row as u64 * height as u64;
-        let staging = gpu.create_buffer_with_memory(
-            &BufferDescriptor {
-                label: Some("acacia_frame_capture_staging"),
-                size: readback_size,
-                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            },
-            Some(MemoryIntent::CpuReadback),
+        let staging = gpu.create_buffer(
+            &BufferDescriptor::labeled(
+                "acacia_frame_capture_staging",
+                readback_size,
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            )
+            .with_memory(MemoryIntent::CpuReadback),
         )?;
 
         let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -119,7 +120,7 @@ impl FrameCapture {
             },
             TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: TexelCopyBufferLayout {
+                layout: BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(bytes_per_row),
                     rows_per_image: Some(height),

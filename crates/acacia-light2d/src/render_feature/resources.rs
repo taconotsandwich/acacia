@@ -1,4 +1,5 @@
-use acacia_gpu::api::{BindGroupLayout, TextureFormat};
+use acacia_gpu::api::BindGroupLayout;
+use acacia_rhi::TextureFormat;
 
 pub(super) struct LightDrawResources2D {
     pub(super) sprite_bind_group: acacia_gpu::api::BindGroup,
@@ -33,7 +34,7 @@ impl LightPipelineCache {
         gpu: &acacia_gpu::GpuDevice,
         package: &acacia_gpu::ShaderArtifactPackage,
         light_layout: &BindGroupLayout,
-        background: Option<acacia_gpu::api::Color>,
+        background: Option<acacia_rhi::Color>,
         format: TextureFormat,
     ) -> Result<StaticLightResources, acacia_gpu::GpuError> {
         let key = PipelineKey {
@@ -65,8 +66,8 @@ pub(super) fn build_draw_resources(
     normal_view: &acacia_gpu::api::TextureView,
     shadow_view: &acacia_gpu::api::TextureView,
     view_buffer: &acacia_gpu::api::Buffer,
-    background: Option<acacia_gpu::api::Color>,
-    format: acacia_gpu::api::TextureFormat,
+    background: Option<acacia_rhi::Color>,
+    format: acacia_rhi::TextureFormat,
     cache: &mut LightPipelineCache,
 ) -> Result<LightDrawResources2D, acacia_gpu::GpuError> {
     let resources = cache.pipeline(gpu, shader_package, light_layout, background, format)?;
@@ -111,42 +112,42 @@ fn create_static_resources(
     gpu: &acacia_gpu::GpuDevice,
     shader_package: &acacia_gpu::ShaderArtifactPackage,
     light_layout: &BindGroupLayout,
-    background: Option<acacia_gpu::api::Color>,
+    background: Option<acacia_rhi::Color>,
     format: TextureFormat,
 ) -> Result<StaticLightResources, acacia_gpu::GpuError> {
-    let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-        label: Some("light2d_sprite_sampler"),
+    let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+        label: Some("light2d_sprite_sampler".into()),
         mag_filter: acacia_core::FilterMode::Nearest,
         min_filter: acacia_core::FilterMode::Nearest,
         ..Default::default()
     })?;
-    let sprite_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("light2d_sprite_bgl"),
-        entries: &[
+    let sprite_layout = gpu.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             texture_layout_entry(0, true),
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
                 count: None,
             },
             texture_layout_entry(2, true),
             texture_layout_entry(3, false),
-        ],
-    })?;
-    let view_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("light2d_view_uniform_bgl"),
-        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+        ])
+        .with_label("light2d_sprite_bgl"),
+    )?;
+    let view_layout = gpu.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-            ty: acacia_gpu::api::BindingType::Buffer {
-                ty: acacia_gpu::api::BufferBindingType::Uniform,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })?;
+        }])
+        .with_label("light2d_view_uniform_bgl"),
+    )?;
     let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
         label: Some("light2d_pipeline_layout"),
         bind_group_layouts: &[Some(&sprite_layout), Some(light_layout), Some(&view_layout)],
@@ -165,24 +166,24 @@ fn create_static_resources(
             buffers: &[],
             compilation_options: Default::default(),
         },
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+        primitive: acacia_rhi::PrimitiveState {
+            topology: acacia_rhi::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
         depth_stencil: None,
-        multisample: acacia_gpu::api::MultisampleState::default(),
+        multisample: acacia_rhi::MultisampleState::default(),
         fragment: Some(acacia_gpu::api::FragmentState {
             module: &shader,
             entry_point: Some("fs_main"),
-            targets: &[Some(acacia_gpu::api::ColorTargetState {
+            targets: &[Some(acacia_rhi::ColorTargetState {
                 format,
                 // A clearing camera replaces its view with the lit sprites
                 // over its unlit background. A loading camera composites
                 // only its sprites over the previous output.
                 blend: background
                     .is_none()
-                    .then_some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    .then_some(acacia_rhi::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                write_mask: acacia_rhi::ColorWrites::ALL,
             })],
             compilation_options: Default::default(),
         }),
@@ -197,13 +198,13 @@ fn create_static_resources(
     })
 }
 
-fn texture_layout_entry(binding: u32, filterable: bool) -> acacia_gpu::api::BindGroupLayoutEntry {
-    acacia_gpu::api::BindGroupLayoutEntry {
+fn texture_layout_entry(binding: u32, filterable: bool) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
         binding,
-        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-        ty: acacia_gpu::api::BindingType::Texture {
-            sample_type: acacia_gpu::api::TextureSampleType::Float { filterable },
-            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+        visibility: acacia_rhi::ShaderStages::FRAGMENT,
+        ty: acacia_rhi::BindingType::Texture {
+            sample_type: acacia_rhi::TextureSampleType::Float { filterable },
+            view_dimension: acacia_rhi::TextureViewDimension::D2,
             multisampled: false,
         },
         count: None,

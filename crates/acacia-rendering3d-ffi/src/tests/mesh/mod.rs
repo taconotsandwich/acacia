@@ -3,7 +3,7 @@ use acacia_core::AssetState;
 use acacia_ecs::world::World;
 use acacia_loader::AssetServer;
 use acacia_mesh::encode_mesh;
-use acacia_mesh::{Mesh, MeshLoader, VertexFormat};
+use acacia_mesh::{Mesh, MeshLoader, MeshVertexAttributes};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -150,7 +150,7 @@ fn create_from_data_round_trips_geometry_and_bounds() {
             let mesh = handle.get().expect("mesh loaded");
             assert_eq!(mesh.vertex_count(), 3);
             assert_eq!(mesh.index_count(), 3);
-            assert_eq!(mesh.vertex_format, VertexFormat::PositionNormalUv);
+            assert_eq!(mesh.vertex_format, MeshVertexAttributes::PositionNormalUv);
             // Bounds are computed engine-side from the supplied positions.
             assert_eq!(mesh.bounds.min, glam::Vec3::new(0.0, 0.0, 0.0));
             assert_eq!(mesh.bounds.max, glam::Vec3::new(1.0, 2.0, 0.0));
@@ -164,7 +164,7 @@ fn create_from_data_derives_vertex_format_from_channels() {
     crate::register();
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
-        // Positions only -> VertexFormat::Position.
+        // Positions only -> MeshVertexAttributes::Position.
         let positions = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let indices = [0u32, 1, 2];
         let id = uuid::Uuid::new_v4();
@@ -193,7 +193,7 @@ fn create_from_data_derives_vertex_format_from_channels() {
                 .unwrap()
                 .get()
                 .unwrap();
-            assert_eq!(mesh.vertex_format, VertexFormat::Position);
+            assert_eq!(mesh.vertex_format, MeshVertexAttributes::Position);
             assert!(mesh.normals.is_empty());
             assert!(mesh.uvs.is_empty());
         });

@@ -87,8 +87,8 @@ const UI_FEATURE_IDS: [&str; 3] = [
 /// was the only one.
 fn ui_pipeline_target_formats(
     world: &World,
-    ldr_format: acacia_gpu::api::TextureFormat,
-) -> Option<Vec<acacia_gpu::api::TextureFormat>> {
+    ldr_format: acacia_rhi::TextureFormat,
+) -> Option<Vec<acacia_rhi::TextureFormat>> {
     let live = world.get_resource::<acacia_render::RenderPipeline>();
     let renderers = world.get_resource::<acacia_render::CameraRenderers>();
     let pipelines = live.as_deref().into_iter().chain(

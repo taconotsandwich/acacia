@@ -27,8 +27,8 @@ pub struct Fixture {
     pub groups: BindGroupStore,
     pub samplers: SamplerCache,
     pub init: GpuPipelineInit,
-    pub vertices: acacia_gpu::BufferHandle,
-    pub indices: acacia_gpu::BufferHandle,
+    pub vertices: acacia_gpu::GpuBufferId,
+    pub indices: acacia_gpu::GpuBufferId,
     pub shaders: Arc<acacia_shader::ShaderLibrary>,
 }
 
@@ -49,7 +49,7 @@ impl Fixture {
             GpuPipelineConfig {
                 shadow: &Default::default(),
                 target: &RenderTargetSettings {
-                    hdr_format: api::TextureFormat::Rgba8Unorm,
+                    hdr_format: acacia_rhi::TextureFormat::Rgba8Unorm,
                     ..Default::default()
                 },
             },
@@ -93,13 +93,13 @@ impl Fixture {
             gpu,
             "compact_geometry_vertices",
             bytemuck::cast_slice(&vertices),
-            api::BufferUsages::VERTEX,
+            acacia_rhi::BufferUsages::VERTEX,
         );
         let indices = buffers.create_init(
             gpu,
             "compact_geometry_indices",
             bytemuck::cast_slice(&[0u32, 1, 2]),
-            api::BufferUsages::INDEX,
+            acacia_rhi::BufferUsages::INDEX,
         );
         Self {
             gpu: gpu.clone(),

@@ -23,13 +23,13 @@ impl GeometryLayouts<&api::BindGroupLayout> {
     }
 }
 
-pub(crate) fn instance_entries(gpu_driven: bool) -> Vec<api::BindGroupLayoutEntry> {
+pub(crate) fn instance_entries(gpu_driven: bool) -> Vec<acacia_rhi::BindGroupLayoutEntry> {
     (1..if gpu_driven { 3 } else { 2 })
-        .map(|binding| api::BindGroupLayoutEntry {
+        .map(|binding| acacia_rhi::BindGroupLayoutEntry {
             binding,
-            visibility: api::ShaderStages::VERTEX,
-            ty: api::BindingType::Buffer {
-                ty: api::BufferBindingType::Storage { read_only: true },
+            visibility: acacia_rhi::ShaderStages::VERTEX,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
@@ -38,29 +38,30 @@ pub(crate) fn instance_entries(gpu_driven: bool) -> Vec<api::BindGroupLayoutEntr
         .collect()
 }
 
-pub(crate) fn bindless_entries(capacity: u32) -> [api::BindGroupLayoutEntry; 3] {
+pub(crate) fn bindless_entries(capacity: u32) -> [acacia_rhi::BindGroupLayoutEntry; 3] {
+    assert!(capacity >= 1, "capacity >= 1");
     [
-        api::BindGroupLayoutEntry {
+        acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Texture {
-                sample_type: api::TextureSampleType::Float { filterable: true },
-                view_dimension: api::TextureViewDimension::D2,
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Texture {
+                sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                view_dimension: acacia_rhi::TextureViewDimension::D2,
                 multisampled: false,
             },
-            count: Some(std::num::NonZeroU32::new(capacity).expect("capacity >= 1")),
+            count: Some(capacity),
         },
-        api::BindGroupLayoutEntry {
+        acacia_rhi::BindGroupLayoutEntry {
             binding: 1,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Sampler(api::SamplerBindingType::Filtering),
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
             count: None,
         },
-        api::BindGroupLayoutEntry {
+        acacia_rhi::BindGroupLayoutEntry {
             binding: 2,
-            visibility: api::ShaderStages::FRAGMENT,
-            ty: api::BindingType::Buffer {
-                ty: api::BufferBindingType::Storage { read_only: true },
+            visibility: acacia_rhi::ShaderStages::FRAGMENT,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },

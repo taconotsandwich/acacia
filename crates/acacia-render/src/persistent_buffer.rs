@@ -1,7 +1,8 @@
 use std::sync::{Mutex, PoisonError};
 
-use acacia_gpu::api::{Buffer, BufferInitDescriptor, BufferUsages};
+use acacia_gpu::api::{Buffer, BufferInitDescriptor};
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError};
+use acacia_rhi::BufferUsages;
 
 /// Immutable buffer contents shared by successive graphs. Allocation is
 /// deferred until graph execution, so constructing a graph needs no device.

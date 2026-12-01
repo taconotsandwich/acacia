@@ -94,7 +94,7 @@ fn resize_repolls_but_suspend_still_prevents_rendering() {
 }
 
 use acacia_app::{FrameExecution, FrameWork};
-use acacia_gpu::SurfaceIssue;
+use acacia_rhi::SurfaceIssue;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
 use std::collections::BTreeMap;
 

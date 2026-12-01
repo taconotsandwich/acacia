@@ -20,7 +20,7 @@ pub fn graphics_config(project_root: &Path, adapter: PlayAdapter) -> Result<acac
         }
     };
     let mut config = acacia_gpu::GraphicsConfig {
-        adapter: acacia_gpu::AdapterSelection {
+        adapter: acacia_rhi::AdapterSelection {
             preference: graphics.device_preference,
             software: software_adapter_policy(graphics.software_adapter),
         },

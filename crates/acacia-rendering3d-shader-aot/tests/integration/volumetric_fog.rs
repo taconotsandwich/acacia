@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{GlobalTransform3D, Phase, Resource, World};
 use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferInitDescriptor};
-use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureStore};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{VolumetricConfig, VolumetricFeature};
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -18,6 +18,7 @@ use acacia_render::{
     drive_render_pipeline,
 };
 use acacia_render3d::{Camera3D, Projection};
+use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use glam::{UVec3, Vec3, Vec4};
@@ -324,11 +325,11 @@ fn fog_app(
     app.add_resource(groups);
     let light_handle = app.world.resource_mut::<acacia_gpu::BufferStore>().create(
         gpu,
-        &acacia_gpu::BufferDescriptor {
-            label: "fog_scene_lights",
-            size: LIGHT_BUFFER_BYTES as u64,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-        },
+        &acacia_rhi::BufferDescriptor::labeled(
+            "fog_scene_lights",
+            LIGHT_BUFFER_BYTES as u64,
+            BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        ),
     );
     app.add_resource(acacia_light3d::SceneLightBuffer(light_handle));
     app.add_resource(acacia_render3d::VolumetricMedium {

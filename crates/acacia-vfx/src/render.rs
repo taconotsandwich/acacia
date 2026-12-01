@@ -88,7 +88,7 @@ use acacia_core::{AssetId, AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};

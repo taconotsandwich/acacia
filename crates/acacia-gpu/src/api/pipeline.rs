@@ -1,11 +1,11 @@
 use std::num::NonZeroU32;
 
-use acacia_rhi::{PipelineConstant, PipelineConstantType, PipelineConstantValue};
-
-use super::{
-    BindGroupLayout, ColorTargetState, ComputePipeline, DepthStencilState, MultisampleState, PipelineLayout,
-    PrimitiveState, RenderPipeline, ShaderModule, ShaderStage, VertexAttribute, VertexStepMode,
+use acacia_rhi::{
+    ColorTargetState, DepthStencilState, MultisampleState, PipelineConstant, PipelineConstantType,
+    PipelineConstantValue, PrimitiveState, ShaderStage, VertexBufferLayout,
 };
+
+use super::{BindGroupLayout, ComputePipeline, PipelineLayout, RenderPipeline, ShaderModule};
 
 #[derive(Debug, Clone, Copy)]
 pub struct PipelineCompilationOptions<'a> {
@@ -18,23 +18,6 @@ impl Default for PipelineCompilationOptions<'_> {
         Self {
             constants: &[],
             zero_initialize_workgroup_memory: true,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct VertexBufferLayout<'a> {
-    pub array_stride: u64,
-    pub step_mode: VertexStepMode,
-    pub attributes: &'a [VertexAttribute],
-}
-
-impl VertexBufferLayout<'_> {
-    fn to_rhi(self) -> acacia_rhi::VertexBufferLayout {
-        acacia_rhi::VertexBufferLayout {
-            array_stride: self.array_stride,
-            step_mode: self.step_mode,
-            attributes: self.attributes.to_vec(),
         }
     }
 }
@@ -78,7 +61,7 @@ pub struct VertexState<'a> {
     pub module: &'a ShaderModule,
     pub entry_point: Option<&'a str>,
     pub compilation_options: PipelineCompilationOptions<'a>,
-    pub buffers: &'a [VertexBufferLayout<'a>],
+    pub buffers: &'a [VertexBufferLayout],
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -110,13 +93,7 @@ impl RenderPipelineDescriptor<'_> {
         let vertex = acacia_rhi::VertexState {
             shader: self.vertex.module.raw(),
             entry_point: self.vertex.module.entry(ShaderStage::Vertex, self.vertex.entry_point)?,
-            buffers: self
-                .vertex
-                .buffers
-                .iter()
-                .copied()
-                .map(VertexBufferLayout::to_rhi)
-                .collect(),
+            buffers: self.vertex.buffers.to_vec(),
             constants: pipeline_constants(self.vertex.module, self.vertex.compilation_options.constants)?,
         };
         let fragment = self

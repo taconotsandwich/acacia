@@ -15,7 +15,8 @@ pub use loader::MeshLoader;
 pub use lod::{LodGenConfig, LodGenError, LodGroup, LodLevel, generate_lods};
 pub use primitives::{capsule_mesh, cube_mesh, plane_mesh, sphere_mesh};
 pub use vertex::{
-    SURFACE_VERTEX_STRIDE, SurfaceVertex, VertexFormat, generate_normals, generate_tangents, orthonormalize_tangent,
+    MeshVertexAttributes, SURFACE_VERTEX_STRIDE, SurfaceVertex, generate_normals, generate_tangents,
+    orthonormalize_tangent,
 };
 
 /// Computes the axis-aligned bounding box of `positions`, or [`Aabb3D::ZERO`] when empty.
@@ -45,7 +46,7 @@ pub struct Mesh {
     pub tangents: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
     pub bounds: Aabb3D,
-    pub vertex_format: VertexFormat,
+    pub vertex_format: MeshVertexAttributes,
     /// Decimated levels of detail, ordered highest detail first. Empty when no
     /// LODs were generated. A LOD level's own `mesh.lods` is always empty: LODs
     /// are never nested inside LODs.
@@ -85,7 +86,7 @@ impl Mesh {
     }
 
     /// Return the canonical GPU vertex buffer layout used for every mesh format.
-    pub fn vertex_buffer_layout(&self) -> acacia_gpu::api::VertexBufferLayout<'static> {
+    pub fn vertex_buffer_layout(&self) -> acacia_rhi::VertexBufferLayout {
         SurfaceVertex::layout()
     }
 }
@@ -99,7 +100,7 @@ struct MeshPayload {
 #[derive(Serialize, Deserialize)]
 struct MeshBodyPayload {
     positions: Vec<[f32; 3]>,
-    attributes: MeshVertexAttributes,
+    attributes: MeshVertexPayload,
     uv_sets: Vec<Vec<[f32; 2]>>,
     colors: Vec<[f32; 4]>,
     tangents: Vec<[f32; 4]>,
@@ -108,7 +109,7 @@ struct MeshBodyPayload {
 }
 
 #[derive(Serialize, Deserialize)]
-enum MeshVertexAttributes {
+enum MeshVertexPayload {
     Position,
     PositionNormal { normals: Vec<[f32; 3]> },
     PositionNormalUv { normals: Vec<[f32; 3]>, uvs: Vec<[f32; 2]> },
@@ -156,11 +157,11 @@ impl From<MeshPayload> for Mesh {
 impl From<&Mesh> for MeshBodyPayload {
     fn from(mesh: &Mesh) -> Self {
         let attributes = match mesh.vertex_format {
-            VertexFormat::Position => MeshVertexAttributes::Position,
-            VertexFormat::PositionNormal => MeshVertexAttributes::PositionNormal {
+            MeshVertexAttributes::Position => MeshVertexPayload::Position,
+            MeshVertexAttributes::PositionNormal => MeshVertexPayload::PositionNormal {
                 normals: mesh.normals.clone(),
             },
-            VertexFormat::PositionNormalUv => MeshVertexAttributes::PositionNormalUv {
+            MeshVertexAttributes::PositionNormalUv => MeshVertexPayload::PositionNormalUv {
                 normals: mesh.normals.clone(),
                 uvs: mesh.uvs.clone(),
             },
@@ -180,9 +181,13 @@ impl From<&Mesh> for MeshBodyPayload {
 impl From<MeshBodyPayload> for Mesh {
     fn from(payload: MeshBodyPayload) -> Self {
         let (vertex_format, normals, uvs) = match payload.attributes {
-            MeshVertexAttributes::Position => (VertexFormat::Position, Vec::new(), Vec::new()),
-            MeshVertexAttributes::PositionNormal { normals } => (VertexFormat::PositionNormal, normals, Vec::new()),
-            MeshVertexAttributes::PositionNormalUv { normals, uvs } => (VertexFormat::PositionNormalUv, normals, uvs),
+            MeshVertexPayload::Position => (MeshVertexAttributes::Position, Vec::new(), Vec::new()),
+            MeshVertexPayload::PositionNormal { normals } => {
+                (MeshVertexAttributes::PositionNormal, normals, Vec::new())
+            }
+            MeshVertexPayload::PositionNormalUv { normals, uvs } => {
+                (MeshVertexAttributes::PositionNormalUv, normals, uvs)
+            }
         };
         Self {
             positions: payload.positions,
@@ -228,7 +233,7 @@ fn reference_lod(screen_threshold: f32) -> LodLevel {
             tangents: Vec::new(),
             indices: Vec::new(),
             bounds: Aabb3D::ZERO,
-            vertex_format: VertexFormat::Position,
+            vertex_format: MeshVertexAttributes::Position,
             lods: Vec::new(),
         },
         screen_threshold,

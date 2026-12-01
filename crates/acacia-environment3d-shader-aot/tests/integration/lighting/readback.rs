@@ -1,24 +1,24 @@
 //! Row-packed bytes from a texture region, without GPU row padding.
 
-use acacia_gpu::{COPY_BYTES_PER_ROW_ALIGNMENT, GpuDevice, api};
+use acacia_gpu::{GpuDevice, api};
+use acacia_rhi::COPY_BYTES_PER_ROW_ALIGNMENT;
 
 pub(crate) fn texture_bytes(
     gpu: &GpuDevice,
     texture: &api::Texture,
     mip: u32,
-    origin: api::Origin3d,
-    size: api::Extent3d,
+    origin: acacia_rhi::Origin3d,
+    size: acacia_rhi::Extent3d,
     texel_bytes: u32,
 ) -> Vec<u8> {
     let row = size.width * texel_bytes;
     let padded = row.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
-    let buffer = gpu
-        .create_buffer(&api::BufferDescriptor {
-            label: Some("lighting_texture_readback"),
-            size: u64::from(padded * size.height * size.depth_or_array_layers),
-            usage: api::BufferUsages::MAP_READ | api::BufferUsages::COPY_DST,
-        })
-        .unwrap();
+    let desc = acacia_rhi::BufferDescriptor::labeled(
+        "lighting_texture_readback",
+        u64::from(padded * size.height * size.depth_or_array_layers),
+        acacia_rhi::BufferUsages::MAP_READ | acacia_rhi::BufferUsages::COPY_DST,
+    );
+    let buffer = gpu.create_buffer(&desc).unwrap();
     let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
         label: Some("lighting_texture_readback"),
     });
@@ -27,11 +27,11 @@ pub(crate) fn texture_bytes(
             texture,
             mip_level: mip,
             origin,
-            aspect: api::TextureAspect::All,
+            aspect: acacia_rhi::TextureAspect::All,
         },
         api::TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: api::TexelCopyBufferLayout {
+            layout: acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(padded),
                 rows_per_image: Some(size.height),

@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::Color;
+use acacia_rhi::Color;
 
 use crate::camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
 use crate::feature::{PipelineSlot, RenderFeature};

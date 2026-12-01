@@ -4,13 +4,14 @@ use std::collections::BTreeSet;
 use acacia_core::{Asset, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
-    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
+    BindGroupStore, BufferStore, CachedBindGroupEntry, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
+    GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
+use acacia_rhi::Handle as GpuHandle;
 
 use crate::material::{
     AlphaMode, BaseTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature,
@@ -92,11 +93,11 @@ impl Material for LitMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
-        texture: TextureHandle,
-        sampler: SamplerHandle,
+        layout: GpuBindGroupLayoutId,
+        texture: GpuTextureId,
+        sampler: GpuSamplerId,
         texture_ready: bool,
-    ) -> Option<(BufferHandle, BindGroupHandle)> {
+    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
         let mut uniforms = self.to_uniforms();
         uniforms.has_texture = u32::from(texture_ready);
         Some(Self::create_bind_group_raw(
@@ -178,40 +179,38 @@ impl LitMaterial {
 
     /// Create the bind group layout for lit material (group 3):
     /// binding 0 = uniform buffer, binding 1 = texture, binding 2 = sampler.
-    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
+    pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
         bind_groups.create_layout(
             gpu,
-            &acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("lit_material"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Buffer {
-                            ty: acacia_gpu::api::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+                acacia_rhi::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Buffer {
+                        ty: acacia_rhi::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
+                    count: None,
+                },
+                acacia_rhi::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
+                        multisampled: false,
                     },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 2,
-                        visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                        ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
-                        count: None,
-                    },
-                ],
-            },
+                    count: None,
+                },
+                acacia_rhi::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ])
+            .with_label("lit_material"),
         )
     }
 
@@ -224,10 +223,10 @@ impl LitMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
-        texture_handle: TextureHandle,
-        sampler_handle: SamplerHandle,
-    ) -> (BufferHandle, BindGroupHandle) {
+        layout: GpuBindGroupLayoutId,
+        texture_handle: GpuTextureId,
+        sampler_handle: GpuSamplerId,
+    ) -> (GpuBufferId, GpuBindGroupId) {
         let uniforms = self.to_uniforms();
         Self::create_bind_group_raw(
             gpu,
@@ -250,27 +249,27 @@ impl LitMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
+        layout: GpuBindGroupLayoutId,
         uniforms: &LitMaterialUniforms,
-        texture_handle: TextureHandle,
-        sampler_handle: SamplerHandle,
-    ) -> (BufferHandle, BindGroupHandle) {
+        texture_handle: GpuTextureId,
+        sampler_handle: GpuSamplerId,
+    ) -> (GpuBufferId, GpuBindGroupId) {
         let data = bytemuck::bytes_of(uniforms);
-        let buffer = buffers.create_init(gpu, "lit_material", data, acacia_gpu::api::BufferUsages::UNIFORM);
+        let buffer = buffers.create_init(gpu, "lit_material", data, acacia_rhi::BufferUsages::UNIFORM);
         let bind_group = bind_groups
             .create_group(
                 gpu,
                 layout,
                 &[
-                    BindGroupEntry::Buffer {
+                    CachedBindGroupEntry::Buffer {
                         binding: 0,
                         handle: buffer,
                     },
-                    BindGroupEntry::TextureView {
+                    CachedBindGroupEntry::TextureView {
                         binding: 1,
                         handle: texture_handle,
                     },
-                    BindGroupEntry::Sampler {
+                    CachedBindGroupEntry::Sampler {
                         binding: 2,
                         handle: sampler_handle,
                     },

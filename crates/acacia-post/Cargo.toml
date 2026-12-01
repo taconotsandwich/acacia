@@ -23,6 +23,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d", optional = true }

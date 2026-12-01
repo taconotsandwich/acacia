@@ -8,9 +8,10 @@ use std::{
 use acacia_core::ShaderBackend;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureDescriptor, TextureFormat, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{RenderFeature, RenderGraph};
+use acacia_rhi::{TextureDescriptor, TextureFormat};
 use acacia_shader::ShaderLibrary;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
@@ -45,32 +46,30 @@ pub fn loaded<T: Asset>(value: T) -> Handle<T> {
 
 pub fn shader_backend(gpu: &GpuDevice) -> ShaderBackend {
     match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
-        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
-        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        acacia_rhi::BackendId::METAL => ShaderBackend::Metal,
+        acacia_rhi::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_rhi::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported fixture backend: {backend:?}"),
     }
 }
 
-pub fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) -> TextureHandle {
+pub fn texture(gpu: &GpuDevice, textures: &mut TextureStore, format: TextureFormat) -> GpuTextureId {
     textures.create(
         gpu,
-        &TextureDescriptor {
-            label: "render2d_frame_fixture",
-            size: acacia_gpu::Extent3d {
+        &TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
+            acacia_rhi::TextureDimension::D2,
             format,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                | acacia_gpu::TextureUsages::TEXTURE_BINDING
-                | acacia_gpu::TextureUsages::COPY_SRC
-                | acacia_gpu::TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::TextureDimension::D2,
-        },
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT
+                | acacia_rhi::TextureUsages::TEXTURE_BINDING
+                | acacia_rhi::TextureUsages::COPY_SRC
+                | acacia_rhi::TextureUsages::COPY_DST,
+        )
+        .with_label("render2d_frame_fixture"),
     )
 }
 

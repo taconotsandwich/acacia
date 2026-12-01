@@ -1,8 +1,11 @@
-use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyTextureInfo, TextureDescriptor};
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo};
 use acacia_gpu::{
-    BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
-    TextureUsages,
+    GpuDevice,
     test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
+};
+use acacia_rhi::{
+    BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureUsages,
 };
 
 /// Counters belong to a device, and the shared test device also counts the
@@ -22,34 +25,33 @@ fn writes_behind_an_earlier_reader_are_counted_as_staged_transfers() {
     };
     let backend = gpu.backend().name.clone();
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("counted write target"),
-            size: 256,
-            usage: BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "counted write target",
+            256,
+            BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+        ))
         .expect("write target buffer");
     let earlier = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("earlier reader target"),
-            size: 256,
-            usage: BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "earlier reader target",
+            256,
+            BufferUsages::COPY_DST,
+        ))
         .expect("earlier reader target buffer");
     let texture = gpu
-        .create_texture(&TextureDescriptor {
-            label: Some("counted write texture"),
-            size: Extent3d {
-                width: 4,
-                height: 4,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: 4,
+                    height: 4,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                TextureUsages::COPY_DST,
+            )
+            .with_label("counted write texture"),
+        )
         .expect("write target texture");
     gpu.poll_wait().expect("settle resource creation");
 
@@ -71,7 +73,7 @@ fn writes_behind_an_earlier_reader_are_counted_as_staged_transfers() {
             aspect: TextureAspect::All,
         },
         &[7; 64],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(16),
             rows_per_image: Some(4),

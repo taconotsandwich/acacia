@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::Aabb3D;
-use acacia_mesh::VertexFormat;
+use acacia_mesh::MeshVertexAttributes;
 
 fn quad_mesh() -> Mesh {
     // Two triangles forming a unit quad in the XZ plane, normal +Y.
@@ -13,7 +13,7 @@ fn quad_mesh() -> Mesh {
         tangents: Vec::new(),
         indices: vec![0, 1, 2, 0, 2, 3],
         bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 0.0, 1.0)),
-        vertex_format: VertexFormat::PositionNormal,
+        vertex_format: MeshVertexAttributes::PositionNormal,
         lods: Vec::new(),
     }
 }
@@ -29,7 +29,7 @@ fn mesh_sample_data_from_empty_mesh_is_none() {
         tangents: Vec::new(),
         indices: Vec::new(),
         bounds: Aabb3D::ZERO,
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
     assert!(MeshSampleData::from_mesh(&mesh).is_none());
@@ -111,7 +111,7 @@ fn gpu_triangles_without_normals_use_face_normal() {
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(2.0, 0.0, 2.0)),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
     let data = MeshSampleData::from_mesh(&mesh).expect("one triangle");

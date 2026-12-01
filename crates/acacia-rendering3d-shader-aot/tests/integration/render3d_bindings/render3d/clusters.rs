@@ -40,11 +40,15 @@ impl Clusters {
                 0,
                 0,
             ],
-            api::BufferUsages::UNIFORM,
+            acacia_rhi::BufferUsages::UNIFORM,
         );
-        let clusters = buffer("test_light_clusters", &[0, count, 0, 0], api::BufferUsages::STORAGE);
+        let clusters = buffer(
+            "test_light_clusters",
+            &[0, count, 0, 0],
+            acacia_rhi::BufferUsages::STORAGE,
+        );
         let indices = if lights.is_empty() { &[0][..] } else { lights };
-        let indices = buffer("test_light_cluster_indices", indices, api::BufferUsages::STORAGE);
+        let indices = buffer("test_light_cluster_indices", indices, acacia_rhi::BufferUsages::STORAGE);
         Self {
             params,
             clusters,

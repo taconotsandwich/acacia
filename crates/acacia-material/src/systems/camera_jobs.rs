@@ -5,7 +5,7 @@ use acacia_ecs::Active;
 pub(super) struct ActiveCameraSettings {
     pub(super) viewport: CameraViewport,
     pub(super) clear_mode: CameraClearMode,
-    pub(super) color_clear: Option<acacia_gpu::api::Color>,
+    pub(super) color_clear: Option<acacia_rhi::Color>,
     pub(super) clear_depth: bool,
     pub(super) draws_sky: bool,
     pub(super) environment_effects: acacia_render::camera::EnvironmentEffects,
@@ -69,9 +69,9 @@ fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) ->
 
 pub(super) fn camera_settings(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> ActiveCameraSettings {
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode {
-        CameraClearMode::Sky => (Some(acacia_gpu::api::Color::BLACK), true, true),
+        CameraClearMode::Sky => (Some(acacia_rhi::Color::BLACK), true, true),
         CameraClearMode::SolidColor => (
-            Some(acacia_gpu::api::Color {
+            Some(acacia_rhi::Color {
                 r: clear_component(camera.clear_color[0], 0.0),
                 g: clear_component(camera.clear_color[1], 0.0),
                 b: clear_component(camera.clear_color[2], 0.0),
@@ -137,7 +137,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
     best.map(|(_, output)| output).unwrap_or(ActiveCameraSettings {
         viewport: CameraViewport::FULL,
         clear_mode: CameraClearMode::SolidColor,
-        color_clear: Some(acacia_gpu::api::Color::BLACK),
+        color_clear: Some(acacia_rhi::Color::BLACK),
         clear_depth: true,
         draws_sky: false,
         environment_effects: acacia_render::camera::EnvironmentEffects::ALL,

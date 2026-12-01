@@ -1,5 +1,8 @@
 use std::collections::BTreeSet;
 
+#[cfg(feature = "compute")]
+use acacia_gpu::{ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeUniformField, ComputeUniformLayout};
+
 use super::*;
 
 fn fixture() -> Shader {

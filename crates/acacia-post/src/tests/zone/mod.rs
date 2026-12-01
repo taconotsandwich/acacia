@@ -123,7 +123,7 @@ fn a_global_2d_zone_tunes_the_views_of_2d_cameras_only() {
     assert_eq!(tonemap.view_config(&world).contrast, 1.0);
 }
 
-const HDR: acacia_gpu::TextureFormat = acacia_gpu::TextureFormat::Rgba16Float;
+const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// The passes that run when `features` build a view of `world` between a
 /// lighting pass and the presentation of `ldr`, in order.
@@ -133,7 +133,7 @@ fn passes_that_run(world: &World, features: &[&dyn RenderFeature]) -> Vec<String
     for feature in features {
         feature.build(&mut graph, world);
     }
-    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("ldr");
         b.write_to("swapchain");

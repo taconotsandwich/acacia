@@ -76,16 +76,16 @@ pub struct PbrPipelineRes {
     /// metallic-roughness: back-face culled, then crossfade, double-sided,
     /// and crossfade double-sided.
     depth_normal_pipelines: [RenderPipelineRequest; 4],
-    pub camera_bg_layout: BindGroupLayoutHandle,
-    pub media_camera_bg_layout: BindGroupLayoutHandle,
+    pub camera_bg_layout: GpuBindGroupLayoutId,
+    pub media_camera_bg_layout: GpuBindGroupLayoutId,
     pub lighting: LightingLayouts,
     /// The lighting group the forward-opaque and transparent pipelines bind.
     pub forward_lighting: LightingVariant,
     pub opaque_lighting: LightingVariant,
     /// The lighting group the transmissive pipelines bind.
     pub transmissive_lighting: LightingVariant,
-    pub model_bg_layout: BindGroupLayoutHandle,
-    pub material_bg_layout: BindGroupLayoutHandle,
+    pub model_bg_layout: GpuBindGroupLayoutId,
+    pub material_bg_layout: GpuBindGroupLayoutId,
     /// Layout of group 0 of the transmissive pipelines: the camera, then
     /// the mip-pyramided opaque scene texture, its sampler, and the
     /// `SceneColorParams` uniform. Stored raw (not in the `BindGroupStore`);
@@ -139,7 +139,7 @@ impl PbrPipelineRes {
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
         layouts: ForwardPipelineLayouts,
-        material_bg_layout: BindGroupLayoutHandle,
+        material_bg_layout: GpuBindGroupLayoutId,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let target = PipelineTarget::of(target_settings);
@@ -222,10 +222,8 @@ impl PbrPipelineRes {
             .as_ref()
             .map_or_else(|| modules(opaque_lighting), |modules| [&modules[0], &modules[1]]);
 
-        let empty_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("empty"),
-            entries: &[],
-        })?;
+        let empty_layout =
+            gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(Vec::new()).with_label("empty"))?;
 
         let empty_bg = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("empty"),
@@ -256,37 +254,37 @@ impl PbrPipelineRes {
         // it, within the device's sampled-texture limit by
         // `LightingLayouts::variant`.
         let mut scene_color_entries = vec![
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX | acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::VERTEX | acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
             },
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Texture {
-                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                    view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Texture {
+                    sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                    view_dimension: acacia_rhi::TextureViewDimension::D2,
                     multisampled: false,
                 },
                 count: None,
             },
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 2,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
                 count: None,
             },
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 3,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -294,10 +292,9 @@ impl PbrPipelineRes {
             },
         ];
         scene_color_entries.extend(crate::vertex_media::entries().into_iter().skip(1));
-        let scene_color_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("pbr_scene_color_bgl"),
-            entries: &scene_color_entries,
-        })?;
+        let scene_color_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(scene_color_entries.to_vec()).with_label("pbr_scene_color_bgl"),
+        )?;
         let transmissive_pipeline_layout = crate::binding_layouts::GeometryLayouts {
             camera: &scene_color_bg_layout,
             scene: bind_groups.get_layout(layouts.lighting.layout(transmissive_lighting))?,
@@ -320,9 +317,9 @@ impl PbrPipelineRes {
                     layout: &acacia_gpu::api::PipelineLayout,
                     module: &acacia_gpu::api::ShaderModule,
                     entry_point: &str,
-                    targets: &[Option<acacia_gpu::api::ColorTargetState>],
+                    targets: &[Option<acacia_rhi::ColorTargetState>],
                     depth: (bool, acacia_core::CompareFunction),
-                    cull_mode: Option<acacia_gpu::api::Face>| {
+                    cull_mode: Option<acacia_rhi::Face>| {
             RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(layout),
@@ -342,20 +339,20 @@ impl PbrPipelineRes {
                     targets,
                     compilation_options: Default::default(),
                 }),
-                primitive: acacia_gpu::api::PrimitiveState {
-                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
                     cull_mode,
                     ..Default::default()
                 },
-                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(depth.0),
                     depth_compare: Some(depth.1),
-                    stencil: acacia_gpu::api::StencilState::default(),
-                    bias: acacia_gpu::api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: acacia_gpu::api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: sample_count,
                     ..Default::default()
                 },
@@ -370,9 +367,9 @@ impl PbrPipelineRes {
                       layout: &acacia_gpu::api::PipelineLayout,
                       [module, crossfade]: [&acacia_gpu::api::ShaderModule; 2],
                       entry_point: &str,
-                      targets: &[Option<acacia_gpu::api::ColorTargetState>],
+                      targets: &[Option<acacia_rhi::ColorTargetState>],
                       depth: (bool, acacia_core::CompareFunction)| {
-            let back = Some(acacia_gpu::api::Face::Back);
+            let back = Some(acacia_rhi::Face::Back);
             let variant = |suffix: &str, module, cull_mode| {
                 let label = format!("{label}{suffix}");
                 make(&label, layout, module, entry_point, targets, depth, cull_mode)
@@ -385,37 +382,33 @@ impl PbrPipelineRes {
             ])
         };
         let color = |format, blend, write_mask| {
-            Some(acacia_gpu::api::ColorTargetState {
+            Some(acacia_rhi::ColorTargetState {
                 format,
                 blend,
                 write_mask,
             })
         };
-        let all = acacia_gpu::api::ColorWrites::ALL;
+        let all = acacia_rhi::ColorWrites::ALL;
         // albedo, normal, metallic-roughness, emissive, model
         let gbuffer_targets = [
-            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
-            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
-            color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
-            color(acacia_gpu::api::TextureFormat::Rgba16Float, None, all),
-            color(acacia_gpu::api::TextureFormat::Rgba8Uint, None, all),
+            color(acacia_rhi::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_rhi::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_rhi::TextureFormat::Rg16Uint, None, all),
+            color(acacia_rhi::TextureFormat::Rgba16Float, None, all),
+            color(acacia_rhi::TextureFormat::Rgba8Uint, None, all),
         ];
-        let blended = [color(
-            hdr_format,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
-            all,
-        )];
+        let blended = [color(hdr_format, Some(acacia_rhi::BlendState::ALPHA_BLENDING), all)];
         // Forward-opaque and transmissive composite over the deferred `hdr`:
         // no blending, depth-test + depth-write on, and alpha masked out so
         // the deferred pass's `hdr.a` (1.0) survives. Transmissive surfaces
         // are opaque geometry for depth (glass, not alpha blending), so they
         // occlude later passes exactly like forward-opaque draws. Extension
         // lobes are uniform-flag-driven, not new pipeline permutations.
-        let composite = [color(hdr_format, None, acacia_gpu::api::ColorWrites::COLOR)];
+        let composite = [color(hdr_format, None, acacia_rhi::ColorWrites::COLOR)];
         // normal, metallic-roughness, as the G-buffer lays them out
         let depth_normal_targets = [
-            color(acacia_gpu::api::TextureFormat::Rgba16Uint, None, all),
-            color(acacia_gpu::api::TextureFormat::Rg16Uint, None, all),
+            color(acacia_rhi::TextureFormat::Rgba16Uint, None, all),
+            color(acacia_rhi::TextureFormat::Rg16Uint, None, all),
         ];
         let less = acacia_core::CompareFunction::Less;
 
@@ -468,7 +461,7 @@ impl PbrPipelineRes {
             None
         };
         let storage_forward = storage_opaque.as_ref().unwrap_or(&storage_module);
-        let back = Some(acacia_gpu::api::Face::Back);
+        let back = Some(acacia_rhi::Face::Back);
         let static_pipelines = [
             make(
                 "pbr_static_gbuffer",

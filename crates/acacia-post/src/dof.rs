@@ -22,11 +22,12 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, TextureFormat};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::camera::CurrentRenderCamera;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::{RenderGraph, RenderResources, RenderTargetSettings};
 use acacia_render3d::{Camera3D, CameraEffects};
+use acacia_rhi::TextureFormat;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::DepthOfFieldParamsGpu;

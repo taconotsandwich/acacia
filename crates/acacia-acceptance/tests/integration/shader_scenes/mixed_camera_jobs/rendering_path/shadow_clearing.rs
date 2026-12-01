@@ -5,39 +5,40 @@ use super::{FACE, face_view, shadow_occluder, sun, white};
 use acacia_app::FrameExecution;
 use acacia_ecs::{Active, Entity, With, World};
 use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture, TextureViewDescriptor,
-    TextureViewDimension,
+    CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor, TexelCopyBufferInfo,
+    TexelCopyTextureInfo, Texture,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice,
-    PipelineCache, SamplerCache, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat, TextureHandle,
-    TexturePool, TextureStore, TextureUsages,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
+    TextureStore,
 };
 use acacia_light3d::shadow::ShadowUniformBuffer;
 use acacia_light3d::{ShadowConfig, ShadowState};
 use acacia_material::shadow_feature::{ShadowCasters, ShadowDepthPipelineRes, ShadowFeature};
 use acacia_render::{CameraClearMode, MultiviewSupport, RenderFeature, RenderGraph};
 use acacia_render3d::Camera3D;
+use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
+use acacia_rhi::{
+    BufferDataLayout, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, TextureAspect, TextureDimension,
+    TextureFormat, TextureUsages,
+};
 use acacia_shader::ShaderVariantCache;
 use glam::Vec3;
 
-fn seeded_depth(gpu: &GpuDevice, textures: &mut TextureStore, size: u32, layers: u32, value: f32) -> TextureHandle {
+fn seeded_depth(gpu: &GpuDevice, textures: &mut TextureStore, size: u32, layers: u32, value: f32) -> GpuTextureId {
     let handle = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "seeded shadow depth",
-            size: Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            Extent3d {
                 width: size,
                 height: size,
                 depth_or_array_layers: layers,
             },
-            format: TextureFormat::Depth32Float,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Depth32Float,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label("seeded shadow depth"),
     );
     let texture = textures.texture(handle).unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -53,7 +54,7 @@ fn seeded_depth(gpu: &GpuDevice, textures: &mut TextureStore, size: u32, layers:
         encoder.begin_render_pass(&RenderPassDescriptor {
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: &view,
-                depth_ops: Some(Operations {
+                depth_ops: Some(AttachmentOps {
                     load: LoadOp::Clear(value),
                     store: StoreOp::Store,
                 }),
@@ -69,11 +70,11 @@ fn seeded_depth(gpu: &GpuDevice, textures: &mut TextureStore, size: u32, layers:
 fn depths(gpu: &GpuDevice, texture: &Texture, size: u32, layers: u32) -> Vec<f32> {
     let row = (size * 4).div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("shadow depth readback"),
-            size: u64::from(row * size * layers),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "shadow depth readback",
+            u64::from(row * size * layers),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("read shadow depth"),
@@ -87,7 +88,7 @@ fn depths(gpu: &GpuDevice, texture: &Texture, size: u32, layers: u32) -> Vec<f32
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(row),
                 rows_per_image: Some(size),
@@ -250,8 +251,8 @@ fn shadow_array_first_writer_clears_dont_clear_depth_without_casters() {
 }
 
 struct ReceiverFrame {
-    depth: TextureHandle,
-    albedo: TextureHandle,
+    depth: GpuTextureId,
+    albedo: GpuTextureId,
     submitted_entities: Vec<u32>,
     clears_depth: bool,
 }
@@ -327,11 +328,11 @@ impl RenderFeature for ReceiverObserver {
 
 fn packed_albedo_pixel(gpu: &GpuDevice, texture: &Texture, x: u32, y: u32) -> [u8; 4] {
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("packed receiver albedo"),
-            size: 8,
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "packed receiver albedo",
+            8,
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("read packed receiver albedo"),
@@ -340,12 +341,12 @@ fn packed_albedo_pixel(gpu: &GpuDevice, texture: &Texture, x: u32, y: u32) -> [u
         TexelCopyTextureInfo {
             texture,
             mip_level: 0,
-            origin: acacia_gpu::Origin3d { x, y, z: 0 },
+            origin: acacia_rhi::Origin3d { x, y, z: 0 },
             aspect: TextureAspect::All,
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: None,
                 rows_per_image: None,

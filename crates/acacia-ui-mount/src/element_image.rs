@@ -18,10 +18,10 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture};
 use acacia_gpu::{
-    Extent3d, GpuDevice, Handle, Origin3d, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureFormat,
-    Tex2DRegistry, TextureAspect, TextureConsumer, TextureExchangeDescriptor, TextureFormat, TextureHandle,
-    TextureProducer, TextureStore, TextureUsages, texture_exchange,
+    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry,
+    TextureConsumer, TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
 };
+use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicSourceFormat,
     UiDynamicSourceId, UiDynamicTextureFrame,
@@ -267,7 +267,9 @@ fn check(world: &World, image: UiElementImage) -> Result<(), UiElementImageRefus
             let targets = world.get_resource::<RenderTextureRegistry>();
             let target = targets
                 .as_deref()
-                .and_then(|targets| targets.get(Handle::<RenderTexture>::from_bits(bits)))
+                .and_then(|targets| {
+                    targets.get(Handle::<RenderTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                })
                 .ok_or(UiElementImageRefusal::UnknownRenderTexture)?;
             if target.format.color_format() != IMAGE_FORMAT || target.sample_count != 1 {
                 return Err(UiElementImageRefusal::UnsupportedFormat);
@@ -277,7 +279,9 @@ fn check(world: &World, image: UiElementImage) -> Result<(), UiElementImageRefus
             let textures = world.get_resource::<Tex2DRegistry>();
             let texture = textures
                 .as_deref()
-                .and_then(|textures| textures.get(Handle::<RuntimeTexture>::from_bits(bits)))
+                .and_then(|textures| {
+                    textures.get(Handle::<RuntimeTexture>::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                })
                 .ok_or(UiElementImageRefusal::UnknownTexture)?;
             if texture.format != RuntimeTextureFormat::RGBA8Srgb {
                 return Err(UiElementImageRefusal::UnsupportedFormat);
@@ -301,21 +305,33 @@ impl Registries<'_> {
     /// Whether the texture `image` names is still registered.
     fn holds(&self, image: UiElementImage) -> bool {
         match image {
-            UiElementImage::RenderTexture(bits) => self
-                .targets
-                .is_some_and(|targets| targets.get(Handle::from_bits(bits)).is_some()),
-            UiElementImage::Texture(bits) => self
-                .textures
-                .is_some_and(|textures| textures.get(Handle::from_bits(bits)).is_some()),
+            UiElementImage::RenderTexture(bits) => self.targets.is_some_and(|targets| {
+                targets
+                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                    .is_some()
+            }),
+            UiElementImage::Texture(bits) => self.textures.is_some_and(|textures| {
+                textures
+                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))
+                    .is_some()
+            }),
         }
     }
 
     /// The GPU texture holding `image`'s pixels, once there is one: a render
     /// texture no camera has drawn into yet has none.
-    fn gpu_texture(&self, image: UiElementImage) -> Option<TextureHandle> {
+    fn gpu_texture(&self, image: UiElementImage) -> Option<GpuTextureId> {
         match image {
-            UiElementImage::RenderTexture(bits) => self.targets?.get(Handle::from_bits(bits))?.color_texture,
-            UiElementImage::Texture(bits) => self.textures?.get(Handle::from_bits(bits))?.gpu_texture,
+            UiElementImage::RenderTexture(bits) => {
+                self.targets?
+                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?
+                    .color_texture
+            }
+            UiElementImage::Texture(bits) => {
+                self.textures?
+                    .get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER))?
+                    .gpu_texture
+            }
         }
     }
 }

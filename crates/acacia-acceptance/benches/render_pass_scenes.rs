@@ -68,9 +68,9 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
 }
 fn backend(gpu: &GpuDevice) -> ShaderBackend {
     match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
-        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
-        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        acacia_rhi::BackendId::METAL => ShaderBackend::Metal,
+        acacia_rhi::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_rhi::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported render pass scene backend: {backend:?}"),
     }
 }

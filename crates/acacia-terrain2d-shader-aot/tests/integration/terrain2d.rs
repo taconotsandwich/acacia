@@ -4,7 +4,8 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform2D;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, ImageLoader, Texture};
 use acacia_light2d::{LightActive2D, LightPlugin2D, LightRenderFeature2D};
 use acacia_loader::AssetServer;
@@ -14,6 +15,10 @@ use acacia_render::{
 };
 use acacia_render2d::{
     Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin, SpritesFeature, TextureAtlas,
+};
+use acacia_rhi::{
+    BufferDataLayout, BufferDescriptor, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Origin3d, TextureAspect,
+    TextureFormat,
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -36,7 +41,7 @@ fn image(server: &AssetServer, rgba: [u8; 4]) -> AssetId {
     id
 }
 
-fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) -> (App, TextureHandle, TextureHandle) {
+fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) -> (App, GpuTextureId, GpuTextureId) {
     let registries = [
         ("acacia-render2d", acacia_render2d::RENDER2D_SHADER_VARIANTS),
         ("acacia-terrain2d", SHAPE_SHADER_VARIANTS),
@@ -73,7 +78,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
             gpu,
             atlas_texture,
             &[255, 0, 0, 255].repeat((SIZE * SIZE) as usize),
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(SIZE * 4),
                 rows_per_image: Some(SIZE),
@@ -149,7 +154,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     (app, color, normal)
 }
 
-fn draw(app: &mut App, gpu: &GpuDevice, color: TextureHandle, normal: TextureHandle) -> TextureStore {
+fn draw(app: &mut App, gpu: &GpuDevice, color: GpuTextureId, normal: GpuTextureId) -> TextureStore {
     app.run_frame(FrameExecution::RenderOnly);
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, color);
@@ -199,11 +204,11 @@ fn terrain2d_square_draws_fill_below_its_top_edge() {
 
 fn read_normal(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, x: u32, y: u32) -> [f32; 4] {
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("terrain2d.normal_readback"),
-            size: u64::from(COPY_BYTES_PER_ROW_ALIGNMENT),
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "terrain2d.normal_readback",
+            u64::from(COPY_BYTES_PER_ROW_ALIGNMENT),
+            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("terrain2d.normal_readback"),
@@ -217,7 +222,7 @@ fn read_normal(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, x: u32, y: u
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(COPY_BYTES_PER_ROW_ALIGNMENT),
                 rows_per_image: Some(1),

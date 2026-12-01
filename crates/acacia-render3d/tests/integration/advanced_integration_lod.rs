@@ -8,9 +8,9 @@
 
 use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes};
 use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::visibility::VisibilityBitset3D;
@@ -33,7 +33,7 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: Vec::new(),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
         lods: Vec::new(),
     };
@@ -65,10 +65,10 @@ fn make_world() -> World {
     // constant so the distance math in these tests remains accurate.
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         1920,
         VIEWPORT_HEIGHT as u32,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     ));
     world
 }

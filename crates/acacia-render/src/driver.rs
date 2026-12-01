@@ -1,8 +1,8 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, RenderTexture, RenderTextureRegistry,
-    SamplerCache, TextureHandle, TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, RenderTexture,
+    RenderTextureRegistry, SamplerCache, TexturePool, TextureStore,
 };
 
 mod execute;
@@ -504,7 +504,7 @@ fn resolve_output_target(
     world: &mut World,
     frame_target: &FrameTarget,
     target_texture: Option<u64>,
-) -> Option<(TextureHandle, u32, u32)> {
+) -> Option<(GpuTextureId, u32, u32)> {
     let Some(handle_bits) = target_texture else {
         return Some((frame_target.texture, frame_target.width, frame_target.height));
     };
@@ -520,7 +520,8 @@ fn resolve_output_target(
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut render_textures = world.remove_resource::<RenderTextureRegistry>().unwrap();
-    let handle: acacia_gpu::Handle<RenderTexture> = acacia_gpu::Handle::from_bits(handle_bits);
+    let handle: acacia_rhi::Handle<RenderTexture> =
+        acacia_rhi::Handle::from_bits(handle_bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
     let target = render_textures.ensure_gpu_target(handle, &gpu, &mut textures);
     if target.is_none() {
         tracing::error!("camera render target handle {handle_bits} is invalid");

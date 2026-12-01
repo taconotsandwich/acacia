@@ -72,7 +72,7 @@ impl RenderFeature for CompositeFeature {
                     .get("swapchain")
                     .and_then(|id| res.allocations.texture_handle(*id))
                     .and_then(|handle| res.textures.format(handle).ok())
-                    .unwrap_or(acacia_gpu::api::TextureFormat::Rgba8UnormSrgb);
+                    .unwrap_or(acacia_rhi::TextureFormat::Rgba8UnormSrgb);
 
                 let Ok(bind_group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                     label: Some("composite_bg"),

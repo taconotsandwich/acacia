@@ -1,11 +1,11 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, World};
-use acacia_gpu::api::Color;
 use acacia_render::camera::Renderer2DId;
 use acacia_render::{
     CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs,
     RenderOutputDescriptor, RenderViewSpace,
 };
+use acacia_rhi::Color;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::*;

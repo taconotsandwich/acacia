@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor};
-use acacia_gpu::{BufferUsages, GpuDevice, test_helpers::try_init_gpu};
+use acacia_gpu::api::CommandEncoderDescriptor;
+use acacia_gpu::{GpuDevice, test_helpers::try_init_gpu};
+use acacia_rhi::{BufferDescriptor, BufferUsages};
 
 #[test]
 fn linked_backend_preserves_concurrently_recorded_packet_order() {
@@ -11,11 +12,11 @@ fn linked_backend_preserves_concurrently_recorded_packet_order() {
     let backend_name = gpu.backend().name.clone();
     let gpu = Arc::new(gpu);
     let buffer = Arc::new(
-        gpu.create_buffer(&BufferDescriptor {
-            label: Some("ordered concurrent recording target"),
-            size: 4,
-            usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        })
+        gpu.create_buffer(&BufferDescriptor::labeled(
+            "ordered concurrent recording target",
+            4,
+            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+        ))
         .expect("recording target buffer"),
     );
 
@@ -80,11 +81,11 @@ fn submit_marker(gpu: &GpuDevice, index: u32) -> acacia_rhi::SubmissionId {
         label: Some("parallel submission marker"),
     });
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("parallel submission target"),
-            size: 4,
-            usage: BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "parallel submission target",
+            4,
+            BufferUsages::COPY_DST,
+        ))
         .expect("parallel submission target buffer");
     encoder.write_buffer(&buffer, 0, &index.to_le_bytes());
     gpu.submit(encoder.finish()).expect("parallel marker submission")

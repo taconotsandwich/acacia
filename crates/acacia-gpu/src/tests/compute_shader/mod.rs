@@ -65,8 +65,7 @@ fn baked_compute_package(
         })
         .collect();
     let shader = ShaderArtifactPackage::new(vec![artifact], entries, Vec::new()).unwrap();
-    ComputeShaderPackage::new(
-        shader,
+    let metadata = ComputeShaderMetadata::new(
         kernels,
         uniforms,
         storage_buffers,
@@ -74,7 +73,8 @@ fn baked_compute_package(
         textures,
         uniform_size,
     )
-    .unwrap()
+    .unwrap();
+    ComputeShaderPackage::new(shader, metadata).unwrap()
 }
 
 fn kernel(name: &str, workgroup_size: [u32; 3], bindings: &[u32]) -> ComputeKernelDescriptor {

@@ -3,10 +3,17 @@ use std::collections::BTreeSet;
 
 use acacia_core::FilterMode;
 use acacia_ecs::World;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePipeline, ComputePipelineDescriptor,
+    PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor,
+};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{EnvironmentEffects, RenderGraph, ResourceSizing, camera::CurrentRenderCameraOutput};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, SamplerDescriptor, ShaderStages,
+    StorageTextureAccess, TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::AtmosphereLuts;
@@ -47,10 +54,9 @@ impl AerialGpu {
         for entry in &mut entries {
             entry.visibility = ShaderStages::COMPUTE;
         }
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("atmosphere aerial"),
-            entries: &entries,
-        })?;
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("atmosphere aerial"),
+        )?;
         let package = library.package(&VariantKey::new("sky_aerial_volume", BTreeSet::new()))?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("atmosphere aerial"),
@@ -70,7 +76,7 @@ impl AerialGpu {
             cache: None,
         })?;
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("atmosphere aerial"),
+            label: Some("atmosphere aerial".into()),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             ..Default::default()

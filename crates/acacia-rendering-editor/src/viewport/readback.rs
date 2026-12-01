@@ -2,12 +2,11 @@ macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use std::sync::mpsc::{self, TryRecvError};
 
-use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture,
-};
-use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, GpuError, MemoryIntent,
-    Origin3d, TexelCopyBufferLayout, TextureAspect,
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture};
+use acacia_rhi::BufferDescriptor;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BufferDataLayout, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, MemoryIntent, Origin3d, TextureAspect,
 };
 
 #[doc(hidden)]
@@ -93,13 +92,13 @@ $test_visibility fn start_texture_readback(
         * COPY_BYTES_PER_ROW_ALIGNMENT;
     let readback_size = u64::from(padded_bytes_per_row) * u64::from(height);
 
-    let staging = gpu.create_buffer_with_memory(
-        &BufferDescriptor {
-            label: Some("editor_viewport_async_readback"),
-            size: readback_size,
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        },
-        Some(MemoryIntent::CpuReadback),
+    let staging = gpu.create_buffer(
+        &BufferDescriptor::labeled(
+            "editor_viewport_async_readback",
+            readback_size,
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        )
+        .with_memory(MemoryIntent::CpuReadback),
     )?;
 
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -114,7 +113,7 @@ $test_visibility fn start_texture_readback(
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(padded_bytes_per_row),
                 rows_per_image: Some(height),

@@ -1,6 +1,7 @@
 use super::{CanvasMode, SIZE, assert_pixel, pixel, render_configured};
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
+use acacia_rhi::TextureFormat;
 use acacia_ui_mount::{
     UiDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},

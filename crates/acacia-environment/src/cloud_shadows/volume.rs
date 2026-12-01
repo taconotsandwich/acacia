@@ -1,9 +1,11 @@
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore, api::*};
+use acacia_gpu::api::{Texture, TextureView};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
+use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 
 pub(super) struct Volume {
     pub texture: Texture,
     pub view: TextureView,
-    pub handle: TextureHandle,
+    pub handle: GpuTextureId,
     pub side: u32,
 }
 
@@ -17,16 +19,15 @@ impl Volume {
             height: side,
             depth_or_array_layers: side,
         };
-        let texture = gpu.create_texture(&TextureDescriptor {
-            label: Some("cloud shadow transmission"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D3,
-            format: TextureFormat::R32Float,
-            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &TextureDescriptor::new(
+                size,
+                TextureDimension::D3,
+                TextureFormat::R32Float,
+                TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+            )
+            .with_label("cloud shadow transmission"),
+        )?;
         let handle = store.import_external(&texture, TextureFormat::R32Float, size, 1);
         let view = match store.view(handle) {
             Ok(view) => view.clone(),

@@ -1,14 +1,14 @@
-use super::{Mesh, ModelMesh, VertexFormat, generate_tangents};
+use super::{Mesh, MeshVertexAttributes, ModelMesh, generate_tangents};
 use acacia_mesh::bounds_from_positions;
 
 pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
     let uvs = mesh.uv_sets.first().cloned().unwrap_or_default();
     let vertex_format = if !uvs.is_empty() {
-        VertexFormat::PositionNormalUv
+        MeshVertexAttributes::PositionNormalUv
     } else if !mesh.normals.is_empty() {
-        VertexFormat::PositionNormal
+        MeshVertexAttributes::PositionNormal
     } else {
-        VertexFormat::Position
+        MeshVertexAttributes::Position
     };
     Mesh {
         positions: mesh.positions.clone(),

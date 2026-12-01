@@ -1,7 +1,18 @@
 //! All encoded controls traverse actual R16Float storage and the shared decoder.
 use std::collections::BTreeSet;
 
-use acacia_gpu::{GpuDevice, api::*};
+use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindingResource, FragmentState, PipelineLayoutDescriptor,
+    RenderPassColorAttachment, RenderPassDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    TexelCopyBufferInfo, TexelCopyTextureInfo, Texture, VertexState,
+};
+use acacia_rhi::{
+    AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, BufferDescriptor,
+    BufferUsages, Color, ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState, Origin3d, PrimitiveState,
+    ShaderStages, StoreOp, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType,
+    TextureUsages, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 
 const WIDTH: u32 = 256;
@@ -46,9 +57,8 @@ pub fn qualify(gpu: &GpuDevice) {
     let view = payload.create_view(&Default::default());
     let decoded_view = decoded.create_view(&Default::default());
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("subsurface_payload_decode"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -57,8 +67,9 @@ pub fn qualify(gpu: &GpuDevice) {
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("subsurface_payload_decode"),
+        )
         .unwrap();
     let group = gpu
         .create_bind_group(&BindGroupDescriptor {
@@ -128,7 +139,7 @@ pub fn qualify(gpu: &GpuDevice) {
             view: if decode { &decoded_view } else { &view },
             depth_slice: None,
             resolve_target: None,
-            ops: Operations {
+            ops: AttachmentOps {
                 load: LoadOp::Clear(Color::TRANSPARENT),
                 store: StoreOp::Store,
             },
@@ -144,11 +155,11 @@ pub fn qualify(gpu: &GpuDevice) {
         pass.draw(0..3, 0..1);
     }
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("subsurface_payload_bits"),
-            size: u64::from(WIDTH * HEIGHT * 2),
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "subsurface_payload_bits",
+            u64::from(WIDTH * HEIGHT * 2),
+            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        ))
         .unwrap();
     encoder.copy_texture_to_buffer(
         TexelCopyTextureInfo {
@@ -159,7 +170,7 @@ pub fn qualify(gpu: &GpuDevice) {
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(WIDTH * 2),
                 rows_per_image: Some(HEIGHT),
@@ -207,19 +218,18 @@ pub fn qualify(gpu: &GpuDevice) {
 }
 
 fn texture(gpu: &GpuDevice, format: TextureFormat) -> Texture {
-    gpu.create_texture(&TextureDescriptor {
-        label: Some("subsurface_payload_storage"),
-        size: Extent3d {
-            width: WIDTH,
-            height: HEIGHT,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: WIDTH,
+                height: HEIGHT,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            format,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+        )
+        .with_label("subsurface_payload_storage"),
+    )
     .unwrap()
 }

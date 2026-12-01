@@ -116,8 +116,8 @@ pub struct LineGpuResources {
     vertices: StreamedBuffer,
     indices: StreamedBuffer,
     frame: Option<LineGpuFrame>,
-    color_format: acacia_gpu::api::TextureFormat,
-    depth_format: acacia_gpu::api::TextureFormat,
+    color_format: acacia_rhi::TextureFormat,
+    depth_format: acacia_rhi::TextureFormat,
     sample_count: u32,
 }
 
@@ -127,8 +127,8 @@ impl LineGpuResources {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        color_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
         sample_count: u32,
     ) -> Result<Self, ShaderError> {
         let package = shaders.package(&VariantKey::new("line", BTreeSet::new()))?.clone();
@@ -136,19 +136,19 @@ impl LineGpuResources {
             label: Some("acacia.line.shader"),
             package: &package,
         })?;
-        let view_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("acacia.line.view_layout"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+        let view_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::VERTEX,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("acacia.line.view_layout"),
+        )?;
         let pipeline_layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
             label: Some("acacia.line.pipeline_layout"),
             bind_group_layouts: &[Some(&view_layout)],
@@ -166,26 +166,26 @@ impl LineGpuResources {
             fragment: Some(acacia_gpu::api::FragmentState {
                 module: &shader,
                 entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
+                targets: &[Some(acacia_rhi::ColorTargetState {
                     format: color_format,
                     blend: Some(alpha_blend()),
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    write_mask: acacia_rhi::ColorWrites::ALL,
                 })],
                 compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
             }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            primitive: acacia_rhi::PrimitiveState {
+                topology: acacia_rhi::PrimitiveTopology::TriangleList,
                 cull_mode: None,
                 ..Default::default()
             },
-            depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+            depth_stencil: Some(acacia_rhi::DepthStencilState {
                 format: depth_format,
                 depth_write_enabled: Some(false),
                 depth_compare: Some(acacia_core::CompareFunction::LessEqual),
-                stencil: acacia_gpu::api::StencilState::default(),
-                bias: acacia_gpu::api::DepthBiasState::default(),
+                stencil: acacia_rhi::StencilState::default(),
+                bias: acacia_rhi::DepthBiasState::default(),
             }),
-            multisample: acacia_gpu::api::MultisampleState {
+            multisample: acacia_rhi::MultisampleState {
                 count: sample_count,
                 mask: !0,
                 alpha_to_coverage_enabled: false,
@@ -197,9 +197,9 @@ impl LineGpuResources {
         Ok(Self {
             pipeline,
             view_layout,
-            view: StreamedBuffer::new("acacia.line.view_buffer", acacia_gpu::api::BufferUsages::UNIFORM),
-            vertices: StreamedBuffer::new("acacia.line.vertex_buffer", acacia_gpu::api::BufferUsages::VERTEX),
-            indices: StreamedBuffer::new("acacia.line.index_buffer", acacia_gpu::api::BufferUsages::INDEX),
+            view: StreamedBuffer::new("acacia.line.view_buffer", acacia_rhi::BufferUsages::UNIFORM),
+            vertices: StreamedBuffer::new("acacia.line.vertex_buffer", acacia_rhi::BufferUsages::VERTEX),
+            indices: StreamedBuffer::new("acacia.line.index_buffer", acacia_rhi::BufferUsages::INDEX),
             frame: None,
             color_format,
             depth_format,
@@ -232,7 +232,7 @@ impl LineGpuResources {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &frame.view_bind_group, &[]);
         pass.set_vertex_buffer(0, frame.vertex_buffer.slice(..));
-        pass.set_index_buffer(frame.index_buffer.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(frame.index_buffer.slice(..), acacia_rhi::IndexFormat::Uint32);
         for draw in &frame.draws {
             let index_end = draw.index_start + draw.index_count;
             pass.draw_indexed(draw.index_start..index_end, 0, 0..1);
@@ -241,8 +241,8 @@ impl LineGpuResources {
 
     pub fn matches(
         &self,
-        color_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
         sample_count: u32,
     ) -> bool {
         self.color_format == color_format && self.depth_format == depth_format && self.sample_count == sample_count
@@ -377,7 +377,7 @@ fn build_gpu_upload(lists: &LineDrawLists) -> LineGpuUpload {
     upload
 }
 
-pub(crate) fn line_color_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
+pub(crate) fn line_color_format(world: &World, target: &str) -> acacia_rhi::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
@@ -392,49 +392,49 @@ pub(crate) fn line_color_format(world: &World, target: &str) -> acacia_gpu::api:
     }
 }
 
-fn alpha_blend() -> acacia_gpu::api::BlendState {
-    acacia_gpu::api::BlendState {
-        color: acacia_gpu::api::BlendComponent {
-            src_factor: acacia_gpu::api::BlendFactor::SrcAlpha,
-            dst_factor: acacia_gpu::api::BlendFactor::OneMinusSrcAlpha,
-            operation: acacia_gpu::api::BlendOperation::Add,
+fn alpha_blend() -> acacia_rhi::BlendState {
+    acacia_rhi::BlendState {
+        color: acacia_rhi::BlendComponent {
+            src_factor: acacia_rhi::BlendFactor::SrcAlpha,
+            dst_factor: acacia_rhi::BlendFactor::OneMinusSrcAlpha,
+            operation: acacia_rhi::BlendOperation::Add,
         },
-        alpha: acacia_gpu::api::BlendComponent {
-            src_factor: acacia_gpu::api::BlendFactor::One,
-            dst_factor: acacia_gpu::api::BlendFactor::OneMinusSrcAlpha,
-            operation: acacia_gpu::api::BlendOperation::Add,
+        alpha: acacia_rhi::BlendComponent {
+            src_factor: acacia_rhi::BlendFactor::One,
+            dst_factor: acacia_rhi::BlendFactor::OneMinusSrcAlpha,
+            operation: acacia_rhi::BlendOperation::Add,
         },
     }
 }
 
-fn ribbon_vertex_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
-    const ATTRIBUTES: [acacia_gpu::api::VertexAttribute; 4] = [
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x3,
+fn ribbon_vertex_layout() -> acacia_rhi::VertexBufferLayout {
+    const ATTRIBUTES: [acacia_rhi::VertexAttribute; 4] = [
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x3,
             offset: 0,
             shader_location: 0,
         },
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x3,
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x3,
             offset: 12,
             shader_location: 1,
         },
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x2,
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x2,
             offset: 24,
             shader_location: 2,
         },
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x4,
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x4,
             offset: 32,
             shader_location: 3,
         },
     ];
-    acacia_gpu::api::VertexBufferLayout {
-        array_stride: size_of::<RibbonVertex>() as u64,
-        step_mode: acacia_gpu::api::VertexStepMode::Vertex,
-        attributes: &ATTRIBUTES,
-    }
+    acacia_rhi::VertexBufferLayout::new(
+        size_of::<RibbonVertex>() as u64,
+        acacia_rhi::VertexStepMode::Vertex,
+        ATTRIBUTES.to_vec(),
+    )
 }
 
 #[cfg(test)]

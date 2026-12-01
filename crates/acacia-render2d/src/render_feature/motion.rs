@@ -4,14 +4,16 @@ use std::sync::{Mutex, PoisonError};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingType, Buffer, BufferBindingType, BufferUsages, RenderPass, RenderPipeline, ShaderStages, TextureFormat,
-    VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, Buffer, RenderPass, RenderPipeline,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer, TextureStore};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderResources};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
+    TextureFormat, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::{Pod, Zeroable};
 
@@ -66,7 +68,7 @@ impl SpriteMotionState {
     }
 }
 
-pub(crate) fn previous_vertex_layout() -> VertexBufferLayout<'static> {
+pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
     const ATTRIBUTES: &[VertexAttribute] = &[
         VertexAttribute {
             format: VertexFormat::Float32x3,
@@ -84,11 +86,11 @@ pub(crate) fn previous_vertex_layout() -> VertexBufferLayout<'static> {
             shader_location: 11,
         },
     ];
-    VertexBufferLayout {
-        array_stride: std::mem::size_of::<SpriteInstance>() as u64,
-        step_mode: VertexStepMode::Instance,
-        attributes: ATTRIBUTES,
-    }
+    VertexBufferLayout::new(
+        std::mem::size_of::<SpriteInstance>() as u64,
+        VertexStepMode::Instance,
+        ATTRIBUTES.to_vec(),
+    )
 }
 
 pub(super) fn build(graph: &mut RenderGraph, world: &World, depth: Option<TextureFormat>) {
@@ -238,9 +240,8 @@ impl MotionGpu {
         sprites: &SpriteRenderResources,
         target: Target,
     ) -> Result<Self, ShaderError> {
-        let motion_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("world sprite motion view"),
-            entries: &[BindGroupLayoutEntry {
+        let motion_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::VERTEX,
                 ty: BindingType::Buffer {
@@ -249,8 +250,9 @@ impl MotionGpu {
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("world sprite motion view"),
+        )?;
         let shader = compile_sprite_shader(
             gpu,
             shaders,

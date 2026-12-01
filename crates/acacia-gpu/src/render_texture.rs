@@ -1,10 +1,11 @@
 use acacia_ecs::Resource;
 
-use crate::api::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
+use acacia_rhi::{Extent3d, Handle, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
+
 use crate::device::GpuDevice;
-use crate::handle::Handle;
+use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
-use crate::texture_store::{TextureDescriptor, TextureStore};
+use crate::texture_store::TextureStore;
 
 /// A render target texture for offscreen rendering.
 pub struct RenderTexture {
@@ -12,14 +13,14 @@ pub struct RenderTexture {
     pub height: u32,
     pub format: RenderTextureFormat,
     pub sample_count: u32,
-    pub color_texture: Option<crate::TextureHandle>,
-    pub depth_texture: Option<crate::TextureHandle>,
+    pub color_texture: Option<GpuTextureId>,
+    pub depth_texture: Option<GpuTextureId>,
 }
 
 /// GPU-backed color target for an offscreen render texture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RenderTextureTarget {
-    pub color_texture: crate::TextureHandle,
+    pub color_texture: GpuTextureId,
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
@@ -170,19 +171,18 @@ impl RenderTextureRegistry {
                 }
                 let color_texture = textures.create(
                     gpu,
-                    &TextureDescriptor {
-                        label: "render_texture_color",
-                        size: Extent3d {
+                    &TextureDescriptor::new(
+                        Extent3d {
                             width: rt.width,
                             height: rt.height,
                             depth_or_array_layers: 1,
                         },
-                        format: rt.format.color_format(),
+                        TextureDimension::D2,
+                        rt.format.color_format(),
                         usage,
-                        mip_level_count: 1,
-                        sample_count: rt.sample_count,
-                        dimension: TextureDimension::D2,
-                    },
+                    )
+                    .with_sample_count(rt.sample_count)
+                    .with_label("render_texture_color"),
                 );
                 rt.color_texture = Some(color_texture);
                 color_texture

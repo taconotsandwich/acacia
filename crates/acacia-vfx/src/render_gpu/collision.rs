@@ -89,7 +89,7 @@ fn update_collision(
         let uniform = FrameUpload::new(
             gpu,
             "acacia.particles.gpu.collision",
-            acacia_gpu::api::BufferUsages::UNIFORM,
+            acacia_rhi::BufferUsages::UNIFORM,
             bytemuck::bytes_of(&step),
         )?;
         slot.collision = Some(CollisionSlot {

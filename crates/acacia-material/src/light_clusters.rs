@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroupLayout, ComputePipeline, ShaderArtifactPackage};
-use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, GpuDeviceId};
+use acacia_gpu::{GpuBindGroupLayoutId, GpuDevice, GpuDeviceId};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
@@ -219,12 +219,12 @@ impl RenderFeature for LightClustersFeature {
             b.read_buffer("light_cluster_params");
             b.write_buffer(
                 "light_clusters",
-                acacia_gpu::api::BufferUsages::STORAGE,
+                acacia_rhi::BufferUsages::STORAGE,
                 clusters_size.max(std::mem::size_of::<LightClusterGpu>() as u64),
             );
             b.write_buffer(
                 "light_cluster_indices",
-                acacia_gpu::api::BufferUsages::STORAGE,
+                acacia_rhi::BufferUsages::STORAGE,
                 indices_size.max(std::mem::size_of::<u32>() as u64),
             );
             b.set_compute_execute_with_world(move |ctx, world, res| {
@@ -328,7 +328,7 @@ struct ClusterPipelineCache {
 struct ClusterPipelineKey {
     device: GpuDeviceId,
     /// The camera and light bind group layouts.
-    scene_layouts: [BindGroupLayoutHandle; 2],
+    scene_layouts: [GpuBindGroupLayoutId; 2],
 }
 
 struct ClusterPipeline {
@@ -385,22 +385,22 @@ fn build_cluster_pipeline(
     shader_package: &ShaderArtifactPackage,
 ) -> Option<ClusterPipeline> {
     let [camera_layout, light_layout] = layouts;
-    let Ok(cluster_layout) = device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("light_clusters_compute"),
-        entries: &[
+    let Ok(cluster_layout) = device.create_bind_group_layout(
+        &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             storage_entry(0, true),
             storage_entry(1, false),
             storage_entry(2, false),
-            acacia_gpu::api::BindGroupLayoutEntry {
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+            acacia_rhi::BindGroupLayoutEntry {
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 ..storage_entry(3, true)
             },
-        ],
-    }) else {
+        ])
+        .with_label("light_clusters_compute"),
+    ) else {
         tracing::warn!("light_clusters: cluster layout creation failed");
         return None;
     };
@@ -434,7 +434,7 @@ fn build_cluster_pipeline(
         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("cluster_empty_reflection_probes"),
             contents: bytemuck::bytes_of(&crate::reflections::GpuReflectionTable::default()),
-            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })
         .ok()?;
     Some(ClusterPipeline {
@@ -464,12 +464,12 @@ fn div_ceil(value: u32, divisor: u32) -> u32 {
     value.saturating_add(divisor.saturating_sub(1)) / divisor.max(1)
 }
 
-fn storage_entry(binding: u32, read_only: bool) -> acacia_gpu::api::BindGroupLayoutEntry {
-    acacia_gpu::api::BindGroupLayoutEntry {
+fn storage_entry(binding: u32, read_only: bool) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
         binding,
-        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-        ty: acacia_gpu::api::BindingType::Buffer {
-            ty: acacia_gpu::api::BufferBindingType::Storage { read_only },
+        visibility: acacia_rhi::ShaderStages::COMPUTE,
+        ty: acacia_rhi::BindingType::Buffer {
+            ty: acacia_rhi::BufferBindingType::Storage { read_only },
             has_dynamic_offset: false,
             min_binding_size: None,
         },

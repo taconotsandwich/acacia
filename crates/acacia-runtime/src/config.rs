@@ -22,7 +22,7 @@ impl Default for RuntimeGraphicsConfig {
 impl RuntimeGraphicsConfig {
     pub(crate) fn to_gpu_config(&self) -> acacia_gpu::GraphicsConfig {
         acacia_gpu::GraphicsConfig {
-            adapter: acacia_gpu::AdapterSelection {
+            adapter: acacia_rhi::AdapterSelection {
                 preference: self.device_preference,
                 software: self.software_adapter,
             },

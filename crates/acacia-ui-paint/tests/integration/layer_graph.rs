@@ -272,21 +272,19 @@ fn execute_layered_graph(gpu: &acacia_gpu::GpuDevice, world: World) {
 
     let output = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "ldr",
-            size: acacia_gpu::Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: TARGET,
                 height: TARGET,
                 depth_or_array_layers: 1,
             },
-            format: acacia_gpu::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                | acacia_gpu::TextureUsages::COPY_SRC
-                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::TextureDimension::D2,
-        },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT
+                | acacia_rhi::TextureUsages::COPY_SRC
+                | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("ldr"),
     );
 
     let mut graph = RenderGraph::new(TARGET, TARGET);

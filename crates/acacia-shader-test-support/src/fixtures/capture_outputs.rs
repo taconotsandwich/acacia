@@ -1,14 +1,15 @@
 use acacia_ecs::World;
-use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
-use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, Handle, Origin3d, RenderTexture,
-    RenderTextureRegistry, TexelCopyBufferLayout, TextureAspect, TextureHandle, TextureStore,
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
+use acacia_gpu::{GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, TextureStore};
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::{
+    BufferDataLayout, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, Handle, Origin3d, TextureAspect,
 };
 
 const CAPTURE_WIDTH: u32 = 32;
 const CAPTURE_HEIGHT: u32 = 24;
 
-pub(crate) fn initialize_capture(world: &mut World, gpu: &GpuDevice, handle: Handle<RenderTexture>) -> TextureHandle {
+pub(crate) fn initialize_capture(world: &mut World, gpu: &GpuDevice, handle: Handle<RenderTexture>) -> GpuTextureId {
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut targets = world.remove_resource::<RenderTextureRegistry>().unwrap();
     let target = targets.ensure_gpu_target(handle, gpu, &mut textures).unwrap();
@@ -20,7 +21,7 @@ pub(crate) fn initialize_capture(world: &mut World, gpu: &GpuDevice, handle: Han
             aspect: TextureAspect::All,
         },
         &vec![0; (CAPTURE_WIDTH * CAPTURE_HEIGHT * 8) as usize],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(CAPTURE_WIDTH * 8),
             rows_per_image: Some(CAPTURE_HEIGHT),
@@ -41,11 +42,11 @@ pub(crate) fn read_hdr(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, widt
     let row_bytes = width * 8;
     let padded = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("capture_hdr_readback"),
-            size: u64::from(padded) * u64::from(height),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "capture_hdr_readback",
+            u64::from(padded) * u64::from(height),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("capture_hdr_readback"),
@@ -59,7 +60,7 @@ pub(crate) fn read_hdr(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, widt
         },
         TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(padded),
                 rows_per_image: Some(height),

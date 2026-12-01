@@ -1,35 +1,29 @@
 use std::collections::HashSet;
 
 use acacia_gpu::api::{
-    BufferDescriptor as ApiBufferDescriptor, BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment,
-    RenderPassDescriptor,
+    BufferInitDescriptor, CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor,
 };
 use acacia_gpu::{
-    BufferDescriptor, BufferStore, BufferUsages, Color, Extent3d, GpuDevice, GpuError, LoadOp, MemoryIntent,
-    Operations, StoreOp, TextureDescriptor, TextureDimension, TextureFormat, TexturePool, TextureStore, TextureUsages,
-    read_texture_rgba8,
+    BufferStore, GpuDevice, GpuError, TexturePool, TextureStore, read_texture_rgba8,
     test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
 };
+use acacia_rhi::{
+    AttachmentOps, BufferDescriptor, BufferUsages, Color, Extent3d, LoadOp, MemoryIntent, StoreOp, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureUsages,
+};
 
-fn texture_descriptor(
-    label: &'static str,
-    width: u32,
-    height: u32,
-    usage: TextureUsages,
-) -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label,
-        size: Extent3d {
+fn texture_descriptor(label: &'static str, width: u32, height: u32, usage: TextureUsages) -> TextureDescriptor {
+    TextureDescriptor::new(
+        Extent3d {
             width,
             height,
             depth_or_array_layers: 1,
         },
-        format: TextureFormat::Rgba8Unorm,
+        TextureDimension::D2,
+        TextureFormat::Rgba8Unorm,
         usage,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-    }
+    )
+    .with_label(label)
 }
 
 #[test]
@@ -72,13 +66,13 @@ fn mapped_staging_buffer_reads_without_a_second_copy() {
         })
         .expect("create mapped readback source");
     let staging = gpu
-        .create_buffer_with_memory(
-            &ApiBufferDescriptor {
-                label: Some("phase gate mapped staging"),
-                size: 16,
-                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            },
-            Some(MemoryIntent::CpuReadback),
+        .create_buffer(
+            &BufferDescriptor::labeled(
+                "phase gate mapped staging",
+                16,
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            )
+            .with_memory(MemoryIntent::CpuReadback),
         )
         .expect("create mapped staging buffer");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -104,11 +98,11 @@ fn mapped_staging_buffer_is_visited_once_in_place() {
         })
         .expect("create visited staging source");
     let staging = gpu
-        .create_buffer(&ApiBufferDescriptor {
-            label: Some("visited staging"),
-            size: 16,
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "visited staging",
+            16,
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .expect("create visited staging buffer");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("visited staging copy"),
@@ -152,13 +146,13 @@ fn mapped_staging_buffer_uses_the_latest_submission_when_unspecified() {
         })
         .expect("create latest-submission readback source");
     let staging = gpu
-        .create_buffer_with_memory(
-            &ApiBufferDescriptor {
-                label: Some("latest-submission readback staging"),
-                size: 16,
-                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            },
-            Some(MemoryIntent::CpuReadback),
+        .create_buffer(
+            &BufferDescriptor::labeled(
+                "latest-submission readback staging",
+                16,
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            )
+            .with_memory(MemoryIntent::CpuReadback),
         )
         .expect("create latest-submission readback staging");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -177,14 +171,7 @@ fn mapped_staging_buffer_uses_the_latest_submission_when_unspecified() {
 fn stale_handle_returns_invalid_handle_error() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut buffers = BufferStore::new();
-    let handle = buffers.create(
-        &gpu,
-        &BufferDescriptor {
-            label: "ephemeral",
-            size: 64,
-            usage: BufferUsages::STORAGE,
-        },
-    );
+    let handle = buffers.create(&gpu, &BufferDescriptor::labeled("ephemeral", 64, BufferUsages::STORAGE));
     buffers.destroy(handle).unwrap();
 
     assert!(matches!(
@@ -241,7 +228,7 @@ fn offscreen_clear_roundtrips_through_acacia_commands() {
         view: textures.view(handle).unwrap(),
         depth_slice: None,
         resolve_target: None,
-        ops: Operations {
+        ops: AttachmentOps {
             load: LoadOp::Clear(Color {
                 r: 1.0,
                 g: 0.0,

@@ -11,7 +11,7 @@ fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
         tangents: Vec::new(),
         indices: vec![0; index_count],
         bounds: Aabb3D::ZERO,
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
     let handle = Handle::new(AssetId::new());

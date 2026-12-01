@@ -1,6 +1,6 @@
 use acacia_core::TextureWrapMode;
-use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, Tex2DRegistry, TextureFilterMode};
+use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -16,7 +16,7 @@ pub extern "C" fn acacia_texture2d_get_width(handle: u64, out: Out<'_, u32>) -> 
     }
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get(h) {
             Some(tex) => {
                 out.write(tex.width);
@@ -45,7 +45,7 @@ pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) ->
     }
     match with_world(|world| {
         let reg = world.resource::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get(h) {
             Some(tex) => {
                 out.write(tex.height);
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> Sta
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_mut(h) {
             Some(tex) => {
                 tex.filter_mode = filter;
@@ -111,7 +111,7 @@ pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> Statu
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<Tex2DRegistry>();
-        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
+        let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_mut(h) {
             Some(tex) => {
                 tex.wrap_mode = wrap;

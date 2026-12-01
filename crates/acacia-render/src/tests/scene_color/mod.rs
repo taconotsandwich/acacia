@@ -1,6 +1,6 @@
 use super::*;
 use crate::error::RenderGraphError;
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 

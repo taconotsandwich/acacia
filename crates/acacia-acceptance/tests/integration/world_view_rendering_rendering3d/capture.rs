@@ -122,11 +122,11 @@ impl acacia_render::RenderFeature for FailedRenderFeature {
         graph.add_pass("failed_frame_fixture", |b| {
             b.write_color(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-                acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+                acacia_rhi::TextureFormat::Rgba8UnormSrgb,
             );
         });
         graph.add_pass("unused_fixture_pass", |b| {
-            b.write_color("unused_fixture_output", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+            b.write_color("unused_fixture_output", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
     }
 }

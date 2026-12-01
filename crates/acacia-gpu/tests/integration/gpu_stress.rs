@@ -1,8 +1,9 @@
-use acacia_gpu::api::{BufferDescriptor as DeviceBufferDescriptor, CommandEncoderDescriptor};
+use acacia_gpu::api::CommandEncoderDescriptor;
 use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureStore, TextureUsages,
-    test_helpers::try_init_gpu,
+    BufferPool, BufferStore, GpuBufferId, GpuTextureId, TexturePool, TextureStore, test_helpers::try_init_gpu,
+};
+use acacia_rhi::{
+    BufferDescriptor, BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
 };
 
 #[test]
@@ -16,11 +17,11 @@ fn buffer_store_churn_never_revalidates_stale_handles() {
             .map(|index| {
                 store.create(
                     &gpu,
-                    &BufferDescriptor {
-                        label: "buffer churn",
-                        size: sizes[index % sizes.len()],
-                        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                    },
+                    &BufferDescriptor::labeled(
+                        "buffer churn",
+                        sizes[index % sizes.len()],
+                        BufferUsages::STORAGE | BufferUsages::COPY_DST,
+                    ),
                 )
             })
             .collect::<Vec<_>>();
@@ -37,20 +38,18 @@ fn texture_pool_thrash_reuses_one_allocation_set() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut textures = TextureStore::new();
     let mut pool = TexturePool::new();
-    let descriptor = TextureDescriptor {
-        label: "texture pool stress",
-        size: Extent3d {
+    let descriptor = TextureDescriptor::new(
+        Extent3d {
             width: 128,
             height: 128,
             depth_or_array_layers: 1,
         },
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-    };
-    let mut first_round = Vec::<TextureHandle>::new();
+        TextureDimension::D2,
+        TextureFormat::Rgba8Unorm,
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+    )
+    .with_label("texture pool stress");
+    let mut first_round = Vec::<GpuTextureId>::new();
 
     for round in 0..20 {
         let handles = (0..200)
@@ -82,14 +81,14 @@ fn buffer_pool_thrash_and_eviction_keep_live_handles_valid() {
                 pool.acquire(
                     &mut buffers,
                     &gpu,
-                    &BufferDescriptor {
-                        label: "buffer pool stress",
-                        size: sizes[index % sizes.len()],
-                        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                    },
+                    &BufferDescriptor::labeled(
+                        "buffer pool stress",
+                        sizes[index % sizes.len()],
+                        BufferUsages::STORAGE | BufferUsages::COPY_DST,
+                    ),
                 )
             })
-            .collect::<Vec<BufferHandle>>();
+            .collect::<Vec<GpuBufferId>>();
         assert!(handles.iter().all(|handle| buffers.get(*handle).is_ok()));
         for handle in handles {
             pool.release(handle);
@@ -106,11 +105,11 @@ fn buffer_pool_thrash_and_eviction_keep_live_handles_valid() {
 fn ordered_packet_burst_keeps_explicit_submission_order() {
     let Some(gpu) = try_init_gpu() else { return };
     let buffer = gpu
-        .create_buffer(&DeviceBufferDescriptor {
-            label: Some("ordered packet stress target"),
-            size: 4,
-            usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "ordered packet stress target",
+            4,
+            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+        ))
         .expect("create packet stress buffer");
     let packets = (0..256_u32)
         .map(|value| {

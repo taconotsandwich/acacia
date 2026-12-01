@@ -4,13 +4,14 @@ use std::collections::BTreeSet;
 use acacia_core::{Asset, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
-    Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
+    BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
+    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
+use acacia_rhi::Handle as GpuHandle;
 
 use crate::material::{
     AlphaMode, AssetTextureSource, BaseTextureSource, ForwardPipelineLayouts, Material, MaterialGpuSignature,
@@ -330,11 +331,11 @@ impl Material for PbrMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
-        texture: TextureHandle,
-        sampler: SamplerHandle,
+        layout: GpuBindGroupLayoutId,
+        texture: GpuTextureId,
+        sampler: GpuSamplerId,
         _texture_ready: bool,
-    ) -> Option<(BufferHandle, BindGroupHandle)> {
+    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
         let mut uniforms = self.to_uniforms();
         if _texture_ready {
             uniforms.texture_flags[0] |= PBR_TEXTURE_BASE_COLOR;
@@ -367,10 +368,10 @@ impl Material for PbrMaterial {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
+        layout: GpuBindGroupLayoutId,
         texture_bindings: MaterialTextureBindings,
         profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> Option<(BufferHandle, BindGroupHandle)> {
+    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
         let MaterialTextureBindings::Pbr(texture_bindings) = texture_bindings else {
             panic!("PBR material received non-PBR texture bindings");
         };

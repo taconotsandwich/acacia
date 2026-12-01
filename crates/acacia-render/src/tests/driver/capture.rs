@@ -55,7 +55,7 @@ impl RenderFeature for CaptureFeature {
             if self.output == crate::FRAME_TARGET_GRAPH_OUTPUT {
                 builder.write_to(self.output);
             } else {
-                builder.write_color(self.output, acacia_gpu::TextureFormat::Rgba16Float);
+                builder.write_color(self.output, acacia_rhi::TextureFormat::Rgba16Float);
             }
         });
     }
@@ -144,7 +144,7 @@ fn partial_capture_keeps_the_authored_scene_clear() {
     let mut graph = RenderGraph::new(64, 64);
     let target = frame_target();
     let settings = RenderTargetSettings::default();
-    let clear = acacia_gpu::Color {
+    let clear = acacia_rhi::Color {
         r: 2.0,
         g: 1.0,
         b: 0.5,

@@ -1,5 +1,5 @@
 use acacia_core::TextureColorSpace;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 
 /// Upload a complete image asset in its intended sampling color space.
@@ -8,13 +8,13 @@ pub fn upload_image_texture(
     textures: &mut TextureStore,
     image: &Texture,
     color_space: TextureColorSpace,
-) -> Option<TextureHandle> {
+) -> Option<GpuTextureId> {
     if !image.is_data_complete() {
         return None;
     }
 
     let texture_format = image_wgpu_format(image.format, color_space);
-    let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(texture_format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -25,19 +25,18 @@ pub fn upload_image_texture(
     let label = format!("material_texture_{}x{}", image.width, image.height);
     let handle = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: &label,
-            size: acacia_gpu::api::Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: image.width,
                 height: image.height,
                 depth_or_array_layers: 1,
             },
-            format: texture_format,
-            usage: required_usages,
-            mip_level_count: image.mip_count(),
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-        },
+            acacia_rhi::TextureDimension::D2,
+            texture_format,
+            required_usages,
+        )
+        .with_label(&label)
+        .with_mip_level_count(image.mip_count()),
     );
 
     for level in 0..image.mip_count() {
@@ -53,12 +52,12 @@ pub fn upload_image_texture(
                 handle,
                 level,
                 mip.data,
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
                 },
-                acacia_gpu::api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: copy_width,
                     height: copy_height,
                     depth_or_array_layers: 1,
@@ -74,21 +73,21 @@ pub fn upload_image_texture(
     Some(handle)
 }
 
-pub(crate) fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> acacia_gpu::api::TextureFormat {
+pub(crate) fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> acacia_rhi::TextureFormat {
     match (format, color_space) {
-        (ImageFormat::Rgba8, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        (ImageFormat::Rgba8, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Rgba8Unorm,
-        (ImageFormat::Bc7, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
-        (ImageFormat::Bc7, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
-        (ImageFormat::Astc4x4, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
+        (ImageFormat::Rgba8, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        (ImageFormat::Rgba8, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Rgba8Unorm,
+        (ImageFormat::Bc7, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
+        (ImageFormat::Bc7, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Bc7RgbaUnorm,
+        (ImageFormat::Astc4x4, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Astc {
+            block: acacia_rhi::AstcBlock::B4x4,
+            channel: acacia_rhi::AstcChannel::UnormSrgb,
         },
-        (ImageFormat::Astc4x4, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::Unorm,
+        (ImageFormat::Astc4x4, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Astc {
+            block: acacia_rhi::AstcBlock::B4x4,
+            channel: acacia_rhi::AstcChannel::Unorm,
         },
-        (ImageFormat::Etc2, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
-        (ImageFormat::Etc2, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
+        (ImageFormat::Etc2, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Etc2, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Etc2Rgba8Unorm,
     }
 }

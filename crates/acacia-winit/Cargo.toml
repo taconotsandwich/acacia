@@ -21,6 +21,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-window = { path = "../acacia-window" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 # The window backend only needs raw device contracts. Action mapping and the
 # gilrs backend remain in acacia-input.
 acacia-input-core = { path = "../acacia-input-core", default-features = false }

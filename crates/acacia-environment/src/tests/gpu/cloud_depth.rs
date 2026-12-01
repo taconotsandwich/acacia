@@ -4,10 +4,17 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_core::{CompareFunction, ShaderBackend};
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, Buffer, FragmentState, PipelineLayout, PipelineLayoutDescriptor,
+    RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
+};
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CloudQuality, SkyFeature};
 use acacia_render::{RenderFeature, RenderGraph, RenderTargetSettings};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    ColorTargetState, ColorWrites, DepthStencilState, Extent3d, MultisampleState, PrimitiveState, ShaderStages,
+};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
@@ -119,9 +126,8 @@ impl Fixture {
         );
         app.add_resource(ShaderVariantCache::new(Arc::new(library)));
         let group_layout = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some("cloud fixture depth"),
-                entries: &[BindGroupLayoutEntry {
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::FRAGMENT,
                     ty: BindingType::Buffer {
@@ -130,15 +136,16 @@ impl Fixture {
                         min_binding_size: None,
                     },
                     count: None,
-                }],
-            })
+                }])
+                .with_label("cloud fixture depth"),
+            )
             .unwrap();
         let params = gpu
-            .create_buffer(&BufferDescriptor {
-                label: Some("cloud fixture depth"),
-                size: 16,
-                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-            })
+            .create_buffer(&BufferDescriptor::labeled(
+                "cloud fixture depth",
+                16,
+                BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            ))
             .unwrap();
         let group = gpu
             .create_bind_group(&BindGroupDescriptor {

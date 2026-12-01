@@ -5,14 +5,15 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Resource, World};
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBinding, BufferBindingType, BufferDescriptor, ComputePipeline,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, ComputePipeline,
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{BufferUsages, GpuDevice, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{PipelineSlot, RenderFeature, RenderGraph};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor};
+use acacia_rhi::{BufferUsages, ShaderStages, TextureSampleType, TextureViewDimension};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
 use glam::Vec4;
 
@@ -133,10 +134,7 @@ impl Readback {
         size: u64,
     ) -> Self {
         let layout = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some(name),
-                entries,
-            })
+            .create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label(name))
             .unwrap();
         let module = gpu
             .create_shader_module(&ShaderModuleDescriptor {
@@ -162,11 +160,11 @@ impl Readback {
             })
             .unwrap();
         let buffer = gpu
-            .create_buffer(&BufferDescriptor {
-                label: Some(name),
+            .create_buffer(&BufferDescriptor::labeled(
+                name,
                 size,
-                usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
-            })
+                BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+            ))
             .unwrap();
         Self {
             pipeline: Arc::new(pipeline),

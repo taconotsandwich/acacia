@@ -1,13 +1,20 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::{GpuDevice, GpuError, api::*};
+use acacia_gpu::api::{
+    BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+};
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render2d::{RenderPassTarget2D, SpriteAlphaEncoding, blend_state_for};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState, ColorWrites,
+    MultisampleState, PrimitiveState, ShaderStages, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 pub(super) fn shape_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("terrain2d.shape_layout"),
-        entries: &[BindGroupLayoutEntry {
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
             binding: 0,
             visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
             ty: BindingType::Buffer {
@@ -16,8 +23,9 @@ pub(super) fn shape_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError>
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })
+        }])
+        .with_label("terrain2d.shape_layout"),
+    )
 }
 
 pub(super) fn pipeline(
@@ -67,10 +75,10 @@ pub(super) fn pipeline(
         vertex: VertexState {
             module: &shader,
             entry_point: Some("vs_main"),
-            buffers: &[VertexBufferLayout {
-                array_stride: 32,
-                step_mode: VertexStepMode::Vertex,
-                attributes: &[
+            buffers: &[VertexBufferLayout::new(
+                32,
+                VertexStepMode::Vertex,
+                vec![
                     VertexAttribute {
                         format: VertexFormat::Float32x2,
                         offset: 0,
@@ -92,7 +100,7 @@ pub(super) fn pipeline(
                         shader_location: 3,
                     },
                 ],
-            }],
+            )],
             compilation_options: PipelineCompilationOptions::default(),
         },
         fragment: Some(FragmentState {

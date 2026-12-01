@@ -1,8 +1,17 @@
 use std::collections::BTreeSet;
 
 use acacia_core::ShaderBackend;
-use acacia_gpu::{GpuDevice, api::*};
+use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindingResource, BufferInitDescriptor, ComputePipelineDescriptor,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor, TexelCopyTextureInfo, TextureView,
+};
 use acacia_light3d::GpuCloudShadow;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDataLayout,
+    BufferDescriptor, BufferUsages, Extent3d, Origin3d, ShaderStages, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
@@ -55,18 +64,17 @@ pub(super) fn sample(
         })
         .unwrap();
     let inputs = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud shadow probe points"),
-            entries: &[
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 buffer_entry(0, BufferBindingType::Storage { read_only: true }),
                 buffer_entry(1, BufferBindingType::Storage { read_only: false }),
-            ],
-        })
+            ])
+            .with_label("cloud shadow probe points"),
+        )
         .unwrap();
     let field = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud shadow probe field"),
-            entries: &[
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 BindGroupLayoutEntry {
                     binding: 13,
                     visibility: ShaderStages::COMPUTE,
@@ -78,8 +86,9 @@ pub(super) fn sample(
                     count: None,
                 },
                 buffer_entry(14, BufferBindingType::Uniform),
-            ],
-        })
+            ])
+            .with_label("cloud shadow probe field"),
+        )
         .unwrap();
     let layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -106,11 +115,11 @@ pub(super) fn sample(
         })
         .unwrap();
     let output = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("cloud shadow probe results"),
-            size: (points.len() * 8) as u64,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "cloud shadow probe results",
+            (points.len() * 8) as u64,
+            BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        ))
         .unwrap();
     let parameters = gpu
         .create_buffer_init(&BufferInitDescriptor {
@@ -176,16 +185,15 @@ fn qualify(gpu: &GpuDevice) {
         depth_or_array_layers: 4,
     };
     let texture = gpu
-        .create_texture(&TextureDescriptor {
-            label: Some("cloud shadow interpolation fixture"),
-            size,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D3,
-            format: TextureFormat::R32Float,
-            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &TextureDescriptor::new(
+                size,
+                TextureDimension::D3,
+                TextureFormat::R32Float,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            )
+            .with_label("cloud shadow interpolation fixture"),
+        )
         .unwrap();
     // Every neighboring field is opaque, so an out-of-tile load cannot pass.
     let mut values = [20.0_f32; 64];
@@ -205,7 +213,7 @@ fn qualify(gpu: &GpuDevice) {
                 aspect: TextureAspect::All,
             },
             bytemuck::cast_slice(values),
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(16),
                 rows_per_image: Some(4),

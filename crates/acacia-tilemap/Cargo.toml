@@ -26,6 +26,7 @@ authoring = [
 render = [
     "tilemap2d",
     "dep:acacia-gpu",
+    "dep:acacia-rhi",
     "dep:acacia-image",
     "dep:acacia-render",
     "acacia-render2d/render",
@@ -70,6 +71,7 @@ acacia-animation2d = { path = "../acacia-animation2d", default-features = false,
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use encase::ShaderSize;
 
@@ -63,7 +63,7 @@ fn anti_aliasing_passes_survive_when_ldr_is_consumed() {
         b.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
     AntiAliasingFeature::new().build(&mut graph, &world);
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("anti_aliased_ldr");
         b.write_to("swapchain");

@@ -17,8 +17,9 @@
 
 use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Res, ResMut};
-use acacia_gpu::{BindGroupStore, BufferDescriptor, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice, GpuError};
+use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice, GpuError};
 use acacia_render3d::{InstanceBuffer, InstanceData};
+use acacia_rhi::BufferDescriptor;
 
 use crate::upload_snapshot::UploadSnapshot;
 
@@ -39,7 +40,7 @@ fn buffer_size_for(capacity: u32) -> u64 {
 
 /// ECS resource owning the GPU instance storage buffer.
 pub struct InstanceGpuBuffer {
-    pub buffer: BufferHandle,
+    pub buffer: GpuBufferId,
     /// Number of `InstanceData` records the GPU buffer can hold.
     pub capacity: u32,
     /// Number of `InstanceData` records uploaded last frame.
@@ -57,11 +58,11 @@ impl InstanceGpuBuffer {
     pub fn with_capacity(gpu: &GpuDevice, buffers: &mut BufferStore, capacity: u32) -> Self {
         let buffer = buffers.create(
             gpu,
-            &BufferDescriptor {
-                label: "instance_buffer",
-                size: buffer_size_for(capacity),
-                usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
+            &BufferDescriptor::labeled(
+                "instance_buffer",
+                buffer_size_for(capacity),
+                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         );
 
         Self {
@@ -96,11 +97,11 @@ impl InstanceGpuBuffer {
             buffers.release_handle(self.buffer)?;
             self.buffer = buffers.create(
                 gpu,
-                &BufferDescriptor {
-                    label: "instance_buffer",
-                    size: buffer_size_for(new_capacity),
-                    usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-                },
+                &BufferDescriptor::labeled(
+                    "instance_buffer",
+                    buffer_size_for(new_capacity),
+                    acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+                ),
             );
             self.capacity = new_capacity;
             self.upload_snapshot = UploadSnapshot::default();

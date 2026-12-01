@@ -291,11 +291,11 @@ fn particle_textures_upload_as_srgb() {
     // the default white texture does.
     assert_eq!(
         particle_texture_format(ImageFormat::Rgba8),
-        acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb
     );
     assert_eq!(
         particle_texture_format(ImageFormat::Bc7),
-        acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb
+        acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb
     );
 }
 

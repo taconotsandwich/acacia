@@ -2,8 +2,9 @@ use std::sync::Mutex;
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, gallery, render_prepared};
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderFeature;
+use acacia_rhi::TextureFormat;
 use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::*;
 
@@ -65,7 +66,7 @@ fn exchange(gpu: &GpuDevice, format: TextureFormat) -> (acacia_gpu::TextureProdu
         acacia_gpu::TextureExchangeDescriptor {
             label: "ui texture source test",
             format,
-            usage: acacia_gpu::TextureUsages::COPY_DST,
+            usage: acacia_rhi::TextureUsages::COPY_DST,
             slots: 2,
         },
     )
@@ -79,16 +80,16 @@ fn produce(gpu: &GpuDevice, producer: &mut acacia_gpu::TextureProducer, pixels: 
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: slot.texture(),
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d::default(),
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         pixels,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(16),
             rows_per_image: Some(2),
         },
-        acacia_gpu::api::Extent3d {
+        acacia_rhi::Extent3d {
             width: 4,
             height: 2,
             depth_or_array_layers: 1,

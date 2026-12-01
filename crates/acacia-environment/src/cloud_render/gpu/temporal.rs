@@ -1,6 +1,13 @@
-use acacia_gpu::api::*;
-use acacia_gpu::{BufferHandle, GpuDevice, GpuError, TextureHandle};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, PipelineLayoutDescriptor, TexelCopyTextureInfo, TextureView,
+};
+use acacia_gpu::{GpuBufferId, GpuDevice, GpuError, GpuTextureId};
 use acacia_render::RenderResources;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BufferDataLayout, Extent3d, Origin3d, ShaderStages, TextureAspect, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDescriptor,
+};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use super::super::history::FIELDS;
@@ -35,10 +42,9 @@ impl TemporalGpu {
             ));
         }
         entries.push(sampled(14, TextureSampleType::Depth, ShaderStages::COMPUTE));
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud reconstruction"),
-            entries: &entries,
-        })?;
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("cloud reconstruction"),
+        )?;
         let module = shader_module(gpu, library, "cloud_resolve")?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("cloud reconstruction"),
@@ -89,10 +95,10 @@ impl TemporalGpu {
         &self,
         pass: &mut ComputePass<'_>,
         resources: &RenderResources<'_>,
-        camera: BufferHandle,
+        camera: GpuBufferId,
         inputs: &BindGroup,
         temporal: &TemporalPass,
-    ) -> Result<[TextureHandle; 4], GpuError> {
+    ) -> Result<[GpuTextureId; 4], GpuError> {
         let previous = self.previous_views(resources, temporal)?;
         let outputs = FIELDS
             .map(|name| resource_view(resources, name))
@@ -155,16 +161,15 @@ fn empty(gpu: &GpuDevice, format: TextureFormat, bytes: usize) -> Result<Texture
         height: 1,
         depth_or_array_layers: 1,
     };
-    let texture = gpu.create_texture(&TextureDescriptor {
-        label: Some("cloud unavailable history"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format,
-        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
+    let texture = gpu.create_texture(
+        &TextureDescriptor::new(
+            size,
+            TextureDimension::D2,
+            format,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("cloud unavailable history"),
+    )?;
     gpu.write_texture(
         TexelCopyTextureInfo {
             texture: &texture,
@@ -173,7 +178,7 @@ fn empty(gpu: &GpuDevice, format: TextureFormat, bytes: usize) -> Result<Texture
             aspect: TextureAspect::All,
         },
         &vec![0; bytes],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(bytes as u32),
             rows_per_image: Some(1),

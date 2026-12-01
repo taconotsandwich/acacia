@@ -10,9 +10,9 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::{
-    Handle, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry, TextureHandle,
-    TextureStore,
+    GpuTextureId, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry, TextureStore,
 };
+use acacia_rhi::Handle;
 use acacia_ui_core::{CompiledUiDocument, DomTree};
 use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceId, UiImageSource};
 
@@ -66,7 +66,7 @@ impl Harness {
         assert!(
             self.world
                 .resource_mut::<RenderTextureRegistry>()
-                .destroy(acacia_gpu::Handle::from_bits(bits))
+                .destroy(acacia_rhi::Handle::from_bits(bits).unwrap())
         );
     }
 
@@ -79,7 +79,7 @@ impl Harness {
             registry
                 .get_mut(handle)
                 .expect("the texture was just created")
-                .gpu_texture = Some(TextureHandle::from_bits(7));
+                .gpu_texture = Some(GpuTextureId::from_parts(7, 1).unwrap());
         }
         handle.to_bits()
     }
@@ -88,7 +88,7 @@ impl Harness {
         assert!(
             self.world
                 .resource_mut::<Tex2DRegistry>()
-                .destroy_with_gpu_texture(Handle::from_bits(bits), &mut TextureStore::new())
+                .destroy_with_gpu_texture(Handle::from_bits(bits).unwrap(), &mut TextureStore::new())
         );
     }
 

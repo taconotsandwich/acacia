@@ -7,11 +7,12 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, Handle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry,
-    TextureFormat, TextureStore,
+    GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry,
+    TextureStore,
 };
 use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
+use acacia_rhi::{Handle, TextureFormat};
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_paint::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::{UiDrawList, UiDynamicFramePumps, UiDynamicImageSources};
@@ -172,16 +173,16 @@ fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top:
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(color).unwrap(),
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d::default(),
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &pixels,
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(16),
             rows_per_image: Some(2),
         },
-        acacia_gpu::api::Extent3d {
+        acacia_rhi::Extent3d {
             width: 4,
             height: 2,
             depth_or_array_layers: 1,
