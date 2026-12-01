@@ -9,7 +9,9 @@ use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 
-use super::{FfiAudioPlayOptions, status_from_audio_error};
+use super::options::FfiAudioPlayOptions;
+use super::playback_common::Playback;
+use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
@@ -54,35 +56,9 @@ pub(crate) fn resolve(
     Ok(resolved)
 }
 
-/// The voice settings every granular play export passes beside its grain
-/// configuration: play options, spatializer name bytes, an optional preset
-/// and marker positions.
-struct Playback<'a> {
-    options: In<'a, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'a, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'a, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'a, FfiAudioMixMatrix>,
-    ambisonic: In<'a, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-}
-
 /// # Safety
 ///
-/// `playback.spatializer_ptr` points to `spatializer_len` readable bytes, or
-/// `spatializer_len` is 0. A non-null preset has nested arrays that are null
-/// or point to readable storage for their declared counts. `markers_ptr`
-/// points to `markers_len` readable floats, or `markers_len` is 0.
-/// A non-null concurrency has a group array that is null or points to
-/// `group_count` readable groups, each naming `length` readable bytes.
-/// A non-null `mix_matrix` has gains that are null or point to
-/// `gain_count` readable floats.
-/// `curve_ptr` points to `curve_len` readable attenuation points, or
-/// `curve_len` is 0.
+/// The slice and nested array contracts documented on [`acacia_audio_play_granular`].
 unsafe fn play(
     handle: u64,
     granular: In<'_, FfiAudioGranularOptions>,
@@ -101,57 +77,17 @@ unsafe fn play(
         Ok(clip) => clip,
         Err(error) => return error,
     };
-    // SAFETY: the caller passes `spatializer_ptr` as `spatializer_len`
-    // readable bytes, or a zero length.
-    let spatializer = match unsafe { abi::slice(playback.spatializer_ptr, playback.spatializer_len) } {
-        Ok(bytes) => bytes,
-        Err(err) => return report("spatializer_ptr", err),
-    };
-    // SAFETY: the caller passes the preset's arrays as this function's
-    // contract states.
-    let preset = match unsafe { super::preset::optional(playback.preset) } {
-        Ok(preset) => preset,
+    // SAFETY: caller upholds the pointer contracts for `playback`.
+    let prepared = match unsafe { playback.prepare() } {
+        Ok(prepared) => prepared,
         Err(status) => return status,
     };
-    // SAFETY: the caller passes `markers_ptr` as `markers_len` readable
-    // floats, or a zero length.
-    let markers = match unsafe { super::marker_positions(playback.markers_ptr, playback.markers_len) } {
-        Ok(markers) => markers,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes the concurrency groups as this function's
-    // contract states.
-    let concurrency = match unsafe { super::concurrency::resolve_options(playback.concurrency) } {
-        Ok(options) => options,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: the caller passes the matrix gains as this function's
-    // contract states.
-    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(playback.mix_matrix) } {
-        Ok(matrix) => matrix,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
-    // or a zero length.
-    let curve = match unsafe { super::attenuation::curve(playback.curve_ptr, playback.curve_len) } {
-        Ok(curve) => curve,
-        Err(status) => return status,
-    };
+    let mut prepared = Some(prepared);
     super::voice::with_audio_state_mut(|audio| {
-        let mut options = super::resolve_play_options(
-            playback.options,
-            spatializer,
-            preset,
-            markers,
-            concurrency,
-            mix_matrix,
-            playback.ambisonic,
-            curve,
-            None,
-            placement.is_some(),
-            &audio.memory(),
-        )?;
-        options.placement = placement;
+        let options = prepared
+            .take()
+            .expect("playback prepared once")
+            .into_options(placement, &audio.memory())?;
         let voice = audio.play_granular(&clip, granular, &options)?;
         out.write(voice.0);
         Ok(())
@@ -238,14 +174,16 @@ pub unsafe extern "C" fn acacia_audio_play_granular_at(
 ) -> StatusCode {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
-        let placement = match dimension {
-            #[cfg(feature = "dimension-2d")]
-            2 => Some(Placement::At2D(glam::Vec2::new(x, y))),
-            #[cfg(feature = "dimension-3d")]
-            3 => Some(Placement::At3D(glam::Vec3::new(x, y, z))),
-            _ => return value::invalid("granular spatial dimension is unavailable"),
+        let placement = match super::playback_common::resolve_placement_at(
+            dimension,
+            x,
+            y,
+            z,
+            "granular spatial dimension is unavailable",
+        ) {
+            Ok(placement) => placement,
+            Err(status) => return status,
         };
-        let _ = (x, y, z);
         let playback = Playback {
             options,
             spatializer_ptr,
@@ -260,7 +198,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular_at(
             curve_len,
         };
         // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(handle, granular, playback, placement, out) }
+        unsafe { play(handle, granular, playback, Some(placement), out) }
     }
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     {
@@ -318,7 +256,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular_attached(
     {
         let placement = match super::placement::attached(entity, dimension) {
             Ok(placement) => placement,
-            Err(error) => return error,
+            Err(status) => return status,
         };
         let playback = Playback {
             options,

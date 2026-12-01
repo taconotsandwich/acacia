@@ -83,7 +83,7 @@ fn recording_finish_publishes_an_owned_clip_and_rejects_stale_ids() {
         speakers: [0; 18],
     };
     assert_eq!(
-        crate::device::acacia_audio_clip_get_speaker_layout(handle, Out::from(&mut native_layout)),
+        crate::device::clip_metadata::acacia_audio_clip_get_speaker_layout(handle, Out::from(&mut native_layout)),
         StatusCode::Ok
     );
     assert_eq!(

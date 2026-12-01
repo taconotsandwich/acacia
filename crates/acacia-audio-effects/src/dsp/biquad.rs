@@ -29,6 +29,37 @@ const fn cutoff_param(default: f32) -> DspParam {
     DspParam::new("cutoff", 10.0, 20_000.0, default)
 }
 
+/// Scalar precision supported by [`step_tdf2`].
+pub trait BiquadScalar: Copy {
+    fn step_tdf2(b: [Self; 3], a: [Self; 2], state: &mut [Self; 2], input: Self) -> Self;
+}
+
+impl BiquadScalar for f32 {
+    #[inline(always)]
+    fn step_tdf2(b: [Self; 3], a: [Self; 2], state: &mut [Self; 2], input: Self) -> Self {
+        let output = b[0] * input + state[0];
+        state[0] = b[1] * input - a[0] * output + state[1];
+        state[1] = b[2] * input - a[1] * output;
+        output
+    }
+}
+
+impl BiquadScalar for f64 {
+    #[inline(always)]
+    fn step_tdf2(b: [Self; 3], a: [Self; 2], state: &mut [Self; 2], input: Self) -> Self {
+        let output = b[0] * input + state[0];
+        state[0] = b[1] * input - a[0] * output + state[1];
+        state[1] = b[2] * input - a[1] * output;
+        output
+    }
+}
+
+/// Evaluate one sample of a second-order IIR section in transposed direct form II.
+#[inline(always)]
+pub fn step_tdf2<T: BiquadScalar>(b: [T; 3], a: [T; 2], state: &mut [T; 2], input: T) -> T {
+    T::step_tdf2(b, a, state, input)
+}
+
 /// Cookbook coefficients with `a0` divided out.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Coefficients {
@@ -211,12 +242,10 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         for frame in samples.chunks_exact_mut(channels) {
             for (state, sample) in self.state.iter_mut().zip(frame.iter_mut()) {
                 let x = *sample;
-                let y = c.b0 * x + state[0];
-                let next_0 = c.b1 * x - c.a1 * y + state[1];
-                let next_1 = c.b2 * x - c.a2 * y;
-                if y.is_finite() && next_0.is_finite() && next_1.is_finite() {
-                    state[0] = next_0;
-                    state[1] = next_1;
+                let mut next = *state;
+                let y = step_tdf2([c.b0, c.b1, c.b2], [c.a1, c.a2], &mut next, x);
+                if y.is_finite() && next[0].is_finite() && next[1].is_finite() {
+                    *state = next;
                     *sample = y;
                 } else {
                     *state = [0.0; 2];

@@ -1,9 +1,7 @@
 use acacia_audio_effects::DspSnapshotError;
+#[cfg(feature = "analysis")]
+use serde::Serializer;
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "analysis")]
-use serde::{Serializer, ser::SerializeSeq};
-#[cfg(feature = "analysis")]
-use std::io;
 use std::io::Write;
 
 pub(super) mod array {
@@ -59,48 +57,12 @@ impl<'a> BorrowedAnalyzerSnapshot<'a> {
 #[cfg(feature = "analysis")]
 impl Serialize for BorrowedAnalyzerSnapshot<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut writer = SequenceWriter {
-            sequence: serializer.serialize_seq(Some(self.size))?,
-            remaining: self.size,
-            error: None,
-        };
-        let result = self.analyzer.write_snapshot(&mut writer);
-        if let Some(error) = writer.error {
-            return Err(error);
-        }
-        let written = result.map_err(serde::ser::Error::custom)?;
-        if written != self.size || writer.remaining != 0 {
-            return Err(serde::ser::Error::custom("analyzer snapshot size changed"));
-        }
-        writer.sequence.end()
-    }
-}
-
-#[cfg(feature = "analysis")]
-struct SequenceWriter<S: SerializeSeq> {
-    sequence: S,
-    remaining: usize,
-    error: Option<S::Error>,
-}
-
-#[cfg(feature = "analysis")]
-impl<S: SerializeSeq> Write for SequenceWriter<S> {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self.error.is_some() || bytes.len() > self.remaining {
-            return Err(io::ErrorKind::WriteZero.into());
-        }
-        for byte in bytes {
-            if let Err(error) = self.sequence.serialize_element(byte) {
-                self.error = Some(error);
-                return Err(io::ErrorKind::WriteZero.into());
-            }
-        }
-        self.remaining -= bytes.len();
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+        acacia_audio_effects::dsp::snapshot::serialize_writer_to_seq(
+            self.size,
+            serializer,
+            "analyzer snapshot size changed",
+            |writer| self.analyzer.write_snapshot(writer),
+        )
     }
 }
 #[cfg(feature = "analysis")]

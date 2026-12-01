@@ -1,5 +1,8 @@
 use crate::conversions::IntoFfi;
-use crate::device::*;
+use crate::device::ambisonics::{
+    acacia_audio_ambisonic_conversion_matrix, acacia_audio_ambisonic_decoding_matrix,
+    acacia_audio_ambisonic_encoding_matrix, acacia_audio_ambisonic_rotation_matrix,
+};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 

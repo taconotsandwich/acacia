@@ -135,7 +135,7 @@ impl VoiceMonitor {
     pub fn record_contribution(&self, input: &[f32], output: &[f32], channels: usize, sample_rate: u32) {
         let meter = &self.0.contribution;
         let frames = output.len() / channels;
-        let decay = 10.0_f32.powf(-12.0 * frames as f32 / sample_rate as f32 / 20.0);
+        let decay = acacia_audio_core::units::meter_peak_decay(frames, sample_rate);
         let held = f32::from_bits(meter.peak.load(Ordering::Relaxed)) * decay;
         let (peak, energy_out) = block_levels(output);
         let (_, energy_in) = block_levels(input);

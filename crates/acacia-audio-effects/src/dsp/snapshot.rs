@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 use super::{DspEffectKind, DspParam};
 
@@ -80,4 +80,54 @@ pub(super) fn parameters(values: &[f32], params: &[DspParam]) -> bool {
                 .float_bounds()
                 .is_some_and(|(min, max, _)| (min..=max).contains(value))
         })
+}
+
+struct SequenceWriter<S: SerializeSeq> {
+    sequence: S,
+    remaining: usize,
+    error: Option<S::Error>,
+}
+
+impl<S: SerializeSeq> Write for SequenceWriter<S> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if self.error.is_some() || bytes.len() > self.remaining {
+            return Err(io::ErrorKind::WriteZero.into());
+        }
+        for byte in bytes {
+            if let Err(error) = self.sequence.serialize_element(byte) {
+                self.error = Some(error);
+                return Err(io::ErrorKind::WriteZero.into());
+            }
+        }
+        self.remaining -= bytes.len();
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Stream `size` snapshot bytes directly into a Serde sequence without
+/// allocating an intermediate snapshot buffer.
+pub fn serialize_writer_to_seq<S: Serializer>(
+    size: usize,
+    serializer: S,
+    size_mismatch_msg: &'static str,
+    write_snapshot: impl FnOnce(&mut dyn Write) -> Result<usize, DspSnapshotError>,
+) -> Result<S::Ok, S::Error> {
+    let mut writer = SequenceWriter {
+        sequence: serializer.serialize_seq(Some(size))?,
+        remaining: size,
+        error: None,
+    };
+    let result = write_snapshot(&mut writer);
+    if let Some(error) = writer.error {
+        return Err(error);
+    }
+    let written = result.map_err(serde::ser::Error::custom)?;
+    if written != size || writer.remaining != 0 {
+        return Err(serde::ser::Error::custom(size_mismatch_msg));
+    }
+    writer.sequence.end()
 }

@@ -6,6 +6,7 @@ use acacia_audio_analysis::AudioAnalyzer;
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
 
+pub mod clock_stamp;
 pub mod definition;
 #[cfg(feature = "wav")]
 pub mod file_recording;
@@ -23,6 +24,7 @@ pub mod timestamp;
 #[cfg(feature = "wav")]
 pub mod wave;
 
+pub use clock_stamp::ClockStamp;
 pub use definition::{PcmRecording, RecordedPcmDefinition};
 pub use timestamp::{AudioPcmRead, AudioPcmReadInternal, AudioTimestampSource, CaptureBlock, CaptureTimestamp};
 

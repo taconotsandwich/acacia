@@ -245,11 +245,7 @@ fn channel_weights(layout: &acacia_audio_core::SpeakerLayout) -> [f64; MAX_CHANN
 }
 
 fn dbtp(peak: f32) -> f32 {
-    if peak > 0.0 {
-        20.0 * peak.log10()
-    } else {
-        f32::NEG_INFINITY
-    }
+    acacia_audio_core::units::linear_to_db_unclamped(peak)
 }
 
 /// The render-thread half of a loudness tap.

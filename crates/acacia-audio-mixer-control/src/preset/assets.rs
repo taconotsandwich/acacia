@@ -10,6 +10,7 @@ use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_loader::Handle;
+use std::sync::Mutex;
 pub struct PendingAssets {
     impulses: [Option<PendingImpulse>; MAX_EFFECTS],
     _names: MemoryReservation,
@@ -96,4 +97,77 @@ pub fn failure(error: &AudioError, memory: &AudioMemory) -> (EffectLoadState, Op
         "Preset loading failed; error detail exceeded the audio memory budget",
     );
     (EffectLoadState::Failed(message), storage)
+}
+
+/// Pending async preset asset preparation shared between bus and voice preset loaders.
+pub struct PendingPresetLoad<T> {
+    pub state: EffectLoadState,
+    pending: Option<Box<Mutex<T>>>,
+    storage: Option<MemoryReservation>,
+    error_storage: Option<MemoryReservation>,
+}
+
+impl<T> std::fmt::Debug for PendingPresetLoad<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PendingPresetLoad")
+            .field("state", &self.state)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<T> Default for PendingPresetLoad<T> {
+    fn default() -> Self {
+        Self {
+            state: EffectLoadState::Ready,
+            pending: None,
+            storage: None,
+            error_storage: None,
+        }
+    }
+}
+
+impl<T> PendingPresetLoad<T> {
+    pub fn new(pending: T, memory: &AudioMemory) -> Result<Self, AudioError> {
+        let storage = memory.reserve(AudioMemoryCategory::Dsp, size_of::<Mutex<T>>() as u64)?;
+        Ok(Self {
+            state: EffectLoadState::Loading,
+            pending: Some(Box::new(Mutex::new(pending))),
+            storage: Some(storage),
+            error_storage: None,
+        })
+    }
+
+    pub fn take_pending(&mut self) -> Option<Box<Mutex<T>>> {
+        self.pending.take()
+    }
+
+    pub fn fail(&mut self, error: &AudioError, memory: &AudioMemory) {
+        self.pending = None;
+        self.storage = None;
+        (self.state, self.error_storage) = failure(error, memory);
+    }
+
+    /// Apply one poll outcome; returns `true` when preset submission completed and cleared state.
+    pub fn complete_poll(
+        &mut self,
+        result: Result<bool, AudioError>,
+        pending: Box<Mutex<T>>,
+        memory: &AudioMemory,
+    ) -> bool {
+        match result {
+            Ok(true) => {
+                *self = Self::default();
+                true
+            }
+            Ok(false) | Err(AudioError::CommandQueueFull) => {
+                self.pending = Some(pending);
+                false
+            }
+            Err(error) => {
+                drop(pending);
+                self.fail(&error, memory);
+                false
+            }
+        }
+    }
 }

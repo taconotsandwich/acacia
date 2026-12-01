@@ -6,8 +6,9 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-use crate::device::{
-    FFI_ERROR_BOOL, acacia_audio_devices_count, acacia_audio_devices_get, acacia_audio_devices_get_generation,
+use crate::device::FFI_ERROR_BOOL;
+use crate::device::devices::{
+    acacia_audio_devices_count, acacia_audio_devices_get, acacia_audio_devices_get_generation,
     acacia_audio_devices_get_id, acacia_audio_devices_get_name, acacia_audio_devices_is_watching,
     acacia_audio_devices_refresh, acacia_audio_devices_unwatch, acacia_audio_devices_watch,
 };

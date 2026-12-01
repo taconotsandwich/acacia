@@ -14,10 +14,10 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use crossbeam_channel::Receiver;
 
-use crate::device::{
-    FFI_ERROR_BOOL, acacia_audio_mixer_get_capture_error, acacia_audio_mixer_get_capture_status,
-    acacia_audio_mixer_is_capture_running, acacia_audio_mixer_set_capture_paused, acacia_audio_mixer_start_capture,
-    acacia_audio_mixer_stop_capture,
+use crate::device::FFI_ERROR_BOOL;
+use crate::device::capture::{
+    acacia_audio_mixer_get_capture_error, acacia_audio_mixer_get_capture_status, acacia_audio_mixer_is_capture_running,
+    acacia_audio_mixer_set_capture_paused, acacia_audio_mixer_start_capture, acacia_audio_mixer_stop_capture,
 };
 #[cfg(feature = "wav")]
 use acacia_audio_analysis::AudioAnalyzer;

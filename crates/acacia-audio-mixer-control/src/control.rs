@@ -348,11 +348,7 @@ fn validate_fade(fade: Fade) -> Result<(), AudioError> {
     }
 }
 
-#[cfg(feature = "test-support")]
 pub mod automation;
-
-#[cfg(not(feature = "test-support"))]
-mod automation;
 
 #[cfg(feature = "test-support")]
 pub mod compensation;

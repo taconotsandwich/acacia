@@ -16,7 +16,7 @@ use serde::{Deserialize, Deserializer};
 
 /// Convert decibels to linear gain. 0 dB = 1.0, -inf dB = 0.0.
 pub fn db_to_linear(db: f32) -> f32 {
-    if db <= -80.0 { 0.0 } else { 10.0_f32.powf(db / 20.0) }
+    acacia_audio_core::units::db_to_linear_clamped(db)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]

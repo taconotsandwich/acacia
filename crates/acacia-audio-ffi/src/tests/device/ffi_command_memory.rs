@@ -26,7 +26,7 @@ fn imported_log_admission_precedes_copy_and_survives_handle_release() {
     let bytes = complete_log();
     let mut handle = 0;
     assert_eq!(
-        crate::device::acacia_audio_memory_create(Out::from(&mut handle)),
+        crate::device::memory::acacia_audio_memory_create(Out::from(&mut handle)),
         StatusCode::Ok
     );
     let memory = crate::device::memory::resolve(handle).unwrap();
@@ -60,7 +60,10 @@ fn imported_log_admission_precedes_copy_and_survives_handle_release() {
     );
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let owner = get(&logs::LOGS, log).unwrap();
-    assert_eq!(crate::device::acacia_audio_memory_release(handle), StatusCode::Ok);
+    assert_eq!(
+        crate::device::memory::acacia_audio_memory_release(handle),
+        StatusCode::Ok
+    );
     assert_eq!(read_log(log), bytes);
     assert_eq!(acacia_audio_command_log_release(log), StatusCode::Ok);
     assert_eq!(owner.as_slice(), bytes);
