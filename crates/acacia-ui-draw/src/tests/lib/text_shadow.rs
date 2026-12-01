@@ -100,3 +100,8 @@ fn a_zero_blur_is_a_hard_shadow_with_no_layer() {
     assert_eq!(quads.len(), 4, "a shadow and a fill per glyph: {quads:?}");
     assert_cast(&quads[0], &quads[2], (2.0, 3.0));
 }
+
+#[test]
+fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
+    crate::test_support::text_shadow::a_transparent_blurred_shadow_casts_through_a_shadow_only_layer();
+}

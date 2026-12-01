@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use acacia_ui_paint::{
-    NineSliceSource, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance, UiShadowInstance,
-    UiTextInstance,
+    NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
+    UiShadowInstance, UiTextInstance,
 };
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
@@ -30,7 +30,48 @@ pub struct TextEffect {
     pub glyphs: std::ops::Range<usize>,
     /// How far past the glyphs the effect reads.
     pub reach: f32,
-    pub effect: UiEffect,
+    pub effects: Vec<UiEffect>,
+    /// True when the layer draws opaque shadow casters rather than foreground
+    /// glyphs, keeping caster alpha at 1.0 before the blur and carrying shadow
+    /// opacity in `effects`.
+    pub shadow_only: bool,
+}
+
+impl TextEffect {
+    pub fn effects_for_opacity(&self, opacity: f32, apply: bool) -> Vec<UiEffect> {
+        if !apply {
+            return self.effects.clone();
+        }
+        self.with_opacity(opacity).effects
+    }
+
+    pub fn with_opacity(&self, opacity: f32) -> Self {
+        let mut effects = self.effects.clone();
+        if self.shadow_only {
+            let mut scaled = false;
+            for effect in &mut effects {
+                if let UiEffect::ColorMatrix(matrix) = effect {
+                    matrix.alpha = (matrix.alpha * opacity).clamp(0.0, 1.0);
+                    scaled = true;
+                }
+            }
+            if !scaled {
+                effects.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity)));
+            }
+        } else {
+            for effect in &mut effects {
+                if let UiEffect::DropShadow { color, .. } = effect {
+                    color[3] *= opacity;
+                }
+            }
+        }
+        Self {
+            glyphs: self.glyphs.clone(),
+            reach: self.reach,
+            effects,
+            shadow_only: self.shadow_only,
+        }
+    }
 }
 
 /// Cached rendered geometry for a single DOM node.
@@ -52,7 +93,7 @@ pub struct NodeGeometry {
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
-    pub text_effect: Option<TextEffect>,
+    pub text_effects: Vec<TextEffect>,
     pub text_baselines: HashMap<usize, f32>,
     pub rect_baselines: HashMap<usize, f32>,
     pub control_rect_baselines: HashMap<usize, f32>,
@@ -94,10 +135,11 @@ impl NodeGeometry {
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
-        self.text_effect = self.text_effect.take().or(other.text_effect.map(|cast| TextEffect {
-            glyphs: cast.glyphs.start + first_text..cast.glyphs.end + first_text,
-            ..cast
-        }));
+        self.text_effects
+            .extend(other.text_effects.into_iter().map(|cast| TextEffect {
+                glyphs: cast.glyphs.start + first_text..cast.glyphs.end + first_text,
+                ..cast
+            }));
         self.over_text_rects.append(&mut other.over_text_rects);
         self.outline_rects.append(&mut other.outline_rects);
     }
@@ -165,9 +207,16 @@ impl NodeGeometry {
         let text = self
             .text
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(index, t)| {
                 let mut t = *t;
-                t.color[3] *= opacity;
+                let shadow_caster = self
+                    .text_effects
+                    .iter()
+                    .any(|effect| effect.shadow_only && effect.glyphs.contains(&index));
+                if !shadow_caster {
+                    t.color[3] *= opacity;
+                }
                 t
             })
             .collect();
@@ -210,7 +259,11 @@ impl NodeGeometry {
             nine_slices,
             control_rects,
             text,
-            text_effect: self.text_effect.clone(),
+            text_effects: self
+                .text_effects
+                .iter()
+                .map(|effect| effect.with_opacity(opacity))
+                .collect(),
             over_text_rects,
             outline_rects,
         }

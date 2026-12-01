@@ -213,6 +213,59 @@ fn a_blurred_text_shadow_fades_where_a_hard_one_cuts() {
     }
 }
 
+/// Transparent text casts its blurred shadow without drawing foreground ink, and
+/// translucent text casts its shadow at full strength rather than faded by the
+/// foreground alpha.
+#[test]
+fn transparent_and_translucent_text_cast_full_blurred_shadows() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let opaque = label(&gpu, "H", "text-shadow: 6px 6px 4px red;");
+    let transparent = label(&gpu, "H", "color: transparent; text-shadow: 6px 6px 4px red;");
+    let translucent = label(
+        &gpu,
+        "H",
+        "color: rgba(255, 255, 255, 0.5); text-shadow: 6px 6px 4px red;",
+    );
+    let plain = label(&gpu, "H", "");
+
+    let plain = plain.as_chunks::<4>().0;
+    let opaque = opaque.as_chunks::<4>().0;
+    let transparent = transparent.as_chunks::<4>().0;
+    let translucent = translucent.as_chunks::<4>().0;
+
+    assert!(
+        !transparent.iter().any(|pixel| pixel[1] > 8 || pixel[2] > 8),
+        "color: transparent must draw no white foreground pixels"
+    );
+    let tinted = |pixel: &[u8; 4]| pixel[0] >= 8 && pixel[1] < 8 && pixel[2] < 8;
+    let red_pixels = transparent.iter().filter(|pixel| tinted(pixel)).count();
+    let bright_red = transparent.iter().filter(|pixel| is_red(pixel)).count();
+    assert!(
+        red_pixels > 150 && bright_red > 10,
+        "transparent text must still cast a full blurred red shadow: {red_pixels} tinted, {bright_red} bright"
+    );
+    for ((plain, opaque), (transparent, translucent)) in
+        plain.iter().zip(opaque).zip(transparent.iter().zip(translucent))
+    {
+        if plain[..3] == [0, 0, 0] {
+            for channel in 0..4 {
+                assert!(
+                    transparent[channel].abs_diff(opaque[channel]) <= 2,
+                    "transparent blurred shadow must match opaque cast outside foreground: \
+                     opaque={opaque:?}, transparent={transparent:?}"
+                );
+                assert!(
+                    translucent[channel].abs_diff(opaque[channel]) <= 2,
+                    "translucent blurred shadow must match opaque cast outside foreground: \
+                     opaque={opaque:?}, translucent={translucent:?}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn a_fitted_line_shrinks_into_its_box() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

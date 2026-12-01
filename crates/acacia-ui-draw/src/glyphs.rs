@@ -30,7 +30,7 @@ pub(super) struct Ink<'a> {
 }
 
 impl Ink<'_> {
-    fn of(&self, glyph: &ShapedGlyph) -> Color {
+    pub(super) fn of(&self, glyph: &ShapedGlyph) -> Color {
         range_class(self.ranges, glyph.metadata)
             .and_then(|class| class.color)
             .unwrap_or(self.color)
@@ -60,14 +60,19 @@ pub(super) fn push_line_glyphs(
             Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
             _ => ink.of(glyph),
         };
-        push_quad(geo, origin, glyph, glyph.fill(), linear_rgba(color, opacity));
+        let rgba = linear_rgba(color, opacity);
+        if rgba[3] > 0.0 {
+            push_quad(geo, origin, glyph, glyph.fill(), rgba);
+        }
     }
     if style.text_stroke_width > 0.0 {
         // A stroke in `currentcolor` follows the colour of the glyph it
         // outlines, which is a range's where one declared it.
         for glyph in &line.glyphs {
             let stroke = linear_rgba(style.text_stroke_color.resolve(ink.of(glyph)), opacity);
-            push_quad(geo, origin, glyph, glyph.stroke, stroke);
+            if stroke[3] > 0.0 {
+                push_quad(geo, origin, glyph, glyph.stroke, stroke);
+            }
         }
     }
 }
