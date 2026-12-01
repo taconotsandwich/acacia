@@ -1,5 +1,5 @@
 use super::*;
-use acacia_render2d::rect2::Rect2;
+use acacia_core::Aabb2D;
 use glam::Vec2;
 
 #[test]
@@ -50,7 +50,7 @@ fn emitter_uses_the_explicit_atlas_fragment() {
     let emissions = [SpriteEmission {
         id_basis: "idle/0".to_string(),
         name: "idle/0".to_string(),
-        rect: Rect2::new(Vec2::ZERO, Vec2::new(16.0, 16.0)),
+        rect: Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0)),
         trim_rect: None,
         pivot: Vec2::new(0.5, 0.5),
         border: None,

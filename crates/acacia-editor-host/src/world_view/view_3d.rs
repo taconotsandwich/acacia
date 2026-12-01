@@ -3,6 +3,7 @@
 //! the package keeps the camera's renderer state, the overlays it draws and
 //! the 3D components it reads. No package registered means no 3D drawn.
 
+use acacia_core::Aabb2D;
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -12,7 +13,6 @@ use acacia_editor::package::PreviewMarkers;
 use glam::{Mat4, Vec3};
 
 use super::extensions::{WorldViewGuidePainter, WorldViewImportStore};
-use super::view_2d::ViewBounds;
 
 /// Where the editor camera looks from, and how it projects.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,7 +25,7 @@ pub enum ViewPose {
         far: f32,
     },
     /// Looking straight down -Z at the z = 0 plane over this rectangle.
-    Flat(ViewBounds),
+    Flat(Aabb2D),
 }
 
 /// What the view decided for the editor camera's frame.

@@ -1,6 +1,6 @@
+use acacia_core::Aabb3D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Resource;
-use acacia_mesh::BoundingBox;
 use glam::Vec3;
 
 /// One bit per entity index. Set by frustum culling, read by draw passes.
@@ -60,25 +60,15 @@ impl Default for VisibilityBitset3D {
 }
 
 /// Compute a world-space bounding sphere from an AABB and a GlobalTransform3D.
-pub fn bounding_sphere(bounds: &BoundingBox, transform: &GlobalTransform3D) -> (Vec3, f32) {
-    let local_center = Vec3::new(
-        (bounds.min[0] + bounds.max[0]) * 0.5,
-        (bounds.min[1] + bounds.max[1]) * 0.5,
-        (bounds.min[2] + bounds.max[2]) * 0.5,
-    );
-    let local_half_extents = Vec3::new(
-        (bounds.max[0] - bounds.min[0]) * 0.5,
-        (bounds.max[1] - bounds.min[1]) * 0.5,
-        (bounds.max[2] - bounds.min[2]) * 0.5,
-    );
-    let center = transform.position + transform.rotation * (local_center * transform.scale);
+pub fn bounding_sphere(bounds: &Aabb3D, transform: &GlobalTransform3D) -> (Vec3, f32) {
+    let center = transform.position + transform.rotation * (bounds.center() * transform.scale);
     let max_scale = transform
         .scale
         .x
         .abs()
         .max(transform.scale.y.abs())
         .max(transform.scale.z.abs());
-    let radius = local_half_extents.length() * max_scale;
+    let radius = bounds.half_extents().length() * max_scale;
     (center, radius)
 }
 
@@ -86,7 +76,7 @@ pub fn bounding_sphere(bounds: &BoundingBox, transform: &GlobalTransform3D) -> (
 /// extraction. Non-finite deformation is explicitly uncullable, never replaced
 /// by the undeformed bounds of a different pose.
 pub fn render_bounding_sphere(
-    bounds: &BoundingBox,
+    bounds: &Aabb3D,
     transform: &GlobalTransform3D,
     skinned: Option<&crate::SkinnedMeshRenderer3D>,
 ) -> (Vec3, f32) {

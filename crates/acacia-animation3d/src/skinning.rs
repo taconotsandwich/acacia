@@ -1,27 +1,12 @@
 // Batch 3: Skinning data computation
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, Resource, SkinInfluence};
 use acacia_derive::Component;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Mat4, Quat};
 use serde::{Deserialize, Serialize};
 
 use crate::skeleton::{BoneTransform, Skeleton};
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct SkinInfluence {
-    pub joints: [u16; 4],
-    pub weights: [f32; 4],
-}
-
-impl Default for SkinInfluence {
-    fn default() -> Self {
-        Self {
-            joints: [0; 4],
-            weights: [0.0; 4],
-        }
-    }
-}
 
 /// Per-vertex bone influences for one skinned mesh, plus that mesh's bind pose
 /// relative to the skeleton's.

@@ -8,7 +8,7 @@ use super::*;
 fn bar(pivot: Vec2) -> Handle<Sprite> {
     let sprite = Sprite::from_atlas(
         loaded_atlas(),
-        Rect2::new(Vec2::ZERO, Vec2::new(400.0, 20.0)),
+        Aabb2D::new(Vec2::ZERO, Vec2::new(400.0, 20.0)),
         pivot,
         100.0,
     );
@@ -20,7 +20,7 @@ fn bar(pivot: Vec2) -> Handle<Sprite> {
 
 /// Whether the bar, turned 45 degrees about `pivot` and placed where
 /// `position` puts it relative to the camera's view, survives culling.
-fn turned_bar_is_drawn(pivot: Vec2, position: impl FnOnce(Rect2) -> Vec2) -> bool {
+fn turned_bar_is_drawn(pivot: Vec2, position: impl FnOnce(Aabb2D) -> Vec2) -> bool {
     let screen = ScreenSize {
         width: 800,
         height: 600,

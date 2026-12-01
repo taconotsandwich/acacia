@@ -54,19 +54,6 @@ impl WindowComposition {
     }
 }
 
-/// Rectangle the platform places its candidate window against, in physical
-/// window pixels.
-///
-/// Converting a caret from logical coordinates is the consumer's job: it knows
-/// the target window's scale.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct WindowCandidateArea {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
-
 /// One window's text facts.
 ///
 /// `composition` is retained across frames; `committed` and `events` describe

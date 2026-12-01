@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_ui_layout::LayoutResult;
+use acacia_core::Rect;
 use acacia_ui_style::{FontSizeFit, TextAlign, TextOverflow};
 use acacia_ui_text::{
     BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph,
@@ -16,8 +16,8 @@ use acacia_ui_core::dom::is_inline_text_element;
 #[derive(Clone, Default)]
 pub struct FormattedContext {
     pub(super) intrinsic_size: [f32; 2],
-    pub(super) node_boxes: HashMap<u32, LayoutResult>,
-    pub fragments: HashMap<u32, Vec<LayoutResult>>,
+    pub(super) node_boxes: HashMap<u32, Rect>,
+    pub fragments: HashMap<u32, Vec<Rect>>,
     pub shapes: HashMap<u32, ShapedText>,
 }
 
@@ -47,7 +47,7 @@ struct PlacedGlyph {
 struct PlacedBox {
     node: u32,
     line: usize,
-    rect: LayoutResult,
+    rect: Rect,
 }
 
 struct NodeShapeLine {
@@ -179,7 +179,7 @@ impl Formatter<'_> {
         self.boxes.push(PlacedBox {
             node,
             line,
-            rect: LayoutResult { x, y, width, height },
+            rect: Rect { x, y, width, height },
         });
     }
 
@@ -341,10 +341,10 @@ impl Formatter<'_> {
     }
 
     fn build_result(self, font_system: &mut FontSystem) -> FormattedContext {
-        let mut bounds: HashMap<(u32, usize), LayoutResult> = HashMap::new();
+        let mut bounds: HashMap<(u32, usize), Rect> = HashMap::new();
         for glyph in &self.glyphs {
             let line = self.lines[glyph.line];
-            let rect = LayoutResult {
+            let rect = Rect {
                 x: glyph.glyph.layout_x,
                 y: line.y,
                 width: glyph.glyph.advance_width,
@@ -359,7 +359,7 @@ impl Formatter<'_> {
             extend_bound(&mut bounds, (placed.node, placed.line), placed.rect);
         }
 
-        let mut fragments: HashMap<u32, Vec<(usize, LayoutResult)>> = HashMap::new();
+        let mut fragments: HashMap<u32, Vec<(usize, Rect)>> = HashMap::new();
         for ((node, line), mut rect) in bounds {
             if node != self.root
                 && self.state.dom().node(node).is_element()
@@ -375,7 +375,7 @@ impl Formatter<'_> {
             .into_iter()
             .map(|(node, mut entries)| {
                 entries.sort_by_key(|(line, _)| *line);
-                let rects: Vec<LayoutResult> = entries.into_iter().map(|(_, rect)| rect).collect();
+                let rects: Vec<Rect> = entries.into_iter().map(|(_, rect)| rect).collect();
                 if let Some(union) = union_rects(&rects) {
                     node_boxes.insert(node, union);
                 }

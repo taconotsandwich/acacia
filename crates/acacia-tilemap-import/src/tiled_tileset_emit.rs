@@ -3,8 +3,8 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
-use acacia_render2d::rect2::Rect2;
 use acacia_render2d::sprite_asset::{
     ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas,
 };
@@ -206,7 +206,7 @@ fn slice_tileset_into_emissions(tileset: &TiledTileset, scope: &TiledTilesetAsse
             SpriteEmission {
                 id_basis: display_id.to_string(),
                 name: format!("tile/{display_id}"),
-                rect: Rect2::new(
+                rect: Aabb2D::new(
                     Vec2::new(x as f32, y as f32),
                     Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
                 ),
@@ -331,7 +331,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
             let tile = tile_defs.get(&local_id);
 
             StoredTileDef {
-                sprite_rect: Rect2::new(
+                sprite_rect: Aabb2D::new(
                     Vec2::new(x as f32, y as f32),
                     Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
                 ),

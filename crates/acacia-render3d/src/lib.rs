@@ -39,7 +39,7 @@ pub use camera_selection3d::{
 };
 pub use camera_serde::register_camera_descriptor;
 pub use camera3d::{
-    Camera3D, CameraOverlayStack, Frustum, Projection, camera3d_viewports_into, current_render_view_from_camera3d,
+    Camera3D, CameraOverlayStack, Projection, camera3d_viewports_into, current_render_view_from_camera3d,
     is_camera3d_target, shutter_frame_interval,
 };
 mod global_illumination;
@@ -70,7 +70,7 @@ pub use node_descriptors::{
 };
 pub use plugin::RenderPlugin3D;
 pub use skinned_mesh::{
-    SKINNED_DEFORMATION_READY, SkinInfluence, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
+    SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
     SkinnedMeshRenderer3D, depend_on_skinned_deformation,
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};

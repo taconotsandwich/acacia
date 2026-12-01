@@ -1,7 +1,7 @@
-use acacia_editor::session::ComponentFrameBounds;
+use acacia_core::{Aabb3D, NodePose3D};
 
 use super::RenderCoordinator;
-use crate::viewport_contract::{TransformValues, ViewportViewMode};
+use crate::viewport_contract::ViewportViewMode;
 
 /// How the world viewport and the asset preview move, frame and pick.
 impl RenderCoordinator {
@@ -18,13 +18,11 @@ impl RenderCoordinator {
     }
 
     /// Frame node `node_id` by `bounds` in its own space.
-    pub fn frame_viewport_node_bounds(&self, node_id: &str, bounds: ComponentFrameBounds) -> bool {
+    pub fn frame_viewport_node_bounds(&self, node_id: &str, bounds: Aabb3D) -> bool {
         self.views_mut(|views| {
-            views.viewport.frame_node_bounds(
-                node_id,
-                glam::Vec3::from_array(bounds.center),
-                glam::Vec3::from_array(bounds.extents),
-            )
+            views
+                .viewport
+                .frame_node_bounds(node_id, bounds.center(), bounds.half_extents())
         })
     }
 
@@ -55,7 +53,7 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.set_navigation_overlay_visible(visible));
     }
 
-    pub fn begin_gizmo_drag(&self, x: f64, y: f64, start: TransformValues) -> bool {
+    pub fn begin_gizmo_drag(&self, x: f64, y: f64, start: NodePose3D) -> bool {
         self.views_mut(|views| views.viewport.try_begin_gizmo_drag(x, y, start))
     }
 
@@ -67,7 +65,7 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.end_gizmo_drag());
     }
 
-    pub fn update_gizmo_drag(&self, x: f64, y: f64) -> (Option<TransformValues>, Option<String>) {
+    pub fn update_gizmo_drag(&self, x: f64, y: f64) -> (Option<NodePose3D>, Option<String>) {
         self.views(|views| {
             (
                 views.viewport.gizmo_drag_to(x, y),

@@ -113,10 +113,7 @@ impl Scene {
                 mesh: self.mesh.clone(),
                 material: self.material,
                 range: InstanceRange { first: 1, count: 3 },
-                bounds: BoundingBox {
-                    min: [offset - 2.5, -0.5, -0.5],
-                    max: [offset + 2.5, 0.5, 0.5],
-                },
+                bounds: Aabb3D::new(Vec3::new(offset - 2.5, -0.5, -0.5), Vec3::new(offset + 2.5, 0.5, 0.5)),
                 casts_shadows: true,
             }],
         );

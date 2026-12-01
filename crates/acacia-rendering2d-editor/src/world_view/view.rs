@@ -1,9 +1,9 @@
 //! The editor's 2D camera: the World View's 2D view over the z = 0 plane,
 //! seeded from the camera a player would draw through.
 
-use acacia_core::Entity;
+use acacia_core::{Aabb2D, Entity};
 use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
-use acacia_editor_host::world_view::view_2d::{ViewBounds, WorldView2d, WorldView2dProvider};
+use acacia_editor_host::world_view::view_2d::{WorldView2d, WorldView2dProvider};
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, ExclusiveCamera2D, PixelsPerUnit, SpriteRenderer};
 use glam::{Vec2, Vec3};
@@ -30,10 +30,6 @@ fn pixels_per_unit(world: &World) -> PixelsPerUnit {
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default()
-}
-
-fn bounds_of(rect: acacia_render2d::Rect2) -> ViewBounds {
-    ViewBounds::new(rect.min, rect.max)
 }
 
 /// Where 2D camera `entity` stands: its world position, else its local one.
@@ -123,7 +119,7 @@ impl WorldView2d for Editor2dView {
         world.set_component_enabled::<Camera2D>(self.camera, false);
     }
 
-    fn bounds(&self, world: &World, size: [u32; 2]) -> Option<ViewBounds> {
+    fn bounds(&self, world: &World, size: [u32; 2]) -> Option<Aabb2D> {
         let camera = world.get_component::<Camera2D>(self.camera).map(|camera| *camera)?;
         if !self.active(world) {
             return None;
@@ -131,12 +127,12 @@ impl WorldView2d for Editor2dView {
         let position = world
             .get_component::<GlobalTransform2D>(self.camera)
             .map(|transform| transform.position)?;
-        Some(bounds_of(acacia_render2d::viewport_rect(
+        Some(acacia_render2d::viewport_rect(
             &camera,
             position,
             &screen(size),
             &pixels_per_unit(world),
-        )))
+        ))
     }
 
     fn pan(&mut self, world: &World, dx: f32, dy: f32, size: [u32; 2]) {
@@ -234,24 +230,24 @@ impl WorldView2d for Editor2dView {
         count
     }
 
-    fn runtime_camera_bounds(&self, world: &World, size: [u32; 2]) -> Option<(Entity, ViewBounds)> {
+    fn runtime_camera_bounds(&self, world: &World, size: [u32; 2]) -> Option<(Entity, Aabb2D)> {
         let (entity, camera, position) = self.active_runtime_camera(world)?;
         let rect = acacia_render2d::viewport_rect(&camera, position, &screen(size), &pixels_per_unit(world));
-        Some((entity, bounds_of(rect)))
+        Some((entity, rect))
     }
 
-    fn camera_bounds(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<ViewBounds> {
+    fn camera_bounds(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<Aabb2D> {
         let camera = world.get_component::<Camera2D>(entity)?;
         let position = world.get_component::<GlobalTransform2D>(entity)?.position;
-        Some(bounds_of(acacia_render2d::viewport_rect(
+        Some(acacia_render2d::viewport_rect(
             &camera,
             position,
             &screen(size),
             &pixels_per_unit(world),
-        )))
+        ))
     }
 
-    fn camera_guides(&self, world: &World, size: [u32; 2]) -> Vec<(Entity, ViewBounds)> {
+    fn camera_guides(&self, world: &World, size: [u32; 2]) -> Vec<(Entity, Aabb2D)> {
         let screen = screen(size);
         let ppu = pixels_per_unit(world);
         let mut guides = Vec::new();
@@ -261,7 +257,7 @@ impl WorldView2d for Editor2dView {
             }
             let position = camera_position(world, entity);
             let rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
-            guides.push((entity, bounds_of(rect)));
+            guides.push((entity, rect));
         });
         guides
     }

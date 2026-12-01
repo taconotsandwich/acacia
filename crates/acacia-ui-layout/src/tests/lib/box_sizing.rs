@@ -8,7 +8,7 @@
 /// A 100x50 box with 10px padding and 5px border on every side, holding a
 /// child that fills its content box. The child is what makes the content box
 /// observable: percentages resolve against it.
-fn padded_box(sizing: BoxSizing) -> (LayoutResult, LayoutResult) {
+fn padded_box(sizing: BoxSizing) -> (Rect, Rect) {
     let mut tree = LayoutTree::new();
 
     let outer = ComputedStyle {
@@ -99,7 +99,7 @@ fn the_min_and_max_bounds_measure_the_box_box_sizing_names() {
 }
 
 /// The size a lone box settles on.
-fn lone_box(style: ComputedStyle) -> LayoutResult {
+fn lone_box(style: ComputedStyle) -> Rect {
     let mut tree = LayoutTree::new();
     let node = tree.add_node(
         computed_to_taffy(&ComputedStyle {

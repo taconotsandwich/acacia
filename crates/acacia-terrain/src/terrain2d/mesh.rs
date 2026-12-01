@@ -8,9 +8,10 @@
 //! divides them by the bound texture's size, so the mesh does not need the
 //! textures to be resident.
 
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_render2d::{Rect2, Sprite};
+use acacia_render2d::Sprite;
 use glam::Vec2;
 
 use super::corners::place_corners;
@@ -93,7 +94,7 @@ pub struct ShapeMesh {
     pub fill_indices: Vec<u32>,
     pub edge_batches: Vec<ShapeEdgeBatch>,
     /// The local bounds of every vertex; zero for an empty mesh.
-    pub bounds: Rect2,
+    pub bounds: Aabb2D,
 }
 
 impl Default for ShapeMesh {
@@ -102,7 +103,7 @@ impl Default for ShapeMesh {
             fill_vertices: Vec::new(),
             fill_indices: Vec::new(),
             edge_batches: Vec::new(),
-            bounds: Rect2::ZERO,
+            bounds: Aabb2D::ZERO,
         }
     }
 }
@@ -148,7 +149,7 @@ pub(super) struct SpriteFrame {
     pub atlas: AssetId,
     pub normal_map: Option<AssetId>,
     /// The sprite's rect in atlas texels, `+y` down.
-    pub rect: Rect2,
+    pub rect: Aabb2D,
     /// Normalized over the rect, `y = 0` at the bottom.
     pub pivot: Vec2,
     /// World size at height 1.
@@ -335,13 +336,13 @@ pub(super) fn mitre(a: Vec2, b: Vec2) -> Vec2 {
 }
 
 /// The tightest rect around `vertices`, or zero when there are none.
-fn bounds_of<'v>(vertices: impl Iterator<Item = &'v ShapeVertex>) -> Rect2 {
+fn bounds_of<'v>(vertices: impl Iterator<Item = &'v ShapeVertex>) -> Aabb2D {
     vertices
         .map(|vertex| vertex.position)
-        .fold(None, |bounds: Option<Rect2>, p| {
-            Some(bounds.map_or(Rect2::new(p, p), |b| Rect2::new(b.min.min(p), b.max.max(p))))
+        .fold(None, |bounds: Option<Aabb2D>, p| {
+            Some(bounds.map_or(Aabb2D::new(p, p), |b| Aabb2D::new(b.min.min(p), b.max.max(p))))
         })
-        .unwrap_or(Rect2::ZERO)
+        .unwrap_or(Aabb2D::ZERO)
 }
 
 #[cfg(test)]

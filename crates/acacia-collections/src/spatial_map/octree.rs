@@ -1,7 +1,7 @@
 use alloc::{vec, vec::Vec};
 use glam::Vec3;
 
-use crate::aabb::Aabb3D;
+use acacia_core::Aabb3D;
 
 use super::SpatialMapConfig;
 

@@ -1,4 +1,5 @@
 use acacia_core::AssetId;
+use acacia_core::RectInt;
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
@@ -11,7 +12,7 @@ use glam::Vec2;
 #[test]
 fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     crate::initialize_editor_registry();
-    use acacia_tilemap::{RectInt, TileCell, TileData, TileDef, Tilemap2D, Tileset};
+    use acacia_tilemap::{TileCell, TileData, TileDef, Tilemap2D, Tileset};
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -23,7 +24,7 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     tileset.set_loaded(Tileset {
         atlas,
         tile_size: glam::UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(acacia_render2d::Rect2::new(
+        tiles: vec![TileDef::from_rect(acacia_core::Aabb2D::new(
             Vec2::ZERO,
             Vec2::splat(16.0),
         ))],

@@ -286,7 +286,6 @@ public class RenderingApiValidationTests
             (typeof(TextureMode), "Acacia.Engine.Rendering3D"),
             (typeof(MeshFilter3D), "Acacia.Engine.Rendering3D"),
             (typeof(MeshRenderer3D), "Acacia.Engine.Rendering3D"),
-            (typeof(SkinInfluence), "Acacia.Engine.Rendering3D"),
             (typeof(SkinnedMeshRenderer3D), "Acacia.Engine.Rendering3D"),
             (typeof(TrailRenderer3D), "Acacia.Engine.Rendering3D"),
         };
@@ -297,6 +296,9 @@ public class RenderingApiValidationTests
             Assert.Equal(expectedNamespace, type.Namespace);
             Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
         }
+
+        Assert.Equal("Acacia.Engine", typeof(SkinInfluence).Namespace);
+        Assert.Null(engineAssembly.GetType("Acacia.Engine.Rendering3D.SkinInfluence", throwOnError: false));
     }
 
     [Fact]

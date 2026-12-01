@@ -975,7 +975,7 @@ dotnet/Acacia/Editor/Authoring.cs	-	6
 dotnet/Acacia/Editor/CallbackEditorHostTransport.cs	-	1
 dotnet/Acacia/Editor/ComponentEditorRegistry.Sections.cs	-	1
 dotnet/Acacia/Editor/Diagnostics.cs	-	7
-dotnet/Acacia/Editor/EditorApi.cs	-	4
+dotnet/Acacia/Editor/EditorApi.cs	-	3
 dotnet/Acacia/Editor/EditorAssets.cs	-	6
 dotnet/Acacia/Editor/EditorDeclarations.cs	-	10
 dotnet/Acacia/Editor/EditorGui.cs	-	4
@@ -1044,7 +1044,7 @@ dotnet/Acacia/Editor/Tilemap3D/Tilemap3DValues.cs	-	2
 dotnet/Acacia/Editor/ToolDrawContext.cs	-	4
 dotnet/Acacia/Editor/Viewports.cs	-	12
 dotnet/Acacia/Editor/Windows.cs	-	10
-dotnet/Acacia/Editor/World.cs	-	5
+dotnet/Acacia/Editor/World.cs	-	3
 dotnet/Acacia/Engine/AcaciaScript.AggregateFields.cs	-	3
 dotnet/Acacia/Engine/AcaciaScript.AggregateRootCollections.cs	-	6
 dotnet/Acacia/Engine/AcaciaScript.AggregateRootValues.cs	-	2
@@ -1181,7 +1181,6 @@ dotnet/Acacia/Engine/Benchmarks/UiCommandEncodingBenchmarks.cs	-	3
 dotnet/Acacia/Engine/Cameras/CinemachineGuards.cs	-	12
 dotnet/Acacia/Engine/Cameras2D/Camera2D.cs	-	3
 dotnet/Acacia/Engine/Cameras2D/CameraBrain2D.cs	-	1
-dotnet/Acacia/Engine/Cameras2D/CameraConfiner2D.cs	-	1
 dotnet/Acacia/Engine/Cameras2D/VirtualCamera2D.cs	-	1
 dotnet/Acacia/Engine/Cameras3D/Camera3D.Exposure.cs	-	1
 dotnet/Acacia/Engine/Cameras3D/Camera3D.cs	-	9
@@ -1190,7 +1189,6 @@ dotnet/Acacia/Engine/Cameras3D/CameraLens.cs	-	2
 dotnet/Acacia/Engine/Cameras3D/VirtualCamera3D.cs	-	1
 dotnet/Acacia/Engine/Cloth.cs	-	3
 dotnet/Acacia/Engine/ClothSkinningCoefficient.cs	-	1
-dotnet/Acacia/Engine/Collections/Aabb3D.cs	-	2
 dotnet/Acacia/Engine/Collections/BvhTree.cs	-	1
 dotnet/Acacia/Engine/Collections/Handles.cs	-	2
 dotnet/Acacia/Engine/Collections/KdTree.cs	-	2
@@ -1265,7 +1263,6 @@ dotnet/Acacia/Engine/Lighting3D/ReflectionProbe.cs	-	6
 dotnet/Acacia/Engine/Lighting3D/ReflectionProbeData.cs	-	2
 dotnet/Acacia/Engine/Lighting3D/SpotLight3D.cs	-	8
 dotnet/Acacia/Engine/Mathematics/AcaciaMath.cs	-	1
-dotnet/Acacia/Engine/Mathematics/Bounds3D.cs	-	1
 dotnet/Acacia/Engine/Mathematics/BoundsInt.cs	-	1
 dotnet/Acacia/Engine/Mathematics/RectInt.cs	-	1
 dotnet/Acacia/Engine/MidiArticulation.cs	-	2

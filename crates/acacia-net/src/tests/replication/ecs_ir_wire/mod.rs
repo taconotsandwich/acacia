@@ -204,7 +204,9 @@ fn node_metadata_requires_a_spawn_and_valid_dimension() {
 
 #[test]
 fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
+    use acacia_core::NodePose2D;
     use acacia_scripting_core::spawn::SpawnPlacement;
+    use glam::Vec2;
     let asset = acacia_core::AssetId::new();
     let mut root = EcsIrNode::new(id(10), acacia_node::NodeDimension::D2);
     root.source = Some(EcsIrNodeSource {
@@ -212,11 +214,11 @@ fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
         source_node: uuid::Uuid::new_v4(),
         instance_root: root.entity,
     });
-    root.local_pose = Some(SpawnPlacement::D2 {
-        position: [12.0, -8.0],
-        rotation: 0.25,
-        scale: [2.0, 3.0],
-    });
+    root.local_pose = Some(SpawnPlacement::D2(NodePose2D::new(
+        Vec2::new(12.0, -8.0),
+        0.25,
+        Vec2::new(2.0, 3.0),
+    )));
     let mut child = EcsIrNode::new(id(u64::MAX), acacia_node::NodeDimension::D2);
     child.parent = Some(root.entity);
     child.source = Some(EcsIrNodeSource {
@@ -261,14 +263,16 @@ fn authored_hierarchy_and_initial_pose_round_trip_without_partial_instances() {
 
 #[test]
 fn initial_pose_rejects_nonfinite_values_and_invalid_quaternions() {
+    use acacia_core::NodePose3D;
     use acacia_scripting_core::spawn::SpawnPlacement;
+    use glam::{Quat, Vec3};
     let mut node = EcsIrNode::new(id(1), acacia_node::NodeDimension::D3);
     for rotation in [[0.0; 4], [f32::NAN, 0.0, 0.0, 1.0], [f32::MAX; 4]] {
-        node.local_pose = Some(SpawnPlacement::D3 {
-            position: [0.0; 3],
-            rotation,
-            scale: [1.0; 3],
-        });
+        node.local_pose = Some(SpawnPlacement::D3(NodePose3D::new(
+            Vec3::ZERO,
+            Quat::from_array(rotation),
+            Vec3::ONE,
+        )));
         assert_eq!(
             EcsIrSnapshotBatch::new(
                 NonZeroU64::MIN,

@@ -7,8 +7,8 @@
 //! author has to keep in step, and nothing about it is written into the
 //! document.
 
+use acacia_core::Rect;
 use acacia_ui_controls::ProgressDisplay;
-use acacia_ui_layout::LayoutResult;
 
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::MountedDom;
@@ -48,13 +48,7 @@ pub fn display(view: MountedDom<'_>, idx: u32) -> Option<ProgressDisplay> {
 /// Nothing here moves on its own. An indeterminate bar is drawn the same way on
 /// every frame rather than swept along by a clock, so what a frame paints
 /// follows from the document alone and two runs of one frame draw one picture.
-pub(super) fn append_parts(
-    geo: &mut NodeGeometry,
-    view: MountedDom<'_>,
-    idx: u32,
-    layout: &LayoutResult,
-    opacity: f32,
-) {
+pub(super) fn append_parts(geo: &mut NodeGeometry, view: MountedDom<'_>, idx: u32, layout: &Rect, opacity: f32) {
     let (width, weight) = match display(view, idx) {
         Some(ProgressDisplay::Determinate(fraction)) => (layout.width * fraction, 1.0),
         Some(ProgressDisplay::Indeterminate) => (layout.width, INDETERMINATE_ALPHA),

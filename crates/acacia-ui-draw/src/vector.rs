@@ -8,9 +8,10 @@
 
 use std::sync::Arc;
 
+use acacia_core::Rect;
 use acacia_loader::AssetServer;
 use acacia_ui_core::UiVectorImage;
-use acacia_ui_layout::{DirtyFlags, LayoutResult};
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiPathVertex;
 use acacia_ui_style::{Color, FillRule};
 use lyon_tessellation::path::math::{Point, Transform, vector};
@@ -88,7 +89,7 @@ pub(super) fn append_vector_image(
     geometry: &mut NodeGeometry,
     view: MountedDom<'_>,
     idx: u32,
-    layout: &LayoutResult,
+    layout: &Rect,
     opacity: f32,
 ) {
     let drawing = view.nodes[idx as usize]

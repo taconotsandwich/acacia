@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, NodePose3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -15,8 +15,8 @@ use glam::Vec3;
 
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
-    ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
+    ViewportViewMode,
 };
 
 pub mod canonicalize;
@@ -65,7 +65,7 @@ pub trait WorldView {
     fn frame_origin(&mut self);
     fn frame_selected(&mut self) -> bool;
     fn frame_slot_exporter(&self) -> Option<Arc<dyn FrameSlotExporter>>;
-    fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<TransformValues>;
+    fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<NodePose3D>;
     fn gpu_ready(&self) -> bool;
     fn has_pending_readback(&self) -> bool;
     fn height(&self) -> u32;
@@ -122,7 +122,7 @@ pub trait WorldView {
     fn startup_stats(&self) -> ViewportDebugStats;
     fn tool_view(&self) -> ToolView;
     fn trim_presentation(&mut self);
-    fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: TransformValues) -> bool;
+    fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: NodePose3D) -> bool;
     fn ui_document_element_at_normalized(&self, normalized: [f32; 2]) -> Option<String>;
     fn view_mode(&self) -> ViewportViewMode;
     fn width(&self) -> u32;

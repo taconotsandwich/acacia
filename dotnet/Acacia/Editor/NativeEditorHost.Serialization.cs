@@ -10,6 +10,7 @@ using Acacia.Editor.World;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
 using Acacia.Engine;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
@@ -141,19 +142,27 @@ internal static partial class NativeEditorHostWire
                 ["scaleStep"] = EditorHostWireValue.F64(typed.ScaleStep),
             }),
             PropertyValue typed => PropertyValueWireValue(typed, entities),
-            EditorTransform3D typed => EditorHostWireValue.Object(
+            NodePose3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["position"] = ToWireVector3(typed.Position),
                     ["rotation"] = ToWireQuaternion(typed.Rotation),
                     ["scale"] = ToWireVector3(typed.Scale),
                 }),
-            EditorTransform2D typed => EditorHostWireValue.Object(
+            NodePose2D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["position"] = ToWireVector2(typed.Position),
                     ["rotation"] = EditorHostWireValue.F64(typed.Rotation),
                     ["scale"] = ToWireVector2(typed.Scale),
+                }),
+            Rect typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["x"] = EditorHostWireValue.F64(typed.X),
+                    ["y"] = EditorHostWireValue.F64(typed.Y),
+                    ["width"] = EditorHostWireValue.F64(typed.Width),
+                    ["height"] = EditorHostWireValue.F64(typed.Height),
                 }),
             NodeCreateOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)

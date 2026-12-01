@@ -2,7 +2,8 @@ use crate::{
     geometry_cache::NodeGeometry,
     mounted::{MountedDom, MountedUiInstance},
 };
-use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree};
+use acacia_core::Rect;
+use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{
     AlignItems, ComputedStyle, Display, FlexDirection, FlexWrap, LengthPercentage, LengthPercentageAuto, Overflow,
     Visibility,
@@ -260,7 +261,7 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
     changed
 }
 
-pub fn separator(view: MountedDom<'_>, tree: &LayoutTree, owner: u32, rect: LayoutResult) -> Option<[f32; 4]> {
+pub fn separator(view: MountedDom<'_>, tree: &LayoutTree, owner: u32, rect: Rect) -> Option<[f32; 4]> {
     let [first, second] = panes(view, owner)?;
     let first = tree.layout(view.nodes[first as usize].taffy_node?);
     let second = tree.layout(view.nodes[second as usize].taffy_node?);
@@ -285,7 +286,7 @@ pub fn append(
     view: MountedDom<'_>,
     tree: &LayoutTree,
     owner: u32,
-    rect: LayoutResult,
+    rect: Rect,
     opacity: f32,
     geometry: &mut NodeGeometry,
 ) {

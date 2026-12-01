@@ -96,7 +96,7 @@ pub use layers::{CollisionFilter, RenderLayers};
 pub use tags::{Name, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 pub use transform_motion::{TransformMotionResets, TransformTeleportError};
 #[cfg(feature = "dimension-2d")]
-pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D, decompose_affine_2d};
+pub use transform2d::{GlobalTransform2D, LocalTransform2D, decompose_affine_2d};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;

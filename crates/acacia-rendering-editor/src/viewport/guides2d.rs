@@ -1,18 +1,12 @@
+use acacia_core::Aabb2D;
 use acacia_ecs::GlobalTransform2D;
-use acacia_editor_host::world_view::view_2d::ViewBounds;
 use glam::Vec2;
 
 use super::ViewportRenderer;
 use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
-    pub(super) fn draw_world_rect_2d(
-        &self,
-        marks: &mut OverlayMarks,
-        view_rect: ViewBounds,
-        rect: ViewBounds,
-        color: [u8; 4],
-    ) {
+    pub(super) fn draw_world_rect_2d(&self, marks: &mut OverlayMarks, view_rect: Aabb2D, rect: Aabb2D, color: [u8; 4]) {
         let corners = [
             Vec2::new(rect.min.x, rect.min.y),
             Vec2::new(rect.max.x, rect.min.y),
@@ -25,7 +19,7 @@ impl ViewportRenderer {
     pub(super) fn draw_canvas2d_rect(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: ViewBounds,
+        view_rect: Aabb2D,
         transform: &GlobalTransform2D,
         world_size: [f32; 2],
         color: [u8; 4],
@@ -52,7 +46,7 @@ impl ViewportRenderer {
     pub(super) fn draw_polyline_2d(
         &self,
         marks: &mut OverlayMarks,
-        view_rect: ViewBounds,
+        view_rect: Aabb2D,
         points: &[Vec2; 4],
         color: [u8; 4],
     ) {

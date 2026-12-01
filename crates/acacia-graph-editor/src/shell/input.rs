@@ -2,9 +2,10 @@ use crate::graph_surface::GraphSurfaceState;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use crate::{
-    graph_projection::{GraphRect, MinimapTransform, minimap_fit_region},
+    graph_projection::{MinimapTransform, minimap_fit_region},
     graph_surface::gesture::{GraphGesture, GraphGesturePreview, GraphPress, zoom_graph_at},
 };
+use acacia_core::Rect;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_ui_api::{
@@ -325,7 +326,7 @@ impl Graph {
             self.input.focus_canvas = Some(canvas);
             let minimap = if id == "graph-minimap" {
                 let rect = snapshot.element(elements.get("graph-minimap")?)?.rect.get()?;
-                let viewport = GraphRect {
+                let viewport = Rect {
                     x: -panel.pan[0] / panel.zoom,
                     y: -panel.pan[1] / panel.zoom,
                     width: self.bounds[2] / panel.zoom,

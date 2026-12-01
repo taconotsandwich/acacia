@@ -59,11 +59,11 @@ pub(crate) struct TextInputLine {
     /// box, not on the baseline the glyphs sit on.
     pub top: f32,
     pub height: f32,
-    layout: LayoutResult,
+    layout: Rect,
     align: TextAlign,
 }
 
-pub(crate) fn text_origin_x(layout: &LayoutResult, align: TextAlign, shaped: &ShapedText, top: f32) -> f32 {
+pub(crate) fn text_origin_x(layout: &Rect, align: TextAlign, shaped: &ShapedText, top: f32) -> f32 {
     let line = shaped
         .lines
         .iter()
@@ -74,7 +74,7 @@ pub(crate) fn text_origin_x(layout: &LayoutResult, align: TextAlign, shaped: &Sh
 }
 
 pub(crate) fn text_input_line(
-    layout: &LayoutResult,
+    layout: &Rect,
     align: TextAlign,
     line_height: f32,
     shaped: Option<&ShapedText>,
@@ -105,17 +105,12 @@ pub(crate) fn text_input_line(
     }
 }
 
-pub(crate) fn text_input_caret(
-    line: &TextInputLine,
-    shaped: Option<&ShapedText>,
-    text: &str,
-    caret: usize,
-) -> LayoutResult {
+pub(crate) fn text_input_caret(line: &TextInputLine, shaped: Option<&ShapedText>, text: &str, caret: usize) -> Rect {
     if let Some(rect) = shaped.and_then(|shape| shape.caret_rect(text, caret, TextAffinity::Downstream)) {
         let first_top = shaped
             .and_then(|shape| shape.lines.first())
             .map_or(0.0, |line| line.top);
-        return LayoutResult {
+        return Rect {
             x: shaped.map_or(line.origin_x, |shape| {
                 text_origin_x(&line.layout, line.align, shape, rect.top)
             }) + rect.x,
@@ -124,7 +119,7 @@ pub(crate) fn text_input_caret(
             height: rect.height.max(1.0),
         };
     }
-    LayoutResult {
+    Rect {
         x: line.origin_x + caret_offset_x(shaped, text, caret),
         y: line.top,
         width: CARET_WIDTH,
@@ -139,7 +134,7 @@ pub(crate) fn text_input_caret(
 /// -- the platform's candidate window among them -- stands where the caret the
 /// user sees does. While an input method is composing, the caret it reports
 /// inside its preedit is the one that counts.
-pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<LayoutResult> {
+pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<Rect> {
     if !is_text_input(state.view(), control) {
         return None;
     }
@@ -158,7 +153,7 @@ pub fn text_input_caret_rect(state: &MountedUiInstance, control: u32) -> Option<
     );
     let caret = text_input_caret(&line, shaped, text, display_caret(state, control));
     let [x, y, width, height] = transform.map_rect([caret.x, caret.y, caret.width, caret.height]);
-    Some(LayoutResult { x, y, width, height })
+    Some(Rect { x, y, width, height })
 }
 
 /// Where in its display text `control` shows its caret: the selection's caret,
@@ -305,7 +300,7 @@ pub fn placeholder_color(style: &ComputedStyle) -> Color {
     })
 }
 
-fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(LayoutResult, acacia_ui_style::Transform)> {
+fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
     let coordinates = crate::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,

@@ -2727,7 +2727,7 @@ expression: value
         {
           "name": "options",
           "required": true,
-          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform3D, dimension: \"general\" | \"2d\" | \"3d\" }"
+          "type": "object { name?: string, parent?: string NodeId, transform?: NodePose3D, dimension: \"general\" | \"2d\" | \"3d\" }"
         }
       ],
       "kind": "command+value",
@@ -2887,7 +2887,7 @@ expression: value
       "requirements": [
         "active-world"
       ],
-      "result": "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
+      "result": "object NodePose2D { position: vec2, rotation: f32, scale: vec2 }",
       "surfaces": [
         "host"
       ]
@@ -2938,7 +2938,7 @@ expression: value
       "requirements": [
         "active-world"
       ],
-      "result": "object EditorTransform3D { position: vec3, rotation: quat, scale: vec3 }",
+      "result": "object NodePose3D { position: vec3, rotation: quat, scale: vec3 }",
       "surfaces": [
         "host"
       ]

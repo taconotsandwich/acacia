@@ -12,6 +12,7 @@
 //! and runtime handles. The `Stored*` siblings below carry the on-disk
 //! representations that the loader deserialises.
 
+use acacia_core::Aabb2D;
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
@@ -23,7 +24,6 @@ use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 use serde::{Deserialize, Serialize};
 
-use crate::rect2::Rect2;
 /// Default `pixels_per_unit` for sprites — matches the pinned 2D convention.
 pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
 
@@ -110,10 +110,10 @@ pub enum AlphaMode {
 #[derive(Debug, Clone)]
 pub struct Sprite {
     pub atlas: Handle<TextureAtlas>,
-    pub rect: Rect2,
+    pub rect: Aabb2D,
     /// Optional trimmed inner rect for atlas-packed sprites with stripped
     /// transparent margins.
-    pub trim_rect: Option<Rect2>,
+    pub trim_rect: Option<Aabb2D>,
     pub pivot: Vec2,
     pub pixels_per_unit: f32,
     /// 9-slice borders in pixels `(left, bottom, right, top)`.
@@ -137,7 +137,7 @@ impl Sprite {
     /// default to importer-baseline values (no trim, no border, no mesh, no
     /// physics, no normal map; sRGB; premultiplied; nearest+clamp). Intended
     /// for tests and code that builds sprites directly without the importer.
-    pub fn from_atlas(atlas: Handle<TextureAtlas>, rect: Rect2, pivot: Vec2, pixels_per_unit: f32) -> Self {
+    pub fn from_atlas(atlas: Handle<TextureAtlas>, rect: Aabb2D, pivot: Vec2, pixels_per_unit: f32) -> Self {
         Self {
             atlas,
             rect,
@@ -229,7 +229,7 @@ impl Asset for TextureAtlas {
 pub struct AtlasSpriteEntry {
     pub name: String,
     pub sprite_id: AssetId,
-    pub rect: Rect2,
+    pub rect: Aabb2D,
     pub pivot: Vec2,
 }
 
@@ -243,8 +243,8 @@ pub struct AtlasSpriteEntry {
 #[serde(deny_unknown_fields)]
 pub struct StoredSprite {
     pub atlas: AssetId,
-    pub rect: Rect2,
-    pub trim_rect: Option<Rect2>,
+    pub rect: Aabb2D,
+    pub trim_rect: Option<Aabb2D>,
     pub pivot: [f32; 2],
     pub pixels_per_unit: f32,
     pub border: Option<[f32; 4]>,
@@ -276,7 +276,7 @@ pub struct StoredTextureAtlas {
 pub struct StoredAtlasEntry {
     pub name: String,
     pub sprite_id: AssetId,
-    pub rect: Rect2,
+    pub rect: Aabb2D,
     pub pivot: [f32; 2],
 }
 

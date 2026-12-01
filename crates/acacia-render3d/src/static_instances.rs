@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_core::Entity;
+use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Res, ResMut};
 use acacia_gpu::api::{BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages};
@@ -20,7 +20,7 @@ use acacia_gpu::{
     BufferStore, FrameUploadBatch, GpuDevice, GpuError, SamplerCache, TextureStore,
 };
 use acacia_loader::Handle;
-use acacia_mesh::{BoundingBox, Mesh};
+use acacia_mesh::Mesh;
 use bytemuck::Zeroable;
 
 use crate::components::MaterialId;
@@ -84,7 +84,7 @@ pub struct StaticInstanceBatch {
     pub material: MaterialId,
     pub range: InstanceRange,
     /// World-space bounds of every instance in the range.
-    pub bounds: BoundingBox,
+    pub bounds: Aabb3D,
     pub casts_shadows: bool,
 }
 

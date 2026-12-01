@@ -8,13 +8,12 @@
 //! remaining bits are reserved and rejected.
 
 use acacia_binary::typed_payload;
+use acacia_core::RectInt;
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec2;
 use serde::{Deserialize, Serialize};
-
-use crate::rect_int::RectInt;
 
 const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;

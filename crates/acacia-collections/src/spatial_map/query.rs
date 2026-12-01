@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 use glam::Vec3;
 use smallvec::SmallVec;
 
-use crate::aabb::{Aabb3D, Frustum};
+use acacia_core::{Aabb3D, Frustum};
 
 use super::octree::{Octree, ROOT};
 

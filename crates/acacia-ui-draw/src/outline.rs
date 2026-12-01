@@ -22,7 +22,7 @@ struct Pattern {
 /// by how far outside the box it sits, and a square box keeps square corners.
 pub(super) fn push_outline(
     style: &ComputedStyle,
-    layout: &acacia_ui_layout::LayoutResult,
+    layout: &acacia_core::Rect,
     opacity: f32,
     corner_radii: [f32; 4],
     out: &mut Vec<UiRectInstance>,

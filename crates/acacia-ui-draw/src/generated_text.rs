@@ -7,7 +7,7 @@ use acacia_ui_mount::systems::coordinates::NodeCoordinates;
 /// The box background and borders are emitted separately at the border box.
 pub(super) fn emit_own_text_geometry(
     style: &ComputedStyle,
-    content: &acacia_ui_layout::LayoutResult,
+    content: &acacia_core::Rect,
     shaped: &ShapedText,
     opacity: f32,
 ) -> NodeGeometry {
@@ -47,7 +47,7 @@ pub(super) fn paint_generated_box(
     }
     let layout = layout_tree.layout(generated_box.taffy_node);
     let [origin_x, origin_y] = coordinates.child_origin;
-    let absolute = acacia_ui_layout::LayoutResult {
+    let absolute = acacia_core::Rect {
         x: origin_x + layout.x,
         y: origin_y + layout.y,
         width: layout.width,
@@ -84,7 +84,7 @@ pub(super) fn paint_generated_box(
     };
     let (inset_x, inset_y) = layout_tree.content_origin(generated_box.taffy_node);
     let (content_width, content_height) = layout_tree.content_box(generated_box.taffy_node);
-    let content = acacia_ui_layout::LayoutResult {
+    let content = acacia_core::Rect {
         x: absolute.x + inset_x,
         y: absolute.y + inset_y,
         width: content_width,

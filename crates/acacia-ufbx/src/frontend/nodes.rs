@@ -40,7 +40,7 @@ impl<'a> Builder<'a> {
                         self.doc.push_node(
                             format!("{name} Material {slot}"),
                             format!("model/{id}/material/{slot}"),
-                            ModelTransform::default(),
+                            NodePose3D::IDENTITY,
                             Some(primary),
                             NodeAttachment::Mesh { mesh: mesh_index },
                         );

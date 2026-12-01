@@ -54,11 +54,11 @@ fn a_split_handle_takes_the_pointer_across_a_12_px_band_centred_on_its_gutter() 
         let [x, y, w, h] = rect(&app, entity, handle);
         let gutter = &splitter.rect;
         if splitter.vertical {
-            assert!(near(w, 12.0) && near(h, gutter.h), "{index}: {w}x{h}");
-            assert!(near(x + w / 2.0, area[0] + gutter.x + gutter.w / 2.0));
+            assert!(near(w, 12.0) && near(h, gutter.height), "{index}: {w}x{h}");
+            assert!(near(x + w / 2.0, area[0] + gutter.x + gutter.width / 2.0));
         } else {
-            assert!(near(w, gutter.w) && near(h, 12.0), "{index}: {w}x{h}");
-            assert!(near(y + h / 2.0, area[1] + gutter.y + gutter.h / 2.0));
+            assert!(near(w, gutter.width) && near(h, 12.0), "{index}: {w}x{h}");
+            assert!(near(y + h / 2.0, area[1] + gutter.y + gutter.height / 2.0));
         }
     }
     app.shutdown().unwrap();

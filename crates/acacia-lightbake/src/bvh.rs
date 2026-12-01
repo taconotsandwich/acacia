@@ -1,6 +1,7 @@
 //! A bounding volume hierarchy over the scene's triangles, built with the
 //! binned surface area heuristic and stored flat in depth-first order.
 
+use acacia_core::Aabb3D;
 use glam::Vec3;
 
 use crate::backend::{Hit, Ray};
@@ -49,27 +50,14 @@ struct Item {
     triangle: u32,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Bounds {
-    min: Vec3,
-    max: Vec3,
+fn grow_bounds(bounds: &mut Aabb3D, min: Vec3, max: Vec3) {
+    bounds.min = bounds.min.min(min);
+    bounds.max = bounds.max.max(max);
 }
 
-impl Bounds {
-    const EMPTY: Self = Self {
-        min: Vec3::INFINITY,
-        max: Vec3::NEG_INFINITY,
-    };
-
-    fn grow(&mut self, min: Vec3, max: Vec3) {
-        self.min = self.min.min(min);
-        self.max = self.max.max(max);
-    }
-
-    fn half_area(&self) -> f32 {
-        let size = (self.max - self.min).max(Vec3::ZERO);
-        size.x * size.y + size.y * size.z + size.z * size.x
-    }
+fn half_area(bounds: &Aabb3D) -> f32 {
+    let size = (bounds.max - bounds.min).max(Vec3::ZERO);
+    size.x * size.y + size.y * size.z + size.z * size.x
 }
 
 impl Bvh {
@@ -249,9 +237,9 @@ fn slab(node: &Node, origin: Vec3, inverse: Vec3, t_max: f32) -> Option<f32> {
 }
 
 fn build_node(nodes: &mut Vec<Node>, items: &mut [Item], first: usize, depth: u32) {
-    let mut bounds = Bounds::EMPTY;
+    let mut bounds = Aabb3D::EMPTY;
     for item in items.iter() {
-        bounds.grow(item.min, item.max);
+        grow_bounds(&mut bounds, item.min, item.max);
     }
     let index = nodes.len();
     nodes.push(Node {
@@ -274,9 +262,9 @@ fn build_node(nodes: &mut Vec<Node>, items: &mut [Item], first: usize, depth: u3
 /// Reorder `items` into two non-empty halves and return where the second
 /// starts.
 fn split(items: &mut [Item], depth: u32) -> usize {
-    let mut centroids = Bounds::EMPTY;
+    let mut centroids = Aabb3D::EMPTY;
     for item in items.iter() {
-        centroids.grow(item.centroid, item.centroid);
+        grow_bounds(&mut centroids, item.centroid, item.centroid);
     }
     let extent = centroids.max - centroids.min;
     let axis = if extent.x >= extent.y && extent.x >= extent.z {
@@ -300,39 +288,39 @@ fn split(items: &mut [Item], depth: u32) -> usize {
 fn sah_split(items: &mut [Item], axis: usize, origin: f32, extent: f32) -> Option<usize> {
     let scale = BINS as f32 / extent;
     let bin_of = |item: &Item| (((item.centroid[axis] - origin) * scale) as usize).min(BINS - 1);
-    let mut bins = [(Bounds::EMPTY, 0usize); BINS];
+    let mut bins = [(Aabb3D::EMPTY, 0usize); BINS];
     for item in items.iter() {
         let bin = &mut bins[bin_of(item)];
-        bin.0.grow(item.min, item.max);
+        grow_bounds(&mut bin.0, item.min, item.max);
         bin.1 += 1;
     }
     // Cost of splitting after bin `i`: the left part's area times its count
     // plus the right part's.
     let mut left_cost = [0.0f32; BINS];
     let mut left_count = [0usize; BINS];
-    let mut grown = Bounds::EMPTY;
+    let mut grown = Aabb3D::EMPTY;
     let mut count = 0;
     for (i, (bounds, bin_count)) in bins.iter().enumerate() {
         if *bin_count > 0 {
-            grown.grow(bounds.min, bounds.max);
+            grow_bounds(&mut grown, bounds.min, bounds.max);
         }
         count += bin_count;
         left_count[i] = count;
-        left_cost[i] = grown.half_area() * count as f32;
+        left_cost[i] = half_area(&grown) * count as f32;
     }
     let mut best: Option<(usize, f32)> = None;
-    let mut grown = Bounds::EMPTY;
+    let mut grown = Aabb3D::EMPTY;
     let mut count = 0;
     for i in (1..BINS).rev() {
         let (bounds, bin_count) = bins[i];
         if bin_count > 0 {
-            grown.grow(bounds.min, bounds.max);
+            grow_bounds(&mut grown, bounds.min, bounds.max);
         }
         count += bin_count;
         if count == 0 || left_count[i - 1] == 0 {
             continue;
         }
-        let cost = left_cost[i - 1] + grown.half_area() * count as f32;
+        let cost = left_cost[i - 1] + half_area(&grown) * count as f32;
         if best.is_none_or(|(_, best_cost)| cost < best_cost) {
             best = Some((i - 1, cost));
         }

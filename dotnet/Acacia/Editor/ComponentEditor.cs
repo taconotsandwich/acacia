@@ -45,17 +45,11 @@ public abstract partial class ComponentEditor<T> : ComponentEditor
     }
 
     /// <summary>
-    /// Whether Frame Selected frames the component's node by
-    /// <see cref="GetFrameBounds"/> rather than by the node's own bounds.
-    /// </summary>
-    protected virtual bool HasFrameBounds => false;
-
-    /// <summary>
     /// The box Frame Selected frames the component's node by, in the node's
-    /// own space; a 2D node reads its X and Y. Asked only when
-    /// <see cref="HasFrameBounds"/> is true, with a target it may not set.
+    /// own space; a 2D node reads its X and Y. Return <see langword="null"/>
+    /// to frame by the node's own bounds, with a target it may not set.
     /// </summary>
-    protected virtual Bounds3D GetFrameBounds(InspectorTarget<T> target) => default;
+    protected virtual Aabb3D? GetFrameBounds(InspectorTarget<T> target) => null;
 
     internal sealed override ComponentEditorReply Run(ComponentEditorRequest request)
     {
@@ -86,13 +80,8 @@ public abstract partial class ComponentEditor<T> : ComponentEditor
                 OnChanged(target, changed);
                 return target.Reply(null);
             case ComponentEditorRequest.FrameBoundsHook:
-                if (!HasFrameBounds)
-                {
-                    return target.Reply(null);
-                }
-
                 target.ReadOnly = true;
-                return target.Reply(null, ComponentFrameBounds.Of(GetFrameBounds(target)));
+                return target.Reply(null, GetFrameBounds(target));
             default:
                 throw new ArgumentException($"Unknown component editor hook '{request.Hook}'.", nameof(request));
         }
@@ -150,15 +139,7 @@ internal sealed record ComponentFieldEdit(string Path, string Value);
 
 internal sealed record ComponentEditorRefusal(string Message, bool Fixed);
 
-/// <summary>A box by its center and half-size, as <c>GetFrameBounds</c> gives it.</summary>
-internal sealed record ComponentFrameBounds(float[] Center, float[] Extents)
-{
-    public static ComponentFrameBounds Of(Bounds3D bounds) => new(
-        [bounds.Center.X, bounds.Center.Y, bounds.Center.Z],
-        [bounds.Extents.X, bounds.Extents.Y, bounds.Extents.Z]);
-}
-
 internal sealed record ComponentEditorReply(
     IReadOnlyList<ComponentFieldEdit> Edits,
     ComponentEditorRefusal? Refusal,
-    ComponentFrameBounds? FrameBounds = null);
+    Aabb3D? FrameBounds = null);

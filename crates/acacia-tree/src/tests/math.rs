@@ -1,11 +1,11 @@
-use super::{RangeInt, Rect, RectInt};
+use super::RangeInt;
 use crate::leaves::tests::{read, written};
 use acacia_binary::Value;
-use acacia_core::{Color, Color32};
+use acacia_core::{Color, Color32, Rect, RectInt};
 use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
-use glam::{IVec2, IVec3, Mat4, Quat, Vec3};
+use glam::{IVec3, Mat4, Quat, Vec3};
 
 fn floats(values: &[f64]) -> Value {
     Value::Array(values.iter().copied().map(Value::Float).collect())
@@ -92,12 +92,6 @@ fn rectangles_and_ranges_are_arrays() {
         alloc::format!(
             "ToRectInt: Vector2Int({max}, 0) + size overflows int. (Parameter 'size')\nActual value was Vector2Int(1, 0)."
         )
-    );
-    assert_eq!(
-        written(RectInt::new(IVec2::new(0, i32::MAX), IVec2::new(0, 1)))
-            .expect_err("overflow")
-            .to_string(),
-        alloc::format!("Vector2Int(0, {}) + size overflows int.", i32::MAX)
     );
     assert_eq!(
         read::<IVec3>(&integers(&[1, max + 1, 3]))

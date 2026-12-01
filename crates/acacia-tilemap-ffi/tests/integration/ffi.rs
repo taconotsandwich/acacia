@@ -6,13 +6,15 @@
 //! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
 //! declares.
 
+use acacia_core::Aabb2D;
+use acacia_core::RectInt;
 use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_loader::Handle;
-use acacia_render2d::{Rect2, TextureAtlas};
+use acacia_render2d::TextureAtlas;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -22,7 +24,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{Projection, RectInt, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
+use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
 use acacia_tilemap_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap_cell_has_collision, acacia_tilemap_get_cell_bounds,
     acacia_tilemap_get_projection, acacia_tilemap_get_tile, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
@@ -94,7 +96,7 @@ fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset
 
 fn solid_def() -> TileDef {
     TileDef {
-        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
         navigation: None,
@@ -104,7 +106,7 @@ fn solid_def() -> TileDef {
 }
 
 fn open_def() -> TileDef {
-    TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 fn rect(x: i32, y: i32, width: i32, height: i32) -> RectInt {

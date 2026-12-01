@@ -9,11 +9,8 @@ use acacia_editor_protocol::routes::api::{
 use acacia_editor_rs::{EditorContext, PropertyValue};
 use serde_json::{Value, json};
 
-use super::{
-    fields::Fields,
-    geometry::{LocalTransform, Pose},
-    handle::FieldValue,
-};
+use super::{fields::Fields, geometry::Pose, handle::FieldValue};
+use acacia_core::NodePose3D;
 
 /// One component a node holds and its values.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,7 +99,7 @@ fn pose(context: &EditorContext, node: &str) -> Result<Option<Pose>, String> {
         context
             .invoke(WORLD_WORLD_NODES_GET_TRANSFORM3_D, json!({ "node": node }))
             .ok()
-            .and_then(|value| serde_json::from_value::<LocalTransform>(value).ok())
+            .and_then(|value| serde_json::from_value::<NodePose3D>(value).ok())
     };
     let Some(own) = read(node) else {
         return Ok(None);

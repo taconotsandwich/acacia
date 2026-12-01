@@ -19,8 +19,8 @@ use alloc::vec::Vec;
 use glam::Vec3;
 use smallvec::SmallVec;
 
-use crate::aabb::{Aabb3D, Frustum};
 use crate::handle::SpatialHandle;
+use acacia_core::{Aabb3D, Frustum};
 
 mod octree;
 mod query;

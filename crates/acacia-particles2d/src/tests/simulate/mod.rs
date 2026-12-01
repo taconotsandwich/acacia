@@ -5,11 +5,11 @@ use crate::{
     ParticleSystemFinishedEvent2D,
 };
 use acacia_binary::binary_value::encode as encode_binary_value;
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_core::AssetRef;
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_loader::HandleState;
-use acacia_render2d::Rect2;
 use acacia_vfx::{FinishedAction, LodConfig, ParticleEffect, ParticleValue};
 
 fn point_effect(rate: f32, lifetime: f32) -> ParticleEffect {
@@ -221,9 +221,9 @@ fn no_camera_view_2d_is_full_lod_and_visible() {
 
 #[test]
 fn circle_overlaps_rect_includes_the_zero_radius_point_case() {
-    let rect = Rect2::new(Vec2::new(-4.0, -3.0), Vec2::new(4.0, 3.0));
+    let rect = Aabb2D::new(Vec2::new(-4.0, -3.0), Vec2::new(4.0, 3.0));
     // A not-yet-spawned emitter (radius 0) sitting inside the rect is visible;
-    // the strict `Rect2::intersects` overlap test would call it off-screen.
+    // the strict `Aabb2D::intersects` overlap test would call it off-screen.
     assert!(circle_overlaps_rect(&rect, Vec2::ZERO, 0.0));
     assert!(!circle_overlaps_rect(&rect, Vec2::new(10.0, 0.0), 0.0));
     // Particles reaching into the viewport keep the emitter alive.

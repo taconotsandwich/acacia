@@ -1,14 +1,15 @@
 use acacia_app::{App, Time};
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
+use acacia_core::RectInt;
 use acacia_ecs::{FixedTimestep, GlobalTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
-use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
+use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D, TilemapPlugin,
-    Tileset,
+    TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D, TilemapPlugin, Tileset,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -35,7 +36,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         radius: 0.0,
         ..Default::default()
     }];
-    let mut floor = TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut floor = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
     floor.navigation = Some(TileNavigation {
         area: 3,
         shape: TileNavigationShape::Full,

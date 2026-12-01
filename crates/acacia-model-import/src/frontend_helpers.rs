@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 
 use crate::document::{
-    ColorSpace, ModelDocument, ModelNode, ModelTexture, ModelTransform, NodeAttachment, TextureBinding, TextureSource,
+    ColorSpace, ModelDocument, ModelNode, ModelTexture, NodeAttachment, TextureBinding, TextureSource,
 };
 
 impl ModelDocument {
@@ -29,7 +29,7 @@ impl ModelDocument {
         &mut self,
         name: String,
         stable_key: String,
-        transform: ModelTransform,
+        transform: NodePose3D,
         parent: Option<usize>,
         attachment: NodeAttachment,
     ) -> usize {

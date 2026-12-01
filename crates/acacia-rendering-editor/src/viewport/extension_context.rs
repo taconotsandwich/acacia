@@ -1,9 +1,9 @@
+use acacia_core::Aabb2D;
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewProjection, WorldViewSurface,
 };
-use acacia_editor_host::world_view::view_2d::ViewBounds;
 use glam::{Mat4, Vec2, Vec3};
 
 use super::ViewportRenderer;
@@ -115,7 +115,7 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &GlobalTransform2D, size: Vec2, color: [u8; 4]) {
         self.renderer.draw_canvas2d_rect(
             self.marks,
-            ViewBounds::new(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
+            Aabb2D::new(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
             transform,
             size.to_array(),
             color,

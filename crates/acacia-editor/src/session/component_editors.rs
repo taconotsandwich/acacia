@@ -6,6 +6,8 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::Aabb3D;
+
 use super::component_editor_guis::ComponentEditorGui;
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::state::{ConsoleEntry, HeldScriptChange, HeldWorldCommand};
@@ -62,21 +64,13 @@ pub struct ComponentEditorRefusal {
     pub fixed: bool,
 }
 
-/// A box in a node's own space, by its centre and half-size; a 2D node
-/// reads their x and y.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct ComponentFrameBounds {
-    pub center: [f32; 3],
-    pub extents: [f32; 3],
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ComponentEditorOutcome {
     pub edits: Vec<ComponentFieldEdit>,
     /// Set only by `Validate`.
     pub refusal: Option<ComponentEditorRefusal>,
     /// Set only by `FrameBounds`, when the editor has frame bounds.
-    pub frame_bounds: Option<ComponentFrameBounds>,
+    pub frame_bounds: Option<Aabb3D>,
 }
 
 /// Runs the hooks of the installed component editors.
@@ -177,7 +171,7 @@ impl EditorSession {
     /// those of the first of its components, in descriptor key order, whose
     /// editor has frame bounds. None when no editor has them; an editor that
     /// fails is reported and passed over.
-    pub fn component_editor_frame_bounds(&mut self, node_id: &str) -> Option<ComponentFrameBounds> {
+    pub fn component_editor_frame_bounds(&mut self, node_id: &str) -> Option<Aabb3D> {
         let editors = self.extensions.component_editors();
         let mut scripts = self
             .workspace

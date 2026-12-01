@@ -16,6 +16,7 @@ server = []
 frame-capture = ["dep:png", "dep:pollster"]
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }

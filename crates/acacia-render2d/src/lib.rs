@@ -41,7 +41,6 @@ pub mod parallax;
 pub mod pipeline;
 #[cfg(feature = "render")]
 pub mod plugin;
-pub mod rect2;
 #[cfg(feature = "render")]
 pub mod render_feature;
 #[cfg(feature = "render")]
@@ -110,7 +109,6 @@ pub use pipeline::{
 };
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;
-pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
     CollectedFrame, CollectedSprite, PrepareRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,

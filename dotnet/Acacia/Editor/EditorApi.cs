@@ -216,24 +216,6 @@ public static class EditorApplication
     public static void RepaintAll() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_REPAINT_ALL);
 }
 
-/// <summary>Serializable transform snapshot used by hierarchy, inspector, viewport, and undo operations.</summary>
-public readonly record struct EditorTransform3D(
-    Vector3 Position,
-    Quaternion Rotation,
-    Vector3 Scale)
-{
-    public static EditorTransform3D Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
-}
-
-/// <summary>Serializable planar transform snapshot used by 2D hierarchy, inspector, viewport, and undo operations.</summary>
-public readonly record struct EditorTransform2D(
-    Vector2 Position,
-    float Rotation,
-    Vector2 Scale)
-{
-    public static EditorTransform2D Identity => new(Vector2.Zero, 0.0f, Vector2.One);
-}
-
 /// <summary>
 /// Stable editor-side component identifier. The editor may discover schemas through CoreCLR reflection,
 /// generated metadata, or explicit plugin registration, but persistent operations use this stable identifier.
@@ -256,6 +238,3 @@ public readonly record struct PropertyPath(string Value)
 
     public override string ToString() => Value ?? string.Empty;
 }
-
-/// <summary>Normalized editor rectangle.</summary>
-public readonly record struct EditorRect(float X, float Y, float Width, float Height);

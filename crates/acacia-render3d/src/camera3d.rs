@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use acacia_app::Time;
-use acacia_core::Entity;
+use acacia_core::{Entity, Frustum};
 use acacia_ecs::{Active, Component, GlobalTransform3D, Resource, World};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec3};
 
 use crate::camera_effects::CameraEffects;
 use crate::camera_lens::CameraLens;
@@ -320,41 +320,6 @@ pub fn current_render_view_from_camera3d(
         transform.rotation,
         (camera.target_texture != 0).then_some(camera.target_texture),
     )
-}
-
-#[derive(Debug, Clone)]
-pub struct Frustum {
-    pub planes: [Vec4; 6],
-}
-
-impl Frustum {
-    pub fn from_view_proj(vp: Mat4) -> Self {
-        let row0 = vp.row(0);
-        let row1 = vp.row(1);
-        let row2 = vp.row(2);
-        let row3 = vp.row(3);
-        let mut planes = [
-            row3 + row0,
-            row3 - row0,
-            row3 + row1,
-            row3 - row1,
-            row3 + row2,
-            row3 - row2,
-        ];
-        for plane in &mut planes {
-            let len = Vec3::new(plane.x, plane.y, plane.z).length();
-            if len > 0.0 {
-                *plane /= len;
-            }
-        }
-        Self { planes }
-    }
-
-    pub fn contains_sphere(&self, center: Vec3, radius: f32) -> bool {
-        self.planes
-            .iter()
-            .all(|plane| plane.x * center.x + plane.y * center.y + plane.z * center.z + plane.w >= -radius)
-    }
 }
 
 #[cfg(test)]

@@ -5,10 +5,11 @@
 //! unjittered projection, and the canonical drawing-camera resolver owns pose.
 //! Streamed view storage still avoids writes for an unchanged view.
 
+use acacia_core::Frustum;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
-use acacia_render3d::{Frustum, render_camera3d};
+use acacia_render3d::render_camera3d;
 use bytemuck::Zeroable;
 use glam::Vec3;
 

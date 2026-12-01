@@ -25,7 +25,7 @@ pub fn spawn_tilemap_node(
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
-        acacia_tilemap::RectInt::new(glam::IVec2::ZERO, size.as_ivec2()),
+        acacia_core::RectInt::new(glam::IVec2::ZERO, size.as_ivec2()),
         sort_layer,
         sort_order,
     )

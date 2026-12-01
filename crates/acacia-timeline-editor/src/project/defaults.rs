@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
+use acacia_core::NodePose3D;
 use acacia_editor::project::EditorProjectError;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
 use acacia_node::TransformData2D;
+use glam::{Quat, Vec3};
 
 use super::document::timeline_array_of_tables;
 use super::fields::TimelineSceneNodes;
@@ -27,15 +29,9 @@ const TIMELINE_DEFAULT_ROTATION_END: [f32; 4] = [
     std::f32::consts::FRAC_1_SQRT_2,
 ];
 
-pub(super) struct TimelineSceneTransform {
-    position: [f32; 3],
-    rotation: [f32; 4],
-    scale: [f32; 3],
-}
-
 #[derive(Default)]
 pub(super) struct TimelineSceneTransforms {
-    d3: HashMap<String, TimelineSceneTransform>,
+    d3: HashMap<String, NodePose3D>,
     d2: HashMap<String, TransformData2D>,
 }
 
@@ -87,14 +83,13 @@ pub(super) fn timeline_scene_transforms(state: &EditorState) -> TimelineSceneTra
     let mut transforms = TimelineSceneTransforms::default();
     for node in &state.snapshot().nodes {
         if node.dimension == NodeDimension::D3 {
-            transforms
-                .d3
-                .entry(node.name.clone())
-                .or_insert(TimelineSceneTransform {
-                    position: node.position,
-                    rotation: node.rotation,
-                    scale: node.scale,
-                });
+            transforms.d3.entry(node.name.clone()).or_insert_with(|| {
+                NodePose3D::new(
+                    Vec3::from_array(node.position),
+                    Quat::from_array(node.rotation),
+                    Vec3::from_array(node.scale),
+                )
+            });
         } else if let Some(transform) = &node.transform_2d {
             transforms
                 .d2
@@ -238,13 +233,13 @@ pub(super) fn timeline_apply_default_payload(
     let mut slots = Vec::new();
     match track_type {
         "TransformPosition" => {
-            let start = base.map_or([0.0, 0.0, 0.0], |transform| transform.position);
+            let start = base.map_or([0.0, 0.0, 0.0], |transform| transform.position.to_array());
             let end = [start[0], start[1] + TIMELINE_DEFAULT_POSITION_RISE, start[2]];
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &end);
         }
         "TransformScale" => {
-            let start = base.map_or([1.0, 1.0, 1.0], |transform| transform.scale);
+            let start = base.map_or([1.0, 1.0, 1.0], |transform| transform.scale.to_array());
             let end = [
                 start[0] * TIMELINE_DEFAULT_SCALE_FACTOR,
                 start[1] * TIMELINE_DEFAULT_SCALE_FACTOR,
@@ -254,7 +249,7 @@ pub(super) fn timeline_apply_default_payload(
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &end);
         }
         "TransformRotation" => {
-            let start = base.map_or([0.0, 0.0, 0.0, 1.0], |transform| transform.rotation);
+            let start = base.map_or([0.0, 0.0, 0.0, 1.0], |transform| transform.rotation.to_array());
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &TIMELINE_DEFAULT_ROTATION_END);
         }

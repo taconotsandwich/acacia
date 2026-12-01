@@ -31,7 +31,7 @@ public sealed record NodeCreateOptions(
     string Name,
     NodeDimension Dimension,
     NodeRef? Parent = null,
-    EditorTransform3D? Transform = null);
+    NodePose3D? Transform = null);
 
 public readonly record struct NodeDeleteOptions(bool KeepChildren);
 
@@ -175,22 +175,22 @@ public static class WorldNodes
             EditorApi.Arg("state", state));
 
     /// <summary>Get a 2D node's planar transform.</summary>
-    public static EditorTransform2D GetTransform2D(NodeRef node) =>
-        EditorApi.Invoke<EditorTransform2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D, EditorApi.Arg("node", node));
+    public static NodePose2D GetTransform2D(NodeRef node) =>
+        EditorApi.Invoke<NodePose2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D, EditorApi.Arg("node", node));
 
     /// <summary>Set a 2D node's planar transform.</summary>
-    public static void SetTransform2D(NodeRef node, EditorTransform2D transform) =>
+    public static void SetTransform2D(NodeRef node, NodePose2D transform) =>
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM2_D,
             EditorApi.Arg("node", node),
             EditorApi.Arg("transform", transform));
 
     /// <summary>Get a 3D node's transform.</summary>
-    public static EditorTransform3D GetTransform3D(NodeRef node) =>
-        EditorApi.Invoke<EditorTransform3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D, EditorApi.Arg("node", node));
+    public static NodePose3D GetTransform3D(NodeRef node) =>
+        EditorApi.Invoke<NodePose3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D, EditorApi.Arg("node", node));
 
     /// <summary>Set a 3D node's transform.</summary>
-    public static void SetTransform3D(NodeRef node, EditorTransform3D transform) =>
+    public static void SetTransform3D(NodeRef node, NodePose3D transform) =>
         EditorApi.Invoke(
             EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM3_D,
             EditorApi.Arg("node", node),

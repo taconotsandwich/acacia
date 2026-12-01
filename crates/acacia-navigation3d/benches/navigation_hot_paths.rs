@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
-use acacia_core::Entity;
+use acacia_core::{Aabb3D, Entity};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::{
     agent_type::AgentType,
     rvo::{RvoAgentParams, RvoSimulation},
 };
-use acacia_navigation3d::bake::{Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, rebake_region};
+use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D, rebake_region};
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation3d::query::NavMeshQuery3D;

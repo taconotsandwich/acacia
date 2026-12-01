@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use acacia_app::FullscreenMode;
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::Resource;
 
 mod accessibility;
@@ -45,7 +45,7 @@ pub use menu::{
 };
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
-pub use text::{WindowCandidateArea, WindowComposition, WindowTextEvent};
+pub use text::{WindowComposition, WindowTextEvent};
 pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, claim_text_input};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
@@ -337,7 +337,7 @@ pub struct WindowState {
     /// physical pixels, or `None` while it has been told nothing. The backend
     /// writes back what it applied, so a consumer that positions the candidate
     /// window knows whether it has anything new to say.
-    pub ime_candidate_area: Option<WindowCandidateArea>,
+    pub ime_candidate_area: Option<Rect>,
     /// How far in from each edge the platform leaves this window free to
     /// draw. Reported by the backend; zero on every surface that covers
     /// nothing.

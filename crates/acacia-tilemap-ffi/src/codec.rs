@@ -4,10 +4,11 @@
 //! every call but `new`, `decode` and `dispose` fails with `InvalidArgument`
 //! on id `0` and `InvalidHandle` on an id that is not live.
 
+use acacia_core::RectInt;
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_tilemap::{RectInt, TileCell, TileData};
+use acacia_tilemap::{TileCell, TileData};
 use glam::IVec2;
 
 use crate::TileDataTable;

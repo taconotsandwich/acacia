@@ -1,7 +1,7 @@
 mod split_views {
     use super::*;
+    use acacia_core::Rect;
     use acacia_ui_mount::{set_presentation_binding, set_presentation_number, UiBindingValue};
-    use acacia_ui_layout::LayoutResult;
     const PAGE: &str = r#"<html><head><style>
 html,body { width:100%; height:100%; margin:0; padding:0; }
 split-view {width:200px;height:80px;}
@@ -10,7 +10,7 @@ split-view {width:200px;height:80px;}
 button {width:40px;height:20px;}
 </style></head><body><split-view id="split" value="0.5" data-bind-value="ratio" data-bind-expanded="expanded"><panel id="first"><button id="child">Inside</button></panel><panel id="second"></panel></split-view></body></html>"#;
 
-    fn size(world: &World, entity: acacia_core::Entity, name: &str) -> LayoutResult {
+    fn size(world: &World, entity: acacia_core::Entity, name: &str) -> Rect {
         canvas(world, entity)
             .layout_rect(node_index(world, entity, name))
             .unwrap()

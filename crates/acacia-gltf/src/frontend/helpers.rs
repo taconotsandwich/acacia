@@ -108,26 +108,14 @@ fn json_texture_index(value: &Value, key: &str) -> Option<usize> {
 
 // -- Small conversions ----------------------------------------------------
 
-fn transform_of(node: &gltf::Node) -> ModelTransform {
+fn transform_of(node: &gltf::Node) -> NodePose3D {
     let (position, rotation, scale) = node.transform().decomposed();
-    ModelTransform {
-        position,
-        rotation,
-        scale,
-    }
+    NodePose3D::new(Vec3::from(position), Quat::from_array(rotation), Vec3::from(scale))
 }
 
-fn bone_transform_of(node: &gltf::Node) -> ModelBoneTransform {
+fn bone_transform_of(node: &gltf::Node) -> NodePose3D {
     let (translation, rotation, scale) = node.transform().decomposed();
-    ModelBoneTransform {
-        translation: Vec3::from(translation),
-        rotation: quat_norm(rotation),
-        scale: Vec3::from(scale),
-    }
-}
-
-fn mul3(v: [f32; 3], s: f32) -> [f32; 3] {
-    [v[0] * s, v[1] * s, v[2] * s]
+    NodePose3D::new(Vec3::from(translation), quat_norm(rotation), Vec3::from(scale))
 }
 
 fn light_to_model(light: &gltf::khr_lights_punctual::Light) -> ModelLight {

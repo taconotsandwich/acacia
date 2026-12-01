@@ -1,4 +1,5 @@
-use crate::graph_projection::{GraphProjection, GraphPropertyProjection, GraphRect};
+use crate::graph_projection::{GraphProjection, GraphPropertyProjection};
+use acacia_core::Rect;
 use acacia_editor::{
     presentation::inspector::{ArrayActions, asset_reference_label},
     state::AssetEntry,
@@ -9,7 +10,7 @@ use acacia_ui_script::UiCollectionRow;
 pub(super) struct Item {
     pub key: String,
     pub row: UiCollectionRow,
-    pub rect: GraphRect,
+    pub rect: Rect,
     pub selected: bool,
     pub output: bool,
     pub port: Option<([u8; 3], bool)>,
@@ -44,7 +45,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
                     assets,
                 ),
                 key,
-                rect: GraphRect {
+                rect: Rect {
                     width: port.rect.width.max(10.0 / zoom),
                     height: port.rect.height.max(10.0 / zoom),
                     ..port.rect
@@ -81,7 +82,7 @@ pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetE
     Item {
         row: row(&key, &property.label, "", "property", Some(property), "", assets),
         key,
-        rect: GraphRect {
+        rect: Rect {
             x: property.x,
             y: property.y,
             width: property.width,

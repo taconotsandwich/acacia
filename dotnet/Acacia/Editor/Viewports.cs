@@ -356,7 +356,7 @@ public static class Viewports
     public static void Close(ViewportId id) =>
         EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORTS_CLOSE, EditorApi.Arg("id", id));
 
-    public static void SetViewportRect(ViewportId id, EditorRect rect) =>
+    public static void SetViewportRect(ViewportId id, Rect rect) =>
         EditorApi.Invoke(
             EditorRoutes.VIEWPORTS_VIEWPORTS_SET_VIEWPORT_RECT,
             EditorApi.Arg("id", id),

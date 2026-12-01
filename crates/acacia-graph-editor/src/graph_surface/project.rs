@@ -1,10 +1,11 @@
 use super::GraphSurfaceState;
 use crate::graph_authoring::{GraphEditorSnapshot, GraphImportState};
 use crate::graph_projection::{
-    GraphPointPlane, GraphProjection, GraphProjector, GraphRect, GraphVariableTypeProjection, graph_bounds,
-    graph_point_plane, graph_variable_types,
+    GraphPointPlane, GraphProjection, GraphProjector, GraphVariableTypeProjection, graph_bounds, graph_point_plane,
+    graph_variable_types,
 };
 use crate::session::GraphEditing;
+use acacia_core::Rect;
 use acacia_editor::session::EditorSession;
 use std::collections::HashSet;
 
@@ -26,7 +27,7 @@ pub struct GraphPanel {
     pub domain: String,
     pub status: String,
     pub diagnostic: String,
-    pub content: GraphRect,
+    pub content: Rect,
     /// The path to the region the view stands in. The top level alone at the
     /// top level.
     pub breadcrumbs: Vec<GraphCrumb>,
@@ -71,13 +72,13 @@ impl GraphSurfaceState {
         let has_content = !document.nodes.is_empty() || !document.groups.is_empty() || !document.notes.is_empty();
         let content = if has_content {
             let bounds = graph_bounds(&document, snapshot.schema.as_deref());
-            GraphRect {
+            Rect {
                 x: bounds.x + projection.origin[0],
                 y: bounds.y + projection.origin[1],
                 ..bounds
             }
         } else {
-            GraphRect {
+            Rect {
                 x: 0.0,
                 y: 0.0,
                 width: 0.0,

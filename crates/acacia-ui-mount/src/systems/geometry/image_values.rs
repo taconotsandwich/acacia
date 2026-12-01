@@ -92,7 +92,7 @@ pub fn ui_image_sampler(value: ImageRendering) -> UiImageSampler {
     }
 }
 
-pub fn image_quad(layout: &acacia_ui_layout::LayoutResult, opacity: f32) -> UiTextInstance {
+pub fn image_quad(layout: &acacia_core::Rect, opacity: f32) -> UiTextInstance {
     UiTextInstance {
         position: [layout.x, layout.y],
         size: [layout.width, layout.height],
@@ -125,7 +125,7 @@ impl crate::MountedUiInstance {
                 _ => None,
             }
             .unwrap_or([0.; 2]);
-            let bounds = acacia_ui_layout::LayoutResult {
+            let bounds = acacia_core::Rect {
                 x: 0.,
                 y: 0.,
                 width,

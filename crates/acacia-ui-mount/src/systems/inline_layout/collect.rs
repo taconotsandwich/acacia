@@ -1,7 +1,7 @@
 //! What a context's lines hold: its text, and the boxes between it at the
 //! size each takes on a line.
 
-use acacia_ui_layout::LayoutResult;
+use acacia_core::Rect;
 use acacia_ui_style::{Display, Position};
 use acacia_ui_text::PreparedText;
 
@@ -62,7 +62,7 @@ fn box_size(state: &MountedUiInstance, node: u32, line_width: f32) -> [f32; 2] {
     let fallback = state.nodes[node as usize]
         .taffy_node
         .map(|node| state.layout_tree.layout(node))
-        .unwrap_or(LayoutResult {
+        .unwrap_or(Rect {
             x: 0.0,
             y: 0.0,
             width: 0.0,

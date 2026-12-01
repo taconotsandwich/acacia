@@ -1,3 +1,4 @@
+use acacia_core::Aabb2D;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
@@ -12,8 +13,7 @@ use acacia_render::{
     ScreenSize, feature::RenderFeature,
 };
 use acacia_render2d::{
-    Camera2D, PixelsPerUnit, Rect2, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin, SpritesFeature,
-    TextureAtlas,
+    Camera2D, PixelsPerUnit, RenderPlugin2D, SPRITE_NORMAL_TARGET, Sprite, SpritePlugin, SpritesFeature, TextureAtlas,
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -91,7 +91,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
         height: SIZE,
         ..Default::default()
     });
-    let mut edge = Sprite::from_atlas(atlas, Rect2::new(Vec2::ZERO, Vec2::splat(8.0)), Vec2::splat(0.5), 1.0);
+    let mut edge = Sprite::from_atlas(atlas, Aabb2D::new(Vec2::ZERO, Vec2::splat(8.0)), Vec2::splat(0.5), 1.0);
     let normal_image = app
         .world
         .resource::<AssetServer>()

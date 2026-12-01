@@ -51,11 +51,13 @@ use crate::document::ModelInfluence;
 #[cfg(feature = "mesh")]
 use crate::document::ModelMesh;
 #[cfg(all(feature = "mesh", feature = "animation"))]
-use acacia_animation3d::{MorphTarget, MorphTargetData, Skin, SkinInfluence};
+use acacia_animation3d::{MorphTarget, MorphTargetData, Skin};
 #[cfg(feature = "mesh")]
-use acacia_mesh::{
-    BoundingBox, Mesh, VertexFormat, encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents,
-};
+use acacia_core::Aabb3D;
+#[cfg(all(feature = "mesh", feature = "animation"))]
+use acacia_core::SkinInfluence;
+#[cfg(feature = "mesh")]
+use acacia_mesh::{Mesh, VertexFormat, encode_mesh, encode_mesh_with_lod_refs, generate_lods, generate_tangents};
 /// Emit every asset for `doc`, writing outputs into the import context's cache
 /// and returning them. `texture_encoder` handles embedded texture bytes;
 /// [`crate::texture::PassthroughEncoder`] writes them unchanged.
@@ -519,7 +521,7 @@ fn build_skeleton(skeleton: &ModelSkeleton) -> Skeleton {
             .rest_pose
             .iter()
             .map(|bone| BoneTransform {
-                translation: bone.translation,
+                translation: bone.position,
                 rotation: bone.rotation,
                 scale: bone.scale,
             })
@@ -537,13 +539,14 @@ fn truncate_influence(influence: &ModelInfluence) -> SkinInfluence {
         .zip(influence.weights.iter().copied())
         .collect();
     pairs.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let mut result = SkinInfluence::default();
+    let mut joints = [0_u16; 4];
+    let mut weights = [0.0_f32; 4];
     let total: f32 = pairs.iter().take(4).map(|(_, weight)| *weight).sum();
     if total > 0.0 {
         for (slot, (joint, weight)) in pairs.into_iter().take(4).enumerate() {
-            result.joints[slot] = joint;
-            result.weights[slot] = weight / total;
+            joints[slot] = joint;
+            weights[slot] = weight / total;
         }
     }
-    result
+    SkinInfluence::from_arrays(joints, weights)
 }

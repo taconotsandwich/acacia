@@ -16,6 +16,7 @@
 //! else.
 
 use acacia_binary::typed_payload;
+use acacia_core::BoundsInt;
 use acacia_core::{Asset, Resource};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -24,7 +25,6 @@ use serde::{Deserialize, Serialize};
 
 use super::cells::{CHUNK_SIZE, TileCell3D, TileData3D};
 use super::orientation::CellOrientation;
-use crate::bounds_int::BoundsInt;
 
 const CHUNK_CELLS: u16 = (CHUNK_SIZE * CHUNK_SIZE * CHUNK_SIZE) as u16;
 

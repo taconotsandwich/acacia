@@ -1,6 +1,7 @@
 use super::*;
+use acacia_core::Frustum;
 use acacia_gpu::BindGroupHandle;
-use acacia_render3d::{Frustum, InstanceRange};
+use acacia_render3d::InstanceRange;
 
 use crate::draw::DrawCommand;
 use crate::material::AlphaMode;

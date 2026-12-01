@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
-use acacia_render2d::{Rect2, Sprite};
+use acacia_core::Aabb2D;
+use acacia_render2d::Sprite;
 use glam::Vec2;
 
 use crate::terrain2d::{ShapeAngleRange, ShapeFill, ShapePoint, ShapeTangentMode, TerrainPlugin2D};
@@ -87,7 +88,7 @@ fn mesh_waits_for_the_profile_sprites() {
     assert!(sprite.set_loading());
     assert!(sprite.set_loaded(Sprite::from_atlas(
         Handle::new(AssetId::new()),
-        Rect2::new(Vec2::ZERO, Vec2::splat(100.0)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)),
         Vec2::splat(0.5),
         100.0,
     )));

@@ -1,8 +1,8 @@
 use super::SkinnedMeshRenderer3D;
-use acacia_mesh::BoundingBox;
+use acacia_core::Aabb3D;
 use glam::{Mat4, Vec3};
 
-pub(super) fn morph_bounds(deltas: &[[f32; 3]]) -> Option<BoundingBox> {
+pub(super) fn morph_bounds(deltas: &[[f32; 3]]) -> Option<Aabb3D> {
     let mut min = Vec3::ZERO;
     let mut max = Vec3::ZERO;
     for &delta in deltas {
@@ -13,10 +13,7 @@ pub(super) fn morph_bounds(deltas: &[[f32; 3]]) -> Option<BoundingBox> {
         min = min.min(delta);
         max = max.max(delta);
     }
-    Some(BoundingBox {
-        min: min.to_array(),
-        max: max.to_array(),
-    })
+    Some(Aabb3D::new(min, max))
 }
 
 impl SkinnedMeshRenderer3D {
@@ -25,13 +22,13 @@ impl SkinnedMeshRenderer3D {
     /// points. The union over used joints therefore bounds every skinned vertex.
     /// Morph extrema are refreshed only when the accumulated deltas change.
     /// None means the inputs cannot provide finite bounds; callers must not cull.
-    pub fn local_bounds(&self, base: &BoundingBox) -> Option<BoundingBox> {
-        let mut min = Vec3::from_array(base.min);
-        let mut max = Vec3::from_array(base.max);
+    pub fn local_bounds(&self, base: &Aabb3D) -> Option<Aabb3D> {
+        let mut min = base.min;
+        let mut max = base.max;
         if !self.morph_position_deltas.is_empty() {
             let morph = self.morph_position_bounds.as_ref()?;
-            min += Vec3::from_array(morph.min);
-            max += Vec3::from_array(morph.max);
+            min += morph.min;
+            max += morph.max;
         }
         if !min.is_finite() || !max.is_finite() || min.cmpgt(max).any() {
             return None;
@@ -46,10 +43,7 @@ impl SkinnedMeshRenderer3D {
             min = min.min(joint_min);
             max = max.max(joint_max);
         }
-        Some(BoundingBox {
-            min: min.to_array(),
-            max: max.to_array(),
-        })
+        Some(Aabb3D::new(min, max))
     }
 }
 

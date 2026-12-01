@@ -138,6 +138,39 @@ public sealed partial class Transform2D {
     }
 
     /// <summary>Set this node's full world-space 2D transform.</summary>
+    /// <summary>Gets or sets the node's local transform as a <see cref="NodePose2D"/>.</summary>
+    public NodePose2D LocalPose
+    {
+        get
+        {
+            var (position, rotation, scale) = GetLocalTransform();
+            return new NodePose2D(position, rotation, scale);
+        }
+        set
+        {
+            RuntimeReferenceGuards.RequireNodePose(value, nameof(value));
+            SetLocalTransform(value.Position, value.Rotation, value.Scale);
+        }
+    }
+
+    /// <summary>Gets or sets the node's world-space transform as a <see cref="NodePose2D"/>.</summary>
+    public NodePose2D WorldPose
+    {
+        get
+        {
+            var (position, rotation, scale) = GetWorldTransform();
+            return new NodePose2D(position, rotation, scale);
+        }
+        set => SetWorldPose(value);
+    }
+
+    /// <summary>Set position, rotation and scale in world space via a <see cref="NodePose2D"/>.</summary>
+    public void SetWorldPose(NodePose2D pose)
+    {
+        RuntimeReferenceGuards.RequireNodePose(pose, nameof(pose));
+        SetWorldTransform(pose.Position, pose.Rotation, pose.Scale);
+    }
+
     public void SetWorldTransform(Vector2 position, float rotation, Vector2 scale)
     {
         EnsureAlive();

@@ -1,3 +1,4 @@
+use acacia_core::{Aabb3D, SkinInfluence};
 use acacia_ecs::Component;
 use glam::Mat4;
 
@@ -9,22 +10,6 @@ mod pipeline;
 pub use feature::{SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, depend_on_skinned_deformation};
 pub use gpu::SkinnedMeshGpuStore;
 pub use pipeline::SkinnedMeshDeformerGpu;
-
-/// Four-bone influence data for one skinned vertex.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SkinInfluence {
-    pub joints: [u16; 4],
-    pub weights: [f32; 4],
-}
-
-impl Default for SkinInfluence {
-    fn default() -> Self {
-        Self {
-            joints: [0; 4],
-            weights: [0.0; 4],
-        }
-    }
-}
 
 /// Marks an entity as a skinned mesh and carries deformation inputs.
 ///
@@ -51,7 +36,7 @@ pub struct SkinnedMeshRenderer3D {
     #[node_component(skip)]
     morph_position_deltas: Vec<[f32; 3]>,
     #[node_component(skip)]
-    morph_position_bounds: Option<acacia_mesh::BoundingBox>,
+    morph_position_bounds: Option<Aabb3D>,
     #[node_component(skip)]
     morph_normal_deltas: Vec<[f32; 3]>,
     #[node_component(skip)]
@@ -195,7 +180,7 @@ fn used_skin_matrices_changed(previous: &[Mat4], current: &[Mat4], used_joints: 
 fn collect_used_joints(influences: &[SkinInfluence]) -> Vec<u16> {
     let mut joints = influences
         .iter()
-        .flat_map(|influence| influence.joints.into_iter().zip(influence.weights))
+        .flat_map(|influence| influence.joints().into_iter().zip(influence.weights()))
         .filter_map(|(joint, weight)| (weight.is_finite() && weight > 0.0).then_some(joint))
         .collect::<Vec<_>>();
     joints.sort_unstable();

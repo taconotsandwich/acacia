@@ -225,29 +225,12 @@ fn matrix_to_mat4(m: ufbx::Matrix) -> Mat4 {
     )
 }
 
-fn transform_to_model(t: ufbx::Transform) -> ModelTransform {
-    ModelTransform {
-        position: [
-            t.translation.x as f32,
-            t.translation.y as f32,
-            t.translation.z as f32,
-        ],
-        rotation: [
-            t.rotation.x as f32,
-            t.rotation.y as f32,
-            t.rotation.z as f32,
-            t.rotation.w as f32,
-        ],
-        scale: [t.scale.x as f32, t.scale.y as f32, t.scale.z as f32],
-    }
+fn transform_to_model(t: ufbx::Transform) -> NodePose3D {
+    NodePose3D::new(vec3f(t.translation), quatf(t.rotation), vec3f(t.scale))
 }
 
-fn transform_to_bone(t: ufbx::Transform) -> ModelBoneTransform {
-    ModelBoneTransform {
-        translation: vec3f(t.translation),
-        rotation: quatf(t.rotation),
-        scale: vec3f(t.scale),
-    }
+fn transform_to_bone(t: ufbx::Transform) -> NodePose3D {
+    transform_to_model(t)
 }
 
 fn vec3f(v: ufbx::Vec3) -> Vec3 {

@@ -1,6 +1,7 @@
 //! Where the World View's 2D picking finds a tilemap's cells.
 
-use acacia_tilemap::{Projection, RectInt, Tilemap2D};
+use acacia_core::RectInt;
+use acacia_tilemap::{Projection, Tilemap2D};
 use glam::{IVec2, UVec2, Vec2};
 
 /// Map a world-space point to the grid cell inside `bounds` that owns it, for

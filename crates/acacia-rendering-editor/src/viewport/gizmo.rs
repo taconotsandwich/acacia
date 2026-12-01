@@ -4,7 +4,7 @@ use acacia_gizmos::{GizmoAxis, GizmoTool, gizmo_screen_scale};
 
 use super::ViewportRenderer;
 use super::gizmo_drag::{GizmoCamera, GizmoDrag};
-use acacia_editor_host::viewport_contract::TransformValues;
+use acacia_core::NodePose3D;
 
 impl ViewportRenderer {
     /// Set the active manipulation tool (translate / rotate / scale).
@@ -69,7 +69,7 @@ impl ViewportRenderer {
     /// drag from `start`. Returns true if a drag started — the caller then treats
     /// the gesture as a gizmo drag rather than a camera move or a click-select.
     #[doc(hidden)]
-    pub fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: TransformValues) -> bool {
+    pub fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: NodePose3D) -> bool {
         let axis = self.gizmo_axis_at(x, y);
         self.begin_gizmo_drag(axis, x, y, start)
     }
@@ -83,7 +83,7 @@ impl ViewportRenderer {
         axis: GizmoAxis,
         x: f64,
         y: f64,
-        start: TransformValues,
+        start: NodePose3D,
     ) -> bool {
         if axis == GizmoAxis::None {
             return false;
@@ -110,7 +110,7 @@ impl ViewportRenderer {
     /// a gizmo drag, or `None` when not dragging. Reads only the camera + the
     /// captured drag start, so it is deterministic and unit-testable.
     #[doc(hidden)]
-    pub fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<TransformValues> {
+    pub fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<NodePose3D> {
         let drag = self.gizmo_drag.as_ref()?;
         drag.transform_at(x, y, &self.gizmo_camera())
     }

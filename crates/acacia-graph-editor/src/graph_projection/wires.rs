@@ -64,14 +64,14 @@ impl WireCurve {
     }
 
     /// The box around the curve, as near as `graph_wire_at` samples it.
-    fn rect(&self) -> GraphRect {
+    fn rect(&self) -> Rect {
         let (mut min, mut max) = (self.start, self.start);
         for step in 1..=24 {
             let point = self.at(step as f32 / 24.0);
             min = [min[0].min(point[0]), min[1].min(point[1])];
             max = [max[0].max(point[0]), max[1].max(point[1])];
         }
-        GraphRect {
+        Rect {
             x: min[0],
             y: min[1],
             width: max[0] - min[0],
@@ -94,7 +94,7 @@ pub(super) struct WireViews<'a> {
 impl WireViews<'_> {
     pub(super) fn project(
         &self,
-        element_rects: &mut BTreeMap<GraphElementId, GraphRect>,
+        element_rects: &mut BTreeMap<GraphElementId, Rect>,
         properties: &mut Vec<GraphPropertyProjection>,
     ) -> (Vec<GraphWireProjection>, Vec<GraphEdgePanelProjection>) {
         let mut parallel = HashMap::<(PortId, PortId), Vec<EdgeId>>::new();
@@ -159,7 +159,7 @@ impl WireViews<'_> {
         if rows == 0 {
             return None;
         }
-        let rect = GraphRect {
+        let rect = Rect {
             x: curve.at(0.5)[0] - NODE_WIDTH / 2.0,
             y: bottom + EDGE_PANEL_GAP,
             width: NODE_WIDTH,

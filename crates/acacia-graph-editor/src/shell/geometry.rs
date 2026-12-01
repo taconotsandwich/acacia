@@ -1,6 +1,7 @@
+use acacia_core::Rect;
 use std::fmt::Write;
 
-use crate::graph_projection::{GraphRect, MinimapTransform, minimap_transform};
+use crate::graph_projection::{MinimapTransform, minimap_transform};
 use acacia_ui_api::{
     UiElementId, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData, UiTransformList, UiTransformOp,
     UiTransformOpData, UiTransformScale,
@@ -25,7 +26,7 @@ pub(super) fn percent(commands: &mut UiPresentationCommands, element: UiElementI
     );
 }
 
-pub(super) fn rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: GraphRect) {
+pub(super) fn rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: Rect) {
     for (name, value) in [
         ("left", rect.x),
         ("top", rect.y),
@@ -62,15 +63,15 @@ pub(super) fn transform(commands: &mut UiPresentationCommands, element: UiElemen
 
 /// Slint's minimap fit: `region` centred in the frame less its 6 px pad,
 /// measured from the frame's outer top-left.
-pub(super) fn minimap_fit(region: GraphRect, frame: [f32; 2]) -> MinimapTransform {
+pub(super) fn minimap_fit(region: Rect, frame: [f32; 2]) -> MinimapTransform {
     let mut transform = minimap_transform(region, [frame[0] - 12.0, frame[1] - 12.0]);
     transform.offset[0] += 6.0;
     transform.offset[1] += 6.0;
     transform
 }
 
-pub(super) fn minimap_rect(transform: MinimapTransform, rect: GraphRect) -> GraphRect {
-    GraphRect {
+pub(super) fn minimap_rect(transform: MinimapTransform, rect: Rect) -> Rect {
+    Rect {
         x: transform.offset[0] + (rect.x - transform.region.x) * transform.scale,
         y: transform.offset[1] + (rect.y - transform.region.y) * transform.scale,
         width: rect.width * transform.scale,

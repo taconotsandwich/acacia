@@ -12,14 +12,24 @@ extern crate std;
 
 #[doc(hidden)]
 pub mod __private;
+mod aabb2d;
+mod aabb3d;
 pub mod asset_id;
 mod asset_resolution;
+mod bounds_int;
 pub mod color;
 pub mod cursor;
 pub mod dependency_graph;
 pub mod entity;
+mod frustum;
+mod node_pose;
 pub mod playback;
+mod rect;
+mod rect_int;
+mod skin;
 
+pub use aabb2d::Aabb2D;
+pub use aabb3d::Aabb3D;
 pub use acacia_reflect::component;
 pub use acacia_reflect::{
     CloneFn, ComponentInfo, ComponentRegistry, ComponentTypeId, DropFn, RemovalPolicy, RequiredComponent,
@@ -27,10 +37,16 @@ pub use acacia_reflect::{
 };
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
 pub use asset_resolution::{AssetReferenceResolution, resolve_asset_reference};
+pub use bounds_int::BoundsInt;
 pub use color::{Color, Color32};
 pub use cursor::CursorLockMode;
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
 pub use entity::{ArchetypeId, Entity, EntityId, EntityMeta};
+pub use frustum::{Frustum, Plane};
+pub use node_pose::{NodePose2D, NodePose3D};
+pub use rect::Rect;
+pub use rect_int::RectInt;
+pub use skin::SkinInfluence;
 
 pub use __private::set_fresh_id_seed;
 

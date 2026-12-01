@@ -45,7 +45,7 @@ pub struct GraphHit {
 /// Ports keep first-match: they are the highest-priority kind and never
 /// overlap within a node, so their order is immaterial and cheaper left as-is.
 pub fn graph_hit_at(
-    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    element_rects: &BTreeMap<GraphElementId, Rect>,
     wires: &[GraphWireProjection],
     point: [f32; 2],
 ) -> GraphHit {
@@ -84,7 +84,7 @@ pub fn graph_hit_at(
 
 /// The topmost node covering the point, other than `except`.
 pub(crate) fn graph_node_at(
-    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    element_rects: &BTreeMap<GraphElementId, Rect>,
     point: [f32; 2],
     except: &str,
 ) -> Option<String> {
@@ -95,7 +95,7 @@ pub(crate) fn graph_node_at(
 }
 
 /// The card covering the point, the one painted last when they overlap.
-pub(crate) fn graph_edge_panel_at(panels: &[(EdgeId, GraphRect)], point: [f32; 2]) -> Option<EdgeId> {
+pub(crate) fn graph_edge_panel_at(panels: &[(EdgeId, Rect)], point: [f32; 2]) -> Option<EdgeId> {
     panels
         .iter()
         .rev()
@@ -106,11 +106,7 @@ pub(crate) fn graph_edge_panel_at(panels: &[(EdgeId, GraphRect)], point: [f32; 2
 /// The first element (in ascending id order) of the selected kind whose rect
 /// covers the point. Used only for the port pass, where ports never overlap
 /// within a node, so first-match is deterministic and paint order is moot.
-fn first_rect_hit<F>(
-    element_rects: &BTreeMap<GraphElementId, GraphRect>,
-    point: [f32; 2],
-    mut select: F,
-) -> Option<String>
+fn first_rect_hit<F>(element_rects: &BTreeMap<GraphElementId, Rect>, point: [f32; 2], mut select: F) -> Option<String>
 where
     F: FnMut(&GraphElementId) -> Option<String>,
 {
@@ -125,11 +121,7 @@ where
 /// order. Greatest id = last row the surface lists = last painted = drawn
 /// on top (see `graph_hit_at`), so this returns the element the user sees when
 /// same-kind rects overlap. Deterministic, matching the projection's stability.
-fn topmost_rect_hit<F>(
-    element_rects: &BTreeMap<GraphElementId, GraphRect>,
-    point: [f32; 2],
-    mut select: F,
-) -> Option<String>
+fn topmost_rect_hit<F>(element_rects: &BTreeMap<GraphElementId, Rect>, point: [f32; 2], mut select: F) -> Option<String>
 where
     F: FnMut(&GraphElementId) -> Option<String>,
 {
@@ -139,7 +131,7 @@ where
     })
 }
 
-fn rect_contains(rect: &GraphRect, point: [f32; 2]) -> bool {
+fn rect_contains(rect: &Rect, point: [f32; 2]) -> bool {
     point[0] >= rect.x && point[0] <= rect.x + rect.width && point[1] >= rect.y && point[1] <= rect.y + rect.height
 }
 
@@ -152,10 +144,7 @@ fn rect_contains(rect: &GraphRect, point: [f32; 2]) -> bool {
 /// curve actually crosses the band, so both are excluded. Intersection is
 /// inclusive of touching edges, matching `rect_contains`'s treatment of a rect
 /// boundary as inside.
-pub fn graph_elements_in_rect(
-    element_rects: &BTreeMap<GraphElementId, GraphRect>,
-    band: GraphRect,
-) -> Vec<GraphElementId> {
+pub fn graph_elements_in_rect(element_rects: &BTreeMap<GraphElementId, Rect>, band: Rect) -> Vec<GraphElementId> {
     element_rects
         .iter()
         .filter(|(element, _)| {
@@ -171,7 +160,7 @@ pub fn graph_elements_in_rect(
 
 /// Inclusive rectangle overlap: two rects intersect when they overlap or merely
 /// touch at an edge, matching `rect_contains`'s inclusive point test.
-fn rects_intersect(a: &GraphRect, b: &GraphRect) -> bool {
+fn rects_intersect(a: &Rect, b: &Rect) -> bool {
     a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
 }
 
@@ -268,7 +257,7 @@ pub struct GraphSnap {
 /// distance tie the first in iteration order (BTreeMap id order, then the dragged
 /// rect's low/center/high feature order) is kept.
 pub fn graph_drag_snap(
-    element_rects: &BTreeMap<GraphElementId, GraphRect>,
+    element_rects: &BTreeMap<GraphElementId, Rect>,
     dragged: GraphElementId,
     desired: [f32; 2],
     grid: f32,
@@ -283,7 +272,7 @@ pub fn graph_drag_snap(
         };
     };
 
-    let others: Vec<GraphRect> = element_rects
+    let others: Vec<Rect> = element_rects
         .iter()
         .filter(|(id, _)| **id != dragged)
         .filter(|(id, _)| {
@@ -357,7 +346,7 @@ fn grid_snap(value: f32, grid: f32) -> f32 {
 struct AxisAlignment {
     coord: f32,
     line: f32,
-    other: GraphRect,
+    other: Rect,
 }
 
 /// Best alignment of the dragged rect's three features (low edge, center, high
@@ -368,9 +357,9 @@ struct AxisAlignment {
 fn axis_alignment(
     desired: f32,
     size: f32,
-    others: &[GraphRect],
+    others: &[Rect],
     threshold: f32,
-    extent: impl Fn(&GraphRect) -> (f32, f32),
+    extent: impl Fn(&Rect) -> (f32, f32),
 ) -> Option<AxisAlignment> {
     // Dragged features and the offset from each back to the rect's low edge, so a
     // matched line maps straight to a snapped top-left (`coord = line - offset`).

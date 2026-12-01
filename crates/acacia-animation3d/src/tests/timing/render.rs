@@ -9,7 +9,7 @@ fn mesh_on_animator_consumes_interpolated_skinning_and_morphs() {
         SkinRef {
             skin: loaded(Skin {
                 skeleton_id,
-                influences: vec![crate::SkinInfluence::default()],
+                influences: vec![acacia_core::SkinInfluence::default()],
                 bind_correction: Vec::new(),
             }),
         },

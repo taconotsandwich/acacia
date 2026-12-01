@@ -4,8 +4,7 @@ use acacia_gizmos::GizmoTool;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::runtime_ui::spawn_sprite_node;
-use glam::Quat;
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 /// The 2D view draws the gizmo through the 2D editor camera, so grabbing and
 /// dragging it has to go through that camera too: a click on the drawn X or
@@ -47,13 +46,13 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
         .expect("a drag is live");
     let world_per_pixel = rect.width() / r.width as f32;
     assert!(
-        (moved.position[0] - 40.0 * world_per_pixel).abs() < 1e-4,
+        (moved.position.x - 40.0 * world_per_pixel).abs() < 1e-4,
         "a 40 px drag along X moves the node {} world units, got {}",
         40.0 * world_per_pixel,
-        moved.position[0]
+        moved.position.x
     );
-    assert_eq!(moved.position[1], 0.0, "an X drag never moves Y");
-    assert_eq!(moved.position[2], 0.0, "an X drag never moves Z");
+    assert_eq!(moved.position.y, 0.0, "an X drag never moves Y");
+    assert_eq!(moved.position.z, 0.0, "an X drag never moves Z");
 }
 
 /// The rotate tool draws a ring around the node in the 2D view, the handle a
@@ -110,10 +109,10 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let turned = r
         .gizmo_drag_to(origin_x - reach, origin_y - reach)
         .expect("a drag is live");
-    let (axis, angle) = Quat::from_array(turned.rotation).to_axis_angle();
+    let (axis, angle) = turned.rotation.to_axis_angle();
     assert!(
         axis.z > 0.999 && (angle - std::f32::consts::FRAC_PI_2).abs() < 1e-3,
         "a quarter turn around the ring turns the node a quarter about +Z, got {axis:?} {angle}"
     );
-    assert_eq!(turned.position, [0.0; 3], "a rotation never moves the node");
+    assert_eq!(turned.position, Vec3::ZERO, "a rotation never moves the node");
 }

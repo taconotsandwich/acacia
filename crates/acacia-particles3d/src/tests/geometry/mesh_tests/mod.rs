@@ -1,5 +1,6 @@
 use super::*;
-use acacia_mesh::{BoundingBox, VertexFormat};
+use acacia_core::Aabb3D;
+use acacia_mesh::VertexFormat;
 
 fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<[f32; 4]>) -> Mesh {
     Mesh {
@@ -10,10 +11,7 @@ fn triangle(indices: Vec<u32>, uvs: Vec<[f32; 2]>, colors: Vec<[f32; 4]>) -> Mes
         colors,
         tangents: Vec::new(),
         indices,
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 1.0, 0.0],
-        },
+        bounds: Aabb3D::new(glam::Vec3::ZERO, glam::Vec3::new(1.0, 1.0, 0.0)),
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
     }

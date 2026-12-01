@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashSet};
 
-use acacia_ui_layout::{DirtyFlags, LayoutResult};
+use acacia_core::Rect;
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Transform;
 
 use crate::mounted::MountedUiInstance;
@@ -46,7 +47,7 @@ struct Placement {
     child_revision: u64,
 }
 
-fn rect_key(rect: LayoutResult) -> [u32; 4] {
+fn rect_key(rect: Rect) -> [u32; 4] {
     [rect.x, rect.y, rect.width, rect.height].map(f32::to_bits)
 }
 

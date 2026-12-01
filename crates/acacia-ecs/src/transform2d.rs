@@ -17,13 +17,6 @@ use crate::change_detection::{ChangeCursor, ChangeReader};
 use crate::transform_propagation::TransformSpace;
 use crate::world::World;
 
-/// 2D affine transform (rotation+scale matrix + translation).
-///
-/// Alias for [`glam::Affine2`] so the public Acacia API matches the spec
-/// naming. `Affine2D = Mat2 + Vec2`; composition is `2x2` matmul + vec add,
-/// cheaper than the 3D `Affine3A` 4x4 form.
-pub use glam::Affine2 as Affine2D;
-
 /// Parent-relative 2D transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct LocalTransform2D {
@@ -43,7 +36,7 @@ impl LocalTransform2D {
     }
 
     /// Build the 2x3 affine matrix for this local transform.
-    pub fn affine(&self) -> Affine2D {
+    pub fn affine(&self) -> Affine2 {
         Affine2::from_scale_angle_translation(self.scale, self.rotation, self.position)
     }
 
@@ -81,7 +74,7 @@ impl GlobalTransform2D {
     }
 
     /// Build the 2x3 affine matrix for this global transform.
-    pub fn affine(&self) -> Affine2D {
+    pub fn affine(&self) -> Affine2 {
         Affine2::from_scale_angle_translation(self.scale, self.rotation, self.position)
     }
 
@@ -104,7 +97,7 @@ impl Default for GlobalTransform2D {
 }
 
 /// Decompose a 2D affine into `(scale, angle, translation)`, the inverse
-/// of [`Affine2D::from_scale_angle_translation`].
+/// of [`Affine2::from_scale_angle_translation`].
 ///
 /// A rotation and scale decompose two ways, `(scale, angle)` and
 /// `(-scale, angle + PI)`. glam's `to_scale_angle_translation` always
@@ -112,7 +105,7 @@ impl Default for GlobalTransform2D {
 /// turn. This keeps the flip on the axis that carries it: `scale.y` is
 /// negative when `flip_y` is set, and `scale.x` takes the sign the
 /// determinant leaves.
-pub fn decompose_affine_2d(affine: Affine2D, flip_y: bool) -> (Vec2, f32, Vec2) {
+pub fn decompose_affine_2d(affine: Affine2, flip_y: bool) -> (Vec2, f32, Vec2) {
     let matrix = affine.matrix2;
     let y_sign = if flip_y { -1.0 } else { 1.0 };
     let x_sign = if matrix.determinant() < 0.0 { -y_sign } else { y_sign };

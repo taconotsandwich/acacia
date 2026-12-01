@@ -1,3 +1,5 @@
+use acacia_core::Aabb2D;
+use acacia_core::RectInt;
 use std::hint::black_box;
 use std::sync::OnceLock;
 
@@ -8,10 +10,10 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
-use acacia_render2d::{Rect2, TextureAtlas};
+use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
-    RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    Tileset, generate_tilemap_colliders_system,
+    TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState, Tileset,
+    generate_tilemap_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -30,7 +32,7 @@ struct Fixture {
 
 fn full_tile() -> TileDef {
     TileDef {
-        sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
         navigation: None,
@@ -40,7 +42,7 @@ fn full_tile() -> TileDef {
 }
 
 fn no_collision_tile() -> TileDef {
-    TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))
+    TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 fn loaded_tileset() -> Handle<Tileset> {

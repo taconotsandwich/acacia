@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Acacia.Engine.Collections;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -72,7 +73,7 @@ public class CollectionsSpatialMapTests
         Assert.Equal(new Vector3(0.5f, 1.5f, 2.5f), box.Min);
         Assert.Equal(new Vector3(1.5f, 2.5f, 3.5f), box.Max);
         Assert.Equal(new Vector3(1f, 2f, 3f), box.Center);
-        Assert.Equal(new Vector3(1f, 1f, 1f), box.Extents);
+        Assert.Equal(new Vector3(1f, 1f, 1f), box.Size);
         Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), box.HalfExtents);
     }
 
@@ -88,18 +89,18 @@ public class CollectionsSpatialMapTests
 
         var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => unit.Contains(new Vector3(0f, float.PositiveInfinity, 0f)));
+            () => unit.ContainsPoint(new Vector3(0f, float.PositiveInfinity, 0f)));
     }
 
     [Fact]
-    public void Aabb3D_Contains_InclusiveOfFaces()
+    public void Aabb3D_ContainsPoint_InclusiveOfFaces()
     {
         var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
-        Assert.True(unit.Contains(new Vector3(0.5f)));
-        Assert.True(unit.Contains(Vector3.Zero));
-        Assert.True(unit.Contains(Vector3.One));
-        Assert.False(unit.Contains(new Vector3(-0.01f, 0.5f, 0.5f)));
-        Assert.False(unit.Contains(new Vector3(0.5f, 1.01f, 0.5f)));
+        Assert.True(unit.ContainsPoint(new Vector3(0.5f)));
+        Assert.True(unit.ContainsPoint(Vector3.Zero));
+        Assert.True(unit.ContainsPoint(Vector3.One));
+        Assert.False(unit.ContainsPoint(new Vector3(-0.01f, 0.5f, 0.5f)));
+        Assert.False(unit.ContainsPoint(new Vector3(0.5f, 1.01f, 0.5f)));
     }
 
     [Fact]

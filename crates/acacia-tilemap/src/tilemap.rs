@@ -13,11 +13,11 @@
 //! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
 //! `Handle<Sprite>` alongside the spec fields.
 
+use acacia_core::RectInt;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
-use crate::rect_int::RectInt;
 use crate::tile_data::{TileCell, TileData, TileDataLenMismatch, TilemapBoundsError};
 use crate::tileset::Tileset;
 

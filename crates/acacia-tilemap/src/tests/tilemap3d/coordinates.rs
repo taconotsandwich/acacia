@@ -1,7 +1,7 @@
+use acacia_core::BoundsInt;
 use acacia_ecs::transform3d::GlobalTransform3D;
 use glam::{IVec3, Quat, Vec3};
 
-use crate::bounds_int::BoundsInt;
 use crate::tilemap3d::{CellOrientation, TileCell3D, Tilemap3D, Tilemap3DSettingError};
 
 #[test]

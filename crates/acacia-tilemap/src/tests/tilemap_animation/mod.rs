@@ -1,8 +1,8 @@
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, RectInt};
 use glam::IVec2;
 
-use crate::{RectInt, TileCell};
+use crate::TileCell;
 
 fn frame(id: AssetId) -> TilemapAnimationFrame {
     TilemapAnimationFrame::new(Handle::new(id))

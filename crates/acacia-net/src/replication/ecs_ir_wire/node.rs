@@ -1,8 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose2D, NodePose3D};
 use acacia_node::NodeDimension;
 use acacia_scripting_core::spawn::SpawnPlacement;
+use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 use super::{Cursor, EcsIrWireError, NetworkEntityId};
@@ -39,8 +40,8 @@ impl EcsIrNode {
         19 + usize::from(self.source.is_some()) * 40
             + match self.local_pose {
                 None => 0,
-                Some(SpawnPlacement::D2 { .. }) => 20,
-                Some(SpawnPlacement::D3 { .. }) => 40,
+                Some(SpawnPlacement::D2(_)) => 20,
+                Some(SpawnPlacement::D3(_)) => 40,
             }
     }
 
@@ -56,22 +57,18 @@ impl EcsIrNode {
         }
         let valid = match self.local_pose {
             None => true,
-            Some(SpawnPlacement::D2 {
-                position,
-                rotation,
-                scale,
-            }) => {
+            Some(SpawnPlacement::D2(pose)) => {
                 self.dimension == NodeDimension::D2
-                    && position.into_iter().chain(scale).chain([rotation]).all(f32::is_finite)
+                    && pose.position.is_finite()
+                    && pose.rotation.is_finite()
+                    && pose.scale.is_finite()
             }
-            Some(SpawnPlacement::D3 {
-                position,
-                rotation,
-                scale,
-            }) => {
-                let length: f32 = rotation.iter().map(|value| value * value).sum();
+            Some(SpawnPlacement::D3(pose)) => {
+                let length = pose.rotation.length_squared();
                 self.dimension == NodeDimension::D3
-                    && position.into_iter().chain(scale).chain(rotation).all(f32::is_finite)
+                    && pose.position.is_finite()
+                    && pose.scale.is_finite()
+                    && pose.rotation.is_finite()
                     && length.is_finite()
                     && length > 0.0
             }
@@ -94,26 +91,30 @@ impl EcsIrNode {
         }
         output.push(match self.local_pose {
             None => 0,
-            Some(SpawnPlacement::D2 { .. }) => 1,
-            Some(SpawnPlacement::D3 { .. }) => 2,
+            Some(SpawnPlacement::D2(_)) => 1,
+            Some(SpawnPlacement::D3(_)) => 2,
         });
         match self.local_pose {
             None => {}
-            Some(SpawnPlacement::D2 {
-                position,
-                rotation,
-                scale,
-            }) => {
-                for value in position.into_iter().chain([rotation]).chain(scale) {
+            Some(SpawnPlacement::D2(pose)) => {
+                for value in pose
+                    .position
+                    .to_array()
+                    .into_iter()
+                    .chain([pose.rotation])
+                    .chain(pose.scale.to_array())
+                {
                     output.extend_from_slice(&value.to_le_bytes());
                 }
             }
-            Some(SpawnPlacement::D3 {
-                position,
-                rotation,
-                scale,
-            }) => {
-                for value in position.into_iter().chain(rotation).chain(scale) {
+            Some(SpawnPlacement::D3(pose)) => {
+                for value in pose
+                    .position
+                    .to_array()
+                    .into_iter()
+                    .chain(pose.rotation.to_array())
+                    .chain(pose.scale.to_array())
+                {
                     output.extend_from_slice(&value.to_le_bytes());
                 }
             }
@@ -138,19 +139,19 @@ impl EcsIrNode {
             0 => None,
             1 => {
                 let values = read_floats::<5>(cursor)?;
-                Some(SpawnPlacement::D2 {
-                    position: [values[0], values[1]],
-                    rotation: values[2],
-                    scale: [values[3], values[4]],
-                })
+                Some(SpawnPlacement::D2(NodePose2D::new(
+                    Vec2::new(values[0], values[1]),
+                    values[2],
+                    Vec2::new(values[3], values[4]),
+                )))
             }
             2 => {
                 let values = read_floats::<10>(cursor)?;
-                Some(SpawnPlacement::D3 {
-                    position: [values[0], values[1], values[2]],
-                    rotation: [values[3], values[4], values[5], values[6]],
-                    scale: [values[7], values[8], values[9]],
-                })
+                Some(SpawnPlacement::D3(NodePose3D::new(
+                    Vec3::new(values[0], values[1], values[2]),
+                    Quat::from_xyzw(values[3], values[4], values[5], values[6]),
+                    Vec3::new(values[7], values[8], values[9]),
+                )))
             }
             _ => return Err(EcsIrWireError::InvalidNodePose),
         };

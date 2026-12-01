@@ -11,14 +11,14 @@ pub(super) fn root_placement(
     world: Option<&World>,
 ) -> Result<Option<NodeRootPlacement>, StatusCode> {
     #[cfg(not(feature = "dimension-2d"))]
-    if matches!(options.placement, Some(SpawnPlacement::D2 { .. })) {
+    if matches!(options.placement, Some(SpawnPlacement::D2(_))) {
         return Err(failure(
             StatusCode::DimensionMismatch,
             "2D placement requires the 2D engine package",
         ));
     }
     #[cfg(not(feature = "dimension-3d"))]
-    if matches!(options.placement, Some(SpawnPlacement::D3 { .. })) {
+    if matches!(options.placement, Some(SpawnPlacement::D3(_))) {
         return Err(failure(
             StatusCode::DimensionMismatch,
             "3D placement requires the 3D engine package",
@@ -34,32 +34,28 @@ pub(super) fn root_placement(
     let dimension = acacia_node::node_file_root_dimension(file)
         .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?;
     let placement = match options.placement {
-        Some(SpawnPlacement::D2 { .. }) if dimension != acacia_node::NodeDimension::D2 => {
+        Some(SpawnPlacement::D2(_)) if dimension != acacia_node::NodeDimension::D2 => {
             return Err(failure(
                 StatusCode::DimensionMismatch,
                 "2D placement requires a 2D root",
             ));
         }
-        Some(SpawnPlacement::D3 { .. }) if dimension != acacia_node::NodeDimension::D3 => {
+        Some(SpawnPlacement::D3(_)) if dimension != acacia_node::NodeDimension::D3 => {
             return Err(failure(
                 StatusCode::DimensionMismatch,
                 "3D placement requires a 3D root",
             ));
         }
-        Some(SpawnPlacement::D2 {
-            position,
-            rotation,
-            scale,
-        }) => {
+        Some(SpawnPlacement::D2(pose)) => {
             #[cfg(feature = "dimension-2d")]
             {
                 Some(NodeRootPlacement::D2(
                     acacia_node::load::local_transform_2d_from_data(
                         root.id,
                         &acacia_node::TransformData2D {
-                            position,
-                            rotation,
-                            scale,
+                            position: pose.position.to_array(),
+                            rotation: pose.rotation,
+                            scale: pose.scale.to_array(),
                         },
                     )
                     .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?,
@@ -67,24 +63,20 @@ pub(super) fn root_placement(
             }
             #[cfg(not(feature = "dimension-2d"))]
             {
-                let _ = (position, rotation, scale);
+                let _ = pose;
                 return Err(failure(StatusCode::DimensionMismatch, "2D package is unavailable"));
             }
         }
-        Some(SpawnPlacement::D3 {
-            position,
-            rotation,
-            scale,
-        }) => {
+        Some(SpawnPlacement::D3(pose)) => {
             #[cfg(feature = "dimension-3d")]
             {
                 Some(NodeRootPlacement::D3(
                     acacia_node::load::local_transform_from_data(
                         root.id,
                         &acacia_node::TransformData3D {
-                            position,
-                            rotation,
-                            scale,
+                            position: pose.position.to_array(),
+                            rotation: pose.rotation.to_array(),
+                            scale: pose.scale.to_array(),
                         },
                     )
                     .map_err(|e| failure(StatusCode::InvalidArgument, &e.to_string()))?,
@@ -92,7 +84,7 @@ pub(super) fn root_placement(
             }
             #[cfg(not(feature = "dimension-3d"))]
             {
-                let _ = (position, rotation, scale);
+                let _ = pose;
                 return Err(failure(StatusCode::DimensionMismatch, "3D package is unavailable"));
             }
         }

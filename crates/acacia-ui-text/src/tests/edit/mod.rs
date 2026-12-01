@@ -205,7 +205,7 @@ fn a_selection_covers_the_clusters_it_names() {
     assert_eq!(rects.len(), 1, "continuous text paints as one rectangle");
     assert_eq!(rects[0].x, 0.0);
     assert_eq!(rects[0].width, 20.0);
-    assert_eq!(rects[0].top, 0.0);
+    assert_eq!(rects[0].y, 0.0);
     assert_eq!(rects[0].height, 20.0);
 }
 
@@ -228,8 +228,8 @@ fn a_wrapped_selection_paints_one_rectangle_per_line() {
     let shaped = wrapped_shape();
     let rects = shaped.selection_rects("ab cd", 1..5);
     assert_eq!(rects.len(), 2);
-    assert_eq!((rects[0].x, rects[0].width, rects[0].top), (10.0, 20.0, 0.0));
-    assert_eq!((rects[1].x, rects[1].width, rects[1].top), (0.0, 20.0, 20.0));
+    assert_eq!((rects[0].x, rects[0].width, rects[0].y), (10.0, 20.0, 0.0));
+    assert_eq!((rects[1].x, rects[1].width, rects[1].y), (0.0, 20.0, 20.0));
 }
 
 #[test]

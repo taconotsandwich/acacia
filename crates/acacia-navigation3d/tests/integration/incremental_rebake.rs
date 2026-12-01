@@ -15,12 +15,11 @@
 //! * Empty / zero-volume dirty AABB -- returns the existing mesh unchanged.
 //! * ANAV serialize round-trip -- the result deserializes intact.
 
+use acacia_core::Aabb3D;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::NavMeshPolygon3D;
 use acacia_navigation3d::ObstacleShape3D;
-use acacia_navigation3d::bake::{
-    Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, rebake_region,
-};
+use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, rebake_region};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
 use glam::{Quat, Vec3};
@@ -231,7 +230,10 @@ fn rebake_with_empty_aabb_returns_existing_unchanged() {
     let initial = builder.bake(&agent, &settings).expect("initial bake");
 
     // Inverted box (min > max on each axis).
-    let empty = Aabb3D::from_min_max(Vec3::new(10.0, 10.0, 10.0), Vec3::new(-10.0, -10.0, -10.0));
+    let empty = Aabb3D {
+        min: Vec3::new(10.0, 10.0, 10.0),
+        max: Vec3::new(-10.0, -10.0, -10.0),
+    };
     let after = rebake_region(&builder, &agent, &settings, &initial, empty).expect("rebake");
     assert_eq!(after.polygons().len(), initial.polygons().len());
     assert_eq!(after.vertices().len(), initial.vertices().len());

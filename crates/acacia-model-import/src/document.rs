@@ -6,7 +6,7 @@
 //! set plus the campaign's material-extension surface; it deliberately holds no
 //! format-specific state.
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 use glam::{Mat4, Quat, Vec3};
 
 /// The parsed contents of one model file, ready for emission.
@@ -39,34 +39,6 @@ pub struct ModelDocument {
     pub diagnostics_name: String,
 }
 
-/// A local transform expressed as translation / rotation / scale.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ModelTransform {
-    pub position: [f32; 3],
-    pub rotation: [f32; 4],
-    pub scale: [f32; 3],
-}
-
-impl Default for ModelTransform {
-    fn default() -> Self {
-        Self {
-            position: [0.0, 0.0, 0.0],
-            rotation: [0.0, 0.0, 0.0, 1.0],
-            scale: [1.0, 1.0, 1.0],
-        }
-    }
-}
-
-impl ModelTransform {
-    pub fn to_mat4(self) -> Mat4 {
-        Mat4::from_scale_rotation_translation(
-            Vec3::from(self.scale),
-            Quat::from_array(self.rotation),
-            Vec3::from(self.position),
-        )
-    }
-}
-
 /// One node in the scene graph.
 #[derive(Debug, Clone)]
 pub struct ModelNode {
@@ -74,7 +46,7 @@ pub struct ModelNode {
     /// Stable identifier for the node's deterministic UUID. Must be unique
     /// within the document; the emitter feeds it through `stable_node_uuid`.
     pub stable_key: String,
-    pub transform: ModelTransform,
+    pub transform: NodePose3D,
     /// Index into [`ModelDocument::nodes`] of this node's parent, or `None`
     /// to parent under the synthesized root.
     pub parent: Option<usize>,
@@ -412,7 +384,7 @@ pub enum ColorSpace {
 pub struct ModelSkeleton {
     pub bone_names: Vec<String>,
     pub parent_indices: Vec<i16>,
-    pub rest_pose: Vec<ModelBoneTransform>,
+    pub rest_pose: Vec<NodePose3D>,
     pub inverse_bind_matrices: Vec<Mat4>,
     /// Index into [`ModelDocument::nodes`] for bones represented in the emitted
     /// node hierarchy. Synthetic controller-only bones use `None`.
@@ -421,23 +393,6 @@ pub struct ModelSkeleton {
     /// node transform. glTF scene roots use the import scale; other nodes use
     /// `1.0`.
     pub model_node_import_scales: Vec<f32>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ModelBoneTransform {
-    pub translation: Vec3,
-    pub rotation: Quat,
-    pub scale: Vec3,
-}
-
-impl Default for ModelBoneTransform {
-    fn default() -> Self {
-        Self {
-            translation: Vec3::ZERO,
-            rotation: Quat::IDENTITY,
-            scale: Vec3::ONE,
-        }
-    }
 }
 
 /// Per-vertex skin influences, one entry per mesh vertex, with unbounded

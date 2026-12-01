@@ -1,6 +1,7 @@
+use acacia_core::Frustum;
 use acacia_ecs::GlobalTransform3D;
 use acacia_render3d::InstanceData;
-use acacia_render3d::{Camera3D, Frustum, Projection};
+use acacia_render3d::{Camera3D, Projection};
 use glam::{Quat, Vec3};
 
 fn cpu_frustum_cull_count(instances: &[InstanceData], frustum: &Frustum) -> u32 {

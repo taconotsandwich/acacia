@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, NodePose3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -13,8 +13,8 @@ use glam::Vec3;
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, TransformValues,
-    ViewportDebugStats, ViewportViewMode,
+    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
+    ViewportViewMode,
 };
 use acacia_editor_host::world_view::{FrameOverride, WorldView};
 
@@ -126,7 +126,7 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::frame_slot_exporter(self)
     }
 
-    fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<TransformValues> {
+    fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<NodePose3D> {
         ViewportRenderer::gizmo_drag_to(self, x, y)
     }
 
@@ -335,7 +335,7 @@ impl WorldView for ViewportRenderer {
         drive_world_view!(self, { ViewportRenderer::trim_presentation(self) })
     }
 
-    fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: TransformValues) -> bool {
+    fn try_begin_gizmo_drag(&mut self, x: f64, y: f64, start: NodePose3D) -> bool {
         drive_world_view!(self, { ViewportRenderer::try_begin_gizmo_drag(self, x, y, start) })
     }
 

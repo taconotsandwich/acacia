@@ -7,11 +7,12 @@
 
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, PlaybackDirection, SpriteAnimationClip};
 use acacia_app::App;
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
-use acacia_render2d::{Camera2D, Rect2, ScreenSize, SpritePlugin, SpriteRenderer, collect_sprites};
+use acacia_render2d::{Camera2D, ScreenSize, SpritePlugin, SpriteRenderer, collect_sprites};
 use glam::Vec2;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
@@ -20,7 +21,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: {
@@ -43,7 +44,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     let sprite = Sprite::from_atlas(
         atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );

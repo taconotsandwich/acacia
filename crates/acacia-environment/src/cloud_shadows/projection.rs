@@ -1,3 +1,4 @@
+use acacia_core::Aabb3D;
 use acacia_gpu::GpuError;
 use acacia_light3d::{CLOUD_SHADOW_COOKIE_SLOT, GpuCloudShadow};
 use glam::Vec3;
@@ -46,69 +47,57 @@ impl Packing {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Bounds {
-    min: Vec3,
-    max: Vec3,
+pub(super) fn receiver_bounds(points: &[Vec3; 8]) -> Result<Aabb3D, GpuError> {
+    let mut bounds = Aabb3D::EMPTY;
+    include_receiver_points(&mut bounds, points)?;
+    Ok(bounds)
 }
 
-impl Bounds {
-    pub fn new(points: &[Vec3; 8]) -> Result<Self, GpuError> {
-        let mut bounds = Self {
-            min: Vec3::splat(f32::MAX),
-            max: Vec3::splat(f32::MIN),
-        };
-        bounds.include(points)?;
-        Ok(bounds)
+pub(super) fn include_receiver_points(bounds: &mut Aabb3D, points: &[Vec3; 8]) -> Result<(), GpuError> {
+    for point in points {
+        if !point.is_finite() {
+            return Err(error("cloud shadow receiver is not finite"));
+        }
+        *bounds = bounds.merged_with_point(*point);
     }
+    Ok(())
+}
 
-    pub fn include(&mut self, points: &[Vec3; 8]) -> Result<(), GpuError> {
-        for point in points {
-            if !point.is_finite() {
-                return Err(error("cloud shadow receiver is not finite"));
-            }
-            self.min = self.min.min(*point);
-            self.max = self.max.max(*point);
-        }
-        Ok(())
+pub(super) fn receiver_metadata(bounds: Aabb3D, packing: Packing, field: usize) -> Result<GpuCloudShadow, GpuError> {
+    let count = packing.samples as f32;
+    let centre = bounds.min * 0.5 + bounds.max * 0.5;
+    let span = (bounds.max - bounds.min).max(Vec3::splat(1.0 / 16.0));
+    if !span.is_finite() {
+        return Err(error("cloud shadow receiver span is not finite"));
     }
-
-    pub fn metadata(self, packing: Packing, field: usize) -> Result<GpuCloudShadow, GpuError> {
-        let count = packing.samples as f32;
-        let centre = self.min * 0.5 + self.max * 0.5;
-        let span = (self.max - self.min).max(Vec3::splat(1.0 / 16.0));
-        if !span.is_finite() {
-            return Err(error("cloud shadow receiver span is not finite"));
+    // Outward sixteenth-metre quantization, then whole-world-texel snapping.
+    let mut step = ((span / packing.samples.saturating_sub(2).max(1) as f32) * 16.0).ceil() / 16.0;
+    for _ in 0..128 {
+        let extent = step * count;
+        let snapped = (centre / step).round() * step;
+        let minimum = snapped - extent * 0.5;
+        let scale = Vec3::ONE / extent;
+        let low = (bounds.min - minimum) * scale * count - 0.5;
+        let high = (bounds.max - minimum) * scale * count - 0.5;
+        if minimum.is_finite()
+            && scale.is_finite()
+            && low.cmpge(Vec3::ZERO).all()
+            && high.cmple(Vec3::splat(count - 1.0)).all()
+        {
+            let origin = packing.origin(field);
+            return Ok(GpuCloudShadow {
+                world_min: minimum.extend(0.0).to_array(),
+                world_scale: scale.extend(0.0).to_array(),
+                tile: [origin[0], origin[1], origin[2], packing.samples],
+                state: [1, CLOUD_SHADOW_COOKIE_SLOT, packing.side, 0],
+            });
         }
-        // Outward sixteenth-metre quantization, then whole-world-texel snapping.
-        let mut step = ((span / packing.samples.saturating_sub(2).max(1) as f32) * 16.0).ceil() / 16.0;
-        for _ in 0..128 {
-            let extent = step * count;
-            let snapped = (centre / step).round() * step;
-            let minimum = snapped - extent * 0.5;
-            let scale = Vec3::ONE / extent;
-            let low = (self.min - minimum) * scale * count - 0.5;
-            let high = (self.max - minimum) * scale * count - 0.5;
-            if minimum.is_finite()
-                && scale.is_finite()
-                && low.cmpge(Vec3::ZERO).all()
-                && high.cmple(Vec3::splat(count - 1.0)).all()
-            {
-                let origin = packing.origin(field);
-                return Ok(GpuCloudShadow {
-                    world_min: minimum.extend(0.0).to_array(),
-                    world_scale: scale.extend(0.0).to_array(),
-                    tile: [origin[0], origin[1], origin[2], packing.samples],
-                    state: [1, CLOUD_SHADOW_COOKIE_SLOT, packing.side, 0],
-                });
-            }
-            step *= 2.0;
-            if !step.is_finite() {
-                break;
-            }
+        step *= 2.0;
+        if !step.is_finite() {
+            break;
         }
-        Err(error("cloud shadow receiver cannot fit finite supported cache cells"))
     }
+    Err(error("cloud shadow receiver cannot fit finite supported cache cells"))
 }
 
 fn error(message: &str) -> GpuError {

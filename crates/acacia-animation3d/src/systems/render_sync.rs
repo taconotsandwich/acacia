@@ -65,24 +65,8 @@ pub fn sync_skinned_mesh_renderers(
             renderer.set_skin_matrices(skin_matrices);
         }
 
-        let influences_changed = renderer.influences().len() != skin.influences.len()
-            || renderer
-                .influences()
-                .iter()
-                .zip(&skin.influences)
-                .any(|(current, source)| {
-                    current.joints != source.joints || current.weights != source.weights
-                });
-        if influences_changed {
-            renderer.set_influences(
-                skin.influences
-                    .iter()
-                    .map(|influence| RenderSkinInfluence {
-                        joints: influence.joints,
-                        weights: influence.weights,
-                    })
-                    .collect(),
-            );
+        if renderer.influences() != skin.influences.as_slice() {
+            renderer.set_influences(skin.influences.clone());
         }
     }
 }

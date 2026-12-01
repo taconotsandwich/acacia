@@ -14,7 +14,7 @@ fn loaded_tileset() -> Handle<Tileset> {
     tileset.set_loaded(Tileset {
         atlas,
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
     tileset
 }

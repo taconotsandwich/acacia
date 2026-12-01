@@ -6,19 +6,12 @@
 //! the frontend bindings resolve a clicked tab, dragged gutter, or drop target
 //! back to a tree location. Pure and unit-testable — no frontend or GPU.
 
+use acacia_core::Rect;
+
 use super::model::{DockNode, DockTree, Orientation};
 
 /// Gutter thickness in logical pixels between split children.
 pub const SPLITTER_THICKNESS: f32 = 4.0;
-
-/// A logical-pixel rectangle.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Rect {
-    pub x: f32,
-    pub y: f32,
-    pub w: f32,
-    pub h: f32,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Size {
@@ -68,8 +61,8 @@ pub fn solve(tree: &DockTree, area: Size) -> Layout {
     let origin = Rect {
         x: 0.0,
         y: 0.0,
-        w: area.w.max(0.0),
-        h: area.h.max(0.0),
+        width: area.w.max(0.0),
+        height: area.h.max(0.0),
     };
     let mut path = Vec::new();
     solve_node(&tree.root, origin, &mut path, &mut layout);
@@ -91,7 +84,7 @@ fn solve_node(node: &DockNode, rect: Rect, path: &mut Vec<usize>, out: &mut Layo
                 return;
             }
             let horizontal = *orientation == Orientation::Horizontal;
-            let extent = if horizontal { rect.w } else { rect.h };
+            let extent = if horizontal { rect.width } else { rect.height };
             let gutters = children.len().saturating_sub(1) as f32 * SPLITTER_THICKNESS;
             let available = (extent - gutters).max(0.0);
             let total_weight: f32 = children.iter().map(|c| c.weight).sum::<f32>().max(f32::EPSILON);
@@ -103,15 +96,15 @@ fn solve_node(node: &DockNode, rect: Rect, path: &mut Vec<usize>, out: &mut Layo
                     Rect {
                         x: cursor,
                         y: rect.y,
-                        w: size,
-                        h: rect.h,
+                        width: size,
+                        height: rect.height,
                     }
                 } else {
                     Rect {
                         x: rect.x,
                         y: cursor,
-                        w: rect.w,
-                        h: size,
+                        width: rect.width,
+                        height: size,
                     }
                 };
 
@@ -127,15 +120,15 @@ fn solve_node(node: &DockNode, rect: Rect, path: &mut Vec<usize>, out: &mut Layo
                         Rect {
                             x: cursor,
                             y: rect.y,
-                            w: SPLITTER_THICKNESS,
-                            h: rect.h,
+                            width: SPLITTER_THICKNESS,
+                            height: rect.height,
                         }
                     } else {
                         Rect {
                             x: rect.x,
                             y: cursor,
-                            w: rect.w,
-                            h: SPLITTER_THICKNESS,
+                            width: rect.width,
+                            height: SPLITTER_THICKNESS,
                         }
                     };
                     out.splitters.push(SplitterLayout {

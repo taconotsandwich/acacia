@@ -1,7 +1,7 @@
 pub(super) fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<acacia_mesh::Mesh> {
-    use acacia_core::AssetId;
+    use acacia_core::{Aabb3D, AssetId};
     use acacia_loader::Handle;
-    use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
+    use acacia_mesh::{Mesh, VertexFormat};
 
     let mesh = Mesh {
         positions: vec![[0.0, 0.0, 0.0]],
@@ -11,10 +11,7 @@ pub(super) fn loaded_mesh_handle(index_count: usize) -> acacia_loader::Handle<ac
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0; index_count],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [0.0, 0.0, 0.0],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };

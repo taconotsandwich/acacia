@@ -126,11 +126,14 @@ files = [
   "ManagedComponentKinds.g.cs",
   "ManagedSha256.cs",
   "MarshalHelper.cs",
+  "Mathematics/Aabb2D.cs",
+  "Mathematics/Aabb3D.cs",
   "Mathematics/AcaciaMath.cs",
-  "Mathematics/Bounds3D.cs",
   "Mathematics/BoundsInt.cs",
   "Mathematics/Color.cs",
   "Mathematics/Color32.cs",
+  "Mathematics/Frustum.cs",
+  "Mathematics/Plane.cs",
   "Mathematics/RangeInt.cs",
   "Mathematics/Ray3D.cs",
   "Mathematics/Rect.cs",
@@ -241,6 +244,7 @@ files = [
   "Serialization/TreeWriter.cs",
   "Serialization/UuidConvert.cs",
   "SerializeFieldAttribute.cs",
+  "SkinInfluence.cs",
   "SpawnOptions.cs",
   "StoredFields.cs",
   "TagQuery.cs",
@@ -545,8 +549,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-collections"]]
 files = [
-  "Collections/Aabb3D.cs",
   "Collections/BvhTree.cs",
+  "Collections/CollectionsFfiExtensions.cs",
   "Collections/Handles.cs",
   "Collections/KdTree.cs",
   "Collections/NearestResult.cs",

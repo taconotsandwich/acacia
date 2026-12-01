@@ -1,11 +1,11 @@
 use super::*;
 use acacia_core::AssetId;
+use acacia_core::RectInt;
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec2;
 
-use crate::rect_int::RectInt;
 use crate::{tile_data::TileCell, tileset::Tileset};
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {

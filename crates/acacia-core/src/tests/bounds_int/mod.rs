@@ -1,5 +1,7 @@
 use super::*;
 use crate::RectInt;
+use alloc::string::ToString;
+use alloc::vec::Vec;
 use glam::IVec2;
 
 fn bounds(x: i32, y: i32, z: i32, w: i32, h: i32, d: i32) -> BoundsInt {
@@ -115,4 +117,18 @@ fn empty_boxes_hold_no_cell() {
 #[test]
 fn display_matches_the_managed_to_string() {
     assert_eq!(bounds(-1, 2, 3, 4, 5, 6).to_string(), "BoundsInt(-1, 2, 3, 4, 5, 6)");
+}
+
+#[test]
+fn serde_round_trips_and_rejects_unrepresentable_values() {
+    let b = bounds(-1, 2, 3, 4, 5, 6);
+    let encoded = toml::to_string(&b).expect("serialize BoundsInt");
+    let decoded: BoundsInt = toml::from_str(&encoded).expect("deserialize BoundsInt");
+    assert_eq!(decoded, b);
+
+    let negative = toml::from_str::<BoundsInt>("position = [0, 0, 0]\nsize = [1, 2, -1]");
+    assert!(negative.is_err());
+
+    let overflow = toml::from_str::<BoundsInt>(&alloc::format!("position = [0, 0, {}]\nsize = [1, 1, 1]", i32::MAX));
+    assert!(overflow.is_err());
 }

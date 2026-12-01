@@ -1,5 +1,7 @@
 use super::*;
 use acacia_binary::{Table, Value};
+use acacia_core::Aabb3D;
+use glam::Vec3;
 
 #[test]
 fn hook_requests_carry_the_component_values_as_json() {
@@ -72,23 +74,20 @@ fn frame_bounds_replies_carry_a_box_or_none() {
 
     let reply = |bounds: &str| parse_reply(&format!(r#"{{"edits":[],"refusal":null,"frameBounds":{bounds}}}"#));
     assert_eq!(
-        reply(r#"{"center":[1,2.5,-3],"extents":[0.5,0,2]}"#),
+        reply(r#"{"min":[0.5,2.5,-5],"max":[1.5,2.5,-1]}"#),
         Ok(ComponentEditorOutcome {
-            frame_bounds: Some(ComponentFrameBounds {
-                center: [1.0, 2.5, -3.0],
-                extents: [0.5, 0.0, 2.0],
-            }),
+            frame_bounds: Some(Aabb3D::new(Vec3::new(0.5, 2.5, -5.0), Vec3::new(1.5, 2.5, -1.0),)),
             ..ComponentEditorOutcome::default()
         })
     );
     assert_eq!(reply("null"), Ok(ComponentEditorOutcome::default()));
     assert_eq!(
-        reply(r#"{"center":[0,0,0],"extents":[1,-1,1]}"#),
-        Err("The component editor reply is invalid: 'extents' is negative.".into())
+        reply(r#"{"min":[0,1,0],"max":[1,-1,1]}"#),
+        Err("The component editor reply is invalid: 'min' exceeds 'max'.".into())
     );
     assert_eq!(
-        reply(r#"{"center":[0,0],"extents":[1,1,1]}"#),
-        Err("The component editor reply is invalid: 'center' is not three numbers.".into())
+        reply(r#"{"min":[0,0],"max":[1,1,1]}"#),
+        Err("The component editor reply is invalid: 'min' is not three numbers.".into())
     );
 }
 

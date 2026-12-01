@@ -1,5 +1,6 @@
 use super::*;
-use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
+use acacia_core::SkinInfluence;
+use acacia_render3d::SkinnedMeshRenderer3D;
 use glam::Mat4;
 
 fn skin_cube(app: &mut App, entity: Entity) {
@@ -15,13 +16,7 @@ fn skin_cube(app: &mut App, entity: Entity) {
     let mut skin = SkinnedMeshRenderer3D::default();
     skin.set_skinning(
         vec![Mat4::IDENTITY],
-        vec![
-            SkinInfluence {
-                joints: [0; 4],
-                weights: [1.0, 0.0, 0.0, 0.0],
-            };
-            count
-        ],
+        vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
     );
     app.world.add_component(entity, skin);
 }

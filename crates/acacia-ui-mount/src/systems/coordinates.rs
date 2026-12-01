@@ -1,4 +1,5 @@
-use acacia_ui_layout::{LayoutResult, LayoutTree};
+use acacia_core::Rect;
+use acacia_ui_layout::LayoutTree;
 use acacia_ui_style::{BackfaceVisibility, ComputedStyle, Transform};
 
 use crate::canvas_state::InlineLayoutState;
@@ -25,7 +26,7 @@ use crate::mounted::MountedDom;
 /// identity when it puts none.
 #[derive(Clone, Copy, Debug)]
 pub struct NodeCoordinates {
-    pub border_box: LayoutResult,
+    pub border_box: Rect,
     pub child_origin: [f32; 2],
     pub transform: Transform,
     pub(super) perspective: Transform,
@@ -98,12 +99,7 @@ pub fn node_coordinates(
     Some(placed_coordinates(view, idx, layout, parent))
 }
 
-pub(super) fn placed_coordinates(
-    view: MountedDom<'_>,
-    idx: u32,
-    layout: LayoutResult,
-    parent: ChildSpace,
-) -> NodeCoordinates {
+pub(super) fn placed_coordinates(view: MountedDom<'_>, idx: u32, layout: Rect, parent: ChildSpace) -> NodeCoordinates {
     let node = &view.nodes[idx as usize];
     // A popup's box is placed by the layer rather than by the flow it was
     // written in, so this is where the projection replaces it -- once, for
@@ -114,7 +110,7 @@ pub(super) fn placed_coordinates(
     let placed = view.popups.origin(idx);
     let nudge = view.popups.nudge(idx).unwrap_or([0.0, 0.0]);
     let parent = if placed.is_some() { ChildSpace::root() } else { parent };
-    let border_box = LayoutResult {
+    let border_box = Rect {
         x: placed.map_or(parent.origin[0] + layout.x + nudge[0], |origin| origin[0]),
         y: placed.map_or(parent.origin[1] + layout.y + nudge[1], |origin| origin[1]),
         width: layout.width,
@@ -164,7 +160,7 @@ pub(super) fn placed_coordinates(
 
 /// The eye `style`'s `perspective` puts in front of the children of a box at
 /// `border_box`, looking at its `perspective-origin`.
-fn child_perspective(style: &ComputedStyle, border_box: LayoutResult) -> Transform {
+fn child_perspective(style: &ComputedStyle, border_box: Rect) -> Transform {
     style.perspective.matrix().map_or(Transform::IDENTITY, |eye| {
         let origin = style.perspective_origin.resolve([border_box.width, border_box.height]);
         eye.about([border_box.x + origin[0], border_box.y + origin[1]])
@@ -184,9 +180,9 @@ pub fn absolute_layout_rect(
     layout_tree: &LayoutTree,
     inline_layout: &InlineLayoutState,
     idx: u32,
-) -> Option<LayoutResult> {
+) -> Option<Rect> {
     let [x, y, width, height] = absolute_node_coordinates(view, layout_tree, inline_layout, idx)?.canvas_border_box();
-    Some(LayoutResult { x, y, width, height })
+    Some(Rect { x, y, width, height })
 }
 
 pub fn absolute_node_coordinates(
@@ -217,10 +213,10 @@ pub fn absolute_node_coordinates(
 
 /// A node's own text uses the same resolved content box that Taffy gives its
 /// children, including percentage padding and border widths.
-pub fn content_rect(layout_tree: &LayoutTree, node: taffy::NodeId, border: LayoutResult) -> LayoutResult {
+pub fn content_rect(layout_tree: &LayoutTree, node: taffy::NodeId, border: Rect) -> Rect {
     let (x, y) = layout_tree.content_origin(node);
     let (width, height) = layout_tree.content_box(node);
-    LayoutResult {
+    Rect {
         x: border.x + x,
         y: border.y + y,
         width,
@@ -242,8 +238,8 @@ pub fn field_text_rect(
     layout_tree: &LayoutTree,
     idx: u32,
     node: taffy::NodeId,
-    border: LayoutResult,
-) -> LayoutResult {
+    border: Rect,
+) -> Rect {
     use crate::systems::controls::{field_variant, is_text_input, select};
     let content = content_rect(layout_tree, node, border);
     let single_line =
@@ -253,7 +249,7 @@ pub fn field_text_rect(
     }
     let style = view.style(idx);
     let line = style.line_height.resolve(style.font_size);
-    LayoutResult {
+    Rect {
         y: (content.y + (content.height - line) * 0.5).round(),
         height: line,
         ..content

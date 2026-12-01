@@ -163,10 +163,6 @@ engine_types! {
     Color([f32; 4]) = "color";
     /// A C# `Color32`: R, G, B then A.
     Color32([u8; 4]) = "color32";
-    /// A C# `Rect`: X, Y, width then height.
-    Rect([f32; 4]) = "rect";
-    /// A C# `RectInt`: X, Y, width then height.
-    RectInt([i32; 4]) = "rectint";
     /// A C# `Matrix4x4`, row by row from M11 to M44.
     Matrix4x4([f32; 16]) = "matrix4x4";
 }
@@ -184,6 +180,8 @@ text_types! {
     f64 = "f64";
     bool = "bool";
     acacia_core::AssetId = "assetref";
+    acacia_core::Rect = "rect";
+    acacia_core::RectInt = "rectint";
     uuid::Uuid = "guid";
     glam::Vec2 = "vector2";
     glam::Vec3 = "vector3";

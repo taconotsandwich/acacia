@@ -151,8 +151,8 @@ fn create_from_data_round_trips_geometry_and_bounds() {
             assert_eq!(mesh.index_count(), 3);
             assert_eq!(mesh.vertex_format, VertexFormat::PositionNormalUv);
             // Bounds are computed engine-side from the supplied positions.
-            assert_eq!(mesh.bounds.min, [0.0, 0.0, 0.0]);
-            assert_eq!(mesh.bounds.max, [1.0, 2.0, 0.0]);
+            assert_eq!(mesh.bounds.min, glam::Vec3::new(0.0, 0.0, 0.0));
+            assert_eq!(mesh.bounds.max, glam::Vec3::new(1.0, 2.0, 0.0));
         });
     })
     .expect("no world is bound");
@@ -293,8 +293,8 @@ fn update_from_data_replaces_geometry_in_place() {
             assert_eq!(mesh.vertex_count(), 4);
             assert_eq!(mesh.index_count(), 6);
             // Bounds auto-updated from the new positions.
-            assert_eq!(mesh.bounds.min, [-1.0, -1.0, 0.0]);
-            assert_eq!(mesh.bounds.max, [3.0, 5.0, 0.0]);
+            assert_eq!(mesh.bounds.min, glam::Vec3::new(-1.0, -1.0, 0.0));
+            assert_eq!(mesh.bounds.max, glam::Vec3::new(3.0, 5.0, 0.0));
         });
     })
     .expect("no world is bound");

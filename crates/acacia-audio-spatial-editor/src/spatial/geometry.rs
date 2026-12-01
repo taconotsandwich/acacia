@@ -1,5 +1,6 @@
 //! The world-space math the gizmos draw and drag with.
 
+use acacia_core::NodePose3D;
 use glam::{Mat4, Quat, Vec3};
 
 /// Segments drawn for each circle.
@@ -57,14 +58,6 @@ impl Ray {
     }
 }
 
-/// One node's authored transform.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
-pub(crate) struct LocalTransform {
-    pub(crate) position: [f32; 3],
-    pub(crate) rotation: [f32; 4],
-    pub(crate) scale: [f32; 3],
-}
-
 /// Where a component sits in the world. The audio runtime reads a node's
 /// position and rotation and no scale, and so do its gizmos.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,13 +69,9 @@ pub(crate) struct Pose {
 impl Pose {
     /// The transforms of a node and then of its ancestors, composed the way
     /// the scene view composes them.
-    pub(crate) fn composed(chain: impl IntoIterator<Item = LocalTransform>) -> Self {
+    pub(crate) fn composed(chain: impl IntoIterator<Item = NodePose3D>) -> Self {
         let matrix = chain.into_iter().fold(Mat4::IDENTITY, |matrix, local| {
-            Mat4::from_scale_rotation_translation(
-                Vec3::from_array(local.scale),
-                Quat::from_array(local.rotation).normalize(),
-                Vec3::from_array(local.position),
-            ) * matrix
+            Mat4::from_scale_rotation_translation(local.scale, local.rotation.normalize(), local.position) * matrix
         });
         let (_, rotation, position) = matrix.to_scale_rotation_translation();
         Self { position, rotation }

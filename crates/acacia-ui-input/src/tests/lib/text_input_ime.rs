@@ -3,9 +3,8 @@
 // consumer reads, and it is nothing the history can step through. Only the
 // commit is an edit, and it is one edit however many characters it carries.
 
-use acacia_window::{
-    TextInputClaim, TextInputOwner, WindowCandidateArea, WindowCommand, WindowCommands,
-};
+use acacia_core::Rect;
+use acacia_window::{TextInputClaim, TextInputOwner, WindowCommand, WindowCommands};
 
 /// The press that focuses a field turns its window's text input on in that
 /// same frame, so whatever runs after input reads a window taking text; the
@@ -47,7 +46,7 @@ fn press_on_field_enables_text_input_before_update() {
 fn game_session_survives_a_ui_field_losing_focus() {
     let (mut world, _entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
     let window = world.resource::<WindowState>().id;
-    let chat = WindowCandidateArea {
+    let chat = Rect {
         x: 8.0,
         y: 70.0,
         width: 2.0,

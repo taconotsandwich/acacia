@@ -229,7 +229,7 @@ fn framed_model_thumbnail_renders_non_blank() {
             },
             mesh_node(root_id, mesh_id, material_id),
             thumbnail_light_node(root_asset),
-            thumbnail_camera_node(root_asset, mesh.bounds.min, mesh.bounds.max),
+            thumbnail_camera_node(root_asset, mesh.bounds.min.to_array(), mesh.bounds.max.to_array()),
         ],
     };
 
@@ -347,7 +347,7 @@ fn framed_fragment_instance_thumbnail_renders_non_blank() {
         .set_project_import_store(project.path().to_path_buf(), ImportTarget::default())
         .unwrap();
 
-    let bounds = (mesh.bounds.min, mesh.bounds.max);
+    let bounds = (mesh.bounds.min.to_array(), mesh.bounds.max.to_array());
     let framed = thumbnail_preview_world(fragment, Some(bounds));
     renderer
         .reload_runtime_world(&framed)

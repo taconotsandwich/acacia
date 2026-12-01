@@ -1,7 +1,8 @@
 use super::*;
 use crate::cloth_data::ClothParticle;
+use acacia_core::Aabb3D;
 use acacia_ecs::{Phase, Schedule, World};
-use acacia_mesh::{BoundingBox, VertexFormat};
+use acacia_mesh::VertexFormat;
 use glam::Vec3;
 
 #[test]
@@ -255,10 +256,7 @@ fn cloth_vertex_bytes_always_match_pipeline_layout() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [0.0, 0.0, 0.0],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::Position,
         lods: Vec::new(),
     };
@@ -279,10 +277,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         colors: vec![[0.25, 0.5, 0.75, 1.0]; 3],
         tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
         indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [1.0; 3],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
         vertex_format: VertexFormat::PositionNormalUv,
         lods: Vec::new(),
     };
@@ -325,10 +320,7 @@ fn test_mesh() -> Mesh {
         colors: Vec::new(),
         tangents: vec![[1.0, 0.0, 0.0, 1.0]],
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [0.0, 0.0, 0.0],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::PositionNormalUv,
         lods: Vec::new(),
     }

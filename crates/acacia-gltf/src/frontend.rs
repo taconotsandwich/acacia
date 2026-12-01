@@ -15,13 +15,13 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, NodePose3D};
 use acacia_model_import::{
     CameraProjection, ColorSpace, CubicSplineMode, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers,
-    MaterialTextures, ModelAnimation, ModelBoneTrack, ModelBoneTransform, ModelCamera, ModelDocument, ModelInfluence,
-    ModelInterpolation, ModelKeyframe, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack,
-    ModelSkeleton, ModelSkin, ModelTexture, ModelTransform, NodeAttachment, ResolvedModelImportSettings, SamplerFilter,
-    SamplerWrap, TextureBinding, TextureColorSpacePolicy, TextureSampler, TextureSource,
+    MaterialTextures, ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation,
+    ModelKeyframe, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin,
+    ModelTexture, NodeAttachment, ResolvedModelImportSettings, SamplerFilter, SamplerWrap, TextureBinding,
+    TextureColorSpacePolicy, TextureSampler, TextureSource,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use gltf::Document;

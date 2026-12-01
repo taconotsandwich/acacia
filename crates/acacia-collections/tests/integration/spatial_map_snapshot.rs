@@ -1,4 +1,5 @@
-use acacia_collections::{Aabb3D, SpatialMap, SpatialMapConfig};
+use acacia_collections::{SpatialMap, SpatialMapConfig};
+use acacia_core::Aabb3D;
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};

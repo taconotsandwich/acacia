@@ -1,13 +1,13 @@
 //! The `Tilemap3D` component.
 
 use acacia_core::AssetId;
+use acacia_core::BoundsInt;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec3, Vec3};
 
 use super::cells::{TileCell3D, TileData3D, TilemapBoundsError3D};
 use super::tileset::Tileset3D;
-use crate::bounds_int::BoundsInt;
 
 /// A cell size or tile anchor a [`Tilemap3D`] cannot take.
 #[derive(Debug, Clone, Copy, PartialEq)]

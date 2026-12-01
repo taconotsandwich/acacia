@@ -1,12 +1,12 @@
 //! `NetWire` types name the layout the C# generator names for the matching
 //! C# types and encode to the bytes the C# codec writes.
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Rect, RectInt};
 use acacia_net::core::codec::{encode_bounded_into_str, take_bounded_str};
 use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::generated::method_id;
 use acacia_net::rpc::wire::{
-    Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, Rect, RectInt, RecursionGuard,
-    WireShape, decode_with_entities, encode_with_entities, rpc_signature_id, rpc_signature_text,
+    Color, Color32, EntityRef, Flags, MAX_RECURSION_DEPTH, Matrix4x4, NetWire, RecursionGuard, WireShape,
+    decode_with_entities, encode_with_entities, rpc_signature_id, rpc_signature_text,
 };
 use glam::{IVec2, IVec3, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
@@ -107,8 +107,8 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
         shade: Color32([1, 2, 3, 255]),
         cell: IVec2::new(-1, 1),
         voxel: IVec3::new(0, -2, 2),
-        area: Rect([0.0; 4]),
-        tiles: RectInt([1, -1, 64, 0]),
+        area: Rect::ZERO,
+        tiles: RectInt::new(IVec2::new(1, -1), IVec2::new(64, 0)),
         transform: Matrix4x4([0.0; 16]),
         offset: Vec2::ZERO,
         position: Vec3::ZERO,

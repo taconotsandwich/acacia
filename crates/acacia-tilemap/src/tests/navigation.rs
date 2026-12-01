@@ -1,14 +1,13 @@
-use acacia_core::{AssetId, Entity};
+use acacia_core::{Aabb2D, AssetId, Entity, RectInt};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_navigation2d::NavMeshSource;
-use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
+use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use glam::{IVec2, UVec2, Vec2};
 
 use super::{register_components, tilemap_navigation_sources_system};
 use crate::{
-    Projection, RectInt, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D,
-    Tileset,
+    Projection, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D, Tileset,
 };
 
 fn world() -> World {
@@ -20,7 +19,7 @@ fn world() -> World {
 }
 
 fn full(area: u8) -> TileDef {
-    let mut def = TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut def = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
     def.navigation = Some(TileNavigation {
         area,
         shape: TileNavigationShape::Full,

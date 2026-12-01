@@ -15,7 +15,7 @@ use parry3d::partitioning::{BvhNode, TraversalAction};
 use parry3d::query::Ray;
 use smallvec::SmallVec;
 
-use crate::aabb::Aabb3D;
+use acacia_core::Aabb3D;
 
 use super::BvhTree;
 

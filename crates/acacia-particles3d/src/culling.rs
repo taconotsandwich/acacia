@@ -1,5 +1,6 @@
+use acacia_core::Frustum;
 use acacia_ecs::GlobalTransform3D;
-use acacia_render3d::{Camera3D, Frustum};
+use acacia_render3d::Camera3D;
 use glam::Vec3;
 
 const NO_CAMERA: (Option<f32>, bool) = (None, true);

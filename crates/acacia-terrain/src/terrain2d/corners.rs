@@ -1,6 +1,6 @@
 //! Corner sprites: the axis-aligned quads that replace sharp joints.
 
-use acacia_render2d::Rect2;
+use acacia_core::Aabb2D;
 use glam::Vec2;
 
 use super::mesh::{FlatOutline, FrameLookup, SpriteFrame, outer_normal};
@@ -11,7 +11,7 @@ use super::profile::{ShapeCornerKind, ShapeProfile};
 pub(super) struct PlacedCorner {
     pub frame: SpriteFrame,
     /// The quad in local space; the runs on both sides stop at its edges.
-    pub quad: Rect2,
+    pub quad: Aabb2D,
 }
 
 /// The corner placed at each point of the outline, indexed by point. A
@@ -57,7 +57,7 @@ pub(super) fn place_corners(
         let min = point.position - frame.pivot * size;
         corners[point_index] = Some(PlacedCorner {
             frame,
-            quad: Rect2::new(min, min + size),
+            quad: Aabb2D::new(min, min + size),
         });
     }
     corners
@@ -81,13 +81,13 @@ fn corner_kind(convex: bool, bisector: Vec2) -> ShapeCornerKind {
 }
 
 /// Whether `p` lies in `rect`, edges included.
-pub(super) fn contains(rect: Rect2, p: Vec2) -> bool {
+pub(super) fn contains(rect: Aabb2D, p: Vec2) -> bool {
     rect.min.x <= p.x && p.x <= rect.max.x && rect.min.y <= p.y && p.y <= rect.max.y
 }
 
 /// Where the segment from `a`, inside `rect`, to `b` leaves it, as a
 /// parameter in `[0, 1)`; `None` when `b` is inside too.
-pub(super) fn exit_parameter(a: Vec2, b: Vec2, rect: Rect2) -> Option<f32> {
+pub(super) fn exit_parameter(a: Vec2, b: Vec2, rect: Aabb2D) -> Option<f32> {
     let d = b - a;
     let mut exit = f32::INFINITY;
     for axis in 0..2 {

@@ -1,8 +1,8 @@
 use super::*;
 
 const BASE: Rect = Rect {
-    left: 0.0,
-    top: 0.0,
+    x: 0.0,
+    y: 0.0,
     width: 20.0,
     height: 20.0,
 };
@@ -50,8 +50,8 @@ fn independent_oracle_applies_ancestor_clip() {
     let nodes = [SemanticNode {
         id: "overflowing-child",
         rect: Rect {
-            left: 10.0,
-            top: 0.0,
+            x: 10.0,
+            y: 0.0,
             width: 20.0,
             height: 20.0,
         },

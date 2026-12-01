@@ -10,39 +10,10 @@ use crate::values::{
     byte_item, int32s, integers_value, out_of_range, require_array_between, singles, singles_value, to_finite_single,
 };
 use acacia_binary::Value;
-use acacia_core::{Color, Color32};
+use acacia_core::{Color, Color32, Rect, RectInt};
 use alloc::format;
 use alloc::string::String;
 use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
-
-/// A rectangle by its corner and size.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Rect {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
-
-impl Rect {
-    pub const fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Self { x, y, width, height }
-    }
-}
-
-/// A cell rectangle by its min cell and size. The size is not negative and
-/// `position + size` fits `i32`, or the rectangle has no stored form.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct RectInt {
-    pub position: IVec2,
-    pub size: IVec2,
-}
-
-impl RectInt {
-    pub const fn new(position: IVec2, size: IVec2) -> Self {
-        Self { position, size }
-    }
-}
 
 /// A run of `length` indices from `start`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -211,16 +182,12 @@ leaf_codec!(
     }
 );
 
-/// What the managed `RectInt` constructor rejects, if anything.
-fn rect_int_problem(position: IVec2, size: IVec2) -> Option<String> {
+/// What the managed `RectInt` constructor rejects when [`RectInt::try_new`] fails.
+fn rect_int_problem(position: IVec2, size: IVec2) -> String {
     if size.x < 0 || size.y < 0 {
-        Some(String::from("Size components must not be negative."))
-    } else if i64::from(position.x) + i64::from(size.x) > i64::from(i32::MAX)
-        || i64::from(position.y) + i64::from(size.y) > i64::from(i32::MAX)
-    {
-        Some(format!("{} + size overflows int.", vector2_int_text(position)))
+        String::from("Size components must not be negative.")
     } else {
-        None
+        format!("{} + size overflows int.", vector2_int_text(position))
     }
 }
 
@@ -230,26 +197,24 @@ fn vector2_int_text(value: IVec2) -> String {
 
 leaf_codec!(
     RectInt,
-    |value| match rect_int_problem(value.position, value.size) {
-        Some(problem) => Err(TreeError::new(problem)),
-        None => Ok(integers_value(&[
-            i64::from(value.position.x),
-            i64::from(value.position.y),
-            i64::from(value.size.x),
-            i64::from(value.size.y),
-        ])),
-    },
+    |value| Ok(integers_value(&[
+        i64::from(value.position().x),
+        i64::from(value.position().y),
+        i64::from(value.size().x),
+        i64::from(value.size().y),
+    ])),
     |tree| {
         let [x, y, width, height] = int32s(tree, "ToRectInt", ["x", "y", "width", "height"])?;
-        let rect = RectInt::new(IVec2::new(x, y), IVec2::new(width, height));
-        match rect_int_problem(rect.position, rect.size) {
-            Some(problem) => Err(out_of_range(
+        let position = IVec2::new(x, y);
+        let size = IVec2::new(width, height);
+        match RectInt::try_new(position, size) {
+            Some(rect) => Ok(rect),
+            None => Err(out_of_range(
                 "ToRectInt",
-                &problem,
+                &rect_int_problem(position, size),
                 "size",
-                &vector2_int_text(rect.size),
+                &vector2_int_text(size),
             )),
-            None => Ok(rect),
         }
     }
 );

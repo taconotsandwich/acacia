@@ -160,7 +160,7 @@ fn emit_cached_node_geometry(
     inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
     shaped_text: &HashMap<u32, ShapedText>,
     idx: u32,
-    absolute_layout: &acacia_ui_layout::LayoutResult,
+    absolute_layout: &acacia_core::Rect,
     opacity: f32,
     text_color: Option<Color>,
     selected: Option<&SelectedRun>,
@@ -177,7 +177,7 @@ fn emit_cached_node_geometry(
     if node.is_element() && inline_layout.manages(idx) && !fragments.is_empty() {
         let mut geometry = NodeGeometry::default();
         for fragment in fragments {
-            let fragment_layout = acacia_ui_layout::LayoutResult {
+            let fragment_layout = acacia_core::Rect {
                 x: absolute_layout.x + fragment.x,
                 y: absolute_layout.y + fragment.y,
                 width: fragment.width,

@@ -16,8 +16,8 @@ fn single_leaf_fills_the_area() {
         Rect {
             x: 0.0,
             y: 0.0,
-            w: 1000.0,
-            h: 600.0
+            width: 1000.0,
+            height: 600.0
         }
     );
     assert_eq!(layout.leaves[0].path, Vec::<usize>::new());
@@ -33,13 +33,13 @@ fn horizontal_split_divides_width_minus_gutter() {
     // 204 - 4 (one gutter) = 200, split 50/50 -> 100 each.
     assert_eq!(layout.leaves.len(), 2);
     assert_eq!(layout.splitters.len(), 1);
-    assert!((layout.leaves[0].rect.w - 100.0).abs() < 1e-4);
-    assert!((layout.leaves[1].rect.w - 100.0).abs() < 1e-4);
+    assert!((layout.leaves[0].rect.width - 100.0).abs() < 1e-4);
+    assert!((layout.leaves[1].rect.width - 100.0).abs() < 1e-4);
     // The gutter sits between them and is full height.
     let g = &layout.splitters[0];
     assert!((g.rect.x - 100.0).abs() < 1e-4);
-    assert!((g.rect.w - SPLITTER_THICKNESS).abs() < 1e-4);
-    assert!((g.rect.h - 100.0).abs() < 1e-4);
+    assert!((g.rect.width - SPLITTER_THICKNESS).abs() < 1e-4);
+    assert!((g.rect.height - 100.0).abs() < 1e-4);
     assert!(g.vertical, "a horizontal split has a vertical gutter bar");
     assert_eq!(g.gutter, 0);
     assert_eq!(g.split_path, Vec::<usize>::new());
@@ -65,7 +65,7 @@ fn leaves_do_not_overlap_and_tile_the_axis() {
     let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
     let c = layout.leaves.iter().find(|l| l.tabs == ["c"]).unwrap();
     assert!((b.rect.x - c.rect.x).abs() < 1e-4, "b and c align in x");
-    assert!(b.rect.y + b.rect.h <= c.rect.y + 1e-3, "b sits above c");
+    assert!(b.rect.y + b.rect.height <= c.rect.y + 1e-3, "b sits above c");
 
     // The nested splitter is addressed by the path to the inner split.
     let inner = layout
@@ -112,6 +112,6 @@ fn weights_drive_proportional_sizes() {
     let layout = solve(&tree, area(404.0, 100.0)); // 400 usable
     let a = layout.leaves.iter().find(|l| l.tabs == ["a"]).unwrap();
     let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
-    assert!((a.rect.w - 300.0).abs() < 1e-3);
-    assert!((b.rect.w - 100.0).abs() < 1e-3);
+    assert!((a.rect.width - 300.0).abs() < 1e-3);
+    assert!((b.rect.width - 100.0).abs() < 1e-3);
 }

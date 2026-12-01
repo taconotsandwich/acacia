@@ -115,7 +115,7 @@ pub use runtime_plugin::AnimationRuntimePlugin;
 #[cfg(feature = "runtime")]
 pub use skeleton::{BoneLodLevel, BoneTransform, Skeleton};
 #[cfg(feature = "runtime")]
-pub use skinning::{Skin, SkinInfluence, SkinLoader, SkinningData};
+pub use skinning::{Skin, SkinLoader, SkinningData};
 #[cfg(feature = "runtime")]
 pub use systems::AnimationEvaluationCadence;
 #[cfg(feature = "runtime")]

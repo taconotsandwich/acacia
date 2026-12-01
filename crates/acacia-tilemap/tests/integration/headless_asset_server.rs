@@ -1,5 +1,7 @@
 //! End-to-end dependency loading for the dedicated-server tilemap slice.
 
+use acacia_core::Aabb2D;
+use acacia_core::RectInt;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -8,8 +10,8 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
 use acacia_physics2d::{BodyType2D, Rigidbody2D};
-use acacia_render2d::{AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
-use acacia_tilemap::{RectInt, TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
+use acacia_render2d::{AlphaMode, FilterMode, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
+use acacia_tilemap::{TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
 use glam::{IVec2, Vec2};
 use serde::Serialize;
 
@@ -22,7 +24,7 @@ struct FixtureTileset {
 
 #[derive(Serialize)]
 struct FixtureTile {
-    sprite_rect: Rect2,
+    sprite_rect: Aabb2D,
     anchor: Option<[f32; 2]>,
     collision: Option<FixtureCollision>,
     properties: HashMap<String, acacia_binary::Value>,
@@ -76,7 +78,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         sprites: vec![StoredAtlasEntry {
             name: "solid".to_string(),
             sprite_id,
-            rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
@@ -86,7 +88,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         atlas: atlas_id,
         tile_size: [16, 16],
         tiles: vec![FixtureTile {
-            sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+            sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: Some(FixtureCollision::Full),
             properties: HashMap::new(),

@@ -1,4 +1,4 @@
-use acacia_editor_rs::{component_editor, ComponentEditor, InspectorTarget, ValidationResult, FrameBounds};
+use acacia_editor_rs::{Aabb3D, component_editor, ComponentEditor, InspectorTarget, ValidationResult};
 
 #[derive(Default)]
 struct TurretEditor;
@@ -12,6 +12,5 @@ impl ComponentEditor for TurretEditor {
            else { ValidationResult::Ok })
     }
     fn on_changed(&self, target: &mut InspectorTarget, _: &str) -> Result<(), String> { target.set("Doubled",target.get::<i64>("Count")?*2) }
-    fn has_frame_bounds(&self) -> bool { true }
-    fn get_frame_bounds(&self, target: &InspectorTarget) -> Result<FrameBounds, String> { Ok(FrameBounds { center: [0.0,target.get("Count")?,0.0], extents: [1.0;3] }) }
+    fn frame_bounds(&self, target: &InspectorTarget) -> Result<Option<Aabb3D>, String> { Ok(Some(Aabb3D::from_center_half_extents([0.0, target.get("Count")?, 0.0].into(), [1.0; 3].into()))) }
 }

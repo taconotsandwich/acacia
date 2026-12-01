@@ -10,7 +10,7 @@ use super::resolve_lp;
 /// at the named box *is* the clip. A scissor could not do it -- it is
 /// axis-aligned, and would square off every rounded corner it cut.
 pub struct PaintedBox {
-    pub rect: acacia_ui_layout::LayoutResult,
+    pub rect: acacia_core::Rect,
     pub corner_radii: [f32; 4],
 }
 
@@ -20,11 +20,7 @@ pub struct PaintedBox {
 /// paint's `emit_borders_to_geo` resolves the painted border with, so the
 /// clipped background meets the inner edge of the border exactly instead of
 /// missing it by whatever a second basis would have produced.
-pub fn background_paint_box(
-    style: &ComputedStyle,
-    layout: &acacia_ui_layout::LayoutResult,
-    corner_radii: [f32; 4],
-) -> PaintedBox {
+pub fn background_paint_box(style: &ComputedStyle, layout: &acacia_core::Rect, corner_radii: [f32; 4]) -> PaintedBox {
     let border = sides_px(&style.border_width, layout.width, layout.height);
     let inset = match style.background_clip {
         BackgroundBox::BorderBox => [0.0; 4],
@@ -65,14 +61,10 @@ pub fn sides_px(sides: &Sides<LengthPercentage>, w: f32, h: f32) -> [f32; 4] {
 /// over it. A radius never goes below zero, so a corner whose inset outruns it
 /// simply squares off, and an inset that outruns the box collapses that axis to
 /// zero rather than inverting it.
-fn inset_box(
-    layout: &acacia_ui_layout::LayoutResult,
-    corner_radii: [f32; 4],
-    [top, right, bottom, left]: [f32; 4],
-) -> PaintedBox {
+fn inset_box(layout: &acacia_core::Rect, corner_radii: [f32; 4], [top, right, bottom, left]: [f32; 4]) -> PaintedBox {
     let reduce = |radius: f32, a: f32, b: f32| (radius - a.max(b)).max(0.0);
     PaintedBox {
-        rect: acacia_ui_layout::LayoutResult {
+        rect: acacia_core::Rect {
             x: layout.x + left,
             y: layout.y + top,
             width: (layout.width - left - right).max(0.0),

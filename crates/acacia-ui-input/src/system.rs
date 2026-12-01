@@ -100,7 +100,7 @@ pub(super) struct WindowAnswer {
     pub(super) any_focused_input: bool,
     /// Where that field paints its caret, which is where the platform stands
     /// the candidate window an input method composes in.
-    pub(super) candidate_area: Option<acacia_window::WindowCandidateArea>,
+    pub(super) candidate_area: Option<acacia_core::Rect>,
     /// The shape or picture the window's pointer takes, from the element the
     /// pointer is bound to on the topmost canvas that had it.
     pub(super) cursor: window::UiWindowCursor,

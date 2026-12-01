@@ -1,5 +1,6 @@
 use super::*;
-use acacia_mesh::{BoundingBox, VertexFormat};
+use acacia_core::Aabb3D;
+use acacia_mesh::VertexFormat;
 use glam::Vec3;
 
 fn test_mesh(vertex_format: VertexFormat) -> Mesh {
@@ -22,10 +23,7 @@ fn test_mesh(vertex_format: VertexFormat) -> Mesh {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
-        bounds: BoundingBox {
-            min: [0.0, 0.0, 0.0],
-            max: [1.0, 0.0, 1.0],
-        },
+        bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
         vertex_format,
         lods: Vec::new(),
     }
@@ -35,13 +33,7 @@ fn test_renderer() -> SkinnedMeshRenderer3D {
     let mut renderer = SkinnedMeshRenderer3D::default();
     renderer.set_skinning(
         vec![glam::Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
-        vec![
-            SkinInfluence {
-                joints: [0, 0, 0, 0],
-                weights: [1.0, 0.0, 0.0, 0.0],
-            };
-            3
-        ],
+        vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
     );
     renderer
 }
@@ -58,14 +50,11 @@ fn packed_layout_is_tightly_partitioned() {
 
 #[test]
 fn influence_packing_preserves_joint_and_weight_bits() {
-    let influence = SkinInfluence {
-        joints: [1, 2, 65_534, 65_535],
-        weights: [0.1, 0.2, 0.3, 0.4],
-    };
+    let influence = SkinInfluence::from_arrays([1, 2, 65_534, 65_535], [0.1, 0.2, 0.3, 0.4]);
     let words = pack_influences(&[influence]);
     assert_eq!(words[0], 1 | (2 << 16));
     assert_eq!(words[1], 65_534 | (65_535 << 16));
-    assert_eq!(&words[2..], &influence.weights.map(f32::to_bits));
+    assert_eq!(&words[2..], &influence.weights().map(f32::to_bits));
 }
 
 #[test]

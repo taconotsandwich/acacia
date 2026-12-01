@@ -1,5 +1,6 @@
 use super::*;
 use acacia_render::camera::{CameraViewportPixels, CurrentRenderCameraOutput};
+use glam::Vec4;
 
 fn default_camera() -> Camera3D {
     Camera3D {

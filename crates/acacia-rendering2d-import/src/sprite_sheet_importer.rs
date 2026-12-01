@@ -33,7 +33,7 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-use acacia_render2d::rect2::Rect2;
+use acacia_core::Aabb2D;
 use glam::Vec2;
 use image::GenericImageView;
 use serde::Deserialize;
@@ -162,7 +162,7 @@ impl Importer for SpriteSheetImporter {
         // across runs.
         let mut emissions: Vec<SpriteEmission> = Vec::with_capacity(parsed.frames.len());
         for frame in &parsed.frames {
-            let rect = Rect2::new(
+            let rect = Aabb2D::new(
                 Vec2::new(frame.frame.x as f32, frame.frame.y as f32),
                 Vec2::new(
                     (frame.frame.x + frame.frame.w) as f32,
@@ -176,7 +176,7 @@ impl Importer for SpriteSheetImporter {
                     w: frame.frame.w,
                     h: frame.frame.h,
                 });
-                Some(Rect2::new(
+                Some(Aabb2D::new(
                     Vec2::new(ssz.x as f32, ssz.y as f32),
                     Vec2::new((ssz.x + ssz.w) as f32, (ssz.y + ssz.h) as f32),
                 ))

@@ -7,7 +7,7 @@ pub mod vertex;
 
 use acacia_app::{App, Plugin};
 use acacia_binary::typed_payload;
-use acacia_core::{Asset, Resource};
+use acacia_core::{Aabb3D, Asset, Resource};
 use acacia_loader::server::AssetServer;
 use serde::{Deserialize, Serialize};
 
@@ -17,20 +17,6 @@ pub use primitives::{capsule_mesh, cube_mesh, plane_mesh, sphere_mesh};
 pub use vertex::{
     SURFACE_VERTEX_STRIDE, SurfaceVertex, VertexFormat, generate_normals, generate_tangents, orthonormalize_tangent,
 };
-
-// ---------------------------------------------------------------------------
-// BoundingBox
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct BoundingBox {
-    pub min: [f32; 3],
-    pub max: [f32; 3],
-}
-
-// ---------------------------------------------------------------------------
-// Mesh
-// ---------------------------------------------------------------------------
 
 /// CPU-side mesh data. GPU upload is deferred to the render graph phase.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -42,7 +28,7 @@ pub struct Mesh {
     pub colors: Vec<[f32; 4]>,
     pub tangents: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
-    pub bounds: BoundingBox,
+    pub bounds: Aabb3D,
     pub vertex_format: VertexFormat,
     /// Decimated levels of detail, ordered highest detail first. Empty when no
     /// LODs were generated. A LOD level's own `mesh.lods` is always empty: LODs
@@ -102,7 +88,7 @@ struct MeshBodyPayload {
     colors: Vec<[f32; 4]>,
     tangents: Vec<[f32; 4]>,
     indices: Vec<u32>,
-    bounds: BoundingBox,
+    bounds: Aabb3D,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -170,7 +156,7 @@ impl From<&Mesh> for MeshBodyPayload {
             colors: mesh.colors.clone(),
             tangents: mesh.tangents.clone(),
             indices: mesh.indices.clone(),
-            bounds: mesh.bounds.clone(),
+            bounds: mesh.bounds,
         }
     }
 }
@@ -225,10 +211,7 @@ fn reference_lod(screen_threshold: f32) -> LodLevel {
             colors: Vec::new(),
             tangents: Vec::new(),
             indices: Vec::new(),
-            bounds: BoundingBox {
-                min: [0.0; 3],
-                max: [0.0; 3],
-            },
+            bounds: Aabb3D::ZERO,
             vertex_format: VertexFormat::Position,
             lods: Vec::new(),
         },

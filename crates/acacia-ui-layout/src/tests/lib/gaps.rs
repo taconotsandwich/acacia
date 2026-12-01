@@ -7,7 +7,7 @@
 
 /// A wrapped flex row of four 80x40 items in a 200x200 container: two items per
 /// line, because 80 + 20 + 80 fits in 200 and a third would not.
-fn wrapped_flex_rows(align_content: AlignContent) -> Vec<LayoutResult> {
+fn wrapped_flex_rows(align_content: AlignContent) -> Vec<Rect> {
     let mut tree = LayoutTree::new();
 
     let container_style = ComputedStyle {
@@ -40,7 +40,7 @@ fn wrapped_flex_rows(align_content: AlignContent) -> Vec<LayoutResult> {
     items.into_iter().map(|item| tree.layout(item)).collect()
 }
 
-fn assert_at(layout: &LayoutResult, x: f32, y: f32, what: &str) {
+fn assert_at(layout: &Rect, x: f32, y: f32, what: &str) {
     assert!(
         (layout.x - x).abs() < 0.01 && (layout.y - y).abs() < 0.01,
         "{what} should be at ({x}, {y}), got ({}, {})",
@@ -147,7 +147,7 @@ fn align_content_distributes_the_free_space_between_wrapped_lines() {
 
 /// A 2x2 grid of 100px columns and 50px rows in a 300x200 container, with a
 /// 20px column gap and a 30px row gap.
-fn grid_cells(align_content: AlignContent) -> Vec<LayoutResult> {
+fn grid_cells(align_content: AlignContent) -> Vec<Rect> {
     let mut tree = LayoutTree::new();
 
     let container_style = ComputedStyle {

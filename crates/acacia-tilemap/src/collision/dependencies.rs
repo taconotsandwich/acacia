@@ -1,10 +1,10 @@
+use acacia_core::RectInt;
 use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::UVec2;
 
-use crate::rect_int::RectInt;
 use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;
 

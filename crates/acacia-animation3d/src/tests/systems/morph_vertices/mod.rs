@@ -1,5 +1,7 @@
 use super::*;
-use acacia_mesh::{BoundingBox, SURFACE_VERTEX_STRIDE, VertexFormat};
+use acacia_core::Aabb3D;
+use acacia_mesh::{SURFACE_VERTEX_STRIDE, VertexFormat};
+use glam::Vec3;
 
 #[test]
 fn morph_output_preserves_canonical_tangent_stream() {
@@ -11,10 +13,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
         colors: vec![[0.25, 0.5, 0.75, 1.0]],
         tangents: vec![[1.0, 0.0, 0.0, -1.0]],
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [0.0; 3],
-            max: [0.0; 3],
-        },
+        bounds: Aabb3D::ZERO,
         vertex_format: VertexFormat::PositionNormalUv,
         lods: Vec::new(),
     };
@@ -37,10 +36,7 @@ fn position_normal_morph_output_uses_canonical_stride() {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: vec![0],
-        bounds: BoundingBox {
-            min: [1.0, 2.0, 3.0],
-            max: [1.0, 2.0, 3.0],
-        },
+        bounds: Aabb3D::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(1.0, 2.0, 3.0)),
         vertex_format: VertexFormat::PositionNormal,
         lods: Vec::new(),
     };

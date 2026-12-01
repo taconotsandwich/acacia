@@ -6,7 +6,8 @@
 //!   - `spatial_map_snapshot.rs` — 200 elements x 20 queries
 //!   - `bvh_tree_snapshot.rs`    — 100 AABBs x 10 rays
 
-use acacia_collections::{Aabb3D, BvhTree, KdTree, SpatialMap, SpatialMapConfig};
+use acacia_collections::{BvhTree, KdTree, SpatialMap, SpatialMapConfig};
+use acacia_core::Aabb3D;
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};

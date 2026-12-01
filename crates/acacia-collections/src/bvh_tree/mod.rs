@@ -22,8 +22,8 @@ use glam::Vec3;
 use parry3d::partitioning::{Bvh, BvhBuildStrategy};
 use smallvec::SmallVec;
 
-use crate::aabb::Aabb3D;
 use crate::handle::BvhHandle;
+use acacia_core::Aabb3D;
 
 mod query;
 

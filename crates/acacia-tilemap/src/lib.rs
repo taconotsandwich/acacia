@@ -41,7 +41,6 @@
 
 #[cfg(feature = "render")]
 pub mod atlas_upload;
-pub mod bounds_int;
 #[cfg(feature = "render")]
 mod camera_viewport;
 #[cfg(feature = "physics-2d")]
@@ -60,7 +59,6 @@ pub mod navigation;
 pub mod pipeline;
 #[cfg(feature = "tilemap2d")]
 pub mod plugin;
-pub mod rect_int;
 #[cfg(feature = "render")]
 pub mod render_contributor;
 #[cfg(feature = "render")]
@@ -91,7 +89,6 @@ pub mod tileset;
 #[cfg(feature = "tilemap2d")]
 pub mod visible_range;
 
-pub use bounds_int::BoundsInt;
 #[cfg(feature = "physics-2d")]
 pub use collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system};
 #[cfg(feature = "render")]
@@ -113,7 +110,6 @@ pub use pipeline::{
 };
 #[cfg(feature = "tilemap2d")]
 pub use plugin::TilemapPlugin;
-pub use rect_int::RectInt;
 #[cfg(feature = "render")]
 pub use render_contributor::{TILEMAP_DRAW_CONTRIBUTOR, TILEMAP_DRAW_CONTRIBUTOR_ID};
 #[cfg(feature = "render")]

@@ -103,7 +103,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
         tile_size: [16, 16],
         tiles: vec![
             StoredTileDef {
-                sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+                sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
                 navigation: None,
@@ -111,7 +111,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 animation: Vec::new(),
             },
             StoredTileDef {
-                sprite_rect: Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
+                sprite_rect: Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
                 anchor: Some([96.0, 235.0]),
                 collision: Some(StoredTileCollision::Shape {
                     points: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
@@ -126,7 +126,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 animation: Vec::new(),
             },
             StoredTileDef {
-                sprite_rect: Rect2::new(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
+                sprite_rect: Aabb2D::new(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
                 anchor: None,
                 collision: None,
                 navigation: None,
@@ -167,8 +167,8 @@ fn tileset_tile_lookup_returns_definition_or_none() {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
         tiles: vec![
-            TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::splat(16.0))),
-            TileDef::from_rect(Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
+            TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
+            TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
         ],
     };
     assert!(ts.tile(0).is_some());

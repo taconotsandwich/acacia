@@ -103,31 +103,23 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
         }
         match pose {
             #[cfg(feature = "dimension-2d")]
-            Some(SpawnPlacement::D2 {
-                position,
-                rotation,
-                scale,
-            }) => {
+            Some(SpawnPlacement::D2(pose)) => {
                 *world
                     .get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
                     .expect("2D node was initialized") = acacia_ecs::transform2d::LocalTransform2D {
-                    position: glam::Vec2::from_array(position),
-                    rotation,
-                    scale: glam::Vec2::from_array(scale),
+                    position: pose.position,
+                    rotation: pose.rotation,
+                    scale: pose.scale,
                 };
             }
             #[cfg(feature = "dimension-3d")]
-            Some(SpawnPlacement::D3 {
-                position,
-                rotation,
-                scale,
-            }) => {
+            Some(SpawnPlacement::D3(pose)) => {
                 *world
                     .get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
                     .expect("3D node was initialized") = acacia_ecs::transform3d::LocalTransform3D {
-                    position: glam::Vec3::from_array(position),
-                    rotation: glam::Quat::from_array(rotation).normalize(),
-                    scale: glam::Vec3::from_array(scale),
+                    position: pose.position,
+                    rotation: pose.rotation.normalize(),
+                    scale: pose.scale,
                 };
             }
             None => {}

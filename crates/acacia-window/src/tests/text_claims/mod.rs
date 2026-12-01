@@ -1,20 +1,20 @@
 use super::*;
 use crate::{PRIMARY_WINDOW_ID, WindowCommand};
 
-const CHAT: WindowCandidateArea = WindowCandidateArea {
+const CHAT: Rect = Rect {
     x: 8.0,
     y: 70.0,
     width: 2.0,
     height: 20.0,
 };
-const CARET: WindowCandidateArea = WindowCandidateArea {
+const CARET: Rect = Rect {
     x: 40.0,
     y: 10.0,
     width: 1.0,
     height: 18.0,
 };
 
-fn at(area: WindowCandidateArea) -> Option<TextInputClaim> {
+fn at(area: Rect) -> Option<TextInputClaim> {
     Some(TextInputClaim {
         candidate_area: Some(area),
     })

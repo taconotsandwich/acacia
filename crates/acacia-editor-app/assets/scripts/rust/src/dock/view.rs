@@ -336,9 +336,9 @@ impl DockView {
                 positions.insert(
                     format!("splitter:{index}"),
                     if splitter.vertical {
-                        [rect.x - (hit - rect.w) / 2.0, rect.y, hit, rect.h]
+                        [rect.x - (hit - rect.width) / 2.0, rect.y, hit, rect.height]
                     } else {
-                        [rect.x, rect.y - (hit - rect.h) / 2.0, rect.w, hit]
+                        [rect.x, rect.y - (hit - rect.height) / 2.0, rect.width, hit]
                     },
                 );
                 UiCollectionRow::new(index.to_string())

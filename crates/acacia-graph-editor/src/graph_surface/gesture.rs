@@ -1,10 +1,10 @@
 use crate::session::GraphEditing;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Rect};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_graph::{NodeId, PortDirection};
 
 use super::GraphSurfaceState;
-use crate::graph_projection::{GraphGuide, GraphHit, GraphRect};
+use crate::graph_projection::{GraphGuide, GraphHit};
 
 #[derive(Clone, Debug)]
 pub enum GraphPress {
@@ -20,7 +20,7 @@ pub struct GraphGesturePreview {
     pub pan: Option<[f32; 2]>,
     pub node: Option<(String, [f32; 2])>,
     pub guides: Vec<GraphGuide>,
-    pub marquee: Option<GraphRect>,
+    pub marquee: Option<Rect>,
     pub wire: Option<GraphWirePreview>,
 }
 
@@ -211,7 +211,7 @@ impl GraphGesture {
             Gesture::Canvas(hit) => {
                 if let Some(band) = preview.marquee {
                     let start = surface_point([band.x, band.y], capture.pan, capture.zoom);
-                    let elements = surface.elements_in_rect(GraphRect {
+                    let elements = surface.elements_in_rect(Rect {
                         x: start[0],
                         y: start[1],
                         width: band.width / capture.zoom,
@@ -302,7 +302,7 @@ impl GraphGesture {
                 }
             }
             Gesture::Canvas(hit) if hit.kind.is_empty() && capture.moved => {
-                preview.marquee = Some(GraphRect {
+                preview.marquee = Some(Rect {
                     x: capture.start[0].min(capture.cursor[0]),
                     y: capture.start[1].min(capture.cursor[1]),
                     width: delta[0].abs(),

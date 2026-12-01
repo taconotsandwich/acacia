@@ -26,8 +26,9 @@ mod arrow;
 pub mod authored;
 mod place;
 
+use acacia_core::Rect;
 use acacia_ui_api::{UiPopupPlacement, UiPopupSide};
-use acacia_ui_layout::{DirtyFlags, LayoutResult};
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Display;
 
 use crate::mounted::{MountedDom, MountedUiInstance};
@@ -458,7 +459,7 @@ impl MountedUiInstance {
     }
 
     /// The box layout gave `node`, relative to its parent.
-    fn laid_out(&self, node: u32) -> Option<LayoutResult> {
+    fn laid_out(&self, node: u32) -> Option<Rect> {
         self.inline_layout.node_box(node).or_else(|| {
             self.nodes[node as usize]
                 .taffy_node

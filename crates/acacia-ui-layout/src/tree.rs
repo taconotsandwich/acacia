@@ -1,16 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
+use acacia_core::Rect;
 use taffy::TraversePartialTree as _;
 
 use crate::dirty::DirtyFlags;
-
-#[derive(Debug, Clone, Copy)]
-pub struct LayoutResult {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
 
 #[derive(Debug)]
 pub struct UiNodeData {
@@ -224,9 +217,9 @@ impl LayoutTree {
         self.inner.children(node).unwrap_or_default()
     }
 
-    pub fn layout(&self, node: taffy::NodeId) -> LayoutResult {
+    pub fn layout(&self, node: taffy::NodeId) -> Rect {
         let layout = self.final_layout(node);
-        LayoutResult {
+        Rect {
             x: layout.location.x,
             y: layout.location.y,
             width: layout.size.width,

@@ -1,30 +1,9 @@
 //! The 2D view of the World View: the editor camera a 2D renderer package
 //! drives over the z = 0 plane, and what the view asks of that package.
 
-use acacia_core::Entity;
+use acacia_core::{Aabb2D, Entity};
 use acacia_ecs::World;
 use glam::{Vec2, Vec3};
-
-/// The world rectangle a 2D view shows.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ViewBounds {
-    pub min: Vec2,
-    pub max: Vec2,
-}
-
-impl ViewBounds {
-    pub fn new(min: Vec2, max: Vec2) -> Self {
-        Self { min, max }
-    }
-
-    pub fn width(&self) -> f32 {
-        self.max.x - self.min.x
-    }
-
-    pub fn height(&self) -> f32 {
-        self.max.y - self.min.y
-    }
-}
 
 /// The editor's 2D camera, kept by the package that renders 2D. `size` is
 /// the view's size in pixels.
@@ -37,7 +16,7 @@ pub trait WorldView2d {
     fn configure(&mut self, world: &mut World, size: [u32; 2]);
     fn disable(&mut self, world: &mut World);
     /// The world rectangle the enabled camera shows.
-    fn bounds(&self, world: &World, size: [u32; 2]) -> Option<ViewBounds>;
+    fn bounds(&self, world: &World, size: [u32; 2]) -> Option<Aabb2D>;
     fn pan(&mut self, world: &World, dx: f32, dy: f32, size: [u32; 2]);
     /// Scale the world height the camera shows by `factor`.
     fn zoom(&mut self, world: &World, factor: f32, size: [u32; 2]);
@@ -58,11 +37,11 @@ pub trait WorldView2d {
     fn runtime_camera_count(&self, world: &World) -> usize;
     /// The runtime 2D camera a Game View draws through, and the world
     /// rectangle it shows at `size`.
-    fn runtime_camera_bounds(&self, world: &World, size: [u32; 2]) -> Option<(Entity, ViewBounds)>;
+    fn runtime_camera_bounds(&self, world: &World, size: [u32; 2]) -> Option<(Entity, Aabb2D)>;
     /// The world rectangle 2D camera `entity` shows at `size`.
-    fn camera_bounds(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<ViewBounds>;
+    fn camera_bounds(&self, world: &World, entity: Entity, size: [u32; 2]) -> Option<Aabb2D>;
     /// The authored 2D cameras the view outlines, with what each shows.
-    fn camera_guides(&self, world: &World, size: [u32; 2]) -> Vec<(Entity, ViewBounds)>;
+    fn camera_guides(&self, world: &World, size: [u32; 2]) -> Vec<(Entity, Aabb2D)>;
     /// Draw a 2D project as its player composes it, when `enabled`; whether
     /// it does.
     fn select_composition(&self, world: &mut World, enabled: bool) -> bool;

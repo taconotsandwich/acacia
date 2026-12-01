@@ -1,5 +1,6 @@
+use acacia_core::Aabb3D;
 use acacia_loader::AssetServer;
-use acacia_mesh::{BoundingBox, Mesh, VertexFormat, encode_mesh, generate_tangents};
+use acacia_mesh::{Mesh, VertexFormat, encode_mesh, generate_tangents};
 use acacia_scripting_core::abi::{ArgError, IdIn, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
@@ -67,7 +68,7 @@ fn encode_channels(buffers: ChannelBuffers<'_>) -> Result<Vec<u8>, StatusCode> {
 
 /// Compute an axis-aligned bounding box over `positions`. `positions` must be
 /// non-empty (validated before this is called).
-fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
+fn compute_bounds(positions: &[[f32; 3]]) -> Aabb3D {
     let mut min = positions[0];
     let mut max = positions[0];
     for p in &positions[1..] {
@@ -80,7 +81,7 @@ fn compute_bounds(positions: &[[f32; 3]]) -> BoundingBox {
             }
         }
     }
-    BoundingBox { min, max }
+    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
 }
 
 /// Validate the gathered channels and assemble a renderable [`Mesh`].

@@ -22,7 +22,7 @@ fn passes_through_canonical_tile_data() {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("grid.tile-data");
-    let bounds = acacia_tilemap::RectInt::new(glam::IVec2::new(-1, 2), glam::IVec2::new(3, 1));
+    let bounds = acacia_core::RectInt::new(glam::IVec2::new(-1, 2), glam::IVec2::new(3, 1));
     let bytes = acacia_tilemap::TileData::new(
         bounds,
         vec![

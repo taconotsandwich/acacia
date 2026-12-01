@@ -1,6 +1,6 @@
+use acacia_core::BoundsInt;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
-use acacia_tilemap::BoundsInt;
 use acacia_tilemap::tilemap3d::{CellOrientation, TileCell3D, TileData3D};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::Deserialize;

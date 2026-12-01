@@ -39,11 +39,11 @@ public partial class Node
         bool keepWorldPose = mode == ReparentMode.KeepWorldPose && Dimension != NodeDimension.General;
 
         NodePose3D? saved3D = null;
-        (System.Numerics.Vector2 Position, float Rotation, System.Numerics.Vector2 Scale)? saved2D = null;
+        NodePose2D? saved2D = null;
         if (keepWorldPose)
         {
             if (Dimension == NodeDimension.D2)
-                saved2D = Require<Transform2D>().GetWorldTransform();
+                saved2D = Require<Transform2D>().WorldPose;
             else
                 saved3D = Require<Transform3D>().WorldPose;
 
@@ -61,7 +61,7 @@ public partial class Node
         if (saved3D is { } pose3D)
             Require<Transform3D>().SetWorldPose(pose3D);
         else if (saved2D is { } pose2D)
-            Require<Transform2D>().SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
+            Require<Transform2D>().SetWorldPose(pose2D);
     }
 
     /// <summary>Spawn a node asset as a child of this node.</summary>
@@ -142,8 +142,8 @@ public partial class Node
 
         // For a 2D keep-world-pose clone, capture the source's world transform before
         // the clone attaches so it can be restored with 2D math afterwards.
-        (System.Numerics.Vector2 Position, float Rotation, System.Numerics.Vector2 Scale)? saved2D =
-            keepWorldPose2D ? Require<Transform2D>().GetWorldTransform() : null;
+        NodePose2D? saved2D =
+            keepWorldPose2D ? Require<Transform2D>().WorldPose : null;
 
         unsafe
         {
@@ -168,14 +168,11 @@ public partial class Node
             if (hasRequested3DPose)
                 clone.Require<Transform3D>().WorldScale = requested3DScale;
             if (options.Pose2D is { } pose2D)
-                clone.Require<Transform2D>().SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
+                clone.Require<Transform2D>().SetWorldPose(pose2D);
             if (!attachInNative && options.Parent != null)
                 clone.Reparent(options.Parent);
             if (saved2D is { } savedPose2D)
-                clone.Require<Transform2D>().SetWorldTransform(
-                    savedPose2D.Position,
-                    savedPose2D.Rotation,
-                    savedPose2D.Scale);
+                clone.Require<Transform2D>().SetWorldPose(savedPose2D);
             return clone;
         }
     }

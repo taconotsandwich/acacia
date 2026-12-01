@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{RenderLayers, World};
@@ -7,7 +8,6 @@ use acacia_loader::Handle;
 
 use crate::camera_selection::{Render2DView, RenderCamera2D};
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
-use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, YSort};
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
@@ -22,7 +22,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+            rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: {
@@ -46,7 +46,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     let sprite = Sprite::from_atlas(
         atlas,
-        Rect2::new(Vec2::ZERO, Vec2::splat(64.0)),
+        Aabb2D::new(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
         100.0,
     );

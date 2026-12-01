@@ -1,7 +1,6 @@
-//! Integer cell rectangle, the shape of a [`Tilemap2D`](crate::Tilemap2D)'s
-//! cell bounds.
-
+use core::fmt;
 use glam::IVec2;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A rectangle of integer cells: `position` is its min cell and `size` its
 /// cell count on each axis, so the max corner is exclusive.
@@ -13,6 +12,32 @@ use glam::IVec2;
 pub struct RectInt {
     position: IVec2,
     size: IVec2,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RectIntRepr {
+    position: IVec2,
+    size: IVec2,
+}
+
+impl Serialize for RectInt {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        RectIntRepr {
+            position: self.position,
+            size: self.size,
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for RectInt {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let repr = RectIntRepr::deserialize(deserializer)?;
+        Self::try_new(repr.position, repr.size).ok_or_else(|| {
+            serde::de::Error::custom("RectInt size must be non-negative and position + size must fit in i32")
+        })
+    }
 }
 
 impl RectInt {
@@ -49,10 +74,12 @@ impl RectInt {
         Self::try_new(min, size)
     }
 
+    /// The min cell, the same as [`Self::min`].
     pub fn position(self) -> IVec2 {
         self.position
     }
 
+    /// The cell count on each axis.
     pub fn size(self) -> IVec2 {
         self.size
     }
@@ -67,6 +94,7 @@ impl RectInt {
         self.position + self.size
     }
 
+    /// Returns `true` when either axis has zero extent.
     pub fn is_empty(self) -> bool {
         self.size.x == 0 || self.size.y == 0
     }
@@ -77,6 +105,7 @@ impl RectInt {
         (self.size.x as usize).saturating_mul(self.size.y as usize)
     }
 
+    /// Returns `true` when `cell` lies within `[min, max)`.
     pub fn contains(self, cell: IVec2) -> bool {
         cell.cmpge(self.min()).all() && cell.cmplt(self.max()).all()
     }
@@ -123,8 +152,8 @@ impl RectInt {
     }
 }
 
-impl std::fmt::Display for RectInt {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for RectInt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
             "RectInt({}, {}, {}, {})",

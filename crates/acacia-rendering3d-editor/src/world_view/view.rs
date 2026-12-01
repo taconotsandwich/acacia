@@ -151,7 +151,7 @@ impl WorldView3d for Editor3dView {
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
         let filter = world.get_component::<MeshFilter3D>(entity)?;
         let mesh = filter.mesh.get()?;
-        Some((Vec3::from_array(mesh.bounds.min), Vec3::from_array(mesh.bounds.max)))
+        Some((mesh.bounds.min, mesh.bounds.max))
     }
 
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {

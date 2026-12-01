@@ -458,14 +458,16 @@ pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRender
             .all(|value| value.is_finite())
         && renderer.influences().len() == mesh.positions.len()
         && renderer.influences().iter().all(|influence| {
+            let joints = influence.joints();
+            let weights = influence.weights();
             let mut total = 0.0;
             for slot in 0..4 {
-                let weight = influence.weights[slot];
+                let weight = weights[slot];
                 if !weight.is_finite() {
                     return false;
                 }
                 if weight > 0.0 {
-                    if influence.joints[slot] as usize >= matrix_count {
+                    if joints[slot] as usize >= matrix_count {
                         return false;
                     }
                     total += weight;
@@ -495,9 +497,9 @@ fn pack_deformation_inputs(
 fn pack_influences(influences: &[SkinInfluence]) -> Vec<u32> {
     let mut words = Vec::with_capacity(influences.len() * INFLUENCE_WORDS_PER_VERTEX);
     for influence in influences {
-        words.push(u32::from(influence.joints[0]) | (u32::from(influence.joints[1]) << 16));
-        words.push(u32::from(influence.joints[2]) | (u32::from(influence.joints[3]) << 16));
-        words.extend(influence.weights.map(f32::to_bits));
+        words.push(u32::from(influence.joint0) | (u32::from(influence.joint1) << 16));
+        words.push(u32::from(influence.joint2) | (u32::from(influence.joint3) << 16));
+        words.extend(influence.weights().map(f32::to_bits));
     }
     words
 }

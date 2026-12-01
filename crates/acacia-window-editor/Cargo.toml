@@ -13,6 +13,7 @@ publish = false
 runtime = ["dep:acacia-editor-runtime"]
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }

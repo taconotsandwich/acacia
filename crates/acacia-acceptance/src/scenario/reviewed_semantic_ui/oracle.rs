@@ -1,16 +1,5 @@
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate::scenario) struct Rect {
-    pub(in crate::scenario) left: f32,
-    pub(in crate::scenario) top: f32,
-    pub(in crate::scenario) width: f32,
-    pub(in crate::scenario) height: f32,
-}
-
-impl Rect {
-    fn contains(self, [x, y]: [f32; 2]) -> bool {
-        x >= self.left && x <= self.left + self.width && y >= self.top && y <= self.top + self.height
-    }
-}
+use acacia_core::Rect;
+use glam::Vec2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::scenario) struct SemanticNode<'a> {
@@ -23,6 +12,7 @@ pub(in crate::scenario) struct SemanticNode<'a> {
 }
 
 pub(in crate::scenario) fn physical_recipient<'a>(nodes: &'a [SemanticNode<'a>], point: [f32; 2]) -> Option<&'a str> {
+    let point = Vec2::from_array(point);
     nodes
         .iter()
         .enumerate()

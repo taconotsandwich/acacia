@@ -59,7 +59,7 @@ public sealed class InspectorTarget<T>
         edits.Add(new ComponentFieldEdit(path.Text, text));
     }
 
-    internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal, ComponentFrameBounds? frameBounds = null) =>
+    internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal, Aabb3D? frameBounds = null) =>
         new(edits.ToArray(), refusal, frameBounds);
 }
 

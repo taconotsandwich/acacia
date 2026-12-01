@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 
-use acacia_render2d::rect2::Rect2;
+use acacia_core::Aabb2D;
 use glam::Vec2;
 
 use crate::sprite_settings::{FrameEntry, SpriteMode, SpriteSettings};
@@ -21,8 +21,8 @@ pub struct SpriteEmission {
     pub id_basis: String,
     /// Human-readable name surfaced in the atlas metadata.
     pub name: String,
-    pub rect: Rect2,
-    pub trim_rect: Option<Rect2>,
+    pub rect: Aabb2D,
+    pub trim_rect: Option<Aabb2D>,
     pub pivot: Vec2,
     pub border: Option<[f32; 4]>,
     pub mesh: Option<EmittedMesh>,
@@ -60,7 +60,7 @@ fn pivot_from(settings: &SpriteSettings) -> Vec2 {
 }
 
 fn single_sprite(width: u32, height: u32, settings: &SpriteSettings) -> SpriteEmission {
-    let rect = Rect2::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
+    let rect = Aabb2D::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     SpriteEmission {
         id_basis: "single".to_string(),
         name: "single".to_string(),
@@ -113,7 +113,7 @@ fn grid_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Ve
             let end_x = x
                 .checked_add(cell[0])
                 .ok_or_else(|| "grid x endpoint overflows u32".to_string())?;
-            let rect = Rect2::new(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
+            let rect = Aabb2D::new(Vec2::new(x as f32, y as f32), Vec2::new(end_x as f32, end_y as f32));
             let name = format!("{prefix}_{row}_{col}");
             emissions.push(SpriteEmission {
                 id_basis: name.clone(),
@@ -179,7 +179,7 @@ fn emission_from_frame(frame: &FrameEntry, width: u32, height: u32) -> Result<Sp
             frame.name
         ));
     }
-    let rect = Rect2::new(
+    let rect = Aabb2D::new(
         Vec2::new(frame.rect[0] as f32, frame.rect[1] as f32),
         Vec2::new(end_x as f32, end_y as f32),
     );
@@ -202,7 +202,7 @@ fn emission_from_frame(frame: &FrameEntry, width: u32, height: u32) -> Result<Sp
 
 fn polygon_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Vec<SpriteEmission>, String> {
     let polygon = &settings.polygon;
-    let rect = Rect2::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
+    let rect = Aabb2D::new(Vec2::ZERO, Vec2::new(width as f32, height as f32));
     let pivot = pivot_from(settings);
     let border = Some(settings.border);
 
@@ -224,7 +224,7 @@ fn polygon_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result
     }])
 }
 
-fn regular_polygon_mesh(rect: Rect2, sides: u32) -> Result<EmittedMesh, String> {
+fn regular_polygon_mesh(rect: Aabb2D, sides: u32) -> Result<EmittedMesh, String> {
     if !(3..=u32::from(u16::MAX)).contains(&sides) {
         return Err(format!("polygon sides must be in 3..=65535, got {sides}"));
     }
@@ -248,7 +248,7 @@ fn regular_polygon_mesh(rect: Rect2, sides: u32) -> Result<EmittedMesh, String> 
     triangulate_outline(&[outline], rect)
 }
 
-fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Rect2) -> Result<EmittedMesh, String> {
+fn triangulate_outline(outlines: &[Vec<[f32; 2]>], rect: Aabb2D) -> Result<EmittedMesh, String> {
     if outlines.is_empty() {
         return Err("polygon outline must contain at least one loop".to_string());
     }
@@ -388,7 +388,7 @@ fn automatic_sprites(
             let max_y = max[1]
                 .checked_add(1)
                 .ok_or_else(|| "automatic region y endpoint overflows u32".to_string())?;
-            let outer_rect = Rect2::new(
+            let outer_rect = Aabb2D::new(
                 Vec2::new(min[0] as f32, min[1] as f32),
                 Vec2::new(max_x as f32, max_y as f32),
             );

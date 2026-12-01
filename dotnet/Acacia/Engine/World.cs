@@ -292,7 +292,7 @@ public static class World
         options.ValidatePlacementForRoot(node.Dimension, nameof(options));
 
         if (options.Pose2D is { } pose2D)
-            ((Node2D)node).Transform2D.SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
+            ((Node2D)node).Transform2D.SetWorldPose(pose2D);
         else if (options.Pose3D is { } pose3D)
             ((Node3D)node).Transform3D.SetWorldPose(pose3D);
         if (options.Parent != null)

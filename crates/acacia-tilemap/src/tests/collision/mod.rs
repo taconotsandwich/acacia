@@ -1,11 +1,11 @@
 use super::test_support::*;
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, RectInt};
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::{RectInt, TileCell, tileset::Tileset};
+use crate::{TileCell, tileset::Tileset};
 use acacia_physics2d::Rigidbody2D;
 
 // ---- 10x10 all-solid → exactly one box ---------------------------------

@@ -6,9 +6,10 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["glam/std", "parry3d/std", "parry3d/spade", "serde/std"]
+std = ["acacia-core/std", "glam/std", "parry3d/std", "parry3d/spade", "serde/std"]
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 glam = { version = "=0.34.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 parry3d = { version = "=0.31.1", default-features = false, features = ["required-features", "alloc"] }
 smallvec.workspace = true

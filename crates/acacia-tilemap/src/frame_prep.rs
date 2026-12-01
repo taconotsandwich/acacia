@@ -16,6 +16,7 @@
 //! [`crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR`] and consumes the
 //! prepared frame each graph execute.
 
+use acacia_core::Aabb2D;
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -26,7 +27,7 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
 use acacia_loader::{AssetServer, Handle};
-use acacia_render2d::{Rect2, SpriteAtlasTextures, TextureAtlas, camera2d::PixelsPerUnit};
+use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, camera2d::PixelsPerUnit};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
@@ -277,7 +278,7 @@ pub fn prepare_tilemap(
     atlas_index: u32,
     world_origin: Vec2,
     pixels_per_unit: f32,
-    viewport: Rect2,
+    viewport: Aabb2D,
 ) -> Option<CollectedTilemap> {
     prepare_tilemap_with_revision(
         TilemapPreparation {
@@ -293,7 +294,7 @@ pub fn prepare_tilemap(
     )
 }
 
-fn prepare_tilemap_with_revision(preparation: TilemapPreparation<'_>, viewport: Rect2) -> Option<CollectedTilemap> {
+fn prepare_tilemap_with_revision(preparation: TilemapPreparation<'_>, viewport: Aabb2D) -> Option<CollectedTilemap> {
     let ppu = preparation.pixels_per_unit.abs().max(f32::EPSILON);
     let tile_world_size = Vec2::new(
         preparation.tileset.tile_size.x as f32 / ppu,
@@ -479,7 +480,7 @@ fn tilemap_visible_range(
     tilemap: &Tilemap2D,
     world_origin: Vec2,
     tile_world_size: Vec2,
-    viewport: Rect2,
+    viewport: Aabb2D,
     tile_geom: &[[f32; 4]],
 ) -> TileRange {
     let overhang = max_tile_overhang(tile_geom, tile_world_size);
@@ -490,14 +491,14 @@ fn tilemap_visible_range_with_overhang(
     tilemap: &Tilemap2D,
     world_origin: Vec2,
     tile_world_size: Vec2,
-    viewport: Rect2,
+    viewport: Aabb2D,
     overhang: Vec2,
 ) -> TileRange {
     // Oversized/anchored tiles draw beyond their cell's bounding box, so a
     // cell can be off-screen while its quad is visible. Inflate the cull
     // viewport by the tileset's worst-case overhang before deriving the
     // stable tile range used by both packing and cache identity.
-    let cull_viewport = Rect2::new(viewport.min - overhang, viewport.max + overhang);
+    let cull_viewport = Aabb2D::new(viewport.min - overhang, viewport.max + overhang);
     let origin = cell_bounds_origin(tilemap, world_origin, tile_world_size);
     let grid_size = tilemap.cell_bounds().size().as_uvec2();
     match tilemap.projection() {

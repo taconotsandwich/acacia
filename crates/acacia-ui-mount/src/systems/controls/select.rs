@@ -231,7 +231,7 @@ pub(crate) fn append_parts(
     geometry: &mut crate::geometry_cache::NodeGeometry,
     view: MountedDom<'_>,
     select: u32,
-    layout: &acacia_ui_layout::LayoutResult,
+    layout: &acacia_core::Rect,
     opacity: f32,
 ) {
     let color = view.style(select).color;

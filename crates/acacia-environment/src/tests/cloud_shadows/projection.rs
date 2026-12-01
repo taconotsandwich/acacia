@@ -43,8 +43,8 @@ fn snapped_supported_cell_centres_cover_actual_receiver_bounds_even_at_minimum_r
             Vec3::new(-50000.0, 4000.0, 30000.0),
         ] {
             let raw = points(centre - Vec3::new(31.0, 0.1, 5.0), centre + Vec3::new(27.0, 50.0, 9.0));
-            let bounds = Bounds::new(&raw).unwrap();
-            let meta = bounds.metadata(packing, 0).unwrap();
+            let bounds = receiver_bounds(&raw).unwrap();
+            let meta = receiver_metadata(bounds, packing, 0).unwrap();
             let min = Vec3::from_array(meta.world_min[..3].try_into().unwrap());
             let scale = Vec3::from_array(meta.world_scale[..3].try_into().unwrap());
             for point in raw {
@@ -63,7 +63,7 @@ fn snapped_supported_cell_centres_cover_actual_receiver_bounds_even_at_minimum_r
 fn nonfinite_receivers_are_rejected_before_grid_coordinate_conversion() {
     let mut raw = points(Vec3::ZERO, Vec3::ONE);
     raw[3].x = f32::NAN;
-    assert!(Bounds::new(&raw).is_err());
+    assert!(receiver_bounds(&raw).is_err());
     raw[3].x = f32::INFINITY;
-    assert!(Bounds::new(&raw).is_err());
+    assert!(receiver_bounds(&raw).is_err());
 }

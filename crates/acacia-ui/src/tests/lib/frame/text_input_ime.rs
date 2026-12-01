@@ -3,10 +3,9 @@
 // consumer reads, and it is nothing the history can step through. Only the
 // commit is an edit, and it is one edit however many characters it carries.
 
+use acacia_core::Rect;
 use acacia_window::WindowTextEvent;
-use acacia_window::{
-    WindowCandidateArea, WindowCommand, WindowCommands,
-};
+use acacia_window::{WindowCommand, WindowCommands};
 
 /// Open or refine the composition on the focused field.
 fn preedit(world: &mut World, text: &str, selection: Option<(usize, usize)>) {
@@ -41,7 +40,7 @@ fn displayed_text(world: &World, entity: acacia_core::Entity, input: u32) -> Str
 
 /// Every candidate area this world has asked its window for, in order. `None`
 /// is an answer of its own: nothing is composing anywhere.
-fn candidate_areas(world: &World) -> Vec<Option<WindowCandidateArea>> {
+fn candidate_areas(world: &World) -> Vec<Option<Rect>> {
     world
         .resource::<WindowCommands>()
         .queue

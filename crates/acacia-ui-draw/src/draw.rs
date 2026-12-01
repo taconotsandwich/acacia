@@ -8,8 +8,9 @@
 
 use std::borrow::Cow;
 
+use acacia_core::Rect;
 use acacia_ui_api::{UiDrawKind, UiFillRule};
-use acacia_ui_layout::{DirtyFlags, LayoutResult};
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiTextInstance;
 use acacia_ui_style::{Color, ComputedStyle, FillRule};
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, ShapedText, TextAttributes, TextShaper};
@@ -107,7 +108,7 @@ pub(super) fn append_draw_list(
     geometry: &mut NodeGeometry,
     view: MountedDom<'_>,
     idx: u32,
-    layout: &LayoutResult,
+    layout: &Rect,
     opacity: f32,
 ) {
     let Some(list) = view.nodes[idx as usize].draw_list.as_deref() else {

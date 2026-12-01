@@ -47,8 +47,8 @@ impl DockState {
         DockLeaf {
             x: leaf.rect.x,
             y: leaf.rect.y,
-            w: leaf.rect.w,
-            h: leaf.rect.h,
+            w: leaf.rect.width,
+            h: leaf.rect.height,
             tabs,
             selected_panel,
             selected_panel_known,
