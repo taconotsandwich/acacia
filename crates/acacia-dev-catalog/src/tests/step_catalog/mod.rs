@@ -396,7 +396,12 @@ fn a_step_needs_its_probe_session_else_its_host() {
     assert_eq!(step.required_environment(), "headless");
     step.host = "per-host".to_owned();
     assert_eq!(step.required_environment(), "headless");
-    for host in HOSTS.iter().filter(|host| !matches!(**host, "any" | "per-host")) {
+    step.host = "any-dev-only-host".to_owned();
+    assert_eq!(step.required_environment(), "dev-only-host");
+    for host in HOSTS
+        .iter()
+        .filter(|host| !matches!(**host, "any" | "per-host" | "any-dev-only-host"))
+    {
         step.host = (*host).to_owned();
         assert_eq!(step.required_environment(), *host);
     }
@@ -508,6 +513,7 @@ fn the_step_runner_reads_the_build_groups_from_one_recipe() {
 fn host_metadata_supplies_the_host_tier_without_group_repetition() {
     for (host, tier) in [
         ("any", "any"),
+        ("any-dev-only-host", "any-dev-only-host"),
         ("per-host", "host"),
         ("linux-x86_64", "linux"),
         ("macos-aarch64", "macos"),

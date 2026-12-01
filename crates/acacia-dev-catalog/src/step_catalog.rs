@@ -78,6 +78,7 @@ pub enum EnvValue {
 const HOSTS: &[&str] = &[
     "any",
     "per-host",
+    "any-dev-only-host",
     "dev-only-host",
     "web",
     "no-std",
@@ -131,7 +132,8 @@ impl CatalogStep {
     }
 
     /// The environment its evidence needs: a graphical session a probe of it
-    /// asks for, else its host, headless when that is `any` or `per-host`.
+    /// asks for, else its host, `headless` for `any` or `per-host` and
+    /// `dev-only-host` for `any-dev-only-host`.
     pub fn required_environment(&self) -> &'static str {
         if let Some(session) = ["linux-kde-gui", "macos-gui"]
             .into_iter()
@@ -141,6 +143,7 @@ impl CatalogStep {
         }
         match self.host.as_str() {
             "any" | "per-host" => "headless",
+            "any-dev-only-host" => "dev-only-host",
             host => HOSTS
                 .iter()
                 .copied()

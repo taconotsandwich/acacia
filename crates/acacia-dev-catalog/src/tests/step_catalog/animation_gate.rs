@@ -236,7 +236,7 @@ const PROMISES: &[&str] = &[
 ];
 
 /// The tiers the dev hosts run.
-const GATHERED: &[&str] = &["any", "host", "dev-only-host"];
+const GATHERED: &[&str] = &["any", "any-dev-only-host", "host", "dev-only-host"];
 
 /// Whether the words name one test, for the runner of `kind`.
 fn names_one_test(kind: &str, args: &[&str]) -> bool {

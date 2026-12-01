@@ -10,7 +10,7 @@ CI_STATE=$ACACIA_CI_STATE
 # without --tier gives them their own workers. The net tier is not one: its
 # steps drive a container engine, which workers do not have. The ui tier
 # consumes retained bundles in the separate KDE runtime through ci ui.
-CI_DEFAULT_TIERS='["any","host","dev-only-host","linux","web","no-std"]'
+CI_DEFAULT_TIERS='["any","any-dev-only-host","host","dev-only-host","linux","web","no-std"]'
 # Seconds a compiled crate stays in the shared cache after sccache writes it.
 CI_CACHE_TTL=86400
 CI_GPU_RESOURCE=acacia.ci/gpu

@@ -11,7 +11,7 @@ fn default_check_requires_the_general_managed_contract() {
         contract.command,
         ["cargo", "run", "-p", "acacia-dev-packages", "--locked", "--", "managed"]
     );
-    assert_eq!(contract.host, "dev-only-host");
+    assert_eq!(contract.host, "any-dev-only-host");
 }
 
 #[test]

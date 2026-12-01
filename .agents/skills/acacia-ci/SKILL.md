@@ -37,7 +37,7 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
   `HEAD`.
 - **`--tier`** with no `--command`: one tier gives one run; several tiers
   give one run each, sharing one snapshot. No `--tier` selects the default
-  Linux tiers: `any host dev-only-host linux web no-std`.
+  Linux tiers: `any any-dev-only-host host dev-only-host linux web no-std`.
 - **`--only`** keeps the steps whose id contains the text. A run whose
   filters select no step fails at planning, so pick filters that exist in
   the tier.

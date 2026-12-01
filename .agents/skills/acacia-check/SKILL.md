@@ -62,7 +62,7 @@ summary. A selection that leaves out every step is an error.
 | Gate | Holds on |
 |---|---|
 | `any`, `per-host` | every host (`per-host` results depend on the host) |
-| `dev-only-host`, `web` | macOS on Apple silicon, Linux x86_64 |
+| `any-dev-only-host`, `dev-only-host`, `web` | macOS on Apple silicon, Linux x86_64 (`any-dev-only-host` results do not depend on the host) |
 | `no-std` | macOS, Linux |
 | `net`, `ui` | Linux x86_64 |
 | `macos`, `ios` | macOS |
@@ -72,7 +72,7 @@ summary. A selection that leaves out every step is an error.
 
 The root `justfile` names the two sets of tiers that the test tools use:
 
-- `host-tiers`: `any host dev-only-host macos linux windows net ui`. Every
+- `host-tiers`: `any any-dev-only-host host dev-only-host macos linux windows net ui`. Every
   step has exactly one host tier.
 - `cross-tiers`: `web no-std ios android`. Their steps cross-build inside
   the step.
@@ -112,7 +112,7 @@ The run's width comes from the host profile, with the machine's ratio from
 
 [scripts/covering.sh](scripts/covering.sh) maps every crate changed since
 the base, including uncommitted and untracked files, to `--only <crate>`,
-and adds `fast.engine-package-sync` when the `fast` or `dev-only-host` tier
+and adds `fast.engine-package-sync` when the `fast` or `any-dev-only-host` tier
 is selected. Then:
 
 - **On Linux** it submits one run to the shared CI from the worktree's

@@ -30,12 +30,12 @@ only=()
 for crate in "${crates[@]}"; do only+=(--only "$crate"); done
 tiers=("$@")
 case "$(uname -s)" in
-Linux) ((${#tiers[@]})) || tiers=(any host dev-only-host linux web no-std) ;;
-*) ((${#tiers[@]})) || tiers=(any host dev-only-host macos windows web no-std) ;;
+Linux) ((${#tiers[@]})) || tiers=(any any-dev-only-host host dev-only-host linux web no-std) ;;
+*) ((${#tiers[@]})) || tiers=(any any-dev-only-host host dev-only-host macos windows web no-std) ;;
 esac
 for tier in "${tiers[@]}"; do
     case $tier in
-    fast | dev-only-host) only+=(--only fast.engine-package-sync) && break ;;
+    fast | any-dev-only-host) only+=(--only fast.engine-package-sync) && break ;;
     esac
 done
 ((${#only[@]})) || exit 2

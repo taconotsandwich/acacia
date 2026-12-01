@@ -18,11 +18,22 @@ const TOOL_PROBES: &[&str] = &["qemu"];
 /// The target prefixes of the platforms that have labels of their own.
 const PLATFORM_TARGETS: &[(&str, &str)] = &[("wasm32-", "web"), ("aarch64-unknown-none", "no-std")];
 
-/// Why an `any` step's result can depend on its host, given each package's
-/// first platform cfg, or `None` when it cannot.
+/// Why an `any` or `any-dev-only-host` step's result can depend on its host,
+/// given each package's first platform cfg, or `None` when it cannot.
 fn host_dependence(step: &CatalogStep, cfgs: &BTreeMap<String, String>) -> Option<String> {
     if let Some(probe) = step.probes.iter().find(|probe| !TOOL_PROBES.contains(&probe.as_str())) {
         return Some(format!("probe `{probe}` looks for a device"));
+    }
+    if let Some(resource) = step.resources.iter().find(|resource| {
+        matches!(
+            resource.as_str(),
+            "gpu" | "audio-device" | "target-device" | "ui-session"
+        )
+    }) {
+        return Some(format!("resource `{resource}` requires a host device or session"));
+    }
+    if step.needs.iter().any(|need| need == "chrome-for-testing") {
+        return Some("needs `chrome-for-testing`, which drives a host browser".to_owned());
     }
     if step.program() != "cargo" {
         return None;
@@ -94,12 +105,18 @@ fn named_steps_for_development_crates_require_a_development_host() {
     );
 }
 
-/// Why an `any` step's result depends on a step it runs after, given each
-/// step's host: a step that is not `any` builds its artifact for its host.
+/// Why an `any` or `any-dev-only-host` step's result depends on a step it runs
+/// after, given each step's host: a step outside the matching `any*` set
+/// builds or checks for a particular host.
 fn producer_dependence(step: &CatalogStep, hosts: &BTreeMap<&str, &str>) -> Option<String> {
     step.dependencies.iter().find_map(|id| {
         let host = hosts[id.as_str()];
-        (host != "any").then(|| format!("runs after `{id}`, a `{host}` step"))
+        let allowed = if step.host == "any-dev-only-host" {
+            matches!(host, "any" | "any-dev-only-host")
+        } else {
+            host == "any"
+        };
+        (!allowed).then(|| format!("runs after `{id}`, a `{host}` step"))
     })
 }
 
@@ -125,6 +142,40 @@ fn every_any_step_gives_the_same_result_on_every_host() {
     assert!(
         findings.is_empty(),
         "`any` steps whose result depends on the host; label them `per-host`, `web` or `no-std`:\n{}",
+        findings.join("\n")
+    );
+}
+
+#[test]
+fn every_any_dev_only_host_step_gives_the_same_result_on_every_dev_host() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let tree = crate::source_modules::workspace_tree(&root).unwrap();
+    let cfgs = crate::platform_cfgs::platform_cfgs(&root, &tree).unwrap();
+    let steps = live_catalog_steps();
+    let hosts = steps
+        .iter()
+        .map(|step| (step.id.as_str(), step.host.as_str()))
+        .collect::<BTreeMap<_, _>>();
+    let any_dev_steps = steps
+        .iter()
+        .filter(|step| step.host == "any-dev-only-host")
+        .collect::<Vec<_>>();
+    assert!(
+        !any_dev_steps.is_empty(),
+        "expected at least one `any-dev-only-host` step"
+    );
+    let findings = any_dev_steps
+        .into_iter()
+        .filter_map(|step| {
+            host_dependence(step, &cfgs)
+                .or_else(|| producer_dependence(step, &hosts))
+                .map(|why| format!("{}: {why}", step.id))
+        })
+        .collect::<Vec<_>>();
+    assert!(
+        findings.is_empty(),
+        "`any-dev-only-host` steps whose result depends on the host; \
+         label them `dev-only-host`, `web` or `no-std`:\n{}",
         findings.join("\n")
     );
 }
@@ -225,5 +276,49 @@ fn a_web_or_no_std_target_pin_takes_its_own_label() {
     assert_eq!(
         host_dependence(&step, &cfgs).as_deref(),
         Some("pins `--target aarch64-unknown-none`, a `no-std` target")
+    );
+}
+
+#[test]
+fn any_dev_only_host_allows_matching_producers_and_rejects_devices_and_browsers() {
+    let cfgs = BTreeMap::new();
+    let mut step = catalog_step("fixture.dev", None, &["cargo", "test", "-p", "fixture-dev"]);
+    step.host = "any-dev-only-host".to_owned();
+    assert_eq!(host_dependence(&step, &cfgs), None);
+
+    for resource in ["gpu", "audio-device"] {
+        let mut with_res = step.clone();
+        with_res.resources = vec![resource.to_owned()];
+        assert_eq!(
+            host_dependence(&with_res, &cfgs).as_deref(),
+            Some(format!("resource `{resource}` requires a host device or session").as_str())
+        );
+    }
+
+    let mut with_browser = step.clone();
+    with_browser.needs = vec!["chrome-for-testing".to_owned()];
+    assert_eq!(
+        host_dependence(&with_browser, &cfgs).as_deref(),
+        Some("needs `chrome-for-testing`, which drives a host browser")
+    );
+
+    let hosts = BTreeMap::from([
+        ("fixture.any", "any"),
+        ("fixture.any_dev", "any-dev-only-host"),
+        ("fixture.dev_only", "dev-only-host"),
+        ("fixture.per_host", "per-host"),
+    ]);
+    step.dependencies = vec!["fixture.any".to_owned(), "fixture.any_dev".to_owned()];
+    assert_eq!(producer_dependence(&step, &hosts), None);
+
+    step.dependencies = vec!["fixture.dev_only".to_owned()];
+    assert_eq!(
+        producer_dependence(&step, &hosts).as_deref(),
+        Some("runs after `fixture.dev_only`, a `dev-only-host` step")
+    );
+    step.dependencies = vec!["fixture.per_host".to_owned()];
+    assert_eq!(
+        producer_dependence(&step, &hosts).as_deref(),
+        Some("runs after `fixture.per_host`, a `per-host` step")
     );
 }

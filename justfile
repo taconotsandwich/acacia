@@ -3,7 +3,7 @@ set positional-arguments
 import ".config/just/environment.just"
 
 # Host tiers: every tier whose steps build for the host itself; each step has exactly one.
-host-tiers := "any host dev-only-host macos linux windows net ui"
+host-tiers := "any any-dev-only-host host dev-only-host macos linux windows net ui"
 # Cross tiers: steps whose tests cross-build inside them; the test tools always skip these.
 cross-tiers := "web no-std ios android"
 
@@ -95,7 +95,7 @@ check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq"
     esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
-# Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
+# Preview fast checks; optionally select tiers (any any-dev-only-host dev-only-host host macos linux web no-std).
 [group("quality")]
 plan *args: (local-ready "jq")
     #!/usr/bin/env bash

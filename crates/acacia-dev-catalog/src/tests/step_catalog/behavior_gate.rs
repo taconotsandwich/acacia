@@ -37,7 +37,7 @@ const PROMISES: &[&str] = &[
 ];
 
 /// The tiers the dev hosts run.
-const GATHERED: &[&str] = &["any", "host", "dev-only-host"];
+const GATHERED: &[&str] = &["any", "any-dev-only-host", "host", "dev-only-host"];
 
 fn unenforced(steps: &[CatalogStep]) -> Vec<String> {
     PROMISES

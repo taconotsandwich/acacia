@@ -65,7 +65,7 @@ quality-warnings-editor:
 
 # cargo-machete unused-dependency gate
 [private, group("quality")]
-[metadata("id=quality.cargo-machete", "timeout=300", "host=dev-only-host", "needs=cargo-machete")]
+[metadata("id=quality.cargo-machete", "timeout=300", "host=any-dev-only-host", "needs=cargo-machete")]
 quality-cargo-machete:
     just deps unused
 
@@ -83,7 +83,7 @@ quality-engine-copyleft:
 
 # cargo-deny supply-chain policy
 [private, group("quality")]
-[metadata("id=quality.cargo-deny", "timeout=600", "host=dev-only-host", "needs=cargo-deny")]
+[metadata("id=quality.cargo-deny", "timeout=600", "host=any-dev-only-host", "needs=cargo-deny")]
 quality-cargo-deny:
     just deps deny
 
