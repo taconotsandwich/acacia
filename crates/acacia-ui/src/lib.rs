@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod inspection;
 mod node_descriptors;
 pub mod plugin;
 mod scene_assets;

@@ -3,8 +3,8 @@ source: crates/acacia-acceptance/tests/integration/route_registry/route_schema.r
 expression: value
 ---
 {
-  "describedRouteCount": 205,
-  "registeredRouteCount": 205,
+  "describedRouteCount": 206,
+  "registeredRouteCount": 206,
   "replay": {
     "entryCount": 7,
     "formatVersion": 1,
@@ -2378,6 +2378,51 @@ expression: value
         "acacia-ui"
       ],
       "result": "command result",
+      "surfaces": [
+        "host"
+      ]
+    },
+    {
+      "api": "Acacia.Editor.UI.LiveDebugger.Inspect",
+      "arguments": [
+        {
+          "name": "canvas",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "node",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "elementId",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "styleMode",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "styleFilter",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "includeHidden",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        "open-project",
+        "acacia-ui"
+      ],
+      "result": "object: { status: \"ok\", session, frame, canvases } | { status: \"unavailable\", reason, detail }",
       "surfaces": [
         "host"
       ]

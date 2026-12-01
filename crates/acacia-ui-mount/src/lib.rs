@@ -7,6 +7,7 @@ pub mod containers;
 pub mod element_image;
 pub mod extension;
 pub mod geometry_cache;
+pub mod inspection;
 pub mod mounted;
 pub mod packages;
 pub mod popup;

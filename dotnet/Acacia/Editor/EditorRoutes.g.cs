@@ -107,6 +107,7 @@ internal static class EditorRoutes
     internal const string UI_UI_DOCUMENTS_SET_STYLE_PROPERTY = "Acacia.Editor.UI.UIDocuments.SetStyleProperty";
     internal const string UI_UI_DOCUMENTS_INSERT_ELEMENT_TEMPLATE = "Acacia.Editor.UI.UIDocuments.InsertElementTemplate";
     internal const string UI_UI_DOCUMENTS_PREPARE_AUTHORING_IDS = "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds";
+    internal const string UI_LIVE_DEBUGGER_INSPECT = "Acacia.Editor.UI.LiveDebugger.Inspect";
     internal const string ASSETS_EDITOR_ASSETS_START_ASSET_EDITING = "Acacia.Editor.Assets.EditorAssets.StartAssetEditing";
     internal const string ASSETS_EDITOR_ASSETS_STOP_ASSET_EDITING = "Acacia.Editor.Assets.EditorAssets.StopAssetEditing";
     internal const string ASSETS_TILESET3D_GET_TILES = "Acacia.Editor.Assets.Tileset3D.GetTiles";

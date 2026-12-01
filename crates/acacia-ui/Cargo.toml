@@ -34,11 +34,12 @@ acacia-ui-draw = { path = "../acacia-ui-draw" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-ui-script = { path = "../acacia-ui-script" }
 cssparser.workspace = true
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-render = { path = "../acacia-render" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }

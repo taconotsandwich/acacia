@@ -3,7 +3,9 @@ use acacia_editor::project::EditorProjectError;
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::DropPosition;
 mod css_assets;
+pub mod inspection;
 mod ui_documents;
+pub use inspection::{UiInspecting, UiInspectionSession, UiPlayInspectionSnapshot};
 pub trait UiEditing {
     fn set_ui_document_element_field(
         &mut self,

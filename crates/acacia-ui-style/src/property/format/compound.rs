@@ -1,0 +1,364 @@
+use crate::property::{
+    BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle,
+    BackgroundSize, BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BoxShadow, ClipPath, FillRule,
+    FilterList, FilterOp, GradientGeometry, LinearDirection, RadialGradientShape, ScrollbarMotion, ScrollbarTransition,
+    ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+};
+use crate::transform::{TransformList, TransformOp};
+
+use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string, fmt_timing_function};
+
+pub(super) fn fmt_scrollbar_transition(value: &ScrollbarTransition) -> String {
+    let entries = [
+        ("thumb-size", value.thumb_size),
+        ("thumb-length", value.thumb_length),
+        ("button-color", value.button_color),
+        ("button-width", value.button_width),
+        ("button-height", value.button_height),
+    ];
+    let formatted: Vec<String> = entries
+        .into_iter()
+        .filter_map(|(name, motion)| motion.map(|m| fmt_scrollbar_motion(name, m)))
+        .collect();
+    if formatted.is_empty() {
+        "none".to_string()
+    } else {
+        formatted.join(", ")
+    }
+}
+
+fn fmt_scrollbar_motion(name: &str, m: ScrollbarMotion) -> String {
+    format!(
+        "{name} {}s {} {}s",
+        fmt_num(m.duration),
+        fmt_timing_function(m.timing),
+        fmt_num(m.delay)
+    )
+}
+
+pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
+    if components.is_empty() {
+        return "none".to_string();
+    }
+    components
+        .iter()
+        .map(|comp| match comp {
+            TrackComponent::Single(size) => fmt_track_size(*size),
+            TrackComponent::Repeat { count, tracks } => {
+                let count = match count {
+                    TrackRepeat::Count(n) => n.to_string(),
+                    TrackRepeat::AutoFill => "auto-fill".to_string(),
+                    TrackRepeat::AutoFit => "auto-fit".to_string(),
+                };
+                format!("repeat({count}, {})", fmt_track_sizes(tracks))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub(super) fn fmt_track_sizes(tracks: &[TrackSize]) -> String {
+    tracks.iter().copied().map(fmt_track_size).collect::<Vec<_>>().join(" ")
+}
+
+fn fmt_track_size(size: TrackSize) -> String {
+    let min_matches_single = match size.max {
+        TrackBreadth::Fr(_) | TrackBreadth::FitContent(_) => size.min == TrackBreadth::Auto,
+        _ => size.min == size.max,
+    };
+    if min_matches_single {
+        fmt_track_breadth(size.max)
+    } else {
+        format!(
+            "minmax({}, {})",
+            fmt_track_breadth(size.min),
+            fmt_track_breadth(size.max)
+        )
+    }
+}
+
+fn fmt_track_breadth(b: TrackBreadth) -> String {
+    match b {
+        TrackBreadth::Px(px) => format!("{}px", fmt_num(px)),
+        TrackBreadth::Percent(pct) => format!("{}%", fmt_num(pct)),
+        TrackBreadth::Fr(fr) => format!("{}fr", fmt_num(fr)),
+        TrackBreadth::MinContent => "min-content".to_string(),
+        TrackBreadth::MaxContent => "max-content".to_string(),
+        TrackBreadth::Auto => "auto".to_string(),
+        TrackBreadth::FitContent(len) => format!("fit-content({})", fmt_len(len)),
+    }
+}
+
+pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
+    match image {
+        BackgroundImage::None => "none".to_string(),
+        BackgroundImage::Url(url) => format!("url({})", fmt_quoted_string(url)),
+        BackgroundImage::Gradient(grad) => {
+            let stops = grad
+                .stops
+                .iter()
+                .map(|stop| match stop.position {
+                    Some(pos) => format!("{} {}", fmt_color(stop.color), fmt_len(pos)),
+                    None => fmt_color(stop.color),
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            match grad.geometry {
+                GradientGeometry::Linear { direction } => {
+                    let dir = match direction {
+                        LinearDirection::Angle(angle) => format!("{}deg", fmt_num(angle.degrees())),
+                        LinearDirection::Corner { right, bottom } => {
+                            let h = if right { "right" } else { "left" };
+                            let v = if bottom { "bottom" } else { "top" };
+                            format!("to {v} {h}")
+                        }
+                    };
+                    format!("linear-gradient({dir}, {stops})")
+                }
+                GradientGeometry::Radial { shape, center } => {
+                    let shape = match shape {
+                        RadialGradientShape::Circle => "circle",
+                        RadialGradientShape::Ellipse => "ellipse",
+                    };
+                    format!(
+                        "radial-gradient({shape} at {}, {stops})",
+                        fmt_background_position(center)
+                    )
+                }
+                GradientGeometry::Conic { from, center } => format!(
+                    "conic-gradient(from {}deg at {}, {stops})",
+                    fmt_num(from.degrees()),
+                    fmt_background_position(center)
+                ),
+            }
+        }
+    }
+}
+
+pub(super) fn fmt_background_size(size: BackgroundSize) -> String {
+    match size {
+        BackgroundSize::Cover => "cover".to_string(),
+        BackgroundSize::Contain => "contain".to_string(),
+        BackgroundSize::Explicit { width, height } => {
+            let w = fmt_bg_size_val(width);
+            let h = fmt_bg_size_val(height);
+            if width == height { w } else { format!("{w} {h}") }
+        }
+    }
+}
+
+fn fmt_bg_size_val(val: BackgroundSizeValue) -> String {
+    match val {
+        BackgroundSizeValue::Auto => "auto".to_string(),
+        BackgroundSizeValue::Length(len) => fmt_len(len),
+    }
+}
+
+pub(super) fn fmt_background_position(pos: BackgroundPosition) -> String {
+    let x = fmt_pos_axis(pos.x, "left", "right");
+    let y = fmt_pos_axis(pos.y, "top", "bottom");
+    format!("{x} {y}")
+}
+
+fn fmt_pos_axis(axis: BackgroundPositionAxis, start: &str, end: &str) -> String {
+    match axis {
+        BackgroundPositionAxis::Offset(len) => fmt_len(len),
+        BackgroundPositionAxis::Start(len) => format!("{start} {}", fmt_len(len)),
+        BackgroundPositionAxis::End(len) => format!("{end} {}", fmt_len(len)),
+    }
+}
+
+pub(super) fn fmt_background_repeat(repeat: BackgroundRepeat) -> String {
+    let x = fmt_repeat_style(repeat.x);
+    let y = fmt_repeat_style(repeat.y);
+    if repeat.x == repeat.y {
+        x.to_string()
+    } else {
+        format!("{x} {y}")
+    }
+}
+
+fn fmt_repeat_style(style: BackgroundRepeatStyle) -> &'static str {
+    match style {
+        BackgroundRepeatStyle::Repeat => "repeat",
+        BackgroundRepeatStyle::NoRepeat => "no-repeat",
+        BackgroundRepeatStyle::Space => "space",
+        BackgroundRepeatStyle::Round => "round",
+    }
+}
+
+pub(super) fn fmt_box_shadows(shadows: &[BoxShadow]) -> String {
+    if shadows.is_empty() {
+        return "none".to_string();
+    }
+    shadows
+        .iter()
+        .map(|s| {
+            let prefix = if s.inset { "inset " } else { "" };
+            format!(
+                "{prefix}{}px {}px {}px {}px {}",
+                fmt_num(s.offset_x),
+                fmt_num(s.offset_y),
+                fmt_num(s.blur_radius),
+                fmt_num(s.spread_radius),
+                fmt_color(s.color)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(super) fn fmt_transform_list(list: &TransformList) -> String {
+    if list.is_none() {
+        return "none".to_string();
+    }
+    list.ops()
+        .iter()
+        .map(|op| match op {
+            TransformOp::Translate(x, y) => format!("translate({}, {})", fmt_len(*x), fmt_len(*y)),
+            TransformOp::Scale(x, y) => format!("scale({}, {})", fmt_num(*x), fmt_num(*y)),
+            TransformOp::Rotate(angle) => format!("rotate({}deg)", fmt_num(angle.degrees())),
+            TransformOp::TranslateZ(z) => format!("translateZ({}px)", fmt_num(*z)),
+            TransformOp::Scale3d(x, y, z) => format!("scale3d({}, {}, {})", fmt_num(*x), fmt_num(*y), fmt_num(*z)),
+            TransformOp::Rotate3d([x, y, z], angle) => format!(
+                "rotate3d({}, {}, {}, {}deg)",
+                fmt_num(*x),
+                fmt_num(*y),
+                fmt_num(*z),
+                fmt_num(angle.degrees())
+            ),
+            TransformOp::Perspective(d) => format!("perspective({}px)", fmt_num(*d)),
+            TransformOp::Matrix3d(m) => {
+                let vals = m.iter().copied().map(fmt_num).collect::<Vec<_>>().join(", ");
+                format!("matrix3d({vals})")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub(super) fn fmt_border_image_slice(sides: &Sides<BorderImageSliceValue>, fill: bool) -> String {
+    let fmt_val = |v: BorderImageSliceValue| match v {
+        BorderImageSliceValue::Number(n) => fmt_num(n),
+        BorderImageSliceValue::Percent(pct) => format!("{}%", fmt_num(pct)),
+    };
+    let base = format!(
+        "{} {} {} {}",
+        fmt_val(sides.top),
+        fmt_val(sides.right),
+        fmt_val(sides.bottom),
+        fmt_val(sides.left)
+    );
+    if fill { format!("{base} fill") } else { base }
+}
+
+pub(super) fn fmt_border_image_width(sides: &Sides<BorderImageWidthValue>) -> String {
+    let fmt_val = |v: BorderImageWidthValue| match v {
+        BorderImageWidthValue::Px(px) => format!("{}px", fmt_num(px)),
+        BorderImageWidthValue::Number(n) => fmt_num(n),
+        BorderImageWidthValue::Auto => "auto".to_string(),
+    };
+    format!(
+        "{} {} {} {}",
+        fmt_val(sides.top),
+        fmt_val(sides.right),
+        fmt_val(sides.bottom),
+        fmt_val(sides.left)
+    )
+}
+
+pub(super) fn fmt_clip_path(clip: &ClipPath) -> String {
+    match clip {
+        ClipPath::None => "none".to_string(),
+        ClipPath::Inset { insets, radii } => {
+            let mut out = format!(
+                "inset({} {} {} {}",
+                fmt_len(insets.top),
+                fmt_len(insets.right),
+                fmt_len(insets.bottom),
+                fmt_len(insets.left)
+            );
+            let zero = [
+                crate::property::LengthPercentage::Px(0.0),
+                crate::property::LengthPercentage::Px(0.0),
+            ];
+            let has_radii = radii.top_left != zero
+                || radii.top_right != zero
+                || radii.bottom_right != zero
+                || radii.bottom_left != zero;
+            if has_radii {
+                out.push_str(&format!(
+                    " round {} {} {} {} / {} {} {} {}",
+                    fmt_len(radii.top_left[0]),
+                    fmt_len(radii.top_right[0]),
+                    fmt_len(radii.bottom_right[0]),
+                    fmt_len(radii.bottom_left[0]),
+                    fmt_len(radii.top_left[1]),
+                    fmt_len(radii.top_right[1]),
+                    fmt_len(radii.bottom_right[1]),
+                    fmt_len(radii.bottom_left[1]),
+                ));
+            }
+            out.push(')');
+            out
+        }
+        ClipPath::Circle { radius, at } => {
+            format!(
+                "circle({} at {})",
+                fmt_shape_radius(*radius),
+                fmt_background_position(*at)
+            )
+        }
+        ClipPath::Ellipse { radii, at } => format!(
+            "ellipse({} {} at {})",
+            fmt_shape_radius(radii[0]),
+            fmt_shape_radius(radii[1]),
+            fmt_background_position(*at)
+        ),
+        ClipPath::Polygon { rule, points } => {
+            let rule_prefix = match rule {
+                FillRule::NonZero => "",
+                FillRule::EvenOdd => "evenodd, ",
+            };
+            let pts = points
+                .iter()
+                .map(|[x, y]| format!("{} {}", fmt_len(*x), fmt_len(*y)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!("polygon({rule_prefix}{pts})")
+        }
+    }
+}
+
+fn fmt_shape_radius(r: ShapeRadius) -> String {
+    match r {
+        ShapeRadius::ClosestSide => "closest-side".to_string(),
+        ShapeRadius::FarthestSide => "farthest-side".to_string(),
+        ShapeRadius::Length(len) => fmt_len(len),
+    }
+}
+
+pub(super) fn fmt_filters(list: &FilterList) -> String {
+    if list.is_none() {
+        return "none".to_string();
+    }
+    list.ops()
+        .iter()
+        .map(|op| match op {
+            FilterOp::Blur(r) => format!("blur({}px)", fmt_num(*r)),
+            FilterOp::Brightness(v) => format!("brightness({})", fmt_num(*v)),
+            FilterOp::Contrast(v) => format!("contrast({})", fmt_num(*v)),
+            FilterOp::Grayscale(v) => format!("grayscale({})", fmt_num(*v)),
+            FilterOp::Opacity(v) => format!("opacity({})", fmt_num(*v)),
+            FilterOp::Saturate(v) => format!("saturate({})", fmt_num(*v)),
+            FilterOp::DropShadow(s) => format!(
+                "drop-shadow({}px {}px {}px {})",
+                fmt_num(s.offset_x),
+                fmt_num(s.offset_y),
+                fmt_num(s.blur_radius),
+                fmt_color_or_current(s.color)
+            ),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}

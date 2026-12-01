@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 mod claims;
 mod core;
+mod debugger;
 mod package;
 mod samples;
 mod selectors;
