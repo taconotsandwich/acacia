@@ -951,7 +951,6 @@ dotnet/Acacia/Editor/AssetImportWorkerBootstrap.cs	-	1
 dotnet/Acacia/Editor/AssetPostprocessing.cs	-	1
 dotnet/Acacia/Editor/Authoring.cs	-	6
 dotnet/Acacia/Editor/CallbackEditorHostTransport.cs	-	1
-dotnet/Acacia/Editor/Diagnostics.cs	-	7
 dotnet/Acacia/Editor/EditorApi.cs	-	3
 dotnet/Acacia/Editor/EditorAssets.cs	-	6
 dotnet/Acacia/Editor/EditorDeclarations.cs	-	10
@@ -964,7 +963,7 @@ dotnet/Acacia/Editor/EditorPluginBootstrap.cs	-	2
 dotnet/Acacia/Editor/EditorPluginLiveHost.cs	-	1
 dotnet/Acacia/Editor/EditorPluginLoadContext.cs	-	1
 dotnet/Acacia/Editor/EditorPluginStartupSession.cs	-	16
-dotnet/Acacia/Editor/EditorRoutes.g.cs	-	48
+dotnet/Acacia/Editor/EditorRoutes.g.cs	-	49
 dotnet/Acacia/Editor/EditorToolHost.cs	-	2
 dotnet/Acacia/Editor/EditorWindowStateStore.cs	-	8
 dotnet/Acacia/Editor/Gizmos.cs	-	3
@@ -983,7 +982,6 @@ dotnet/Acacia/Editor/Terrain2D/Terrain2DShapeTool.Drawing.cs	-	1
 dotnet/Acacia/Editor/Terrain2D/Terrain2DShapeTool.Pointer.cs	-	3
 dotnet/Acacia/Editor/Terrain2D/Terrain2DShapeTool.cs	-	1
 dotnet/Acacia/Editor/Tests/AgenticToolTests.cs	-	20
-dotnet/Acacia/Editor/Tests/DiagnosticEventTests.cs	-	3
 dotnet/Acacia/Editor/Tests/EditorActionReadCallersTests.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.ComponentEditors.cs	-	1
 dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.Declarations.cs	-	4

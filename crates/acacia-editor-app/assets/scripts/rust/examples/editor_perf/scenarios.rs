@@ -453,5 +453,6 @@ fn profiler_update(index: usize) -> ProfilerPanelUpdate {
                 gpu_passes: Vec::new(),
             }),
         },
+        ..ProfilerPanelUpdate::default()
     }
 }

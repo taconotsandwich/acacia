@@ -40,14 +40,14 @@ acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-inspection = { path = "../acacia-inspection" }
+acacia-inspection = { path = "../acacia-inspection", features = ["profiler-gpu"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "lz4", "zstd"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-project = { path = "../acacia-project" }
-acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring", "profiler-gpu"] }
 # `scripting` is the C# managed host the backend calls unconditionally
 # (`managed_play_is_loaded`, `setup_managed_play`, ...). It is named explicitly -
 # rather than relying on another workspace member unifying the default-on

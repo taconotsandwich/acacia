@@ -236,3 +236,6 @@ fn game_input_routes_reject_input_outside_play_and_report_idle_state() {
     assert_eq!(value["active"], false);
     assert_eq!(value["pendingEvents"], 0);
 }
+
+#[path = "profiler_targets.rs"]
+mod profiler_targets;

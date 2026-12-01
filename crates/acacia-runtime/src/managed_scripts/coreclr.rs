@@ -62,6 +62,9 @@ pub(super) fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path)
         return Err(format!("failed to connect native plugins to CoreCLR scripts: {error}"));
     }
     app.world.insert_resource(play_dispatcher);
+    if let Ok(hooks) = host.resolve_ffi_metrics_hooks(&engine_dll) {
+        app.world.insert_resource(hooks);
+    }
     app.world.insert_resource(ManagedCoreClrRuntimeResource {
         host,
         engine_dll,

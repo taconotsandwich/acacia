@@ -1,0 +1,325 @@
+use std::cell::RefCell;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use acacia_app::{App, ProfilerPlugin, ProfilerStateRes};
+use acacia_editor::dock::controller::DockState;
+use acacia_editor::panels::PROFILER;
+use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_editor::presentation::EditorProfilerTarget;
+use acacia_editor::session::EditorSession;
+use acacia_editor_protocol::{EditorHostRequest, routes::api};
+use acacia_inspection::{InspectionRegistry, InspectionReply, InspectionRequest, InspectionTransport, PlaySessionId};
+use acacia_node::NodeFile;
+use acacia_profiler::{DetailLevel, FrameRecord, PhaseTimings};
+
+use crate::editor_services::{EditorServiceInputs, EditorServices};
+use crate::render_coordinator::tick::EditorSurfaceMetrics;
+use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
+use crate::test_support::world_view::TestWorldView;
+use crate::viewport_input::ViewportInput;
+use crate::world_view::{WorldView, WorldViews};
+
+struct InspectedTarget {
+    registry: InspectionRegistry,
+    app: App,
+    active: bool,
+    session: Option<PlaySessionId>,
+}
+
+impl InspectedTarget {
+    fn new(frame: u64) -> Self {
+        let registry = InspectionRegistry::from_linked();
+        let mut app = App::new();
+        registry.prepare(&mut app);
+        app.world.resource_mut::<ProfilerStateRes>().0.push(FrameRecord {
+            frame_number: frame,
+            total_us: 3_500.0,
+            phases: PhaseTimings::default(),
+            systems: vec![],
+            spans: vec![],
+            gpu_passes: vec![],
+        });
+        Self {
+            registry,
+            app,
+            active: false,
+            session: Some(PlaySessionId::fresh()),
+        }
+    }
+}
+
+struct PlayBackend(Arc<Mutex<InspectedTarget>>);
+
+impl std::fmt::Debug for PlayBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("PlayBackend").finish()
+    }
+}
+
+impl PlayModeBackend for PlayBackend {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+        let mut guard = self.0.lock().unwrap();
+        guard.active = true;
+        guard.session = Some(PlaySessionId::fresh());
+        Ok(PlayStepResult::default())
+    }
+
+    fn step(&mut self, _frames: u32) -> Result<PlayStepResult, PlayError> {
+        Ok(PlayStepResult::default())
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        let mut guard = self.0.lock().unwrap();
+        guard.active = false;
+        guard.session = None;
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        Err(PlayError::NotActive)
+    }
+
+    fn is_active(&self) -> bool {
+        self.0.lock().unwrap().active
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+
+    fn inspection_session(&self) -> Option<PlaySessionId> {
+        self.0.lock().unwrap().session
+    }
+
+    fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
+        let guard = self.0.lock().unwrap();
+        guard
+            .registry
+            .answer_capture(guard.session, 1, request, &guard.app.world)
+    }
+
+    fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let mut guard = self.0.lock().unwrap();
+        let InspectedTarget {
+            registry,
+            app,
+            active: _,
+            session,
+        } = &mut *guard;
+        registry.answer_command(*session, 1, request, &mut app.world)
+    }
+}
+
+struct RemoteTransport(Arc<Mutex<InspectedTarget>>);
+
+impl InspectionTransport for RemoteTransport {
+    fn session(&self) -> Option<PlaySessionId> {
+        self.0.lock().unwrap().session
+    }
+
+    fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
+        let guard = self.0.lock().unwrap();
+        guard
+            .registry
+            .answer_capture(guard.session, 1, request, &guard.app.world)
+    }
+
+    fn command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let mut guard = self.0.lock().unwrap();
+        let InspectedTarget {
+            registry,
+            app,
+            active: _,
+            session,
+        } = &mut *guard;
+        registry.answer_command(*session, 1, request, &mut app.world)
+    }
+}
+
+fn viewport_with_profiler(frame_number: u64) -> TestWorldView {
+    let mut view = TestWorldView::new(1, 1);
+    let world_file = NodeFile {
+        header: acacia_node::NodeHeader {
+            id: uuid::Uuid::new_v4(),
+            name: "World".to_string(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: acacia_node::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::NodeData {
+            id: uuid::Uuid::new_v4(),
+            name: "World".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".into()),
+            transform_3d: Some(acacia_node::TransformData3D::default()),
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+    view.reload_world(&world_file).unwrap();
+    let mut app = App::new();
+    app.add_plugin(ProfilerPlugin);
+    app.world.resource_mut::<ProfilerStateRes>().0.push(FrameRecord {
+        frame_number,
+        total_us: 1_250.0,
+        phases: PhaseTimings::default(),
+        systems: vec![],
+        spans: vec![],
+        gpu_passes: vec![],
+    });
+    if let Some(world) = view.world_mut() {
+        let config = app.world.remove_resource::<acacia_app::ProfilerConfigRes>().unwrap();
+        let state = app.world.remove_resource::<ProfilerStateRes>().unwrap();
+        world.insert_resource(config);
+        world.insert_resource(state);
+    }
+    view
+}
+
+#[test]
+fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
+    crate::initialize_editor_registry();
+    let play_world = Arc::new(Mutex::new(InspectedTarget::new(77)));
+    let remote_world = Arc::new(Mutex::new(InspectedTarget::new(333)));
+
+    let mut session = acacia_editor::test_play_backend::session(PlayBackend(Arc::clone(&play_world)));
+    session.connect_remote_inspection_transport("127.0.0.1:46000", RemoteTransport(Arc::clone(&remote_world)));
+
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport_with_profiler(11)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+    let mut dock = DockState::default();
+    dock.select_panel(PROFILER);
+    let metrics = EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+
+    let published = session.publish_snapshot();
+    let edit_tick = render.tick_visible(
+        &mut session,
+        &published,
+        &dock,
+        &ViewportInput::default(),
+        metrics,
+        Instant::now(),
+    );
+    let edit_profiler = edit_tick.profiler.unwrap();
+    assert_eq!(edit_profiler.target, EditorProfilerTarget::EditorViewport);
+    assert_eq!(edit_profiler.snapshot.selected_detail.unwrap().frame_number, 11);
+
+    session.enter_play_mode().unwrap();
+    let published = session.publish_snapshot();
+    let play_tick = render.tick_visible(
+        &mut session,
+        &published,
+        &dock,
+        &ViewportInput::default(),
+        metrics,
+        Instant::now(),
+    );
+    let play_profiler = play_tick.profiler.unwrap();
+    assert_eq!(play_profiler.target, EditorProfilerTarget::PlayMode);
+    assert_eq!(play_profiler.snapshot.selected_detail.unwrap().frame_number, 77);
+
+    session.exit_play_mode().unwrap();
+    let published = session.publish_snapshot();
+    let returned_tick = render.tick_visible(
+        &mut session,
+        &published,
+        &dock,
+        &ViewportInput::default(),
+        metrics,
+        Instant::now(),
+    );
+    let returned = returned_tick.profiler.unwrap();
+    assert_eq!(returned.target, EditorProfilerTarget::EditorViewport);
+    assert_eq!(returned.snapshot.selected_detail.unwrap().frame_number, 11);
+
+    session.set_profiler_target(EditorProfilerTarget::Remote);
+    let published = session.publish_snapshot();
+    let remote_tick = render.tick_visible(
+        &mut session,
+        &published,
+        &dock,
+        &ViewportInput::default(),
+        metrics,
+        Instant::now(),
+    );
+    let remote_profiler = remote_tick.profiler.unwrap();
+    assert_eq!(remote_profiler.target, EditorProfilerTarget::Remote);
+    assert_eq!(remote_profiler.snapshot.selected_detail.unwrap().frame_number, 333);
+}
+
+#[test]
+fn live_services_dispatch_editor_profiler_routes_on_viewport() {
+    crate::initialize_editor_registry();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let session = EditorSession::from_state(state);
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = EditorServices::new(EditorServiceInputs {
+        session: Rc::new(RefCell::new(session)),
+        managed_editor: Default::default(),
+        dock: DockState::new(),
+        world_views: Some(WorldViews {
+            viewport: Box::new(viewport_with_profiler(42)),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+            thumbnails: Box::new(TestWorldView::new(1, 1)),
+        }),
+        logs,
+    })
+    .unwrap();
+    let host = acacia_editor::host::EditorHost::new();
+    let metrics = EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+
+    let snap = services.dispatch(
+        &host,
+        metrics,
+        &EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT),
+    );
+    assert!(snap.is_success(), "{snap:?}");
+    let summaries = snap.value.unwrap();
+    let map = match summaries {
+        acacia_editor_protocol::EditorHostValue::Object(map) => map,
+        other => panic!("expected object: {other:?}"),
+    };
+    let selected = match map.get("selectedDetail") {
+        Some(acacia_editor_protocol::EditorHostValue::Object(detail)) => detail,
+        other => panic!("expected detail: {other:?}"),
+    };
+    assert_eq!(selected.get("frameNumber").and_then(|v| v.as_u64()), Some(42));
+
+    let resume = services.dispatch(
+        &host,
+        metrics,
+        &EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_RESUME),
+    );
+    assert!(resume.is_success());
+    assert!(services.render().profiler_config().enabled);
+
+    services.set_profiler_detail_level(DetailLevel::Detailed);
+    assert_eq!(services.render().profiler_config().detail_level, DetailLevel::Detailed);
+}

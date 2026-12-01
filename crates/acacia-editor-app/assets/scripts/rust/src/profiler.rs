@@ -2,9 +2,11 @@ use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
 use std::{collections::BTreeMap, sync::Arc};
 
 use acacia_core::Resource;
+use acacia_editor::presentation::EditorProfilerTarget;
 use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
+use acacia_profiler::DetailLevel;
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
     UiValueData,
@@ -65,7 +67,31 @@ impl Profiler {
                 session.with_services(move |services| services.select_profiler_frame(frame))?;
             }
             (
-                id @ ("profiler-enabled" | "profiler-live"),
+                id @ ("profiler-target-viewport" | "profiler-target-play" | "profiler-target-remote"),
+                (UiEventId::Command, UiEventPhase::End),
+                _,
+            ) => {
+                let target = match id {
+                    "profiler-target-viewport" => EditorProfilerTarget::EditorViewport,
+                    "profiler-target-play" => EditorProfilerTarget::PlayMode,
+                    _ => EditorProfilerTarget::Remote,
+                };
+                session.with_services(move |services| services.set_profiler_target(target))?;
+            }
+            (
+                id @ ("profiler-detail-minimal" | "profiler-detail-standard" | "profiler-detail-detailed"),
+                (UiEventId::Command, UiEventPhase::End),
+                _,
+            ) => {
+                let level = match id {
+                    "profiler-detail-minimal" => DetailLevel::Minimal,
+                    "profiler-detail-standard" => DetailLevel::Standard,
+                    _ => DetailLevel::Detailed,
+                };
+                session.with_services(move |services| services.set_profiler_detail_level(level))?;
+            }
+            (
+                id @ ("profiler-enabled" | "profiler-live" | "profiler-gpu-toggle"),
                 (UiEventId::Change, UiEventPhase::End),
                 Some(UiActionPayloadData::Value(value)),
             ) if event.changed() == Some(UiPropertyId::VALUE) => {
@@ -73,14 +99,17 @@ impl Profiler {
                     return None;
                 };
                 let enabled = enabled.get();
-                let recording = id == "profiler-enabled";
-                session.with_services(move |services| {
-                    if recording {
-                        services.set_profiling_enabled(enabled);
-                    } else {
-                        services.follow_live_profiler(enabled);
+                match id {
+                    "profiler-enabled" => {
+                        session.with_services(move |services| services.set_profiling_enabled(enabled))?;
                     }
-                })?;
+                    "profiler-live" => {
+                        session.with_services(move |services| services.follow_live_profiler(enabled))?;
+                    }
+                    _ => {
+                        session.with_services(move |services| services.set_profiler_gpu_enabled(enabled))?;
+                    }
+                }
             }
             _ => return None,
         }
@@ -102,19 +131,48 @@ impl Profiler {
             self.items.clear(commands);
             self.document = Some((document, generation));
         }
-        let enabled = data.frame.as_ref().is_some_and(|frame| frame.enabled);
+        let frame_data = data.frame.as_deref();
+        let enabled = frame_data.is_some_and(|frame| frame.enabled);
+        let target = frame_data.map_or(view.target, |frame| frame.target);
+        let gpu_enabled = frame_data.map_or(view.gpu_profiling, |frame| frame.config.gpu_profiling);
+        let detail_level = frame_data.map_or(view.detail_level, |frame| frame.config.detail_level);
         flag(commands, document, "profiler-enabled", enabled);
         flag(commands, document, "profiler-live", view.follow_live);
-        let snapshot = data.frame.as_ref().map(|frame| &frame.snapshot);
+        flag(commands, document, "profiler-gpu-enabled", gpu_enabled);
+        for (binding, active) in [
+            (
+                "profiler-target-viewport",
+                target == EditorProfilerTarget::EditorViewport,
+            ),
+            ("profiler-target-play", target == EditorProfilerTarget::PlayMode),
+            ("profiler-target-remote", target == EditorProfilerTarget::Remote),
+            ("profiler-detail-minimal", detail_level == DetailLevel::Minimal),
+            ("profiler-detail-standard", detail_level == DetailLevel::Standard),
+            ("profiler-detail-detailed", detail_level == DetailLevel::Detailed),
+        ] {
+            text(commands, document, binding, if active { "active" } else { "" });
+        }
+
+        let snapshot = frame_data.map(|frame| &frame.snapshot);
         let detail = snapshot.and_then(|snapshot| snapshot.selected_detail.as_ref());
-        let status = detail
-            .map(rows::profiler_status)
-            .unwrap_or_else(|| "No frames captured".into());
+        let target_label = match target {
+            EditorProfilerTarget::EditorViewport => "Viewport",
+            EditorProfilerTarget::PlayMode => "Play",
+            EditorProfilerTarget::Remote => "Remote",
+        };
+        let target_note = frame_data.and_then(|frame| frame.target_note.as_deref());
+        let status = match (detail, target_note) {
+            (Some(detail), _) => format!("{target_label} | {}", rows::profiler_status(detail)),
+            (None, Some(note)) => format!("{target_label} | {note}"),
+            (None, None) => format!("{target_label} | No frames captured"),
+        };
         text(commands, document, "profiler-status", &status);
         let bars = snapshot
             .map(|snapshot| rows::frame_summary_rows(&snapshot.summaries, detail.map(|detail| detail.frame_number)))
             .unwrap_or_default();
         flag(commands, document, "profiler-empty", bars.is_empty());
+        let empty_text = target_note.unwrap_or("No frames captured. Enable Profiling and run or render a frame.");
+        text(commands, document, "profiler-empty-text", empty_text);
         // A bar's height comes with its row, so the newest frames stand at
         // theirs on the update they arrive however many arrive together.
         collections.publish(
@@ -236,6 +294,38 @@ impl Profiler {
                     UiCollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("duration", row.ms_text)
+                })
+                .collect(),
+        );
+        let counters = frame_data.map(|frame| frame.counters.as_slice()).unwrap_or_default();
+        flag(commands, document, "profiler-no-counters", counters.is_empty());
+        collections.publish(
+            commands,
+            document,
+            "profiler-counters",
+            counters
+                .iter()
+                .enumerate()
+                .map(|(index, row)| {
+                    UiCollectionRow::new(index.to_string())
+                        .text("name", &row.name)
+                        .text("value", &row.value_text)
+                })
+                .collect(),
+        );
+        let gauges = frame_data.map(|frame| frame.gauges.as_slice()).unwrap_or_default();
+        flag(commands, document, "profiler-no-gauges", gauges.is_empty());
+        collections.publish(
+            commands,
+            document,
+            "profiler-gauges",
+            gauges
+                .iter()
+                .enumerate()
+                .map(|(index, row)| {
+                    UiCollectionRow::new(index.to_string())
+                        .text("name", &row.name)
+                        .text("value", &row.value_text)
                 })
                 .collect(),
         );

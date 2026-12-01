@@ -284,6 +284,7 @@ acacia-video-ffi = { path = "../acacia-video-ffi", default-features = false, opt
 acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
 acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-http-ffi = { path = "../acacia-http-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

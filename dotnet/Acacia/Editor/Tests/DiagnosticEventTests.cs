@@ -7,8 +7,45 @@ namespace Acacia.Editor.Tests;
 public sealed class DiagnosticEventTests
 {
     private const string Gate = "acacia.tests.diagnostic-events";
-    private const string Entry = """{"kind":"consoleEntryReceived","entry":{"id":7,"timestamp":"2026-10-20T00:00:00Z","frame":9,"level":"Warning","category":"Tests","message":"hello","source":"fixture","stackTrace":null}}""";
-    private const string Frame = """{"kind":"profilerFrameReceived","frame":{"frame":9,"cpuMilliseconds":2.5,"gpuMilliseconds":1.25,"markers":[{"name":"update","category":"Tests","startMilliseconds":0.5,"durationMilliseconds":1.5,"threadIndex":0}]}}""";
+    private const string Entry = """
+        {
+          "kind": "consoleEntryReceived",
+          "entry": {
+            "id": 7,
+            "timestamp": "2026-10-20T00:00:00Z",
+            "frame": 9,
+            "level": "Warning",
+            "category": "Tests",
+            "message": "hello",
+            "source": "fixture",
+            "stackTrace": null
+          }
+        }
+        """;
+    private const string Frame = """
+        {
+          "kind": "profilerFrameReceived",
+          "frame": {
+            "frameNumber": 9,
+            "totalUs": 2500.0,
+            "phases": {
+              "earlyUpdateUs": 100.0,
+              "fixedUpdateUs": 0.0,
+              "updateUs": 1500.0,
+              "lateUpdateUs": 200.0,
+              "preRenderUs": 100.0,
+              "renderUs": 500.0,
+              "postRenderUs": 100.0,
+              "fixedUpdateIterations": 1
+            },
+            "systems": [{"name": "update", "phase": "Update", "durationUs": 1500.0, "threadIndex": 0}],
+            "spans": [],
+            "counters": [{"name": "entities", "value": 12}],
+            "gauges": [{"name": "frameMs", "value": 2.5}],
+            "gpuPasses": []
+          }
+        }
+        """;
     private static readonly string[] Paths = { typeof(Subscriber).Assembly.Location };
 
     [Fact]
@@ -22,7 +59,7 @@ public sealed class DiagnosticEventTests
             Assert.Equal(2, first.Events.Count);
             first.RaiseEvent(Entry);
             first.RaiseEvent(Frame);
-            Assert.Equal(new[] { "ready", "entry 7 Warning hello", "frame 9 2.5 update" }, heard.Lines);
+            Assert.Equal(new[] { "ready", "entry 7 Warning hello", "frame 9 2500 update" }, heard.Lines);
             int? countAtUnload = null;
             var load = (AssemblyLoadContext)heard.Loads[0].Target!;
             load.Unloading += _ => countAtUnload = first.Events.Count;
@@ -32,7 +69,7 @@ public sealed class DiagnosticEventTests
             heard.Lines.Clear();
             next.RaiseEvent(Entry);
             next.RaiseEvent(Frame);
-            Assert.Equal(new[] { "entry 7 Warning hello", "frame 9 2.5 update" }, heard.Lines);
+            Assert.Equal(new[] { "entry 7 Warning hello", "frame 9 2500 update" }, heard.Lines);
             Assert.Throws<ObjectDisposedException>(() => first.RaiseEvent(Entry));
         }
         finally
@@ -116,8 +153,9 @@ public sealed class DiagnosticEventTests
             }
             Hear("ready");
             EditorEvents.ConsoleEntryReceived += entry => Hear($"entry {entry.Id} {entry.Level} {entry.Message}");
-            EditorEvents.ProfilerFrameReceived += frame =>
-                Hear(FormattableString.Invariant($"frame {frame.Frame} {frame.CpuMilliseconds} {frame.Markers[0].Name}"));
+            EditorEvents.ProfilerFrameReceived += frame => Hear(
+                FormattableString.Invariant(
+                    $"frame {frame.FrameNumber} {frame.TotalUs} {frame.Systems[0].Name}"));
         }
     }
 }

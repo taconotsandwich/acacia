@@ -12,6 +12,7 @@ glam.workspace = true
 acacia-core = { path = "../../../../acacia-core" }
 acacia-ecs = { path = "../../../../acacia-ecs" }
 acacia-loader = { path = "../../../../acacia-loader" }
+acacia-profiler = { path = "../../../../acacia-profiler" }
 acacia-editor = { path = "../../../../acacia-editor", default-features = false }
 acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
@@ -70,7 +71,6 @@ acacia-paths = { path = "../../../../acacia-paths" }
 tempfile.workspace = true
 toml_edit.workspace = true
 acacia-console = { path = "../../../../acacia-console" }
-acacia-profiler = { path = "../../../../acacia-profiler" }
 acacia-input = { path = "../../../../acacia-input" }
 acacia-runtime = { path = "../../../../acacia-runtime", default-features = false, features = ["scripting-rs", "acacia-ui"] }
 acacia-scripting-core = { path = "../../../../acacia-scripting-core" }

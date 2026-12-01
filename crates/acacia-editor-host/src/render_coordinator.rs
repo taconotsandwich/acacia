@@ -330,15 +330,144 @@ impl RenderCoordinator {
     }
 
     pub fn set_profiling_enabled(&self, enabled: bool) {
-        self.views_mut(|views| views.viewport.set_profiling_enabled(enabled));
+        self.views_mut(|views| {
+            views.viewport.set_profiling_enabled(enabled);
+            if let Some(world) = views.viewport.world_mut()
+                && let Some(config) = world.get_resource_mut::<acacia_app::ProfilerConfigRes>()
+            {
+                config.0.enabled = enabled;
+            }
+        });
     }
 
     pub fn profiling_enabled(&self) -> bool {
         self.views(|views| views.viewport.profiling_enabled())
     }
 
+    pub fn profiler_config(&self) -> acacia_profiler::ProfilerConfig {
+        self.views(|views| {
+            views
+                .viewport
+                .world()
+                .and_then(|world| world.get_resource::<acacia_app::ProfilerConfigRes>())
+                .map(|res| res.0.clone())
+                .unwrap_or_else(|| acacia_profiler::ProfilerConfig {
+                    enabled: views.viewport.profiling_enabled(),
+                    ..acacia_profiler::ProfilerConfig::default()
+                })
+        })
+    }
+
+    pub fn set_profiler_config(&self, mut config: acacia_profiler::ProfilerConfig) {
+        config.ring_buffer_capacity = config.ring_buffer_capacity.max(1);
+        self.views_mut(|views| {
+            views.viewport.set_profiling_enabled(config.enabled);
+            if let Some(world) = views.viewport.world_mut() {
+                let prev_capacity = world
+                    .get_resource::<acacia_app::ProfilerConfigRes>()
+                    .map(|res| res.0.ring_buffer_capacity);
+                if let Some(res) = world.get_resource_mut::<acacia_app::ProfilerConfigRes>() {
+                    res.0 = config.clone();
+                }
+                if prev_capacity.is_some_and(|prev| prev != config.ring_buffer_capacity)
+                    && let Some(state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
+                {
+                    let kept: Vec<_> = state.0.frames().iter().cloned().collect();
+                    let mut resized = acacia_profiler::ProfilerState::new(config.ring_buffer_capacity);
+                    for record in kept {
+                        resized.push(record);
+                    }
+                    state.0 = resized;
+                }
+            }
+        });
+    }
+
+    pub fn set_profiler_gpu_enabled(&self, enabled: bool) {
+        let mut config = self.profiler_config();
+        config.gpu_profiling = enabled;
+        self.set_profiler_config(config);
+    }
+
+    pub fn set_profiler_detail_level(&self, level: acacia_profiler::DetailLevel) {
+        let mut config = self.profiler_config();
+        config.detail_level = level;
+        self.set_profiler_config(config);
+    }
+
+    pub fn clear_profiler(&self) {
+        self.views_mut(|views| {
+            if let Some(world) = views.viewport.world_mut()
+                && let Some(state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
+            {
+                state.0.clear();
+            }
+        });
+    }
+
+    pub fn profiler_frame(&self, frame_id: u64) -> Option<acacia_profiler::FrameDetail> {
+        self.views(|views| {
+            let world = views.viewport.world()?;
+            let state = world.get_resource::<acacia_app::ProfilerStateRes>()?;
+            state
+                .0
+                .get(frame_id)
+                .and_then(|_| state.0.snapshot(Some(frame_id), 1).selected_detail)
+        })
+    }
+
+    pub fn profiler_frames(&self, start_frame: u64, end_frame: u64) -> Vec<acacia_profiler::FrameDetail> {
+        if start_frame > end_frame {
+            return Vec::new();
+        }
+        self.views(|views| {
+            let Some(world) = views.viewport.world() else {
+                return Vec::new();
+            };
+            let Some(state) = world.get_resource::<acacia_app::ProfilerStateRes>() else {
+                return Vec::new();
+            };
+            state
+                .0
+                .frames()
+                .iter()
+                .filter(|frame| frame.frame_number >= start_frame && frame.frame_number <= end_frame)
+                .filter_map(|frame| state.0.snapshot(Some(frame.frame_number), 1).selected_detail)
+                .collect()
+        })
+    }
+
     pub fn trace_snapshot(&self) -> String {
         self.views(|views| views.viewport.export_trace())
+    }
+
+    pub fn export_trace_range(&self, start_frame: u64, end_frame: u64) -> String {
+        if start_frame == 0 && end_frame == u64::MAX {
+            return self.trace_snapshot();
+        }
+        if start_frame > end_frame {
+            return "[]".to_owned();
+        }
+        self.views(|views| {
+            let Some(world) = views.viewport.world() else {
+                return views.viewport.export_trace();
+            };
+            let Some(state) = world.get_resource::<acacia_app::ProfilerStateRes>() else {
+                return views.viewport.export_trace();
+            };
+            let filtered: Vec<_> = state
+                .0
+                .frames()
+                .iter()
+                .filter(|frame| frame.frame_number >= start_frame && frame.frame_number <= end_frame)
+                .cloned()
+                .collect();
+            let mut temp = acacia_profiler::ProfilerState::new(filtered.len().max(1));
+            for record in filtered {
+                temp.push(record);
+            }
+            acacia_profiler::trace_export::export_chrome_trace(&temp)
+        })
     }
 
     pub fn set_viewport_tool(&self, tool: &ToolId) {

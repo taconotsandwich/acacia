@@ -230,6 +230,16 @@ internal static partial class NativeEditorHostWire
             return DataValueReader.ParseEnum<PlayModeState>(value.AsString(), "value");
         }
 
+        if (nonNullableExpectedType == typeof(ProfilerTarget))
+        {
+            return DataValueReader.ParseEnum<ProfilerTarget>(value.AsString(), "value");
+        }
+
+        if (nonNullableExpectedType == typeof(ProfilerDetailLevel))
+        {
+            return DataValueReader.ParseEnum<ProfilerDetailLevel>(value.AsString(), "value");
+        }
+
         if (nonNullableExpectedType == typeof(EditorSession))
         {
             return SessionValue(value);
@@ -341,6 +351,21 @@ internal static partial class NativeEditorHostWire
             return ConsoleCommandResultValue(value);
         }
 
+        if (nonNullableExpectedType == typeof(ProfilerConfig))
+        {
+            return ProfilerConfigValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(ProfilerFrame))
+        {
+            return ProfilerFrameValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(ProfilerSnapshot))
+        {
+            return ProfilerSnapshotValue(value);
+        }
+
         if (nonNullableExpectedType == typeof(EnginePackageState))
         {
             return EnginePackageStateValue(value);
@@ -414,6 +439,11 @@ internal static partial class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<ConsoleCommand>))
         {
             return value.AsList().Select(ConsoleCommandValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<ProfilerFrame>))
+        {
+            return value.AsList().Select(ProfilerFrameValue).ToArray();
         }
 
         if (expectedType == typeof(IReadOnlyList<EnginePackageInfo>))

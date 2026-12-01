@@ -4,18 +4,21 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+profiler = ["acacia-app/profiler", "dep:acacia-profiler"]
+profiler-gpu = ["profiler", "acacia-app/profiler-gpu", "acacia-profiler?/profiler-gpu"]
+
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-profiler = { path = "../acacia-profiler", optional = true }
 linkme.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [lints]
 workspace = true

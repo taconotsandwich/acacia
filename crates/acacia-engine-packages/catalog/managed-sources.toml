@@ -161,6 +161,7 @@ files = [
   "NodePose.cs",
   "PhysicsGuards.cs",
   "PlayModeRuntime.Callbacks.cs",
+  "PlayModeRuntime.FfiMetrics.cs",
   "PlayModeRuntime.cs",
   "PlayerSettings.cs",
   "PluginError.cs",

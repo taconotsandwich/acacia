@@ -1,12 +1,17 @@
 use super::activity::{rows, show, source};
 use super::*;
-use acacia_editor_host::render_coordinator::tick::ProfilerPanelUpdate;
+use acacia_editor::presentation::EditorProfilerTarget;
+use acacia_editor_host::{
+    profiler_metrics_projection::{CounterRow, GaugeRow},
+    render_coordinator::tick::ProfilerPanelUpdate,
+};
 use acacia_editor_ui::{
     platform::{EditorPlatform, PlatformRequest},
     profiler::EditorProfiler,
 };
 use acacia_profiler::{
-    FrameDetail, FrameSummary, GpuPassTiming, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
+    DetailLevel, FrameDetail, FrameSummary, GpuPassTiming, PhaseTimings, ProfilerConfig, ProfilerSnapshot, SpanRecord,
+    SystemTiming,
 };
 
 #[test]
@@ -43,6 +48,7 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                 gpu_passes: vec![],
             }),
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
@@ -123,6 +129,7 @@ fn a_profiler_update_republishes_only_the_profiler_panel() {
                 .collect(),
             selected_detail: None,
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
 
@@ -171,6 +178,7 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
             summaries,
             selected_detail: detail,
         },
+        ..ProfilerPanelUpdate::default()
     };
     for end in 4..=13 {
         app.world
@@ -238,6 +246,7 @@ fn frames_stand_at_their_heights_on_the_update_they_arrive() {
                 summaries: (0..end).map(summary).collect(),
                 selected_detail: None,
             },
+            ..ProfilerPanelUpdate::default()
         });
         app.update();
         for frame in 0..end {
@@ -285,6 +294,7 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
                 .collect(),
             selected_detail: None,
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     let bars: Vec<_> = (0..240u64)
@@ -332,6 +342,7 @@ fn detail_columns_grow_from_their_least_widths() {
                 }],
             }),
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
@@ -370,12 +381,93 @@ fn a_long_duration_shows_whole_from_its_right_edge() {
                 gpu_passes: vec![],
             }),
         },
+        ..ProfilerPanelUpdate::default()
     });
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     let [long, short] = ["0", "1"].map(|key| item_rect(&app, canvas, "profiler-systems", key, "profiler-duration"));
     assert!(long.width.get() > 56.0, "35.510 ms is {} px wide", long.width.get());
     assert_eq!(long.x + long.width.get(), short.x + short.width.get());
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+#[test]
+fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
+    let (mut app, thread, canvas) = service_fixture();
+    show(&mut app, "profiler");
+    run_until_idle(&mut app);
+
+    let play_btn = source(&app, canvas, "profiler-target-play");
+    finish_field(
+        &mut app,
+        canvas,
+        play_btn,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+    );
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.profiler.target,
+        EditorProfilerTarget::PlayMode
+    );
+    assert!(thread.handle().read().snapshot.presentation.profiler.target_pinned);
+
+    let detail_btn = source(&app, canvas, "profiler-detail-detailed");
+    finish_field(
+        &mut app,
+        canvas,
+        detail_btn,
+        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+    );
+    assert_eq!(
+        thread.handle().read().snapshot.presentation.profiler.detail_level,
+        DetailLevel::Detailed
+    );
+
+    let gpu_toggle = source(&app, canvas, "profiler-gpu-toggle");
+    {
+        use acacia_ui_mount::UiActionQueueExt;
+        let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+        stream.begin_frame();
+        assert!(stream.push_ui_action(
+            canvas,
+            gpu_toggle,
+            0,
+            acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::VALUE),
+            acacia_ui_api::UiActionModifiers::EMPTY,
+            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
+                acacia_ui_api::UiValue::boolean(true),
+            )),
+        ));
+    }
+    run_until_idle(&mut app);
+    assert!(thread.handle().read().snapshot.presentation.profiler.gpu_profiling);
+
+    app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
+        enabled: true,
+        follow_live: true,
+        target: EditorProfilerTarget::PlayMode,
+        config: ProfilerConfig {
+            enabled: true,
+            detail_level: DetailLevel::Detailed,
+            gpu_profiling: true,
+            ring_buffer_capacity: 600,
+        },
+        counters: vec![CounterRow {
+            name: "drawCalls".into(),
+            value_text: "42".into(),
+        }],
+        gauges: vec![GaugeRow {
+            name: "fps".into(),
+            value: 60.0,
+            value_text: "60".into(),
+        }],
+        ..ProfilerPanelUpdate::default()
+    });
+    run_until_idle(&mut app);
+    run_until_idle(&mut app);
+
+    assert_eq!(rows(&app, canvas, "profiler-counters").len(), 1);
+    assert_eq!(rows(&app, canvas, "profiler-gauges").len(), 1);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

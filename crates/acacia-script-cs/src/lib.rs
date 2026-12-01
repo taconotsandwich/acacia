@@ -32,6 +32,7 @@ pub mod ffi {
     pub use acacia_scripting_ffi::ffi::*;
 }
 
+pub mod ffi_inspection;
 // --- Hosting (stays in this crate, feature-gated) ---
 pub mod hosting;
 

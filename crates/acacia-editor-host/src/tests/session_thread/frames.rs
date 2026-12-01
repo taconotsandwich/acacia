@@ -194,8 +194,16 @@ fn profiler_update(newest: u64) -> ProfilerPanelUpdate {
                 .collect(),
             selected_detail: None,
         },
+        target: acacia_editor::presentation::EditorProfilerTarget::EditorViewport,
+        config: acacia_profiler::ProfilerConfig {
+            enabled: true,
+            ..acacia_profiler::ProfilerConfig::default()
+        },
         follow_live: true,
         enabled: true,
+        counters: Vec::new(),
+        gauges: Vec::new(),
+        target_note: None,
     }
 }
 

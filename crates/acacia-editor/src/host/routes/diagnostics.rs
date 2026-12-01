@@ -65,6 +65,17 @@ pub(in crate::host) fn dispatch(
         }
         DiagnosticsRoute::DiagnosticsEditorConsoleExecute => host.execute_console_command_route(request),
         DiagnosticsRoute::DiagnosticsEditorConsoleGetCommands => snapshot_queries::console_commands(),
+        route @ (DiagnosticsRoute::DiagnosticsEditorProfilerTarget
+        | DiagnosticsRoute::DiagnosticsEditorProfilerConfig
+        | DiagnosticsRoute::DiagnosticsEditorProfilerGetSnapshot
+        | DiagnosticsRoute::DiagnosticsEditorProfilerGetFrame
+        | DiagnosticsRoute::DiagnosticsEditorProfilerGetFrames
+        | DiagnosticsRoute::DiagnosticsEditorProfilerClear
+        | DiagnosticsRoute::DiagnosticsEditorProfilerPause
+        | DiagnosticsRoute::DiagnosticsEditorProfilerResume
+        | DiagnosticsRoute::DiagnosticsEditorProfilerExportChromeTrace) => {
+            super::profiler::dispatch_session(host, route, request)
+        }
     }
 }
 
