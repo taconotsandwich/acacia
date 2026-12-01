@@ -105,7 +105,7 @@ public static partial class TimelineBlendCoordinator
         public void Apply()
         {
             if (TotalWeight <= 0f || Binder is null) return;
-            Binder.Apply(Entity, LinearColor.ToColor(LinearSum / TotalWeight));
+            Binder.Apply(Entity, Color.FromLinear(LinearSum / TotalWeight));
         }
     }
 
@@ -248,7 +248,7 @@ public static partial class TimelineBlendCoordinator
         var key = new BlendKey(entity.Inner.Bits, propertyPath);
         if (!TryAccept(key, typeof(Color), out ColorAccumulator? acc)) return;
         if (acc is null) Pending[key] = acc = new ColorAccumulator { Entity = entity, Binder = binder };
-        acc.LinearSum += LinearColor.FromColor(value) * weight;
+        acc.LinearSum += value.ToLinear() * weight;
         acc.TotalWeight += weight;
     }
 

@@ -542,7 +542,9 @@ name = "acacia-core"
 version = "0.1.0"
 dependencies = [
  "acacia-reflect",
+ "glam",
  "hashbrown 0.17.1",
+ "libm",
  "lock_api 0.5.0",
  "parking_lot 0.13.0",
  "portable-atomic",

@@ -10,39 +10,10 @@ use crate::values::{
     byte_item, int32s, integers_value, out_of_range, require_array_between, singles, singles_value, to_finite_single,
 };
 use acacia_binary::Value;
+use acacia_core::{Color, Color32};
 use alloc::format;
 use alloc::string::String;
 use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
-
-/// A colour with channels in `0..=1`; a channel outside that range has no stored form.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Color {
-    pub r: f32,
-    pub g: f32,
-    pub b: f32,
-    pub a: f32,
-}
-
-impl Color {
-    pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Self {
-        Self { r, g, b, a }
-    }
-}
-
-/// A colour with byte channels.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Color32 {
-    pub r: u8,
-    pub g: u8,
-    pub b: u8,
-    pub a: u8,
-}
-
-impl Color32 {
-    pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
-        Self { r, g, b, a }
-    }
-}
 
 /// A rectangle by its corner and size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

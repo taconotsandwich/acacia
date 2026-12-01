@@ -3,8 +3,8 @@
 use crate::support::fixture;
 use crate::tree_object;
 use crate::types::{TreeAction, TreeDamage};
-use acacia_core::{AssetRef, Entity, Resource};
-use acacia_tree::{Color, Color32, LoadMode, RangeInt, Rect, RectInt};
+use acacia_core::{AssetRef, Color, Color32, Entity, Resource};
+use acacia_tree::{LoadMode, RangeInt, Rect, RectInt};
 use glam::{IVec2, IVec3, Mat4, Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
 

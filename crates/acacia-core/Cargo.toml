@@ -8,6 +8,7 @@ publish = false
 default = ["std"]
 std = [
     "acacia-reflect/std",
+    "glam/std",
     "uuid/std",
     "uuid/v4",
     "uuid/js",
@@ -18,6 +19,8 @@ std = [
 
 [dependencies]
 acacia-reflect = { path = "../acacia-reflect", default-features = false }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
+libm = { version = "=0.2.16", default-features = false }
 uuid = { version = "=1.29.0", default-features = false, features = ["v5", "serde"] }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 thiserror = { version = "=2.0.21", default-features = false }
