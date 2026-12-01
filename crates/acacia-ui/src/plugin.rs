@@ -264,7 +264,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         );
 
     if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
-        crate::canvas_serde::register_ui_canvas_descriptor(registry);
+        crate::register_ui_canvas_descriptor(registry);
         crate::register_text_renderer_descriptor(registry);
     }
 

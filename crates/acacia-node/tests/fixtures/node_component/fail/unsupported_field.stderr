@@ -11,11 +11,11 @@ help: the trait `DescriptorField` is not implemented for `Widget`
   | ^^^^^^^^^^^^^
   = help: the following other types implement trait `DescriptorField`:
             String
+            [f32; 2]
             acacia_core::asset_id::AssetId
             acacia_core::asset_id::AssetRef<T>
             acacia_loader::handle::Handle<T>
             bool
             f32
             f64
-            i16
           and $N others

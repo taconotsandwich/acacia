@@ -155,6 +155,7 @@ facade = [
     "acacia-audio?/authoring",
     "acacia-physics3d?/authoring",
     "acacia-render3d?/authoring",
+    "acacia-ui?/authoring",
 ]
 default = [
     "harness",

@@ -342,7 +342,7 @@ acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"],
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
-acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui = { path = "../acacia-ui", features = ["authoring"], optional = true }
 acacia-water = { path = "../acacia-water", features = ["runtime"], optional = true }
 # A build with a particle package decodes its effects for the shader library
 # and the emitter check; each particle package's feature registers its emitters.

@@ -6248,10 +6248,13 @@ version = "0.1.0"
 name = "acacia-window"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
+ "acacia-binary",
  "acacia-ecs",
  "acacia-input",
  "acacia-input-core",
+ "acacia-node",
  "raw-window-handle",
 ]
 

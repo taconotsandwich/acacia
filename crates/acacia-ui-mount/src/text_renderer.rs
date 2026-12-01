@@ -1,21 +1,126 @@
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId};
 use acacia_ecs::Component;
+use acacia_node::DescriptorField;
 use serde::{Deserialize, Serialize};
+
+/// Binds `TextRenderer.Font` to `FieldType::AssetRef` typed as `acacia.uitext.font`.
+struct FontAssetField;
+
+impl acacia_node::DescriptorFieldGroup for FontAssetField {
+    type Value = AssetId;
+
+    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+        let font_type = acacia_api_desc::DescriptorRef::new(
+            acacia_api_desc::DescriptorKey::new(acacia_ui_text::Font::TYPE_NAME)
+                .expect("font asset type name is a valid descriptor key"),
+        );
+        vec![acacia_api_desc::field_descriptor!(
+            field,
+            display,
+            acacia_api_desc::FieldType::AssetRef {
+                asset_type: Some(font_type),
+            },
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
+        table.insert(field.to_string(), value.encode_field());
+    }
+
+    fn decode_group(
+        component: &str,
+        field: &str,
+        table: &acacia_binary::Table,
+    ) -> Result<Self::Value, acacia_node::NodeError> {
+        match table.get(field) {
+            Some(value) => AssetId::decode_field(component, field, value),
+            None => Ok(AssetId::NIL),
+        }
+    }
+}
+
+/// Authors a linear/sRGBA `[f32; 4]` colour as `FieldType::Color`, defaulting to
+/// opaque white rather than transparent black.
+struct ColorRgbaField;
+
+impl acacia_node::DescriptorFieldGroup for ColorRgbaField {
+    type Value = [f32; 4];
+
+    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+        vec![acacia_api_desc::field_descriptor!(
+            field,
+            display,
+            acacia_api_desc::FieldType::Color,
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
+        table.insert(
+            field.to_string(),
+            acacia_binary::Value::Array(value.iter().map(DescriptorField::encode_field).collect()),
+        );
+    }
+
+    fn decode_group(
+        component: &str,
+        field: &str,
+        table: &acacia_binary::Table,
+    ) -> Result<Self::Value, acacia_node::NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok([1.0; 4]);
+        };
+        let Some(items) = value.as_array() else {
+            return Err(acacia_node::node_component::field_error(
+                component,
+                field,
+                "must be a 4-element color array",
+            ));
+        };
+        if items.len() != 4 {
+            return Err(acacia_node::node_component::field_error(
+                component,
+                field,
+                "must have 4 RGBA elements",
+            ));
+        }
+        Ok([
+            f32::decode_field(component, field, &items[0])?,
+            f32::decode_field(component, field, &items[1])?,
+            f32::decode_field(component, field, &items[2])?,
+            f32::decode_field(component, field, &items[3])?,
+        ])
+    }
+}
 
 /// Standalone text on a node's world plane, without an HTML document.
 /// Sorting is within the world UI layer, not interleaved with sprite batches.
-#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize, acacia_node::NodeComponent)]
 #[serde(rename_all = "PascalCase", deny_unknown_fields, default)]
+#[node_component(
+    key = "acacia.ui.TextRenderer",
+    display = "World Text",
+    category = Ui,
+    dimension = Any,
+    icon = acacia_node::EditorIcons::DOCUMENT_TEXT
+)]
 #[component(enableable)]
 pub struct TextRenderer {
+    #[node_component(rename = "Text")]
     pub text: String,
+    #[node_component(rename = "Font", group = FontAssetField)]
     pub font: AssetId,
+    #[node_component(rename = "FontSize", default = 24.0_f32)]
     pub font_size: f32,
+    #[node_component(rename = "Color", group = ColorRgbaField)]
     pub color: [f32; 4],
+    #[node_component(rename = "SortingOrder")]
     pub sorting_order: i32,
+    #[node_component(rename = "Visible", default = true)]
     pub visible: bool,
+    #[node_component(rename = "PixelsPerUnit", default = 100.0_f32)]
     pub pixels_per_unit: f32,
     /// Wrap width in world units, or zero for unbounded lines.
+    #[node_component(rename = "MaxWidth")]
     pub max_width: f32,
 }
 

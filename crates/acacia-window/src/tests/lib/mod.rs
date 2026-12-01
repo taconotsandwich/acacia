@@ -1,6 +1,21 @@
 use super::*;
 
 #[test]
+fn window_id_descriptor_field_round_trips() {
+    use acacia_node::DescriptorField;
+
+    assert_eq!(WindowId::descriptor_field_type(), acacia_api_desc::FieldType::U64);
+    assert_eq!(WindowId::descriptor_default(), WindowId::PRIMARY);
+
+    let encoded = WindowId(7).encode_field();
+    assert_eq!(
+        WindowId::decode_field("UICanvas", "TargetWindow", &encoded).unwrap(),
+        WindowId(7)
+    );
+    assert!(WindowId::decode_field("UICanvas", "TargetWindow", &acacia_binary::Value::Integer(-1)).is_err());
+}
+
+#[test]
 fn window_descriptor_default() {
     let desc = WindowDescriptor::default();
     assert_eq!(desc.title, "Acacia");

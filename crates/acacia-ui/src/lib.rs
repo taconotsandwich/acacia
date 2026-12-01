@@ -1,10 +1,9 @@
 #![forbid(unsafe_code)]
 
-pub mod canvas_serde;
+mod node_descriptors;
 pub mod plugin;
 mod scene_assets;
-mod text_renderer_descriptor;
-pub use text_renderer_descriptor::register_text_renderer_descriptor;
+pub use node_descriptors::{register_text_renderer_descriptor, register_ui_canvas_descriptor};
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
@@ -67,7 +66,6 @@ pub use acacia_ui_style::{
     HoverKind, MediaEnvironment, PointerKind, custom_state_id, custom_state_name, intern_custom_state,
     keyword_identity, longhand_id,
 };
-pub use canvas_serde::register_ui_canvas_descriptor;
 pub use plugin::UiPlugin;
 pub use {
     acacia_ui_input::UiPointerCapture, acacia_ui_mount::systems::focus::UiFocusModality,

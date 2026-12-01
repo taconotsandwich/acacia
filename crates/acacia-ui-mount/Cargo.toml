@@ -6,11 +6,18 @@ publish = false
 
 [features]
 default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-binary/authoring",
+    "acacia-node/authoring",
+]
 test-support = ["dep:acacia-ui-compiler", "acacia-ui-compiler/authoring", "acacia-ui-style/test-support"]
 
 [dependencies]
 serde = { workspace = true }
 postcard = { workspace = true }
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
