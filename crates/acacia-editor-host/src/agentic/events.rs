@@ -87,7 +87,33 @@ impl Events {
             "assets.changed",
             json!({"count":snapshot.assets.len(),"revision":self.assets_revision}),
         );
-        self.changed("jobs.changed", json!(snapshot.jobs.iter().map(|job| json!({"id":job.id.as_u64(),"kind":format!("{:?}",job.kind),"status":format!("{:?}",job.status),"label":job.label,"progressPercent":job.progress_percent,"message":job.message})).collect::<Vec<_>>()));
+        self.changed(
+            "jobs.changed",
+            json!(
+                snapshot
+                    .jobs
+                    .iter()
+                    .map(|job| {
+                        let mut item = json!({
+                            "id": job.id.as_u64(),
+                            "kind": format!("{:?}", job.kind),
+                            "status": format!("{:?}", job.status),
+                            "label": job.label,
+                            "progressPercent": job.progress_percent,
+                            "message": job.message,
+                            "queuedAtMs": job.queued_at_ms,
+                        });
+                        if let Some(started_at_ms) = job.started_at_ms {
+                            item["startedAtMs"] = json!(started_at_ms);
+                        }
+                        if let Some(duration_ms) = job.duration_ms {
+                            item["durationMs"] = json!(duration_ms);
+                        }
+                        item
+                    })
+                    .collect::<Vec<_>>()
+            ),
+        );
         let entries: Vec<_> = snapshot
             .console_entries
             .iter()

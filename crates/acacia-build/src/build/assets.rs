@@ -77,6 +77,7 @@ pub(super) fn project_import_service_with_worker(
 }
 
 pub(super) fn step_import(ctx: &BuildContext, import_service: &ProjectImportService) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::build", "step_import").entered();
     if !ctx.asset_dir.exists() {
         import_service.begin()?.commit()?;
         eprintln!("  no assets/ directory, committed an empty target manifest");
@@ -205,6 +206,7 @@ pub(super) fn step_pack_nodes(
     ctx: &BuildContext,
     import_service: &ProjectImportService,
 ) -> Result<PackedNodeCapabilities, CliError> {
+    let _span = tracing::info_span!(target: "acacia::build", "step_pack_nodes").entered();
     let importer_catalog = import_service.catalog_snapshot()?;
     step_pack_nodes_with_catalog(ctx, &importer_catalog)
 }

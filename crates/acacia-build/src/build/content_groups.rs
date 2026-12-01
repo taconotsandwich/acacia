@@ -64,6 +64,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
 }
 
 pub(super) fn step_pack_content_groups(ctx: &BuildContext, project_shaders: &ProjectShaders) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::build", "step_pack_content_groups").entered();
     let groups_dir = ctx.build_dir.join("data/groups");
     std::fs::create_dir_all(&groups_dir)?;
 
@@ -324,6 +325,7 @@ struct CatalogStaging {
 }
 
 pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::build", "step_generate_catalog").entered();
     let data_dir = ctx.build_dir.join("data");
     let staging_path = data_dir.join(".catalog_staging/staging.toml");
 

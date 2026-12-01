@@ -158,6 +158,7 @@ pub fn run_platform_build_blocking(
     }
     let mut command = Command::new(&params.acacia_bin);
     command.args(args).current_dir(&params.project_dir);
+    acacia_process_supervisor::propagate_trace_env(&mut command);
 
     let status = run_streaming_command(command, cancel, on_line)?;
     if !status.success() {

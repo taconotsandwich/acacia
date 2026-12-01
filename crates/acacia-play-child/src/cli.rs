@@ -13,6 +13,8 @@ pub const EMIT_SCRIPT_MANIFESTS: &str = "--emit-script-manifests";
 /// Export the editor extensions linked into this image.
 pub const EMIT_EDITOR_DECLARATIONS: &str = "--emit-editor-declarations";
 pub const PROJECT_TESTS: &str = "--project-tests";
+/// Path for merged Chrome/Perfetto process trace output.
+pub const TRACE_OUT: &str = "--trace-out";
 
 /// What a command line asked the child to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +71,30 @@ impl Command {
             None if first == EMIT_SCRIPT_MANIFESTS => Ok(Self::EmitScriptManifests(PathBuf::from(path))),
             None => Ok(Self::EmitEditorDeclarations(PathBuf::from(path))),
         }
+    }
+
+    /// Parse the child command line alongside an optional global `--trace-out <path>`.
+    pub fn parse_with_trace<I>(args: I) -> Result<(Self, Option<PathBuf>), ArgError>
+    where
+        I: IntoIterator,
+        I::Item: Into<OsString>,
+    {
+        let mut iter = args.into_iter().map(Into::into);
+        let mut remaining = Vec::new();
+        let mut trace_out = None;
+        while let Some(arg) = iter.next() {
+            if arg == TRACE_OUT {
+                let path = iter.next().ok_or(ArgError::MissingPath)?;
+                trace_out = Some(PathBuf::from(path));
+                continue;
+            }
+            if let Some(raw) = arg.to_str().and_then(|s| s.strip_prefix("--trace-out=")) {
+                trace_out = Some(PathBuf::from(raw));
+                continue;
+            }
+            remaining.push(arg);
+        }
+        Ok((Self::parse(remaining)?, trace_out))
     }
 }
 

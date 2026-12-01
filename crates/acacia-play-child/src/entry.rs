@@ -35,8 +35,17 @@ pub unsafe fn main() -> ExitCode {
         // SAFETY: the caller runs this as `main`, before any other thread exists.
         unsafe { acacia_editor_runtime::enable_modifiable_assemblies() };
     }
-    let command = Command::parse(std::env::args_os().skip(1)).map_err(|error| error.to_string());
-    finish(command.and_then(|command| {
+    let (command, trace_out) = match Command::parse_with_trace(std::env::args_os().skip(1)) {
+        Ok(parsed) => parsed,
+        Err(error) => return finish(Err(error.to_string())),
+    };
+    let _trace_guard =
+        match acacia_process_supervisor::init_process_tracing(acacia_process_supervisor::TraceConfig::new(trace_out)) {
+            Ok(guard) => guard,
+            Err(error) => return finish(Err(format!("failed to initialize tracing: {error}"))),
+        };
+    let _span = tracing::info_span!(target: "acacia::play_child", "play_child_main").entered();
+    finish({
         #[cfg(feature = "project-tests")]
         if command == Command::ProjectTests {
             return acacia_test_host::worker::serve_stdio(&mut served_backend());
@@ -51,7 +60,7 @@ pub unsafe fn main() -> ExitCode {
                 Err("this inspection image has no Play backend".to_owned())
             }
         })
-    }))
+    })
 }
 
 /// The editor's live runtime backend, inspectable for every domain linked here.

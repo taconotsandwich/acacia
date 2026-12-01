@@ -6,8 +6,15 @@ use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, Age
 use std::{
     collections::{BTreeMap, VecDeque},
     path::PathBuf,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+fn unix_time_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
 
 /// How long a cancelled invocation gets to settle before the session stops
 /// waiting for it.
@@ -62,6 +69,10 @@ struct Run {
     /// Abandon at the next step without waiting out the grace period.
     abandon: bool,
     result: Option<Value>,
+    queued_at_ms: u64,
+    started_at_ms: Option<u64>,
+    started_instant: Option<Instant>,
+    duration_ms: Option<f64>,
 }
 
 impl Run {
@@ -78,6 +89,9 @@ impl Run {
             status: self.status,
             cancellation_requested: self.cancel,
             result: self.result.take(),
+            queued_at_ms: self.queued_at_ms,
+            started_at_ms: self.started_at_ms,
+            duration_ms: self.duration_ms,
         }
     }
 }
@@ -237,6 +251,10 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
         cancelled_at: None,
         abandon: false,
         result: None,
+        queued_at_ms: unix_time_ms(),
+        started_at_ms: None,
+        started_instant: None,
+        duration_ms: None,
     };
     let posted = run.posted();
     let value = json!(posted);
@@ -317,6 +335,16 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
     if run.cancel {
         run.cancelled_at.get_or_insert_with(Instant::now);
     }
+    if run.started_instant.is_none() {
+        run.started_instant = Some(Instant::now());
+        run.started_at_ms = Some(unix_time_ms());
+    }
+    let _span = tracing::info_span!(
+        target: "acacia::editor_host",
+        "agentic_job_step",
+        job_id = %run.id,
+    )
+    .entered();
     run.status = AgenticJobStatus::Running;
     let result = if let Some(job) = run.following {
         let Some(outcome) = follow_job(services, run, job) else {
@@ -422,6 +450,9 @@ fn advance(services: &EditorServices, metrics: EditorSurfaceMetrics, run: &mut R
         } else {
             AgenticJobStatus::Succeeded
         };
+        run.duration_ms = run
+            .started_instant
+            .map(|started| started.elapsed().as_secs_f64() * 1000.0);
         let value = if run.batch {
             super::output::batch(
                 json!({"results":std::mem::take(&mut run.results),"stoppedOnError":error.is_some()}),

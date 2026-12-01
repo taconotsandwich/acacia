@@ -76,7 +76,18 @@ async fn run() -> Result<(), String> {
         std::env::var_os(SOCKET_ENV),
         std::env::var(HTTP_ENV).ok(),
     )?;
+    let _trace_guard = acacia_process_supervisor::init_process_tracing(acacia_process_supervisor::TraceConfig::new(
+        options.trace_out.clone(),
+    ))
+    .map_err(|err| format!("failed to initialize tracing: {err}"))?;
+    let started = std::time::Instant::now();
+    tracing::info!(target: "acacia::mcp", "mcp startup resolving target");
     let client = resolve_target(options.socket, options.target).await?;
+    tracing::info!(
+        target: "acacia::mcp",
+        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "mcp target resolved"
+    );
     match options.http {
         Some(address) => serve_http(address, options.tls, client).await,
         None => serve_stdio(client).await,
@@ -123,10 +134,13 @@ struct Options {
     http: Option<SocketAddr>,
     /// The certificate and key that put the HTTP transport behind TLS.
     tls: Option<http::TlsFiles>,
+    /// Optional Chrome/Perfetto trace output path.
+    trace_out: Option<PathBuf>,
 }
 
 /// Parse `--host <live|headless>`, `--project <path>`, `--socket <path>`,
-/// `--session <id>`, `--tls-cert <path>`, `--tls-key <path>`, `--allow-plain-http`
+/// `--session <id>`, `--tls-cert <path>`, `--tls-key <path>`, `--allow-plain-http`,
+/// `--trace-out <path>`,
 /// and `--http` / `--http=<addr>`, with `=` forms of all but the bare flags. The
 /// project and socket fall back to their environment variables
 /// (an empty `ACACIA_EDITOR_MCP_HTTP` means the default address, so the transport
@@ -148,6 +162,7 @@ fn parse_options(
     let mut http = None;
     let mut tls_cert = None;
     let mut tls_key = None;
+    let mut trace_out = None;
     let mut allow_plain_http = false;
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
@@ -169,7 +184,7 @@ fn parse_options(
         };
         if !matches!(
             name,
-            "--host" | "--project" | "--socket" | "--session" | "--tls-cert" | "--tls-key"
+            "--host" | "--project" | "--socket" | "--session" | "--tls-cert" | "--tls-key" | "--trace-out"
         ) {
             return Err(format!("unknown argument '{argument}'"));
         }
@@ -183,6 +198,7 @@ fn parse_options(
             "--socket" => socket = Some(PathBuf::from(value)),
             "--tls-cert" => tls_cert = Some(PathBuf::from(value)),
             "--tls-key" => tls_key = Some(PathBuf::from(value)),
+            "--trace-out" => trace_out = Some(PathBuf::from(value)),
             _ => session = Some(value),
         }
     }
@@ -221,6 +237,7 @@ fn parse_options(
         target: Target { mode, project, session },
         http,
         tls,
+        trace_out,
     })
 }
 

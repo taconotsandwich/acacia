@@ -4,7 +4,7 @@ use acacia_import_protocol::ImportFailure;
 
 use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportBatchProgressReporter, ImportBatchRun,
-    ImportOptions,
+    ImportOptions, ImportOutcome, ImportReport,
 };
 
 use super::ProjectImportService;
@@ -18,12 +18,34 @@ pub(super) enum ProjectImportBatch<'a> {
 }
 
 impl ProjectImportService {
+    pub(super) fn run_import_all_report(&self) -> Result<(Vec<ImportOutcome>, ImportReport), ImportFailure> {
+        let cancellation = ImportBatchCancellation::new();
+        let (completion, report) =
+            self.import_batch_with_progress_report(ProjectImportBatch::All, &cancellation, &mut |_| {})?;
+        match completion {
+            ImportBatchCompletion::Published { outcomes, .. } => Ok((outcomes, report.unwrap_or_default())),
+            ImportBatchCompletion::Cancelled => {
+                unreachable!("a fresh import-all cancellation token cannot be cancelled")
+            }
+        }
+    }
+
     pub(super) fn import_batch_with_progress(
         &self,
         batch: ProjectImportBatch<'_>,
         cancellation: &ImportBatchCancellation,
         progress: &mut dyn FnMut(ImportBatchProgress),
     ) -> Result<ImportBatchCompletion, ImportFailure> {
+        let (completion, _) = self.import_batch_with_progress_report(batch, cancellation, progress)?;
+        Ok(completion)
+    }
+
+    fn import_batch_with_progress_report(
+        &self,
+        batch: ProjectImportBatch<'_>,
+        cancellation: &ImportBatchCancellation,
+        progress: &mut dyn FnMut(ImportBatchProgress),
+    ) -> Result<(ImportBatchCompletion, Option<ImportReport>), ImportFailure> {
         std::thread::scope(|scope| {
             let (progress_sender, progress_receiver) = std::sync::mpsc::channel();
             let import = scope.spawn(move || {
@@ -59,7 +81,7 @@ impl ProjectImportService {
         batch: ProjectImportBatch<'_>,
         cancellation: &ImportBatchCancellation,
         progress: &mut dyn FnMut(ImportBatchProgress),
-    ) -> Result<ImportBatchCompletion, ImportFailure> {
+    ) -> Result<(ImportBatchCompletion, Option<ImportReport>), ImportFailure> {
         let mut transaction = self.begin()?;
         let mut reporter = ImportBatchProgressReporter::new(cancellation, progress);
         let run = match batch {
@@ -69,10 +91,10 @@ impl ProjectImportService {
             }
         };
         let ImportBatchRun::Completed(outcomes) = run else {
-            return Ok(ImportBatchCompletion::Cancelled);
+            return Ok((ImportBatchCompletion::Cancelled, None));
         };
         if reporter.is_cancelled() {
-            return Ok(ImportBatchCompletion::Cancelled);
+            return Ok((ImportBatchCompletion::Cancelled, None));
         }
         let total = outcomes.len();
         reporter.emit(ImportBatchProgress::Publishing {
@@ -80,17 +102,20 @@ impl ProjectImportService {
             total,
         });
         if reporter.is_cancelled() {
-            return Ok(ImportBatchCompletion::Cancelled);
+            return Ok((ImportBatchCompletion::Cancelled, None));
         }
-        let generation_sha256 = transaction.commit()?;
+        let (generation_sha256, report) = transaction.commit_report()?;
         reporter.emit(ImportBatchProgress::Published {
             completed: total,
             total,
             generation_sha256: generation_sha256.clone(),
         });
-        Ok(ImportBatchCompletion::Published {
-            outcomes,
-            generation_sha256,
-        })
+        Ok((
+            ImportBatchCompletion::Published {
+                outcomes,
+                generation_sha256,
+            },
+            Some(report),
+        ))
     }
 }

@@ -7,11 +7,12 @@ use acacia_asset::ImportRole;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
-use acacia_build::{BuildOptions, ManagedHostMode, SizeReportOptions, cmd_build_with_options};
+use acacia_build::{
+    BuildOptions, ManagedHostMode, SizeReportOptions, build_project_report_outcome, cmd_build_with_options,
+};
 #[cfg(feature = "lighting")]
 use acacia_cli::bake_lighting::BuildAction;
 use acacia_cli::check::{CheckArgs, cmd_check};
-#[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
@@ -19,13 +20,17 @@ use acacia_cli::pkg;
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
-use acacia_import_cli::{cmd_import, cmd_import_source};
+use acacia_import_cli::{cmd_import, cmd_import_report, cmd_import_source};
 #[cfg(feature = "run")]
 use acacia_run::{cmd_run, cmd_run_server};
 
 #[derive(Parser)]
 #[command(name = "acacia", bin_name = "acacia", about = "Acacia game engine CLI", version = acacia_engine_identity::ENGINE_DESCRIPTION)]
 struct Cli {
+    /// Write a Chrome/Perfetto multi-process trace JSON file.
+    #[arg(long, global = true, value_name = "PATH")]
+    trace_out: Option<PathBuf>,
+
     #[command(subcommand)]
     command: Commands,
 }
@@ -102,6 +107,10 @@ enum Commands {
         /// Requested AOT state; must match targets whose runtime is fixed.
         #[arg(long, num_args = 1, conflicts_with = "managed_mode")]
         aot: Option<bool>,
+
+        /// Emit structured build telemetry JSON on stdout.
+        #[arg(long)]
+        json: bool,
     },
 
     /// Build and run an Acacia project.
@@ -197,6 +206,10 @@ enum Commands {
         /// baseline so a collaborator receives this asset-id map.
         #[arg(long)]
         publish_baseline: bool,
+
+        /// Emit structured import telemetry JSON on stdout.
+        #[arg(long)]
+        json: bool,
     },
 
     /// Manage package dependencies.
@@ -375,7 +388,7 @@ fn default_native_target() -> Result<TargetPlatform, CliError> {
     )))
 }
 
-fn main() {
+fn main() -> std::process::ExitCode {
     #[cfg(feature = "editor")]
     {
         // SAFETY: the first statement of `main`, before any thread starts.
@@ -383,8 +396,27 @@ fn main() {
         acacia_editor_cli::EnvOverrides::read(|name| std::env::var_os(name)).install();
     }
     let cli = Cli::parse();
+    let _trace_guard = match acacia_process_supervisor::init_process_tracing(
+        acacia_process_supervisor::TraceConfig::new(cli.trace_out),
+    ) {
+        Ok(guard) => guard,
+        Err(error) => {
+            eprintln!("error: failed to initialize tracing: {error}");
+            return std::process::ExitCode::FAILURE;
+        }
+    };
 
-    let result = match cli.command {
+    match run_cli(cli.command) {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+fn run_cli(command: Commands) -> Result<(), CliError> {
+    match command {
         Commands::Doctor { project, json } => acacia_cli::doctor::cmd_doctor(project.as_deref(), json),
         #[cfg(feature = "test")]
         Commands::Test { action } => acacia_cli::project_test::cmd_test(action),
@@ -414,42 +446,22 @@ fn main() {
             output_path,
             startup_node_asset,
             aot,
+            json,
         } => {
-            let profile = match profile.parse() {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("error: {e}");
-                    std::process::exit(1);
-                }
-            };
+            let profile = profile.parse().map_err(|error| CliError::Other(format!("{error}")))?;
             let target = match target {
-                Some(t) => match t.parse() {
-                    Ok(t) => t,
-                    Err(e) => {
-                        eprintln!("error: {e}");
-                        std::process::exit(1);
-                    }
-                },
-                None if server => match default_native_target() {
-                    Ok(target) => target,
-                    Err(error) => {
-                        eprintln!("error: {error}");
-                        std::process::exit(1);
-                    }
-                },
+                Some(t) => t.parse().map_err(|error| CliError::Other(format!("{error}")))?,
+                None if server => default_native_target()?,
                 None => TargetPlatform::detect_host(),
             };
             let role = if server { ImportRole::Server } else { ImportRole::Client };
-            let managed_mode = match managed_mode {
-                Some(value) => match value.parse::<ManagedHostMode>() {
-                    Ok(mode) => Some(mode),
-                    Err(e) => {
-                        eprintln!("error: {e}");
-                        std::process::exit(1);
-                    }
-                },
-                None => None,
-            };
+            let managed_mode = managed_mode
+                .map(|value| {
+                    value
+                        .parse::<ManagedHostMode>()
+                        .map_err(|error| CliError::Other(format!("{error}")))
+                })
+                .transpose()?;
             let build_options = BuildOptions {
                 size_report: size_report.then_some(SizeReportOptions {
                     reference_bytes: size_reference,
@@ -462,7 +474,15 @@ fn main() {
                 overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
                 ..Default::default()
             };
-            cmd_build_with_options(&project, profile, target, role, build_options).map_err(Into::into)
+            if json {
+                let (report, outcome) = build_project_report_outcome(&project, profile, target, role, build_options);
+                let rendered =
+                    serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
+                println!("{rendered}");
+                outcome.map(|_| ()).map_err(Into::into)
+            } else {
+                cmd_build_with_options(&project, profile, target, role, build_options).map_err(Into::into)
+            }
         }
 
         #[cfg(feature = "run")]
@@ -554,49 +574,58 @@ fn main() {
             target,
             role,
             publish_baseline,
+            json,
         } => {
             if let Some(path) = source {
-                cmd_import_source(&project, &path, &target, role, publish_baseline)
-                    .map_err(Into::into)
-                    .map(|report| {
-                        eprintln!("imported model: {}", report.staged_path.display());
-                        eprintln!("  asset id: {}", report.asset_id);
-                        if !report.staged_dependencies.is_empty() {
-                            eprintln!("  staged {} dependency file(s)", report.staged_dependencies.len());
-                        }
-                        if !report.imported_texture_ids.is_empty() {
-                            eprintln!("  imported {} texture asset(s)", report.imported_texture_ids.len());
-                        }
-                    })
+                let report = cmd_import_source(&project, &path, &target, role, publish_baseline)?;
+                if json {
+                    let rendered =
+                        serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
+                    println!("{rendered}");
+                } else {
+                    eprintln!("imported model: {}", report.staged_path.display());
+                    eprintln!("  asset id: {}", report.asset_id);
+                    if !report.staged_dependencies.is_empty() {
+                        eprintln!("  staged {} dependency file(s)", report.staged_dependencies.len());
+                    }
+                    if !report.imported_texture_ids.is_empty() {
+                        eprintln!("  imported {} texture asset(s)", report.imported_texture_ids.len());
+                    }
+                }
+                Ok(())
+            } else if json {
+                let report = cmd_import_report(&project, &target, role, publish_baseline)?;
+                let rendered =
+                    serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
+                println!("{rendered}");
+                Ok(())
             } else {
                 cmd_import(&project, &target, role, publish_baseline).map_err(Into::into)
             }
         }
 
-        Commands::Pkg { action } => match action {
-            PkgAction::Add {
-                name_or_url,
-                tag,
-                branch,
-                path,
-                project,
-            } => pkg::cmd_pkg_add(&project, &name_or_url, tag.as_deref(), branch.as_deref(), path),
-            PkgAction::Remove { name, project } => pkg::cmd_pkg_remove(&project, &name),
-            PkgAction::Update { name, project } => pkg::cmd_pkg_update(&project, name.as_deref()),
-            PkgAction::Install { project } => pkg::cmd_pkg_install(&project),
-            PkgAction::List { project } => pkg::cmd_pkg_list(&project),
-            PkgAction::OverridePath { create, project } => pkg::cmd_pkg_override_path(&project, create),
-            PkgAction::New { name } => pkg::cmd_pkg_new(&name),
-            PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
-        },
+        Commands::Pkg { action } => {
+            let _span = tracing::info_span!(target: "acacia::cli", "pkg").entered();
+            match action {
+                PkgAction::Add {
+                    name_or_url,
+                    tag,
+                    branch,
+                    path,
+                    project,
+                } => pkg::cmd_pkg_add(&project, &name_or_url, tag.as_deref(), branch.as_deref(), path),
+                PkgAction::Remove { name, project } => pkg::cmd_pkg_remove(&project, &name),
+                PkgAction::Update { name, project } => pkg::cmd_pkg_update(&project, name.as_deref()),
+                PkgAction::Install { project } => pkg::cmd_pkg_install(&project),
+                PkgAction::List { project } => pkg::cmd_pkg_list(&project),
+                PkgAction::OverridePath { create, project } => pkg::cmd_pkg_override_path(&project, create),
+                PkgAction::New { name } => pkg::cmd_pkg_new(&name),
+                PkgAction::Publish { package, version } => pkg::cmd_pkg_publish(&package, &version),
+            }
+        }
 
         #[cfg(feature = "editor")]
         Commands::Editor { action } => cmd_editor(action).map_err(Into::into),
-    };
-
-    if let Err(e) = result {
-        eprintln!("error: {e}");
-        std::process::exit(1);
     }
 }
 

@@ -7,6 +7,32 @@ mod schema;
 
 pub(crate) use http::HttpActionCacheTransport;
 
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionCacheStats {
+    pub hits: u64,
+    pub misses: u64,
+    pub stores: u64,
+    pub bytes_downloaded: u64,
+    pub bytes_uploaded: u64,
+    pub fetch_ms: f64,
+    pub store_ms: f64,
+}
+
+impl ActionCacheStats {
+    pub(crate) fn delta_since(&self, baseline: &Self) -> Self {
+        Self {
+            hits: self.hits.saturating_sub(baseline.hits),
+            misses: self.misses.saturating_sub(baseline.misses),
+            stores: self.stores.saturating_sub(baseline.stores),
+            bytes_downloaded: self.bytes_downloaded.saturating_sub(baseline.bytes_downloaded),
+            bytes_uploaded: self.bytes_uploaded.saturating_sub(baseline.bytes_uploaded),
+            fetch_ms: (self.fetch_ms - baseline.fetch_ms).max(0.0),
+            store_ms: (self.store_ms - baseline.store_ms).max(0.0),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CachedImport {
     pub(crate) record: ImportRecord,
@@ -22,6 +48,10 @@ pub(crate) trait ActionCacheTransport: Send + Sync {
     ) -> Result<Option<CachedImport>, ActionCacheError>;
 
     fn store(&self, record: &ImportRecord, output_paths: &[PathBuf]) -> Result<(), ActionCacheError>;
+
+    fn stats(&self) -> ActionCacheStats {
+        ActionCacheStats::default()
+    }
 }
 
 #[derive(Debug, thiserror::Error)]

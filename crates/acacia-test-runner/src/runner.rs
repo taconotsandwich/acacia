@@ -54,6 +54,12 @@ impl TestRunner {
     }
 
     pub fn discover(&self, project: &Path, canceled: Arc<AtomicBool>) -> Result<Vec<TestDescriptor>, TestFailure> {
+        let _span = tracing::info_span!(
+            target: "acacia::test_runner",
+            "test_discover",
+            project = %project.display(),
+        )
+        .entered();
         check_discovery_cancellation(&canceled)?;
         let project = project.canonicalize().map_err(infrastructure)?;
         let discovery_id = uuid::Uuid::new_v4().to_string();

@@ -415,7 +415,7 @@ crates/acacia-editor-app/tests/integration/photometric_exposure.rs	-	1
 crates/acacia-editor-build/src/tests/mod.rs	-	1
 crates/acacia-editor-cli/src/tests/editor/mod.rs	-	3
 crates/acacia-editor-client/src/tests/proxy/mod.rs	-	4
-crates/acacia-editor-host/src/agentic/events.rs	-	6
+crates/acacia-editor-host/src/agentic/events.rs	-	5
 crates/acacia-editor-host/src/agentic/jobs/builtin.rs	-	7
 crates/acacia-editor-host/src/agentic/output.rs	-	1
 crates/acacia-editor-host/src/editor_services/build_pipeline.rs	-	1

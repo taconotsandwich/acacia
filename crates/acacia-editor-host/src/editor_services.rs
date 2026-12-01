@@ -311,6 +311,12 @@ impl EditorServices {
                 format!("{} cannot be undone, so an atomic batch cannot call it", request.api),
             );
         }
+        let _span = tracing::info_span!(
+            target: "acacia::editor_host",
+            "host_dispatch",
+            api = %request.api,
+        )
+        .entered();
         self.route_dispatches.set(self.route_dispatches.get() + 1);
         let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request).response;
         // An invocation's steps are timed and named by the invocation.

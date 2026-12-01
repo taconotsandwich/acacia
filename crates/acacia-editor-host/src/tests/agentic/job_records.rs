@@ -14,6 +14,9 @@ fn job(board: &Board, sequence: u64, status: AgenticJobStatus) -> AgenticJob {
         status,
         cancellation_requested: false,
         result: None,
+        queued_at_ms: 0,
+        started_at_ms: None,
+        duration_ms: None,
     }
 }
 
@@ -67,6 +70,12 @@ fn a_finished_job_outlives_its_session() {
         assert!(Instant::now() < deadline, "{job}");
         std::thread::sleep(Duration::from_millis(5));
     };
+    assert!(finished["queuedAtMs"].as_u64().is_some_and(|ms| ms > 0), "{finished}");
+    assert!(finished["startedAtMs"].as_u64().is_some(), "{finished}");
+    assert!(
+        finished["durationMs"].as_f64().is_some_and(|ms| ms >= 0.0),
+        "{finished}"
+    );
     first.stop().unwrap();
 
     let second = start_on(project.path());

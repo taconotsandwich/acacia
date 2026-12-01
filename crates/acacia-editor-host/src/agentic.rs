@@ -66,11 +66,18 @@ pub(crate) fn answer_off_thread(
 
 /// The answer of a tool that belongs to no run: nothing to wait for or observe.
 fn already_over(id: &str, value: Value) -> Value {
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
     json!(AgenticJob {
         job_id: id.to_owned(),
         status: AgenticJobStatus::Succeeded,
         cancellation_requested: false,
         result: Some(json!({"value":value})),
+        queued_at_ms: now_ms,
+        started_at_ms: Some(now_ms),
+        duration_ms: Some(0.0),
     })
 }
 

@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acacia_asset::{ImportActionIdentity, ImportManifest, ImportOutput, ImportRecord, ImportResult, Sha256Digest};
 use sha2::{Digest, Sha256};
@@ -34,10 +34,22 @@ const IO_CHUNK_BYTES: usize = 64 * 1024;
 
 static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(1);
 
+#[derive(Default)]
+struct HttpActionCacheCounters {
+    hits: AtomicU64,
+    misses: AtomicU64,
+    stores: AtomicU64,
+    bytes_downloaded: AtomicU64,
+    bytes_uploaded: AtomicU64,
+    fetch_ns: AtomicU64,
+    store_ns: AtomicU64,
+}
+
 pub(crate) struct HttpActionCacheTransport {
     endpoint: String,
     authorization: Option<HeaderValue>,
     agent: ureq::Agent,
+    counters: HttpActionCacheCounters,
 }
 
 impl HttpActionCacheTransport {
@@ -66,6 +78,7 @@ impl HttpActionCacheTransport {
             endpoint,
             authorization,
             agent,
+            counters: HttpActionCacheCounters::default(),
         })
     }
 
@@ -193,19 +206,19 @@ impl HttpActionCacheTransport {
         stream_validated_object(&mut response, object, &mut std::io::sink())
     }
 
-    fn upload_object(&self, object: &LocalObject) -> Result<(), ActionCacheError> {
+    fn upload_object(&self, object: &LocalObject) -> Result<u64, ActionCacheError> {
         let file = File::open(&object.path).map_err(|source| ActionCacheError::Io {
             operation: "open object for upload",
             source,
         })?;
         let response = self.put_file(&self.object_url(&object.descriptor.sha256), file, "object store")?;
         if response.status().is_success() {
-            return Ok(());
+            return Ok(object.descriptor.size_bytes);
         }
         if response.status().as_u16() == 412 {
             let existing = self.verify_remote_object(&object.descriptor);
             return match existing {
-                Ok(()) => Ok(()),
+                Ok(()) => Ok(0),
                 Err(ActionCacheError::ObjectSizeMismatch { .. })
                 | Err(ActionCacheError::ObjectDigestMismatch { .. }) => {
                     Err(ActionCacheError::ImmutableContentMismatch { resource: "object" })
@@ -219,7 +232,7 @@ impl HttpActionCacheTransport {
         })
     }
 
-    fn upload_descriptor(&self, action_digest: &Sha256Digest, descriptor: &[u8]) -> Result<(), ActionCacheError> {
+    fn upload_descriptor(&self, action_digest: &Sha256Digest, descriptor: &[u8]) -> Result<u64, ActionCacheError> {
         let response = self.put_bytes(
             &self.action_url(action_digest),
             "application/json",
@@ -227,14 +240,14 @@ impl HttpActionCacheTransport {
             "action store",
         )?;
         if response.status().is_success() {
-            return Ok(());
+            return Ok(descriptor.len() as u64);
         }
         if response.status().as_u16() == 412 {
             let existing = self
                 .fetch_descriptor_bytes(action_digest, false)?
                 .ok_or(ActionCacheError::ImmutableContentMismatch { resource: "action" })?;
             if existing == descriptor {
-                return Ok(());
+                return Ok(0);
             }
             return Err(ActionCacheError::ImmutableContentMismatch { resource: "action" });
         }
@@ -252,42 +265,84 @@ impl ActionCacheTransport for HttpActionCacheTransport {
         manifest: &ImportManifest,
         output_dir: &Path,
     ) -> Result<Option<CachedImport>, ActionCacheError> {
-        let action_digest = action.sha256();
-        let Some(bytes) = self.fetch_descriptor_bytes(&action_digest, true)? else {
-            return Ok(None);
-        };
-        let descriptor = validate_fetched_descriptor(&bytes, action, manifest)?;
-        require_output_directory(output_dir)?;
-        let mut objects = BTreeMap::new();
-        for object in &descriptor.objects {
-            let temp = self.fetch_object_to_temp(object, output_dir)?;
-            objects.insert(object.sha256.clone(), temp);
-        }
-        let result = materialize_result(&descriptor.record, &objects, output_dir)?;
-        Ok(Some(CachedImport {
-            record: descriptor.record,
-            result,
-        }))
+        let _span = tracing::info_span!(target: "acacia::import", "http_action_cache_fetch").entered();
+        let started = Instant::now();
+        let outcome = (|| {
+            let action_digest = action.sha256();
+            let Some(bytes) = self.fetch_descriptor_bytes(&action_digest, true)? else {
+                self.counters.misses.fetch_add(1, Ordering::Relaxed);
+                return Ok(None);
+            };
+            self.counters
+                .bytes_downloaded
+                .fetch_add(bytes.len() as u64, Ordering::Relaxed);
+            let descriptor = validate_fetched_descriptor(&bytes, action, manifest)?;
+            require_output_directory(output_dir)?;
+            let mut objects = BTreeMap::new();
+            for object in &descriptor.objects {
+                let temp = self.fetch_object_to_temp(object, output_dir)?;
+                self.counters
+                    .bytes_downloaded
+                    .fetch_add(object.size_bytes, Ordering::Relaxed);
+                objects.insert(object.sha256.clone(), temp);
+            }
+            let result = materialize_result(&descriptor.record, &objects, output_dir)?;
+            self.counters.hits.fetch_add(1, Ordering::Relaxed);
+            Ok(Some(CachedImport {
+                record: descriptor.record,
+                result,
+            }))
+        })();
+        self.counters
+            .fetch_ns
+            .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        outcome
     }
 
     fn store(&self, record: &ImportRecord, output_paths: &[PathBuf]) -> Result<(), ActionCacheError> {
-        validate_record_intrinsic(record)?;
-        let objects = local_objects(record, output_paths)?;
-        let descriptor = ActionDescriptor {
-            schema: DESCRIPTOR_SCHEMA,
-            record: record.clone(),
-            objects: objects.values().map(|object| object.descriptor.clone()).collect(),
-        };
-        let bytes = canonical_descriptor_bytes(&descriptor)?;
-        if bytes.len() as u64 > MAX_DESCRIPTOR_BYTES {
-            return Err(ActionCacheError::DescriptorTooLarge {
-                limit_bytes: MAX_DESCRIPTOR_BYTES,
-            });
+        let _span = tracing::info_span!(target: "acacia::import", "http_action_cache_store").entered();
+        let started = Instant::now();
+        let outcome = (|| {
+            validate_record_intrinsic(record)?;
+            let objects = local_objects(record, output_paths)?;
+            let descriptor = ActionDescriptor {
+                schema: DESCRIPTOR_SCHEMA,
+                record: record.clone(),
+                objects: objects.values().map(|object| object.descriptor.clone()).collect(),
+            };
+            let bytes = canonical_descriptor_bytes(&descriptor)?;
+            if bytes.len() as u64 > MAX_DESCRIPTOR_BYTES {
+                return Err(ActionCacheError::DescriptorTooLarge {
+                    limit_bytes: MAX_DESCRIPTOR_BYTES,
+                });
+            }
+            let mut uploaded_bytes = 0u64;
+            for object in objects.values() {
+                uploaded_bytes = uploaded_bytes.saturating_add(self.upload_object(object)?);
+            }
+            uploaded_bytes = uploaded_bytes.saturating_add(self.upload_descriptor(&record.action.sha256(), &bytes)?);
+            self.counters
+                .bytes_uploaded
+                .fetch_add(uploaded_bytes, Ordering::Relaxed);
+            self.counters.stores.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        })();
+        self.counters
+            .store_ns
+            .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
+        outcome
+    }
+
+    fn stats(&self) -> super::ActionCacheStats {
+        super::ActionCacheStats {
+            hits: self.counters.hits.load(Ordering::Relaxed),
+            misses: self.counters.misses.load(Ordering::Relaxed),
+            stores: self.counters.stores.load(Ordering::Relaxed),
+            bytes_downloaded: self.counters.bytes_downloaded.load(Ordering::Relaxed),
+            bytes_uploaded: self.counters.bytes_uploaded.load(Ordering::Relaxed),
+            fetch_ms: self.counters.fetch_ns.load(Ordering::Relaxed) as f64 / 1_000_000.0,
+            store_ms: self.counters.store_ns.load(Ordering::Relaxed) as f64 / 1_000_000.0,
         }
-        for object in objects.values() {
-            self.upload_object(object)?;
-        }
-        self.upload_descriptor(&record.action.sha256(), &bytes)
     }
 }
 

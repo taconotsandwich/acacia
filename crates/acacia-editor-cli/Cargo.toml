@@ -42,10 +42,12 @@ acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-project = { path = "../acacia-project" }
 clap = { version = "=4.6.7", features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 # The route sample table the threading differential walks lives in the host, so

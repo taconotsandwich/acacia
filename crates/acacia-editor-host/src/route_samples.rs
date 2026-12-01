@@ -77,15 +77,53 @@ pub fn mask_uuids(text: &str) -> String {
     String::from_utf8(masked).expect("masking splices ASCII only")
 }
 
+const TIMING_FIELDS: &[&str] = &["queuedAtMs", "startedAtMs", "durationMs"];
+
+fn mask_json_number_field(text: &str, key: &str) -> String {
+    let pattern = format!("\"{key}\":");
+    let bytes = text.as_bytes();
+    let pat = pattern.as_bytes();
+    let mut masked = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index..].starts_with(pat) {
+            masked.extend_from_slice(pat);
+            index += pat.len();
+            while index < bytes.len() && bytes[index] == b' ' {
+                masked.push(bytes[index]);
+                index += 1;
+            }
+            let num_start = index;
+            while index < bytes.len()
+                && (bytes[index].is_ascii_digit() || matches!(bytes[index], b'.' | b'-' | b'+' | b'e' | b'E'))
+            {
+                index += 1;
+            }
+            if index > num_start {
+                masked.extend_from_slice(b"\"<timing>\"");
+            }
+        } else {
+            masked.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(masked).expect("timing masking splices ASCII only")
+}
+
 /// The comparable form of an already encoded response line.
 ///
 /// Two independently built sessions cannot agree on the identity they mint at
 /// run time: the node and document ids that come from `Uuid::new_v4`, and the
-/// temporary directory each one records its recent projects under. Masking both
-/// keeps a differential about the transport -- does the far session answer what
-/// the near one answers -- instead of about randomness.
+/// temporary directory each one records its recent projects under, plus
+/// per-invocation job timing fields. Masking all of them keeps a differential
+/// about the transport -- does the far session answer what the near one answers
+/// -- instead of about randomness or timing jitter.
 pub fn comparable_line(line: &str, temp_token: &str) -> String {
-    mask_uuids(&line.replace(temp_token, "<session-temp>"))
+    let mut masked = mask_uuids(&line.replace(temp_token, "<session-temp>"));
+    for field in TIMING_FIELDS {
+        masked = mask_json_number_field(&masked, field);
+    }
+    masked
 }
 
 /// The comparable form of a response, encoded exactly as the wire encodes it.

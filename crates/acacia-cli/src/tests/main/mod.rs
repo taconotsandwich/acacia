@@ -284,10 +284,35 @@ fn help_uses_the_canonical_command_name_for_windows_executable_paths() {
             .err()
             .expect("help stops parsing");
         assert_eq!(help.kind(), clap::error::ErrorKind::DisplayHelp);
-        assert!(help.to_string().contains("Usage: acacia <COMMAND>"));
+        assert!(help.to_string().contains("Usage: acacia [OPTIONS] <COMMAND>"));
         let help = Cli::try_parse_from([executable, "pkg", "--help"])
             .err()
             .expect("subcommand help stops parsing");
-        assert!(help.to_string().contains("Usage: acacia pkg <COMMAND>"));
+        assert!(help.to_string().contains("Usage: acacia pkg [OPTIONS] <COMMAND>"));
     }
+}
+
+#[test]
+fn global_trace_out_parses_across_subcommands() {
+    let before = Cli::try_parse_from(["acacia", "--trace-out", "/tmp/cli.trace.json", "doctor"]).unwrap();
+    assert_eq!(before.trace_out, Some(PathBuf::from("/tmp/cli.trace.json")));
+    assert!(matches!(before.command, Commands::Doctor { .. }));
+
+    let after = Cli::try_parse_from(["acacia", "check", "--trace-out=/tmp/check.trace.json", "--json"]).unwrap();
+    assert_eq!(after.trace_out, Some(PathBuf::from("/tmp/check.trace.json")));
+    assert!(matches!(after.command, Commands::Check(args) if args.json));
+}
+
+#[cfg(feature = "build")]
+#[test]
+fn build_accepts_json_flag() {
+    let cli = Cli::try_parse_from(["acacia", "build", "--json"]).unwrap();
+    assert!(matches!(cli.command, Commands::Build { json: true, .. }));
+}
+
+#[cfg(feature = "import")]
+#[test]
+fn import_accepts_json_flag() {
+    let cli = Cli::try_parse_from(["acacia", "import", "--json"]).unwrap();
+    assert!(matches!(cli.command, Commands::Import { json: true, .. }));
 }

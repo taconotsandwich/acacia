@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,7 +34,8 @@ impl WorkerSupervisor {
         hooks: WorkerRequestHooks,
         control: ImportPreparationControl,
     ) -> Result<(Self, ImporterCatalog), WorkerStartupError> {
-        let pool = Arc::new(PoolShared::new(1));
+        let _span = tracing::info_span!(target: "acacia::import", "worker_spawn").entered();
+        let pool = Arc::new(PoolShared::new(1, 1));
         let (process, catalog, launch) = WorkerProcess::start(
             executable,
             initialization,
@@ -67,6 +69,7 @@ impl WorkerSupervisor {
         request: ImporterRequest,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, ImportFailure> {
+        let _span = tracing::info_span!(target: "acacia::import", "worker_ipc", importer = importer_id).entered();
         let target = self.initialization.target();
         if let Some(message) = invocation_contract_error(importer_id, &request, target) {
             return Err(failure::invalid_invocation(target, importer_id, &request, message));
@@ -127,6 +130,10 @@ impl WorkerSupervisor {
         self.config.max_workers().get()
     }
 
+    pub(crate) fn spawn_count(&self) -> u64 {
+        self.pool.spawn_count.load(Ordering::Relaxed)
+    }
+
     fn checkout(&self) -> Result<WorkerProcess, CheckoutError> {
         let started = Instant::now();
         loop {
@@ -174,6 +181,7 @@ impl WorkerSupervisor {
     }
 
     fn start_reserved_worker(&self) -> Result<WorkerProcess, CheckoutError> {
+        let _span = tracing::info_span!(target: "acacia::import", "worker_spawn").entered();
         let started = WorkerProcess::start(
             self.launch.executable(),
             &self.initialization,
@@ -183,7 +191,10 @@ impl WorkerSupervisor {
             &self.control,
         );
         let (process, catalog, _) = match started {
-            Ok(started) => started,
+            Ok(started) => {
+                self.pool.spawn_count.fetch_add(1, Ordering::Relaxed);
+                started
+            }
             Err(WorkerStartupError::Process(error)) => {
                 return Err(CheckoutError::Process(self.finish_failure(error)));
             }
@@ -224,10 +235,11 @@ impl Drop for WorkerSupervisor {
 struct PoolShared {
     state: Mutex<PoolState>,
     available: Condvar,
+    spawn_count: AtomicU64,
 }
 
 impl PoolShared {
-    fn new(workers: usize) -> Self {
+    fn new(workers: usize, initial_spawns: u64) -> Self {
         Self {
             state: Mutex::new(PoolState {
                 idle: Vec::new(),
@@ -236,6 +248,7 @@ impl PoolShared {
                 retirements: Vec::new(),
             }),
             available: Condvar::new(),
+            spawn_count: AtomicU64::new(initial_spawns),
         }
     }
 

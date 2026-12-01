@@ -14,14 +14,18 @@ struct Diagnostic {
     required: bool,
     available: bool,
     detail: String,
+    duration_ms: f64,
 }
 
 pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "doctor").entered();
+    let started = Instant::now();
     let current = std::env::current_dir()?;
     let project = project.or_else(|| current.join("acacia.toml").is_file().then_some(current.as_path()));
     let mut checks = Vec::new();
     let mut managed = false;
     if let Some(project) = project {
+        let project_started = Instant::now();
         let manifest = ProjectManifest::load(project);
         managed = project.join("assets/scripts/csharp").is_dir()
             || manifest
@@ -35,17 +39,20 @@ pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
                 Ok(manifest) => format!("{} ({})", manifest.project.name, project.display()),
                 Err(error) => error.to_string(),
             },
+            duration_ms: project_started.elapsed().as_secs_f64() * 1000.0,
         });
     }
     for (program, required) in [("cargo", true), ("rustc", true), ("dotnet", managed), ("git", false)] {
         checks.push(probe(program, required, project.unwrap_or(&current)));
     }
     let ready = checks.iter().all(|check| !check.required || check.available);
+    let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     if json {
         println!(
             "{}",
             serde_json::json!({
                 "ready": ready,
+                "duration_ms": duration_ms,
                 "host": { "os": std::env::consts::OS, "architecture": std::env::consts::ARCH },
                 "checks": checks,
             })
@@ -68,6 +75,8 @@ pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
 }
 
 fn probe(program: &str, required: bool, directory: &Path) -> Diagnostic {
+    let _span = tracing::info_span!(target: "acacia::cli", "doctor_probe", program).entered();
+    let started = Instant::now();
     let mut command = Command::new(program);
     command.arg("--version").current_dir(directory);
     let result = acacia_process_supervisor::run_captured(
@@ -89,5 +98,6 @@ fn probe(program: &str, required: bool, directory: &Path) -> Diagnostic {
         required,
         available,
         detail,
+        duration_ms: started.elapsed().as_secs_f64() * 1000.0,
     }
 }

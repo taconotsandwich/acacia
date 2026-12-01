@@ -18,6 +18,12 @@ use super::{
 };
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
+    let _span = tracing::info_span!(
+        target: "acacia::build",
+        "step_build_native_plugins",
+        target = ctx.target.as_str(),
+    )
+    .entered();
     ctx.script_reference_fields = ScriptReferenceFieldRegistry::new();
     ctx.native_plugin_outputs.clear();
     ctx.native_plugin_script_manifests.clear();

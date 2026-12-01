@@ -370,7 +370,9 @@ acacia-script-manifest = { path = "../acacia-script-manifest" }
 # `plugin` for the record slices this image's own scripts register into. No
 # dylib is loaded here; the scripts are already linked in.
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-process-supervisor = { path = "../acacia-process-supervisor", features = ["trace"] }
 serde_json.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
