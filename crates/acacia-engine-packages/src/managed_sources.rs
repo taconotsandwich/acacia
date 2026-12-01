@@ -1,8 +1,11 @@
+mod props_check;
+
 use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{feature_sync::EnginePackageSyncReport, managed_engine_package_define, package_spec};
+use props_check::props_condition_mismatches;
 
 pub const CATALOG_PATH: &str = "crates/acacia-engine-packages/catalog/managed-sources.toml";
 pub(crate) const CATALOG_TEXT: &str = include_str!("../catalog/managed-sources.toml");
@@ -199,9 +202,11 @@ impl ManagedProjectSources {
                         let terms = clause
                             .iter()
                             .map(|package| {
+                                let define = managed_engine_package_define(package);
                                 format!(
-                                    "$(AcaciaEnginePackageDefines.Contains('{}'))",
-                                    managed_engine_package_define(package),
+                                    "$([System.String]::Concat(';', \
+                                     '$(AcaciaEnginePackageDefines)', ';').Contains(';{};'))",
+                                    define,
                                 )
                             })
                             .collect::<Vec<_>>()
@@ -291,13 +296,14 @@ pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncRep
         };
         let drift = actual != expected;
         if write && drift {
-            std::fs::write(&path, expected).map_err(|error| format!("write {}: {error}", path.display()))?;
+            std::fs::write(&path, &expected).map_err(|error| format!("write {}: {error}", path.display()))?;
         }
         let mut mismatches = inventory
             .iter()
             .filter(|message| message.starts_with(&project.project))
             .cloned()
             .collect::<Vec<_>>();
+        mismatches.extend(props_condition_mismatches(root, project, &expected));
         if drift && !write {
             mismatches.push("managed source rules differ; run just packages sync --write".into());
         }

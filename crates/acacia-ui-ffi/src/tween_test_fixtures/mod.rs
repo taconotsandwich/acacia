@@ -1,7 +1,6 @@
-#[path = "ui_images.rs"]
 mod images;
-#[path = "ui_scene.rs"]
 mod scene;
+
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_ui_api::UiElementId;
@@ -10,6 +9,7 @@ use acacia_ui_mount::{UICanvas, UiDocumentStore};
 fn entity(bits: u64) -> Entity {
     Entity::new(bits as u32, (bits >> 32) as u32)
 }
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_install() -> u64 {
@@ -22,6 +22,7 @@ pub extern "C" fn acacia_test_tween_ui_install() -> u64 {
     })
     .unwrap_or(0)
 }
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_element(canvas: u64, second: u8, generation: u8) -> u64 {
@@ -45,6 +46,7 @@ pub extern "C" fn acacia_test_tween_ui_element(canvas: u64, second: u8, generati
     })
     .unwrap_or(0)
 }
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_value(canvas: u64, slot: u64, generation: u32, field: u8) -> f32 {
@@ -114,6 +116,7 @@ pub extern "C" fn acacia_test_tween_ui_value(canvas: u64, slot: u64, generation:
     })
     .unwrap_or(f32::NAN)
 }
+
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_ui_change(canvas: u64, change: u8) -> u8 {

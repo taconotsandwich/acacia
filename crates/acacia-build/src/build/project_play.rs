@@ -21,7 +21,6 @@ pub(super) fn inspect_project_scripts(
     plugins: &[ResolvedNativePlugin],
     target: TargetPlatform,
     target_triple: &str,
-    release: bool,
     server: bool,
 ) -> Result<ProjectScriptManifest, CliError> {
     let should_cancel = || {
@@ -34,7 +33,7 @@ pub(super) fn inspect_project_scripts(
         plugins,
         ProjectImageBuildOptions {
             target: Some(target_triple),
-            release,
+            release: false,
             server,
             mode: ScriptImageMode::Inspection,
             tests: ctx.test_host.is_some(),

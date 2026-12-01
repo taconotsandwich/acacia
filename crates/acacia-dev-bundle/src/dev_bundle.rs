@@ -208,6 +208,8 @@ fn build_bundle_with_options(
     build_bundle_bins(
         &root,
         options.release,
+        &plan.cli_features,
+        &plan.play_child_features,
         &plan.import_features,
         &plan.artifacts,
         &engine_identity,

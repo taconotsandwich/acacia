@@ -245,35 +245,35 @@
     <Compile Include="ZoneLayerMask.cs" />
     <Compile Include="ZoneProfile.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))))">
     <Compile Include="Animation2D/Animator2D.Playback.cs" />
     <Compile Include="Animation2D/Animator2D.cs" />
     <Compile Include="Animation2D/SpriteAnimationClip.cs" />
     <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Enablement/Animator2D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="Animation/AnimationCurve.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation/Playback.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Animation/Tasks/AnimationTaskBlackboard.cs" />
     <Compile Include="Animation/Tasks/AnimationTaskTypes.cs" />
     <Compile Include="Animation/Tasks/PlaybackTasks.cs" />
     <Compile Include="Animation/Tasks/TaskPlayback.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Animation2D/Tasks/SpriteTasks.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Animation3D/Tasks/PoseObserveTasks.cs" />
     <Compile Include="Animation3D/Tasks/PoseParameterTasks.cs" />
     <Compile Include="Animation3D/Tasks/PosePlaybackTasks.cs" />
     <Compile Include="Animation3D/Tasks/PoseTaskChoices.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation3D/AnimationClip3D.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
     <Compile Include="Animation3D/AnimationGraph.Binary.cs" />
@@ -295,10 +295,10 @@
     <Compile Include="Animation3D/MontageAsset.cs" />
     <Compile Include="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Animation3D/ImportedMorphBinding.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
     <Compile Include="Audio.cs" />
     <Compile Include="AudioAnalysisRead.cs" />
     <Compile Include="AudioAnalysisTypes.cs" />
@@ -426,7 +426,7 @@
     <Compile Include="AudioMusic.cs" />
     <Compile Include="AudioDelivery.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="Behavior/BehaviorContractException.cs" />
     <Compile Include="Behavior/BehaviorDebug.cs" />
     <Compile Include="Behavior/BehaviorDescriptor.cs" />
@@ -456,11 +456,11 @@
     <Compile Include="Gameplay/AgentBrain.Graph.cs" />
     <Compile Include="Gameplay/AgentBrain.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))))">
     <Compile Include="Cameras/CameraChannel.cs" />
     <Compile Include="Cameras/CinemachineGuards.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Cameras2D/CameraBlend2D.cs" />
     <Compile Include="Cameras2D/CameraBrain2D.cs" />
     <Compile Include="Cameras2D/CameraConfiner2D.cs" />
@@ -468,7 +468,7 @@
     <Compile Include="Cameras2D/CameraState2D.cs" />
     <Compile Include="Cameras2D/VirtualCamera2D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Cameras3D/CameraBlend3D.cs" />
     <Compile Include="Cameras3D/CameraBrain3D.cs" />
     <Compile Include="Cameras3D/CameraConfiner3D.cs" />
@@ -477,12 +477,12 @@
     <Compile Include="Cameras3D/SplineMath.cs" />
     <Compile Include="Cameras3D/VirtualCamera3D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH;'))))">
     <Compile Include="Cloth.cs" />
     <Compile Include="Enablement/Cloth.g.cs" />
     <Compile Include="ClothSkinningCoefficient.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
     <Compile Include="Collections/Aabb3D.cs" />
     <Compile Include="Collections/BvhTree.cs" />
     <Compile Include="Collections/Handles.cs" />
@@ -494,12 +494,12 @@
     <Compile Include="Collections/SpatialMap.cs" />
     <Compile Include="Collections/ValueMarshal.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
     <Compile Include="Rendering/AsyncGPUReadback.cs" />
     <Compile Include="Rendering/ComputeBuffer.cs" />
     <Compile Include="Rendering/ComputeShader.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
     <Compile Include="Environments/AtmosphereMedium.cs" />
     <Compile Include="Enablement/Atmosphere.g.cs" />
@@ -510,7 +510,7 @@
     <Compile Include="Enablement/VolumetricFog.g.cs" />
     <Compile Include="Enablement/VolumetricClouds.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_INPUT'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
     <Compile Include="ControlScheme.cs" />
     <Compile Include="Gamepad.cs" />
     <Compile Include="Input.cs" />
@@ -563,7 +563,7 @@
     <Compile Include="TextInputSession.cs" />
     <Compile Include="Touchscreen.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))))">
     <Compile Include="Lighting2D/AmbientLight2D.cs" />
     <Compile Include="Enablement/AmbientLight2D.g.cs" />
     <Compile Include="Lighting2D/DirectionalLight2D.cs" />
@@ -575,7 +575,7 @@
     <Compile Include="Lighting2D/ShadowCaster2D.cs" />
     <Compile Include="Enablement/ShadowCaster2D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;'))))">
     <Compile Include="Navigation2D/NavMeshBuilder2D.cs" />
     <Compile Include="Navigation2D/NavigationWorld2D.cs" />
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
@@ -587,12 +587,12 @@
     <Compile Include="Enablement/NavMeshSurface2D.g.cs" />
     <Compile Include="Navigation2D/NavPath2D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION;'))))">
     <Compile Include="Navigation/NavDebugConfig.cs" />
     <Compile Include="Navigation/NavAreaCosts.cs" />
     <Compile Include="Navigation/NavigationGuards.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
     <Compile Include="Navigation/NavMeshBuilder3D.cs" />
     <Compile Include="Navigation/NavMeshStats3D.cs" />
     <Compile Include="Navigation/TiledNavMesh.cs" />
@@ -607,7 +607,7 @@
     <Compile Include="Navigation3D/NavPath3D.cs" />
     <Compile Include="OffMeshLinkData.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
     <Compile Include="NativeMethodsNet.cs" />
     <Compile Include="NativeMethodsNetInterest.cs" />
     <Compile Include="NativeMethodsServer.cs" />
@@ -647,7 +647,7 @@
     <Compile Include="NetworkingAttributes.cs" />
     <Compile Include="ScriptRuntime.Rpc.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))))">
     <Compile Include="Particles2D/CpuParticleSystem2D.cs" />
     <Compile Include="Particles2D/GpuParticleSystem2D.cs" />
     <Compile Include="Particles2D/Particle2D.cs" />
@@ -656,7 +656,7 @@
     <Compile Include="Particles2D/ParticleSystemNative2D.cs" />
     <Compile Include="Enablement/ParticleSystem2D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))))">
     <Compile Include="Particles/ParticleEventDispatcher.cs" />
     <Compile Include="Particles/ParticleEvents.cs" />
     <Compile Include="Particles/ParticleParameter.cs" />
@@ -664,7 +664,7 @@
     <Compile Include="Particles/Particles.cs" />
     <Compile Include="Particles/ParticleSystemNative.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))))">
     <Compile Include="Particles3D/CpuParticleSystem3D.cs" />
     <Compile Include="Particles3D/GpuParticleSystem3D.cs" />
     <Compile Include="Particles3D/Particle3D.cs" />
@@ -673,7 +673,7 @@
     <Compile Include="Particles3D/ParticleSystemNative3D.cs" />
     <Compile Include="Enablement/ParticleSystem3D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="Persistence/AutoSaveConfig.cs" />
     <Compile Include="Persistence/Options.cs" />
     <Compile Include="Persistence/OptionsAttribute.cs" />
@@ -686,7 +686,7 @@
     <Compile Include="Persistence/SaveSystem.State.cs" />
     <Compile Include="Persistence/SaveSystem.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))))">
     <Compile Include="CharacterController2D.cs" />
     <Compile Include="Enablement/CharacterController2D.g.cs" />
     <Compile Include="Collider2D.cs" />
@@ -703,7 +703,7 @@
     <Compile Include="Enablement/Rigidbody2D.g.cs" />
     <Compile Include="SpringJoint2D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
     <Compile Include="BoxCollider3D.cs" />
     <Compile Include="CapsuleCollider3D.cs" />
     <Compile Include="CharacterController3D.cs" />
@@ -730,10 +730,10 @@
     <Compile Include="SphericalJoint3D.cs" />
     <Compile Include="SpringJoint3D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_POST'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRenderPipeline.BuiltInFeatures.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="Rendering/Graphics.cs" />
     <Compile Include="Rendering/GraphicsCapabilitiesInfo.cs" />
     <Compile Include="Rendering/GraphicsRuntimeInfo.cs" />
@@ -744,7 +744,7 @@
     <Compile Include="Rendering/ScreenCapture.cs" />
     <Compile Include="Rendering/Texture.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Cameras2D/Camera2D.cs" />
     <Compile Include="Enablement/Camera2D.g.cs" />
     <Compile Include="Rendering/Sprite.cs" />
@@ -753,14 +753,14 @@
     <Compile Include="Rendering2D/SpriteRenderer.cs" />
     <Compile Include="SpriteRendererNativeMethods.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Rendering/AcaciaRenderPipeline.NativeConfig.cs" />
     <Compile Include="Rendering/AcaciaRenderPipeline.PipelineFeatures.cs" />
     <Compile Include="Rendering/AcaciaRenderPipeline.RendererTypes.cs" />
     <Compile Include="Rendering/AcaciaRenderPipeline.Validation.cs" />
     <Compile Include="Rendering/AcaciaRenderPipeline.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Cameras3D/Camera3D.cs" />
     <Compile Include="Cameras3D/Camera3D.Exposure.cs" />
     <Compile Include="Cameras3D/Camera3D.Rendering.cs" />
@@ -816,14 +816,14 @@
     <Compile Include="Rendering3D/SkinnedMeshRenderer3D.cs" />
     <Compile Include="Rendering3D/TrailRenderer3D.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
     <Compile Include="Terrain2D/Terrain2D.cs" />
     <Compile Include="Terrain2D/ShapePoint.cs" />
     <Compile Include="Terrain2D/ShapeOutline.cs" />
     <Compile Include="Terrain2D/Terrain2DAssets.cs" />
     <Compile Include="Enablement/Terrain2D.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
     <Compile Include="Terrain3D/StreamingConfig.cs" />
     <Compile Include="Terrain3D/Terrain3D.SamplingAndTiles.cs" />
     <Compile Include="Terrain3D/Terrain3D.cs" />
@@ -834,13 +834,13 @@
     <Compile Include="Terrain3D/TerrainStreamingSource.cs" />
     <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;'))))">
     <Compile Include="Tilemap2D/Tilemap2D.cs" />
     <Compile Include="Enablement/Tilemap2D.g.cs" />
     <Compile Include="Tilemap2D/TilemapAssets.cs" />
     <Compile Include="Tilemap2D/TileData.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">
     <Compile Include="Tilemap3D/CellOrientation.cs" />
     <Compile Include="Tilemap3D/CellValues.cs" />
     <Compile Include="Tilemap3D/TileCell3D.cs" />
@@ -850,7 +850,7 @@
     <Compile Include="Enablement/Tilemap3D.g.cs" />
     <Compile Include="Tilemap3D/Tilemap3DAssets.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="Timeline/AnimationOverrideBinder.cs" />
     <Compile Include="Timeline/AnimationPropertyAttribute.cs" />
     <Compile Include="Timeline/AudioTrackBinder.cs" />
@@ -906,7 +906,7 @@
     <Compile Include="Timeline/TrackTypeId.cs" />
     <Compile Include="Timeline/WrapMode.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
     <Compile Include="Tweening/Ease.cs" />
     <Compile Include="Tweening/EaseEvaluator.cs" />
     <Compile Include="Tweening/LoopMode.cs" />
@@ -938,19 +938,19 @@
     <Compile Include="Tweening/TweenTarget.cs" />
     <Compile Include="Tweening/TweenTargets.Output.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
     <Compile Include="Tweening/TweenTargets.Audio.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Tweening/TweenTargets.Material.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Tweening/TweenTargets.UI.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Tweening/TweenTargets.Camera.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="UI/FontAsset.cs" />
     <Compile Include="UI/TextRenderer.cs" />
     <Compile Include="Enablement/TextRenderer.g.cs" />
@@ -988,14 +988,14 @@
     <Compile Include="UI/UiWire.Direct.cs" />
     <Compile Include="UI/UiWire.Property.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;'))))">
     <Compile Include="Video/VideoAbi.cs" />
     <Compile Include="Video/VideoEvents.cs" />
     <Compile Include="Video/VideoPlayback.cs" />
     <Compile Include="VideoControlNativeMethods.cs" />
     <Compile Include="VideoEventNativeMethods.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WATER'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WATER;'))))">
     <Compile Include="Water/Water.cs" />
     <Compile Include="Water/WaterSample.cs" />
     <Compile Include="Water/WaterSurface.cs" />
@@ -1003,7 +1003,7 @@
     <Compile Include="Enablement/WaterSurface.g.cs" />
     <Compile Include="Enablement/Buoyancy.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW'))))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
     <Compile Include="Cursor.cs" />
     <Compile Include="CursorLockMode.cs" />
     <Compile Include="CursorMode.cs" />

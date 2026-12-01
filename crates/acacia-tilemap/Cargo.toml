@@ -14,12 +14,11 @@ tilemap2d = [
     "acacia-node/dimension-2d",
 ]
 authoring = [
-    "tilemap2d",
     "dep:toml",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-node/authoring",
-    "acacia-render2d/authoring",
+    "acacia-render2d?/authoring",
 ]
 # Presentation is the default client surface. Dedicated servers disable
 # defaults and retain only assets, hydration, descriptors, and optional

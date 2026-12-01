@@ -124,7 +124,6 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
             &script_plugins,
             host,
             &host_triple,
-            release,
             ctx.is_server(),
         )?;
         merge_script_reference_fields(

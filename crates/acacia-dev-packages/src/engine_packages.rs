@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use acacia_engine_packages::{
-    editor_build_profile_root, editor_cargo_features_for_packages,
+    CargoFeatureContext, cargo_features_for_packages, editor_build_profile_root, editor_cargo_features_for_packages,
     feature_sync::{engine_package_contract_report, resolve_editor_build_plan},
     managed_engine_package_defines,
 };
@@ -181,6 +181,11 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
     let profile_root = editor_build_profile_root(&root);
     let plan = resolve_editor_build_plan(&profile_root, &options.engine_profile)?;
     let cargo_features = editor_cargo_features_for_packages(&plan.packages);
+    let editor_cli_cargo_features = cargo_features_for_packages(CargoFeatureContext::EditorCli, &plan.packages);
+    let play_child_cargo_features = cargo_features_for_packages(CargoFeatureContext::PlayChild, &plan.packages);
+    let cli_cargo_features = cargo_features_for_packages(CargoFeatureContext::Cli, &plan.packages);
+    let import_cargo_features = cargo_features_for_packages(CargoFeatureContext::Import, &plan.packages);
+    let runtime_cargo_features = cargo_features_for_packages(CargoFeatureContext::Runtime, &plan.packages);
     if let Some(path) = &options.manifest_out {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
@@ -204,37 +209,82 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
                     "enabled": plan.packages.enabled(),
                     "managedDefines": managed_engine_package_defines(&plan.packages),
                     "cargoFeatures": cargo_features,
+                    "editorCliCargoFeatures": editor_cli_cargo_features,
+                    "playChildCargoFeatures": play_child_cargo_features,
+                    "cliCargoFeatures": cli_cargo_features,
+                    "importCargoFeatures": import_cargo_features,
+                    "runtimeCargoFeatures": runtime_cargo_features,
                     "manifest": plan.manifest,
                 })
             );
         }
         EditorBuildPlanFormat::Shell => {
-            println!("source={}", plan.source);
-            println!("mode={}", plan.mode);
-            println!("profile_name={}", plan.profile_name.unwrap_or_default());
+            println!("source={}", shell_quote(&plan.source));
+            println!("mode={}", shell_quote(&plan.mode));
+            println!(
+                "profile_name={}",
+                shell_quote(plan.profile_name.as_deref().unwrap_or_default())
+            );
             println!(
                 "bundle_artifacts={}",
-                plan.bundle_artifacts
-                    .iter()
-                    .map(|artifact| artifact.as_str())
-                    .collect::<Vec<_>>()
-                    .join(",")
+                shell_quote(
+                    &plan
+                        .bundle_artifacts
+                        .iter()
+                        .map(|artifact| artifact.as_str())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                )
             );
             println!(
                 "manifest_path={}",
-                options
-                    .manifest_out
-                    .as_ref()
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default()
+                shell_quote(
+                    &options
+                        .manifest_out
+                        .as_ref()
+                        .map(|path| path.display().to_string())
+                        .unwrap_or_default()
+                )
             );
-            println!("managed_defines={}", managed_engine_package_defines(&plan.packages));
-            println!("requested={}", plan.packages.requested().join(","));
-            println!("enabled={}", plan.packages.enabled().join(","));
-            println!("cargo_features={}", cargo_features.join(","));
+            println!(
+                "managed_defines={}",
+                shell_quote(&managed_engine_package_defines(&plan.packages))
+            );
+            println!("requested={}", shell_quote(&plan.packages.requested().join(",")));
+            println!("enabled={}", shell_quote(&plan.packages.enabled().join(",")));
+            println!("cargo_features={}", shell_quote(&cargo_features.join(",")));
+            println!(
+                "editor_cli_cargo_features={}",
+                shell_quote(&editor_cli_cargo_features.join(","))
+            );
+            println!(
+                "play_child_cargo_features={}",
+                shell_quote(&play_child_cargo_features.join(","))
+            );
+            println!("cli_cargo_features={}", shell_quote(&cli_cargo_features.join(",")));
+            println!(
+                "import_cargo_features={}",
+                shell_quote(&import_cargo_features.join(","))
+            );
+            println!(
+                "runtime_cargo_features={}",
+                shell_quote(&runtime_cargo_features.join(","))
+            );
         }
     }
     Ok(())
+}
+
+pub(crate) fn shell_quote(value: &str) -> String {
+    if !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-.,/:=@".contains(&byte))
+    {
+        value.to_string()
+    } else {
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
 }
 
 fn print_editor_build_plan_help() {
