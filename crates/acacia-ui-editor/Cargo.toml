@@ -4,17 +4,29 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
 [features]
-host = ["dep:acacia-editor", "dep:acacia-import", "dep:acacia-project"]
+host = [
+    "dep:acacia-editor",
+    "dep:acacia-import",
+    "dep:acacia-inspection",
+    "dep:acacia-project",
+    "dep:acacia-ui-mount",
+    "dep:base64",
+]
 shell = [
     "host",
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-rs",
     "dep:acacia-editor-ui",
     "dep:acacia-editor-host",
     "dep:acacia-app",
     "dep:acacia-ecs",
     "dep:acacia-loader",
+    "dep:acacia-script-rs",
     "dep:acacia-ui-script",
-    "dep:acacia-ui-mount",
     "dep:acacia-ui-core",
     "dep:acacia-window",
 ]
@@ -59,6 +71,10 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 glam = { workspace = true, optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-inspection = { path = "../acacia-inspection", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+base64 = { workspace = true, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
@@ -81,16 +97,25 @@ uuid.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+acacia-ui = { path = "../acacia-ui" }
 acacia-ui-draw = { path = "../acacia-ui-draw" }
+acacia-ui-mount = { path = "../acacia-ui-mount", features = ["test-support"] }
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
+acacia-editor-play = { path = "../acacia-editor-play" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["ui-fixtures"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 tempfile.workspace = true
 toml_edit.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
+
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [lints]
 workspace = true

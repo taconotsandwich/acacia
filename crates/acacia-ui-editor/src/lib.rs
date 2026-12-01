@@ -4,6 +4,8 @@ pub mod authoring_source;
 pub mod designer;
 #[cfg(feature = "host")]
 mod host;
+#[cfg(feature = "host")]
+pub mod live_debugger;
 #[cfg(feature = "runtime")]
 mod play;
 #[cfg(feature = "host")]

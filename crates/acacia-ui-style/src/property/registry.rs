@@ -582,3 +582,7 @@ mod space_tests;
 #[cfg(test)]
 #[path = "../tests/property/registry/read.rs"]
 mod read_tests;
+
+#[cfg(test)]
+#[path = "../tests/property/registry/format.rs"]
+mod format_tests;

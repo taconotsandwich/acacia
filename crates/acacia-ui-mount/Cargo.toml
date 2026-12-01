@@ -15,9 +15,10 @@ test-support = ["dep:acacia-ui-compiler", "acacia-ui-compiler/authoring", "acaci
 
 [dependencies]
 serde = { workspace = true }
+uuid.workspace = true
 postcard = { workspace = true }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-binary = { path = "../acacia-binary" }
+acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
@@ -40,7 +41,6 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 [dev-dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-uuid.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The work counters read the style resolver's match attempts.
 acacia-ui-style = { path = "../acacia-ui-style", features = ["test-support"] }

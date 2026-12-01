@@ -105,6 +105,38 @@ acacia_editor_protocol::route_group! {
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
         notes: ["Errors when the asset is not a UIDocument source, existing data-acacia-id values are duplicated, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
     }
+    UI_LIVE_DEBUGGER_INSPECT => LiveDebuggerInspect {
+        api: "Acacia.Editor.UI.LiveDebugger.Inspect",
+        kind: CommandValue,
+        binding: acacia_editor_protocol::routes::RouteBinding::Host(
+            acacia_editor_protocol::routes::HostRoute::Package(
+                acacia_editor_protocol::routes::PackageRoute {
+                    package: "acacia-ui",
+                    operation: "LiveDebuggerInspect",
+                },
+            ),
+        ),
+        description: "Inspect live mounted UI canvases, element trees, interaction states, geometry, and \
+            computed styles in the active Play session over InspectionTransport.",
+        arguments: [
+            ("canvas", "string", false, "Optional canvas entity UUID filter."),
+            ("node", "integer", false, "Optional node index for detailed computed styles."),
+            ("elementId", "string", false, "Optional data-acacia-id or HTML id fallback selector."),
+            ("styleMode", "string", false, "Per-element computed style detail: non_initial, summary, or all."),
+            ("styleFilter", "string", false, "Optional case-insensitive CSS property substring filter."),
+            ("includeHidden", "boolean", false, "Whether hidden or display:none elements are included."),
+        ],
+        result: "object: { status: \"ok\", session, frame, canvases } | { status: \"unavailable\", reason, detail }",
+        requirements: [
+            acacia_editor_protocol::routes::RouteRequirement::OpenProject,
+            acacia_editor_protocol::routes::RouteRequirement::EnginePackage("acacia-ui"),
+        ],
+        refresh: [],
+        notes: [
+            "Talks exclusively through the Play InspectionTransport domain acacia.ui and returns unavailable \
+             when Play is not active.",
+        ],
+    }
 
 }
 const CREATE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =

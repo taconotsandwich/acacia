@@ -1,0 +1,751 @@
+//! Canonical CSS value formatting for [`CssProperty`] declarations.
+
+use std::fmt;
+
+use crate::property::registry::descriptor;
+
+use super::declaration::CssProperty;
+use super::{
+    AlignContent, AlignItems, Appearance, BackgroundBox, BlendMode, BoxSizing, Color, ColorOrCurrent, ContainerType,
+    Cursor, Direction, Display, FillMode, FillRule, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent,
+    GridAutoFlow, ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
+    PlaybackDirection, PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength,
+    ScrollbarTrackPress, ScrollbarVisibility, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TimingFunction,
+    TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+};
+
+mod compound;
+
+impl CssProperty {
+    /// Formats this declaration's value as valid CSS text.
+    pub fn format_css(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl fmt::Display for CssProperty {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&format_property(self))
+    }
+}
+
+fn format_property(property: &CssProperty) -> String {
+    match property {
+        CssProperty::Display(value) => fmt_display(*value).to_string(),
+        CssProperty::FlexDirection(value) => fmt_flex_direction(*value).to_string(),
+        CssProperty::JustifyContent(value) => fmt_justify_content(*value).to_string(),
+        CssProperty::AlignItems(value) => fmt_align_items(*value).to_string(),
+        CssProperty::AlignSelf(value) => value.map_or_else(|| "auto".to_string(), |v| fmt_align_items(v).to_string()),
+        CssProperty::FlexGrow(value) | CssProperty::FlexShrink(value) | CssProperty::Opacity(value) => fmt_num(*value),
+        CssProperty::HitTestAlpha(value) => fmt_num(*value),
+        CssProperty::FlexBasis(value) => fmt_len_auto(*value),
+        CssProperty::FlexWrap(value) => fmt_flex_wrap(*value).to_string(),
+        CssProperty::AlignContent(value) => fmt_align_content(*value).to_string(),
+        CssProperty::RowGap(value) | CssProperty::ColumnGap(value) => fmt_len(*value),
+        CssProperty::Order(value) => value.to_string(),
+        CssProperty::Width(value)
+        | CssProperty::Height(value)
+        | CssProperty::MinWidth(value)
+        | CssProperty::MaxWidth(value)
+        | CssProperty::MinHeight(value)
+        | CssProperty::MaxHeight(value) => fmt_len_auto(*value),
+        CssProperty::BoxSizing(value) => match value {
+            BoxSizing::ContentBox => "content-box",
+            BoxSizing::BorderBox => "border-box",
+        }
+        .to_string(),
+        CssProperty::AspectRatio(value) => value.map_or_else(|| "auto".to_string(), fmt_num),
+        CssProperty::MarginTop(value)
+        | CssProperty::MarginRight(value)
+        | CssProperty::MarginBottom(value)
+        | CssProperty::MarginLeft(value) => fmt_len_auto(*value),
+        CssProperty::PaddingTop(value)
+        | CssProperty::PaddingRight(value)
+        | CssProperty::PaddingBottom(value)
+        | CssProperty::PaddingLeft(value)
+        | CssProperty::BorderTopWidth(value)
+        | CssProperty::BorderRightWidth(value)
+        | CssProperty::BorderBottomWidth(value)
+        | CssProperty::BorderLeftWidth(value)
+        | CssProperty::BorderTopLeftRadius(value)
+        | CssProperty::BorderTopRightRadius(value)
+        | CssProperty::BorderBottomRightRadius(value)
+        | CssProperty::BorderBottomLeftRadius(value) => fmt_len(*value),
+        CssProperty::Color(value)
+        | CssProperty::BackgroundColor(value)
+        | CssProperty::BorderTopColor(value)
+        | CssProperty::BorderRightColor(value)
+        | CssProperty::BorderBottomColor(value)
+        | CssProperty::BorderLeftColor(value)
+        | CssProperty::Fill(value) => fmt_color(*value),
+        CssProperty::FontFamily(value) => fmt_font_family(value),
+        CssProperty::FontSize(value) => fmt_len(*value),
+        CssProperty::FontWeight(value) => value.to_string(),
+        CssProperty::LineHeight(value) => match value {
+            LineHeight::Normal => "normal".to_string(),
+            LineHeight::Number(n) => fmt_num(*n),
+            LineHeight::Px(px) => format!("{}px", fmt_num(*px)),
+            LineHeight::Percent(pct) => format!("{}%", fmt_num(*pct)),
+        },
+        CssProperty::LetterSpacing(value) | CssProperty::WordSpacing(value) => match value {
+            TextSpacing::Normal => "normal".to_string(),
+            TextSpacing::Px(px) => format!("{}px", fmt_num(*px)),
+        },
+        CssProperty::TextAlign(value) => match value {
+            TextAlign::Left => "left",
+            TextAlign::Center => "center",
+            TextAlign::Right => "right",
+            TextAlign::Justify => "justify",
+        }
+        .to_string(),
+        CssProperty::WhiteSpace(value) => match value {
+            WhiteSpace::Normal => "normal",
+            WhiteSpace::Nowrap => "nowrap",
+            WhiteSpace::Pre => "pre",
+            WhiteSpace::PreWrap => "pre-wrap",
+            WhiteSpace::PreLine => "pre-line",
+            WhiteSpace::BreakSpaces => "break-spaces",
+        }
+        .to_string(),
+        CssProperty::OverflowWrap(value) => match value {
+            OverflowWrap::Normal => "normal",
+            OverflowWrap::BreakWord => "break-word",
+            OverflowWrap::Anywhere => "anywhere",
+        }
+        .to_string(),
+        CssProperty::WordBreak(value) => match value {
+            WordBreak::Normal => "normal",
+            WordBreak::BreakAll => "break-all",
+            WordBreak::KeepAll => "keep-all",
+        }
+        .to_string(),
+        CssProperty::TextOverflow(value) => match value {
+            TextOverflow::Clip => "clip",
+            TextOverflow::Ellipsis => "ellipsis",
+        }
+        .to_string(),
+        CssProperty::TextDecorationLine(value) => fmt_text_decoration_line(*value),
+        CssProperty::TextDecorationColor(value)
+        | CssProperty::OutlineColor(value)
+        | CssProperty::TextStrokeColor(value) => fmt_color_or_current(*value),
+        CssProperty::TextDecorationThickness(value) => match value {
+            TextDecorationThickness::Auto => "auto".to_string(),
+            TextDecorationThickness::Px(px) => format!("{}px", fmt_num(*px)),
+        },
+        CssProperty::TextDecorationStyle(value) => match value {
+            TextDecorationStyle::Solid => "solid",
+            TextDecorationStyle::Double => "double",
+            TextDecorationStyle::Dotted => "dotted",
+            TextDecorationStyle::Dashed => "dashed",
+            TextDecorationStyle::Wavy => "wavy",
+        }
+        .to_string(),
+        CssProperty::Direction(value) => match value {
+            Direction::Auto => "auto",
+            Direction::Ltr => "ltr",
+            Direction::Rtl => "rtl",
+        }
+        .to_string(),
+        CssProperty::TextTransform(value) => match value {
+            TextTransform::None => "none",
+            TextTransform::Uppercase => "uppercase",
+            TextTransform::Lowercase => "lowercase",
+            TextTransform::Capitalize => "capitalize",
+        }
+        .to_string(),
+        CssProperty::FontStyle(value) => match value {
+            FontStyle::Normal => "normal",
+            FontStyle::Italic => "italic",
+            FontStyle::Oblique => "oblique",
+        }
+        .to_string(),
+        CssProperty::PlaceholderColor(value) => match value {
+            PlaceholderColor::Auto => "auto".to_string(),
+            PlaceholderColor::Color(color) => fmt_color(*color),
+        },
+        CssProperty::OverflowX(value) | CssProperty::OverflowY(value) => match value {
+            Overflow::Visible => "visible",
+            Overflow::Hidden => "hidden",
+            Overflow::Clip => "clip",
+            Overflow::Scroll => "scroll",
+            Overflow::Auto => "auto",
+        }
+        .to_string(),
+        CssProperty::OverscrollBehaviorX(value) | CssProperty::OverscrollBehaviorY(value) => match value {
+            Overscroll::Auto => "auto",
+            Overscroll::Contain => "contain",
+            Overscroll::None => "none",
+        }
+        .to_string(),
+        CssProperty::ScrollbarVisibility(value) => match value {
+            ScrollbarVisibility::Auto => "auto",
+            ScrollbarVisibility::Always => "always",
+            ScrollbarVisibility::Hidden => "hidden",
+        }
+        .to_string(),
+        CssProperty::ScrollbarSize(value)
+        | CssProperty::ScrollbarThumbSize(value)
+        | CssProperty::ScrollbarHoverThumbSize(value)
+        | CssProperty::ScrollbarThumbMinLength(value)
+        | CssProperty::ScrollbarTrackInset(value)
+        | CssProperty::ScrollbarThumbInset(value)
+        | CssProperty::ScrollbarRadius(value)
+        | CssProperty::ScrollbarButtonBreadth(value)
+        | CssProperty::ScrollbarButtonLength(value)
+        | CssProperty::ScrollbarButtonInset(value)
+        | CssProperty::ScrollbarButtonRadius(value)
+        | CssProperty::ScrollbarButtonTipRadius(value)
+        | CssProperty::ScrollbarActiveButtonShrink(value)
+        | CssProperty::ScrollbarButtonStep(value) => fmt_scrollbar_length(*value),
+        CssProperty::ScrollbarThumbColor(value)
+        | CssProperty::ScrollbarTrackColor(value)
+        | CssProperty::ScrollbarHoverTrackColor(value)
+        | CssProperty::ScrollbarButtonColor(value)
+        | CssProperty::ScrollbarHoverButtonColor(value)
+        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_scrollbar_color(*value),
+        CssProperty::ScrollbarButtonShape(value) => match value {
+            ScrollbarButtonShape::None => "none",
+            ScrollbarButtonShape::Triangle => "triangle",
+        }
+        .to_string(),
+        CssProperty::ScrollbarTrackPress(value) => match value {
+            ScrollbarTrackPress::Page => "page",
+            ScrollbarTrackPress::Drag => "drag",
+        }
+        .to_string(),
+        CssProperty::ScrollbarTransition(value) => compound::fmt_scrollbar_transition(value),
+        CssProperty::ContainerType(value) => match value {
+            ContainerType::Normal => "normal",
+            ContainerType::InlineSize => "inline-size",
+            ContainerType::Size => "size",
+        }
+        .to_string(),
+        CssProperty::ContainerName(value) => value.as_deref().unwrap_or("none").to_string(),
+        CssProperty::PointerEvents(value) => match value {
+            PointerEvents::Auto => "auto",
+            PointerEvents::None => "none",
+            PointerEvents::BoxOnly => "box-only",
+            PointerEvents::BoxNone => "box-none",
+        }
+        .to_string(),
+        CssProperty::Appearance(value) => match value {
+            Appearance::Auto => "auto",
+            Appearance::None => "none",
+        }
+        .to_string(),
+        CssProperty::UserSelect(value) => match value {
+            UserSelect::Auto => "auto",
+            UserSelect::None => "none",
+            UserSelect::Text => "text",
+            UserSelect::All => "all",
+        }
+        .to_string(),
+        CssProperty::Visibility(value) => match value {
+            Visibility::Visible => "visible",
+            Visibility::Hidden => "hidden",
+        }
+        .to_string(),
+        CssProperty::Cursor(value) => fmt_cursor(value),
+        CssProperty::TouchAction(value) => fmt_touch_action(*value).to_string(),
+        CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
+            compound::fmt_track_components(value)
+        }
+        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => match (value.start, value.end) {
+            (None, None) => "auto".to_string(),
+            (Some(s), None) => s.to_string(),
+            (None, Some(e)) => format!("auto / {e}"),
+            (Some(s), Some(e)) => format!("{s} / {e}"),
+        },
+        CssProperty::GridAutoColumns(value) | CssProperty::GridAutoRows(value) => compound::fmt_track_sizes(value),
+        CssProperty::GridAutoFlow(value) => match value {
+            GridAutoFlow::Row => "row",
+            GridAutoFlow::Column => "column",
+            GridAutoFlow::RowDense => "row dense",
+            GridAutoFlow::ColumnDense => "column dense",
+        }
+        .to_string(),
+        CssProperty::Position(value) => match value {
+            Position::Static => "static",
+            Position::Relative => "relative",
+            Position::Absolute => "absolute",
+        }
+        .to_string(),
+        CssProperty::ZIndex(value) => match value {
+            ZIndex::Auto => "auto".to_string(),
+            ZIndex::Integer(n) => n.to_string(),
+        },
+        CssProperty::Top(value) | CssProperty::Right(value) | CssProperty::Bottom(value) | CssProperty::Left(value) => {
+            fmt_len_auto(*value)
+        }
+        CssProperty::TransitionProperty(targets) => {
+            if targets.is_empty() {
+                "none".to_string()
+            } else {
+                targets
+                    .iter()
+                    .map(|target| match target {
+                        crate::transition::TransitionTarget::All => "all".to_string(),
+                        crate::transition::TransitionTarget::Longhands(ids) => fmt_transition_longhands(ids),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        }
+        CssProperty::TransitionDuration(secs)
+        | CssProperty::TransitionDelay(secs)
+        | CssProperty::AnimationDuration(secs)
+        | CssProperty::AnimationDelay(secs) => {
+            if secs.is_empty() {
+                "0s".to_string()
+            } else {
+                secs.iter()
+                    .map(|s| format!("{}s", fmt_num(*s)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        }
+        CssProperty::TransitionTimingFunction(list) | CssProperty::AnimationTimingFunction(list) => list
+            .iter()
+            .map(|tf| fmt_timing_function(*tf))
+            .collect::<Vec<_>>()
+            .join(", "),
+        CssProperty::AnimationName(names) => {
+            if names.is_empty() {
+                "none".to_string()
+            } else {
+                names
+                    .iter()
+                    .map(|name| name.as_deref().unwrap_or("none"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        }
+        CssProperty::AnimationIterationCount(counts) => counts
+            .iter()
+            .map(|count| match count {
+                IterationCount::Finite(n) => fmt_num(*n),
+                IterationCount::Infinite => "infinite".to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        CssProperty::AnimationDirection(dirs) => dirs
+            .iter()
+            .map(|dir| match dir {
+                PlaybackDirection::Normal => "normal",
+                PlaybackDirection::Reverse => "reverse",
+                PlaybackDirection::Alternate => "alternate",
+                PlaybackDirection::AlternateReverse => "alternate-reverse",
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        CssProperty::AnimationFillMode(modes) => modes
+            .iter()
+            .map(|mode| match mode {
+                FillMode::None => "none",
+                FillMode::Forwards => "forwards",
+                FillMode::Backwards => "backwards",
+                FillMode::Both => "both",
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        CssProperty::AnimationPlayState(states) => states
+            .iter()
+            .map(|state| match state {
+                PlayState::Running => "running",
+                PlayState::Paused => "paused",
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        CssProperty::BackgroundImage(image) | CssProperty::MaskImage(image) => compound::fmt_background_image(image),
+        CssProperty::BackgroundSize(size) => compound::fmt_background_size(*size),
+        CssProperty::BackgroundPosition(pos) | CssProperty::ObjectPosition(pos) => {
+            compound::fmt_background_position(*pos)
+        }
+        CssProperty::BackgroundRepeat(repeat) => compound::fmt_background_repeat(*repeat),
+        CssProperty::BackgroundClip(clip) => match clip {
+            BackgroundBox::BorderBox => "border-box",
+            BackgroundBox::PaddingBox => "padding-box",
+            BackgroundBox::ContentBox => "content-box",
+        }
+        .to_string(),
+        CssProperty::ObjectFit(fit) => match fit {
+            ObjectFit::Fill => "fill",
+            ObjectFit::Contain => "contain",
+            ObjectFit::Cover => "cover",
+            ObjectFit::None => "none",
+            ObjectFit::ScaleDown => "scale-down",
+        }
+        .to_string(),
+        CssProperty::ImageRendering(rendering) => match rendering {
+            ImageRendering::Smooth => "auto",
+            ImageRendering::Pixelated => "pixelated",
+        }
+        .to_string(),
+        CssProperty::BoxShadow(shadows) => compound::fmt_box_shadows(shadows),
+        CssProperty::Content(content) => match content {
+            GeneratedContent::None => "none".to_string(),
+            GeneratedContent::Text(text) => fmt_quoted_string(text),
+            GeneratedContent::Attr(name) => format!("attr({name})"),
+        },
+        CssProperty::Transform(list) => compound::fmt_transform_list(list),
+        CssProperty::TransformOrigin(origin) | CssProperty::PerspectiveOrigin(origin) => {
+            format!("{} {}", fmt_len(origin.x), fmt_len(origin.y))
+        }
+        CssProperty::Translate(translate) => format!("{} {}", fmt_len(translate.x), fmt_len(translate.y)),
+        CssProperty::Scale(scale) => {
+            if (scale.x - scale.y).abs() < 1e-6 {
+                fmt_num(scale.x)
+            } else {
+                format!("{} {}", fmt_num(scale.x), fmt_num(scale.y))
+            }
+        }
+        CssProperty::Rotate(angle) => format!("{}deg", fmt_num(angle.degrees())),
+        CssProperty::Perspective(perspective) => match perspective {
+            crate::transform::Perspective::None => "none".to_string(),
+            crate::transform::Perspective::Distance(d) => format!("{}px", fmt_num(*d)),
+        },
+        CssProperty::BackfaceVisibility(vis) => match vis {
+            crate::transform::BackfaceVisibility::Visible => "visible",
+            crate::transform::BackfaceVisibility::Hidden => "hidden",
+        }
+        .to_string(),
+        CssProperty::BorderImageSource(src) => {
+            if src.is_empty() {
+                "none".to_string()
+            } else {
+                format!("url({})", fmt_quoted_string(src))
+            }
+        }
+        CssProperty::BorderImageSlice((sides, fill)) => compound::fmt_border_image_slice(sides, *fill),
+        CssProperty::BorderImageWidth(sides) => compound::fmt_border_image_width(sides),
+        CssProperty::BorderImageRepeat(repeat) => match repeat {
+            crate::property::BorderImageRepeat::Stretch => "stretch".to_string(),
+        },
+        CssProperty::OutlineWidth(w) | CssProperty::OutlineOffset(w) | CssProperty::TextStrokeWidth(w) => {
+            format!("{}px", fmt_num(*w))
+        }
+        CssProperty::OutlineStyle(style) => match style {
+            OutlineStyle::None => "none",
+            OutlineStyle::Solid => "solid",
+            OutlineStyle::Dotted => "dotted",
+            OutlineStyle::Dashed => "dashed",
+        }
+        .to_string(),
+        CssProperty::ClipPath(clip) => compound::fmt_clip_path(clip),
+        CssProperty::MaskMode(mode) => match mode {
+            MaskMode::MatchSource => "match-source",
+            MaskMode::Alpha => "alpha",
+            MaskMode::Luminance => "luminance",
+        }
+        .to_string(),
+        CssProperty::FillRule(rule) => match rule {
+            FillRule::NonZero => "nonzero",
+            FillRule::EvenOdd => "evenodd",
+        }
+        .to_string(),
+        CssProperty::Filter(list) | CssProperty::BackdropFilter(list) => compound::fmt_filters(list),
+        CssProperty::MixBlendMode(mode) => match mode {
+            BlendMode::Normal => "normal",
+            BlendMode::Multiply => "multiply",
+            BlendMode::Screen => "screen",
+            BlendMode::Overlay => "overlay",
+            BlendMode::Darken => "darken",
+            BlendMode::Lighten => "lighten",
+            BlendMode::ColorDodge => "color-dodge",
+            BlendMode::ColorBurn => "color-burn",
+            BlendMode::HardLight => "hard-light",
+            BlendMode::SoftLight => "soft-light",
+            BlendMode::Difference => "difference",
+            BlendMode::Exclusion => "exclusion",
+            BlendMode::Hue => "hue",
+            BlendMode::Saturation => "saturation",
+            BlendMode::Color => "color",
+            BlendMode::Luminosity => "luminosity",
+            BlendMode::PlusLighter => "plus-lighter",
+        }
+        .to_string(),
+        CssProperty::TextShadow(shadow) => match shadow {
+            TextShadow::None => "none".to_string(),
+            TextShadow::Offset { x, y, blur, color } => format!(
+                "{}px {}px {}px {}",
+                fmt_num(*x),
+                fmt_num(*y),
+                fmt_num(*blur),
+                fmt_color(*color)
+            ),
+        },
+        CssProperty::FontSizeFit(fit) => match fit {
+            FontSizeFit::None => "none".to_string(),
+            FontSizeFit::Range { min, max } => format!("{}px {}px", fmt_num(*min), fmt_num(*max)),
+        },
+        CssProperty::TextRendering(rendering) => match rendering {
+            TextRendering::Auto => "auto",
+            TextRendering::OptimizeSpeed => "optimizeSpeed",
+            TextRendering::OptimizeLegibility => "optimizeLegibility",
+            TextRendering::GeometricPrecision => "geometricPrecision",
+        }
+        .to_string(),
+    }
+}
+
+pub(super) fn fmt_num(value: f32) -> String {
+    let value = if value == 0.0 { 0.0 } else { value };
+    let rounded = value.round();
+    if (value - rounded).abs() == 0.0 && rounded.abs() < 1.0e9 {
+        return format!("{}", rounded as i64);
+    }
+    format!("{value}")
+}
+
+pub(super) fn fmt_len(value: LengthPercentage) -> String {
+    match value {
+        LengthPercentage::Px(px) => format!("{}px", fmt_num(px)),
+        LengthPercentage::Percent(pct) => format!("{}%", fmt_num(pct)),
+    }
+}
+
+fn fmt_len_auto(value: LengthPercentageAuto) -> String {
+    match value {
+        LengthPercentageAuto::Px(px) => format!("{}px", fmt_num(px)),
+        LengthPercentageAuto::Percent(pct) => format!("{}%", fmt_num(pct)),
+        LengthPercentageAuto::Auto => "auto".to_string(),
+    }
+}
+
+pub(super) fn fmt_color(color: Color) -> String {
+    if color.a == 0.0 && color.r == 0.0 && color.g == 0.0 && color.b == 0.0 {
+        return "transparent".to_string();
+    }
+    let to_u8 = |c: f32| -> Option<u8> {
+        let clamped = c.clamp(0.0, 1.0);
+        let q = (clamped * 255.0).round() as u8;
+        ((f32::from(q) / 255.0 - c).abs() < 1e-4).then_some(q)
+    };
+    if let (Some(r), Some(g), Some(b), Some(a)) = (to_u8(color.r), to_u8(color.g), to_u8(color.b), to_u8(color.a)) {
+        if a == 255 {
+            return format!("#{r:02x}{g:02x}{b:02x}");
+        }
+        return format!("#{r:02x}{g:02x}{b:02x}{a:02x}");
+    }
+    let r = fmt_num(color.r * 255.0);
+    let g = fmt_num(color.g * 255.0);
+    let b = fmt_num(color.b * 255.0);
+    if (color.a - 1.0).abs() < 1e-4 {
+        format!("rgb({r}, {g}, {b})")
+    } else {
+        format!("rgba({r}, {g}, {b}, {})", fmt_num(color.a))
+    }
+}
+
+pub(super) fn fmt_color_or_current(color: ColorOrCurrent) -> String {
+    match color {
+        ColorOrCurrent::CurrentColor => "currentcolor".to_string(),
+        ColorOrCurrent::Color(c) => fmt_color(c),
+    }
+}
+
+pub(super) fn fmt_quoted_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
+pub(super) fn fmt_timing_function(tf: TimingFunction) -> String {
+    match tf {
+        TimingFunction::Ease => "ease".to_string(),
+        TimingFunction::Linear => "linear".to_string(),
+        TimingFunction::EaseIn => "ease-in".to_string(),
+        TimingFunction::EaseOut => "ease-out".to_string(),
+        TimingFunction::EaseInOut => "ease-in-out".to_string(),
+        TimingFunction::CubicBezier(cb) => format!(
+            "cubic-bezier({}, {}, {}, {})",
+            fmt_num(cb.x1),
+            fmt_num(cb.y1),
+            fmt_num(cb.x2),
+            fmt_num(cb.y2)
+        ),
+        TimingFunction::Steps(steps) => {
+            let pos = match steps.position {
+                crate::property::StepPosition::JumpStart => "jump-start",
+                crate::property::StepPosition::JumpEnd => "jump-end",
+                crate::property::StepPosition::JumpNone => "jump-none",
+                crate::property::StepPosition::JumpBoth => "jump-both",
+            };
+            format!("steps({}, {pos})", steps.count)
+        }
+    }
+}
+
+fn fmt_transition_longhands(ids: &[acacia_ui_api::UiPropertyId]) -> String {
+    if ids.len() == 1
+        && let Some(desc) = descriptor(ids[0])
+    {
+        return desc.name().to_string();
+    }
+    if let Some(shorthand) = crate::property::registry::shorthand_css_names()
+        .find(|name| crate::property::registry::shorthand_longhands(name).as_slice() == ids)
+    {
+        return shorthand.to_string();
+    }
+    ids.iter()
+        .filter_map(|id| descriptor(*id).map(|desc| desc.name()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn fmt_font_family(value: &str) -> String {
+    if value.trim().is_empty() {
+        return "sans-serif".to_string();
+    }
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let is_generic = matches!(
+                part.to_ascii_lowercase().as_str(),
+                "serif" | "sans-serif" | "monospace" | "cursive" | "fantasy" | "system-ui"
+            );
+            if is_generic {
+                part.to_ascii_lowercase()
+            } else {
+                fmt_quoted_string(part)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn fmt_display(v: Display) -> &'static str {
+    match v {
+        Display::Flex => "flex",
+        Display::Grid => "grid",
+        Display::Block => "block",
+        Display::None => "none",
+    }
+}
+
+fn fmt_flex_direction(v: FlexDirection) -> &'static str {
+    match v {
+        FlexDirection::Row => "row",
+        FlexDirection::Column => "column",
+        FlexDirection::RowReverse => "row-reverse",
+        FlexDirection::ColumnReverse => "column-reverse",
+    }
+}
+
+fn fmt_justify_content(v: JustifyContent) -> &'static str {
+    match v {
+        JustifyContent::FlexStart => "flex-start",
+        JustifyContent::FlexEnd => "flex-end",
+        JustifyContent::Center => "center",
+        JustifyContent::SpaceBetween => "space-between",
+        JustifyContent::SpaceAround => "space-around",
+        JustifyContent::SpaceEvenly => "space-evenly",
+    }
+}
+
+fn fmt_align_items(v: AlignItems) -> &'static str {
+    match v {
+        AlignItems::FlexStart => "flex-start",
+        AlignItems::FlexEnd => "flex-end",
+        AlignItems::Center => "center",
+        AlignItems::Stretch => "stretch",
+        AlignItems::Baseline => "baseline",
+    }
+}
+
+fn fmt_flex_wrap(v: FlexWrap) -> &'static str {
+    match v {
+        FlexWrap::NoWrap => "nowrap",
+        FlexWrap::Wrap => "wrap",
+        FlexWrap::WrapReverse => "wrap-reverse",
+    }
+}
+
+fn fmt_align_content(v: AlignContent) -> &'static str {
+    match v {
+        AlignContent::FlexStart => "flex-start",
+        AlignContent::FlexEnd => "flex-end",
+        AlignContent::Center => "center",
+        AlignContent::SpaceBetween => "space-between",
+        AlignContent::SpaceAround => "space-around",
+        AlignContent::SpaceEvenly => "space-evenly",
+        AlignContent::Stretch => "stretch",
+    }
+}
+
+fn fmt_scrollbar_length(v: ScrollbarLength) -> String {
+    match v {
+        ScrollbarLength::Auto => "auto".to_string(),
+        ScrollbarLength::Px(px) => format!("{}px", fmt_num(px)),
+    }
+}
+
+fn fmt_scrollbar_color(v: ScrollbarColor) -> String {
+    match v {
+        ScrollbarColor::Auto => "auto".to_string(),
+        ScrollbarColor::Color(c) => fmt_color(c),
+    }
+}
+
+fn fmt_text_decoration_line(v: TextDecorationLine) -> String {
+    if v.is_none() {
+        return "none".to_string();
+    }
+    let mut parts = Vec::with_capacity(3);
+    if v.underline {
+        parts.push("underline");
+    }
+    if v.overline {
+        parts.push("overline");
+    }
+    if v.line_through {
+        parts.push("line-through");
+    }
+    parts.join(" ")
+}
+
+fn fmt_cursor(cursor: &Cursor) -> String {
+    match cursor.keyword() {
+        Some(keyword) => keyword.to_string(),
+        None => match cursor {
+            Cursor::Image(image) => {
+                let mut out = format!("url({})", fmt_quoted_string(&image.url));
+                if let Some([x, y]) = image.hotspot {
+                    out.push_str(&format!(" {} {}", fmt_num(x), fmt_num(y)));
+                }
+                out.push_str(&format!(", {}", fmt_cursor(&image.fallback)));
+                out
+            }
+            _ => "auto".to_string(),
+        },
+    }
+}
+
+fn fmt_touch_action(v: TouchAction) -> &'static str {
+    match v {
+        TouchAction::Auto => "auto",
+        TouchAction::None => "none",
+        TouchAction::Manipulation => "manipulation",
+        TouchAction::PanX => "pan-x",
+        TouchAction::PanY => "pan-y",
+        TouchAction::PinchZoom => "pinch-zoom",
+        TouchAction::PanXPanY => "pan-x pan-y",
+        TouchAction::PanXPinchZoom => "pan-x pinch-zoom",
+        TouchAction::PanYPinchZoom => "pan-y pinch-zoom",
+        TouchAction::PanXPanYPinchZoom => "pan-x pan-y pinch-zoom",
+    }
+}

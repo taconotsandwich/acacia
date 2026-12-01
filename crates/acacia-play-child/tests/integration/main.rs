@@ -14,6 +14,7 @@ fn initialize_editor_registry() {
 
 mod behavior_inspection;
 mod native_snapshots;
+mod ui_inspection;
 
 const WORLD: &str = r#"
 [node_file]
