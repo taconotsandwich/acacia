@@ -32,6 +32,19 @@
 profile_dir=${ACACIA_PROFILE-}
 unset ACACIA_PROFILE
 
+# Seconds since the epoch with a fraction; bash 3.2 has no EPOCHREALTIME.
+clock() {
+    if [ -n "${EPOCHREALTIME-}" ]; then
+        printf '%s\n' "${EPOCHREALTIME/,/.}"
+    else
+        perl -MTime::HiRes=time -e 'printf "%.3f\n", time' 2>/dev/null || date +%s
+    fi
+}
+
+elapsed_seconds() {
+    awk -v a="$1" -v b="$2" 'BEGIN { d = b - a; printf "%.3f", (d > 0 ? d : 0) }'
+}
+
 size() {
     wc -c <"$log" | tr -d ' '
 }
@@ -48,9 +61,9 @@ last_line() {
         END { print line }'
 }
 
-# How many tests the output after the offset reports running, then how many of
-# them did not pass. Only dotnet reports the second: a failed test fails the
-# command, but a skipped one does not.
+# How many tests the output after the offset reports running, how many of
+# them did not pass (for dotnet), and how many failed. Only dotnet reports
+# the second: a failed test fails the command, but a skipped one does not.
 test_counts() {
     tail -c +"$(($2 + 1))" "$log" | awk -v kind="$1" '
         function count(name,    text) {
@@ -61,21 +74,31 @@ test_counts() {
         }
         { sub(/\r$/, ""); gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
         kind == "libtest" && /^test result: / {
-            for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;") total += $(i - 1)
+            for (i = 2; i <= NF; i++) {
+                if ($i == "passed;" || $i == "failed;") total += $(i - 1)
+                if ($i == "failed;") failed += $(i - 1)
+            }
         }
         kind == "nextest" && /^ *Summary \[/ { summary = $0 }
         kind == "dotnet" && /^ *Total tests: [0-9]+/ { total += $3; block = 1; next }
         kind == "dotnet" && block && /^ *Passed: *[0-9]+ *$/ { passed += $2 }
+        kind == "dotnet" && block && /^ *Failed: *[0-9]+ *$/ { failed += $2 }
         kind == "dotnet" && /^ *Total time:/ { block = 0 }
         kind == "dotnet" && /^(Passed|Failed)! / {
             total += count("Total")
             passed += count("Passed")
+            failed += count("Failed")
         }
         END {
-            if (kind == "nextest" && match(summary, /[0-9]+(\/[0-9]+)? tests? run:/)) {
-                total = substr(summary, RSTART, RLENGTH) + 0
+            if (kind == "nextest" && summary != "") {
+                if (match(summary, /[0-9]+(\/[0-9]+)? tests? run:/)) {
+                    total = substr(summary, RSTART, RLENGTH) + 0
+                }
+                if (match(summary, /[0-9]+ failed/)) {
+                    failed = substr(summary, RSTART, RLENGTH) + 0
+                }
             }
-            print total + 0, (kind == "dotnet" ? total - passed : 0)
+            print total + 0, (kind == "dotnet" ? total - passed : 0), failed + 0
         }'
 }
 
@@ -209,13 +232,17 @@ finish() {
 }
 
 run_step() {
-    local producer kind offset message cache entry ran=0 unpassed=0 notes=
+    local producer kind offset message cache entry ran=0 unpassed=0 failed_tests=0 notes= probe_t0=
+    step_probe_sec=0 step_exit_code=null step_tests_run=null step_tests_failed=null
     for producer in ${producers[$1]}; do
         [ "${results[producer]}" = passed ] || {
             finish failed "producer \`${ids[producer]}\` did not pass"
             return
         }
     done
+    if [ -n "${probes[$1]}" ]; then
+        probe_t0=$(clock)
+    fi
     for kind in ${probes[$1]}; do
         cache=$tmp/probes/$kind
         if [ -f "$cache" ]; then
@@ -243,16 +270,23 @@ run_step() {
         timed-out:*) finish timed-out "probe \`$kind\` outlived the ${timeouts[$1]}s timeout" ;;
         *) finish failed interrupted ;;
         esac
+        step_probe_sec=$(elapsed_seconds "$probe_t0" "$(clock)")
         return
     done
+    [ -z "$probe_t0" ] || step_probe_sec=$(elapsed_seconds "$probe_t0" "$(clock)")
     : >"$tmp/ran-$1"
     offset=$(size)
     run_group "${scripts[$1]}"
+    if [ "$ended" = exited ]; then
+        step_exit_code=$status
+        if [ -n "${kinds[$1]}" ]; then
+            read -r ran unpassed failed_tests < <(test_counts "${kinds[$1]}" "$offset")
+            step_tests_run=$ran
+            step_tests_failed=$failed_tests
+        fi
+    fi
     case "$ended:$status" in
     exited:0)
-        if [ -n "${kinds[$1]}" ]; then
-            read -r ran unpassed < <(test_counts "${kinds[$1]}" "$offset")
-        fi
         if [ -n "${kinds[$1]}" ] && [ "$ran" = 0 ]; then
             finish failed "ran 0 tests$notes"
         elif [ "$unpassed" != 0 ]; then
@@ -292,6 +326,7 @@ start() {
     local resource
     : >"$log_dir/${ids[$1]}.log"
     started_at[$1]=$SECONDS
+    step_started_epoch[$1]=$(clock)
     for resource in ${resources[$1]}; do
         busy="$busy$resource "
     done
@@ -317,6 +352,7 @@ start() {
         deadline=0
         [ "${timeouts[$1]}" -eq 0 ] || deadline=$((SECONDS + 1 + timeouts[$1]))
         run_step "$1"
+        step_finished_epoch=$(clock)
         waited=$(lock_waits)
         [ "$waited" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
             "$waited" "${timeouts[$1]}" >>"$log"
@@ -329,11 +365,15 @@ start() {
                 function s(t, p) { gsub(",", ".", t); sub(/s$/, "", t); split(t, p, "m"); return p[1] * 60 + p[2] }
                 NR == 2 { printf "%s\t%s\t%.2f\n", id, wall, s($1) + s($2) }' "$tmp/times-$1" >>"$profile_dir/step-cpu"
         }
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+            "$step_finished_epoch" "$step_probe_sec" "$waited" "$step_exit_code" "$step_tests_run" "$step_tests_failed" >"$tmp/meta-$1"
         printf '%s\n%s\n' "$outcome" "$reason" >"$tmp/result-$1"
         echo "$1" >&3
     ) </dev/null &
     pids[$1]=$!
-    [ -z "$profile_dir" ] || printf '%s\t%s\n' "$!" "${ids[$1]}" >>"$profile_dir/workers"
+    worker_pid=$!
+    [ ! -r "/proc/$!/winpid" ] || read -r worker_pid <"/proc/$!/winpid" 2>/dev/null || worker_pid=$!
+    [ -z "$profile_dir" ] || printf '%s\t%s\n' "$worker_pid" "${ids[$1]}" >>"$profile_dir/workers"
     set +m
     workers="$workers $! "
     running=$((running + 1))
@@ -368,8 +408,24 @@ admit() {
 # Records step $1's outcome, prints its line, frees its resources and ends
 # each group of which it is the last step.
 report() {
-    local id=${ids[$1]} group resource line
+    local id=${ids[$1]} group resource line m_finished m_probe m_lock m_exit m_trun m_tfail
     results[$1]=$outcome
+    if [ -s "$tmp/meta-$1" ]; then
+        IFS=$'\t' read -r m_finished m_probe m_lock m_exit m_trun m_tfail <"$tmp/meta-$1"
+    else
+        m_finished=$(clock)
+        m_probe=0
+        m_lock=$(awk '{ s += $1 } END { print s + 0 }' "$tmp/lock-waits-$1" 2>/dev/null || echo 0)
+        m_exit=null
+        m_trun=null
+        m_tfail=null
+    fi
+    step_finished_epoch[$1]=$m_finished
+    step_probe_sec[$1]=$m_probe
+    step_lock_wait[$1]=$m_lock
+    step_exit_code[$1]=$m_exit
+    step_tests_run[$1]=$m_trun
+    step_tests_failed[$1]=$m_tfail
     for group in ${groups[$1]}; do
         group_left[group]=$((group_left[group] - 1))
         [ "${group_left[group]}" != 0 ] || ended="$ended $group"
@@ -438,9 +494,13 @@ free() {
     printf 'build group %s\n' "${group_keys[group]}" >"$log"
     path=${group_folders[group]}
     if [ -n "$path" ]; then
-        [ -e "$path" ] || return 0
+        if [ ! -e "$path" ]; then
+            printf '%s\t0\t0\n' "${group_keys[group]}" >"$tmp/freed-$group"
+            return 0
+        fi
         size=$(du -sk "$path" | cut -f1)
         rm -rf -- "$path" && printf 'removed %s\n' "$path" >>"$log"
+        printf '%s\t0\t%s\n' "${group_keys[group]}" "$((size * 1024))" >"$tmp/freed-$group"
         printf 'run-steps: freed build folder %s, %s MiB\n' "$path" "$((size / 1024))"
         return
     fi
@@ -482,6 +542,7 @@ free() {
     done <"$found.sorted"
     noun=executables
     [ "$removed" != 1 ] || noun=executable
+    printf '%s\t%s\t%s\n' "${group_keys[group]}" "$removed" "$bytes" >"$tmp/freed-$group"
     printf 'run-steps: freed %s test %s, %s MiB, of build group %s\n' \
         "$removed" "$noun" "$((bytes / 1048576))" "${group_keys[group]}"
 }
@@ -573,9 +634,17 @@ trap 'interrupted=143 signals=$((signals + 1))' TERM
 count=${#ids[@]}
 results=()
 started_at=()
+step_started_epoch=()
+step_finished_epoch=()
+step_probe_sec=()
+step_lock_wait=()
+step_exit_code=()
+step_tests_run=()
+step_tests_failed=()
 pids=()
 passed=0 failed=0 timed_out=0 unavailable=0 failing=0
 running=0 begun=0 stopping= forwarded= busy=' '
+run_started_at=$(clock)
 steps=steps
 [ "$count" != 1 ] || steps=step
 tier_label=$(jq --binary -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
@@ -634,7 +703,109 @@ while :; do
     [ -n "$interrupted" ] || admit_frees
     [ -n "$stopping$interrupted" ] || admit
 done
+write_steps_json() {
+    local run_finished_at run_exit_code i g tmp_json
+    run_finished_at=$(clock)
+    run_exit_code=$failing
+    [ -z "$interrupted" ] || run_exit_code=$interrupted
+    : >"$tmp/step-outcomes.tsv"
+    for ((i = 0; i < count; i++)); do
+        if [ -n "${results[i]-}" ]; then
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+                "$i" "${results[i]}" "${step_started_epoch[i]}" "${step_finished_epoch[i]}" \
+                "${step_probe_sec[i]}" "${step_lock_wait[i]}" "${step_exit_code[i]}" \
+                "${step_tests_run[i]}" "${step_tests_failed[i]}" >>"$tmp/step-outcomes.tsv"
+        else
+            printf '%s\tnot-run\tnull\tnull\t0\t0\tnull\tnull\tnull\n' "$i" >>"$tmp/step-outcomes.tsv"
+        fi
+    done
+    : >"$tmp/group-outcomes.tsv"
+    for ((g = 0; g < ${#group_keys[@]}; g++)); do
+        if [ -s "$tmp/freed-$g" ]; then
+            cat "$tmp/freed-$g" >>"$tmp/group-outcomes.tsv"
+        else
+            printf '%s\t0\t0\n' "${group_keys[g]}" >>"$tmp/group-outcomes.tsv"
+        fi
+    done
+    tmp_json=$(mktemp "$log_dir/.steps.json.XXXXXX") || return 1
+    if jq --binary -n \
+        --slurpfile selection "$tmp/selection.json" \
+        --rawfile step_rows "$tmp/step-outcomes.tsv" \
+        --rawfile group_rows "$tmp/group-outcomes.tsv" \
+        --argjson run_tiers "$tiers" \
+        --argjson only "$only" \
+        --argjson queued_at "$run_started_at" \
+        --argjson finished_at "$run_finished_at" \
+        --argjson exit_code "$run_exit_code" \
+        --argjson passed "$passed" \
+        --argjson failed "$failed" \
+        --argjson timed_out "$timed_out" \
+        --argjson unavailable "$unavailable" \
+        --argjson not_run "$((count - begun))" \
+        --argjson left_out "$left_out" \
+        '
+        def num_or_null: if . == "" or . == "null" then null else tonumber end;
+        def round3: ((. * 1000) | round) / 1000;
+        ($step_rows | split("\n") | map(select(. != "") | split("\t"))) as $srows
+        | ($group_rows | split("\n") | map(select(. != "") | split("\t"))) as $grows
+        | ($selection[0].steps // []) as $steps
+        | {
+            schema: 1,
+            tiers: $run_tiers,
+            only: $only,
+            started_at: $queued_at,
+            finished_at: $finished_at,
+            wall_seconds: (($finished_at - $queued_at) | if . < 0 then 0 else round3 end),
+            exit_code: $exit_code,
+            summary: {
+                total: ($steps | length),
+                passed: $passed,
+                failed: $failed,
+                timed_out: $timed_out,
+                unavailable: $unavailable,
+                not_run: $not_run,
+                left_out: $left_out
+            },
+            steps: [range(0; ($steps | length)) as $idx |
+                $steps[$idx] as $s |
+                ($srows[$idx] // [($idx | tostring), "not-run", "null", "null", "0", "0", "null", "null", "null"]) as $r |
+                ($r[2] | num_or_null) as $st |
+                ($r[3] | num_or_null) as $fn |
+                {
+                    id: $s.id,
+                    name: $s.name,
+                    tiers: $s.tiers,
+                    kind: $s.kind,
+                    optional: $s.optional,
+                    queued_at: $queued_at,
+                    started_at: $st,
+                    finished_at: $fn,
+                    wall_seconds: (if $st == null or $fn == null then null else (($fn - $st) | if . < 0 then 0 else round3 end) end),
+                    lock_wait_seconds: ($r[5] | num_or_null // 0),
+                    probe_seconds: ($r[4] | num_or_null // 0),
+                    outcome: $r[1],
+                    exit_code: ($r[6] | num_or_null),
+                    tests_run: ($r[7] | num_or_null),
+                    tests_failed: ($r[8] | num_or_null),
+                    build_group: $s.group
+                }
+            ],
+            build_groups: [$grows[] | {
+                group: .[0],
+                freed_executables: (.[1] | tonumber),
+                freed_bytes: (.[2] | tonumber)
+            }]
+        }
+        ' >"$tmp_json"; then
+        mv -f "$tmp_json" "$log_dir/steps.json"
+    else
+        rm -f "$tmp_json"
+        return 1
+    fi
+}
+
 printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run, %s left out for other hosts\n' \
     "$passed" "$failed" "$timed_out" "$unavailable" "$((count - begun))" "$left_out"
+write_steps_json || printf 'run-steps: warning: failed to write %s/steps.json\n' "$log_dir" >&2
 [ -z "$interrupted" ] || exit "$interrupted"
 exit "$failing"

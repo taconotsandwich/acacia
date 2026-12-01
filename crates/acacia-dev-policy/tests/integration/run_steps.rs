@@ -9,6 +9,7 @@ mod jobs;
 mod lock;
 mod profile;
 mod setup;
+mod steps_json;
 mod stopping;
 
 use std::{
@@ -356,6 +357,14 @@ fn keep_going_runs_the_steps_after_a_failure() {
     assert!(finished(&kept, "keep.first").contains(&log), "{}", stdout(&kept));
     assert_step(&kept, "keep.second", "passed", "");
     assert_eq!(catalog.state("second").as_deref(), Some(""));
+    let steps_json: Value = serde_json::from_str(&fs::read_to_string(logs.join("steps.json")).unwrap()).unwrap();
+    assert_eq!(steps_json["summary"]["passed"], 1);
+    assert_eq!(steps_json["summary"]["failed"], 1);
+    assert_eq!(steps_json["summary"]["not_run"], 0);
+    assert_eq!(steps_json["steps"][0]["outcome"], "failed");
+    assert_eq!(steps_json["steps"][0]["exit_code"], 1);
+    assert_eq!(steps_json["steps"][1]["outcome"], "passed");
+    assert_eq!(steps_json["steps"][1]["exit_code"], 0);
 }
 
 #[test]
