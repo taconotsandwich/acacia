@@ -1,21 +1,26 @@
 //! HDR bloom feature.
 //!
-//! The feature builds a bounded three-pass bloom chain:
+//! The feature builds a bounded four-pass bloom chain:
 //!
 //! 1. `bloom_prefilter` extracts bright HDR energy into a half-resolution target.
-//! 2. `bloom_blur` spreads the extracted highlights.
+//! 2. `bloom_blur_x` and `bloom_blur` spread highlights via shared separable
+//!    Gaussian blur.
 //! 3. `bloom_combine` adds the blurred bloom into a full-resolution
 //!    `bloomed_hdr` target.
 
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, GpuDevice, StreamedBuffer};
+use acacia_gpu::{BufferUsages, GpuDevice, StreamedBuffer, TextureFormat};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::filters::{
+    BlurAxis, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, SeparableBlurSpec, record_separable_blur,
+};
 use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_shader::ShaderVariantCache;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-use crate::uniforms::{BloomBlurParamsGpu, BloomCombineParamsGpu, BloomPrefilterParamsGpu};
+use crate::uniforms::{BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use crate::zone::{BloomOverride, in_view};
 use gpu::{BloomPipelines, BloomShaderPackages, combine_bind_group, linear_sampler, texture_params_bind_group};
 
@@ -68,12 +73,14 @@ impl BloomSettings {
 /// HDR bloom render feature that produces `bloomed_hdr`.
 pub struct BloomFeature {
     config: BloomConfig,
-    /// Build-once cache for the three bloom pipelines (prefilter/blur/combine),
-    /// shared by all three per-frame execute closures. Keyed on the `f16`/`f32`
-    /// shader variant and the HDR target format.
+    /// Build-once cache for the bloom prefilter and combine pipelines, shared
+    /// by per-frame execute closures. Keyed on the `f16`/`f32` shader variant
+    /// and the HDR target format.
     pipelines: Arc<PostPipelineCell<BloomPipelines>>,
+    filter_gpu: FilterGpuCell,
     prefilter_params: StreamedBuffer,
-    blur_params: StreamedBuffer,
+    blur_x_slot: FilterUniformSlot,
+    blur_y_slot: FilterUniformSlot,
     combine_params: StreamedBuffer,
 }
 
@@ -87,8 +94,10 @@ impl BloomFeature {
         Self {
             config,
             pipelines: PostPipelineCell::new(),
+            filter_gpu: FilterGpuCell::new(),
             prefilter_params: params("bloom_prefilter_params"),
-            blur_params: params("bloom_blur_params"),
+            blur_x_slot: FilterUniformSlot::new("bloom_blur_x_params"),
+            blur_y_slot: FilterUniformSlot::new("bloom_blur_y_params"),
             combine_params: params("bloom_combine_params"),
         }
     }
@@ -151,9 +160,12 @@ impl RenderFeature for BloomFeature {
             .unwrap_or_default()
             .hdr_format;
         let shader_packages = BloomShaderPackages::from_world(world);
-        bloom_pipelines(&self.pipelines, &gpu, hdr_format, &shader_packages)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        bloom_pipelines(&self.pipelines, &gpu, hdr_format, &shader_packages).map_err(|error| error.to_string())?;
+        if let Some(shaders) = world.get_resource::<ShaderVariantCache>() {
+            let filters = FilterGpu::resolve(Some(world), &self.filter_gpu, &gpu, &shaders)?;
+            filters.pipeline(&gpu, FilterKind::SeparableBlur, hdr_format, 1)?;
+        }
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -228,61 +240,31 @@ impl RenderFeature for BloomFeature {
             });
         });
 
-        let blur_cell = Arc::clone(&self.pipelines);
-        let blur_shaders = Arc::clone(&shader_packages);
-        let blur_params = self.blur_params.clone();
-        graph.add_pass("bloom_blur", move |b| {
-            b.read("bloom_prefilter");
-            b.write_color_matching("bloom_result", hdr_format, "bloom_prefilter");
-            b.set_execute(move |ctx, res| {
-                let Some(&prefilter_id) = res.resource_names.get("bloom_prefilter") else {
-                    tracing::warn!("bloom_blur: bloom_prefilter resource not found");
-                    return;
-                };
-                let Some(prefilter_handle) = res.allocations.texture_handle(prefilter_id) else {
-                    tracing::warn!("bloom_blur: bloom_prefilter texture handle missing");
-                    return;
-                };
-                let Ok(prefilter_view) = res.textures.view(prefilter_handle) else {
-                    tracing::warn!("bloom_blur: bloom_prefilter texture view failed");
-                    return;
-                };
-
-                let device = res.gpu;
-                let Ok(pipelines) = bloom_pipelines(&blur_cell, device, hdr_format, &blur_shaders) else {
-                    return;
-                };
-                let Ok(sampler) = linear_sampler(device, "bloom_blur_sampler") else {
-                    return;
-                };
-                let input = res.textures.texture(prefilter_handle).unwrap();
-                let params = BloomBlurParamsGpu {
-                    texel_size: [1.0 / input.width() as f32, 1.0 / input.height() as f32].into(),
-                    radius: settings.blur_radius as f32,
-                    _padding: 0.0,
-                };
-                let Ok(params_buffer) = blur_params.write(device, &params.encode(), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                }) else {
-                    return;
-                };
-                let Ok(bind_group) = texture_params_bind_group(
-                    device,
-                    "bloom_blur_bg",
-                    &pipelines.texture_params_layout,
-                    prefilter_view,
-                    &sampler,
-                    &params_buffer,
-                ) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipelines.blur_pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
-            });
-        });
+        for (pass_name, source_name, target_name, axis, uniform) in [
+            (
+                "bloom_blur_x",
+                "bloom_prefilter",
+                "bloom_blur_x",
+                BlurAxis::Horizontal,
+                self.blur_x_slot.clone(),
+            ),
+            (
+                "bloom_blur",
+                "bloom_blur_x",
+                "bloom_result",
+                BlurAxis::Vertical,
+                self.blur_y_slot.clone(),
+            ),
+        ] {
+            add_bloom_blur_pass(
+                graph,
+                (pass_name, source_name, target_name, axis),
+                hdr_format,
+                settings,
+                self.filter_gpu.clone(),
+                uniform,
+            );
+        }
 
         let combine_cell = Arc::clone(&self.pipelines);
         let combine_shaders = Arc::clone(&shader_packages);
@@ -358,6 +340,61 @@ impl RenderFeature for BloomFeature {
     fn is_active(&self) -> bool {
         self.config.enabled
     }
+}
+
+fn add_bloom_blur_pass(
+    graph: &mut RenderGraph,
+    (pass_name, source_name, target_name, axis): (&'static str, &'static str, &'static str, BlurAxis),
+    hdr_format: TextureFormat,
+    settings: BloomSettings,
+    filter_cell: FilterGpuCell,
+    uniform: FilterUniformSlot,
+) {
+    graph.add_pass(pass_name, move |b| {
+        b.read(source_name);
+        b.write_color_matching(target_name, hdr_format, source_name);
+        b.set_execute_with_world(move |ctx, world, res| {
+            let Some(&source_id) = res.resource_names.get(source_name) else {
+                tracing::warn!("{pass_name}: {source_name} resource not found");
+                return;
+            };
+            let Some(source_handle) = res.allocations.texture_handle(source_id) else {
+                tracing::warn!("{pass_name}: {source_name} texture handle missing");
+                return;
+            };
+            let Ok(source_tex) = res.textures.texture(source_handle) else {
+                tracing::warn!("{pass_name}: {source_name} texture metadata missing");
+                return;
+            };
+            let size = (source_tex.width(), source_tex.height());
+            let Ok(source_view) = res.textures.view(source_handle) else {
+                tracing::warn!("{pass_name}: {source_name} texture view failed");
+                return;
+            };
+            let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
+                tracing::warn!("{pass_name}: ShaderVariantCache missing");
+                return;
+            };
+            let Ok(filters) = FilterGpu::resolve(Some(world), &filter_cell, res.gpu, &shaders) else {
+                tracing::warn!("{pass_name}: shared filter shaders unavailable");
+                return;
+            };
+            let spec = SeparableBlurSpec::bloom(axis, size, settings.blur_radius, settings.scatter);
+            if let Err(error) = record_separable_blur(
+                ctx,
+                res.gpu,
+                &filters,
+                &uniform,
+                hdr_format,
+                1,
+                source_view,
+                None,
+                &spec,
+            ) {
+                tracing::warn!("{pass_name} failed: {error}");
+            }
+        });
+    });
 }
 
 fn bloom_pipelines(

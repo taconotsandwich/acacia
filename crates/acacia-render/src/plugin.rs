@@ -4,6 +4,7 @@ use acacia_ecs::Phase;
 
 use crate::camera::CameraViewportProviders;
 use crate::depth_resolve::prepare_depth_resolve_gpu;
+use crate::filters::prepare_filter_gpu;
 use crate::graph::RenderGraph;
 #[cfg(feature = "immediate")]
 use crate::immediate::{ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu};
@@ -36,8 +37,11 @@ impl Plugin for RenderCorePlugin {
         app.schedule
             .add_exclusive_system(Phase::PreRender, crate::frame_target::begin_frame_target);
         prepare_depth_resolve_gpu(&mut app.world);
+        prepare_filter_gpu(&mut app.world);
         app.schedule
             .add_exclusive_system(Phase::EarlyUpdate, prepare_depth_resolve_gpu);
+        app.schedule
+            .add_exclusive_system(Phase::EarlyUpdate, prepare_filter_gpu);
         #[cfg(feature = "immediate")]
         {
             app.add_resource(ImmediateDrawQueue::new());

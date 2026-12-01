@@ -39,23 +39,6 @@ impl BloomPrefilterParamsGpu {
 }
 
 #[derive(Clone, Copy, encase::ShaderType)]
-pub(crate) struct BloomBlurParamsGpu {
-    pub(crate) texel_size: Vec2,
-    pub(crate) radius: f32,
-    pub(crate) _padding: f32,
-}
-
-impl BloomBlurParamsGpu {
-    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
-        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
-        encase::UniformBuffer::new(bytes.as_mut_slice())
-            .write(self)
-            .expect("fixed uniform buffer matches shader size");
-        bytes
-    }
-}
-
-#[derive(Clone, Copy, encase::ShaderType)]
 pub(crate) struct BloomCombineParamsGpu {
     pub(crate) intensity: f32,
     pub(crate) scatter: f32,
@@ -80,28 +63,6 @@ pub(crate) struct AntiAliasingParamsGpu {
 }
 
 impl AntiAliasingParamsGpu {
-    pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
-        let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
-        encase::UniformBuffer::new(bytes.as_mut_slice())
-            .write(self)
-            .expect("fixed uniform buffer matches shader size");
-        bytes
-    }
-}
-
-#[derive(Clone, Copy, encase::ShaderType)]
-pub(crate) struct ColorGradingParamsGpu {
-    pub(crate) post_exposure: f32,
-    pub(crate) contrast: f32,
-    pub(crate) saturation: f32,
-    pub(crate) temperature: f32,
-    pub(crate) tint: f32,
-    pub(crate) _pad0: f32,
-    pub(crate) _pad1: f32,
-    pub(crate) _pad2: f32,
-}
-
-impl ColorGradingParamsGpu {
     pub(crate) fn encode(&self) -> [u8; Self::SHADER_SIZE.get() as usize] {
         let mut bytes = [0; Self::SHADER_SIZE.get() as usize];
         encase::UniformBuffer::new(bytes.as_mut_slice())

@@ -36,6 +36,36 @@ pub const IMMEDIATE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
 };
 
 const DEPTH_RESOLVE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/render/depth_resolve.wgsl"));
+const FILTER_COMMON: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/render/filter_common.wgsl"));
+const SEPARABLE_BLUR: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/render/separable_blur.wgsl"));
+const COLOR_MATRIX: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/render/color_matrix.wgsl"));
+const SHADOW: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/render/shadow.wgsl"));
+
+const FILTER_INCLUDES: &[(&str, &str)] = &[("shaders/render/filter_common.wgsl", FILTER_COMMON)];
+
+pub const SEPARABLE_BLUR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: crate::filters::SEPARABLE_BLUR_SHADER,
+    root_path: "shaders/render/separable_blur.wgsl",
+    root_source: SEPARABLE_BLUR,
+    includes: FILTER_INCLUDES,
+    define_sets: &[&[]],
+};
+
+pub const COLOR_MATRIX_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: crate::filters::COLOR_MATRIX_SHADER,
+    root_path: "shaders/render/color_matrix.wgsl",
+    root_source: COLOR_MATRIX,
+    includes: FILTER_INCLUDES,
+    define_sets: &[&[]],
+};
+
+pub const SHADOW_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: crate::filters::SHADOW_SHADER,
+    root_path: "shaders/render/shadow.wgsl",
+    root_source: SHADOW,
+    includes: FILTER_INCLUDES,
+    define_sets: &[&[]],
+};
 
 pub const DEPTH_RESOLVE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: crate::depth_resolve::DEPTH_RESOLVE_SHADER,
@@ -66,7 +96,13 @@ pub const PACKED_COLOR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
 /// Shader surface installed by the shared render package in both 2D and 3D
 /// players. Every render graph resolves the multisampled depth its passes
 /// sample.
-pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[DEPTH_RESOLVE_VARIANTS, PACKED_COLOR_VARIANTS];
+pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
+    DEPTH_RESOLVE_VARIANTS,
+    PACKED_COLOR_VARIANTS,
+    SEPARABLE_BLUR_VARIANTS,
+    COLOR_MATRIX_VARIANTS,
+    SHADOW_VARIANTS,
+];
 
 /// Shader surface installed only when the 3D render package is present.
 /// acacia-material is the only crate that turns on acacia-render's
@@ -75,4 +111,11 @@ pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[DEPTH_RESOLVE_VARIANTS, P
 pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS];
 
 /// Every shader variant set acacia-render can feed to the GPU.
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[IMMEDIATE_VARIANTS, DEPTH_RESOLVE_VARIANTS, PACKED_COLOR_VARIANTS];
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    IMMEDIATE_VARIANTS,
+    DEPTH_RESOLVE_VARIANTS,
+    PACKED_COLOR_VARIANTS,
+    SEPARABLE_BLUR_VARIANTS,
+    COLOR_MATRIX_VARIANTS,
+    SHADOW_VARIANTS,
+];

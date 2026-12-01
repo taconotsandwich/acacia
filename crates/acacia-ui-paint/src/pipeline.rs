@@ -1,5 +1,4 @@
 mod blend;
-mod layer;
 use std::collections::BTreeSet;
 
 use acacia_gpu::{GpuDevice, GpuError};
@@ -44,7 +43,6 @@ pub struct UiPipelineRes {
     pub gradient_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     /// A layer's composite, one set per blend state.
     pub composite: blend::UiCompositePipelines,
-    pub layer: layer::UiLayerPipelines,
     /// The flavour of every pipeline above that a pass carrying a stencil
     /// attachment draws through, and the two the marking itself is done with.
     pub stencil: UiStencilPipelines,
@@ -452,7 +450,6 @@ impl UiPipelineRes {
             target_format,
             depth_format,
         )?;
-        let layer = layer::UiLayerPipelines::new(gpu, &composite_pipeline_layout, &composite_module, target_format)?;
 
         let clip_mask_package = plain_package(shaders, "ui_clip_mask")?;
         let clip_mask_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -511,7 +508,6 @@ impl UiPipelineRes {
             image_depth_always_pipeline,
             gradient_depth_always_pipeline,
             composite,
-            layer,
             stencil,
             view_bg_layout,
             text_bg_layout,

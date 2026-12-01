@@ -398,8 +398,6 @@ pub struct UiCompositeUniform {
     pub color: [[f32; 4]; 3],
     /// `[alpha multiplier, mask mode, blend mode, 0]`.
     pub params: [f32; 4],
-    /// One blur step: `[du, dv, deviation in steps, taps either side]`.
-    pub blur: [f32; 4],
 }
 
 /// Which way one half of a separable blur walks.
@@ -408,16 +406,6 @@ pub enum UiBlurAxis {
     Across,
     Down,
 }
-
-/// The most taps one blur pass takes on each side of a pixel.
-///
-/// A wide blur is spread over the same taps rather than more of them: the step
-/// between them grows and the kernel is sampled at that spacing, which costs a
-/// fixed amount per pixel however far the blur reaches.
-const MAX_BLUR_TAPS: f32 = 32.0;
-
-/// How far a Gaussian is worth reading, in standard deviations.
-const BLUR_REACH: f32 = 3.0;
 
 impl UiCompositeUniform {
     /// The composite of a layer that drew `content` pixels into a `surface`
@@ -436,58 +424,6 @@ impl UiCompositeUniform {
             mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: effect.color,
             params: [effect.alpha, effect.mask_mode(), effect.blend.shader_code(), 0.0],
-            blur: [0.0; 4],
-        }
-    }
-
-    /// One half of the separable blur that precedes such a composite.
-    ///
-    /// Nothing but `uv` and `blur` is read by it: the pass covers its whole
-    /// attachment, so it needs no projection and no destination.
-    pub fn blur(content: (u32, u32), surface: (u32, u32), axis: UiBlurAxis, deviation: f32) -> Self {
-        let reach = (BLUR_REACH * deviation).ceil().max(1.0);
-        let spacing = (reach / MAX_BLUR_TAPS).ceil().max(1.0);
-        let taps = (reach / spacing).ceil().max(1.0);
-        let extent = match axis {
-            UiBlurAxis::Across => surface.0,
-            UiBlurAxis::Down => surface.1,
-        }
-        .max(1) as f32;
-        let step = spacing / extent;
-        let (du, dv) = match axis {
-            UiBlurAxis::Across => (step, 0.0),
-            UiBlurAxis::Down => (0.0, step),
-        };
-        Self {
-            view: [0.0; 16],
-            dest: [0.0; 4],
-            uv: content_uv(content, surface),
-            mask_uv: [0.0, 0.0, 1.0, 1.0],
-            color: crate::layer::COLOR_IDENTITY,
-            params: [1.0, 0.0, 0.0, 0.0],
-            blur: [du, dv, deviation / spacing, taps],
-        }
-    }
-
-    /// The pass that lays a blurred coverage, moved by `offset` surface pixels
-    /// and painted in straight linear `color`, beneath what was drawn before
-    /// the blur.
-    pub fn shadow(content: (u32, u32), surface: (u32, u32), offset: [f32; 2], color: [f32; 4]) -> Self {
-        let mut tint = crate::layer::COLOR_IDENTITY;
-        tint[0] = color;
-        Self {
-            view: [0.0; 16],
-            dest: [0.0; 4],
-            uv: content_uv(content, surface),
-            mask_uv: [0.0, 0.0, 1.0, 1.0],
-            color: tint,
-            params: [1.0, 0.0, 0.0, 0.0],
-            blur: [
-                offset[0] / surface.0.max(1) as f32,
-                offset[1] / surface.1.max(1) as f32,
-                0.0,
-                0.0,
-            ],
         }
     }
 }

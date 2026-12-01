@@ -51,7 +51,10 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     Arc::clone(cache.get_or_init(|| {
         Arc::new(
             build_shader_library(
-                &[("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS)],
+                &[
+                    ("acacia-render", acacia_render::shader_registry::SHARED_VARIANT_SETS),
+                    ("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS),
+                ],
                 &[backend],
             )
             .expect("compile production UI shader packages"),

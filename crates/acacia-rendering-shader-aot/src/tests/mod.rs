@@ -43,9 +43,15 @@ fn render_only_selects_no_draw_shaders() {
     // the four packed color encodings, without scene draw shaders.
     assert_eq!(
         set_names(&registries),
-        BTreeSet::from(["depth_resolve", "packed_color_resolve"])
+        BTreeSet::from([
+            "depth_resolve",
+            "packed_color_resolve",
+            "separable_blur",
+            "color_matrix",
+            "shadow",
+        ])
     );
-    assert_eq!(variant_count(&registries), 7);
+    assert_eq!(variant_count(&registries), 10);
 }
 
 #[test]

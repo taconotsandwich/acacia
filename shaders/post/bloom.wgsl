@@ -1,4 +1,4 @@
-// post/bloom.wgsl - HDR bloom extraction, blur, combine, and copy
+// post/bloom.wgsl - HDR bloom extraction and combine
 
 struct FullscreenOutput {
     @builtin(position) position: vec4<f32>,
@@ -49,34 +49,9 @@ fn fs_prefilter(in: FullscreenOutput) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn fs_blur(in: FullscreenOutput) -> @location(0) vec4<f32> {
-    let texel_size = max(vec2<f32>(params.x, params.y), vec2<f32>(0.000001));
-    let radius = i32(clamp(params.z, 1.0, 8.0));
-    var color = vec3<f32>(0.0);
-    var weight_sum = 0.0;
-
-    for (var y = -radius; y <= radius; y = y + 1) {
-        for (var x = -radius; x <= radius; x = x + 1) {
-            let offset = vec2<f32>(f32(x), f32(y)) * texel_size;
-            let distance_sq = f32(x * x + y * y);
-            let weight = 1.0 / (1.0 + distance_sq);
-            color += textureSample(source_tex, linear_sampler, in.uv + offset).rgb * weight;
-            weight_sum += weight;
-        }
-    }
-
-    return vec4<f32>(color / max(weight_sum, 0.0001), 1.0);
-}
-
-@fragment
 fn fs_combine(in: FullscreenOutput) -> @location(0) vec4<f32> {
     let hdr = textureSample(source_tex, linear_sampler, in.uv).rgb;
     let bloom = textureSample(bloom_tex, linear_sampler, in.uv).rgb;
     let contribution = bloom * max(params.x, 0.0) * clamp(params.y, 0.0, 1.0);
     return vec4<f32>(hdr + contribution, 1.0);
-}
-
-@fragment
-fn fs_copy(in: FullscreenOutput) -> @location(0) vec4<f32> {
-    return textureSample(source_tex, linear_sampler, in.uv);
 }

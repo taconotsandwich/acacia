@@ -35,9 +35,6 @@ struct UiComposite {
     color_b: vec4<f32>,
     // (alpha multiplier, mask mode, blend mode, unused).
     params: vec4<f32>,
-    // One blur step: (du, dv, deviation in steps, taps either side). A shadow
-    // pass reads its offset, in surface UV, from the first two.
-    blur: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> composite: UiComposite;
@@ -81,19 +78,6 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     var out: VertexOutput;
     out.clip_position = composite.view * vec4<f32>(position, 0.0, 1.0);
     out.uv = composite.uv.xy + corner * (composite.uv.zw - composite.uv.xy);
-    out.mask_uv = composite.mask_uv.xy + corner * (composite.mask_uv.zw - composite.mask_uv.xy);
-    return out;
-}
-
-// One pass of a layer's effect chain: the whole surface in, the whole surface
-// out. `mask_uv` says where the surface lies over the mask, for a mask step
-// that runs before something else in the chain reads its result.
-@vertex
-fn vs_filter(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
-    let corner = quad_corner(vertex_index);
-    var out: VertexOutput;
-    out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
-    out.uv = corner;
     out.mask_uv = composite.mask_uv.xy + corner * (composite.mask_uv.zw - composite.mask_uv.xy);
     return out;
 }
@@ -145,69 +129,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         color = mix(color, blended(blend, backdrop, color), below.a);
     }
     return place(blend, vec4<f32>(color * alpha, alpha));
-}
-
-// A drop shadow: the blurred coverage bound in the mask's place, read `offset`
-// back from the pixel and painted in the tint, with what the chain drew before
-// the blur laid over it.
-//
-// The shadow is outside the corner the layer drew into wherever its offset
-// reads from beyond that corner, and is read as the nothing that is there.
-@fragment
-fn fs_shadow(in: VertexOutput) -> @location(0) vec4<f32> {
-    if (any(in.uv < composite.uv.xy) || any(in.uv > composite.uv.zw)) {
-        return vec4<f32>(0.0);
-    }
-    let above = textureSampleLevel(layer_texture, layer_sampler, in.uv, 0.0);
-    let at = in.uv - composite.blur.xy;
-    var cover = 0.0;
-    if (all(at >= composite.uv.xy) && all(at <= composite.uv.zw)) {
-        cover = textureSampleLevel(mask_texture, layer_sampler, at, 0.0).a;
-    }
-    let tint = composite.color_r;
-    let shadow = vec4<f32>(tint.rgb * tint.a, tint.a) * cover;
-    return above + shadow * (1.0 - above.a);
-}
-
-// One half of a separable Gaussian.
-//
-// The pass covers its whole attachment, so there is nothing to project: the
-// quad is written in clip space directly and the surface is read straight
-// through. What falls outside the corner the layer drew into is the nothing
-// that is outside the layer, and is read as such rather than as the nearest
-// edge pixel, so a blurred layer fades out instead of streaking.
-struct BlurOutput {
-    @builtin(position) clip_position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-}
-
-@vertex
-fn vs_blur(@builtin(vertex_index) vertex_index: u32) -> BlurOutput {
-    let corner = quad_corner(vertex_index);
-    var out: BlurOutput;
-    out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
-    out.uv = corner;
-    return out;
-}
-
-@fragment
-fn fs_blur(in: BlurOutput) -> @location(0) vec4<f32> {
-    let stride = composite.blur.xy;
-    let deviation = max(composite.blur.z, 0.0001);
-    let taps = i32(composite.blur.w);
-    var total = vec4<f32>(0.0);
-    var weights = 0.0;
-    for (var tap = -taps; tap <= taps; tap = tap + 1) {
-        let offset = f32(tap);
-        let weight = exp(-0.5 * offset * offset / (deviation * deviation));
-        let at = in.uv + stride * offset;
-        let inside = all(at >= composite.uv.xy) && all(at <= composite.uv.zw);
-        if (inside) {
-            total = total + weight * textureSampleLevel(layer_texture, layer_sampler, at, 0.0);
-        }
-        weights = weights + weight;
-    }
-    return total / max(weights, 0.0001);
 }
 
 // Emptying a surface before the layer draws into it.
@@ -284,7 +205,8 @@ fn blended(blend: u32, backdrop: vec3<f32>, source: vec3<f32>) -> vec3<f32> {
             return select(full, vec3<f32>(0.0), backdrop <= vec3<f32>(0.0));
         }
         case BLEND_COLOR_BURN: {
-            let burn = vec3<f32>(1.0) - min(vec3<f32>(1.0), (vec3<f32>(1.0) - backdrop) / max(source, vec3<f32>(0.0001)));
+            let burn = vec3<f32>(1.0)
+                - min(vec3<f32>(1.0), (vec3<f32>(1.0) - backdrop) / max(source, vec3<f32>(0.0001)));
             let none = select(burn, vec3<f32>(0.0), source <= vec3<f32>(0.0));
             return select(none, vec3<f32>(1.0), backdrop >= vec3<f32>(1.0));
         }

@@ -62,6 +62,7 @@ pub(crate) type WarmPlans = Vec<(
 impl RenderPipeline {
     pub fn warm(&self, world: &mut World) -> Result<(), String> {
         crate::depth_resolve::prepare_depth_resolve_gpu(world);
+        crate::filters::prepare_filter_gpu(world);
         let history = world.remove_resource::<crate::CurrentViewHistory>();
         let result = self.warm_plan(world);
         if let Some(history) = history {

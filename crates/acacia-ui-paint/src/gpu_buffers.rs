@@ -173,6 +173,7 @@ pub struct UiGpuBuffers {
     /// group only works with the layout it was created from, so every group is
     /// rebuilt when its layout is replaced.
     bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    pub filter_uniforms: acacia_render::FilterUniforms,
 }
 
 #[derive(Default)]

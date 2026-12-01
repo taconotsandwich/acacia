@@ -27,7 +27,8 @@ fn every_registered_variant_validates() {
     let variants = compose_all();
     // The debug immediate module, depth resolve in its three forms and the
     // packed colour resolve of each deferred carrier.
-    assert_eq!(variants.len(), 8);
+    // 1 immediate + 4 depth_resolve + 3 packed_color_resolve + 3 shared filters = 11.
+    assert_eq!(variants.len(), 11);
 }
 
 #[test]

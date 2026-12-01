@@ -1,6 +1,7 @@
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
+use acacia_render::filters::SeparableBlurUniform;
 use encase::ShaderSize;
 
 #[test]
@@ -57,6 +58,7 @@ fn bloom_builds_expected_pass_names() {
 
     let names = acacia_render::debug::pass_names(&graph);
     assert!(names.contains(&"bloom_prefilter"));
+    assert!(names.contains(&"bloom_blur_x"));
     assert!(names.contains(&"bloom_blur"));
     assert!(names.contains(&"bloom_combine"));
     assert!(!names.contains(&"bloom_resolve"));
@@ -85,11 +87,13 @@ fn bloom_passes_survive_when_hdr_is_consumed() {
     let compiled = graph.compile().expect("graph should compile");
     let names = compiled_pass_names(&graph, &compiled);
     let prefilter = names.iter().position(|&name| name == "bloom_prefilter").unwrap();
+    let blur_x = names.iter().position(|&name| name == "bloom_blur_x").unwrap();
     let blur = names.iter().position(|&name| name == "bloom_blur").unwrap();
     let combine = names.iter().position(|&name| name == "bloom_combine").unwrap();
     let tonemap = names.iter().position(|&name| name == "tonemap").unwrap();
 
-    assert!(prefilter < blur);
+    assert!(prefilter < blur_x);
+    assert!(blur_x < blur);
     assert!(blur < combine);
     assert!(combine < tonemap);
 }
@@ -97,6 +101,6 @@ fn bloom_passes_survive_when_hdr_is_consumed() {
 #[test]
 fn bloom_gpu_param_layouts_are_uniform_aligned() {
     assert_eq!(BloomPrefilterParamsGpu::SHADER_SIZE.get(), 16);
-    assert_eq!(BloomBlurParamsGpu::SHADER_SIZE.get(), 16);
+    assert_eq!(std::mem::size_of::<SeparableBlurUniform>() % 16, 0);
     assert_eq!(BloomCombineParamsGpu::SHADER_SIZE.get(), 16);
 }

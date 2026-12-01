@@ -9,7 +9,7 @@ use super::*;
 use crate::UiPixelGrid;
 use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
-use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
+use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{UiBlendMode, UiColorMatrix, UiEffect, UiEffectPass, UiMaskMode};
 
 fn batch(view_slot: u32) -> UiBatch {
@@ -328,7 +328,6 @@ fn a_filtered_layer_reserves_ordered_passes_before_its_final_composite() {
     );
     assert_eq!(uniform.params[0], 1.0);
     assert_eq!(uniform.params[1], 0.0, "nothing masks it");
-    assert_eq!(uniform.blur, [0.0; 4], "the blur is the passes before it");
 }
 
 /// A chain that ends in a colour step hands that step to the composite, which
@@ -380,22 +379,6 @@ fn a_backdrop_chain_starts_from_what_lies_behind() {
     assert!(plans[0].passes.is_empty());
     assert_eq!(plans[0].composite.color[0][0], 0.5);
     assert_eq!(plans[0].uniform_count(), 2, "the composite and the capture");
-}
-
-#[test]
-fn a_blur_steps_a_texel_at_a_time_until_that_would_take_too_many_steps() {
-    let near = UiCompositeUniform::blur((40, 30), (64, 64), UiBlurAxis::Across, 3.0);
-    assert_eq!(near.uv, [0.0, 0.0, 40.0 / 64.0, 30.0 / 64.0]);
-    assert_eq!(
-        near.blur,
-        [1.0 / 64.0, 0.0, 3.0, 9.0],
-        "one texel a step, three deviations of reach"
-    );
-
-    // Ten times the deviation over ten times the step, which is the same
-    // Gaussian read at a coarser spacing rather than a longer loop.
-    let far = UiCompositeUniform::blur((300, 200), (512, 256), UiBlurAxis::Down, 100.0);
-    assert_eq!(far.blur, [0.0, 10.0 / 256.0, 10.0, 30.0]);
 }
 
 #[test]
