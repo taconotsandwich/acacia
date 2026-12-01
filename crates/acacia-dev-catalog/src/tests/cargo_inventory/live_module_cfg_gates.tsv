@@ -96,7 +96,7 @@ acacia-acceptance	integration	world_view_rendering_ui	all(+acacia-rendering,+aca
 acacia-acceptance	integration	world_view_tilemap_rendering3d	all(+acacia-rendering3d,+acacia-tilemap,+world-view-tilemap-tests)
 acacia-acceptance	integration	world_view_tweening_rendering3d	all(+acacia-rendering3d,+acacia-tweening,+world-view-tests)
 acacia-animation3d-editor	integration	host	all(+graph,+host)
-acacia-animation3d-editor	integration	shell	all(+animation2d,+graph,+shell)
+acacia-animation3d-editor	integration	shell	all(+animation2d,+shell)
 acacia-animation3d-editor	integration	world_view	+world-view
 acacia-audio-ffi	integration	audio_parameters	+convolution
 acacia-audio-ffi	integration	convolution	+convolution

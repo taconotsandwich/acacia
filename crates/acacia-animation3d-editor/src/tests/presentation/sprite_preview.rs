@@ -241,7 +241,6 @@ fn a_preview_plays_under_a_handle_its_owner_holds_as_the_asset_the_panel_shows()
 }
 
 #[test]
-#[cfg(feature = "graph")]
 fn interrupting_ends_the_playback_cancelled_on_the_frame_it_reached() {
     let view = panel(&[0.125, 0.125], "0", "forward");
     let mut player = begun(&view);
@@ -264,7 +263,6 @@ fn interrupting_ends_the_playback_cancelled_on_the_frame_it_reached() {
 }
 
 #[test]
-#[cfg(feature = "graph")]
 fn playing_on_after_an_interrupt_is_another_playback_from_the_same_place() {
     let view = panel(&[0.125, 0.125], "0", "forward");
     let mut player = begun(&view);

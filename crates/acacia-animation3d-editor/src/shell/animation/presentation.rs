@@ -32,14 +32,17 @@ impl Animation {
             self.retarget.cancel();
             self.montage.cancel();
             self.motion_database.cancel();
+            #[cfg(feature = "graph")]
             self.ik.cancel();
             self.document = Some((document, generation));
         }
         self.retarget.publish(commands, document, snapshot, collections);
         self.montage.publish(commands, document, snapshot, collections);
         self.motion_database.publish(commands, document, snapshot, collections);
+        #[cfg(feature = "graph")]
         super::ik::publish(commands, document, snapshot, collections);
         super::clip::publish(commands, document, snapshot, collections);
+        #[cfg(feature = "graph")]
         self.pose_preview.publish(commands, document, snapshot, collections);
         let view = snapshot.animation_panel.as_ref();
         let selection = &snapshot.animation_selection;
@@ -286,8 +289,11 @@ fn problems_label(view: Option<&AnimationPanelView>, preview: Option<&AnimationP
 }
 
 fn authoring_open(snapshot: &EditorPanelSnapshot) -> bool {
-    snapshot.extensions.get::<RetargetEditorSnapshot>().is_some()
+    let base = snapshot.extensions.get::<RetargetEditorSnapshot>().is_some()
         || snapshot.extensions.get::<MontageEditorSnapshot>().is_some()
-        || snapshot.extensions.get::<MotionDatabaseEditorSnapshot>().is_some()
-        || super::ik::in_view(snapshot)
+        || snapshot.extensions.get::<MotionDatabaseEditorSnapshot>().is_some();
+    #[cfg(feature = "graph")]
+    return base || super::ik::in_view(snapshot);
+    #[cfg(not(feature = "graph"))]
+    base
 }

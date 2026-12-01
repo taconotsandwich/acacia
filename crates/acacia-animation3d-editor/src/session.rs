@@ -12,7 +12,7 @@ use crate::project;
 mod clip_preview;
 #[cfg(feature = "graph")]
 mod ik;
-#[cfg(feature = "graph")]
+#[cfg(any(feature = "graph", feature = "animation2d"))]
 mod inspection;
 mod keys;
 mod montage;
@@ -20,12 +20,12 @@ mod motion_database;
 #[cfg(feature = "graph")]
 mod pose_layers;
 mod pose_preview;
-#[cfg(feature = "graph")]
+#[cfg(any(feature = "graph", feature = "animation2d"))]
 mod preview;
 pub(crate) mod registration;
 mod retarget;
 mod sprite_frames;
-#[cfg(all(feature = "animation2d", feature = "graph"))]
+#[cfg(feature = "animation2d")]
 mod sprite_inspection;
 #[cfg(feature = "animation2d")]
 mod sprite_preview;
@@ -37,7 +37,7 @@ use sprite_preview::hold_animation_preview_at;
 pub use clip_preview::ClipPreviewing;
 #[cfg(feature = "graph")]
 pub use ik::IkEditing;
-#[cfg(feature = "graph")]
+#[cfg(any(feature = "graph", feature = "animation2d"))]
 pub use inspection::{
     AnimationInspecting, AnimationInspection, AnimationInspectionError, AnimationInspectionSource, InspectedAnimator,
     InspectedSprite,
@@ -48,7 +48,7 @@ pub use motion_database::MotionDatabaseEditing;
 #[cfg(feature = "graph")]
 pub use pose_layers::PoseMaskEditing;
 pub use pose_preview::PosePreviewing;
-#[cfg(feature = "graph")]
+#[cfg(any(feature = "graph", feature = "animation2d"))]
 pub use preview::AnimatorPreviewing;
 pub use retarget::RetargetEditing;
 pub use sprite_frames::SpriteFrames;

@@ -20,6 +20,6 @@ mod clip_source;
 mod montage_preview;
 mod motion_database;
 mod retarget_preview;
-#[cfg(all(feature = "animation2d", feature = "graph"))]
+#[cfg(feature = "animation2d")]
 mod sprite_preview_inspection;
 mod timing;

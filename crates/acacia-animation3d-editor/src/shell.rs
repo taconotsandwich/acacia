@@ -10,9 +10,8 @@ use crate::{
     presentation::clip_preview::selected_clip_preview, retarget_authoring::RetargetEditorSnapshot,
 };
 
-// The Animation panel authors sprite clips and graph-driven 3D previews, so
-// it needs both packages' editors.
-#[cfg(all(feature = "animation2d", feature = "graph"))]
+// The Animation panel authors sprite clips and graph-driven 3D previews.
+#[cfg(feature = "animation2d")]
 mod animation;
 
 /// The asset preview's skeleton: whether the selected 3D animation asset

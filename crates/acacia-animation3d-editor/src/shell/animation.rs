@@ -16,10 +16,13 @@ use acacia_editor_ui::{
 
 mod clip;
 mod editing;
+#[cfg(feature = "graph")]
 mod ik;
 mod montage;
 mod motion_database;
+#[cfg(feature = "graph")]
 mod pose_layers;
+#[cfg(feature = "graph")]
 mod pose_preview;
 mod presentation;
 mod preview;
@@ -46,10 +49,12 @@ pub struct Animation {
     clip: clip::ClipPlayback,
     montage: montage::MontagePanel,
     motion_database: motion_database::MotionDatabasePanel,
+    #[cfg(feature = "graph")]
     ik: ik::IkPanel,
     /// The create row stays folded away: this panel can be 184 pixels tall, and
     /// the lanes need that room more often than the row does.
     new_open: bool,
+    #[cfg(feature = "graph")]
     pose_preview: pose_preview::PosePreview,
 }
 
@@ -62,6 +67,7 @@ impl Animation {
         self.retarget.cancel();
         self.montage.cancel();
         self.motion_database.cancel();
+        #[cfg(feature = "graph")]
         self.ik.cancel();
         let active = self.capture.take().is_some();
         self.editing.cancel(&session.read().snapshot) || active
@@ -85,6 +91,7 @@ impl Animation {
         let changed = self.bounds != bounds;
         self.bounds = bounds;
         // A dragged target stands in another panel, so this one need not be showing.
+        #[cfg(feature = "graph")]
         self.ik.observe(frames, session);
         if !visible || self.context != session.read().snapshot.animation_selection.context {
             return self.cancel(session) || changed;
@@ -122,6 +129,7 @@ impl Animation {
     /// Keep the previews on what the panel shows and their clocks running.
     pub fn update(&mut self, visible: bool, now: f64, session: &SessionHandle) -> bool {
         let previewed = self.preview.drive(now, visible, session);
+        #[cfg(feature = "graph")]
         self.pose_preview.advance(now, visible, session);
         self.clip.update(visible, now, session) || previewed
     }
@@ -129,14 +137,17 @@ impl Animation {
     /// Seconds until a preview clock needs another frame, while one runs.
     pub fn next_expiry(&self, now: f64, session: &SessionHandle) -> Option<f64> {
         let previewed = self.preview.next_expiry(session);
-        [
-            clip::ClipPlayback::next_expiry(session),
-            self.pose_preview.next_expiry(now),
-            previewed,
-        ]
-        .into_iter()
-        .flatten()
-        .reduce(f64::min)
+        #[cfg(feature = "graph")]
+        let pose = self.pose_preview.next_expiry(now);
+        #[cfg(not(feature = "graph"))]
+        let pose = {
+            let _ = now;
+            None
+        };
+        [clip::ClipPlayback::next_expiry(session), pose, previewed]
+            .into_iter()
+            .flatten()
+            .reduce(f64::min)
     }
 
     /// The reference field a press in this panel asks to open, and its anchor.
@@ -145,11 +156,12 @@ impl Animation {
         event: &UiActionEvent,
         session: &SessionHandle,
     ) -> Option<(ReferenceField, UiElementId)> {
-        if let Some(field) = clip::reference_field(event, session)
+        let field = clip::reference_field(event, session)
             .or_else(|| retarget::reference_field(event, session))
-            .or_else(|| motion_database::reference_field(event, session))
-            .or_else(|| ik::reference_field(event, session))
-        {
+            .or_else(|| motion_database::reference_field(event, session));
+        #[cfg(feature = "graph")]
+        let field = field.or_else(|| ik::reference_field(event, session));
+        if let Some(field) = field {
             return Some(field);
         }
         preview::reference_field(event, session)
@@ -163,7 +175,15 @@ impl Animation {
         bounds: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        self.ik.preview_pointer(event, bounds, session)
+        #[cfg(feature = "graph")]
+        {
+            self.ik.preview_pointer(event, bounds, session)
+        }
+        #[cfg(not(feature = "graph"))]
+        {
+            let _ = (event, bounds, session);
+            None
+        }
     }
 
     pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
@@ -185,9 +205,11 @@ impl Animation {
         if let Some(result) = self.motion_database.handle(event, session) {
             return Some(result);
         }
+        #[cfg(feature = "graph")]
         if let Some(result) = self.ik.handle(event, session) {
             return Some(result);
         }
+        #[cfg(feature = "graph")]
         if let Some(result) = self.pose_preview.handle(event, session) {
             return Some(result);
         }
