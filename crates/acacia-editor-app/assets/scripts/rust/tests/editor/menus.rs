@@ -65,7 +65,7 @@ fn quick_click(leave: bool) {
         frames.ingest(&acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind: acacia_window::WindowEventKind::PointerLeft {
-                pointer: acacia_window::WindowPointerId::MOUSE,
+                pointer: acacia_window::PointerId::MOUSE,
                 ends_press: false,
             },
         });
@@ -94,7 +94,7 @@ fn leaving_the_window_keeps_the_menu_open() {
     frames.ingest(&acacia_window::WindowEvent {
         id: PRIMARY_WINDOW_ID,
         kind: acacia_window::WindowEventKind::PointerLeft {
-            pointer: acacia_window::WindowPointerId::MOUSE,
+            pointer: acacia_window::PointerId::MOUSE,
             ends_press: false,
         },
     });

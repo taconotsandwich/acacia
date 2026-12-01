@@ -231,10 +231,10 @@ fn window_events_queue_preserves_window_ids() {
 /// has to state a shape before one is asked for.
 #[test]
 fn a_window_starts_with_the_platform_cursor() {
-    assert_eq!(WindowState::default().cursor_icon, WindowCursorIcon::Default);
+    assert_eq!(WindowState::default().cursor_icon, CursorIcon::Default);
     assert_eq!(
         WindowState::from_descriptor(&WindowDescriptor::default()).cursor_icon,
-        WindowCursorIcon::Default
+        CursorIcon::Default
     );
 }
 
@@ -245,19 +245,19 @@ fn a_cursor_shape_is_asked_of_one_window() {
     let id = WindowId(7);
     let mut cmds = WindowCommands::default();
 
-    cmds.set_cursor_icon(WindowCursorIcon::Text);
-    cmds.set_cursor_icon_for(id, WindowCursorIcon::Hidden);
+    cmds.set_cursor_icon(CursorIcon::Text);
+    cmds.set_cursor_icon_for(id, CursorIcon::Hidden);
 
     assert_eq!(
         cmds.queue,
         vec![
             WindowCommand::SetCursorIcon {
                 id: PRIMARY_WINDOW_ID,
-                icon: WindowCursorIcon::Text,
+                icon: CursorIcon::Text,
             },
             WindowCommand::SetCursorIcon {
                 id,
-                icon: WindowCursorIcon::Hidden,
+                icon: CursorIcon::Hidden,
             },
         ]
     );

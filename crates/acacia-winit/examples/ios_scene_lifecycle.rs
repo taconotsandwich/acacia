@@ -11,7 +11,7 @@ mod probe {
     use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
     use acacia_gpu::{Color, GpuDevice, GpuPlugin, LoadOp, Operations, StoreOp, TextureStore};
     use acacia_render::FrameTarget;
-    use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowMouseButton, WindowState};
+    use acacia_window::{PRIMARY_WINDOW_ID, PointerButton, WindowInputFrames, WindowState};
     use acacia_winit::{WinitPlugin, run_winit};
 
     #[derive(Default)]
@@ -49,7 +49,7 @@ mod probe {
                     assert!(pointer.buttons().is_empty(), "held input survived suspension");
                 } else if frame.focused() {
                     for edge in pointer.transitions() {
-                        if edge.button == WindowMouseButton::Left && !edge.pressed {
+                        if edge.button == PointerButton::Left && !edge.pressed {
                             let [x, y] = pointer.position();
                             assert!((0.0..=window.width as f32).contains(&x));
                             assert!((0.0..=window.height as f32).contains(&y));

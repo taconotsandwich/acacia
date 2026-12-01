@@ -77,13 +77,13 @@ impl AcaciaApp {
                 .world
                 .get_resource::<WindowInputFrames>()
                 .and_then(|inputs| inputs.get(window).map(|input| input.buttons()))
-                .unwrap_or(acacia_window::WindowMouseButtons::EMPTY);
+                .unwrap_or(acacia_window::PointerButtons::EMPTY);
             for button in buttons.iter() {
                 self.push_window_event(
                     window,
                     WindowEventKind::PointerButton {
-                        pointer: WindowPointerId::MOUSE,
-                        kind: WindowPointerKind::Mouse,
+                        pointer: PointerId::MOUSE,
+                        kind: PointerKind::Mouse,
                         button,
                         pressed: false,
                     },

@@ -10,9 +10,9 @@ use acacia_node::NodeFile;
 use crate::backend_contract::{ROOT_NODE_NAME, WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{Request, RequestEnvelope, Response, ResponseEnvelope, decode, encode};
 use crate::{
-    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayCursorIcon, PlayCursorLock, PlayError,
-    PlayGamepadValue, PlayInput, PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput,
-    PlayUiCanvasSnapshot, PlayViewport, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayComposition, PlayCursor, PlayError, PlayGamepadValue, PlayInput,
+    PlayInputState, PlayLog, PlayLogLevel, PlayProgress, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
+    PlayViewport, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 
 const REQUEST_ID: u64 = 41;
@@ -446,8 +446,8 @@ fn observation_responses_round_trip() {
 
     let cursor = PlayCursor {
         visible: false,
-        lock: PlayCursorLock::Confined,
-        icon: PlayCursorIcon::Crosshair,
+        lock: acacia_core::CursorLockMode::Confined,
+        icon: acacia_window::CursorIcon::Crosshair,
     };
     let progress = PlayProgress {
         cursor: Some(cursor),

@@ -249,6 +249,9 @@ pub use acacia_core::{Color, Color32};
 // never a second copy.
 pub use acacia_scripting_core::ScriptTypeId;
 
+#[cfg(feature = "std")]
+pub use acacia_input_core::Key;
+
 // Re-exported so a script in a plugin can name the engine's frame-time resource
 // - `cx.resource::<TimeResource>()` - without taking a second dependency just to
 // spell the type. The plugin's own `TypeId` for it is *not* the host's; the name

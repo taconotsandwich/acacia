@@ -71,7 +71,7 @@ mod inspection;
 // A navmesh bake's parameters and report, free of any navigation dependency.
 mod nav_bake;
 
-pub use cursor::{PlayCursor, PlayCursorIcon, PlayCursorLock};
+pub use cursor::PlayCursor;
 pub use frame_descriptor::FrameDescriptor;
 pub use frame_handles::SharedFrameSlots;
 pub use input::{

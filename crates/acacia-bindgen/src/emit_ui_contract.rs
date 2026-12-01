@@ -47,6 +47,13 @@ pub fn emit() -> String {
                     .unwrap();
                 }
             }
+            AbiShape::Mask { bits, .. } => {
+                let all_bits = bits.iter().fold(0u32, |acc, &(_, value)| acc | value);
+                writeln!(text, "        internal const uint AllBits = {all_bits};").unwrap();
+                for &(bit, value) in bits {
+                    writeln!(text, "        internal const uint {} = {};", pascal_case(bit), value).unwrap();
+                }
+            }
             _ => {}
         }
         text.push_str("    }\n");
@@ -65,9 +72,17 @@ pub fn emit() -> String {
             "UiLengthPercentageUnit",
             "The unit a length is expressed in. A unit whose meaning depends on the element it lands on is refused by the write rather than resolved later.",
         ),
+        ("UiPointerType", "Which kind of device produced a pointer action."),
+        ("UiPointerButton", "The one button a pointer action is about."),
+        ("UiCursorIcon", "The shape a window's pointer takes."),
     ] {
         emit_public_enum(&mut text, name, summary);
     }
+    emit_public_mask(
+        &mut text,
+        "UiPointerButtons",
+        "Every pointer button held down when an action occurred.",
+    );
     text
 }
 
@@ -108,6 +123,45 @@ fn emit_public_enum(text: &mut String, name: &str, summary: &str) {
         writeln!(text, "    {} = {},", variant.name, variant.discriminant).unwrap();
     }
     text.push_str("}\n");
+}
+
+/// One manifest bit mask as a public `[Flags]` C# enum.
+fn emit_public_mask(text: &mut String, name: &str, summary: &str) {
+    let entry = types()
+        .into_iter()
+        .find(|entry| entry.name == name)
+        .unwrap_or_else(|| panic!("the manifest declares {name}"));
+    let AbiShape::Mask { bits, .. } = entry.shape else {
+        panic!("{name} is a mask");
+    };
+    writeln!(
+        text,
+        "\n/// <summary>{summary}</summary>\n[Flags]\npublic enum {name} : uint\n{{\n    None = 0,"
+    )
+    .unwrap();
+    for &(bit, value) in bits {
+        let expr = if value.is_power_of_two() {
+            format!("1u << {}", value.trailing_zeros())
+        } else {
+            format!("0x{value:08X}u")
+        };
+        writeln!(text, "    {} = {expr},", pascal_case(bit)).unwrap();
+    }
+    text.push_str("}\n");
+}
+
+/// Uppercase `SCREAMING_SNAKE` mask identifiers converted into C# PascalCase.
+fn pascal_case(name: &str) -> String {
+    name.split('_')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_ascii_uppercase().to_string() + &chars.as_str().to_ascii_lowercase(),
+                None => String::new(),
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_input_core::CursorLockMode;
+use acacia_core::CursorLockMode;
 
 #[test]
 fn unsupported_backend_defaults_never_reach_native_setters() {
@@ -42,7 +42,7 @@ fn supported_native_failures_are_not_treated_as_success() {
 
 #[test]
 fn refused_lock_reports_the_applied_mode() {
-    use acacia_app::CursorLockMode as Lock;
+    use acacia_core::CursorLockMode as Lock;
     let capabilities = PointerCapabilities {
         locked: true,
         confined: true,

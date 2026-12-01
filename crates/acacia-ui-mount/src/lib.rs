@@ -33,7 +33,7 @@ pub use acacia_ui_core::{
 };
 use acacia_ui_core::{animation, css_loader, dom, transition};
 pub use acacia_ui_style::{
-    HoverKind, MediaEnvironment, PointerKind, custom_state_id, custom_state_name, intern_custom_state,
+    HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
     keyword_identity, longhand_id,
 };
 pub use action_stream::{

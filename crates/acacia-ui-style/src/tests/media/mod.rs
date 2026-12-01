@@ -71,7 +71,7 @@ fn the_surface_answers_resolution_pointer_hover_and_reduced_motion() {
     assert!(!condition("(min-resolution: 3dppx)").matches(dense));
 
     let touch = MediaEnvironment {
-        pointer: PointerKind::Coarse,
+        pointer: PointerPrecision::Coarse,
         hover: HoverKind::None,
         ..Default::default()
     };
@@ -186,7 +186,7 @@ fn a_nested_block_asks_both_conditions() {
     let both = outer.and(&inner);
 
     let touch = MediaEnvironment {
-        pointer: PointerKind::Coarse,
+        pointer: PointerPrecision::Coarse,
         viewport: Viewport {
             width: 800.0,
             height: 600.0,
@@ -195,7 +195,7 @@ fn a_nested_block_asks_both_conditions() {
     };
     assert!(both.matches(touch));
     assert!(!both.matches(MediaEnvironment {
-        pointer: PointerKind::Fine,
+        pointer: PointerPrecision::Fine,
         ..touch
     }));
     assert_eq!(

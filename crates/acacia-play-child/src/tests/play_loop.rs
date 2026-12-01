@@ -1,9 +1,8 @@
 use crate::workloads::play_loop::*;
+use acacia_core::CursorLockMode;
 use acacia_editor_play::backend_contract::ROOT_NODE_NAME;
 use acacia_editor_play::ipc::{Request, Response};
-use acacia_editor_play::{
-    PlayCursor, PlayCursorLock, PlayError, PlayInput, PlayRunMode, PlayTextInput, PlayWorldQuery,
-};
+use acacia_editor_play::{PlayCursor, PlayError, PlayInput, PlayRunMode, PlayTextInput, PlayWorldQuery};
 use std::{thread, time::Duration};
 
 #[test]
@@ -111,7 +110,7 @@ fn a_poll_carries_the_world_it_asks_for_and_a_changed_camera_once() {
 fn a_poll_reports_the_cursor_the_game_asks_for_once_it_changes() {
     let locked = PlayCursor {
         visible: false,
-        lock: PlayCursorLock::Locked,
+        lock: CursorLockMode::Locked,
         ..PlayCursor::FREE
     };
     let mut served = Served::start(TickingBackend {
@@ -160,7 +159,7 @@ fn a_poll_reports_the_text_input_the_game_asks_for_once_it_changes() {
 fn a_poll_after_the_editor_frees_the_cursor_reports_the_game_holding_it_again() {
     let locked = PlayCursor {
         visible: false,
-        lock: PlayCursorLock::Locked,
+        lock: CursorLockMode::Locked,
         ..PlayCursor::FREE
     };
     let mut served = Served::start(TickingBackend {

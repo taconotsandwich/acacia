@@ -1,8 +1,9 @@
 //! The cursor the game asks its window for, as Play reports it to the editor.
 
-use acacia_editor_play::{PlayCursor, PlayCursorIcon, PlayCursorLock, PlayInput};
+use acacia_core::CursorLockMode;
+use acacia_editor_play::{PlayCursor, PlayInput};
 use acacia_runtime::{ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport};
-use acacia_window::{WindowCommands, WindowCursorIcon, WindowState};
+use acacia_window::{CursorIcon, WindowCommands, WindowState};
 
 use super::*;
 
@@ -20,7 +21,7 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
     {
         let world = backend.play_session_mut().unwrap().world_mut();
         let commands = world.resource_mut::<WindowCommands>();
-        commands.set_cursor_grab(acacia_app::CursorLockMode::Locked);
+        commands.set_cursor_grab(CursorLockMode::Locked);
         commands.set_cursor_visible(false);
     }
     backend.step(1).unwrap();
@@ -29,7 +30,7 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
         backend.cursor(),
         PlayCursor {
             visible: false,
-            lock: PlayCursorLock::Locked,
+            lock: CursorLockMode::Locked,
             ..PlayCursor::FREE
         }
     );
@@ -39,7 +40,7 @@ fn the_cursor_is_the_one_the_game_asks_its_window_for() {
 fn lock(backend: &mut RuntimePlayBackend) {
     let world = backend.play_session_mut().unwrap().world_mut();
     let commands = world.resource_mut::<WindowCommands>();
-    commands.set_cursor_grab(acacia_app::CursorLockMode::Locked);
+    commands.set_cursor_grab(CursorLockMode::Locked);
     commands.set_cursor_visible(false);
 }
 
@@ -50,7 +51,7 @@ fn lock(backend: &mut RuntimePlayBackend) {
 fn a_cursor_the_editor_frees_reads_free_to_the_game() {
     let locked = PlayCursor {
         visible: false,
-        lock: PlayCursorLock::Locked,
+        lock: CursorLockMode::Locked,
         ..PlayCursor::FREE
     };
     let mut backend = backend();
@@ -66,7 +67,7 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
         let state = world.resource::<WindowState>();
         assert_eq!(
             (state.cursor_grab, state.cursor_visible),
-            (acacia_app::CursorLockMode::None, true),
+            (CursorLockMode::None, true),
             "the game reads its window's cursor as free"
         );
     }
@@ -90,21 +91,21 @@ fn a_cursor_the_editor_frees_reads_free_to_the_game() {
 fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
     let mut backend = backend();
     backend.enter(&two_root_world(), Path::new(".")).unwrap();
-    let ask = |backend: &mut RuntimePlayBackend, icon: WindowCursorIcon| {
+    let ask = |backend: &mut RuntimePlayBackend, icon: CursorIcon| {
         let world = backend.play_session_mut().unwrap().world_mut();
         world.resource_mut::<WindowCommands>().set_cursor_icon(icon);
         backend.step(1).unwrap();
         backend.cursor()
     };
     assert_eq!(
-        ask(&mut backend, WindowCursorIcon::Crosshair),
+        ask(&mut backend, CursorIcon::Crosshair),
         PlayCursor {
-            icon: PlayCursorIcon::Crosshair,
+            icon: CursorIcon::Crosshair,
             ..PlayCursor::FREE
         }
     );
     assert_eq!(
-        ask(&mut backend, WindowCursorIcon::Hidden),
+        ask(&mut backend, CursorIcon::Hidden),
         PlayCursor {
             visible: false,
             ..PlayCursor::FREE
@@ -112,7 +113,7 @@ fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
         "a hidden pointer is a cursor that does not show"
     );
     assert_eq!(
-        ask(&mut backend, WindowCursorIcon::Default),
+        ask(&mut backend, CursorIcon::Default),
         PlayCursor::FREE,
         "and shows again as the arrow"
     );
@@ -134,7 +135,7 @@ fn reload_quietly(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadRepo
 fn reload_locking(app: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
     app.world
         .resource_mut::<WindowCommands>()
-        .set_cursor_grab(acacia_app::CursorLockMode::Locked);
+        .set_cursor_grab(CursorLockMode::Locked);
     reload_quietly(app)
 }
 
@@ -165,15 +166,15 @@ fn a_script_reload_starts_the_game_cursor_over() {
         let world = backend.play_session_mut().unwrap().world_mut();
         world
             .resource_mut::<WindowCommands>()
-            .set_cursor_icon(WindowCursorIcon::Crosshair);
+            .set_cursor_icon(CursorIcon::Crosshair);
     }
     backend.step(1).unwrap();
     assert_eq!(
         backend.cursor(),
         PlayCursor {
             visible: false,
-            lock: PlayCursorLock::Locked,
-            icon: PlayCursorIcon::Crosshair,
+            lock: CursorLockMode::Locked,
+            icon: CursorIcon::Crosshair,
         }
     );
 
@@ -187,7 +188,7 @@ fn a_script_reload_starts_the_game_cursor_over() {
         let state = world.resource::<WindowState>();
         assert_eq!(
             (state.cursor_grab, state.cursor_visible, state.cursor_icon),
-            (acacia_app::CursorLockMode::None, true, WindowCursorIcon::Default),
+            (CursorLockMode::None, true, CursorIcon::Default),
             "the game reads its window's cursor as a new window's"
         );
     }
@@ -195,7 +196,7 @@ fn a_script_reload_starts_the_game_cursor_over() {
     assert_eq!(
         reload(&mut backend, reload_locking),
         PlayCursor {
-            lock: PlayCursorLock::Locked,
+            lock: CursorLockMode::Locked,
             ..PlayCursor::FREE
         },
         "scripts that lock the cursor as they start have it"

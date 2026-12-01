@@ -15,6 +15,7 @@ pub mod __private;
 pub mod asset_id;
 mod asset_resolution;
 pub mod color;
+pub mod cursor;
 pub mod dependency_graph;
 pub mod entity;
 pub mod playback;
@@ -27,6 +28,7 @@ pub use acacia_reflect::{
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
 pub use asset_resolution::{AssetReferenceResolution, resolve_asset_reference};
 pub use color::{Color, Color32};
+pub use cursor::CursorLockMode;
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
 pub use entity::{ArchetypeId, Entity, EntityId, EntityMeta};
 

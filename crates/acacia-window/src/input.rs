@@ -18,13 +18,13 @@ use acacia_ecs::Resource;
 
 use crate::clipboard::{WindowClipboardExchange, WindowClipboardRequestId, WindowClipboardResult};
 use crate::text::{WindowComposition, WindowTextEvent, WindowTextInput};
-use crate::{WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowMouseButton};
+use crate::{PointerButton, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId};
 
 mod pointer;
 
 pub use pointer::{
-    WindowButtonTransition, WindowMouseButtons, WindowPointer, WindowPointerId, WindowPointerKind, WindowPointerSample,
-    WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowPointer, WindowPointerSample, WindowWheel,
+    WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -72,7 +72,7 @@ pub struct WindowInputFrame {
     window: WindowId,
     focused: bool,
     focus_lost: bool,
-    pointers: BTreeMap<WindowPointerId, WindowPointer>,
+    pointers: BTreeMap<PointerId, WindowPointer>,
     pointer_sequence: usize,
     keys_held: BTreeSet<String>,
     key_transitions: Vec<WindowKeyTransition>,
@@ -120,7 +120,7 @@ impl WindowInputFrame {
         self.focus_lost
     }
 
-    pub fn pointer(&self, id: WindowPointerId) -> Option<&WindowPointer> {
+    pub fn pointer(&self, id: PointerId) -> Option<&WindowPointer> {
         self.pointers.get(&id)
     }
 
@@ -131,27 +131,26 @@ impl WindowInputFrame {
     /// Mouse cursor position in physical window pixels, once the platform has
     /// reported one.
     pub fn cursor_position(&self) -> Option<[f32; 2]> {
-        self.pointer(WindowPointerId::MOUSE).map(WindowPointer::position)
+        self.pointer(PointerId::MOUSE).map(WindowPointer::position)
     }
 
     /// Mouse buttons currently held.
-    pub fn buttons(&self) -> WindowMouseButtons {
-        self.pointer(WindowPointerId::MOUSE)
-            .map_or(WindowMouseButtons::EMPTY, WindowPointer::buttons)
+    pub fn buttons(&self) -> PointerButtons {
+        self.pointer(PointerId::MOUSE)
+            .map_or(PointerButtons::EMPTY, WindowPointer::buttons)
     }
 
     /// Wheel movement accumulated over this frame by the mouse cursor, as it
     /// was reported. See [`WindowPointer::wheel`].
     pub fn wheel(&self) -> [f32; 2] {
-        self.pointer(WindowPointerId::MOUSE)
-            .map_or([0.0, 0.0], WindowPointer::wheel)
+        self.pointer(PointerId::MOUSE).map_or([0.0, 0.0], WindowPointer::wheel)
     }
 
     /// How far the mouse cursor's wheel carries content this frame, in logical
     /// pixels on a window drawn at `scale_factor`. See
     /// [`WindowPointer::wheel_travel`].
     pub fn wheel_travel(&self, scale_factor: f32) -> [f32; 2] {
-        self.pointer(WindowPointerId::MOUSE)
+        self.pointer(PointerId::MOUSE)
             .map_or([0.0, 0.0], |pointer| pointer.wheel_travel(scale_factor))
     }
 
@@ -300,7 +299,7 @@ impl WindowInputFrame {
                 }
             }
             WindowEventKind::MouseMotion { delta_x, delta_y } => self
-                .pointer_mut(WindowPointerId::MOUSE, WindowPointerKind::Mouse)
+                .pointer_mut(PointerId::MOUSE, PointerKind::Mouse)
                 .add_motion([*delta_x, *delta_y]),
             WindowEventKind::Text(event) => {
                 self.text.ingest(event);
@@ -317,7 +316,7 @@ impl WindowInputFrame {
         self.clipboard.expect(request);
     }
 
-    fn pointer_mut(&mut self, id: WindowPointerId, kind: WindowPointerKind) -> &mut WindowPointer {
+    fn pointer_mut(&mut self, id: PointerId, kind: PointerKind) -> &mut WindowPointer {
         self.pointers.entry(id).or_insert_with(|| WindowPointer::new(id, kind))
     }
 
@@ -491,26 +490,26 @@ impl WindowInputFrames {
     pub fn drive_pointer(&mut self, window: WindowId, position: [f32; 2], buttons: &[&str]) {
         let event = |kind| WindowEvent { id: window, kind };
         self.ingest(&event(WindowEventKind::PointerMoved {
-            pointer: WindowPointerId::MOUSE,
-            kind: WindowPointerKind::Mouse,
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
             x: position[0],
             y: position[1],
             pressure: None,
         }));
-        let desired: Vec<WindowMouseButton> = buttons
+        let desired: Vec<PointerButton> = buttons
             .iter()
-            .filter_map(|name| WindowMouseButton::from_control_name(name))
+            .filter_map(|name| PointerButton::from_control_name(name))
             .collect();
         let held = self
             .frames
             .get(&window)
-            .and_then(|frame| frame.pointer(WindowPointerId::MOUSE))
-            .map_or(WindowMouseButtons::EMPTY, WindowPointer::buttons);
+            .and_then(|frame| frame.pointer(PointerId::MOUSE))
+            .map_or(PointerButtons::EMPTY, WindowPointer::buttons);
         for button in held.iter() {
             if !desired.contains(&button) {
                 self.ingest(&event(WindowEventKind::PointerButton {
-                    pointer: WindowPointerId::MOUSE,
-                    kind: WindowPointerKind::Mouse,
+                    pointer: PointerId::MOUSE,
+                    kind: PointerKind::Mouse,
                     button,
                     pressed: false,
                 }));
@@ -518,8 +517,8 @@ impl WindowInputFrames {
         }
         for button in desired {
             self.ingest(&event(WindowEventKind::PointerButton {
-                pointer: WindowPointerId::MOUSE,
-                kind: WindowPointerKind::Mouse,
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
                 button,
                 pressed: true,
             }));
@@ -532,8 +531,8 @@ impl WindowInputFrames {
         self.ingest(&WindowEvent {
             id: window,
             kind: WindowEventKind::PointerWheel {
-                pointer: WindowPointerId::MOUSE,
-                kind: WindowPointerKind::Mouse,
+                pointer: PointerId::MOUSE,
+                kind: PointerKind::Mouse,
                 unit: wheel.unit,
                 phase: wheel.phase,
                 delta_x: wheel.delta[0],

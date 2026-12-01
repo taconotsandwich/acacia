@@ -33,7 +33,7 @@ fn focus_window(world: &mut World, window: acacia_window::WindowId) {
 }
 
 /// The pointer shapes asked of each window so far, in order.
-fn cursor_asks(world: &World) -> Vec<(acacia_window::WindowId, acacia_window::WindowCursorIcon)> {
+fn cursor_asks(world: &World) -> Vec<(acacia_window::WindowId, acacia_window::CursorIcon)> {
     world
         .resource::<acacia_window::WindowCommands>()
         .queue
@@ -192,8 +192,8 @@ fn each_window_is_told_its_own_pointer_shape_and_its_own_text_input() {
     assert_eq!(
         cursor_asks(&world),
         vec![
-            (PRIMARY_WINDOW_ID, acacia_window::WindowCursorIcon::Text),
-            (SECOND_WINDOW, acacia_window::WindowCursorIcon::Grab),
+            (PRIMARY_WINDOW_ID, acacia_window::CursorIcon::Text),
+            (SECOND_WINDOW, acacia_window::CursorIcon::Grab),
         ],
         "each window takes the shape its own pointer is over, not the shape the last window stated"
     );
@@ -218,7 +218,7 @@ fn the_canvas_drawn_on_top_states_the_windows_pointer() {
     pointer_on(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &[]);
     assert_eq!(
         cursor_asks(&world),
-        vec![(PRIMARY_WINDOW_ID, acacia_window::WindowCursorIcon::Text)],
+        vec![(PRIMARY_WINDOW_ID, acacia_window::CursorIcon::Text)],
         "the window takes the shape of the canvas drawn over the other, not of the one underneath"
     );
 }

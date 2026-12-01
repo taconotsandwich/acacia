@@ -14,7 +14,7 @@ use std::sync::Arc;
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
 use acacia_ui_style::Cursor;
-use acacia_window::{PointerCapabilities, WindowCommands, WindowCursorIcon, WindowCursorImage, WindowState, Windows};
+use acacia_window::{CursorIcon, PointerCapabilities, WindowCommands, WindowCursorImage, WindowState, Windows};
 
 use super::*;
 
@@ -24,7 +24,7 @@ use super::*;
 pub(super) struct UiWindowCursor {
     /// The shape, which is also what shows while the picture loads and
     /// wherever it cannot be drawn.
-    pub(super) icon: WindowCursorIcon,
+    pub(super) icon: CursorIcon,
     pub(super) picture: Option<CursorPicture>,
 }
 
@@ -63,35 +63,35 @@ pub(super) fn window_cursor(state: &MountedUiInstance, node: u32) -> UiWindowCur
 /// `auto` is a preference not stated rather than a shape, so it reads as the
 /// platform's own pointer -- the same thing `default` names deliberately. A
 /// picture's shape is its fallback.
-fn cursor_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> WindowCursorIcon {
+fn cursor_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> CursorIcon {
     match cursor {
         Cursor::Auto
             if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
         {
             if controls::split::axis(state.view(), node) == 0 {
-                WindowCursorIcon::ColResize
+                CursorIcon::ColResize
             } else {
-                WindowCursorIcon::RowResize
+                CursorIcon::RowResize
             }
         }
-        Cursor::Auto | Cursor::Default => WindowCursorIcon::Default,
-        Cursor::Pointer => WindowCursorIcon::Pointer,
-        Cursor::Text => WindowCursorIcon::Text,
-        Cursor::Crosshair => WindowCursorIcon::Crosshair,
-        Cursor::Move => WindowCursorIcon::Move,
-        Cursor::Grab => WindowCursorIcon::Grab,
-        Cursor::Grabbing => WindowCursorIcon::Grabbing,
-        Cursor::NotAllowed => WindowCursorIcon::NotAllowed,
-        Cursor::Wait => WindowCursorIcon::Wait,
-        Cursor::Progress => WindowCursorIcon::Progress,
-        Cursor::Help => WindowCursorIcon::Help,
-        Cursor::EwResize => WindowCursorIcon::EwResize,
-        Cursor::NsResize => WindowCursorIcon::NsResize,
-        Cursor::NeswResize => WindowCursorIcon::NeswResize,
-        Cursor::NwseResize => WindowCursorIcon::NwseResize,
-        Cursor::ColResize => WindowCursorIcon::ColResize,
-        Cursor::RowResize => WindowCursorIcon::RowResize,
-        Cursor::CursorNone => WindowCursorIcon::Hidden,
+        Cursor::Auto | Cursor::Default => CursorIcon::Default,
+        Cursor::Pointer => CursorIcon::Pointer,
+        Cursor::Text => CursorIcon::Text,
+        Cursor::Crosshair => CursorIcon::Crosshair,
+        Cursor::Move => CursorIcon::Move,
+        Cursor::Grab => CursorIcon::Grab,
+        Cursor::Grabbing => CursorIcon::Grabbing,
+        Cursor::NotAllowed => CursorIcon::NotAllowed,
+        Cursor::Wait => CursorIcon::Wait,
+        Cursor::Progress => CursorIcon::Progress,
+        Cursor::Help => CursorIcon::Help,
+        Cursor::EwResize => CursorIcon::EwResize,
+        Cursor::NsResize => CursorIcon::NsResize,
+        Cursor::NeswResize => CursorIcon::NeswResize,
+        Cursor::NwseResize => CursorIcon::NwseResize,
+        Cursor::ColResize => CursorIcon::ColResize,
+        Cursor::RowResize => CursorIcon::RowResize,
+        Cursor::CursorNone => CursorIcon::Hidden,
         Cursor::Image(image) => cursor_icon(state, node, &image.fallback),
     }
 }
@@ -198,7 +198,7 @@ fn cursor_picture(texture: &Texture) -> Option<WindowCursorImage> {
 /// The shape and picture `window`'s pointer holds right now. `None` when the
 /// world knows of no such window, which is every headless test that never
 /// built one.
-fn current_cursor(world: &World, window: WindowId) -> Option<(WindowCursorIcon, Option<WindowCursorImage>)> {
+fn current_cursor(world: &World, window: WindowId) -> Option<(CursorIcon, Option<WindowCursorImage>)> {
     let held = |state: &WindowState| (state.cursor_icon, state.cursor_image.clone());
     let windows = world.get_resource::<Windows>();
     let known = windows.as_deref().and_then(|windows| windows.get(window)).map(held);

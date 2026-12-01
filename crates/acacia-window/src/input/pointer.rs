@@ -4,7 +4,7 @@
 //! the platform reports for it. Each keeps its own identity, position, held
 //! buttons and pressure; nothing collapses a contact onto the cursor.
 
-use crate::WindowMouseButton;
+use crate::PointerButton;
 
 /// Identity of one pointer on a window.
 ///
@@ -12,9 +12,9 @@ use crate::WindowMouseButton;
 /// pens carry their own identities and never collapse onto the mouse.
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct WindowPointerId(pub u64);
+pub struct PointerId(pub u64);
 
-impl WindowPointerId {
+impl PointerId {
     /// The system mouse cursor.
     pub const MOUSE: Self = Self(0);
 
@@ -25,7 +25,7 @@ impl WindowPointerId {
 
 /// Device kind behind a pointer.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum WindowPointerKind {
+pub enum PointerKind {
     /// An indirect device such as a mouse or trackpad.
     #[default]
     Mouse,
@@ -35,11 +35,11 @@ pub enum WindowPointerKind {
     Pen,
 }
 
-/// Which pointer buttons are held, as a mask over [`WindowMouseButton`].
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct WindowMouseButtons(u8);
+/// Which pointer buttons are held, as a mask over [`PointerButton`].
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PointerButtons(u8);
 
-impl WindowMouseButtons {
+impl PointerButtons {
     pub const EMPTY: Self = Self(0);
 
     pub fn bits(self) -> u8 {
@@ -50,15 +50,15 @@ impl WindowMouseButtons {
         self.0 == 0
     }
 
-    pub fn contains(self, button: WindowMouseButton) -> bool {
+    pub fn contains(self, button: PointerButton) -> bool {
         self.0 & button.bit() != 0
     }
 
-    pub fn insert(&mut self, button: WindowMouseButton) {
+    pub fn insert(&mut self, button: PointerButton) {
         self.0 |= button.bit();
     }
 
-    pub fn remove(&mut self, button: WindowMouseButton) {
+    pub fn remove(&mut self, button: PointerButton) {
         self.0 &= !button.bit();
     }
 
@@ -67,20 +67,20 @@ impl WindowMouseButtons {
     }
 
     /// Held buttons in declaration order.
-    pub fn iter(self) -> impl Iterator<Item = WindowMouseButton> {
-        const ALL: [WindowMouseButton; 6] = [
-            WindowMouseButton::Left,
-            WindowMouseButton::Right,
-            WindowMouseButton::Middle,
-            WindowMouseButton::Other,
-            WindowMouseButton::Back,
-            WindowMouseButton::Forward,
+    pub fn iter(self) -> impl Iterator<Item = PointerButton> {
+        const ALL: [PointerButton; 6] = [
+            PointerButton::Left,
+            PointerButton::Right,
+            PointerButton::Middle,
+            PointerButton::Other,
+            PointerButton::Back,
+            PointerButton::Forward,
         ];
         ALL.into_iter().filter(move |button| self.contains(*button))
     }
 }
 
-impl WindowMouseButton {
+impl PointerButton {
     fn bit(self) -> u8 {
         match self {
             Self::Left => 0b0001,
@@ -122,7 +122,7 @@ impl WindowMouseButton {
 /// One pointer-button edge reported inside the frame, in arrival order.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WindowButtonTransition {
-    pub button: WindowMouseButton,
+    pub button: PointerButton,
     pub pressed: bool,
     /// Arrival order among this window's pointer-button edges.
     pub sequence: usize,
@@ -133,7 +133,7 @@ pub struct WindowButtonTransition {
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct WindowPointerSample {
     pub position: [f32; 2],
-    pub buttons: WindowMouseButtons,
+    pub buttons: PointerButtons,
     pub pressure: f32,
     /// Whether the pointer had left the window. Its position is the last one
     /// reported inside, and it is over nothing there.
@@ -199,12 +199,12 @@ impl WindowWheel {
 /// frame and are reset by [`crate::WindowInputFrame::begin_frame`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowPointer {
-    id: WindowPointerId,
-    kind: WindowPointerKind,
+    id: PointerId,
+    kind: PointerKind,
     position: [f32; 2],
     frame_start: WindowPointerSample,
     reported_pressure: Option<f32>,
-    buttons: WindowMouseButtons,
+    buttons: PointerButtons,
     transitions: Vec<WindowButtonTransition>,
     wheels: Vec<WindowWheel>,
     /// Raw device motion over this frame, added up.
@@ -219,14 +219,14 @@ pub struct WindowPointer {
 }
 
 impl WindowPointer {
-    pub(super) fn new(id: WindowPointerId, kind: WindowPointerKind) -> Self {
+    pub(super) fn new(id: PointerId, kind: PointerKind) -> Self {
         Self {
             id,
             kind,
             position: [0.0, 0.0],
             frame_start: WindowPointerSample::default(),
             reported_pressure: None,
-            buttons: WindowMouseButtons::EMPTY,
+            buttons: PointerButtons::EMPTY,
             transitions: Vec::new(),
             wheels: Vec::new(),
             motion: [0.0, 0.0],
@@ -237,11 +237,11 @@ impl WindowPointer {
         }
     }
 
-    pub fn id(&self) -> WindowPointerId {
+    pub fn id(&self) -> PointerId {
         self.id
     }
 
-    pub fn kind(&self) -> WindowPointerKind {
+    pub fn kind(&self) -> PointerKind {
         self.kind
     }
 
@@ -310,11 +310,11 @@ impl WindowPointer {
         self.outside
     }
 
-    pub fn buttons(&self) -> WindowMouseButtons {
+    pub fn buttons(&self) -> PointerButtons {
         self.buttons
     }
 
-    pub fn is_held(&self, button: WindowMouseButton) -> bool {
+    pub fn is_held(&self, button: PointerButton) -> bool {
         self.buttons.contains(button)
     }
 
@@ -323,13 +323,13 @@ impl WindowPointer {
         &self.transitions
     }
 
-    pub fn pressed_this_frame(&self, button: WindowMouseButton) -> bool {
+    pub fn pressed_this_frame(&self, button: PointerButton) -> bool {
         self.transitions
             .iter()
             .any(|edge| edge.button == button && edge.pressed)
     }
 
-    pub fn released_this_frame(&self, button: WindowMouseButton) -> bool {
+    pub fn released_this_frame(&self, button: PointerButton) -> bool {
         self.transitions
             .iter()
             .any(|edge| edge.button == button && !edge.pressed)
@@ -423,7 +423,7 @@ impl WindowPointer {
         self.release_all(sequence);
     }
 
-    pub(super) fn set_button(&mut self, button: WindowMouseButton, pressed: bool, sequence: usize) {
+    pub(super) fn set_button(&mut self, button: PointerButton, pressed: bool, sequence: usize) {
         // A platform may repeat a press it already reported; only a real state
         // change is an edge.
         if self.buttons.contains(button) == pressed {

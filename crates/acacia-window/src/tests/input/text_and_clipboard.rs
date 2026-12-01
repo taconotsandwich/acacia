@@ -263,15 +263,15 @@ fn key_presses_and_text_say_which_button_edges_came_before_them() {
     let mut frames = frames_with(&[
         committed(PRIMARY_WINDOW_ID, "a"),
         key(PRIMARY_WINDOW_ID, "Keyboard/KeyA", true),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, true),
-        button(PRIMARY_WINDOW_ID, WindowMouseButton::Left, false),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, false),
         committed(PRIMARY_WINDOW_ID, "b"),
         key(PRIMARY_WINDOW_ID, "Keyboard/KeyB", true),
     ]);
     let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
     let presses: Vec<usize> = frame.key_presses().iter().map(|press| press.pointer_sequence).collect();
     let edges: Vec<usize> = frame
-        .pointer(WindowPointerId::MOUSE)
+        .pointer(PointerId::MOUSE)
         .expect("mouse")
         .transitions()
         .iter()

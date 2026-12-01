@@ -21,26 +21,7 @@ impl CursorMode {
     }
 }
 
-/// Cursor lock mode.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CursorLockMode {
-    None = 0,
-    Locked = 1,
-    Confined = 2,
-}
-
-impl CursorLockMode {
-    /// Convert from a raw `u8`, defaulting to [`CursorLockMode::None`] for unknown values.
-    pub fn from_u8(value: u8) -> Self {
-        match value {
-            0 => Self::None,
-            1 => Self::Locked,
-            2 => Self::Confined,
-            _ => Self::None,
-        }
-    }
-}
+use acacia_core::CursorLockMode;
 
 /// Tracks the current custom cursor state. Updated by FFI, consumed by winit.
 pub struct CursorState {

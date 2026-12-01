@@ -114,7 +114,7 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
             .get(WindowId(7))
             .unwrap()
             .buttons()
-            .contains(acacia_window::WindowMouseButton::Left)
+            .contains(acacia_window::PointerButton::Left)
     );
     drop(frames);
     window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: true });

@@ -7,8 +7,8 @@ use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, Queued
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
 #[cfg(any(not(target_arch = "wasm32"), test))]
-use acacia_window::WindowMouseButton;
-use acacia_window::{WindowEventKind, WindowPointerId, WindowPointerKind, WindowWheelPhase, WindowWheelUnit};
+use acacia_window::PointerButton;
+use acacia_window::{PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
 
@@ -477,11 +477,11 @@ pub(super) fn emit_touch_control_events(
 }
 
 /// The window pointer identity of one finger slot. Slot 0 is not the mouse:
-/// [`WindowPointerId::MOUSE`] is reserved, so contacts number from one and a
+/// [`PointerId::MOUSE`] is reserved, so contacts number from one and a
 /// touch never collapses onto the cursor.
 #[cfg(any(not(target_arch = "wasm32"), test))]
-pub(super) fn touch_pointer_id(slot: usize) -> WindowPointerId {
-    WindowPointerId(slot as u64 + 1)
+pub(super) fn touch_pointer_id(slot: usize) -> PointerId {
+    PointerId(slot as u64 + 1)
 }
 
 /// Translate one platform touch contact into the per-window pointer events the
@@ -501,7 +501,7 @@ pub(super) fn touch_window_events(
     let pointer = touch_pointer_id(slot);
     let moved = WindowEventKind::PointerMoved {
         pointer,
-        kind: WindowPointerKind::Touch,
+        kind: PointerKind::Touch,
         x: position[0],
         y: position[1],
         // A touch that reports no force still holds the screen: the pointer
@@ -510,8 +510,8 @@ pub(super) fn touch_window_events(
     };
     let contact = |pressed| WindowEventKind::PointerButton {
         pointer,
-        kind: WindowPointerKind::Touch,
-        button: WindowMouseButton::Left,
+        kind: PointerKind::Touch,
+        button: PointerButton::Left,
         pressed,
     };
     match kind {
@@ -534,8 +534,8 @@ pub(super) fn wheel_window_event(delta: MouseScrollDelta, phase: TouchPhase) -> 
         MouseScrollDelta::PixelDelta(position) => (WindowWheelUnit::Pixels, position.x as f32, position.y as f32),
     };
     WindowEventKind::PointerWheel {
-        pointer: WindowPointerId::MOUSE,
-        kind: WindowPointerKind::Mouse,
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
         unit,
         phase: match phase {
             TouchPhase::Started => WindowWheelPhase::Started,
@@ -555,7 +555,7 @@ pub(super) fn wheel_window_event(delta: MouseScrollDelta, phase: TouchPhase) -> 
 /// outside it, so on the web leaving ends the press.
 pub(super) fn pointer_left_window_event() -> WindowEventKind {
     WindowEventKind::PointerLeft {
-        pointer: WindowPointerId::MOUSE,
+        pointer: PointerId::MOUSE,
         ends_press: cfg!(target_arch = "wasm32"),
     }
 }

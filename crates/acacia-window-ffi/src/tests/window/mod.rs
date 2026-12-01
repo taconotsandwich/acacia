@@ -1,12 +1,13 @@
 use super::*;
-use acacia_app::{CursorLockMode, FullscreenMode};
+use acacia_app::FullscreenMode;
+use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor, WindowId, WindowSafeArea,
+    CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowDescriptor, WindowId, WindowSafeArea,
     WindowState, Windows,
 };
 
@@ -43,7 +44,7 @@ fn setup_world() -> World {
         vsync: true,
         cursor_visible: true,
         cursor_grab: CursorLockMode::None,
-        cursor_icon: WindowCursorIcon::Default,
+        cursor_icon: CursorIcon::Default,
         cursor_image: None,
         text_input_enabled: false,
         ime_candidate_area: None,

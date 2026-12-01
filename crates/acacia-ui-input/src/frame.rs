@@ -12,8 +12,7 @@ use acacia_ui_api::{
     UiActionModifiers, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPointerId, UiPointerType, UiUnitScalar,
 };
 use acacia_window::{
-    WindowComposition, WindowInputFrames, WindowMouseButton, WindowPointer, WindowPointerId, WindowPointerKind,
-    WindowPointerSample, WindowTextEvent,
+    PointerId, WindowComposition, WindowInputFrames, WindowPointer, WindowPointerSample, WindowTextEvent,
 };
 
 use super::*;
@@ -49,7 +48,7 @@ impl PointerFrame {
     /// has never moved, holding nothing and over nothing.
     fn none_reported() -> Self {
         Self {
-            pointer: ui_pointer_id(WindowPointerId::MOUSE),
+            pointer: ui_pointer_id(PointerId::MOUSE),
             pointer_type: UiPointerType::Mouse,
             pressure: UiUnitScalar::ZERO,
             position: [0.0, 0.0],
@@ -255,7 +254,7 @@ pub(super) fn read_pointer_frames(
     edges.sort_by_key(|(_, edge)| edge.sequence);
     let mut routed = Vec::with_capacity(edges.len() + 1);
     for (index, edge) in edges {
-        let button = semantic_button(edge.button);
+        let button = UiPointerButton::from(edge.button);
         let previous = current[index].position;
         let mut frame = pointer_frame(pointers[index], edge.sample, scale);
         frame.delta = [frame.position[0] - previous[0], frame.position[1] - previous[1]];
@@ -336,55 +335,22 @@ fn primary_pointer(pointers: &[PointerFrame]) -> Option<usize> {
 /// One window pointer in the shape routing consumes.
 fn pointer_frame(pointer: &WindowPointer, sample: WindowPointerSample, scale: f32) -> PointerFrame {
     let position = sample.position;
-    let mut buttons = UiPointerButtons::EMPTY;
-    for held in sample.buttons.iter() {
-        if let Some(bit) = pointer_button_bit(semantic_button(held)) {
-            buttons = buttons.with(bit);
-        }
-    }
     PointerFrame {
         pointer: ui_pointer_id(pointer.id()),
-        pointer_type: match pointer.kind() {
-            WindowPointerKind::Mouse => UiPointerType::Mouse,
-            WindowPointerKind::Touch => UiPointerType::Touch,
-            WindowPointerKind::Pen => UiPointerType::Pen,
-        },
+        pointer_type: UiPointerType::from(pointer.kind()),
         pressure: UiUnitScalar::new(sample.pressure).unwrap_or(UiUnitScalar::ZERO),
         position: [position[0] / scale, position[1] / scale],
         delta: [0.0; 2],
         any_held: !sample.buttons.is_empty(),
         down: None,
         up: None,
-        buttons,
+        buttons: UiPointerButtons::from(sample.buttons),
         away: sample.outside,
     }
 }
 
 /// The public identity of one window pointer. Identity zero is the ABI's "no
 /// pointer", so window pointers number from one and the mouse is pointer one.
-fn ui_pointer_id(pointer: WindowPointerId) -> UiPointerId {
+fn ui_pointer_id(pointer: PointerId) -> UiPointerId {
     UiPointerId::new(pointer.0.saturating_add(1))
-}
-
-/// The semantic button one platform button names. A button the platform could
-/// not name has no semantic button.
-fn semantic_button(button: WindowMouseButton) -> UiPointerButton {
-    match button {
-        WindowMouseButton::Left => UiPointerButton::Primary,
-        WindowMouseButton::Right => UiPointerButton::Secondary,
-        WindowMouseButton::Middle => UiPointerButton::Auxiliary,
-        WindowMouseButton::Back | WindowMouseButton::Forward | WindowMouseButton::Other => UiPointerButton::None,
-    }
-}
-
-/// The held-buttons bit one semantic button occupies. `None` has no bit.
-fn pointer_button_bit(button: UiPointerButton) -> Option<UiPointerButtons> {
-    match button {
-        UiPointerButton::None => None,
-        UiPointerButton::Primary => Some(UiPointerButtons::PRIMARY),
-        UiPointerButton::Secondary => Some(UiPointerButtons::SECONDARY),
-        UiPointerButton::Auxiliary => Some(UiPointerButtons::AUXILIARY),
-        UiPointerButton::Back => Some(UiPointerButtons::BACK),
-        UiPointerButton::Forward => Some(UiPointerButtons::FORWARD),
-    }
 }

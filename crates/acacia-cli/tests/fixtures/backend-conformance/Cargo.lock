@@ -136,6 +136,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-input-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "foldhash",
+ "hashbrown 0.17.1",
+ "serde",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "acacia-loader"
 version = "0.1.0"
 dependencies = [
@@ -276,6 +288,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-input-core",
  "acacia-loader",
  "acacia-script-fields",
  "acacia-script-manifest",

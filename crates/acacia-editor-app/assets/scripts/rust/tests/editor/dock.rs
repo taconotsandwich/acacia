@@ -279,7 +279,7 @@ fn each_window_keeps_its_own_hover() {
         frames.ingest(&acacia_window::WindowEvent {
             id: window,
             kind: acacia_window::WindowEventKind::PointerLeft {
-                pointer: acacia_window::WindowPointerId::MOUSE,
+                pointer: acacia_window::PointerId::MOUSE,
                 ends_press: false,
             },
         });

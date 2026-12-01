@@ -212,7 +212,7 @@ fn offscreen_player_answers_a_clipboard_request_as_unavailable() {
 
 /// The cursor the game's window holds, as `(grab, visible)` in its own
 /// state and in the window list.
-fn held_cursor(app: &App) -> [(acacia_app::CursorLockMode, bool); 2] {
+fn held_cursor(app: &App) -> [(acacia_core::CursorLockMode, bool); 2] {
     let state = app.world.resource::<WindowState>();
     let windows = app.world.resource::<Windows>();
     let listed = windows.get(PRIMARY_WINDOW_ID).expect("the primary window is listed");
@@ -229,13 +229,13 @@ fn offscreen_player_holds_the_cursor_the_game_asks_its_window_for() {
     let mut app = offscreen_player();
     app.update();
     let commands = app.world.resource_mut::<WindowCommands>();
-    commands.set_cursor_grab(acacia_app::CursorLockMode::Locked);
+    commands.set_cursor_grab(acacia_core::CursorLockMode::Locked);
     commands.set_cursor_visible(false);
 
     app.update();
     assert_eq!(
         held_cursor(&app),
-        [(acacia_app::CursorLockMode::Locked, false); 2],
+        [(acacia_core::CursorLockMode::Locked, false); 2],
         "the game's window holds the cursor it asked for"
     );
     assert_eq!(app.world.resource::<WindowCommands>().queue, Vec::new());
@@ -243,7 +243,7 @@ fn offscreen_player_holds_the_cursor_the_game_asks_its_window_for() {
     // A frame that reports the screen again keeps what the game asked for.
     set_offscreen_screen(&mut app.world, SCREEN);
     app.update();
-    assert_eq!(held_cursor(&app), [(acacia_app::CursorLockMode::Locked, false); 2]);
+    assert_eq!(held_cursor(&app), [(acacia_core::CursorLockMode::Locked, false); 2]);
 }
 
 /// The input API's cursor request reaches the window, as a windowed player
@@ -253,14 +253,14 @@ fn offscreen_player_holds_the_cursor_the_game_asks_its_window_for() {
 fn offscreen_player_holds_the_cursor_the_input_api_asks_for() {
     let mut app = offscreen_player();
     let mut cursor = acacia_input::CursorState::new();
-    cursor.lock_mode = acacia_input::CursorLockMode::Locked;
+    cursor.lock_mode = acacia_core::CursorLockMode::Locked;
     cursor.visible = false;
     cursor.dirty = true;
     app.world.insert_resource(cursor);
 
     app.update();
-    assert_eq!(held_cursor(&app), [(acacia_app::CursorLockMode::Locked, false); 2]);
+    assert_eq!(held_cursor(&app), [(acacia_core::CursorLockMode::Locked, false); 2]);
     let cursor = app.world.resource::<acacia_input::CursorState>();
     assert!(!cursor.dirty, "a request is taken once");
-    assert_eq!(cursor.lock_mode, acacia_input::CursorLockMode::Locked);
+    assert_eq!(cursor.lock_mode, acacia_core::CursorLockMode::Locked);
 }

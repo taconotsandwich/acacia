@@ -63,7 +63,7 @@ pub use acacia_ui_mount::semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree, UiSemanticValue,
 };
 pub use acacia_ui_style::{
-    HoverKind, MediaEnvironment, PointerKind, custom_state_id, custom_state_name, intern_custom_state,
+    HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
     keyword_identity, longhand_id,
 };
 pub use plugin::UiPlugin;

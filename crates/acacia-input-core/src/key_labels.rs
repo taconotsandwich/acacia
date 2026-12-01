@@ -3,7 +3,7 @@
 //! a key it gives none keeps the label a US layout prints on it.
 
 use crate::hash::HashMap;
-use crate::raw::KEY_NAMES;
+use crate::raw::{KEY_NAMES, Key};
 
 /// Key labels by key name (`KeyW`): the installed ones over the US table.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -23,6 +23,14 @@ impl KeyLabels {
     /// name that is not a key.
     pub fn label(&self, key: &str) -> Option<&str> {
         self.installed.get(key).map(String::as_str).or_else(|| us_label(key))
+    }
+
+    /// The label of a canonical [`Key`]: the installed one, else the US one.
+    pub fn label_of(&self, key: Key) -> &str {
+        self.installed
+            .get(key.code())
+            .map(String::as_str)
+            .unwrap_or(US_LABELS[key as usize].1)
     }
 }
 

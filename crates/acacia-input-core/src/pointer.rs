@@ -1,4 +1,4 @@
-use crate::CursorLockMode;
+use acacia_core::CursorLockMode;
 
 /// Pointer controls provided by the installed window backend, not whether a
 /// mouse is currently connected. An absent backend supports only defaults.

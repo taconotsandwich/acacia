@@ -381,8 +381,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.push_window_event(
                     id,
                     WindowEventKind::PointerButton {
-                        pointer: WindowPointerId::MOUSE,
-                        kind: WindowPointerKind::Mouse,
+                        pointer: PointerId::MOUSE,
+                        kind: PointerKind::Mouse,
                         button: crate::window_input::mouse_button(button),
                         pressed: state == ElementState::Pressed,
                     },
@@ -395,8 +395,8 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.push_window_event(
                     id,
                     WindowEventKind::PointerMoved {
-                        pointer: WindowPointerId::MOUSE,
-                        kind: WindowPointerKind::Mouse,
+                        pointer: PointerId::MOUSE,
+                        kind: PointerKind::Mouse,
                         x: position.x as f32,
                         y: position.y as f32,
                         pressure: None,

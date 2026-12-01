@@ -41,7 +41,7 @@ pub use console_plugin::ConsolePlugin;
 pub use frame_demand::{FrameDemand, FrameWork};
 pub use layer_settings::{CollisionSettings, RenderLayerSettings, ZoneLayerSettings};
 pub use player_config::{
-    ColorSpace, CursorLockMode, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig, WebCanvasResizePolicy,
+    ColorSpace, FrameRenderMode, FrameUpdateMode, FullscreenMode, PlayerConfig, WebCanvasResizePolicy,
     WebRenderScaleMode,
 };
 pub use plugin::{Plugin, PluginGroup};

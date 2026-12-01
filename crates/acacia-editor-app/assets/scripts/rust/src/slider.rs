@@ -7,7 +7,7 @@ use acacia_ui_controls::{
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_window::{WindowId, WindowInputFrames, WindowMouseButton};
+use acacia_window::{PointerButton, WindowId, WindowInputFrames};
 
 use crate::{elements::Elements, presentation};
 
@@ -83,7 +83,7 @@ impl Slider {
         self.measure(snapshot, &element);
         let (source, window) = self.capture?;
         let frame = frames.get(WindowId(window));
-        if self.cancelled && frame.is_none_or(|frame| !frame.buttons().contains(WindowMouseButton::Left)) {
+        if self.cancelled && frame.is_none_or(|frame| !frame.buttons().contains(PointerButton::Left)) {
             self.cancelled = false;
         }
         let hidden = element(&format!("{}-host", self.id))

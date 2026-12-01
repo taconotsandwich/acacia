@@ -1,9 +1,7 @@
+use acacia_input_core::Key;
 use serde::{Deserialize, Serialize};
 
 pub use acacia_editor_protocol::viewport::ToolPointerButton;
-
-mod key;
-pub use key::Key;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

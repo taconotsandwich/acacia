@@ -14,7 +14,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-ui-api = { path = "../acacia-ui-api", features = ["window"] }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-mount = { path = "../acacia-ui-mount" }

@@ -47,6 +47,7 @@ pub mod snapshot;
 
 pub use acacia_input_core::{control_path, cursor, hash, layout, pointer, provider, raw, types};
 
+pub use acacia_input_core::Key;
 #[cfg(feature = "action-maps")]
 pub use acacia_input_macros::controls;
 #[cfg(feature = "action-maps")]
@@ -54,7 +55,7 @@ pub use context::{ContextStack, InputBlocking, InputContext, InputContextDescrip
 pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId, InputUser, MapId};
 #[cfg(feature = "action-maps")]
 pub use controls::{InputAction, InputActionMap, InputActionValue, InputMapFrame};
-pub use cursor::{CursorLockMode, CursorMode, CursorState};
+pub use cursor::{CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};
 #[cfg(feature = "action-maps")]

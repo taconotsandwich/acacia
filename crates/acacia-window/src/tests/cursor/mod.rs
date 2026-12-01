@@ -13,7 +13,7 @@ fn set_image(image: WindowCursorImage) -> WindowCommand {
     }
 }
 
-fn set_icon(icon: WindowCursorIcon) -> WindowCommand {
+fn set_icon(icon: CursorIcon) -> WindowCommand {
     WindowCommand::SetCursorIcon {
         id: PRIMARY_WINDOW_ID,
         icon,
@@ -71,14 +71,14 @@ fn a_cursor_picture_is_a_custom_image_operation() {
 #[test]
 fn a_picture_and_an_icon_replace_each_other() {
     let mut state = WindowState::default();
-    state.record_pointer_command(&set_icon(WindowCursorIcon::Text));
+    state.record_pointer_command(&set_icon(CursorIcon::Text));
     state.record_pointer_command(&set_image(image(2, 2, [1, 1])));
     assert_eq!(state.cursor_image, Some(image(2, 2, [1, 1])));
-    assert_eq!(state.cursor_icon, WindowCursorIcon::Default);
+    assert_eq!(state.cursor_icon, CursorIcon::Default);
 
-    state.record_pointer_command(&set_icon(WindowCursorIcon::Pointer));
+    state.record_pointer_command(&set_icon(CursorIcon::Pointer));
     assert_eq!(state.cursor_image, None);
-    assert_eq!(state.cursor_icon, WindowCursorIcon::Pointer);
+    assert_eq!(state.cursor_icon, CursorIcon::Pointer);
     assert!(state.cursor_visible);
 }
 
@@ -87,7 +87,7 @@ fn a_picture_and_an_icon_replace_each_other() {
 #[test]
 fn a_picture_reveals_only_the_pointer_a_hidden_shape_hid() {
     let mut state = WindowState::default();
-    state.record_pointer_command(&set_icon(WindowCursorIcon::Hidden));
+    state.record_pointer_command(&set_icon(CursorIcon::Hidden));
     assert!(!state.cursor_visible);
     state.record_pointer_command(&set_image(image(2, 2, [0, 0])));
     assert!(state.cursor_visible, "the shape that hid it is gone");

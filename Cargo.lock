@@ -2301,11 +2301,13 @@ version = "0.1.0"
 dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
+ "acacia-core",
  "acacia-node",
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-rhi",
+ "acacia-window",
  "mach2 0.7.0",
  "memmap2",
  "rustix 1.1.6",
@@ -2336,6 +2338,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-ffi-abi",
  "acacia-graph",
+ "acacia-input-core",
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-tools",
@@ -3045,6 +3048,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-input-core",
  "acacia-input-macros",
@@ -3971,6 +3975,7 @@ dependencies = [
  "acacia-audio-session-editor",
  "acacia-behavior-editor",
  "acacia-benchmark-support",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-manifest",
@@ -4791,6 +4796,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-input-core",
  "acacia-loader",
  "acacia-node",
  "acacia-script-fields",
@@ -5637,6 +5643,7 @@ name = "acacia-ui-api"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-window",
  "serde",
  "thiserror 2.0.21",
  "uuid",
@@ -6251,11 +6258,13 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-input",
  "acacia-input-core",
  "acacia-node",
  "raw-window-handle",
+ "serde",
 ]
 
 [[package]]
@@ -6263,6 +6272,7 @@ name = "acacia-window-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-editor-play",
  "acacia-editor-protocol",
@@ -6276,6 +6286,7 @@ name = "acacia-window-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-scripting-core",
@@ -6287,6 +6298,7 @@ name = "acacia-winit"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-input-core",

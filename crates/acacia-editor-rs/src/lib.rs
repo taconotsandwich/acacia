@@ -67,6 +67,7 @@ mod viewport;
 pub use acacia_script_rs::editor::{asset_postprocessor, asset_preview_provider, build_processor, editor_tool};
 #[cfg(feature = "graph")]
 mod graph_schemas;
+pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
 pub use acacia_script_rs::editor::graph_schema;
 pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
@@ -74,8 +75,8 @@ pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
-    EditorTool, Key, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
-    ToolPointerPhase, ToolResponse,
+    EditorTool, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase,
+    ToolResponse,
 };
 pub use viewport::SnapSettings;
 

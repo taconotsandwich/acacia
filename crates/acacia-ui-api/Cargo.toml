@@ -9,9 +9,11 @@ publish = false
 # the design notes (ServerPlugins exclusion list).
 default = []
 server = []
+window = ["dep:acacia-window"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-window = { path = "../acacia-window", optional = true }
 serde = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }

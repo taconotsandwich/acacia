@@ -200,7 +200,7 @@ pub(crate) fn apply_commands(world: &mut World) {
                 state.cursor_image = None;
             }),
             WindowCommand::SetCursorImage { id, image } => update(world, id, |state| {
-                state.cursor_icon = WindowCursorIcon::Default;
+                state.cursor_icon = CursorIcon::Default;
                 state.cursor_image = Some(image);
             }),
             WindowCommand::SetTextInputEnabled { id, enabled } => {

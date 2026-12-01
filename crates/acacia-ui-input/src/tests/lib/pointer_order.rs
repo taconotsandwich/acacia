@@ -1,7 +1,6 @@
 use super::*;
 use acacia_window::{
-    WindowEvent, WindowEventKind, WindowInputFrames, WindowMouseButton, WindowPointerId, WindowPointerKind,
-    WindowTextEvent,
+    PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };
 
 fn mouse(world: &mut World, position: [f32; 2], pressed: bool) {
@@ -124,14 +123,14 @@ input { width: 160px; height: 40px; }
 
 #[test]
 fn quick_touch_and_pen_taps_keep_identity_and_activate_once() {
-    for kind in [WindowPointerKind::Touch, WindowPointerKind::Pen] {
+    for kind in [PointerKind::Touch, PointerKind::Pen] {
         let doc = POINTER_TARGET_DOC.replace(
             "<div id=\"target\"></div>",
             "<button id=\"target\" data-action=\"activate\"></button>",
         );
         let (mut world, entity) = input_canvas(&doc, 200, 200);
         let target = node_index(&world, entity, "#target");
-        let pointer = WindowPointerId(9);
+        let pointer = PointerId(9);
         let frames = world.resource_mut::<WindowInputFrames>();
         frames.ingest(&WindowEvent {
             id: PRIMARY_WINDOW_ID,
@@ -149,7 +148,7 @@ fn quick_touch_and_pen_taps_keep_identity_and_activate_once() {
                 kind: WindowEventKind::PointerButton {
                     pointer,
                     kind,
-                    button: WindowMouseButton::Left,
+                    button: PointerButton::Left,
                     pressed,
                 },
             });

@@ -125,6 +125,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-input-core",
  "acacia-input-macros",
@@ -228,6 +229,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-input-core",
  "acacia-loader",
  "acacia-script-fields",
  "acacia-script-manifest",

@@ -14,9 +14,10 @@ use acacia_app::WebCanvasResizePolicy;
 #[cfg(test)]
 use acacia_app::WebRenderScaleMode;
 use acacia_app::{
-    App, ApplicationFocus, ColorSpace, CursorLockMode, FrameDemand, FrameExecution, FrameWork, FullscreenMode,
-    PlayerConfig, ShutdownFailure, Time,
+    App, ApplicationFocus, ColorSpace, FrameDemand, FrameExecution, FrameWork, FullscreenMode, PlayerConfig,
+    ShutdownFailure, Time,
 };
+use acacia_core::CursorLockMode;
 use acacia_ecs::{FixedTimestep, World};
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
@@ -30,10 +31,10 @@ use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
 use acacia_window::{
-    CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome,
-    WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon, WindowDescriptor,
-    WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId, WindowInputFrames,
-    WindowPointerId, WindowPointerKind, WindowPreparation, WindowState, WindowTextEvent, Windows,
+    CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, PointerId, PointerKind,
+    WindowAccessibility, WindowCandidateArea, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
+    WindowCommands, WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents,
+    WindowId as AcaciaWindowId, WindowInputFrames, WindowPreparation, WindowState, WindowTextEvent, Windows,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};

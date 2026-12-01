@@ -26,6 +26,7 @@ std = [
     "acacia-script-time/std",
     "acacia-loader?/std",
     "acacia-tree/std",
+    "dep:acacia-input-core",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
     # document crate and the two constructors over it live behind this gate.
     "dep:acacia-script-manifest",
@@ -81,6 +82,7 @@ acacia-node = { path = "../acacia-node", default-features = false, optional = tr
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-input-core = { path = "../acacia-input-core", optional = true }
 # Only the asset seam's local arm reaches the loader, for the `HandleState` the
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }

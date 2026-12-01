@@ -2,8 +2,8 @@ use super::{PendingInput, TestCommand, queue_pending, window_id};
 use acacia_ecs::{Resource, World};
 use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames, WindowPointerId,
-    Windows, injection::window_events,
+    PRIMARY_WINDOW_ID, PointerId, WindowEvent, WindowEventKind, WindowEvents, WindowId, WindowInputFrames, Windows,
+    injection::window_events,
 };
 use std::collections::BTreeMap;
 
@@ -49,7 +49,7 @@ impl WindowInput {
             self.events.push(WindowEvent {
                 id,
                 kind: WindowEventKind::PointerLeft {
-                    pointer: WindowPointerId::MOUSE,
+                    pointer: PointerId::MOUSE,
                     ends_press,
                 },
             });

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor::{
-    play::{PlayCursor, PlayCursorLock, PlaySessionState},
+    play::{PlayCursor, PlaySessionState},
     session::EditorSession,
     state::EditorState,
 };
@@ -232,7 +232,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
 
 /// The cursor the window holds once the platform applied the commands the
 /// shell queued, as its grab and whether it shows.
-pub(super) fn held_cursor(app: &mut App) -> (acacia_app::CursorLockMode, bool) {
+pub(super) fn held_cursor(app: &mut App) -> (acacia_core::CursorLockMode, bool) {
     let queued = std::mem::take(&mut app.world.resource_mut::<acacia_window::WindowCommands>().queue);
     let windows = app.world.resource_mut::<Windows>();
     let state = windows.get_mut(PRIMARY_WINDOW_ID).unwrap();
@@ -250,12 +250,12 @@ fn the_game_view_holds_the_game_cursor_while_it_has_the_keyboard() {
     let backend = Backend::default();
     *backend.cursor.lock().unwrap() = PlayCursor {
         visible: false,
-        lock: PlayCursorLock::Locked,
+        lock: acacia_core::CursorLockMode::Locked,
         ..PlayCursor::FREE
     };
     let (_temp, mut app, thread, entity) = project(backend);
-    let free = (acacia_app::CursorLockMode::None, true);
-    let locked = (acacia_app::CursorLockMode::Locked, false);
+    let free = (acacia_core::CursorLockMode::None, true);
+    let locked = (acacia_core::CursorLockMode::Locked, false);
     let step = |thread: &SessionThread| {
         thread
             .handle()
