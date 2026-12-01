@@ -11,7 +11,7 @@
 ///
 /// The invoking module imports what the component's fields and signatures
 /// name: `AssetRef`, `Handle`, `ParticleEffect`, `SeedMode`,
-/// `FinishedAction`, `ParameterOverrides`, `ParameterValue`, `EmitterCore`,
+/// `FinishedAction`, `ParameterOverrides`, `Value`, `EmitterCore`,
 /// `EmitterState`, `ParticleBackend`, `StopBehavior`, `EmitParams`,
 /// `ParticleSystemComponent` and, for a CPU system, `Particle`,
 /// `ParticleDeathEvent` and `ParticleCollisionEvent`.
@@ -419,14 +419,14 @@ macro_rules! define_particle_system {
             /// Override the effect parameter `name` for this instance. The
             /// value must have the declared type; an override the effect does
             /// not declare with that type is ignored with a warning.
-            pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {
+            pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {
                 $crate::unstable::component_kit::system::set_parameter(self, name, value);
             }
 
             /// The value parameter `name` runs with: this instance's override
             /// when it applies, else the effect's default. `None` when the
             /// effect does not declare `name`, or has not loaded yet.
-            pub fn parameter(&self, name: &str) -> Option<ParameterValue> {
+            pub fn parameter(&self, name: &str) -> Option<acacia_value::Value> {
                 $crate::unstable::component_kit::system::parameter(self, name)
             }
 

@@ -22,7 +22,7 @@ use crate::effect::{
 use crate::events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 use crate::lod::LodConfig;
 use crate::mesh_source::SurfaceSamples;
-use crate::parameters::ParameterDecl;
+use crate::parameters::{ParameterDecl, value_to_vec4};
 use crate::random::{ParticleRandom, channel};
 use crate::space::SimVec;
 use crate::sub_emitter::{AuthoredEvents, authored_events};
@@ -174,7 +174,7 @@ impl CompiledEffect {
             trail: effect.render.mode == RenderMode::Trail,
         };
         let max_lifetime = initial.lifetime.max_abs(&luts);
-        let default_parameters = params.iter().map(|decl| decl.default.to_vec4()).collect();
+        let default_parameters = params.iter().map(|decl| value_to_vec4(&decl.default)).collect();
         Self {
             parameters: Arc::from(params.as_slice()),
             default_parameters,

@@ -5,7 +5,7 @@ schema = 1
 
 [[parameters]]
 name = "density"
-default = { type = "Float", value = 12.0 }
+default = { float = 12.0 }
 
 [lifecycle]
 duration = 4.0

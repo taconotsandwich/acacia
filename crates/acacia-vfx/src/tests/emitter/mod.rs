@@ -10,7 +10,6 @@ use acacia_loader::Handle;
 use glam::Vec3;
 
 use crate::effect::Burst;
-use crate::parameters::ParameterValue;
 use crate::test_support::rate_effect;
 use crate::value::ParticleValue;
 
@@ -496,11 +495,11 @@ fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
     let mut effect = burst_once(5, 0.5);
     effect.parameters.push(crate::parameters::ParameterDecl::new(
         "life",
-        crate::parameters::ParameterValue::Float(0.25),
+        acacia_value::Value::from_f32(0.25),
     ));
     effect.initial.lifetime = ParticleValue::binding("life");
     let mut emitter = gpu_emitter();
-    emitter.set_parameter("life", crate::parameters::ParameterValue::Float(2.0));
+    emitter.set_parameter("life", acacia_value::Value::from_f32(2.0));
     let finished = seconds_to_finish(&mut emitter, &effect).expect("finishes");
     assert!(finished > 2.0, "finished after {finished} s");
     assert!(emitter.reset_parameter("life"));

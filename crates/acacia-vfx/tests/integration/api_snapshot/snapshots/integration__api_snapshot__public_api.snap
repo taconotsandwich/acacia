@@ -50,7 +50,7 @@ impl CpuParticleSystem2D {
     pub fn is_stopped(&self) -> bool {}
     pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec2>> + '_ {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
-    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn parameter(&self, name: &str) -> Option<acacia_value::Value> {}
     pub fn particle_count(&self) -> u32 {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
@@ -59,7 +59,7 @@ impl CpuParticleSystem2D {
     pub fn read_particles(&self, out: &mut Vec<Particle<Vec2>>) {}
     pub fn reset_parameter(&mut self, name: &str) -> bool {}
     pub fn restart(&mut self, keep_seed: bool) {}
-    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -127,7 +127,7 @@ impl GpuParticleSystem2D {
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
-    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn parameter(&self, name: &str) -> Option<acacia_value::Value> {}
     pub fn particle_count(&self) -> u32 {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
@@ -135,7 +135,7 @@ impl GpuParticleSystem2D {
     pub fn playback_time(&self) -> f32 {}
     pub fn reset_parameter(&mut self, name: &str) -> bool {}
     pub fn restart(&mut self, keep_seed: bool) {}
-    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -262,7 +262,7 @@ impl CpuParticleSystem3D {
     pub fn is_stopped(&self) -> bool {}
     pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<Vec3>> + '_ {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
-    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn parameter(&self, name: &str) -> Option<acacia_value::Value> {}
     pub fn particle_count(&self) -> u32 {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
@@ -271,7 +271,7 @@ impl CpuParticleSystem3D {
     pub fn read_particles(&self, out: &mut Vec<Particle<Vec3>>) {}
     pub fn reset_parameter(&mut self, name: &str) -> bool {}
     pub fn restart(&mut self, keep_seed: bool) {}
-    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -339,7 +339,7 @@ impl GpuParticleSystem3D {
     pub fn is_playing(&self) -> bool {}
     pub fn is_stopped(&self) -> bool {}
     pub fn new(effect: Handle<ParticleEffect>) -> Self {}
-    pub fn parameter(&self, name: &str) -> Option<ParameterValue> {}
+    pub fn parameter(&self, name: &str) -> Option<acacia_value::Value> {}
     pub fn particle_count(&self) -> u32 {}
     pub fn pause(&mut self) {}
     pub fn pending_emit(&self) -> u32 {}
@@ -347,7 +347,7 @@ impl GpuParticleSystem3D {
     pub fn playback_time(&self) -> f32 {}
     pub fn reset_parameter(&mut self, name: &str) -> bool {}
     pub fn restart(&mut self, keep_seed: bool) {}
-    pub fn set_parameter(&mut self, name: &str, value: ParameterValue) {}
+    pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -912,12 +912,12 @@ pub const PARTICLE_SIMULATE_SET: &str = "ParticleSimulate";
 #[non_exhaustive]
 pub struct ParameterDecl {
     pub name: String,
-    pub default: ParameterValue,
+    pub default: Value,
 }
 impl ParameterDecl {
     pub fn id(&self) -> ParameterId {}
-    pub fn kind(&self) -> ParameterKind {}
-    pub fn new(name: impl Into<String>, default: ParameterValue) -> Self {}
+    pub fn new(name: impl Into<String>, default: Value) -> Self {}
+    pub fn shape(&self) -> ValueShape {}
 }
 
 // ==== ParameterId ====
@@ -941,18 +941,6 @@ impl ParameterId {
     pub const fn raw(self) -> u64 {}
 }
 
-// ==== ParameterKind ====
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[non_exhaustive]
-pub enum ParameterKind {
-    Float,
-    Int,
-    Bool,
-    Vec2,
-    Vec3,
-    Color,
-}
-
 // ==== ParameterOverrides ====
 #[derive(Debug, Clone, Default, PartialEq)]
 /// (has private fields)
@@ -960,30 +948,14 @@ pub struct ParameterOverrides {}
 impl ParameterOverrides {
     pub const fn new() -> Self {}
     pub fn clear(&mut self) {}
-    pub fn get(&self, id: ParameterId) -> Option<ParameterValue> {}
+    pub fn get(&self, id: ParameterId) -> Option<Value> {}
     pub fn is_empty(&self) -> bool {}
-    pub fn iter(&self) -> impl Iterator<Item = (&str, ParameterValue)> {}
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {}
     pub fn remove(&mut self, id: ParameterId) -> bool {}
-    pub fn set(&mut self, name: &str, value: ParameterValue) {}
+    pub fn set(&mut self, name: &str, value: Value) {}
 }
 impl<'de> Deserialize<'de> for ParameterOverrides {}
 impl Serialize for ParameterOverrides {}
-
-// ==== ParameterValue ====
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", content = "value")]
-#[non_exhaustive]
-pub enum ParameterValue {
-    Float(f32),
-    Int(i32),
-    Bool(bool),
-    Vec2(Vec2),
-    Vec3(Vec3),
-    Color(Vec4),
-}
-impl ParameterValue {
-    pub fn kind(&self) -> ParameterKind {}
-}
 
 // ==== Particle ====
 #[derive(Debug, Clone, Copy, PartialEq)]

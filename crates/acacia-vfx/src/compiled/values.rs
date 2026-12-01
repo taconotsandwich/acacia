@@ -213,7 +213,7 @@ impl<T: ValueType> CompiledValue<T> {
 fn parameter_slot(params: &[ParameterDecl], name: &str, components: usize) -> Option<u32> {
     params
         .iter()
-        .position(|decl| decl.name == name && decl.kind().binds_to(components))
+        .position(|decl| decl.name == name && crate::parameters::binds_to(decl.shape(), components))
         .map(|slot| slot as u32)
 }
 

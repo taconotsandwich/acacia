@@ -64,7 +64,7 @@ pub use effect::{
 pub use emitter::{EmitParams, EmitterState, FinishedAction, Particle, ParticleBackend, SeedMode, StopBehavior};
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
-pub use parameters::{ParameterDecl, ParameterId, ParameterKind, ParameterOverrides, ParameterValue};
+pub use parameters::{ParameterDecl, ParameterId, ParameterOverrides};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::{
     CAPABILITIES, Capability, Diagnostic, EffectReport, Severity, ValidationTarget, validate_effect,
