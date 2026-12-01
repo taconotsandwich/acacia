@@ -391,4 +391,38 @@ public class PoseTaskTests
         world.Step(AnimationTaskBrain.FrameSeconds);
         Assert.Equal(PlaybackResult.Cancelled, land.Result);
     }
+
+    [Fact]
+    public void Animator3DClockIsolatesGameRealAndCustomClocksThroughNative()
+    {
+        Assert.True(NativeIsAvailable);
+        using var world = new AnimationNativeWorld();
+        PoseRig gameRig = Rig(world, world.Spawn());
+        PoseRig realRig = Rig(world, world.Spawn());
+        PoseRig customRig = Rig(world, world.Spawn());
+
+        Assert.Equal(Time.GameClock, gameRig.Animator.Clock);
+        realRig.Animator.Clock = Time.RealClock;
+        customRig.Animator.Clock = "cutscene";
+        Assert.Equal(Time.RealClock, realRig.Animator.Clock);
+        Assert.Equal("cutscene", customRig.Animator.Clock);
+
+        Time.AddClock("cutscene");
+        Time.SetClockScale("cutscene", 2f);
+        Time.TimeScale = 0f;
+
+        AnimationPlayback gamePlay = gameRig.Animator.Play(gameRig.Shot);
+        AnimationPlayback realPlay = realRig.Animator.Play(realRig.Shot);
+        AnimationPlayback customPlay = customRig.Animator.Play(customRig.Shot);
+
+        float halfStep = PoseRig.ClipSeconds * 0.6f;
+        world.Step(halfStep);
+        Assert.Equal(PlaybackResult.Active, gamePlay.Result);
+        Assert.Equal(PlaybackResult.Active, realPlay.Result);
+        Assert.Equal(PlaybackResult.Completed, customPlay.Result);
+
+        world.Step(halfStep);
+        Assert.Equal(PlaybackResult.Active, gamePlay.Result);
+        Assert.Equal(PlaybackResult.Completed, realPlay.Result);
+    }
 }

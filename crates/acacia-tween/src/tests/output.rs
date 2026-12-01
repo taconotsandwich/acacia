@@ -30,10 +30,10 @@ fn undrained_output_transport_is_bounded_and_keeps_cleanup_and_restore_space() {
             TweenPlugin::drain_callbacks(session.world_mut());
         } else {
             let handle = clip.play(&mut world).unwrap();
-            runtime::advance(&mut world, 0.1, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, 0.1, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             TweenPlugin::drain_callbacks(&mut world);
             assert_eq!(
-                runtime::advance(&mut world, 0.1, TweenClock::Scaled, TweenUpdatePhase::Update),
+                runtime::advance(&mut world, 0.1, TweenClock::GAME, TweenUpdatePhase::Update),
                 Err(TweenError::CapacityExceeded)
             );
             assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, 0.1);

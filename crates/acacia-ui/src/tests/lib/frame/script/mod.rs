@@ -81,6 +81,7 @@ fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
 
@@ -131,6 +132,7 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i32) -> Entity {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let entity = world.spawn();

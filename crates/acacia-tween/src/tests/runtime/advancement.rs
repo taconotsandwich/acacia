@@ -54,11 +54,14 @@ fn a_local_transform_start_rejects_a_value_of_the_wrong_kind() {
 fn a_domain_schedule_lasts_only_until_a_root_changes() {
     const FRAME: f64 = 1. / 60.;
     fn tick(world: &mut World) {
-        runtime::advance(world, FRAME, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(world, FRAME, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     }
     fn covered(world: &World) -> bool {
         let runtime = world.get_resource::<runtime::TweenRuntime>().unwrap();
-        let domain = crate::runtime::ordering::DomainOrder::domain(TweenClock::Scaled, TweenUpdatePhase::Update);
+        let domain = runtime
+            .domain_order
+            .domain_if_present(TweenClock::GAME, TweenUpdatePhase::Update)
+            .unwrap();
         runtime.schedules[domain].covers(runtime.schedule_epoch, FRAME)
     }
     let mut world = World::new();
@@ -111,7 +114,7 @@ fn an_owners_retirement_waker_interrupts_the_remaining_claims() {
         .unwrap();
         let first = clip.play(&mut world).unwrap();
         let second = clip.play(&mut world).unwrap();
-        runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         let incoming = TweenClip::to(
             target,
             Vec3::Y,
@@ -165,7 +168,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
                 .unwrap()
                 .play(&mut world)
                 .unwrap();
-            runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             let owner_before = owner.get_snapshot(&world).unwrap();
             let incoming = TweenClip::to(
                 target,
@@ -227,7 +230,7 @@ fn between_phase_interruptions_precede_claims_and_preserve_existing_owners() {
             );
             drop(events);
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
-            runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert_eq!(
                 world.get_component::<LocalTransform3D>(entity).unwrap().position,
                 Vec3::X * 2.

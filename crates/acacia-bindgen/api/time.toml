@@ -28,6 +28,18 @@ returns = "f64"
 params = []
 doc = "Get elapsed time in seconds since engine start."
 
+[[types]]
+name = "ClockState"
+csharp_name = "FfiClockState"
+generate_ffi = true
+kind = "struct"
+fields = [
+    { name = "elapsed_secs", type = "f64" },
+    { name = "scale", type = "f32" },
+    { name = "delta_secs", type = "f32" },
+    { name = "paused", type = "u8" },
+]
+
 [[functions]]
 name = "acacia_time_get_scale"
 returns = "f32"
@@ -41,6 +53,90 @@ params = [
     { name = "scale", type = "f32" },
 ]
 doc = "Set the time scale."
+
+[[functions]]
+name = "acacia_time_get_unscaled_delta_time"
+returns = "f32"
+params = []
+doc = "Get the unscaled frame delta in seconds from the \"real\" clock."
+
+[[functions]]
+name = "acacia_time_get_unscaled_elapsed"
+returns = "f64"
+params = []
+doc = "Get the unscaled elapsed time in seconds from the \"real\" clock."
+
+[[functions]]
+name = "acacia_time_get_paused"
+returns = "bool"
+params = []
+doc = "Get whether the default \"game\" clock is paused."
+
+[[functions]]
+name = "acacia_time_set_paused"
+returns = "StatusCode"
+params = [
+    { name = "paused", type = "bool" },
+]
+doc = "Pause or unpause the default \"game\" clock."
+
+[[functions]]
+name = "acacia_time_add_clock"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Add a custom clock to the engine clock table."
+
+[[functions]]
+name = "acacia_time_remove_clock"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Remove a custom clock from the engine clock table."
+
+[[functions]]
+name = "acacia_time_has_clock"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_exists", type = "*mut u8", web_single_value = true },
+]
+doc = "Check whether a clock exists in the engine clock table."
+
+[[functions]]
+name = "acacia_time_get_clock"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_state", type = "*mut ClockState", web_single_value = true },
+]
+doc = "Read the current state of a named clock."
+
+[[functions]]
+name = "acacia_time_set_clock_scale"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "scale", type = "f32" },
+]
+doc = "Set the time scale multiplier for a named clock."
+
+[[functions]]
+name = "acacia_time_set_clock_paused"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "paused", type = "bool" },
+]
+doc = "Pause or unpause a named clock."
 
 [[functions]]
 name = "acacia_time_get_fixed_elapsed"

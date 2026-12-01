@@ -204,6 +204,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
             world_size: [ffi.world_size_x, ffi.world_size_y],
             depth_test: ffi.depth_test != 0,
             face_camera: ffi.face_camera != 0,
+            clock: None,
         };
         world.insert(e, canvas);
         StatusCode::Ok
@@ -239,4 +240,103 @@ pub extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
             StatusCode::InternalError
         }
     }
+}
+
+/// Write the optional explicit clock override on this entity's `UICanvas`
+/// (`""` when unset and using the space default).
+///
+/// # Safety
+/// `out_ptr` must point to `out_cap` writable bytes when non-empty.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_ui_canvas_get_clock(
+    entity: FfiEntity,
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+        unsafe { acacia_scripting_core::ffi::clock::write_clock_name(canvas.clock, out_ptr, out_cap, out_len) }
+    })
+    .unwrap_or_else(|status| status)
+}
+
+/// Set or clear (`name_len == 0`) the optional clock override on this entity's `UICanvas`.
+///
+/// # Safety
+/// `name_ptr` must point to `name_len` readable UTF-8 bytes when `name_len > 0`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
+    entity: FfiEntity,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    let clock = if name_len == 0 {
+        None
+    } else {
+        // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+        match unsafe { acacia_scripting_core::ffi::clock::parse_clock_id(name_ptr, name_len) } {
+            Ok(clock) => Some(clock),
+            Err(status) => return status,
+        }
+    };
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<acacia_ui_mount::UICanvas>(e) {
+            Some(canvas) => {
+                canvas.clock = clock;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no UICanvas");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Write the resolved effective clock domain name driving this entity's `UICanvas`.
+///
+/// # Safety
+/// `out_ptr` must point to `out_cap` writable bytes when non-empty.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_ui_canvas_get_effective_clock(
+    entity: FfiEntity,
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    let e = acacia_core::Entity::from(entity);
+    read_component_or_report::<acacia_ui_mount::UICanvas, _>(e, "entity has no UICanvas", |canvas| {
+        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+        unsafe {
+            acacia_scripting_core::ffi::clock::write_clock_name(
+                Some(canvas.effective_clock()),
+                out_ptr,
+                out_cap,
+                out_len,
+            )
+        }
+    })
+    .unwrap_or_else(|status| status)
 }

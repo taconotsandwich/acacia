@@ -152,13 +152,14 @@ fn take_named(running: &mut [Option<AnimationState>], name: &str) -> Option<Anim
 /// Advance every canvas's animations, and publish the movement events the
 /// canvas owes, the ones its restyle owed included.
 pub fn ui_animation_system(world: &mut World) {
-    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
     let resources = world.resources();
+    let time = resources.borrow::<Time>();
     let mut stream = resources.borrow_mut::<UiActionStream>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
     for (&canvas, state) in store.iter_mut() {
+        let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
         tick_animations_for_canvas(state, time_secs);
         motion_events::publish(state, stream.as_deref_mut(), canvas);
     }

@@ -21,7 +21,7 @@ pub(super) fn route_window(
     context: &UiFrameContext,
     window: WindowId,
     canvases: &[acacia_core::Entity],
-    now: f64,
+    time: Option<&acacia_app::Time>,
 ) -> Option<WindowAnswer> {
     let keys = super::keyboard::read_keyboard_frames(world, window)?;
     let (start, steps) = read_pointer_frames(world, window, context.window_scale(window))?;
@@ -60,7 +60,7 @@ pub(super) fn route_window(
             context,
             window,
             canvases,
-            now,
+            time,
             InputStep {
                 pointers,
                 keyboard,

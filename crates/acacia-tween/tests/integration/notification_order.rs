@@ -31,7 +31,7 @@ fn play(steps: &[f64]) -> Vec<&'static str> {
         .on_complete(&mut world, move |_| ended.lock().unwrap().push("short end"))
         .unwrap();
     for &delta in steps {
-        runtime::advance(&mut world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         assert!(runtime::dispatch(&mut world).is_empty());
     }
     Arc::try_unwrap(calls).unwrap().into_inner().unwrap()
@@ -64,7 +64,7 @@ fn equal_time_notifications_follow_root_creation_then_marker_before_termination(
                 .unwrap();
         }
         for step in steps {
-            runtime::advance(&mut world, step, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, step, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert!(runtime::dispatch(&mut world).is_empty());
         }
         assert_eq!(

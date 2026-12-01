@@ -17,6 +17,7 @@ pub fn world_space_canvas(placement: Entity, world_size: [f32; 2], sort_order: i
         world_size,
         depth_test: false,
         face_camera: false,
+        clock: None,
     }
 }
 
@@ -36,6 +37,7 @@ pub fn screen_space_canvas(document: Handle<acacia_ui_core::CompiledUiDocument>)
         world_size: [1.0, 1.0],
         depth_test: false,
         face_camera: false,
+        clock: None,
     }
 }
 
@@ -66,6 +68,7 @@ pub fn screen_camera_canvas(
         world_size: [1.0, 1.0],
         depth_test: false,
         face_camera: false,
+        clock: None,
     }
 }
 

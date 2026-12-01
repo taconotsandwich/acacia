@@ -217,5 +217,6 @@ fn canvas(document: Handle<CompiledUiDocument>, target_window: WindowId) -> UICa
         world_size: [1.0, 1.0],
         depth_test: false,
         face_camera: false,
+        clock: None,
     }
 }

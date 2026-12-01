@@ -37,6 +37,8 @@ pub struct FfiTweenStartFfi {
     pub clock: u8,
     pub update_phase: u8,
     pub conflict: u8,
+    pub clock_name: [u8; 64],
+    pub clock_name_len: u8,
 }
 
 #[repr(C)]

@@ -23,7 +23,7 @@ fn value(world: &World, e: acacia_core::Entity) -> Vec3 {
     world.get_component::<LocalTransform3D>(e).unwrap().position
 }
 fn advance(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 #[test]

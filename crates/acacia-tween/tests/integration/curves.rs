@@ -116,7 +116,7 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
         )
         .unwrap();
         let handle = clip.play(&mut world).unwrap();
-        runtime::advance(&mut world, 1.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, 1.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         assert_eq!(
             world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
             expected

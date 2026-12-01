@@ -1,7 +1,7 @@
 //! The hand-off that gives the registry what `#[derive(NodeComponent)]` builds
 //! for `Animator2D`.
 //!
-//! Persists `Clip` (the bound clip handle) and `Speed`. The runtime
+//! Persists `Clip` (the bound clip handle), `Speed`, and `Clock`. The runtime
 //! cursor (`time`, `playing`, `finished_pulse`) is **not** persisted —
 //! editors save the intent to play, not the cursor. Users start playback
 //! explicitly via `play()` once the scene loads. The field list on the

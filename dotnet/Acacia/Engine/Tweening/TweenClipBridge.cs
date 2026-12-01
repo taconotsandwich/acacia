@@ -179,7 +179,10 @@ internal static class TweenClipBridge
         writer.WriteNumber("cycle_mode", (byte)settings.CycleMode);
         writer.WriteNumber("delay", settings.Delay);
         writer.WriteNumber("time_scale", settings.TimeScale);
-        writer.WriteNumber("clock", (byte)settings.Clock);
+        if (settings.Clock.NativeKind < 3)
+            writer.WriteNumber("clock", settings.Clock.NativeKind);
+        else
+            writer.WriteString("clock", settings.Clock.ClockId);
         writer.WriteNumber("update_phase", (byte)settings.UpdatePhase);
         writer.WriteNumber("conflict", (byte)settings.Conflict);
         writer.WriteEndObject();

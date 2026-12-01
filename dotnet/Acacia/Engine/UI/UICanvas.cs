@@ -369,6 +369,46 @@ public sealed partial class UICanvas : Component
         }
     }
 
+    /// <summary>
+    /// Optional clock override name (<c>null</c> defaults by render mode: <see cref="Time.RealClock"/> in screen
+    /// space, <see cref="Time.GameClock"/> in world space).
+    /// </summary>
+    public unsafe string? Clock
+    {
+        get
+        {
+            EntityGuards.EnsureAlive(Entity.Inner);
+            string name = ClockNameCodec.ReadClockName(
+                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_clock(Entity.Inner, ptr, cap, len),
+                status => ThrowIfFailed(status, "Failed to read UICanvas clock"));
+            return name.Length == 0 ? null : name;
+        }
+        set
+        {
+            EntityGuards.EnsureAlive(Entity.Inner);
+            ClockNameCodec.WriteClockName(
+                value ?? string.Empty,
+                allowEmpty: true,
+                (ptr, len) => NativeMethods.acacia_ui_canvas_set_clock(Entity.Inner, ptr, len),
+                status => ThrowIfFailed(status, "Failed to write UICanvas clock"));
+        }
+    }
+
+    /// <summary>
+    /// Resolved clock domain driving this canvas (<see cref="Clock"/> when set, otherwise
+    /// <see cref="Time.RealClock"/> for screen space or <see cref="Time.GameClock"/> for world space).
+    /// </summary>
+    public unsafe string EffectiveClock
+    {
+        get
+        {
+            EntityGuards.EnsureAlive(Entity.Inner);
+            return ClockNameCodec.ReadClockName(
+                (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_effective_clock(Entity.Inner, ptr, cap, len),
+                status => ThrowIfFailed(status, "Failed to read UICanvas effective clock"));
+        }
+    }
+
     private unsafe FfiUiCanvas ReadData()
     {
         EntityGuards.EnsureAlive(Entity.Inner);

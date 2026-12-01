@@ -80,6 +80,7 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);

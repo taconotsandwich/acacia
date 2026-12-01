@@ -11,7 +11,7 @@ fn native_timeline_profiles_numeric_counts_without_changing_lifecycle() {
     let mut world = World::new();
     TweenPlugin::initialize(&mut world, 4).unwrap();
     let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
-    runtime::advance(&mut world, 1.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 1.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(!handle.is_active(&world));
     let spans = acacia_profiler::scope::take_spans();
     assert!(spans.iter().any(|s| s.name == "tween_timeline"));

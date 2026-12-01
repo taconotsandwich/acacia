@@ -8,6 +8,12 @@ params = [
 ]
 
 [[functions]]
+name = "acacia_application_is_exited"
+returns = "bool"
+params = []
+doc = "Whether the bound native world has requested application exit."
+
+[[functions]]
 name = "acacia_application_get_frame_update_mode"
 returns = "u8"
 params = []

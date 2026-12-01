@@ -96,6 +96,7 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
 fn build_resource_access_registry() -> ResourceAccessRegistry {
     let mut resources = ResourceAccessRegistry::new();
     resources.register::<AppExit>();
+    resources.register::<acacia_app::Time>();
     resources.register::<TimeResource>();
     #[cfg(feature = "acacia-audio")]
     {

@@ -3,7 +3,7 @@ use serde_json::Value;
 use super::Fields;
 
 pub(super) const MODES: &[&str] = &["Restart", "Yoyo", "Rewind", "Incremental"];
-pub(super) const CLOCKS: &[&str] = &["Scaled", "Unscaled", "Manual"];
+pub(super) const CLOCKS: &[&str] = &["Game", "Real", "Manual"];
 pub(super) const PHASES: &[&str] = &["Update", "Fixed update", "Late update", "Early update"];
 pub(super) const CONFLICTS: &[&str] = &["Replace", "Reject", "Coexist"];
 pub(super) const EASES: &[(&str, &str)] = &[

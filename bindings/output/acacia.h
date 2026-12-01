@@ -214,6 +214,7 @@ typedef struct acacia_rigidbody2_d acacia_rigidbody2_d;
 typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
+typedef struct acacia_clock_state acacia_clock_state;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_start_ffi acacia_tween_start_ffi;
 typedef struct acacia_tween_id_ffi acacia_tween_id_ffi;
@@ -611,6 +612,13 @@ struct acacia_rigidbody3_d {
 struct acacia_b_vec2 {
     uint8_t x;
     uint8_t y;
+};
+
+struct acacia_clock_state {
+    double elapsed_secs;
+    float scale;
+    float delta_secs;
+    uint8_t paused;
 };
 
 struct acacia_audio_speaker_layout {
@@ -1874,6 +1882,8 @@ struct acacia_tween_start_ffi {
     uint8_t clock;
     uint8_t update_phase;
     uint8_t conflict;
+    uint8_t clock_name[64];
+    uint8_t clock_name_len;
 };
 
 struct acacia_tween_id_ffi {
@@ -2808,6 +2818,8 @@ acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed
 acacia_status_code acacia_animator3d_get_root_motion_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_get_update_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_set_update_mode(acacia_entity entity, uint8_t mode);
+acacia_status_code acacia_animator3d_get_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
+acacia_status_code acacia_animator3d_set_clock(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_animator3d_get_lod_mode(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator3d_set_lod_mode(acacia_entity entity, uint8_t mode);
 acacia_status_code acacia_animator3d_get_lod_level(acacia_entity entity, uint8_t* out);
@@ -2840,6 +2852,8 @@ acacia_status_code acacia_animator2d_play(acacia_entity entity, const uint8_t* a
 acacia_status_code acacia_animator2d_pause(acacia_entity entity);
 acacia_status_code acacia_animator2d_resume(acacia_entity entity);
 acacia_status_code acacia_animator2d_set_speed(acacia_entity entity, float speed);
+acacia_status_code acacia_animator2d_get_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
+acacia_status_code acacia_animator2d_set_clock(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_animator2d_just_finished(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_animator2d_current_frame(acacia_entity entity, int32_t* out);
 acacia_status_code acacia_animator2d_play_owned(acacia_entity entity, const uint8_t* asset_id_ptr, float speed, uint64_t owner, uint8_t replacement, acacia_playback_handle* out);
@@ -2848,6 +2862,7 @@ acacia_status_code acacia_animator2d_query_playback(acacia_entity entity, acacia
 acacia_status_code acacia_animator2d_release_playback(acacia_entity entity, acacia_playback_handle handle);
 acacia_status_code acacia_animator2d_release_playback_owner(acacia_entity entity, uint64_t owner);
 acacia_status_code acacia_application_quit(int32_t exit_code);
+uint8_t acacia_application_is_exited(void);
 uint8_t acacia_application_get_frame_update_mode(void);
 acacia_status_code acacia_application_set_frame_update_mode(uint8_t mode);
 uint8_t acacia_application_get_frame_render_mode(void);
@@ -4476,6 +4491,16 @@ uint64_t acacia_time_get_fixed_tick_count(void);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);
+float acacia_time_get_unscaled_delta_time(void);
+double acacia_time_get_unscaled_elapsed(void);
+uint8_t acacia_time_get_paused(void);
+acacia_status_code acacia_time_set_paused(uint8_t paused);
+acacia_status_code acacia_time_add_clock(const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_time_remove_clock(const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_time_has_clock(const uint8_t* name_ptr, int32_t name_len, uint8_t* out_exists);
+acacia_status_code acacia_time_get_clock(const uint8_t* name_ptr, int32_t name_len, acacia_clock_state* out_state);
+acacia_status_code acacia_time_set_clock_scale(const uint8_t* name_ptr, int32_t name_len, float scale);
+acacia_status_code acacia_time_set_clock_paused(const uint8_t* name_ptr, int32_t name_len, uint8_t paused);
 double acacia_time_get_fixed_elapsed(void);
 acacia_status_code acacia_trail_renderer3d_set_time(acacia_entity entity, float time);
 acacia_status_code acacia_trail_renderer3d_set_min_vertex_distance(acacia_entity entity, float distance);
@@ -4532,6 +4557,7 @@ acacia_status_code acacia_tween_playback_snapshot(uint64_t session, uint32_t ind
 acacia_status_code acacia_tween_playback_control(uint64_t session, uint32_t index, uint32_t generation, uint8_t operation, double value);
 acacia_status_code acacia_tween_playback_observe(uint64_t session, uint32_t index, uint32_t generation, uint64_t observer, void** out_lease);
 acacia_status_code acacia_tween_advance(double delta, uint8_t clock, uint8_t phase);
+acacia_status_code acacia_tween_advance_clock(double delta, const uint8_t* name_ptr, int32_t name_len, uint8_t phase);
 acacia_status_code acacia_tween_dispatch(void);
 acacia_status_code acacia_tween_curve_create(const acacia_tween_curve_key* keys, uint32_t count, uint8_t interpolation, void** output);
 acacia_status_code acacia_tween_curve_release(void* curve);
@@ -4565,6 +4591,9 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
+acacia_status_code acacia_ui_canvas_get_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
+acacia_status_code acacia_ui_canvas_set_clock(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_ui_canvas_get_effective_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
 acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
 acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
 acacia_status_code acacia_ui_element_render_texture_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, uint64_t texture);

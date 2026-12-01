@@ -66,7 +66,7 @@ fn sole_root_staging_matches_general_ordering_for_capture_repetition_and_markers
             let (mut general, b, right, b_calls) = fixture(true, mode);
             for &delta in deltas {
                 for world in [&mut fast, &mut general] {
-                    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+                    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
                     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
                 }
                 assert_eq!(

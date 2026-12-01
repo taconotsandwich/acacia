@@ -94,3 +94,40 @@ fn simulate_3d_deactivates_a_finished_emitter_that_asks_for_it() {
     assert!(world.is_alive(entity));
     assert!(!world.is_active_in_hierarchy(entity));
 }
+
+#[test]
+fn simulate_3d_respects_game_real_and_custom_clocks() {
+    use acacia_core::ClockId;
+    use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
+
+    let id = AssetId::new();
+    let effect = point_effect(RATE, 10.0);
+    let mut world = world_3d(id, &effect);
+    let cutscene = ClockId::new("cutscene").unwrap();
+    {
+        let mut time = Time::new();
+        time.add_clock(cutscene).unwrap();
+        time.set_clock_scale(cutscene, 2.0).unwrap();
+        time.set_scale(0.0).unwrap();
+        time.advance_seconds_before_schedule(DT);
+        world.insert_resource(time);
+    }
+
+    let game_e = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
+    let real_e = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
+    let cutscene_e = spawn_emitter_3d(&mut world, id, Vec3::ZERO);
+    world
+        .get_component_mut::<CpuParticleSystem3D>(real_e)
+        .unwrap()
+        .set_clock(ClockId::REAL);
+    world
+        .get_component_mut::<CpuParticleSystem3D>(cutscene_e)
+        .unwrap()
+        .set_clock(cutscene);
+
+    run_simulate_3d_with_commands(&mut world);
+
+    assert_eq!(emitter_3d(&world, game_e).particle_count(), 0);
+    assert_eq!(emitter_3d(&world, real_e).particle_count(), 25);
+    assert_eq!(emitter_3d(&world, cutscene_e).particle_count(), 50);
+}

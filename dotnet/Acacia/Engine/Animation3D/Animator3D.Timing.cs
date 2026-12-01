@@ -27,4 +27,17 @@ public sealed partial class Animator3D
                 "Animation update mode write failed");
         }
     }
+
+    /// <summary>Clock domain name driving this animator (<c>"game"</c> by default).</summary>
+    public unsafe string Clock
+    {
+        get => ClockNameCodec.ReadClockName(
+            (ptr, cap, len) => NativeMethods.acacia_animator3d_get_clock(Entity.Inner, ptr, cap, len),
+            status => ThrowIfFailed(status, "Animation clock read failed"));
+        set => ClockNameCodec.WriteClockName(
+            value,
+            allowEmpty: false,
+            (ptr, len) => NativeMethods.acacia_animator3d_set_clock(Entity.Inner, ptr, len),
+            status => ThrowIfFailed(status, "Animation clock write failed"));
+    }
 }

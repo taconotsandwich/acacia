@@ -40,19 +40,16 @@ pub use viewport::{canvas_viewport_size, screen_space_rect};
 
 pub fn ui_layout_system(world: &mut World) {
     let frame_context = ui_frame_context(world);
-    // A container query is answered between layout passes, which is a restyle,
-    // so this system needs what a restyle needs: the surface the conditions
-    // are asked on, and the clock a transition it starts is timed from.
-    let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
     let preferences = world
         .get_resource::<UiMediaPreferences>()
         .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
-    // the text subsystem is installed), in which case the measure closure
+    // the text subsystem is installed), in the case the measure closure
     // falls back to a font-less placeholder size.
     let resources = world.resources();
+    let time = resources.borrow::<Time>();
     let mut font_system = resources.borrow_mut::<FontSystem>();
     let mut stream = resources.borrow_mut::<UiActionStream>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
@@ -61,6 +58,9 @@ pub fn ui_layout_system(world: &mut World) {
     // A mounted canvas is laid out in a box its host lays out, so hosts go
     // first and each mounted canvas is placed just before it is laid out.
     for entity in super::mount::layout_order(&store) {
+        let time_secs = store
+            .get(entity)
+            .map_or(0.0, |state| super::clock_time_secs(time.as_deref(), state.clock));
         super::mount::place(&mut store, entity, &frame_context, preferences, time_secs);
         let Some(state) = store.get_mut(entity) else {
             continue;

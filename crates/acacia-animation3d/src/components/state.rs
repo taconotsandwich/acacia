@@ -27,6 +27,7 @@ pub struct AnimatorState {
     update_mode: AnimationUpdateMode,
     lod_mode: AnimationLodMode,
     lod_level: u8,
+    clock: acacia_core::ClockId,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -111,6 +112,7 @@ impl Animator3D {
             update_mode: self.update_mode,
             lod_mode: self.lod_mode,
             lod_level: self.lod_level,
+            clock: self.clock,
         };
         validation::validate(&state, &graph)?;
         Ok(state)
@@ -144,6 +146,7 @@ impl Animator3D {
         self.update_mode = state.update_mode;
         self.lod_mode = state.lod_mode;
         self.lod_level = state.lod_level;
+        self.clock = state.clock;
         self.last_synced_graph = Some(graph);
         self.restore_revision = self.restore_revision.wrapping_add(1).max(1);
         Ok(())

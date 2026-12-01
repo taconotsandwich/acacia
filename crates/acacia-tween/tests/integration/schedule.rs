@@ -13,28 +13,27 @@ fn installed_phases_use_their_own_clocks_and_plugin_install_is_idempotent() {
     let mut app = App::new();
     app.world.register_component::<LocalTransform3D>("LocalTransform3D");
     let mut time = Time::new();
+    time.set_scale(0.5).unwrap();
     time.advance_seconds_before_schedule(0.25);
     app.add_resource(time);
-    app.add_resource(TimeResource {
-        scale: 0.5,
-        ..Default::default()
-    });
+    app.add_resource(TimeResource::default());
     app.add_resource(FixedTimestep {
         fixed_delta_secs: 0.125,
-        delta_secs: 0.25,
+        // FixedTimestep accumulates from the scaled "game" clock (0.25 * 0.5 = 0.125).
+        delta_secs: 0.125,
         ..Default::default()
     });
     TweenPlugin { capacity: 8.into() }.build(&mut app);
     TweenPlugin { capacity: 8.into() }.build(&mut app);
     let mut targets = Vec::new();
     for (clock, phase) in [
-        (TweenClock::Scaled, TweenUpdatePhase::Update),
-        (TweenClock::Unscaled, TweenUpdatePhase::Update),
-        (TweenClock::Scaled, TweenUpdatePhase::FixedUpdate),
-        (TweenClock::Unscaled, TweenUpdatePhase::LateUpdate),
+        (TweenClock::GAME, TweenUpdatePhase::Update),
+        (TweenClock::REAL, TweenUpdatePhase::Update),
+        (TweenClock::GAME, TweenUpdatePhase::FixedUpdate),
+        (TweenClock::REAL, TweenUpdatePhase::LateUpdate),
         (TweenClock::Manual, TweenUpdatePhase::Update),
-        (TweenClock::Scaled, TweenUpdatePhase::EarlyUpdate),
-        (TweenClock::Unscaled, TweenUpdatePhase::EarlyUpdate),
+        (TweenClock::GAME, TweenUpdatePhase::EarlyUpdate),
+        (TweenClock::REAL, TweenUpdatePhase::EarlyUpdate),
     ] {
         let entity = app.world.spawn();
         app.world.add_component(entity, LocalTransform3D::identity());
@@ -150,7 +149,7 @@ fn automatic_capacity_rejection_preserves_state_and_allows_retry() {
     let unscaled = TweenClip::delay(1.)
         .unwrap()
         .with(TweenSettings {
-            clock: TweenClock::Unscaled,
+            clock: TweenClock::REAL,
             ..Default::default()
         })
         .unwrap()
@@ -208,4 +207,54 @@ fn handle_time_scale_uses_the_shared_float_contract_without_moving_the_playhead(
     assert_eq!(handle.get_snapshot(&world).unwrap().elapsed, elapsed);
     TweenPlugin::advance_manual(&mut world, 0.25).unwrap();
     assert!(!handle.is_active(&world));
+}
+
+#[test]
+fn custom_clocks_advance_independently_when_game_clock_is_frozen() {
+    let mut app = App::new();
+    let mut time = Time::new();
+    let cutscene_clock = TweenClock::named("cutscene").unwrap();
+    let cutscene_id = cutscene_clock.clock_id().unwrap();
+    time.add_clock(cutscene_id).unwrap();
+    time.set_clock_scale(cutscene_id, 2.0).unwrap();
+    time.set_scale(0.0).unwrap();
+    time.advance_seconds_before_schedule(0.25);
+    app.add_resource(time);
+    TweenPlugin::default().build(&mut app);
+
+    let game = TweenClip::delay(1.).unwrap().play(&mut app.world).unwrap();
+    let real = TweenClip::delay(1.)
+        .unwrap()
+        .with(TweenSettings {
+            clock: TweenClock::REAL,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut app.world)
+        .unwrap();
+    let cutscene = TweenClip::delay(2.)
+        .unwrap()
+        .with(TweenSettings {
+            clock: cutscene_clock,
+            ..Default::default()
+        })
+        .unwrap()
+        .play(&mut app.world)
+        .unwrap();
+
+    app.update();
+    assert_eq!(game.get_snapshot(&app.world).unwrap().elapsed, 0.0);
+    assert_eq!(real.get_snapshot(&app.world).unwrap().elapsed, 0.25);
+    assert_eq!(cutscene.get_snapshot(&app.world).unwrap().elapsed, 0.5);
+
+    // Pause custom clock without disturbing "real".
+    {
+        let t = app.world.get_resource_mut::<Time>().unwrap();
+        t.set_clock_paused(cutscene_id, true).unwrap();
+        t.advance_seconds_before_schedule(0.25);
+    }
+    app.update();
+    assert_eq!(game.get_snapshot(&app.world).unwrap().elapsed, 0.0);
+    assert_eq!(real.get_snapshot(&app.world).unwrap().elapsed, 0.5);
+    assert_eq!(cutscene.get_snapshot(&app.world).unwrap().elapsed, 0.5);
 }

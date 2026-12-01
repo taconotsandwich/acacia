@@ -106,6 +106,7 @@ pub mod unstable {
             ParticleOutputs, SimulationInputs, SimulationResources, simulate_particle_system, vfx_budget_account,
         };
         pub use crate::space::SimVec;
+        pub use acacia_core::ClockId;
     }
 
     /// Run the GPU particle executor once, as `PreRender` does: replay every

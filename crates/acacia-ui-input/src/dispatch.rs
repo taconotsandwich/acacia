@@ -19,7 +19,7 @@ pub(super) fn route_step(
     frame_context: &UiFrameContext,
     window: WindowId,
     canvases: &[acacia_core::Entity],
-    now: f64,
+    time: Option<&acacia_app::Time>,
     step: super::routing::InputStep<'_>,
 ) -> Option<WindowAnswer> {
     let super::routing::InputStep {
@@ -77,7 +77,7 @@ pub(super) fn route_step(
             claimed,
             navigating,
             commanding,
-            now,
+            time,
         };
         // What the window has open over it. A modal popup owns the pointer
         // while it is up, and a press away from every popup closes the ones
@@ -95,6 +95,7 @@ pub(super) fn route_step(
             let Some(state) = store.get_mut(entity) else {
                 continue;
             };
+            let now = acacia_ui_mount::systems::clock_time_secs(time, state.clock);
             let modifiers = keyboard.modifiers;
             focus::settle::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);

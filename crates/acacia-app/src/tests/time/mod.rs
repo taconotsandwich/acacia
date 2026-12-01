@@ -1,5 +1,7 @@
 use super::*;
 
+mod clock_table;
+
 #[test]
 fn new_starts_at_zero() {
     let time = Time::new();

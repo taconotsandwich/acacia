@@ -46,7 +46,8 @@ fn descriptor_exposes_every_authored_field() {
                 "simulation_speed",
                 "sorting_order",
                 "finished_action",
-                "parameters"
+                "parameters",
+                "clock"
             ],
             "{name}"
         );

@@ -183,4 +183,60 @@ fn finite_progress_covers_all_traversals() {
     assert_eq!(p.progress(), Some(0.5));
 }
 
+#[test]
+fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
+    use acacia_app::{App, MinimalPlugins};
+    use acacia_ecs::Phase;
+
+    let cutscene = ClockId::new("cutscene").unwrap();
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.world.register_component::<Animator2D>("Animator2D");
+    app.schedule.add_system(Phase::Update, animator2d_tick_system);
+
+    let clip = loaded_handle(forward_animation(4, 0.25, 0));
+    let game_e = app.world.spawn();
+    let mut game_anim = Animator2D::new(clip.clone());
+    game_anim.play(clip.clone());
+    app.world.add_component(game_e, game_anim);
+
+    let real_e = app.world.spawn();
+    let mut real_anim = Animator2D::new(clip.clone());
+    real_anim.set_clock(ClockId::REAL);
+    real_anim.play(clip.clone());
+    app.world.add_component(real_e, real_anim);
+
+    let cutscene_e = app.world.spawn();
+    let mut cutscene_anim = Animator2D::new(clip.clone());
+    cutscene_anim.set_clock(cutscene);
+    cutscene_anim.play(clip);
+    app.world.add_component(cutscene_e, cutscene_anim);
+
+    {
+        let time = app.world.resource_mut::<Time>();
+        time.add_clock(cutscene).unwrap();
+        time.set_clock_scale(cutscene, 2.0).unwrap();
+        time.set_scale(0.0).unwrap();
+        time.advance_seconds_before_schedule(0.25);
+    }
+
+    app.update();
+
+    assert_eq!(app.world.get_component::<Animator2D>(game_e).unwrap().time(), 0.0);
+    assert_eq!(app.world.get_component::<Animator2D>(real_e).unwrap().time(), 0.25);
+    assert_eq!(app.world.get_component::<Animator2D>(cutscene_e).unwrap().time(), 0.5);
+
+    {
+        let time = app.world.resource_mut::<Time>();
+        time.set_clock_paused(cutscene, true).unwrap();
+        time.advance_seconds_before_schedule(0.25);
+    }
+
+    app.update();
+
+    assert_eq!(app.world.get_component::<Animator2D>(game_e).unwrap().time(), 0.0);
+    assert_eq!(app.world.get_component::<Animator2D>(real_e).unwrap().time(), 0.5);
+    assert_eq!(app.world.get_component::<Animator2D>(cutscene_e).unwrap().time(), 0.5);
+}
+
 mod playback;

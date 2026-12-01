@@ -128,8 +128,12 @@ fn edited_capture_graph_plays_through_the_native_evaluator() {
         .append(scalar("x", 20., 1.))
         .unwrap();
     let mut doc = document(&clip);
-    doc.set_field(0, "/settings/clock", (TweenClock::Manual as u8).into())
-        .unwrap();
+    doc.set_field(
+        0,
+        "/settings/clock",
+        TweenClock::Manual.wire_code().expect("manual wire code").into(),
+    )
+    .unwrap();
     doc.set_field(3, "/to/float", 30.into()).unwrap();
     let mut world = acacia_ecs::World::new();
     let values = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));

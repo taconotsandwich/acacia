@@ -14,11 +14,12 @@ use acacia_ecs::resource::Resource;
 pub struct TimeResource {
     pub elapsed: f64,
     pub delta_time: f32,
+    pub unscaled_elapsed: f64,
+    pub unscaled_delta_time: f32,
     pub fixed_delta_time: f32,
     pub frame_count: u64,
     pub fixed_tick_count: u64,
     pub fixed_elapsed: f64,
-    pub scale: f32,
 }
 
 impl Default for TimeResource {
@@ -26,11 +27,12 @@ impl Default for TimeResource {
         Self {
             elapsed: 0.0,
             delta_time: 0.0,
+            unscaled_elapsed: 0.0,
+            unscaled_delta_time: 0.0,
             fixed_delta_time: acacia_ecs::DEFAULT_FIXED_DELTA_SECS,
             frame_count: 0,
             fixed_tick_count: 0,
             fixed_elapsed: 0.0,
-            scale: 1.0,
         }
     }
 }
@@ -123,29 +125,29 @@ mod driver {
         time.fixed_elapsed += f64::from(delta);
     }
 
-    /// Copy the engine's frame time into the script clock.
+    /// Mirror engine `Time` and `FixedTimestep` into [`TimeResource`] every frame.
     ///
-    /// `delta_time` carries the script-owned `TimeResource::scale`; `elapsed` and
-    /// `frame_count` are the engine's raw values. `fixed_delta_time` follows the
-    /// authoritative [`FixedTimestep`] when the app has one and otherwise keeps
-    /// whatever the clock already holds, so a minimal app without a fixed-step
-    /// accumulator still reports a sane fixed delta.
+    /// Scaled and unscaled fields come straight from `acacia_app::Time`'s
+    /// clock table (`"game"` and `"real"` clocks).
     fn mirror_engine_time(world: &mut World) {
         let Some(app_time) = world.get_resource::<acacia_app::Time>() else {
             return;
         };
         let delta_time = app_time.delta_secs();
         let elapsed = app_time.total_secs();
+        let unscaled_delta_time = app_time.unscaled_delta_secs();
+        let unscaled_elapsed = app_time.unscaled_total_secs();
         let frame_count = app_time.frame_count();
         drop(app_time);
         let fixed_delta_time = world
             .get_resource::<FixedTimestep>()
             .map(|fixed| fixed.fixed_delta_secs)
             .unwrap_or_else(|| world.resource::<TimeResource>().fixed_delta_time);
-        let scale = world.resource::<TimeResource>().scale;
         let time = world.resource_mut::<TimeResource>();
-        time.delta_time = delta_time * scale;
+        time.delta_time = delta_time;
         time.elapsed = elapsed;
+        time.unscaled_delta_time = unscaled_delta_time;
+        time.unscaled_elapsed = unscaled_elapsed;
         time.frame_count = frame_count;
         time.fixed_delta_time = fixed_delta_time;
     }

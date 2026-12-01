@@ -1343,6 +1343,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiFfiShapePoint, corner) == 33);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved0) == 34);
     assert!(std::mem::offset_of!(FfiFfiShapePoint, reserved1) == 35);
+    assert!(std::mem::size_of::<FfiClockState>() == 24);
+    assert!(std::mem::offset_of!(FfiClockState, elapsed_secs) == 0);
+    assert!(std::mem::offset_of!(FfiClockState, scale) == 8);
+    assert!(std::mem::offset_of!(FfiClockState, delta_secs) == 12);
+    assert!(std::mem::offset_of!(FfiClockState, paused) == 16);
     assert!(std::mem::size_of::<FfiTweenCompletedFfi>() == 48);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_index) == 0);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, tween_id_generation) == 4);
@@ -1354,7 +1359,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_y) == 32);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_z) == 36);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_w) == 40);
-    assert!(std::mem::size_of::<FfiTweenStartFfi>() == 72);
+    assert!(std::mem::size_of::<FfiTweenStartFfi>() == 144);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, entity_bits) == 0);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, duration) == 8);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, cycles) == 16);
@@ -1374,6 +1379,8 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenStartFfi, clock) == 69);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, update_phase) == 70);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, conflict) == 71);
+    assert!(std::mem::offset_of!(FfiTweenStartFfi, clock_name) == 72);
+    assert!(std::mem::offset_of!(FfiTweenStartFfi, clock_name_len) == 136);
     assert!(std::mem::size_of::<FfiTweenIdFfi>() == 16);
     assert!(std::mem::offset_of!(FfiTweenIdFfi, session) == 0);
     assert!(std::mem::offset_of!(FfiTweenIdFfi, index) == 8);

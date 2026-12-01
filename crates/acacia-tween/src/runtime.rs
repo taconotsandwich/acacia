@@ -65,7 +65,7 @@ pub struct TweenRuntime {
     playbacks: Arena<Playback>,
     ordered: Vec<SlotId>,
     domain_order: ordering::DomainOrder,
-    schedules: [advancement::DomainSchedule; ordering::DomainOrder::COUNT],
+    schedules: Vec<advancement::DomainSchedule>,
     /// Moves whenever a root joins, leaves or is controlled, voiding the schedules.
     schedule_epoch: u64,
     storage: storage::StoragePool,
@@ -164,7 +164,7 @@ impl TweenRuntime {
             claim_seen: vec![0; capacity as usize],
             claim_epoch: 0,
             ownership: ownership_index::OwnershipIndex::default(),
-            schedules: Default::default(),
+            schedules: vec![Default::default(); ordering::DomainOrder::COUNT],
             schedule_epoch: 1,
             step_sequence: 0,
             limits,

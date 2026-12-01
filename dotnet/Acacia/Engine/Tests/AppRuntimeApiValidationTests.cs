@@ -12,6 +12,26 @@ public class AppRuntimeApiValidationTests
     }
 
     [Fact]
+    public void TimeClocks_RejectInvalidManagedInputsBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentNullException>(() => Time.AddClock(null!));
+        Assert.Throws<ArgumentException>(() => Time.AddClock(""));
+        Assert.Throws<ArgumentException>(() => Time.AddClock(" "));
+        Assert.Throws<ArgumentNullException>(() => Time.RemoveClock(null!));
+        Assert.Throws<ArgumentException>(() => Time.RemoveClock(" "));
+        Assert.Throws<ArgumentNullException>(() => Time.HasClock(null!));
+        Assert.Throws<ArgumentException>(() => Time.HasClock(""));
+        Assert.Throws<ArgumentNullException>(() => Time.GetClock(null!));
+        Assert.Throws<ArgumentException>(() => Time.GetClock(" "));
+        Assert.Throws<ArgumentNullException>(() => Time.SetClockScale(null!, 1f));
+        Assert.Throws<ArgumentException>(() => Time.SetClockScale("", 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.SetClockScale("cutscene", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.SetClockScale("cutscene", -0.1f));
+        Assert.Throws<ArgumentNullException>(() => Time.SetClockPaused(null!, true));
+        Assert.Throws<ArgumentException>(() => Time.SetClockPaused(" ", true));
+    }
+
+    [Fact]
     public void Window_RejectsInvalidManagedInputsBeforeNativeCall()
     {
         Assert.Throws<ArgumentNullException>(() => Window.Main.Title = null!);

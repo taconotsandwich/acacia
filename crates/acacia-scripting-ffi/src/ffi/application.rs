@@ -106,6 +106,13 @@ pub extern "C" fn acacia_application_quit(exit_code: i32) -> StatusCode {
     }
 }
 
+/// Whether the bound native world has requested application exit.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_application_is_exited() -> bool {
+    access::read_resource::<AppExit, _>(|exit| exit.exit_code().is_some()).unwrap_or(false)
+}
+
 const FFI_ERROR_ENUM: u8 = u8::MAX;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

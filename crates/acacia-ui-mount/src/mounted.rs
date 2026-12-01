@@ -37,8 +37,7 @@ pub mod virtual_list;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use acacia_core::Rect;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_ui_api::{UiEventKey, UiPropertyId};
@@ -254,6 +253,8 @@ pub struct MountedUiInstance {
     pub world_size: [f32; 2],
     pub depth_test: bool,
     pub face_camera: bool,
+    /// Clock domain driving animations, transitions, and motion on this canvas.
+    pub clock: ClockId,
     /// The element of another canvas this one is mounted at, and where that
     /// element was last placed. A mounted canvas reads its viewport here.
     pub mount: Option<crate::systems::mount::CanvasMount>,
@@ -415,6 +416,7 @@ impl MountedUiInstance {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: ClockId::REAL,
             mount: None,
             transitions: HashMap::new(),
             animations: HashMap::new(),

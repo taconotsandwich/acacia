@@ -24,7 +24,7 @@ fn retirement_releases_buckets_across_entity_and_slot_reuse() {
         .unwrap()
         .play(&mut world)
         .unwrap();
-        runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         handle.kill(&mut world).unwrap();
         TweenPlugin::drain_callbacks(&mut world);
         assert_empty(&world);
@@ -54,7 +54,7 @@ fn a_word_keeps_its_other_writers_when_one_retires() {
         .unwrap()
     };
     let handles = [play(&mut world), play(&mut world), play(&mut world)];
-    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     // Middle, then head, then the last writer, exercising each unlink path.
     for index in [1, 2, 0] {
         handles[index].kill(&mut world).unwrap();

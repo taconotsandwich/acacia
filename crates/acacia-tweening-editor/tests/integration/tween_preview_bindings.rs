@@ -51,6 +51,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
             world_size: [8., 6.],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     app.update();

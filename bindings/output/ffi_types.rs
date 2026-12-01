@@ -187,6 +187,15 @@ pub struct FfiParticleSystemFinishedEvent {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiClockState {
+    pub elapsed_secs: f64,
+    pub scale: f32,
+    pub delta_secs: f32,
+    pub paused: u8,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiValueShape(pub u8);
 

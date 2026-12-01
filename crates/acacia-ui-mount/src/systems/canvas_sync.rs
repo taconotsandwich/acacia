@@ -53,6 +53,7 @@ pub struct UICanvasBuildConfig {
     pub world_size: [f32; 2],
     pub depth_test: bool,
     pub face_camera: bool,
+    pub clock: acacia_core::ClockId,
 }
 
 impl UICanvasBuildConfig {
@@ -71,6 +72,7 @@ impl UICanvasBuildConfig {
             world_size: canvas.world_size,
             depth_test: canvas.depth_test,
             face_camera: canvas.face_camera,
+            clock: canvas.effective_clock(),
         }
     }
 
@@ -89,6 +91,7 @@ impl UICanvasBuildConfig {
             world_size: state.world_size,
             depth_test: state.depth_test,
             face_camera: state.face_camera,
+            clock: state.clock,
         }
     }
 }
@@ -221,6 +224,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 state.world_size = canvas.world_size;
                 state.depth_test = canvas.depth_test;
                 state.face_camera = canvas.face_camera;
+                state.clock = canvas.effective_clock();
                 if old_mode != state.render_mode
                     || old_scale_mode != state.scale_mode
                     || old_target_window != state.target_window
@@ -434,6 +438,7 @@ pub fn build_canvas_state_from_shared(
         world_size,
         depth_test,
         face_camera,
+        clock,
     } = config;
 
     // Resolve external `<link>` hrefs into catalog keys relative to the
@@ -480,6 +485,7 @@ pub fn build_canvas_state_from_shared(
     state.world_size = world_size;
     state.depth_test = depth_test;
     state.face_camera = face_camera;
+    state.clock = clock;
     state
 }
 

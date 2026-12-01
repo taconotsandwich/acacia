@@ -482,6 +482,7 @@ fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
             world_size: [0.0, 0.0],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     )
 }

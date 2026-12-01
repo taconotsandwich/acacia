@@ -32,6 +32,11 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Animation2dCommand) {
                 crate::write_speed(world, entity, speed);
             }
         }
+        Animation2dCommand::SetClock { entity, clock } => {
+            if world.is_alive(entity) {
+                crate::write_clock(world, entity, clock);
+            }
+        }
         Animation2dCommand::PlayOwned {
             entity,
             handle,

@@ -26,6 +26,8 @@ field 0 Clip
   id afdff036-c2a1-5124-81f4-b267d9b376a1
 field 1 Speed
   id b8fb265d-5048-533c-8323-5f80b31e2cb7
+field 2 Clock
+  id 5c3f23c1-94ce-5f85-a5e5-721ad755b0c3
 ";
 
 /// The authored table a freshly added animator starts from: no clip bound and
@@ -34,6 +36,7 @@ field 1 Speed
 const DEFAULT_VALUE_PIN: &str = "\
 table
   Clip = string \"00000000-0000-0000-0000-000000000000\"
+  Clock = string \"game\"
   Speed = float 1.0
 ";
 
@@ -119,8 +122,25 @@ fn absent_keys_decode_to_an_unbound_animator_at_full_speed() {
 
     assert_eq!(animator.animation().id(), AssetId::NIL);
     assert_eq!(animator.speed(), 1.0);
+    assert_eq!(animator.clock(), acacia_core::ClockId::GAME);
     assert_eq!(animator.time(), 0.0);
     assert!(!animator.is_playing());
+}
+
+#[test]
+fn clock_round_trips_and_rejects_invalid_names() {
+    let mut table = authored(&AssetId::new().to_string(), Value::Float(1.0));
+    table.insert("Clock".into(), Value::String("cutscene".into()));
+    let animator = decode(table).expect("valid custom clock decodes");
+    assert_eq!(animator.clock(), acacia_core::ClockId::new("cutscene").unwrap());
+
+    let mut invalid = Table::new();
+    invalid.insert("Clock".into(), Value::String("".into()));
+    assert!(decode(invalid).is_err());
+
+    let mut trimmed = Table::new();
+    trimmed.insert("Clock".into(), Value::String(" ui ".into()));
+    assert!(decode(trimmed).is_err());
 }
 
 /// The clip binds by asset id and the handle stays detached: decoding mints an

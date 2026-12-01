@@ -42,7 +42,7 @@ fn remaining_costs() {
                         clock: if index % 2 == 0 {
                             TweenClock::Manual
                         } else {
-                            TweenClock::Scaled
+                            TweenClock::GAME
                         },
                         ..Default::default()
                     };

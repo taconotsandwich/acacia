@@ -27,7 +27,7 @@ fn movement(entity: acacia_core::Entity, to: f32, duration: f64) -> TweenClip {
     .unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn x(world: &World, entity: acacia_core::Entity) -> f32 {

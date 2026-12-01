@@ -86,6 +86,7 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
                     world_size: [2.0; 2],
                     depth_test: false,
                     face_camera: false,
+                    clock: acacia_core::ClockId::GAME,
                 },
             );
             app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);

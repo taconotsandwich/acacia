@@ -99,6 +99,7 @@ toggle { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
                 world_size: [1.0, 1.0],
                 depth_test: true,
                 face_camera: false,
+                clock: acacia_ui_mount::ClockId::REAL,
             },
         );
         app.world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);

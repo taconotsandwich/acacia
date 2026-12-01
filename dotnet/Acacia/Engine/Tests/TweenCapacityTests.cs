@@ -189,7 +189,7 @@ public sealed class TweenCapacityTests
                 Assert.Equal(TweenOutcome.Canceled, result.Outcome);
                 delivered++;
                 // Overwrite the native thread-local error during dispatch.
-                NativeMethods.acacia_tween_advance(-1, (byte)TweenClock.Manual, (byte)TweenUpdatePhase.Update);
+                NativeMethods.acacia_tween_advance(-1, TweenClock.Manual.NativeKind, (byte)TweenUpdatePhase.Update);
                 if (throwingObserver) throw callbackError;
             });
             canceled.Pause();

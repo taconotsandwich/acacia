@@ -101,6 +101,8 @@ fn invoke_callback_writes_the_instance_under_the_shared_provenance_of_the_contex
         delta_time: 0.25,
         fixed_delta_time: 0.02,
         elapsed: 3.0,
+        unscaled_delta_time: 0.5,
+        unscaled_elapsed: 6.0,
     };
 
     for expected_ticks in 1..=3 {

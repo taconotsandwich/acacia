@@ -205,6 +205,27 @@ public sealed class TweenUiTargetTests
         });
     }
 
+    [Fact]
+    public void CanvasClockDefaultsBySpaceAndSupportsOverrideAndReset()
+    {
+        WithCanvas((canvas, _, _) =>
+        {
+            var ui = new UICanvas(canvas);
+            Assert.Null(ui.Clock);
+            Assert.Equal(Time.RealClock, ui.EffectiveClock);
+
+            ui.Clock = "ui";
+            Assert.Equal("ui", ui.Clock);
+            Assert.Equal("ui", ui.EffectiveClock);
+
+            Assert.Throws<ArgumentException>(() => ui.Clock = " ui");
+
+            ui.Clock = null;
+            Assert.Null(ui.Clock);
+            Assert.Equal(Time.RealClock, ui.EffectiveClock);
+        });
+    }
+
     private static float Value(EntityRef canvas, UiElementId element, byte field) => NativeTestFixtures.acacia_test_tween_ui_value(canvas.Inner.Bits, element.Slot, element.Generation, field);
     private static void Change(EntityRef canvas, byte change) => Assert.Equal((byte)1, NativeTestFixtures.acacia_test_tween_ui_change(canvas.Inner.Bits, change));
     private static void WithCanvas(Action<EntityRef, UiElementId, UiElementId> action)

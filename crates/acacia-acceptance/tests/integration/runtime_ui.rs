@@ -176,6 +176,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity]).expect("world should serialize")

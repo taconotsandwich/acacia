@@ -17,12 +17,15 @@ fn identity_and_time_accessors_round_trip() {
     let mut world = World::new();
     let entity = world.spawn();
     let seams = ScriptSeams::default();
-    let ctx = ScriptCtx::new(entity, 0.016, 0.02, 42.5, WorldAccess::from_shared(&world), &seams);
+    let ctx = ScriptCtx::new(entity, 0.016, 0.02, 42.5, WorldAccess::from_shared(&world), &seams)
+        .with_unscaled_timing(0.032, 85.0);
 
     assert_eq!(ctx.entity(), entity);
     assert_eq!(ctx.delta_time(), 0.016);
     assert_eq!(ctx.fixed_delta_time(), 0.02);
     assert_eq!(ctx.elapsed(), 42.5);
+    assert_eq!(ctx.unscaled_delta_time(), 0.032);
+    assert_eq!(ctx.unscaled_elapsed(), 85.0);
 }
 
 // ---- Components: script struct + engine component, one path ----------------

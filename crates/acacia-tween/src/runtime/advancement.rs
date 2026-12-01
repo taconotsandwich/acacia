@@ -105,11 +105,16 @@ fn run_inner(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdat
 
 fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) {
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        let Some(domain) = runtime.domain_order.domain_if_present(clock, phase) else {
+            return;
+        };
         {
             measure_stage!(Ordering);
             runtime.domain_order.copy(clock, phase, &mut runtime.ordered);
         }
-        let domain = super::ordering::DomainOrder::domain(clock, phase);
+        if domain >= runtime.schedules.len() {
+            runtime.schedules.resize(domain + 1, Default::default());
+        }
         let mut offset = 0.0;
         loop {
             let remaining = delta - offset;

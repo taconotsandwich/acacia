@@ -71,6 +71,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
             world_size: [0.0, 0.0],
             depth_test: false,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
     let entity = app.world.spawn();

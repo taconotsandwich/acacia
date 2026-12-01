@@ -329,6 +329,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
     world.resource_mut::<UiPresentationForwarder>().present(canvas);

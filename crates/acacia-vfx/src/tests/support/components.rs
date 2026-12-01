@@ -68,6 +68,7 @@ macro_rules! planar_fixture {
             pub(crate) seed: u64,
             pub(crate) max_particles: u32,
             pub(crate) sorting_order: i32,
+            clock: acacia_core::ClockId,
             parameters: ParameterOverrides,
             core: EmitterCore<glam::Vec2, TestEvents>,
         }
@@ -79,6 +80,7 @@ macro_rules! planar_fixture {
                     seed: 0,
                     max_particles: 0,
                     sorting_order: 0,
+                    clock: acacia_core::ClockId::GAME,
                     parameters: ParameterOverrides::default(),
                     core: EmitterCore::default(),
                 }
@@ -104,6 +106,12 @@ macro_rules! planar_fixture {
             }
             fn simulation_speed(&self) -> f32 {
                 1.0
+            }
+            fn clock(&self) -> acacia_core::ClockId {
+                self.clock
+            }
+            fn set_clock(&mut self, clock: acacia_core::ClockId) {
+                self.clock = clock;
             }
             fn sorting_order(&self) -> i32 {
                 self.sorting_order

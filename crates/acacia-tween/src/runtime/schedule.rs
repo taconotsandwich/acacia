@@ -50,22 +50,22 @@ fn dispatch(world: &mut World) {
 }
 
 fn advance(world: &mut World, phase: TweenUpdatePhase) {
-    let raw = if phase == TweenUpdatePhase::FixedUpdate {
-        world
+    let (game_delta, real_delta) = if phase == TweenUpdatePhase::FixedUpdate {
+        let fixed = world
             .get_resource::<FixedTimestep>()
             .map(|time| f64::from(time.fixed_delta_secs))
+            .unwrap_or_else(|| {
+                world
+                    .get_resource::<Time>()
+                    .map_or(0.0, |time| f64::from(time.delta_secs()))
+            });
+        (fixed, fixed)
     } else {
-        None
-    }
-    .unwrap_or_else(|| {
-        world
-            .get_resource::<Time>()
-            .map_or(0.0, |time| f64::from(time.delta_secs()))
-    });
-    let scale = world
-        .get_resource::<acacia_script_time::time::TimeResource>()
-        .map_or(1.0, |time| f64::from(time.scale));
-    for (index, clock, delta) in [(0, TweenClock::Scaled, raw * scale), (1, TweenClock::Unscaled, raw)] {
+        world.get_resource::<Time>().map_or((0.0, 0.0), |time| {
+            (f64::from(time.delta_secs()), f64::from(time.unscaled_delta_secs()))
+        })
+    };
+    for (index, clock, delta) in [(0, TweenClock::GAME, game_delta), (1, TweenClock::REAL, real_delta)] {
         // Preflight rejects the whole domain step before moving its playheads.
         // The next scheduled step retries from that state with its own delta.
         let error = super::advance(world, delta, clock, phase).err();
@@ -78,6 +78,32 @@ fn advance(world: &mut World, phase: TweenUpdatePhase) {
                 ?phase,
                 ?error,
                 "Tween update rejected; playback state retained for the next scheduled step"
+            );
+        }
+    }
+    let custom_clocks: smallvec::SmallVec<[acacia_core::ClockId; 4]> = world
+        .get_resource::<super::TweenRuntime>()
+        .map(|runtime| runtime.domain_order.custom_clocks().iter().copied().collect())
+        .unwrap_or_default();
+    for custom_id in custom_clocks {
+        let custom_delta = if phase == TweenUpdatePhase::FixedUpdate {
+            let paused_or_zero = world
+                .get_resource::<Time>()
+                .is_some_and(|time| time.clock(custom_id).is_none_or(|c| c.paused || c.scale == 0.0));
+            if paused_or_zero { 0.0 } else { game_delta }
+        } else {
+            world
+                .get_resource::<Time>()
+                .and_then(|time| time.clock(custom_id))
+                .map_or(0.0, |clock| f64::from(clock.delta_secs))
+        };
+        let clock = TweenClock::Clock(custom_id);
+        if let Err(error) = super::advance(world, custom_delta, clock, phase) {
+            tracing::error!(
+                ?clock,
+                ?phase,
+                ?error,
+                "Tween custom clock update rejected; playback state retained for the next scheduled step"
             );
         }
     }

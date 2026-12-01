@@ -1,9 +1,10 @@
 use acacia_animation2d::{Animator2D, SpriteAnimationClip};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, ClockId};
 use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::clock::parse_clock_id;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 pub(super) fn clip_handle(world: &acacia_ecs::World, id: AssetId) -> acacia_loader::Handle<SpriteAnimationClip> {
@@ -38,6 +39,12 @@ pub(crate) fn write_resume(world: &mut acacia_ecs::World, entity: acacia_core::E
 pub(crate) fn write_speed(world: &mut acacia_ecs::World, entity: acacia_core::Entity, speed: f32) {
     if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
         player.set_speed(speed);
+    }
+}
+
+pub(crate) fn write_clock(world: &mut acacia_ecs::World, entity: acacia_core::Entity, clock: ClockId) {
+    if let Some(player) = world.get_component_mut::<Animator2D>(entity) {
+        player.set_clock(clock);
     }
 }
 
@@ -213,6 +220,53 @@ pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> 
             return StatusCode::ComponentNotFound;
         }
         write_speed(world, e, speed);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Assign the clock domain driving this entity's `Animator2D`.
+///
+/// # Safety
+/// `name_ptr` must point to `name_len` readable UTF-8 bytes when `name_len > 0`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animator2d_set_clock(
+    entity: FfiEntity,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
+        Ok(clock) => clock,
+        Err(status) => return status,
+    };
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return defer_player_command(
+            entity,
+            crate::commands::Animation2dCommand::SetClock {
+                entity: acacia_core::Entity::from(entity),
+                clock,
+            },
+        );
+    }
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        if world.get_component::<Animator2D>(e).is_none() {
+            set_last_error("entity has no Animator2D");
+            return StatusCode::ComponentNotFound;
+        }
+        write_clock(world, e, clock);
         StatusCode::Ok
     }) {
         Some(status) => status,

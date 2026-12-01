@@ -222,6 +222,8 @@ fn emitter_serde_round_trip_authored_fields() {
     emitter.seed = 42;
     emitter.max_particles = 512;
     emitter.auto_play = false;
+    let cutscene = acacia_core::ClockId::new("cutscene").unwrap();
+    emitter.set_clock(cutscene);
 
     let json = serde_json::to_string(&emitter).expect("serialize");
     let parsed: Emitter = serde_json::from_str(&json).expect("deserialize");
@@ -229,6 +231,7 @@ fn emitter_serde_round_trip_authored_fields() {
     assert_eq!(parsed.seed, 42);
     assert_eq!(parsed.max_particles, 512);
     assert!(!parsed.auto_play);
+    assert_eq!(parsed.clock(), cutscene);
     // Runtime-only fields rebuild from the authored data: `auto_play = false`
     // deserializes to a Stopped (non-playing) emitter, not Playing.
     assert_eq!(parsed.particle_count(), 0);

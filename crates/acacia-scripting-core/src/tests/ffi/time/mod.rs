@@ -60,7 +60,7 @@ fn time_fixed_tick_count_reads_the_live_scheduler_clock() {
 #[test]
 fn time_scale_default() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::new());
     enter_world(&mut world, |_| {
         assert_eq!(acacia_time_get_scale(), 1.0);
     })
@@ -70,7 +70,7 @@ fn time_scale_default() {
 #[test]
 fn time_scale_set_and_get() {
     let mut world = World::new();
-    world.insert_resource(TimeResource::default());
+    world.insert_resource(acacia_app::Time::new());
     enter_world(&mut world, |_| {
         let status = acacia_time_set_scale(0.5);
         assert_eq!(status, StatusCode::Ok);
@@ -127,11 +127,12 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
         let snapshot = TimeResource {
             elapsed: 20.0,
             delta_time: 0.125,
+            unscaled_elapsed: 40.0,
+            unscaled_delta_time: 0.25,
             fixed_delta_time: 0.25,
             frame_count: 80,
             fixed_tick_count: 40,
             fixed_elapsed: 10.0,
-            scale: 0.5,
         };
         acacia_script_time::time::with_script_time_snapshot(snapshot, || {
             crate::ffi::world_ptr::with_world_access_blocked(|| {
@@ -139,9 +140,10 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
                 assert_eq!(acacia_time_get_fixed_tick_count(), 40);
                 assert_eq!(acacia_time_get_fixed_elapsed(), 10.0);
                 assert_eq!(acacia_time_get_elapsed(), 20.0);
+                assert_eq!(acacia_time_get_unscaled_elapsed(), 40.0);
                 assert_eq!(acacia_time_get_fixed_delta_time(), 0.25);
                 assert_eq!(acacia_time_get_delta_time(), 0.125);
-                assert_eq!(acacia_time_get_scale(), 0.5);
+                assert_eq!(acacia_time_get_unscaled_delta_time(), 0.25);
             })
             .unwrap();
             let worker = std::thread::spawn((|| acacia_time_get_fixed_tick_count()) as fn() -> _);
@@ -165,6 +167,103 @@ fn missing_clock_resource_returns_defaults_without_unwinding_over_ffi() {
         assert_eq!(acacia_time_get_frame_count(), 0);
         assert_eq!(acacia_time_get_fixed_tick_count(), 0);
         assert_eq!(acacia_time_get_fixed_elapsed(), 0.0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn clock_table_ffi_manages_builtin_and_custom_clocks() {
+    let mut world = World::new();
+    let mut time = acacia_app::Time::new();
+    time.advance_seconds_before_schedule(0.25);
+    world.insert_resource(time);
+
+    enter_world(&mut world, |scope| {
+        let mut exists = 0u8;
+        assert_eq!(
+            // SAFETY: `b"game"` points to 4 readable bytes and `exists` is valid for write.
+            unsafe { acacia_time_has_clock(b"game".as_ptr(), 4, Out::from(&mut exists)) },
+            StatusCode::Ok
+        );
+        assert_eq!(exists, 1);
+
+        let mut state = crate::types::FfiClockState {
+            scale: 0.0,
+            paused: 0,
+            delta_secs: 0.0,
+            elapsed_secs: 0.0,
+        };
+        assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes and `state` is valid for write.
+            unsafe { acacia_time_get_clock(b"real".as_ptr(), 4, Out::from(&mut state)) },
+            StatusCode::Ok
+        );
+        assert_eq!(state.scale, 1.0);
+        assert_eq!(state.delta_secs, 0.25);
+        assert_eq!(state.elapsed_secs, 0.25);
+
+        // Built-in "real" rejects scaling, pausing, and removal.
+        assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes.
+            unsafe { acacia_time_set_clock_scale(b"real".as_ptr(), 4, 0.0) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes.
+            unsafe { acacia_time_set_clock_paused(b"real".as_ptr(), 4, true) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes.
+            unsafe { acacia_time_remove_clock(b"real".as_ptr(), 4) },
+            StatusCode::InvalidArgument
+        );
+
+        // Custom clock tracks its own scale and pause independently from "game".
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
+            unsafe { acacia_time_add_clock(b"cutscene".as_ptr(), 8) },
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_time_set_scale(0.0), StatusCode::Ok);
+        assert_eq!(acacia_time_set_paused(true), StatusCode::Ok);
+        assert!(acacia_time_get_paused());
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
+            unsafe { acacia_time_set_clock_scale(b"cutscene".as_ptr(), 8, 2.0) },
+            StatusCode::Ok
+        );
+
+        scope.with_mut(|world| {
+            world
+                .resource_mut::<acacia_app::Time>()
+                .advance_seconds_before_schedule(0.5);
+        });
+
+        assert_eq!(acacia_time_get_delta_time(), 0.0);
+        assert_eq!(acacia_time_get_unscaled_delta_time(), 0.5);
+        assert_eq!(acacia_time_get_unscaled_elapsed(), 0.75);
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes and `state` is valid for write.
+            unsafe { acacia_time_get_clock(b"cutscene".as_ptr(), 8, Out::from(&mut state)) },
+            StatusCode::Ok
+        );
+        assert_eq!(state.scale, 2.0);
+        assert_eq!(state.paused, 0);
+        assert_eq!(state.delta_secs, 1.0);
+        assert_eq!(state.elapsed_secs, 1.0);
+
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
+            unsafe { acacia_time_remove_clock(b"cutscene".as_ptr(), 8) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes and `exists` is valid for write.
+            unsafe { acacia_time_has_clock(b"cutscene".as_ptr(), 8, Out::from(&mut exists)) },
+            StatusCode::Ok
+        );
+        assert_eq!(exists, 0);
     })
     .expect("no world is bound");
 }

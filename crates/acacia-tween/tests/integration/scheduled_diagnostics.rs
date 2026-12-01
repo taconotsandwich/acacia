@@ -9,7 +9,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
         TweenUpdatePhase::LateUpdate,
         TweenUpdatePhase::EarlyUpdate,
     ] {
-        for clock in [TweenClock::Scaled, TweenClock::Unscaled] {
+        for clock in [TweenClock::GAME, TweenClock::REAL] {
             let mut app = App::new();
             let mut time = Time::new();
             time.advance_seconds_before_schedule(2.);
@@ -45,7 +45,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
             assert_eq!(TweenPlugin::copy_scheduled_diagnostics(&app.world, &mut values), 8);
             assert_eq!(values[8], TweenAdvanceDiagnostic::default());
             for (index, value) in values[..8].iter().enumerate() {
-                assert_eq!(value.clock as usize, index % 2);
+                assert_eq!(value.clock.wire_code().unwrap() as usize, index % 2);
                 assert_eq!(value.phase as usize, index / 2);
                 if value.clock == clock && value.phase == phase {
                     assert_eq!(value.last_error, Some(TweenError::CapacityExceeded));
@@ -57,7 +57,7 @@ fn scheduled_diagnostics_are_ordered_persistent_and_reset_with_the_session() {
                     assert_eq!(value.discarded_time, 0.);
                 }
             }
-            let index = phase as usize * 2 + clock as usize;
+            let index = phase as usize * 2 + clock.wire_code().unwrap() as usize;
             app.world
                 .get_resource_mut::<Time>()
                 .unwrap()

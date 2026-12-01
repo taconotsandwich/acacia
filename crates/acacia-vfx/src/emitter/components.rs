@@ -92,6 +92,7 @@ macro_rules! define_particle_system {
                     sorting_order: authored.sorting_order,
                     finished_action: authored.finished_action,
                     parameters: authored.parameters,
+                    clock: authored.clock,
                     ..Self::from_authored(
                         authored.effect,
                         authored.seed,
@@ -151,6 +152,10 @@ macro_rules! define_particle_system {
             #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
             pub parameters: ParameterOverrides,
 
+            /// Clock domain driving this emitter (`"game"` by default).
+            #[serde(default = "default_clock")]
+            clock: $crate::unstable::component_kit::ClockId,
+
             /// Particles, timeline and events (runtime-only).
             #[serde(skip)]
             core: EmitterCore<$vec, $events>,
@@ -185,6 +190,14 @@ macro_rules! define_particle_system {
 
             fn simulation_speed(&self) -> f32 {
                 self.simulation_speed
+            }
+
+            fn clock(&self) -> $crate::unstable::component_kit::ClockId {
+                self.clock
+            }
+
+            fn set_clock(&mut self, clock: $crate::unstable::component_kit::ClockId) {
+                self.clock = clock;
             }
 
             fn sorting_order(&self) -> i32 {
@@ -254,6 +267,7 @@ macro_rules! define_particle_system {
                     sorting_order: 0,
                     finished_action: FinishedAction::None,
                     parameters: ParameterOverrides::new(),
+                    clock: $crate::unstable::component_kit::ClockId::GAME,
                     core: $crate::unstable::component_kit::system::new_core(seed, auto_play),
                 }
             }

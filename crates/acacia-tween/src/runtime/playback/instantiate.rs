@@ -51,7 +51,7 @@ impl Playback {
             field_writers: 0,
             checked_at_epoch: None,
             checked_at_field_epoch: 0,
-            clock: crate::TweenClock::Scaled,
+            clock: crate::TweenClock::GAME,
             phase: crate::TweenUpdatePhase::Update,
             has_callbacks: false,
             root_duration: 0.0,

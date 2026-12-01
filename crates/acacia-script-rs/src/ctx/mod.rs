@@ -95,6 +95,8 @@ pub struct ScriptCtx<'w> {
     delta_time: f32,
     fixed_delta_time: f32,
     elapsed: f64,
+    unscaled_delta_time: f32,
+    unscaled_elapsed: f64,
     world: CtxWorld<'w>,
     seams: &'w ScriptSeams,
     /// The component row this context is currently holding exclusively, if any:
@@ -143,6 +145,8 @@ impl<'w> ScriptCtx<'w> {
             delta_time,
             fixed_delta_time,
             elapsed,
+            unscaled_delta_time: delta_time,
+            unscaled_elapsed: elapsed,
             world: CtxWorld::Exclusive(cell),
             seams,
             held: Cell::new(None),
@@ -176,6 +180,8 @@ impl<'w> ScriptCtx<'w> {
             delta_time,
             fixed_delta_time,
             elapsed,
+            unscaled_delta_time: delta_time,
+            unscaled_elapsed: elapsed,
             world: CtxWorld::Declared(DeclaredView {
                 world: cell,
                 access,
@@ -229,6 +235,23 @@ impl<'w> ScriptCtx<'w> {
     /// Seconds elapsed since startup.
     pub fn elapsed(&self) -> f64 {
         self.elapsed
+    }
+
+    /// Unscaled seconds elapsed since the previous frame (`"real"` clock).
+    pub fn unscaled_delta_time(&self) -> f32 {
+        self.unscaled_delta_time
+    }
+
+    /// Unscaled seconds elapsed since startup (`"real"` clock).
+    pub fn unscaled_elapsed(&self) -> f64 {
+        self.unscaled_elapsed
+    }
+
+    /// Populate `"real"` unscaled timing fields on a freshly constructed context.
+    pub fn with_unscaled_timing(mut self, unscaled_delta_time: f32, unscaled_elapsed: f64) -> Self {
+        self.unscaled_delta_time = unscaled_delta_time;
+        self.unscaled_elapsed = unscaled_elapsed;
+        self
     }
 
     // ---- Private per-arm world helpers -----------------------------------

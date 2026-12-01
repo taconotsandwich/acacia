@@ -36,6 +36,23 @@ pub mod surface;
 pub mod text;
 pub mod transitions;
 
+/// Elapsed seconds on `clock` in `time`, or `0.0` when absent.
+pub fn clock_time_secs(time: Option<&acacia_app::Time>, clock: acacia_core::ClockId) -> f64 {
+    time.and_then(|time| time.clock(clock))
+        .map_or(0.0, |state| state.elapsed_secs)
+}
+
+/// Active scale multiplier on `clock` (`!paused && scale > 0.0`), or `Some(1.0)` when `time` is absent.
+pub fn active_clock_scale(time: Option<&acacia_app::Time>, clock: acacia_core::ClockId) -> Option<f32> {
+    match time {
+        None => Some(1.0),
+        Some(time) => time
+            .clock(clock)
+            .filter(|state| !state.paused && state.scale > 0.0)
+            .map(|state| state.scale),
+    }
+}
+
 /// Visit `parent`'s children in the order they paint and are hit-tested in:
 /// the one visual order layout also walks, with `z-index` layered on top.
 ///

@@ -9,7 +9,7 @@
 
 use acacia_api_desc::FieldType;
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId, AssetRef};
+use acacia_core::{Asset, AssetId, AssetRef, ClockId};
 use acacia_loader::Handle;
 
 use crate::error::NodeError;
@@ -85,6 +85,27 @@ impl DescriptorField for String {
             .as_str()
             .map(str::to_string)
             .ok_or_else(|| field_error(component, field, "must be a string"))
+    }
+}
+
+impl DescriptorField for ClockId {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::String
+    }
+
+    fn descriptor_default() -> Self {
+        ClockId::GAME
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(self.as_str().to_string())
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        let Some(text) = value.as_str() else {
+            return Err(field_error(component, field, "must be a clock name string"));
+        };
+        ClockId::new(text).map_err(|error| field_error(component, field, format!("must be a valid clock id: {error}")))
     }
 }
 

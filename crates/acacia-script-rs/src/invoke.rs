@@ -34,6 +34,10 @@ pub(crate) struct FrameTiming {
     pub fixed_delta_time: f32,
     /// Seconds since startup.
     pub elapsed: f64,
+    /// Unscaled seconds since the previous frame.
+    pub unscaled_delta_time: f32,
+    /// Unscaled seconds since startup.
+    pub unscaled_elapsed: f64,
 }
 
 impl FrameTiming {
@@ -61,6 +65,8 @@ impl FrameTiming {
             delta_time: time.delta_time,
             fixed_delta_time: time.fixed_delta_time,
             elapsed: time.elapsed,
+            unscaled_delta_time: time.unscaled_delta_time,
+            unscaled_elapsed: time.unscaled_elapsed,
         }
     }
 }
@@ -131,6 +137,7 @@ pub(crate) fn invoke_instance(
             world,
             seams,
         )
+        .with_unscaled_timing(timing.unscaled_delta_time, timing.unscaled_elapsed)
         .for_instance(cid);
 
         let status = invoke(value, &mut ctx);
@@ -193,6 +200,7 @@ pub(crate) fn invoke_callback_declared(
         script_name,
         callback,
     )
+    .with_unscaled_timing(timing.unscaled_delta_time, timing.unscaled_elapsed)
     .for_instance(cid);
 
     let status = thunk(value, &mut ctx);

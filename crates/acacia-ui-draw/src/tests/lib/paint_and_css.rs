@@ -53,6 +53,7 @@ fn ui_paint_preserves_image_then_child_text_order() {
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: acacia_core::ClockId::REAL,
         },
     );
 

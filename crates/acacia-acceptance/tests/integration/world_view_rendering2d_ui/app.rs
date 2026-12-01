@@ -28,6 +28,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
             world_size: [1.0, 1.0],
             depth_test: false,
             face_camera: false,
+            clock: None,
         },
     );
 

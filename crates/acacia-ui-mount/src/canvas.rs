@@ -1,4 +1,4 @@
-use acacia_core::{AssetId, Entity, RemovalPolicy};
+use acacia_core::{AssetId, ClockId, Entity, RemovalPolicy};
 use acacia_ecs::{Component, World};
 use acacia_loader::Handle;
 use acacia_node::DescriptorField;
@@ -167,6 +167,50 @@ impl acacia_node::DescriptorFieldGroup for OptionalEntityRefField {
     }
 }
 
+/// Authored codec for [`UICanvas::clock`], treating missing or empty string as
+/// `None` (space-based default) while validating explicit clock names.
+struct OptionalClockField;
+
+impl acacia_node::DescriptorFieldGroup for OptionalClockField {
+    type Value = Option<ClockId>;
+
+    fn group_fields(field: &str, display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
+        vec![acacia_api_desc::field_descriptor!(
+            field,
+            display,
+            acacia_api_desc::FieldType::String,
+        )]
+    }
+
+    fn encode_group(value: &Self::Value, field: &str, table: &mut acacia_binary::Table) {
+        let text = value.map_or_else(String::new, |id| id.as_str().to_string());
+        table.insert(field.to_string(), acacia_binary::Value::String(text));
+    }
+
+    fn decode_group(
+        component: &str,
+        field: &str,
+        table: &acacia_binary::Table,
+    ) -> Result<Self::Value, acacia_node::NodeError> {
+        let Some(value) = table.get(field) else {
+            return Ok(None);
+        };
+        let Some(raw) = value.as_str() else {
+            return Err(acacia_node::node_component::field_error(
+                component,
+                field,
+                "must be a clock name string",
+            ));
+        };
+        if raw.is_empty() {
+            return Ok(None);
+        }
+        ClockId::new(raw).map(Some).map_err(|error| {
+            acacia_node::node_component::field_error(component, field, format!("invalid Clock: {error}"))
+        })
+    }
+}
+
 #[derive(Component, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.ui.Canvas",
@@ -209,6 +253,30 @@ pub struct UICanvas {
     pub depth_test: bool,
     #[node_component(rename = "FaceCamera")]
     pub face_camera: bool,
+    /// Optional clock override (`None` defaults by space: `"real"` in screen
+    /// space, `"game"` in world space).
+    #[node_component(rename = "Clock", group = OptionalClockField)]
+    pub clock: Option<ClockId>,
+}
+
+impl UICanvas {
+    /// Default clock domain for a canvas render mode (`"real"` in screen
+    /// space, `"game"` in world space).
+    pub const fn default_clock_for_mode(mode: RenderMode) -> ClockId {
+        match mode {
+            RenderMode::ScreenSpaceOverlay | RenderMode::ScreenSpaceCamera => ClockId::REAL,
+            RenderMode::WorldSpace => ClockId::GAME,
+        }
+    }
+
+    /// Resolved clock domain driving this canvas: [`Self::clock`] when set,
+    /// otherwise [`Self::default_clock_for_mode`].
+    pub const fn effective_clock(&self) -> ClockId {
+        match self.clock {
+            Some(clock) => clock,
+            None => Self::default_clock_for_mode(self.mode),
+        }
+    }
 }
 
 /// Mounts a canvas at an element of another canvas, the way a component

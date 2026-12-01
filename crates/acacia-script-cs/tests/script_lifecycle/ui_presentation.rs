@@ -71,6 +71,7 @@ fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) 
             world_size: [1.0, 1.0],
             depth_test: true,
             face_camera: false,
+            clock: None,
         },
     );
     entity

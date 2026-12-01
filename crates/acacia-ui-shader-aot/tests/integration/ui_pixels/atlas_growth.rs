@@ -70,6 +70,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     world_size: [2.0; 2],
                     depth_test: false,
                     face_camera: false,
+                    clock: acacia_core::ClockId::GAME,
                 },
             );
             app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);

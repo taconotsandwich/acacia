@@ -62,7 +62,6 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
     mut effect_cache: ResMut<'_, CompiledEffectCache>,
     mut outputs: ParticleOutputs<'_, C::Events>,
 ) {
-    let dt = time.map_or(0.0, |time| time.delta_secs());
     #[cfg(feature = "physics-2d")]
     let collision_world = physics.as_ref().and_then(|worlds| worlds.get(WorldId2D(0)));
     #[cfg(feature = "physics-2d")]
@@ -96,6 +95,10 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
         )
     });
     for (activity, (entity, emitter, transform, layers)) in emitters.iter_mut() {
+        let dt = time
+            .as_ref()
+            .and_then(|t| t.clock(emitter.clock()))
+            .map_or(0.0, |c| c.delta_secs);
         simulate_particle_system(
             &mut *emitter,
             SimulationInputs {

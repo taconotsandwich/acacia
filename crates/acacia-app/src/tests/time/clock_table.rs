@@ -1,0 +1,121 @@
+use super::*;
+use crate::controlled_clock::ControlledClock;
+use crate::{App, DefaultPlugins};
+use acacia_ecs::Phase;
+
+#[test]
+fn clock_table_initializes_game_and_real_clocks() {
+    let time = Time::new();
+    let game = time.clock(ClockId::GAME).expect("game clock must exist");
+    let real = time.clock(ClockId::REAL).expect("real clock must exist");
+    assert_eq!(game, ClockState::default());
+    assert_eq!(real, ClockState::default());
+    assert_eq!(time.scale(), 1.0);
+    assert!(!time.paused());
+}
+
+#[test]
+fn real_clock_ignores_and_rejects_scale_pause_and_removal() {
+    let mut time = Time::new();
+    assert_eq!(
+        time.set_clock_scale(ClockId::REAL, 0.5),
+        Err(ClockError::ImmutableClock(ClockId::REAL))
+    );
+    assert_eq!(
+        time.set_clock_paused(ClockId::REAL, true),
+        Err(ClockError::ImmutableClock(ClockId::REAL))
+    );
+    assert_eq!(
+        time.remove_clock(ClockId::REAL),
+        Err(ClockError::CannotRemoveBuiltin(ClockId::REAL))
+    );
+    assert_eq!(
+        time.remove_clock(ClockId::GAME),
+        Err(ClockError::CannotRemoveBuiltin(ClockId::GAME))
+    );
+
+    time.set_scale(0.0).unwrap();
+    time.advance_seconds_before_schedule(0.25);
+
+    assert_eq!(time.delta_secs(), 0.0);
+    assert_eq!(time.total_secs(), 0.0);
+    assert_eq!(time.unscaled_delta_secs(), 0.25);
+    assert_eq!(time.unscaled_total_secs(), 0.25);
+    assert_eq!(time.real().scale, 1.0);
+    assert!(!time.real().paused);
+}
+
+#[test]
+fn custom_clocks_scale_pause_and_reject_invalid_inputs() {
+    let mut time = Time::new();
+    let ui = ClockId::from_static("ui");
+    let cutscene = ClockId::from_static("cutscene");
+
+    time.add_clock(ui).unwrap();
+    time.add_clock(cutscene).unwrap();
+    assert_eq!(time.add_clock(ui), Err(ClockError::AlreadyExists(ui)));
+    assert_eq!(time.set_clock_scale(ui, -0.5), Err(ClockError::InvalidScale(-0.5)));
+    assert!(matches!(
+        time.set_clock_scale(ui, f32::NAN),
+        Err(ClockError::InvalidScale(scale)) if scale.is_nan()
+    ));
+
+    time.set_scale(0.0).unwrap();
+    time.set_clock_scale(ui, 2.0).unwrap();
+    time.set_clock_paused(cutscene, true).unwrap();
+
+    time.advance_seconds_before_schedule(0.125);
+    assert_eq!(time.delta_secs(), 0.0);
+    assert_eq!(time.unscaled_delta_secs(), 0.125);
+    assert_eq!(time.clock(ui).unwrap().delta_secs, 0.25);
+    assert_eq!(time.clock(ui).unwrap().elapsed_secs, 0.25);
+    assert_eq!(time.clock(cutscene).unwrap().delta_secs, 0.0);
+    assert_eq!(time.clock(cutscene).unwrap().elapsed_secs, 0.0);
+
+    time.set_clock_paused(cutscene, false).unwrap();
+    time.set_clock_scale(cutscene, 0.5).unwrap();
+    time.advance_seconds_before_schedule(0.25);
+    assert_eq!(time.clock(cutscene).unwrap().delta_secs, 0.125);
+    assert_eq!(time.clock(cutscene).unwrap().elapsed_secs, 0.125);
+
+    let removed = time.remove_clock(ui).unwrap();
+    assert_eq!(removed.elapsed_secs, 0.75);
+    assert!(!time.contains_clock(ui));
+}
+
+#[derive(Default)]
+struct FixedTicks(u32);
+impl Resource for FixedTicks {}
+
+fn count_fixed_ticks(mut count: acacia_ecs::ResMut<FixedTicks>) {
+    count.0 += 1;
+}
+
+#[test]
+fn fixed_timestep_and_controlled_clock_obey_game_clock() {
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins);
+    app.add_resource(FixedTicks::default());
+    app.schedule.add_system(Phase::FixedUpdate, count_fixed_ticks);
+
+    app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.125);
+    app.update();
+    assert_eq!(app.world.resource::<FixedTicks>().0, 0);
+    assert_eq!(app.world.resource::<Time>().unscaled_total_secs(), 0.125);
+
+    app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
+    let clock = ControlledClock {
+        frame_delta_secs: 0.05,
+        fixed_delta_secs: None,
+    };
+    clock.advance(&mut app);
+    app.update();
+    let ticks_before_pause = app.world.resource::<FixedTicks>().0;
+    assert!(ticks_before_pause > 0);
+
+    app.world.resource_mut::<Time>().set_paused(true);
+    clock.advance(&mut app);
+    app.update();
+    assert_eq!(app.world.resource::<FixedTicks>().0, ticks_before_pause);
+}

@@ -22,7 +22,7 @@ fn property(name: &str) -> UiPropertyId {
     acacia_ui_style::longhand_id(name).unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn clip(canvas: Entity, element: UiElementId, name: &str, end: f32) -> TweenClip {

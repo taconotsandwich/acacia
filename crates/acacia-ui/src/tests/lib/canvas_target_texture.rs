@@ -67,6 +67,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
                 world_size: [1.0, 1.0],
                 depth_test: false,
                 face_camera: false,
+                clock: acacia_core::ClockId::REAL,
             },
         ),
     );

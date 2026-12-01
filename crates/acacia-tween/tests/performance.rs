@@ -32,7 +32,7 @@ fn movement(entity: acacia_core::Entity, settings: TweenSettings) -> TweenClip {
     .unwrap()
 }
 fn advance(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 #[test]
@@ -141,9 +141,9 @@ fn playback_costs() {
                         }
                         if mode == "mixed" {
                             settings.clock = if (i / 4) % 2 == 0 {
-                                TweenClock::Scaled
+                                TweenClock::GAME
                             } else {
-                                TweenClock::Unscaled
+                                TweenClock::REAL
                             };
                             settings.update_phase = [
                                 TweenUpdatePhase::Update,
@@ -190,7 +190,7 @@ fn playback_costs() {
                             TweenUpdatePhase::LateUpdate,
                             TweenUpdatePhase::EarlyUpdate,
                         ] {
-                            for clock in [TweenClock::Scaled, TweenClock::Unscaled] {
+                            for clock in [TweenClock::GAME, TweenClock::REAL] {
                                 runtime::advance(&mut world, 0., clock, phase).unwrap();
                             }
                         }
@@ -212,7 +212,7 @@ fn playback_costs() {
                             TweenUpdatePhase::LateUpdate,
                             TweenUpdatePhase::EarlyUpdate,
                         ] {
-                            for clock in [TweenClock::Scaled, TweenClock::Unscaled] {
+                            for clock in [TweenClock::GAME, TweenClock::REAL] {
                                 runtime::advance(world, 0.001, clock, phase).unwrap();
                             }
                         }

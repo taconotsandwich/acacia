@@ -262,6 +262,31 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::ffi::script::acacia_script_collect_handles
             as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
     );
+    // Managed `Time` and `Application.IsPlaying` APIs resolve against the test binary image.
+    {
+        use acacia_script_cs::ffi::time;
+        std::hint::black_box(
+            acacia_scripting_ffi::ffi::application::acacia_application_is_exited as *const (),
+        );
+        std::hint::black_box(time::acacia_time_get_elapsed as *const ());
+        std::hint::black_box(time::acacia_time_get_unscaled_elapsed as *const ());
+        std::hint::black_box(time::acacia_time_get_delta_time as *const ());
+        std::hint::black_box(time::acacia_time_get_unscaled_delta_time as *const ());
+        std::hint::black_box(time::acacia_time_get_fixed_delta_time as *const ());
+        std::hint::black_box(time::acacia_time_get_frame_count as *const ());
+        std::hint::black_box(time::acacia_time_get_fixed_elapsed as *const ());
+        std::hint::black_box(time::acacia_time_get_fixed_tick_count as *const ());
+        std::hint::black_box(time::acacia_time_get_scale as *const ());
+        std::hint::black_box(time::acacia_time_set_scale as *const ());
+        std::hint::black_box(time::acacia_time_get_paused as *const ());
+        std::hint::black_box(time::acacia_time_set_paused as *const ());
+        std::hint::black_box(time::acacia_time_add_clock as *const ());
+        std::hint::black_box(time::acacia_time_remove_clock as *const ());
+        std::hint::black_box(time::acacia_time_has_clock as *const ());
+        std::hint::black_box(time::acacia_time_get_clock as *const ());
+        std::hint::black_box(time::acacia_time_set_clock_scale as *const ());
+        std::hint::black_box(time::acacia_time_set_clock_paused as *const ());
+    }
 }
 
 /// Allocate a live managed StartCounter and return its GCHandle value.

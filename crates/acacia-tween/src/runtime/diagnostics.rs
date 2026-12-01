@@ -13,9 +13,9 @@ pub struct TweenAdvanceDiagnostic {
 pub(super) fn empty() -> [TweenAdvanceDiagnostic; 8] {
     std::array::from_fn(|index| TweenAdvanceDiagnostic {
         clock: if index % 2 == 0 {
-            TweenClock::Scaled
+            TweenClock::GAME
         } else {
-            TweenClock::Unscaled
+            TweenClock::REAL
         },
         phase: [
             TweenUpdatePhase::Update,

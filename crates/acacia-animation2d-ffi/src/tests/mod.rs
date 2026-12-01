@@ -180,4 +180,33 @@ fn null_id_and_outs_report_the_argument() {
     .expect("no world is bound");
 }
 
+#[test]
+fn set_and_get_clock_round_trip() {
+    crate::register();
+    let mut world = setup_world();
+    enter_world(&mut world, |_| {
+        let entity = acacia_entity_create();
+        let bytes = *AssetId::new().uuid().as_bytes();
+        acacia_animator2d_play(entity, Some(&bytes));
+
+        let mut buf = [0_u8; 64];
+        let mut len = 0_u32;
+        // SAFETY: `buf` holds 64 writable bytes and `len` is valid.
+        let status = unsafe { acacia_animator2d_get_clock(entity, buf.as_mut_ptr(), 64, Out::from(&mut len)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(&buf[..len as usize], b"game");
+
+        let name = b"cutscene";
+        // SAFETY: `name` points to 8 valid UTF-8 bytes.
+        let status = unsafe { acacia_animator2d_set_clock(entity, name.as_ptr(), name.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+
+        // SAFETY: `buf` holds 64 writable bytes and `len` is valid.
+        let status = unsafe { acacia_animator2d_get_clock(entity, buf.as_mut_ptr(), 64, Out::from(&mut len)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(&buf[..len as usize], b"cutscene");
+    })
+    .expect("no world is bound");
+}
+
 mod owned;

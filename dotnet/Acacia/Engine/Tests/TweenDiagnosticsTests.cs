@@ -22,7 +22,10 @@ public sealed class TweenDiagnosticsTests
             Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
             Assert.Equal(8, count);
             for (int i = 0; i < count; i++)
-                Assert.Equal(new TweenAdvanceDiagnostic((TweenClock)(i % 2), (TweenUpdatePhase)(i / 2), null, 0, 0), values[i]);
+                Assert.Equal(
+                    new TweenAdvanceDiagnostic(i % 2 == 0 ? TweenClock.Game : TweenClock.Real,
+                        (TweenUpdatePhase)(i / 2), null, 0, 0),
+                    values[i]);
             Assert.Equal(default, values[8]);
             TweenPlugin.Initialize();
             TweenPlugin.Reset();

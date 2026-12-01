@@ -52,7 +52,7 @@ struct Values {
 }
 
 fn tick(world: &mut World) {
-    runtime::advance(world, 0.5, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, 0.5, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 #[test]
@@ -232,7 +232,7 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
         TweenSettings::default(),
     )
     .unwrap();
-    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
     tick(&mut world);
     assert_eq!(

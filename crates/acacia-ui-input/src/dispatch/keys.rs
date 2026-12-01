@@ -22,7 +22,7 @@ pub(super) struct Keys<'k> {
     /// The chord's command: the canvas that answers for it, the element it
     /// invokes and the modifiers the command carries.
     pub(super) commanding: Option<(acacia_core::Entity, u32, UiActionModifiers)>,
-    pub(super) now: f64,
+    pub(super) time: Option<&'k acacia_app::Time>,
 }
 
 /// What the keys did on this canvas that the window's answer reads.
@@ -104,7 +104,8 @@ pub(super) fn route(
         }
     }
 
-    select::keyboard(state, stream.as_deref_mut(), entity, keyboard, keys.now);
+    let now = acacia_ui_mount::systems::clock_time_secs(keys.time, state.clock);
+    select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
 
     // Native scrolling by key: the stepping keys a slider did not take
     // reach the box the focused element sits in.

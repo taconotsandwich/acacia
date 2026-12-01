@@ -54,18 +54,27 @@ public static class Tween
         return Start(request);
     }
 
-    private static FfiTweenStart Timing(double duration, TweenSettings settings) => new()
+    private static unsafe FfiTweenStart Timing(double duration, TweenSettings settings)
     {
-        Duration = duration,
-        Cycles = settings.Cycles,
-        Delay = settings.Delay,
-        TimeScale = settings.TimeScale,
-        Ease = (byte)settings.Ease.BuiltInKind,
-        CycleMode = (byte)settings.CycleMode,
-        Clock = (byte)settings.Clock,
-        UpdatePhase = (byte)settings.UpdatePhase,
-        Conflict = (byte)settings.Conflict,
-    };
+        var request = new FfiTweenStart
+        {
+            Duration = duration,
+            Cycles = settings.Cycles,
+            Delay = settings.Delay,
+            TimeScale = settings.TimeScale,
+            Ease = (byte)settings.Ease.BuiltInKind,
+            CycleMode = (byte)settings.CycleMode,
+            Clock = settings.Clock.NativeKind,
+            UpdatePhase = (byte)settings.UpdatePhase,
+            Conflict = (byte)settings.Conflict,
+        };
+        if (settings.Clock.NativeKind == 3 && settings.Clock.ClockId is { } clockName)
+        {
+            int written = System.Text.Encoding.UTF8.GetBytes(clockName, new Span<byte>(request.ClockName, 64));
+            request.ClockNameLen = (byte)written;
+        }
+        return request;
+    }
 
     private static FfiTweenStart Writing<T>(EntityRef entity, T to, double duration, TweenSettings settings)
         where T : unmanaged
