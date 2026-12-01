@@ -18,7 +18,7 @@ fn delay(world: &mut World) -> TweenHandle {
 }
 
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 #[test]

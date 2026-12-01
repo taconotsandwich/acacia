@@ -19,7 +19,13 @@ public static class TweenPlugin
         for (int i = 0; i < count; i++)
         {
             ref readonly var value = ref buffer[i];
-            destination[i] = new((TweenClock)value.Clock, (TweenUpdatePhase)value.Phase,
+            TweenClock clock = value.Clock switch
+            {
+                0 => TweenClock.Game,
+                1 => TweenClock.Real,
+                _ => TweenClock.Manual,
+            };
+            destination[i] = new(clock, (TweenUpdatePhase)value.Phase,
                 value.HasError == 0 ? null : (TweenError)value.LastError,
                 value.ConsecutiveRejections, value.DiscardedTime);
         }
@@ -116,13 +122,30 @@ public static class TweenPlugin
         TweenLease.Check(NativeMethods.acacia_tween_advance_manual(deltaSeconds));
     }
 
+    /// <summary>Advance manual playback and dispatch its callbacks.</summary>
+    public static void Advance(double deltaSeconds, TweenUpdatePhase phase = TweenUpdatePhase.Update) =>
+        Advance(deltaSeconds, TweenClock.Manual, phase);
+
     /// <summary>Advance one domain and phase, then dispatch its callbacks.</summary>
-    public static void Advance(double deltaSeconds, TweenClock clock = TweenClock.Manual, TweenUpdatePhase phase = TweenUpdatePhase.Update)
+    public static unsafe void Advance(double deltaSeconds, TweenClock clock, TweenUpdatePhase phase = TweenUpdatePhase.Update)
     {
         TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
-        TweenErrors.RequireEnum(clock, nameof(clock));
+        clock.Validate(nameof(clock));
         TweenErrors.RequireEnum(phase, nameof(phase));
-        var error = TweenLease.CaptureError(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
+        StatusCode status;
+        if (clock.NativeKind < 3)
+        {
+            status = NativeMethods.acacia_tween_advance(deltaSeconds, clock.NativeKind, (byte)phase);
+        }
+        else
+        {
+            byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(clock.ClockId!, nameof(clock));
+            fixed (byte* ptr = bytes)
+            {
+                status = NativeMethods.acacia_tween_advance_clock(deltaSeconds, (IntPtr)ptr, bytes.Length, (byte)phase);
+            }
+        }
+        var error = TweenLease.CaptureError(status);
         TweenDispatchState dispatch;
         try { dispatch = TweenDispatch.Run(); }
         catch (Exception dispatchError) when (error is not null)

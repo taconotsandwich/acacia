@@ -34,7 +34,7 @@ fn to(entity: Entity, x: f32, duration: f64) -> TweenClip {
 }
 
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(world).is_empty());
 }
 
@@ -182,7 +182,7 @@ fn callback_panics_do_not_strand_the_rest_of_a_native_batch() {
             .unwrap();
     }
     let handle = clip.play(&mut world).unwrap();
-    runtime::advance(&mut world, 0.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(runtime::dispatch(&mut world).len(), 1);
     assert_eq!(*count.lock().unwrap(), 64);
     assert!(!handle.is_active(&world));
@@ -266,7 +266,7 @@ fn retirement_notifies_waiters_before_dispatch_and_isolates_observer_panics() {
     let mut wait = pin!(handle.wait_async(&mut world, None).unwrap());
     let mut context = Context::from_waker(Waker::noop());
     assert!(wait.as_mut().poll(&mut context).is_pending());
-    runtime::advance(&mut world, 1.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 1.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(
         matches!(wait.as_mut().poll(&mut context), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Completed)
     );

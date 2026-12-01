@@ -6,7 +6,7 @@ use acacia_tween::{
 use glam::{Quat, Vec2, Vec3};
 
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 #[test]
@@ -144,11 +144,11 @@ fn local_and_world_targets_share_ownership_independent_of_slot_reuse() {
         .unwrap()
         .play(&mut world)
         .unwrap();
-    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(reported_outcome(&mut world, &rejected), TweenOutcome::ConflictRejected);
     assert!(first.is_active(&world));
     second.play(&mut world).unwrap();
-    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(reported_outcome(&mut world, &first), TweenOutcome::Replaced);
 }
 

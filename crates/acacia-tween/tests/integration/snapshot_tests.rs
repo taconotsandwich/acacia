@@ -31,7 +31,7 @@ fn out_bounce_position_trace_60_ticks() {
         runtime::advance(
             &mut world,
             f64::from(1.0f32 / 60.0),
-            TweenClock::Scaled,
+            TweenClock::GAME,
             TweenUpdatePhase::Update,
         )
         .unwrap();

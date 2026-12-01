@@ -43,7 +43,7 @@ fn setup() -> (World, Entity, Entity) {
     (world, two, three)
 }
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn clip(target: TweenTarget<f32>, to: f32) -> TweenClip {

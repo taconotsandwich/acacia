@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_tween_copy_scheduled_diagnostics(
                 acacia_tween::TweenPlugin::copy_scheduled_diagnostics(world, &mut values[..output.len().min(8)]);
             for (slot, value) in output.iter_mut().zip(&values[..count]) {
                 slot.write(TweenAdvanceDiagnosticFfi {
-                    clock: value.clock as u8,
+                    clock: value.clock.wire_code().unwrap_or(3),
                     phase: value.phase as u8,
                     has_error: u8::from(value.last_error.is_some()),
                     last_error: value.last_error.map_or(0, |error| error as u8),

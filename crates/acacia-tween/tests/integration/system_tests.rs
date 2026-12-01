@@ -12,7 +12,7 @@ fn make_world(capacity: u32) -> World {
     world
 }
 fn tick(world: &mut World, dt: f64) {
-    runtime::advance(world, dt, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, dt, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 fn completed_count(world: &mut World) -> usize {
     world.swap_events();

@@ -41,7 +41,7 @@ fn dropping_a_future_releases_its_waker_but_keeps_requested_playback_cancellatio
     assert_eq!(Arc::strong_count(&counter), 2);
     handle.pause(&mut world).unwrap();
     token.cancel();
-    runtime::advance(&mut world, 0.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(reported_outcome(&mut world, &handle), TweenOutcome::Canceled);
     assert_eq!(counter.calls.load(Ordering::Relaxed), 0);
 }
@@ -71,7 +71,7 @@ fn a_panicking_waker_cannot_strand_another_waiter_or_termination_delivery() {
             observed.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
-    runtime::advance(&mut world, 1.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 1.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(second.calls.load(Ordering::Relaxed), 1);
     assert_eq!(called.load(Ordering::Relaxed), 0);
     assert!(
@@ -89,7 +89,7 @@ fn an_already_canceled_token_retires_an_unstarted_playback() {
     let token = TweenCancellationToken::new();
     token.cancel();
     let mut wait = Box::pin(handle.wait_async(&mut world, Some(&token)).unwrap());
-    runtime::advance(&mut world, 0.0, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0.0, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(
         matches!(wait.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Some(result)) if result.outcome == TweenOutcome::Canceled)
     );

@@ -49,7 +49,7 @@ fn camera_adapter_sampling_and_completion_allocate_nothing() {
     .unwrap();
     let (_, allocations) = allocations_during(|| {
         for _ in 0..128 {
-            runtime::advance(&mut world, 1. / 128., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, 1. / 128., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
         }
     });

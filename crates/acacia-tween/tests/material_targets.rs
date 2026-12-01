@@ -20,7 +20,7 @@ use glam::Vec4;
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn scalar(id: MaterialId, name: &str, value: f32) -> TweenClip {

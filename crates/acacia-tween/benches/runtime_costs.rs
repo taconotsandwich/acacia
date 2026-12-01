@@ -42,7 +42,7 @@ fn fixture(capacity: u32, live: u32, offset: f32) -> World {
 }
 
 fn tick(world: &mut World) {
-    runtime::advance(world, black_box(0.001), TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, black_box(0.001), TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 fn suite(c: &mut Criterion<Instructions>) {

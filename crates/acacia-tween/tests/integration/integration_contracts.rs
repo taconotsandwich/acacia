@@ -88,13 +88,13 @@ mod targets {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         let child = TweenClip::to(
             target,
             Vec3::X * 10.,
             1.,
             TweenSettings {
-                clock: TweenClock::Unscaled,
+                clock: TweenClock::REAL,
                 update_phase: TweenUpdatePhase::EarlyUpdate,
                 conflict: TweenConflictPolicy::Reject,
                 ..Default::default()
@@ -113,7 +113,7 @@ mod targets {
             .unwrap()
             .play(&mut world)
             .unwrap();
-        runtime::advance(&mut world, 0.5, TweenClock::Unscaled, TweenUpdatePhase::EarlyUpdate).unwrap();
+        runtime::advance(&mut world, 0.5, TweenClock::REAL, TweenUpdatePhase::EarlyUpdate).unwrap();
         runtime::advance(&mut world, 0.5, TweenClock::Manual, TweenUpdatePhase::Update).unwrap();
         assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.);
         assert!(old.is_active(&world));

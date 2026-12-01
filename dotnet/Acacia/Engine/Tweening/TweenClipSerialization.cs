@@ -116,10 +116,19 @@ internal static class TweenClipSerialization
             TweenCycleMode.Incremental => TweenRepeat.Incremental(checked((uint)legs)),
             _ => TweenRepeat.Restart(checked((uint)legs)),
         };
+        var clockJson = value.GetProperty("clock");
+        TweenClock clock = clockJson.ValueKind == JsonValueKind.Number
+            ? clockJson.GetByte() switch
+            {
+                0 => TweenClock.Game,
+                1 => TweenClock.Real,
+                _ => TweenClock.Manual,
+            }
+            : TweenClock.Named(clockJson.GetString()!);
         return new() {
             Ease = ReadEase(value.GetProperty("ease")), Repeat = repeat,
             Delay = value.GetProperty("delay").GetDouble(), TimeScale = value.GetProperty("time_scale").GetDouble(),
-            Clock = (TweenClock)value.GetProperty("clock").GetByte(), UpdatePhase = (TweenUpdatePhase)value.GetProperty("update_phase").GetByte(),
+            Clock = clock, UpdatePhase = (TweenUpdatePhase)value.GetProperty("update_phase").GetByte(),
             Conflict = (TweenConflictPolicy)value.GetProperty("conflict").GetByte(),
         };
     }

@@ -105,6 +105,8 @@ fields = [
     { name = "clock", type = "u8" },
     { name = "update_phase", type = "u8" },
     { name = "conflict", type = "u8" },
+    { name = "clock_name", type = "[u8; 64]" },
+    { name = "clock_name_len", type = "u8" },
 ]
 
 [[types]]
@@ -219,6 +221,16 @@ returns = "StatusCode"
 params = [
     { name = "delta", type = "f64" },
     { name = "clock", type = "u8" },
+    { name = "phase", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_tween_advance_clock"
+returns = "StatusCode"
+params = [
+    { name = "delta", type = "f64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
     { name = "phase", type = "u8" },
 ]
 

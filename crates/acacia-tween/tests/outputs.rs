@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 fn advance(world: &mut World, seconds: f64) {
-    runtime::advance(world, seconds, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, seconds, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 fn scalar(initial: f32) -> (TweenTarget<f32>, Arc<Mutex<Vec<f32>>>) {
     let values = Arc::new(Mutex::new(Vec::with_capacity(256)));

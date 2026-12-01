@@ -56,9 +56,23 @@ pub struct TweenStartFfi {
     pub clock: u8,
     pub update_phase: u8,
     pub conflict: u8,
+    pub clock_name: [u8; 64],
+    pub clock_name_len: u8,
 }
 
 impl TweenStartFfi {
+    fn decode_clock(&self) -> Result<acacia_tween::TweenClock, TweenError> {
+        if self.clock != 3 {
+            return wire::clock(self.clock);
+        }
+        let len = usize::from(self.clock_name_len);
+        if len == 0 || len > self.clock_name.len() {
+            return Err(TweenError::InvalidValue);
+        }
+        let name = core::str::from_utf8(&self.clock_name[..len]).map_err(|_| TweenError::InvalidValue)?;
+        wire::clock_name(name)
+    }
+
     fn parts(&self) -> Result<(TweenStart, TweenSettings), TweenError> {
         let destination = if self.target == 2 {
             None
@@ -76,7 +90,7 @@ impl TweenStartFfi {
             repeat: acacia_tween::TweenRepeat::from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,
-            clock: wire::clock(self.clock)?,
+            clock: self.decode_clock()?,
             update_phase: wire::phase(self.update_phase)?,
             conflict: wire::conflict_policy(self.conflict)?,
         };
@@ -428,6 +442,41 @@ pub unsafe extern "C" fn acacia_tween_lease_control(lease: *const u8, operation:
 pub extern "C" fn acacia_tween_advance(delta: f64, clock: u8, phase: u8) -> StatusCode {
     boundary(|| {
         let clock = match wire::clock(clock) {
+            Ok(v) => v,
+            Err(e) => return status(e),
+        };
+        let phase = match wire::phase(phase) {
+            Ok(v) => v,
+            Err(e) => return status(e),
+        };
+        write_world(|world| runtime::advance(world, delta, clock, phase).map_or_else(status, |()| StatusCode::Ok))
+            .unwrap_or(StatusCode::InternalError)
+    })
+}
+
+/// Advance one named clock domain. Notifications remain queued until dispatch.
+///
+/// # Safety
+///
+/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_tween_advance_clock(
+    delta: f64,
+    name_ptr: *const u8,
+    name_len: i32,
+    phase: u8,
+) -> StatusCode {
+    boundary(|| {
+        if name_ptr.is_null() {
+            return report("name", ArgError::Null { len: Some(0) });
+        }
+        // SAFETY: caller provides `name_ptr` pointing to `name_len` valid UTF-8 bytes.
+        let name = match unsafe { acacia_scripting_core::abi::utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name", err),
+        };
+        let clock = match wire::clock_name(name) {
             Ok(v) => v,
             Err(e) => return status(e),
         };

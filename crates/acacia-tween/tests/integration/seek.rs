@@ -37,12 +37,12 @@ fn silent_seek_preserves_liveness_and_never_rearms_old_markers() {
             captured.fetch_add(1, Ordering::Relaxed);
         })
         .unwrap();
-    runtime::advance(&mut world, 0.75, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0.75, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     handle.seek(&mut world, 0.25).unwrap();
     assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 2.5);
-    runtime::advance(&mut world, 0.5, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0.5, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(&mut world).is_empty());
     assert_eq!(markers.load(Ordering::Relaxed), 1);
     handle.pause(&mut world).unwrap();

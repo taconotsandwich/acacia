@@ -71,7 +71,7 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
             played.get_snapshot(&world).unwrap().duration
         );
         for _ in 0..240 {
-            runtime::advance(&mut world, 1. / 60., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, 1. / 60., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
             assert_eq!(pose(&world, shot), pose(&world, clip));
             assert_eq!(one_shot.is_active(&world), played.is_active(&world));
         }
@@ -165,7 +165,7 @@ fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
         .unwrap()
         .play()
         .unwrap();
-    runtime::advance(&mut world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(pose(&world, target).position, Vec3::Z);
     assert!(handle.is_active(&world));
     assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());

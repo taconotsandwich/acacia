@@ -88,6 +88,13 @@ struct WireTarget {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum WireClock {
+    Code(u8),
+    Name(String),
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireSettings {
     ease: self::ease::WireEase,
@@ -95,7 +102,7 @@ struct WireSettings {
     cycle_mode: u8,
     delay: f64,
     time_scale: f64,
-    clock: u8,
+    clock: WireClock,
     update_phase: u8,
     conflict: u8,
 }
@@ -107,7 +114,10 @@ impl WireSettings {
             repeat: crate::TweenRepeat::from_legs(self.cycles, cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,
-            clock: clock(self.clock)?,
+            clock: match &self.clock {
+                WireClock::Code(code) => clock(*code)?,
+                WireClock::Name(name) => clock_name(name)?,
+            },
             update_phase: phase(self.update_phase)?,
             conflict: conflict_policy(self.conflict)?,
         })
@@ -153,10 +163,19 @@ pub fn transform_property(value: u8) -> Result<TransformProperty, TweenError> {
 
 pub fn clock(value: u8) -> Result<TweenClock, TweenError> {
     match value {
-        0 => Ok(TweenClock::Scaled),
-        1 => Ok(TweenClock::Unscaled),
+        0 => Ok(TweenClock::GAME),
+        1 => Ok(TweenClock::REAL),
         2 => Ok(TweenClock::Manual),
         _ => Err(TweenError::InvalidValue),
+    }
+}
+
+pub fn clock_name(name: &str) -> Result<TweenClock, TweenError> {
+    match name {
+        "game" => Ok(TweenClock::GAME),
+        "real" => Ok(TweenClock::REAL),
+        "manual" => Ok(TweenClock::Manual),
+        other => TweenClock::named(other).map_err(|_| TweenError::InvalidValue),
     }
 }
 

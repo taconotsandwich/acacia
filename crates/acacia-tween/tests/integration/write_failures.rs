@@ -10,7 +10,7 @@ fn entity(world: &mut World) -> acacia_core::Entity {
 }
 
 fn advance(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 #[test]

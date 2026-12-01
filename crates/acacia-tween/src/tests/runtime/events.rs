@@ -25,7 +25,7 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
     .unwrap()
     .play(&mut world)
     .unwrap();
-    runtime::advance(&mut world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     let lease = runtime::observe(&mut world, handle.id()).unwrap().unwrap();
     let mut wait = handle.wait_async(&mut world, None).unwrap();
     world
@@ -90,7 +90,7 @@ fn retirement_events_waits_and_callbacks_share_the_winning_result() {
             let mut wait = handle.wait_async(&mut world, None).unwrap();
             let mut context = Context::from_waker(Waker::noop());
             assert_eq!(Pin::new(&mut wait).poll(&mut context), Poll::Pending);
-            runtime::advance(&mut world, 0.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+            runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 
             let terminal = world
                 .resource_scope::<TweenRuntime, _>(|world, runtime| {

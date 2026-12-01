@@ -33,13 +33,17 @@ fn encode(clip: &TweenClip, parent: i32, at: f64, depth: u8, nodes: &mut Vec<Val
         return Err(TweenError::InvalidComposition);
     }
     let settings = clip.settings();
+    let clock_json = match settings.clock.wire_code() {
+        Some(code) => json!(code),
+        None => json!(settings.clock.clock_id().expect("custom clock").as_str()),
+    };
     let mut node = json!({
         "parent":parent, "at":at, "duration":0,
         "settings":{
             "ease":crate::wire::ease::encode(&settings.ease),
             "cycles":settings.repeat.legs, "cycle_mode":settings.repeat.mode as u8,
             "delay":settings.delay, "time_scale":settings.time_scale,
-            "clock":settings.clock as u8, "update_phase":settings.update_phase as u8,
+            "clock":clock_json, "update_phase":settings.update_phase as u8,
             "conflict":settings.conflict as u8,
         },
     });

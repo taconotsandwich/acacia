@@ -17,7 +17,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
         )
         .unwrap();
         let mut paused = Vec::new();
-        for clock in [TweenClock::Manual, TweenClock::Scaled, TweenClock::Unscaled] {
+        for clock in [TweenClock::Manual, TweenClock::GAME, TweenClock::REAL] {
             let entity = world.spawn();
             world.add_component(entity, LocalTransform3D::identity());
             let handle = TweenClip::to(
@@ -231,7 +231,7 @@ fn a_running_playback_overwrites_a_bad_value_written_directly() {
     let (entity, handle) = paused_position(&mut world);
     handle.resume(&mut world).unwrap();
     let tick = |world: &mut World| {
-        runtime::advance(world, 1., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     };
     tick(&mut world);
     write_nan(&mut world, entity);
@@ -247,7 +247,7 @@ fn a_paused_playback_notices_a_bad_value_only_after_a_structural_change() {
     world.register_component::<LocalTransform3D>("Transform");
     let (entity, handle) = paused_position(&mut world);
     let tick = |world: &mut World| {
-        runtime::advance(world, 0., TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     };
     tick(&mut world);
     write_nan(&mut world, entity);
@@ -267,7 +267,7 @@ fn a_step_skips_target_checks_while_structure_is_unchanged() {
         paused_position(&mut world).1.resume(&mut world).unwrap();
     }
     let tick = |world: &mut World| {
-        runtime::advance(world, 0.1, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(world, 0.1, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     };
     tick(&mut world);
     measurement::take();

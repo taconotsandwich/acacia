@@ -21,7 +21,7 @@ fn volume(world: &World, voice: VoiceId) -> f32 {
     world.get_resource::<AudioState>().unwrap().voice_volume(voice).unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 

@@ -29,7 +29,7 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     paused.pause(&mut world).unwrap();
     let scale = Tween::uniform_scale(&mut world, b, 2.0, 1.0, TweenSettings::default()).unwrap();
     assert_eq!(Tween::active_count(&world), 3);
-    runtime::advance(&mut world, 0.5, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(&mut world, 0.5, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(world.get_component::<LocalTransform3D>(a).unwrap().position.x, 5.0);
     assert_eq!(
         world.get_component::<LocalTransform3D>(b).unwrap().scale,
@@ -53,7 +53,7 @@ fn immediate_helpers_share_values_conflicts_counts_and_root_killing() {
     runtime::advance(
         &mut world,
         0.,
-        acacia_tween::TweenClock::Scaled,
+        acacia_tween::TweenClock::GAME,
         acacia_tween::TweenUpdatePhase::Update,
     )
     .unwrap();

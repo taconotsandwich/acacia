@@ -19,7 +19,7 @@ fn target(canvas: Entity, element: UiElementId, name: &str) -> TweenTarget<Vec2>
     TweenTarget::ui_vector2(canvas, element, acacia_ui_style::longhand_id(name).unwrap()).unwrap()
 }
 fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
 }
 fn value(world: &World, canvas: Entity, element: UiElementId, background: bool) -> Vec2 {

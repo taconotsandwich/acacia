@@ -24,7 +24,7 @@ fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vec3
     .play(&mut world)
     .unwrap();
     for &delta in steps {
-        let _ = runtime::advance(&mut world, delta, TweenClock::Scaled, TweenUpdatePhase::Update);
+        let _ = runtime::advance(&mut world, delta, TweenClock::GAME, TweenUpdatePhase::Update);
     }
     let value = world.get_component::<LocalTransform3D>(entity).unwrap().position;
     let cycles = handle

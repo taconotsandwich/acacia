@@ -12,7 +12,7 @@ fn setup() -> (World, Entity) {
 }
 
 fn tick(world: &mut World, seconds: f64) {
-    runtime::advance(world, seconds, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, seconds, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 fn pose(world: &World, entity: Entity) -> LocalTransform3D {

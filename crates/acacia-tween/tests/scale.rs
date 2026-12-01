@@ -90,7 +90,7 @@ fn all_params(world: &mut World, target: Entity) -> TweenHandle {
             ease: ease::EaseKind::InOutBounce.into(),
             repeat: TweenRepeat::yoyo(1).unwrap(),
             delay: SHORT,
-            clock: TweenClock::Unscaled,
+            clock: TweenClock::REAL,
             ..coexisting()
         },
     )
@@ -170,7 +170,7 @@ fn sequence(world: &mut World, target: Entity) -> TweenHandle {
 }
 
 fn step(world: &mut World) {
-    runtime::advance(world, FRAME, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, FRAME, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     TweenPlugin::drain_callbacks(world);
 }
 
@@ -181,7 +181,7 @@ fn scheduled_frame(world: &mut World) {
         TweenUpdatePhase::LateUpdate,
         TweenUpdatePhase::EarlyUpdate,
     ] {
-        for clock in [TweenClock::Scaled, TweenClock::Unscaled] {
+        for clock in [TweenClock::GAME, TweenClock::REAL] {
             runtime::advance(world, FRAME, clock, phase).unwrap();
         }
     }

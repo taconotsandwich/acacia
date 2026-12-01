@@ -1,3 +1,5 @@
+use acacia_core::{ClockId, ClockIdError};
+
 use crate::{
     error::{TweenError, validate_time},
     tween_ease::TweenEase,
@@ -12,12 +14,49 @@ pub enum TweenCycleMode {
     Incremental,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TweenClock {
-    #[default]
-    Scaled,
-    Unscaled,
+    /// Driven by a named clock in `acacia_app::Time` (`ClockId::GAME` by default).
+    Clock(ClockId),
+    /// Driven only by explicit `advance` calls.
     Manual,
+}
+
+impl TweenClock {
+    /// Default scaled gameplay clock (`"game"`).
+    pub const GAME: Self = Self::Clock(ClockId::GAME);
+
+    /// Unscaled real-time clock (`"real"`).
+    pub const REAL: Self = Self::Clock(ClockId::REAL);
+
+    /// Construct a tween clock targeting a custom named clock in `acacia_app::Time`.
+    pub fn named(name: impl AsRef<str>) -> Result<Self, ClockIdError> {
+        ClockId::new(name).map(Self::Clock)
+    }
+
+    /// Return the engine `ClockId` driving this tween clock, or `None` for [`Self::Manual`].
+    pub const fn clock_id(self) -> Option<ClockId> {
+        match self {
+            Self::Clock(id) => Some(id),
+            Self::Manual => None,
+        }
+    }
+
+    /// Encode built-in clocks cleanly for ABI / legacy wire tables.
+    pub fn wire_code(self) -> Option<u8> {
+        match self {
+            Self::Clock(id) if id.is_game() => Some(0),
+            Self::Clock(id) if id.is_real() => Some(1),
+            Self::Manual => Some(2),
+            Self::Clock(_) => None,
+        }
+    }
+}
+
+impl Default for TweenClock {
+    fn default() -> Self {
+        Self::GAME
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -55,7 +94,7 @@ impl Default for TweenSettings {
             repeat: crate::TweenRepeat::ONCE,
             delay: 0.0,
             time_scale: 1.0,
-            clock: TweenClock::Scaled,
+            clock: TweenClock::GAME,
             update_phase: TweenUpdatePhase::Update,
             conflict: TweenConflictPolicy::Replace,
         }

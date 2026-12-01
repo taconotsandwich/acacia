@@ -24,7 +24,7 @@ fn move_to(entity: Entity, to: f32) -> TweenClip {
     .unwrap()
 }
 fn tick(world: &mut World, dt: f64) {
-    runtime::advance(world, dt, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    runtime::advance(world, dt, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert!(runtime::dispatch(world).is_empty());
 }
 fn x(world: &World, entity: Entity) -> f32 {

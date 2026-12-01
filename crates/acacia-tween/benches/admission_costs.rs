@@ -6,7 +6,7 @@ use glam::Vec3;
 use std::hint::black_box;
 
 fn advance(world: &mut World, delta: f64) {
-    acacia_tween::runtime::advance(world, delta, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+    acacia_tween::runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
 }
 
 fn prepared(live: u32, mode: u8, offset: f32) -> World {

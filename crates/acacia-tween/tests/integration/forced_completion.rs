@@ -39,7 +39,7 @@ fn infinite_completion_finishes_the_current_directional_leg() {
         .unwrap()
         .play(&mut world)
         .unwrap();
-        runtime::advance(&mut world, 1.25, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, 1.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         handle.pause(&mut world).unwrap();
         let mut wait = handle.wait_async(&mut world, None).unwrap();
         handle.complete(&mut world).unwrap();
@@ -150,7 +150,7 @@ fn turning_around_does_not_deliver_an_endpoint_marker_twice() {
                 .play(&mut world)
                 .unwrap();
             for step in steps {
-                runtime::advance(&mut world, step, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+                runtime::advance(&mut world, step, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
                 assert!(runtime::dispatch(&mut world).is_empty());
             }
             assert_eq!(

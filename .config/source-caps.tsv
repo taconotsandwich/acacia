@@ -1606,7 +1606,7 @@ dotnet/Acacia/Engine/Tests/TweenAudioTargetTests.cs	-	4
 dotnet/Acacia/Engine/Tests/TweenCameraTargetTests.cs	-	4
 dotnet/Acacia/Engine/Tests/TweenCancellationTests.cs	-	2
 dotnet/Acacia/Engine/Tests/TweenCapacityTests.cs	-	6
-dotnet/Acacia/Engine/Tests/TweenDiagnosticsTests.cs	-	7
+dotnet/Acacia/Engine/Tests/TweenDiagnosticsTests.cs	-	6
 dotnet/Acacia/Engine/Tests/TweenDispatchReportTests.cs	-	2
 dotnet/Acacia/Engine/Tests/TweenEffectTests.cs	-	4
 dotnet/Acacia/Engine/Tests/TweenErrorTests.cs	-	4
@@ -1673,7 +1673,7 @@ dotnet/Acacia/Engine/Tweening/TweenBindings.cs	-	3
 dotnet/Acacia/Engine/Tweening/TweenCallbackRegistry.cs	-	4
 dotnet/Acacia/Engine/Tweening/TweenClip.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenClipBridge.cs	-	9
-dotnet/Acacia/Engine/Tweening/TweenClipSerialization.cs	-	9
+dotnet/Acacia/Engine/Tweening/TweenClipSerialization.cs	-	8
 dotnet/Acacia/Engine/Tweening/TweenCurve.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenDispatch.cs	-	6
 dotnet/Acacia/Engine/Tweening/TweenEase.cs	-	2

@@ -28,13 +28,13 @@ fn repeat_units_preserve_complete_round_trips_and_iteration_counts() {
         runtime::advance(
             &mut world,
             0.25 * legs as f64 - 0.125,
-            TweenClock::Scaled,
+            TweenClock::GAME,
             TweenUpdatePhase::Update,
         )
         .unwrap();
         assert!(handle.is_active(&world));
         let mut wait = handle.wait_async(&mut world, None).unwrap();
-        runtime::advance(&mut world, 0.125, TweenClock::Scaled, TweenUpdatePhase::Update).unwrap();
+        runtime::advance(&mut world, 0.125, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
         let result = settled(&mut wait);
         assert_eq!(result.completed_cycles, legs);
         assert_eq!(result.outcome, TweenOutcome::Completed);
