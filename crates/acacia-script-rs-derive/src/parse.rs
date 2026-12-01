@@ -342,32 +342,7 @@ fn parse_requires(list: &syn::MetaList) -> syn::Result<Vec<Path>> {
 fn parse_execution_order(list: &syn::MetaList) -> syn::Result<i32> {
     const USAGE: &str = "`execution_order` takes one integer literal, e.g. `execution_order(-10)`";
     let expr: syn::Expr = syn::parse2(list.tokens.clone()).map_err(|_| syn::Error::new_spanned(&list.path, USAGE))?;
-    int_literal(&expr, USAGE, "`execution_order`")
-}
-
-/// Read a possibly-negated integer literal that fits an `i32`. `usage` is the
-/// error for any other expression; `name` names the argument when the value
-/// overflows.
-pub(crate) fn int_literal(expr: &syn::Expr, usage: &str, name: &str) -> syn::Result<i32> {
-    let (negated, lit) = match expr {
-        syn::Expr::Lit(lit) => (false, lit),
-        syn::Expr::Unary(syn::ExprUnary {
-            op: syn::UnOp::Neg(_),
-            expr,
-            ..
-        }) => match expr.as_ref() {
-            syn::Expr::Lit(lit) => (true, lit),
-            _ => return Err(syn::Error::new_spanned(expr, usage)),
-        },
-        _ => return Err(syn::Error::new_spanned(expr, usage)),
-    };
-    let syn::Lit::Int(int) = &lit.lit else {
-        return Err(syn::Error::new_spanned(lit, usage));
-    };
-    let magnitude: i64 = int.base10_parse()?;
-    let value = if negated { -magnitude } else { magnitude };
-    i32::try_from(value)
-        .map_err(|_| syn::Error::new_spanned(int, format!("{name} must fit in a 32-bit signed integer")))
+    crate::syn_ext::i32_literal(&expr, USAGE, "`execution_order`")
 }
 
 /// Parse `access(read(..), write(..), resource_read(..), resource_write(..),

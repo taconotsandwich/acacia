@@ -4,9 +4,10 @@
 use std::fmt::Write as _;
 
 use crate::schema::{FunctionDesc, TypeKind};
+use crate::type_size::to_screaming_snake_case;
 
 use super::names::rust_ident;
-use super::{Plugin, Ty, snake_case};
+use super::{Plugin, Ty};
 
 impl Plugin<'_> {
     pub(super) fn rust_type(&self, ty: Ty<'_>) -> String {
@@ -52,7 +53,7 @@ impl Plugin<'_> {
                     )
                     .unwrap();
                     for (value, variant) in ty.variants.iter().enumerate() {
-                        let variant = snake_case(variant).to_uppercase();
+                        let variant = to_screaming_snake_case(variant);
                         writeln!(out, "    pub const {variant}: Self = Self({value});").unwrap();
                     }
                     out.push_str("}\n");

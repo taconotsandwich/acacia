@@ -73,87 +73,6 @@ pub(super) const C_KEYWORDS: &[&str] = &[
     "xor",
 ];
 
-/// Names C# reserves, which it can use with an `@` in front.
-const CSHARP_KEYWORDS: &[&str] = &[
-    "abstract",
-    "as",
-    "base",
-    "bool",
-    "break",
-    "byte",
-    "case",
-    "catch",
-    "char",
-    "checked",
-    "class",
-    "const",
-    "continue",
-    "decimal",
-    "default",
-    "delegate",
-    "do",
-    "double",
-    "else",
-    "enum",
-    "event",
-    "explicit",
-    "extern",
-    "false",
-    "finally",
-    "fixed",
-    "float",
-    "for",
-    "foreach",
-    "goto",
-    "if",
-    "implicit",
-    "in",
-    "int",
-    "interface",
-    "internal",
-    "is",
-    "lock",
-    "long",
-    "namespace",
-    "new",
-    "null",
-    "object",
-    "operator",
-    "out",
-    "override",
-    "params",
-    "private",
-    "protected",
-    "public",
-    "readonly",
-    "ref",
-    "return",
-    "sbyte",
-    "sealed",
-    "short",
-    "sizeof",
-    "stackalloc",
-    "static",
-    "string",
-    "struct",
-    "switch",
-    "this",
-    "throw",
-    "true",
-    "try",
-    "typeof",
-    "uint",
-    "ulong",
-    "unchecked",
-    "unsafe",
-    "ushort",
-    "using",
-    "virtual",
-    "void",
-    "volatile",
-    "while",
-];
-
 /// Names Rust reserves, which it can use with an `r#` in front.
 const RUST_KEYWORDS: &[&str] = &[
     "abstract", "as", "async", "await", "become", "box", "break", "const", "continue", "do", "dyn", "else", "enum",
@@ -164,14 +83,6 @@ const RUST_KEYWORDS: &[&str] = &[
 
 /// Names Rust reserves and can't escape.
 pub(super) const RUST_UNESCAPABLE: &[&str] = &["crate", "self", "Self", "super"];
-
-pub(super) fn csharp_ident(name: &str) -> String {
-    if CSHARP_KEYWORDS.contains(&name) {
-        format!("@{name}")
-    } else {
-        name.to_owned()
-    }
-}
 
 pub(super) fn rust_ident(name: &str) -> String {
     if RUST_KEYWORDS.contains(&name) {

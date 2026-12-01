@@ -8,7 +8,8 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{Data, DeriveInput, Fields, LitStr, Meta, Token, Type};
 
-use crate::parse::{int_literal, parse_former_names};
+use crate::parse::parse_former_names;
+use crate::syn_ext::i32_literal;
 
 use super::shape::nested_list;
 
@@ -147,7 +148,7 @@ fn parse_args(attr: TokenStream) -> syn::Result<TypeArgs> {
             }
             ("version", Meta::NameValue(value)) => {
                 let usage = "`version` takes an integer, e.g. `version = 2`";
-                let version = (int_literal(&value.value, usage, "version")?, value.value.span());
+                let version = (i32_literal(&value.value, usage, "version")?, value.value.span());
                 set_once(&mut args.version, version, entry)?;
             }
             ("formerly_named", Meta::List(_)) => parse_former_names(entry, &mut args.former_names)?,

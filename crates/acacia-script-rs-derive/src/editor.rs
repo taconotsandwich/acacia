@@ -26,7 +26,9 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
         let mut order = None;
         for arg in args {
             match named_argument(&arg) {
-                Some((name, value)) if name == "order" && order.is_none() => order = Some(order_value(value)?),
+                Some((name, value)) if name == "order" && order.is_none() => {
+                    order = Some(crate::syn_ext::order_value(value)?)
+                }
                 _ => {
                     return Err(syn::Error::new_spanned(
                         arg,
@@ -83,7 +85,9 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         let mut validate = None;
         for arg in args {
             match named_argument(&arg) {
-                Some((name, value)) if name == "order" && order.is_none() => order = Some(order_value(value)?),
+                Some((name, value)) if name == "order" && order.is_none() => {
+                    order = Some(crate::syn_ext::order_value(value)?)
+                }
                 Some((name, value)) if name == "shortcut" && shortcut.is_none() => {
                     shortcut = Some(string_value("shortcut", value)?)
                 }
@@ -100,7 +104,7 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         }
         let order = order.unwrap_or(0);
         let value = path.value();
-        if let Some(error) = menu_path_error(&value) {
+        if let Some(error) = acacia_script_manifest::editor::menu_item_path_error(&value) {
             let name = &function.sig.ident;
             return Err(syn::Error::new_spanned(path, format!("{LABEL} on `{name}`: {error}")));
         }
@@ -335,7 +339,8 @@ fn expand(
     shape: Signature,
     declarations: impl FnOnce(Args, &syn::ItemFn) -> syn::Result<(TokenStream, TokenStream)>,
 ) -> TokenStream {
-    let expanded = syn::parse2::<syn::ItemFn>(item.clone()).and_then(|function| {
+    crate::syn_ext::expand_keeping_item(&item, || {
+        let function: syn::ItemFn = syn::parse2(item.clone())?;
         check_signature(label, &function.sig, shape)?;
         let args = Args::parse_terminated.parse2(attr)?;
         let (signature, declarations) = declarations(args, &function)?;
@@ -348,10 +353,6 @@ fn expand(
                 #declarations
             };
         })
-    });
-    expanded.unwrap_or_else(|error| {
-        let error = error.to_compile_error();
-        quote! { #error #item }
     })
 }
 
@@ -405,12 +406,7 @@ pub(crate) fn callback(
 
 fn check_signature(label: &str, sig: &syn::Signature, shape: Signature) -> syn::Result<()> {
     let name = &sig.ident;
-    if !sig.generics.params.is_empty() || sig.generics.where_clause.is_some() {
-        return Err(syn::Error::new_spanned(
-            &sig.generics,
-            format!("{label} function `{name}` must not be generic"),
-        ));
-    }
+    crate::syn_ext::reject_generics(&sig.generics, format!("{label} function `{name}` must not be generic"))?;
     let unit_return = match &sig.output {
         syn::ReturnType::Default => true,
         syn::ReturnType::Type(_, ty) => {
@@ -457,44 +453,4 @@ pub(crate) fn string_value(name: &str, expr: &Expr) -> syn::Result<String> {
             format!("`{name}` takes a non-empty string literal"),
         )),
     }
-}
-
-pub(crate) fn order_value(expr: &Expr) -> syn::Result<i32> {
-    const USAGE: &str = "`order` takes an integer literal";
-    let (negated, inner) = match expr {
-        Expr::Unary(syn::ExprUnary {
-            op: syn::UnOp::Neg(_),
-            expr,
-            ..
-        }) => (true, expr.as_ref()),
-        other => (false, other),
-    };
-    let Expr::Lit(ExprLit { lit: Lit::Int(int), .. }) = inner else {
-        return Err(syn::Error::new_spanned(expr, USAGE));
-    };
-    let magnitude: i64 = int.base10_parse()?;
-    i32::try_from(if negated { -magnitude } else { magnitude })
-        .map_err(|_| syn::Error::new_spanned(int, "`order` must fit in a 32-bit signed integer"))
-}
-
-/// The C# `[MenuItem]` path rules: a menu and an item, no blank segments, no
-/// surrounding whitespace.
-fn menu_path_error(path: &str) -> Option<String> {
-    if path.trim().is_empty() {
-        return Some("the menu path must not be empty".to_string());
-    }
-    if path.trim() != path {
-        return Some(format!(
-            "menu path '{path}' must not have leading or trailing whitespace"
-        ));
-    }
-    if path.split('/').any(|segment| segment.trim().is_empty()) {
-        return Some(format!("menu path '{path}' must not contain empty segments"));
-    }
-    if !path.contains('/') {
-        return Some(format!(
-            "menu path '{path}' must name a menu and an item, as in 'Tools/Bake'"
-        ));
-    }
-    None
 }

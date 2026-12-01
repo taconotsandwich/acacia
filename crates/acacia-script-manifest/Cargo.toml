@@ -12,6 +12,7 @@ path = "src/lib.rs"
 # reads what an image published about its scripts links none of the script
 # runtime.
 [dependencies]
+acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

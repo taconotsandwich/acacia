@@ -281,8 +281,7 @@ fn is_zero(value: &i32) -> bool {
 
 /// Why `path` is not a normalized project asset path (`assets/` then one or
 /// more segments, forward slashes, no `.` or `..`), or `None` when it is one.
-#[cfg(feature = "authoring")]
-fn project_asset_path_error(path: &str) -> Option<&'static str> {
+pub fn project_asset_path_error(path: &str) -> Option<&'static str> {
     if path.chars().any(|c| (c.is_whitespace() && c != ' ') || c.is_control()) || path.trim() != path {
         return Some("it has padding or control characters");
     }
@@ -303,8 +302,7 @@ fn project_asset_path_error(path: &str) -> Option<&'static str> {
 
 /// Whether `url` is `http://` or `https://` followed by a host and nothing
 /// that needs escaping.
-#[cfg(feature = "authoring")]
-fn is_absolute_http_url(url: &str) -> bool {
+pub fn is_absolute_http_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://")) else {
         return false;
     };

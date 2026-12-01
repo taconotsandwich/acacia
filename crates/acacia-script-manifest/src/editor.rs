@@ -381,6 +381,60 @@ fn validate_declarations_as(declarations: &ManagedEditorDeclarations, producer: 
     validate_declaration_identities([(declarations, producer)], true)
 }
 
+/// Dock areas supported by editor windows.
+pub const EDITOR_DOCK_AREAS: &[&str] = &["Left", "Right", "Top", "Bottom", "Center", "Floating"];
+
+/// Dimensions supported by editor tools and node-creation items.
+pub const EDITOR_DIMENSIONS: &[&str] = &["general", "2d", "3d"];
+
+/// Validate a `[MenuItem]` path: requires at least one `/`, non-empty segments, no surrounding whitespace.
+pub fn menu_item_path_error(path: &str) -> Option<String> {
+    if path.trim().is_empty() {
+        return Some("the menu path must not be empty".to_string());
+    }
+    if path.trim() != path {
+        return Some(format!(
+            "menu path '{path}' must not have leading or trailing whitespace"
+        ));
+    }
+    if path.split('/').any(|segment| segment.trim().is_empty()) {
+        return Some(format!("menu path '{path}' must not contain empty segments"));
+    }
+    if !path.contains('/') {
+        return Some(format!(
+            "menu path '{path}' must name a menu and an item, as in 'Tools/Bake'"
+        ));
+    }
+    None
+}
+
+/// Validate a `[SettingsPage]` path: non-empty, no surrounding whitespace, no empty segments.
+pub fn settings_path_error(path: &str) -> Option<String> {
+    if path.trim().is_empty() {
+        return Some("the settings path must not be empty".to_owned());
+    }
+    if path.trim() != path {
+        return Some(format!(
+            "settings path '{path}' must not have leading or trailing whitespace"
+        ));
+    }
+    if path.split('/').any(|segment| segment.trim().is_empty()) {
+        return Some(format!("settings path '{path}' must not contain empty segments"));
+    }
+    None
+}
+
+/// Validate an editor declaration identifier: non-empty with no surrounding whitespace.
+pub fn editor_id_error(id: &str, label: &str) -> Option<String> {
+    if id.trim().is_empty() {
+        return Some(format!("the {label} must not be empty"));
+    }
+    if id.trim() != id {
+        return Some(format!("{label} '{id}' must not have leading or trailing whitespace"));
+    }
+    None
+}
+
 /// Why a window cannot open this data type and extension, if it cannot.
 pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static str> {
     if data_type.trim().is_empty() {
@@ -397,21 +451,14 @@ pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static s
 
 fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Result<(), DeclarationError> {
     for tool in &declarations.agentic_tools {
-        if tool.name.is_empty()
-            || tool.name.len() > 160
-            || !tool
-                .name
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-            || !matches!(tool.kind.as_str(), "query" | "mutation")
-        {
+        if !acacia_scripting_tools::is_valid_name(&tool.name) || !matches!(tool.kind.as_str(), "query" | "mutation") {
             return Err(DeclarationError::InvalidAgenticTool {
                 name: tool.name.clone(),
             });
         }
     }
     for declaration in &declarations.node_creations {
-        if !matches!(declaration.dimension.as_str(), "general" | "2d" | "3d") {
+        if !EDITOR_DIMENSIONS.contains(&declaration.dimension.as_str()) {
             return Err(DeclarationError::UnsupportedDimension {
                 id: declaration.id.clone(),
                 dimension: declaration.dimension.clone(),
@@ -453,14 +500,11 @@ fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Resu
         }
     }
     for declaration in &declarations.windows {
-        match declaration.default_dock_area.as_str() {
-            "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating" => {}
-            area => {
-                return Err(DeclarationError::UnsupportedDockArea {
-                    id: declaration.id.clone(),
-                    area: area.to_string(),
-                });
-            }
+        if !EDITOR_DOCK_AREAS.contains(&declaration.default_dock_area.as_str()) {
+            return Err(DeclarationError::UnsupportedDockArea {
+                id: declaration.id.clone(),
+                area: declaration.default_dock_area.clone(),
+            });
         }
         for opens in &declaration.opens {
             if let Some(reason) = window_opens_error(&opens.data_type, &opens.extension) {

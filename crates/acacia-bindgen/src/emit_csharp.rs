@@ -312,34 +312,8 @@ fn enum_repr_to_csharp(repr: &str) -> &'static str {
     }
 }
 
-fn to_pascal_case(name: &str) -> String {
-    let mut result = String::new();
-    let mut uppercase_next = true;
-    for ch in name.chars() {
-        if ch == '_' || ch == '-' {
-            uppercase_next = true;
-            continue;
-        }
-        if uppercase_next {
-            for upper in ch.to_uppercase() {
-                result.push(upper);
-            }
-            uppercase_next = false;
-        } else {
-            result.push(ch);
-        }
-    }
-    result
-}
-
 fn is_manually_defined_csharp_type(name: &str) -> bool {
     matches!(name, "RootMotionMode" | "RootMotionDelta")
-}
-
-fn parse_fixed_array_type(ty: &str) -> Option<(&str, usize)> {
-    let inner = ty.strip_prefix('[')?.strip_suffix(']')?;
-    let (element, len) = inner.split_once(';')?;
-    Some((element.trim(), len.trim().parse().ok()?))
 }
 
 const CSHARP_KEYWORDS: &[&str] = &[
@@ -422,7 +396,7 @@ const CSHARP_KEYWORDS: &[&str] = &[
     "while",
 ];
 
-fn escape_csharp_keyword(name: &str) -> String {
+pub(crate) fn escape_csharp_keyword(name: &str) -> String {
     if CSHARP_KEYWORDS.contains(&name) {
         format!("@{name}")
     } else {
