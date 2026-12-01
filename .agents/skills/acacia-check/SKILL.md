@@ -1,6 +1,6 @@
 ---
 name: acacia-check
-description: Runs Acacia's verifier steps with `just check` and `just plan` - tiers, host gates and left-out steps, the host and cross tiers, step filters, logs, the summary line - plus the covering script, the single-crate clippy, `just lint` scopes, `just deps lockfiles` and `just packages sync`. Use when running any of these or reading their output.
+description: Runs Acacia's verifier steps with `just check` and `just plan` - tiers, host gates and left-out steps, the host and cross tiers, step filters, logs, the summary line - plus the covering script, the single-crate clippy, `just lint` scopes and `just deps lockfiles`. For `just packages`, engine profiles and `just bundle`, see `acacia-packages`.
 ---
 
 # Running checks
@@ -146,7 +146,7 @@ Bare metal on every platform, never on the shared CI:
 | `just lint fmt` | `cargo fmt --check` |
 | `just lint caps` | 1024 lines per file and 120 Unicode code points per line (trailing CR excluded) for `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` and `.sh`; counts frozen in `.config/source-caps.tsv` must match exactly |
 | `just deps lockfiles` | the root lock and the standalone fixture and sample workspaces' own locks |
-| `just packages sync` | generated package features and editor links; `just packages sync --write` regenerates them |
+| `just packages [sync\|managed\|plan]` | package contracts, generated sync and profile scoping: see `.agents/skills/acacia-packages/SKILL.md` |
 
 A warning is a failure. Fix a caps red by splitting or wrapping the source;
 a frozen count that shrinks must be updated too.
