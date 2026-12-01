@@ -9,6 +9,7 @@ publish = false
 # `just docs` turns every one on, so the site documents what a default build
 # compiles documents against.
 [features]
+acacia-vfx = ["dep:acacia-vfx", "acacia-vfx/ui-authoring"]
 acacia-video = ["dep:acacia-video", "acacia-video/authoring"]
 
 [dependencies]
@@ -17,6 +18,7 @@ acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, optional = true }
 cargo_metadata = { workspace = true }
 serde.workspace = true

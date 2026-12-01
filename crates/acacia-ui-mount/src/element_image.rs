@@ -159,26 +159,53 @@ pub fn set_element_image(
     element: UiElementId,
     image: Option<UiElementImage>,
 ) -> Result<(), UiElementImageRefusal> {
-    if let Some(image) = image {
-        check(world, image)?;
-    }
     if !world.resources().contains::<UiDynamicImageSources>() {
         world.insert_resource(UiDynamicImageSources::new());
+    }
+    let Some(mut store) = world.remove_resource::<UiDocumentStore>() else {
+        return Err(UiHandleRefusal::ForeignInstance.into());
+    };
+    let mut sources = world.remove_resource::<UiDynamicImageSources>().unwrap_or_default();
+    let result = set_element_image_with(world, &mut store, &mut sources, canvas, element, image);
+    world.insert_resource(sources);
+    world.insert_resource(store);
+    result
+}
+
+/// [`set_element_image`] using store and source registries lent out by
+/// [`crate::extension::ui_extension_system`].
+pub(crate) fn set_element_image_with(
+    world: &mut World,
+    store: &mut UiDocumentStore,
+    sources: &mut UiDynamicImageSources,
+    canvas: Entity,
+    element: UiElementId,
+    image: Option<UiElementImage>,
+) -> Result<(), UiElementImageRefusal> {
+    if let Some(image) = image {
+        check(world, image)?;
     }
     if !world.resources().contains::<UiElementImages>() {
         world.insert_resource(UiElementImages::new());
     }
     let resources = world.resources();
-    let (Some(mut store), Some(mut sources), Some(mut images)) = (
-        resources.borrow_mut::<UiDocumentStore>(),
-        resources.borrow_mut::<UiDynamicImageSources>(),
-        resources.borrow_mut::<UiElementImages>(),
-    ) else {
+    let mut images = resources.borrow_mut::<UiElementImages>().expect("inserted above");
+    let key = element_key(canvas, element);
+    let Some(instance) = store.get_mut(canvas) else {
+        if image.is_none() {
+            clear_unmounted_image(images.shown.remove(&key), sources);
+            return Ok(());
+        }
         return Err(UiHandleRefusal::ForeignInstance.into());
     };
-    let instance = store.get_mut(canvas).ok_or(UiHandleRefusal::ForeignInstance)?;
-    let node = instance.resolve(element)?;
-    let key = element_key(canvas, element);
+    let node = match instance.resolve(element) {
+        Ok(node) => node,
+        Err(_) if image.is_none() => {
+            clear_unmounted_image(images.shown.remove(&key), sources);
+            return Ok(());
+        }
+        Err(error) => return Err(error.into()),
+    };
     let current = instance.nodes[node as usize].image_source.clone();
     let ours = images
         .shown
@@ -223,6 +250,14 @@ pub fn set_element_image(
         (None, None) => {}
     }
     Ok(())
+}
+
+/// Release a cleared entry's dynamic image source after its canvas or element
+/// already departed the live document store.
+fn clear_unmounted_image(shown: Option<Shown>, sources: &mut UiDynamicImageSources) {
+    if let Some(stale) = shown {
+        sources.unregister(stale.source);
+    }
 }
 
 /// Refuse `image` unless it names a live texture paint can show.

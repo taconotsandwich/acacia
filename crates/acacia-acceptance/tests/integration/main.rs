@@ -304,6 +304,9 @@ mod editor_workflows;
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod particle_dimensions;
 
+#[cfg(all(feature = "acacia-ui", feature = "acacia-particles2d"))]
+mod ui_particles;
+
 #[cfg(all(unix, feature = "acacia-behavior", feature = "acacia-graph"))]
 pub mod behavior_authored;
 

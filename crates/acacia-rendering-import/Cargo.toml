@@ -7,6 +7,7 @@ publish = false
 [features]
 acacia-rendering2d = ["acacia-import-support/sprite"]
 model-textures = ["acacia-import-core/model-textures"]
+ui = ["dep:acacia-ui-authoring", "dep:acacia-vfx", "acacia-vfx/ui-authoring"]
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -16,6 +17,8 @@ acacia-image = { path = "../acacia-image" }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-import-support = { path = "../acacia-import-support", default-features = false, features = ["texture"] }
 acacia-shader = { path = "../acacia-shader", default-features = false }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 image = { workspace = true, features = ["webp", "tiff"] }
 serde.workspace = true
 

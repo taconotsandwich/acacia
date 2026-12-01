@@ -111,6 +111,9 @@ impl Plugin for VfxPlugin {
             .configure_set_order(Phase::Update, PARTICLE_BUDGET_SET, PARTICLE_BUDGET_ACCOUNT_SET);
         app.schedule
             .configure_set_order(Phase::Update, PARTICLE_BUDGET_ACCOUNT_SET, PARTICLE_SIMULATE_SET);
+
+        #[cfg(feature = "ui")]
+        crate::ui::register_vfx_ui(app);
     }
 }
 

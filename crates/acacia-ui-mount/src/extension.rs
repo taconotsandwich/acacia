@@ -185,6 +185,25 @@ pub struct UiExtensionFrame<'a> {
     pub elements: UiExtensionElements<'a>,
 }
 
+impl UiExtensionFrame<'_> {
+    /// Show `image` in one of this extension's elements through
+    /// [`crate::element_image::UiElementImages`], or with `None` stop showing it.
+    pub fn set_element_image(
+        &mut self,
+        element: UiExtensionElement,
+        image: Option<crate::element_image::UiElementImage>,
+    ) -> Result<(), crate::element_image::UiElementImageRefusal> {
+        crate::element_image::set_element_image_with(
+            self.world,
+            self.elements.store,
+            self.elements.sources,
+            element.canvas,
+            element.element,
+            image,
+        )
+    }
+}
+
 /// The mounted elements one extension owns this frame.
 pub struct UiExtensionElements<'a> {
     pub store: &'a mut UiDocumentStore,

@@ -345,6 +345,7 @@ acacia-ui = [
     "acacia-render2d?/ui-integration",
     "acacia-script-cs?/acacia-ui",
     "acacia-tween?/ui",
+    "acacia-vfx?/ui",
 ]
 internal-physics = []
 acacia-physics2d = [

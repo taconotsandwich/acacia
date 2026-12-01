@@ -455,6 +455,7 @@ acacia-ui = [
     "dep:acacia-ui-editor",
     "acacia-ui-editor/host",
     "acacia-ui-editor/world-view",
+    "acacia-vfx?/ui",
     "dep:acacia-ui-shader-aot",
 ]
 acacia-audio = [

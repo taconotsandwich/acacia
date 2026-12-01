@@ -119,6 +119,7 @@ acacia-ui = [
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
     "acacia-tween?/ui",
+    "acacia-vfx?/ui",
 ]
 acacia-audio = [
     "acacia-core",

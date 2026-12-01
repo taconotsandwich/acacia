@@ -89,6 +89,7 @@ acacia-ui = [
     "acacia-window",
     "dep:acacia-ui-import",
     "dep:acacia-ui-core",
+    "acacia-rendering-import?/ui",
 ]
 acacia-graph = [
     "acacia-ui",

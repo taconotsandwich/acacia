@@ -45,6 +45,18 @@ const PACKAGE_TERRAIN: &str = "acacia-terrain3d";
 const PACKAGE_TILEMAP3D: &str = "acacia-tilemap3d";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-ui"))]
 const PACKAGE_UI: &str = "acacia-ui";
+#[cfg(all(
+    any(test, feature = "import-worker"),
+    feature = "acacia-ui",
+    feature = "acacia-rendering"
+))]
+const PACKAGE_PARTICLES_2D: &str = "acacia-particles2d";
+#[cfg(all(
+    any(test, feature = "import-worker"),
+    feature = "acacia-ui",
+    feature = "acacia-rendering"
+))]
+const PACKAGE_PARTICLES_3D: &str = "acacia-particles3d";
 #[cfg(feature = "acacia-video")]
 const PACKAGE_VIDEO: &str = "acacia-video";
 
@@ -93,6 +105,10 @@ pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, p
     register_terrain_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-ui")]
     register_ui_importers(registry, &package_enabled);
+    #[cfg(all(feature = "acacia-ui", feature = "acacia-rendering"))]
+    if package_enabled(PACKAGE_UI) && (package_enabled(PACKAGE_PARTICLES_2D) || package_enabled(PACKAGE_PARTICLES_3D)) {
+        acacia_rendering_import::register_ui_authoring();
+    }
 
     #[cfg(not(any(
         feature = "acacia-graph",
