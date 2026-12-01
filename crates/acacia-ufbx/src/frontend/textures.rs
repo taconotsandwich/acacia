@@ -45,11 +45,8 @@ impl<'a> Builder<'a> {
         map: &MaterialMap,
         color_space: ColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
-        if let Some(id) = override_id {
-            return (
-                Some(self.doc.bind_resolved(&mut self.texture_by_asset, id)),
-                None,
-            );
+        if let Some(bound) = self.doc.bind_override_slot(&mut self.texture_by_asset, override_id) {
+            return bound;
         }
         self.bind_map_texture(map, color_space)
     }

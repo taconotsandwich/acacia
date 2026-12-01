@@ -211,30 +211,10 @@ impl<'a> Builder<'a> {
                 );
                 textures.normal = normal;
                 samplers.normal = normal_sampler;
-                textures.shade = over
-                    .as_ref()
-                    .and_then(|o| o.shade_texture)
-                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
-                textures.shade_mask = over
-                    .as_ref()
-                    .and_then(|o| o.shade_mask_texture)
-                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
-                textures.matcap = over
-                    .as_ref()
-                    .and_then(|o| o.matcap_texture)
-                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
-                textures.matcap_mask = over
-                    .as_ref()
-                    .and_then(|o| o.matcap_mask_texture)
-                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
-                textures.rim_mask = over
-                    .as_ref()
-                    .and_then(|o| o.rim_mask_texture)
-                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
-                textures.outline_mask = over
-                    .as_ref()
-                    .and_then(|o| o.outline_mask_texture)
-                    .map(|id| self.doc.bind_resolved(&mut self.texture_by_asset, id));
+                if let Some(over) = over.as_ref() {
+                    self.doc
+                        .apply_stylized_overrides(&mut self.texture_by_asset, &mut textures, over);
+                }
             }
         }
 

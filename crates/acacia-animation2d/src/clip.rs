@@ -228,6 +228,134 @@ impl SpriteAnimationClip {
         }
         playback_frame_at(time, &self.frame_offsets, self.repeat_count, self.direction).unwrap_or(0)
     }
+
+    /// Timing parameters used by [`ClipTiming::advance`] and [`ClipTiming::progress`].
+    pub fn timing(&self) -> ClipTiming {
+        ClipTiming {
+            traversal_duration: self.traversal_duration(),
+            cycle_duration: self.cycle_duration(),
+            playback_duration: self.playback_duration(),
+        }
+    }
+}
+
+/// Validation error from [`build_frame_offsets`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FrameOffsetsError {
+    InvalidDuration { frame: usize, duration: f32 },
+    Overflow,
+}
+
+/// Validates per-frame durations, accumulates cumulative `frame_offsets`
+/// starting at `0.0`, and verifies finite cycle and repeat durations.
+pub fn build_frame_offsets(
+    frame_durations: &[f32],
+    repeat_count: u32,
+    direction: PlaybackDirection,
+) -> Result<Vec<f32>, FrameOffsetsError> {
+    let mut frame_offsets = Vec::with_capacity(frame_durations.len() + 1);
+    frame_offsets.push(0.0);
+    let mut elapsed = 0.0;
+    for (frame, &duration) in frame_durations.iter().enumerate() {
+        if !duration.is_finite() || duration <= 0.0 {
+            return Err(FrameOffsetsError::InvalidDuration { frame, duration });
+        }
+        elapsed += duration;
+        if !elapsed.is_finite() {
+            return Err(FrameOffsetsError::Overflow);
+        }
+        frame_offsets.push(elapsed);
+    }
+    if !frame_durations.is_empty() {
+        playback_cycle_duration(&frame_offsets, direction).ok_or(FrameOffsetsError::Overflow)?;
+        if repeat_count != 0 && playback_repeat_duration(&frame_offsets, repeat_count, direction).is_none() {
+            return Err(FrameOffsetsError::Overflow);
+        }
+    }
+    Ok(frame_offsets)
+}
+
+/// Duration parameters shared by finite and indefinite clip playback cursors.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClipTiming {
+    pub traversal_duration: f32,
+    pub cycle_duration: f32,
+    pub playback_duration: Option<f32>,
+}
+
+/// Result of advancing a frame-clip playback cursor by `dt` seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackStep {
+    Unchanged,
+    Updated,
+    Finished,
+    InvalidClip,
+}
+
+/// Shared mutable view over the playback fields of a sprite or tilemap
+/// animator component.
+pub struct ClipPlaybackCursor<'a> {
+    pub time: &'a mut f32,
+    pub speed: f32,
+    pub playing: &'a mut bool,
+    pub finished_pulse: &'a mut bool,
+}
+
+impl ClipTiming {
+    /// Progress in `[0, 1]`, or `None` when `traversal_duration` is missing or non-positive.
+    pub fn progress(self, time: f32) -> Option<f32> {
+        if !self.traversal_duration.is_finite() || self.traversal_duration <= 0.0 {
+            return None;
+        }
+        match self.playback_duration {
+            Some(duration) => Some((time / duration).clamp(0.0, 1.0)),
+            None => {
+                let period = self.cycle_duration.max(f32::EPSILON);
+                Some(time.rem_euclid(period) / period)
+            }
+        }
+    }
+
+    /// Advances `cursor` by `dt * cursor.speed` seconds, wrapping indefinite clips
+    /// and clamping/finishing finite ones.
+    pub fn advance(self, cursor: ClipPlaybackCursor<'_>, dt: f32) -> PlaybackStep {
+        *cursor.finished_pulse = false;
+        if !*cursor.playing || dt == 0.0 {
+            return PlaybackStep::Unchanged;
+        }
+        if !self.traversal_duration.is_finite() || self.traversal_duration <= 0.0 {
+            return PlaybackStep::InvalidClip;
+        }
+        let advance = dt * cursor.speed;
+        if advance == 0.0 {
+            return PlaybackStep::Unchanged;
+        }
+        match self.playback_duration {
+            None => {
+                let period = self.cycle_duration.max(f32::EPSILON);
+                *cursor.time = (*cursor.time + advance).rem_euclid(period);
+                PlaybackStep::Updated
+            }
+            Some(duration) => {
+                let current = cursor.time.clamp(0.0, duration);
+                let next = current + advance;
+                if advance > 0.0 && next >= duration {
+                    *cursor.time = duration;
+                    *cursor.playing = false;
+                    *cursor.finished_pulse = true;
+                    PlaybackStep::Finished
+                } else if advance < 0.0 && next <= 0.0 {
+                    *cursor.time = 0.0;
+                    *cursor.playing = false;
+                    *cursor.finished_pulse = true;
+                    PlaybackStep::Finished
+                } else {
+                    *cursor.time = next;
+                    PlaybackStep::Updated
+                }
+            }
+        }
+    }
 }
 
 fn preceding_time(value: f32) -> f32 {

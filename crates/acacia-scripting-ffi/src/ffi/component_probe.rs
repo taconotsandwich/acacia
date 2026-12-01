@@ -20,31 +20,52 @@ pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     }
 }
 
-/// Resolve managed component `$kind` to `$ty` when `$cfg` holds. C# gives the
+#[doc(hidden)]
+pub use acacia_core::ComponentTypeId;
+#[doc(hidden)]
+pub use acacia_ecs::Component;
+
+/// Resolves managed component `$kind` to `$ty`, checking at compile time that
+/// its bindgen `ENABLEABLE` flag matches `<$ty as Component>::ENABLEABLE`.
+#[macro_export]
+macro_rules! component_exists {
+    ($kind:literal, $ty:ty, $exists:expr $(,)?) => {{
+        const _: () = assert!(
+            <$ty as $crate::ffi::component_probe::Component>::ENABLEABLE
+                == $crate::ffi::component_probe::managed_component_enableable($kind),
+            concat!(
+                "the bindgen enableable flag of managed component kind ",
+                stringify!($kind),
+                " disagrees with the enablement ",
+                stringify!($ty),
+                " declares"
+            )
+        );
+        Some(($crate::ffi::component_probe::ComponentTypeId::of::<$ty>(), $exists))
+    }};
+    ($kind:literal, $world:expr, $entity:expr, $ty:ty $(,)?) => {
+        $crate::component_exists!($kind, $ty, $world.get_component::<$ty>($entity).is_some())
+    };
+}
+
+/// Resolves managed component `$kind` to `$ty` when `$cfg` holds. C# gives the
 /// kind an `Enabled` property from its bindgen flag, so the build fails when
 /// that flag and `$ty`'s own enablement declaration disagree.
+#[macro_export]
 macro_rules! gated_component_exists {
-    ($kind:literal, $cfg:meta, $ty:ty, $expr:expr) => {{
+    ($kind:literal, $cfg:meta, $ty:ty, $expr:expr $(,)?) => {{
         #[cfg($cfg)]
         {
-            const _: () = assert!(
-                <$ty as acacia_ecs::Component>::ENABLEABLE
-                    == $crate::ffi::component_probe::managed_component_enableable($kind),
-                concat!(
-                    "the bindgen enableable flag of managed component kind ",
-                    stringify!($kind),
-                    " disagrees with the enablement ",
-                    stringify!($ty),
-                    " declares"
-                )
-            );
-            Some((acacia_core::ComponentTypeId::of::<$ty>(), $expr))
+            $crate::component_exists!($kind, $ty, $expr)
         }
         #[cfg(not($cfg))]
         {
             None
         }
     }};
+    ($kind:literal, $cfg:meta, $world:expr, $entity:expr, $ty:ty $(,)?) => {
+        $crate::gated_component_exists!($kind, $cfg, $ty, $world.get_component::<$ty>($entity).is_some())
+    };
 }
 
 #[path = "component_probe/core.rs"]

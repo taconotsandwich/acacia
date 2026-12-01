@@ -1,8 +1,7 @@
-use std::fs;
-
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_core::RectInt;
+use acacia_import_core::typed::write_output;
 use acacia_tilemap::tile_data::{TileCell, TileData};
 use acacia_tilemap::tilemap::Projection;
 use glam::IVec2;
@@ -129,16 +128,14 @@ pub(super) fn emit_tile_layer_data(
                     .to_bytes()
                     .map_err(|error| AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name)))?;
 
-                let output_path = ctx.output_path(tile_data_id);
-                fs::write(&output_path, &bytes)?;
-
-                all_outputs.push(ImportOutput {
-                    asset_id: tile_data_id,
-                    subasset: Some(subasset_key),
-                    type_name: <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
-                    output_path,
-                    dependencies: Vec::new(),
-                });
+                all_outputs.push(write_output(
+                    ctx,
+                    tile_data_id,
+                    Some(subasset_key),
+                    <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME,
+                    &bytes,
+                    Vec::new(),
+                )?);
 
                 let node_name = format!("{}_ts{}", tile_layer.name, ts.first_gid);
                 let node_fragment = format!("tile_layer/{layer_idx}/ts{}", ts.first_gid);

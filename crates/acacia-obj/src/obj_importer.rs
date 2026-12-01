@@ -12,7 +12,6 @@
 //! crate; the scene -> [`ModelDocument`](acacia_model_import::ModelDocument)
 //! mapping is the same code path the FBX importer uses.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,12 +19,16 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
     ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
+use acacia_import_core::canonical_source_input;
 use acacia_model_import::{
     ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder, ResolvedModelImportSettings, TextureEncoder,
-    canonical_model_source_input, canonical_model_texture_reference, decode_model_import_settings, emit_model,
+    analyze_model_dependencies, canonical_model_texture_reference, decode_model_import_settings, emit_model,
+    unique_dependency_paths, validate_model_settings,
 };
 
-use acacia_ufbx::{ExternalTexture, ExternalTextures, build_document, resolve_relative};
+use acacia_ufbx::{
+    build_document, load_external_texture_files, load_scene, resolve_external_texture_sources, resolve_relative,
+};
 
 /// Typed-payload importer algorithm identity for OBJ.
 pub const OBJ_IMPORTER_ALGORITHM: &str = concat!("typed-payload-", acacia_model_import::model_import_algorithm!());
@@ -51,16 +54,25 @@ impl ObjImporter {
         texture_encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
         let asset_root = Path::new(ctx.asset_root());
-        let source = canonical_model_source_input(Path::new(ctx.source_path()), asset_root, "OBJ source")?;
+        let source = canonical_source_input(
+            Path::new(ctx.source_path()),
+            asset_root,
+            "model asset root",
+            "OBJ source",
+        )?;
         let raw = decode_model_import_settings(ctx.settings(), model_import_capabilities())?;
         let resolved = ResolvedModelImportSettings::resolve(&raw, ctx)?;
 
         let bytes = fs::read(&source)?;
         let mtl_paths = material_library_paths(&source, &bytes, asset_root)?;
         let mtl_data = read_material_library(&mtl_paths, asset_root)?;
-        let scene = load_scene(&bytes, resolved.scale, &source, mtl_data)?;
+        let scene = load_scene(&bytes, resolved.scale, Some(&source), Some(mtl_data), "OBJ")?;
 
-        let external = load_external_textures(&scene, source.parent(), asset_root)?.textures;
+        let texture_sources =
+            resolve_external_texture_sources(&scene, source.parent(), "OBJ", true, |candidate, kind| {
+                canonical_source_input(candidate, asset_root, "model asset root", kind)
+            })?;
+        let external = load_external_texture_files(&texture_sources, "OBJ")?;
         let document = build_document(&scene, &resolved, "obj-import", &external)?;
 
         emit_model(ctx, &document, &raw, texture_encoder)
@@ -83,8 +95,7 @@ impl Importer for ObjImporter {
     }
 
     fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
-        decode_model_import_settings(&request.settings, model_import_capabilities())?;
-        Ok(())
+        validate_model_settings(request, model_import_capabilities())
     }
 
     fn execute(
@@ -96,11 +107,12 @@ impl Importer for ObjImporter {
     }
 
     fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
-        let settings = decode_model_import_settings(request.settings(), model_import_capabilities())?;
-        let source = Path::new(request.source_path());
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(model_input_files(source, Path::new(request.asset_root()))?)?
-            .with_resolved_asset_references(request, settings.asset_references())?)
+        analyze_model_dependencies(
+            &self.metadata().algorithm_version,
+            request,
+            model_import_capabilities(),
+            model_input_files,
+        )
     }
 }
 
@@ -115,16 +127,11 @@ impl Importer for ObjImporter {
 /// these bindings expose no geometry-skipping load flag). ufbx is fast, but note
 /// this runs on every discovery/stale pass, not just on reimport.
 pub fn model_input_files(source: &Path, asset_root: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
-    Ok(model_dependencies(source, asset_root)?
-        .into_iter()
-        .map(|dependency| dependency.source_path().to_owned())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect())
+    Ok(unique_dependency_paths(model_dependencies(source, asset_root)?))
 }
 
 pub fn model_dependencies(source: &Path, asset_root: &Path) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {
-    let source = canonical_model_source_input(source, asset_root, "OBJ source")?;
+    let source = canonical_source_input(source, asset_root, "model asset root", "OBJ source")?;
     let bytes = fs::read(&source)?;
     let mut dependencies = material_library_dependencies(&source, &bytes, asset_root)?;
     let mtl_paths = dependencies
@@ -132,35 +139,16 @@ pub fn model_dependencies(source: &Path, asset_root: &Path) -> Result<Vec<ModelS
         .map(|dependency| dependency.source_path().to_owned())
         .collect::<Vec<_>>();
     let mtl_data = read_material_library(&mtl_paths, asset_root)?;
-    let scene = load_scene(&bytes, 1.0, &source, mtl_data)?;
-    dependencies.extend(load_external_textures(&scene, source.parent(), asset_root)?.dependencies);
+    let scene = load_scene(&bytes, 1.0, Some(&source), Some(mtl_data), "OBJ")?;
+    let texture_sources = resolve_external_texture_sources(&scene, source.parent(), "OBJ", true, |candidate, kind| {
+        canonical_source_input(candidate, asset_root, "model asset root", kind)
+    })?;
+    dependencies.extend(
+        texture_sources
+            .into_iter()
+            .map(|source| ModelSourceDependency::texture(source.reference, source.path)),
+    );
     Ok(dependencies)
-}
-
-/// Load an OBJ buffer with the engine's normalization options, feeding `mtl_data`
-/// as the material library when non-empty. The options mirror the FBX loader:
-/// right-handed Y-up target axes, unit scale baked into transforms, geometry
-/// transforms resolved to helper nodes, and generated missing normals. Setting
-/// `filename` lets ufbx resolve each texture map to a path relative to the source.
-fn load_scene(
-    bytes: &[u8],
-    scale: f32,
-    source: &Path,
-    mtl_data: Vec<u8>,
-) -> Result<ufbx::SceneRoot, AssetRegistryError> {
-    let mut opts = ufbx::LoadOpts {
-        target_axes: ufbx::CoordinateAxes::right_handed_y_up(),
-        target_unit_meters: 1.0 / scale as f64,
-        space_conversion: ufbx::SpaceConversion::AdjustTransforms,
-        geometry_transform_handling: ufbx::GeometryTransformHandling::HelperNodes,
-        generate_missing_normals: true,
-        filename: source.to_string_lossy().into_owned().into(),
-        ..Default::default()
-    };
-    if !mtl_data.is_empty() {
-        opts.obj_mtl_data = mtl_data.into();
-    }
-    ufbx::load_memory(bytes, opts).map_err(|err| AssetRegistryError::Import(format!("OBJ parse error: {err:?}")))
 }
 
 fn material_library_paths(
@@ -168,12 +156,9 @@ fn material_library_paths(
     obj_bytes: &[u8],
     asset_root: &Path,
 ) -> Result<Vec<PathBuf>, AssetRegistryError> {
-    Ok(material_library_dependencies(source, obj_bytes, asset_root)?
-        .into_iter()
-        .map(|dependency| dependency.source_path().to_owned())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect())
+    Ok(unique_dependency_paths(material_library_dependencies(
+        source, obj_bytes, asset_root,
+    )?))
 }
 
 fn material_library_dependencies(
@@ -189,7 +174,7 @@ fn material_library_dependencies(
             AssetRegistryError::Import(format!("OBJ material library has no source directory: {reference}"))
         })?;
         let kind = format!("OBJ material library '{reference}'");
-        let path = canonical_model_source_input(&candidate, asset_root, &kind)?;
+        let path = canonical_source_input(&candidate, asset_root, "model asset root", &kind)?;
         if !dependencies.iter().any(|dependency: &ModelSourceDependency| {
             dependency.reference() == canonical_reference && dependency.source_path() == path.as_path()
         }) {
@@ -202,7 +187,7 @@ fn material_library_dependencies(
 fn read_material_library(mtl_paths: &[PathBuf], asset_root: &Path) -> Result<Vec<u8>, AssetRegistryError> {
     let mut data = Vec::new();
     for path in mtl_paths {
-        let canonical = canonical_model_source_input(path, asset_root, "OBJ material library")?;
+        let canonical = canonical_source_input(path, asset_root, "model asset root", "OBJ material library")?;
         let bytes = fs::read(&canonical).map_err(|error| {
             AssetRegistryError::Import(format!(
                 "failed to read OBJ material library '{}': {error}",
@@ -234,55 +219,6 @@ fn referenced_mtl_files(obj_bytes: &[u8]) -> Vec<String> {
         }
     }
     files
-}
-
-struct LoadedExternalTextures {
-    textures: ExternalTextures,
-    dependencies: Vec<ModelSourceDependency>,
-}
-
-fn load_external_textures(
-    scene: &ufbx::Scene,
-    base: Option<&Path>,
-    asset_root: &Path,
-) -> Result<LoadedExternalTextures, AssetRegistryError> {
-    let mut textures = ExternalTextures::new();
-    let mut dependencies = Vec::new();
-    for texture in &scene.textures {
-        if !texture.content.is_empty() {
-            continue;
-        }
-        let reference = texture_reference(texture);
-        let path = resolve_relative(base, &reference).ok_or_else(|| {
-            AssetRegistryError::Import(format!(
-                "OBJ texture {} has no usable external file reference",
-                texture.element.element_id
-            ))
-        })?;
-        let path = canonical_model_source_input(&path, asset_root, "OBJ texture")?;
-        let bytes = fs::read(&path).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to read OBJ texture at '{}': {error}", path.display()))
-        })?;
-        if bytes.is_empty() {
-            return Err(AssetRegistryError::Import(format!(
-                "OBJ texture at '{}' is empty",
-                path.display()
-            )));
-        }
-        let suggested_name = path.file_name().and_then(|name| name.to_str()).map(str::to_owned);
-        dependencies.push(ModelSourceDependency::texture(reference, path.clone()));
-        textures.insert(texture.element.element_id, ExternalTexture { bytes, suggested_name });
-    }
-    Ok(LoadedExternalTextures { textures, dependencies })
-}
-
-fn texture_reference(texture: &ufbx::Texture) -> String {
-    let relative = canonical_model_texture_reference(texture.relative_filename.as_ref());
-    if relative.is_empty() {
-        canonical_model_texture_reference(texture.filename.as_ref())
-    } else {
-        relative
-    }
 }
 
 #[cfg(test)]

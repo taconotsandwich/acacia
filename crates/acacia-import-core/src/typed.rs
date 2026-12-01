@@ -51,26 +51,44 @@ fn require_finite_numbers(
     }
 }
 
+/// Write `bytes` for `asset_id` to `ctx.output_path(asset_id)` (creating any
+/// missing parent directories) and return its [`acacia_asset::ImportOutput`].
+pub fn write_output(
+    ctx: &ImportExecuteRequest,
+    asset_id: acacia_core::AssetId,
+    subasset: Option<String>,
+    type_name: impl Into<String>,
+    bytes: &[u8],
+    dependencies: Vec<acacia_core::AssetId>,
+) -> Result<acacia_asset::ImportOutput, AssetRegistryError> {
+    let output_path = ctx.output_path(asset_id);
+    let output_dir = Path::new(&output_path)
+        .parent()
+        .ok_or_else(|| AssetRegistryError::Import("acaciadata cache path has no parent".to_string()))?;
+    if !output_dir.as_os_str().is_empty() {
+        fs::create_dir_all(output_dir)?;
+    }
+    fs::write(&output_path, bytes)?;
+    Ok(acacia_asset::ImportOutput {
+        asset_id,
+        subasset,
+        type_name: type_name.into(),
+        output_path,
+        dependencies,
+    })
+}
+
 pub fn write_payload(
     ctx: &ImportExecuteRequest,
     type_name: String,
     bytes: &[u8],
 ) -> Result<ImportResult, AssetRegistryError> {
-    let output_path_str = ctx.output_path(ctx.asset_id());
-    let output_path = Path::new(&output_path_str).to_path_buf();
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(&output_path, bytes)?;
-    Ok(ImportResult::single(
-        ctx.asset_id(),
-        type_name,
-        output_path.to_string_lossy().to_string(),
-        ctx.asset_dependencies()
-            .iter()
-            .map(acacia_asset::ImportAssetDependency::asset_id)
-            .collect(),
-    ))
+    let dependencies = ctx
+        .asset_dependencies()
+        .iter()
+        .map(acacia_asset::ImportAssetDependency::asset_id)
+        .collect();
+    write_single_output(ctx, &type_name, bytes, dependencies)
 }
 
 pub fn write_single_output(
@@ -79,21 +97,8 @@ pub fn write_single_output(
     bytes: &[u8],
     dependencies: Vec<acacia_core::AssetId>,
 ) -> Result<ImportResult, AssetRegistryError> {
-    let output_path = ctx.output_path(ctx.asset_id());
-    let output_dir = Path::new(&output_path)
-        .parent()
-        .ok_or_else(|| AssetRegistryError::Import("acaciadata cache path has no parent".to_string()))?;
-    fs::create_dir_all(output_dir)?;
-    fs::write(&output_path, bytes)?;
-    Ok(ImportResult {
-        outputs: vec![acacia_asset::ImportOutput {
-            asset_id: ctx.asset_id(),
-            subasset: None,
-            type_name: type_name.to_string(),
-            output_path,
-            dependencies,
-        }],
-    })
+    let output = write_output(ctx, ctx.asset_id(), None, type_name, bytes, dependencies)?;
+    Ok(ImportResult { outputs: vec![output] })
 }
 
 #[cfg(test)]

@@ -1,54 +1,26 @@
 use super::common::{FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer};
 use acacia_render3d::MeshRenderer3D;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_overlaid_merged, with_alive_entity, with_alive_entity_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_renderer_get(entity: FfiEntity, out: Out<'_, FfiMeshRenderer>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let live = world
-            .get_component::<MeshRenderer3D>(e)
-            .map(|renderer| renderer.clone())
-            .map(FfiMeshRenderer::from);
-        if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(pending) = crate::overlays::overlay_get_mesh_renderer(e)
-        {
-            if let Some(renderer) = ffi_from_pending_mesh_renderer(pending, live) {
-                out.write(renderer);
-                return StatusCode::Ok;
+    read_overlaid_merged::<MeshRenderer3D, _, crate::overlays::PendingMeshRenderer>(
+        entity,
+        "acacia.mesh_renderer",
+        "entity has no MeshRenderer",
+        out,
+        |pending, live| {
+            let live = live.cloned().map(FfiMeshRenderer::from);
+            match pending {
+                Some(pending) => ffi_from_pending_mesh_renderer(pending, live),
+                None => live,
             }
-            set_last_error("entity has no MeshRenderer");
-            return StatusCode::ComponentNotFound;
-        }
-        match live {
-            Some(mr) => {
-                out.write(mr);
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no MeshRenderer");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -63,12 +35,7 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
     }
 
     if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
+        return with_alive_entity(acacia_core::Entity::from(entity), |_world, e| {
             crate::overlays::overlay_record_mesh_renderer(
                 e,
                 ffi_mr.material,
@@ -84,31 +51,16 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
                     data: ffi_mr,
                 },
             );
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
+            Ok(StatusCode::Ok)
+        })
+        .unwrap_or_else(|status| status);
     }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
+    with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
         write_mesh_renderer(world, e, &ffi_mr);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        Ok(StatusCode::Ok)
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// This mutates the shared material asset immediately rather than the renderer
@@ -117,41 +69,28 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let material = match world.get_component::<MeshRenderer3D>(e) {
-            Some(mr) => mr.material,
-            None => {
-                set_last_error("entity has no MeshRenderer");
-                return StatusCode::ComponentNotFound;
-            }
+    with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
+        let Some(material) = world.get_component::<MeshRenderer3D>(e).map(|mr| mr.material) else {
+            set_last_error("entity has no MeshRenderer");
+            return Err(StatusCode::ComponentNotFound);
         };
         let store = world.get_resource_mut::<acacia_material::MaterialStore>();
         if let Some(store) = store {
             if let Some(mat) = store.get_mut::<acacia_material::UnlitMaterial>(material) {
                 mat.base_color = [r, g, b, a];
-                return StatusCode::Ok;
+                return Ok(StatusCode::Ok);
             }
             if let Some(mat) = store.get_mut::<acacia_material::LitMaterial>(material) {
                 mat.base_color = [r, g, b, a];
-                return StatusCode::Ok;
+                return Ok(StatusCode::Ok);
             }
             if let Some(mat) = store.get_mut::<acacia_material::PbrMaterial>(material) {
                 mat.base_color = [r, g, b, a];
-                return StatusCode::Ok;
+                return Ok(StatusCode::Ok);
             }
         }
         set_last_error("material not found in store");
-        StatusCode::InternalError
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        Err(StatusCode::InternalError)
+    })
+    .unwrap_or_else(|status| status)
 }

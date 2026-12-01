@@ -12,47 +12,12 @@
 //! contiguous `u64` slots; that work lives in the managed wrapper.
 
 use std::mem::MaybeUninit;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::ffi_types::FfiAabb3D;
 use acacia_core::Aabb3D;
-use acacia_scripting_core::abi::HandleTable;
+use acacia_scripting_core::abi::write_iter;
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
-
-/// The containers of one kind handed to C# by generational id.
-pub(crate) struct Containers<T>(Mutex<HandleTable<T>>);
-
-impl<T> Containers<T> {
-    pub(crate) const fn new() -> Self {
-        Self(Mutex::new(HandleTable::new()))
-    }
-
-    fn lock(&self) -> MutexGuard<'_, HandleTable<T>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Stores `container` and returns its id, or `0` with the reason as the
-    /// last error.
-    pub(crate) fn insert(&self, container: T) -> u64 {
-        self.lock().insert(container).unwrap_or_else(|| {
-            set_last_error("every container handle is in use");
-            0
-        })
-    }
-
-    /// Drops the container behind `id`. An id that is not live is a no-op.
-    pub(crate) fn remove(&self, id: u64) {
-        let removed = self.lock().remove(id);
-        drop(removed);
-    }
-
-    /// Runs `f` on the container behind `id`, or returns `None` when `id` is
-    /// not live.
-    pub(crate) fn with<R>(&self, id: u64, f: impl FnOnce(&mut T) -> R) -> Option<R> {
-        self.lock().get_mut(id).map(f)
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Small conversion helpers
@@ -93,12 +58,7 @@ pub(crate) fn validate_non_negative_radius(radius: f32) -> bool {
 /// Writes `items` into the front of `out` until either runs out and returns
 /// how many it wrote.
 pub(crate) fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
-    let mut written = 0;
-    for (slot, item) in out.iter_mut().zip(items) {
-        slot.write(item);
-        written += 1;
-    }
-    written
+    write_iter(out, items).min(i32::MAX as usize) as i32
 }
 
 mod spatial_map;

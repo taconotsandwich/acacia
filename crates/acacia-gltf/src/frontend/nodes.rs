@@ -254,24 +254,21 @@ impl<'a> Builder<'a> {
         let Some(skeleton) = self.doc.skeleton.as_ref() else {
             return Vec::new();
         };
-        let skeleton_bind = &skeleton.inverse_bind_matrices;
-        let mut correction = vec![Mat4::IDENTITY; skeleton_bind.len()];
         let buffers = self.buffers;
         let reader = skin.reader(|b| buffers.get(b.index()).map(|d| d.0.as_slice()));
         let skin_bind: Vec<Mat4> = reader
             .read_inverse_bind_matrices()
             .map(|iter| iter.map(|m| Mat4::from_cols_array_2d(&m)).collect())
             .unwrap_or_default();
-        for (joint, node) in skin.joints().enumerate() {
-            let Some(&bone_idx) = self.bone_index.get(&node.index()) else {
-                continue;
-            };
-            let Some(skeleton_ibm) = skeleton_bind.get(bone_idx as usize) else {
-                continue;
-            };
-            let skin_ibm = skin_bind.get(joint).copied().unwrap_or(Mat4::IDENTITY);
-            correction[bone_idx as usize] = skeleton_ibm.inverse() * skin_ibm;
-        }
+        let bone_index = &self.bone_index;
+        let correction = compute_bind_correction(
+            &skeleton.inverse_bind_matrices,
+            skin.joints().enumerate().filter_map(|(joint, node)| {
+                let &bone_idx = bone_index.get(&node.index())?;
+                let skin_ibm = skin_bind.get(joint).copied().unwrap_or(Mat4::IDENTITY);
+                Some((bone_idx, skin_ibm))
+            }),
+        );
         self.bind_correction_cache.insert(key, correction.clone());
         correction
     }

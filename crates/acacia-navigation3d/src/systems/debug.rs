@@ -1,24 +1,17 @@
 //! 3D agent and obstacle overlays appended to the shared navmesh debug draw.
 
-use crate::obstacle::ObstacleShape3D;
-use crate::resources::Avoidance3D;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
-use acacia_navigation::debug::{DebugLine, DebugPoint, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
+use acacia_navigation::debug::{
+    COLOR_OBSTACLE_CARVE, DEFAULT_OBSTACLE_AGENT_RADIUS, DebugLine, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
+    NavDebugPlane, OBSTACLE_RING_SEGMENTS, push_agent_debug, push_box_outline_in_plane, push_circle_in_plane,
+};
 use glam::Vec3;
 
 use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
-
-const DEFAULT_OBSTACLE_AGENT_RADIUS: f32 = 0.5;
-const COLOR_AGENT_PATH: [f32; 4] = [0.0, 1.0, 1.0, 0.9];
-const COLOR_AGENT_VELOCITY: [f32; 4] = [0.2, 0.9, 0.2, 1.0];
-const COLOR_AGENT_PREFERRED: [f32; 4] = [0.2, 0.4, 1.0, 1.0];
-const COLOR_AGENT_RADIUS: [f32; 4] = [0.8, 0.8, 1.0, 0.6];
-const COLOR_NEXT_WAYPOINT: [f32; 4] = [1.0, 0.2, 1.0, 1.0];
-const COLOR_OBSTACLE_CARVE: [f32; 4] = [1.0, 0.2, 0.2, 0.4];
-const AGENT_RADIUS_SEGMENTS: usize = 16;
-const OBSTACLE_RING_SEGMENTS: usize = 16;
+use crate::obstacle::ObstacleShape3D;
+use crate::resources::Avoidance3D;
 
 type AgentDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshAgent3D, &'static GlobalTransform3D), Active>;
 type ObstacleDebugQuery<'w> = Query<'w, (Entity, &'static NavMeshObstacle3D, &'static GlobalTransform3D), Active>;
@@ -44,78 +37,19 @@ pub fn nav_debug_draw_3d(
             | NavDebugFlags::NEXT_WAYPOINT,
     ) {
         for (entity, agent, transform) in agents.iter() {
-            let position = transform.position;
-
-            if flags.contains(NavDebugFlags::AGENT_PATHS) {
-                let waypoints = agent.path().waypoints();
-                if !waypoints.is_empty() {
-                    buffer.lines.push(DebugLine {
-                        a: position,
-                        b: waypoints[0],
-                        color: COLOR_AGENT_PATH,
-                    });
-                    for window in waypoints.windows(2) {
-                        buffer.lines.push(DebugLine {
-                            a: window[0],
-                            b: window[1],
-                            color: COLOR_AGENT_PATH,
-                        });
-                    }
-                }
-            }
-
-            if flags.contains(NavDebugFlags::AGENT_VELOCITIES) {
-                let velocity = agent.velocity();
-                if velocity.length_squared() > 1e-6 {
-                    buffer.lines.push(DebugLine {
-                        a: position,
-                        b: position + velocity * 0.5,
-                        color: COLOR_AGENT_VELOCITY,
-                    });
-                }
-            }
-
-            if flags.contains(NavDebugFlags::PREFERRED_VS_ACTUAL) {
-                let velocity = agent.velocity();
-                if velocity.length_squared() > 1e-6 {
-                    buffer.lines.push(DebugLine {
-                        a: position,
-                        b: position + velocity * 0.5,
-                        color: COLOR_AGENT_VELOCITY,
-                    });
-                }
-                let preferred = match avoidance.simulation.get_preferred_velocity(entity) {
-                    Some(velocity) => Vec3::new(velocity.x, 0.0, velocity.y),
-                    None => agent.desired_velocity(),
-                };
-                if preferred.length_squared() > 1e-6 {
-                    buffer.lines.push(DebugLine {
-                        a: position,
-                        b: position + preferred * 0.5,
-                        color: COLOR_AGENT_PREFERRED,
-                    });
-                }
-            }
-
-            if flags.contains(NavDebugFlags::NEXT_WAYPOINT)
-                && let Some(next) = next_waypoint(agent, position)
-            {
-                buffer.points.push(DebugPoint {
-                    p: next,
-                    radius: 0.2,
-                    color: COLOR_NEXT_WAYPOINT,
-                });
-            }
-
-            if flags.contains(NavDebugFlags::AGENT_RADII) {
-                push_circle_xz(
-                    position,
-                    agent.radius.max(0.0),
-                    AGENT_RADIUS_SEGMENTS,
-                    COLOR_AGENT_RADIUS,
-                    &mut buffer.lines,
-                );
-            }
+            let preferred = match avoidance.simulation.get_preferred_velocity(entity) {
+                Some(velocity) => Vec3::new(velocity.x, 0.0, velocity.y),
+                None => agent.desired_velocity(),
+            };
+            push_agent_debug(
+                NavDebugPlane::Xz,
+                flags,
+                transform.position,
+                &agent.state,
+                agent.radius,
+                preferred,
+                &mut buffer,
+            );
         }
     }
 
@@ -134,19 +68,7 @@ pub fn nav_debug_draw_3d(
 }
 
 fn push_circle_xz(center: Vec3, radius: f32, segments: usize, color: [f32; 4], output: &mut Vec<DebugLine>) {
-    if segments < 3 || radius <= 0.0 {
-        return;
-    }
-    let step = std::f32::consts::TAU / segments as f32;
-    for index in 0..segments {
-        let start_angle = index as f32 * step;
-        let end_angle = (index + 1) as f32 * step;
-        output.push(DebugLine {
-            a: center + Vec3::new(start_angle.cos() * radius, 0.0, start_angle.sin() * radius),
-            b: center + Vec3::new(end_angle.cos() * radius, 0.0, end_angle.sin() * radius),
-            color,
-        });
-    }
+    push_circle_in_plane(NavDebugPlane::Xz, center, radius, segments, color, output);
 }
 
 fn push_obstacle_carve(center: Vec3, shape: &ObstacleShape3D, agent_radius: f32, output: &mut Vec<DebugLine>) {
@@ -154,19 +76,7 @@ fn push_obstacle_carve(center: Vec3, shape: &ObstacleShape3D, agent_radius: f32,
         ObstacleShape3D::Box { half_extents } => {
             let half_x = half_extents.x.max(0.0) + agent_radius;
             let half_z = half_extents.z.max(0.0) + agent_radius;
-            let corners = [
-                Vec3::new(center.x + half_x, center.y, center.z + half_z),
-                Vec3::new(center.x - half_x, center.y, center.z + half_z),
-                Vec3::new(center.x - half_x, center.y, center.z - half_z),
-                Vec3::new(center.x + half_x, center.y, center.z - half_z),
-            ];
-            for index in 0..4 {
-                output.push(DebugLine {
-                    a: corners[index],
-                    b: corners[(index + 1) % 4],
-                    color: COLOR_OBSTACLE_CARVE,
-                });
-            }
+            push_box_outline_in_plane(NavDebugPlane::Xz, center, half_x, half_z, COLOR_OBSTACLE_CARVE, output);
         }
         ObstacleShape3D::Cylinder { radius, .. } => push_circle_xz(
             center,
@@ -178,16 +88,12 @@ fn push_obstacle_carve(center: Vec3, shape: &ObstacleShape3D, agent_radius: f32,
     }
 }
 
+#[cfg(test)]
+use acacia_navigation::debug::next_waypoint_point;
+
+#[cfg(test)]
 fn next_waypoint(agent: &NavMeshAgent3D, position: Vec3) -> Option<Vec3> {
-    let waypoints = agent.path().waypoints();
-    if waypoints.is_empty() {
-        return agent.destination();
-    }
-    waypoints
-        .iter()
-        .copied()
-        .find(|waypoint| waypoint.distance_squared(position) > 0.04)
-        .or_else(|| waypoints.last().copied())
+    next_waypoint_point(&agent.state, position)
 }
 
 #[cfg(test)]

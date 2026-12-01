@@ -8,13 +8,11 @@
 
 use std::collections::HashMap;
 
-use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 #[cfg(feature = "lights")]
 use acacia_light3d::luminous_power;
-use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D};
-use uuid::Uuid;
+use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D, stable_node_uuid};
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, NodeAttachment};
 use acacia_core::NodePose3D;
@@ -464,21 +462,7 @@ fn stable_component_payload(
     component_key: &str,
     fields: &[(&str, acacia_binary::Value)],
 ) -> Result<(String, acacia_binary::Value), AssetRegistryError> {
-    let key = DescriptorKey::new(component_key)
-        .map_err(|err| AssetRegistryError::Import(format!("invalid component key: {err}")))?;
-    let mut encoded_fields = acacia_binary::Table::new();
-    for (field_path, value) in fields {
-        encoded_fields.insert(
-            FieldId::from_component_field(&key, field_path).to_string(),
-            value.clone(),
-        );
-    }
-    let mut payload = acacia_binary::Table::new();
-    payload.insert(
-        acacia_node::file::COMPONENT_FIELDS_FIELD.to_string(),
-        acacia_binary::Value::Table(encoded_fields),
-    );
-    Ok((key.descriptor_id().to_string(), acacia_binary::Value::Table(payload)))
+    acacia_node::stable_component_payload(component_key, fields).map_err(AssetRegistryError::Import)
 }
 
 fn transform_data(transform: NodePose3D) -> TransformData3D {
@@ -487,13 +471,6 @@ fn transform_data(transform: NodePose3D) -> TransformData3D {
         rotation: transform.rotation.to_array(),
         scale: transform.scale.to_array(),
     }
-}
-
-fn stable_node_uuid(asset_id: AssetId, fragment: &str) -> Uuid {
-    Uuid::new_v5(
-        &Uuid::NAMESPACE_URL,
-        format!("acacia://node/{asset_id}#{fragment}").as_bytes(),
-    )
 }
 
 #[cfg(test)]

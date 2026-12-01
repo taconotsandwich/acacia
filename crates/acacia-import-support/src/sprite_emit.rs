@@ -99,6 +99,31 @@ pub fn emit_sprite_outputs(
     emissions: &[SpriteEmission],
     common: &StoredSpriteCommon,
 ) -> Result<Vec<ImportOutput>, acacia_asset::AssetRegistryError> {
+    emit_sprite_outputs_with_prefix(
+        ctx,
+        texture_id,
+        atlas_fragment,
+        "sprite",
+        width,
+        height,
+        emissions,
+        common,
+    )
+}
+
+/// Write sprites (addressed under `{sprite_fragment_prefix}/{id_basis}.acaciadata`)
+/// and their owning atlas (`atlas_fragment`) to exact-target cache files.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_sprite_outputs_with_prefix(
+    ctx: &ImportExecuteRequest,
+    texture_id: AssetId,
+    atlas_fragment: &str,
+    sprite_fragment_prefix: &str,
+    width: u32,
+    height: u32,
+    emissions: &[SpriteEmission],
+    common: &StoredSpriteCommon,
+) -> Result<Vec<ImportOutput>, acacia_asset::AssetRegistryError> {
     if Path::new(atlas_fragment)
         .extension()
         .and_then(|extension| extension.to_str())
@@ -116,7 +141,7 @@ pub fn emit_sprite_outputs(
     let mut atlas_entries: Vec<StoredAtlasEntry> = Vec::with_capacity(emissions.len());
 
     for emission in emissions {
-        let fragment = sprite_fragment(&emission.id_basis);
+        let fragment = format!("{sprite_fragment_prefix}/{}.acaciadata", emission.id_basis);
         let sprite_id = ctx.subasset_id(&fragment)?;
         let stored = StoredSprite {
             atlas: atlas_subasset_id,
@@ -140,22 +165,18 @@ pub fn emit_sprite_outputs(
         let bytes = encode_stored(&stored).map_err(|err| {
             acacia_asset::AssetRegistryError::Import(format!("failed to serialize sprite '{}': {err}", emission.name))
         })?;
-        let path = cache_path_for_subasset(ctx, sprite_id, "acaciadata");
-        if let Some(parent) = Path::new(&path).parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&path, &bytes)?;
         let mut sprite_deps = vec![atlas_subasset_id];
         if let Some(nm) = common.normal_map {
             sprite_deps.push(nm);
         }
-        outputs.push(ImportOutput {
-            asset_id: sprite_id,
-            subasset: Some(fragment.clone()),
-            type_name: "acacia.render2d.sprite".to_string(),
-            output_path: path,
-            dependencies: sprite_deps,
-        });
+        outputs.push(write_subasset_output(
+            ctx,
+            sprite_id,
+            fragment,
+            "acacia.render2d.sprite",
+            &bytes,
+            sprite_deps,
+        )?);
         atlas_entries.push(StoredAtlasEntry {
             name: emission.name.clone(),
             sprite_id,
@@ -184,20 +205,40 @@ pub fn emit_sprite_outputs(
     };
     let atlas_bytes = encode_stored(&atlas)
         .map_err(|err| acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}")))?;
-    let atlas_path = cache_path_for_subasset(ctx, atlas_subasset_id, "acaciadata");
-    if let Some(parent) = Path::new(&atlas_path).parent() {
-        fs::create_dir_all(parent)?;
-    }
-    fs::write(&atlas_path, &atlas_bytes)?;
-    outputs.push(ImportOutput {
-        asset_id: atlas_subasset_id,
-        subasset: Some(atlas_fragment.to_string()),
-        type_name: "acacia.render2d.textureatlas".to_string(),
-        output_path: atlas_path,
-        dependencies: vec![texture_id],
-    });
+    outputs.push(write_subasset_output(
+        ctx,
+        atlas_subasset_id,
+        atlas_fragment.to_string(),
+        "acacia.render2d.textureatlas",
+        &atlas_bytes,
+        vec![texture_id],
+    )?);
 
     Ok(outputs)
+}
+
+fn write_subasset_output(
+    ctx: &ImportExecuteRequest,
+    asset_id: AssetId,
+    subasset: String,
+    type_name: &str,
+    bytes: &[u8],
+    dependencies: Vec<AssetId>,
+) -> Result<ImportOutput, acacia_asset::AssetRegistryError> {
+    let path = cache_path_for_subasset(ctx, asset_id, "acaciadata");
+    if let Some(parent) = Path::new(&path).parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(&path, bytes)?;
+    Ok(ImportOutput {
+        asset_id,
+        subasset: Some(subasset),
+        type_name: type_name.to_string(),
+        output_path: path,
+        dependencies,
+    })
 }
 
 /// Compose the canonical subasset fragment a sprite uses

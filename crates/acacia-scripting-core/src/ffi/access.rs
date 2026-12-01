@@ -1,18 +1,19 @@
 use std::collections::HashSet;
 use std::mem::MaybeUninit;
 
+use acacia_core::playback::{PlaybackHandle, PlaybackStatus};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{
     Resource, World,
     hierarchy::{Parent, SetParentError},
 };
 
-use crate::abi::copy_exact;
-use crate::error_buffer::set_last_error;
+use crate::abi::{ArgError, Out, copy_exact};
+use crate::error_buffer::{report, set_last_error};
 use crate::ffi::world_ptr::{with_world, with_world_mut};
-use crate::script_commands::{CoreCommand, push_command};
+use crate::script_commands::{CoreCommand, is_deferred, overlay_get_value, overlay_record_value, push_command};
 use crate::status::StatusCode;
-use crate::types::FfiEntity;
+use crate::types::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus};
 
 pub fn ffi_entity(entity: Entity) -> FfiEntity {
     FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64)
@@ -380,4 +381,255 @@ pub fn guard_transform_insert(entity: Entity, transform_dim: u8) -> Option<Statu
             Some(StatusCode::InternalError)
         }
     }
+}
+
+/// Sets `"no world pointer set"` and returns `StatusCode::InternalError`.
+pub fn no_world_status() -> StatusCode {
+    set_last_error("no world pointer set");
+    StatusCode::InternalError
+}
+
+/// Runs `f` on the bound mutable world. With no world bound this sets `"no
+/// world pointer set"` and fails with [`StatusCode::InternalError`].
+pub fn write_world_status<T>(f: impl FnOnce(&mut World) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
+    with_world_mut(f).unwrap_or_else(|| Err(no_world_status()))
+}
+
+/// Runs `f` on `entity` inside the bound read-only world after verifying the
+/// entity is alive.
+pub fn with_alive_entity<T>(
+    entity: Entity,
+    f: impl FnOnce(&World, Entity) -> Result<T, StatusCode>,
+) -> Result<T, StatusCode> {
+    with_world_status(|world| {
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return Err(StatusCode::EntityDead);
+        }
+        f(world, entity)
+    })
+}
+
+/// Runs `f` on `entity` inside the bound mutable world after verifying the
+/// entity is alive.
+pub fn with_alive_entity_mut<T>(
+    entity: Entity,
+    f: impl FnOnce(&mut World, Entity) -> Result<T, StatusCode>,
+) -> Result<T, StatusCode> {
+    write_world_status(|world| {
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return Err(StatusCode::EntityDead);
+        }
+        f(world, entity)
+    })
+}
+
+/// Runs `f` with the entity's component `C`, setting an error diagnostic if the
+/// world is missing, the entity is dead, or `C` is absent.
+pub fn with_component_or_report<C: 'static>(
+    entity: FfiEntity,
+    missing: &str,
+    f: impl FnOnce(&World, Entity, &C) -> StatusCode,
+) -> StatusCode {
+    with_alive_entity(Entity::from(entity), |world, e| {
+        let Some(component) = world.get_component::<C>(e) else {
+            set_last_error(missing);
+            return Err(StatusCode::ComponentNotFound);
+        };
+        Ok(f(world, e, &component))
+    })
+    .unwrap_or_else(|status| status)
+}
+
+/// Runs `f` with mutable access to the entity's component `C`, setting an
+/// error diagnostic if the world is missing, the entity is dead, or `C` is absent.
+pub fn with_component_mut_or_report<C: 'static>(
+    entity: FfiEntity,
+    missing: &str,
+    f: impl FnOnce(&mut C) -> StatusCode,
+) -> StatusCode {
+    write_component_or_report::<C, StatusCode>(Entity::from(entity), missing, f).unwrap_or_else(|status| status)
+}
+
+/// Mutates component `C` on `entity` if the entity is alive and owns `C`. A
+/// missing entity or missing component succeeds as a no-op; no bound world is
+/// `InternalError`.
+pub fn with_component_if_present<C: 'static>(entity: FfiEntity, f: impl FnOnce(&mut C)) -> StatusCode {
+    let applied = with_world_mut(|world| {
+        let entity = Entity::from(entity);
+        if world.is_alive(entity)
+            && let Some(component) = world.get_component_mut::<C>(entity)
+        {
+            f(component);
+        }
+    });
+    applied.map_or_else(no_world_status, |()| StatusCode::Ok)
+}
+
+/// Runs a fire-and-forget component mutation either immediately (when not
+/// deferred) or by calling `enqueue` during deferred script dispatch.
+pub fn dispatch_component_command<C: 'static>(
+    entity: FfiEntity,
+    enqueue: impl FnOnce(Entity),
+    immediate: impl FnOnce(&mut C),
+) -> StatusCode {
+    if is_deferred() {
+        enqueue(Entity::from(entity));
+        return StatusCode::Ok;
+    }
+    with_component_if_present(entity, immediate)
+}
+
+/// Queries an owned playback status from component `C` on `entity`, mapping a
+/// dead entity or missing component to `PlaybackStatus::TARGET_LOST` and an
+/// invalid handle to `PlaybackStatus::UNKNOWN`.
+pub fn query_owned_playback<C: 'static>(
+    entity: FfiEntity,
+    handle: FfiPlaybackHandle,
+    out: Out<'_, FfiPlaybackStatus>,
+    query: impl FnOnce(&C, PlaybackHandle) -> PlaybackStatus,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    let handle = PlaybackHandle::from_raw(handle.id);
+    let Some(status) = with_world(|world| {
+        let entity = Entity::from(entity);
+        if !handle.is_valid() {
+            PlaybackStatus::UNKNOWN
+        } else if !world.is_alive(entity) {
+            PlaybackStatus::TARGET_LOST
+        } else {
+            world
+                .get_component::<C>(entity)
+                .map_or(PlaybackStatus::TARGET_LOST, |component| query(&component, handle))
+        }
+    }) else {
+        return no_world_status();
+    };
+    out.write(FfiPlaybackStatus {
+        result: status.result as u8,
+        contribution: status.contribution as u8,
+    });
+    StatusCode::Ok
+}
+
+/// Reads a script's pending overlay value under `key` when in deferred mode.
+pub fn observed_overlay_value<T: Clone + 'static>(entity: Entity, key: &'static str) -> Option<T> {
+    is_deferred().then(|| overlay_get_value(entity, key)).flatten()
+}
+
+/// Reads an overlaid value from `key` (during deferred dispatch) or falls back
+/// to component `C`, writing the converted result to `out`.
+pub fn read_overlaid_or_component<C: 'static, F, P: Clone + 'static>(
+    entity: FfiEntity,
+    key: &'static str,
+    missing: &str,
+    out: Out<'_, F>,
+    from_overlay: impl FnOnce(P) -> F,
+    from_component: impl FnOnce(&C) -> F,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    match with_alive_entity(Entity::from(entity), |world, e| {
+        if let Some(pending) = observed_overlay_value::<P>(e, key) {
+            return Ok(from_overlay(pending));
+        }
+        let Some(component) = world.get_component::<C>(e) else {
+            set_last_error(missing);
+            return Err(StatusCode::ComponentNotFound);
+        };
+        Ok(from_component(&component))
+    }) {
+        Ok(value) => {
+            out.write(value);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Reads a single setting/field of component `C`, preferring a deferred overlay
+/// entry at `key` when present.
+pub fn read_overlaid_field<C: 'static, T: Clone + 'static, F>(
+    entity: FfiEntity,
+    key: &'static str,
+    missing: &str,
+    out: Out<'_, F>,
+    read: impl FnOnce(&C) -> T,
+    encode: impl FnOnce(T) -> F,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    match with_alive_entity(Entity::from(entity), |world, e| {
+        if let Some(pending) = observed_overlay_value::<T>(e, key) {
+            return Ok(pending);
+        }
+        let Some(component) = world.get_component::<C>(e) else {
+            set_last_error(missing);
+            return Err(StatusCode::ComponentNotFound);
+        };
+        Ok(read(&component))
+    }) {
+        Ok(value) => {
+            out.write(encode(value));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Reads component `C` merged with any partial deferred overlay `P` under `key`.
+pub fn read_overlaid_merged<C: 'static, F, P: Clone + 'static>(
+    entity: FfiEntity,
+    key: &'static str,
+    missing: &str,
+    out: Out<'_, F>,
+    merge: impl FnOnce(Option<P>, Option<&C>) -> Option<F>,
+) -> StatusCode {
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    match with_alive_entity(Entity::from(entity), |world, e| {
+        let pending = observed_overlay_value::<P>(e, key);
+        let live = world.get_component::<C>(e);
+        match merge(pending, live.as_deref()) {
+            Some(value) => Ok(value),
+            None => {
+                set_last_error(missing);
+                Err(StatusCode::ComponentNotFound)
+            }
+        }
+    }) {
+        Ok(value) => {
+            out.write(value);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// Records `pending` into the deferred overlay under `key` and invokes
+/// `enqueue` when deferred; otherwise applies `immediate` on the live mutable
+/// world.
+pub fn write_overlaid_or_enqueue<P: Clone + 'static>(
+    entity: FfiEntity,
+    key: &'static str,
+    pending: P,
+    enqueue: impl FnOnce(Entity),
+    immediate: impl FnOnce(&mut World, Entity) -> StatusCode,
+) -> StatusCode {
+    let e = Entity::from(entity);
+    if is_deferred() {
+        return with_alive_entity(e, |_world, e| {
+            overlay_record_value(e, key, pending);
+            enqueue(e);
+            Ok(StatusCode::Ok)
+        })
+        .unwrap_or_else(|status| status);
+    }
+    with_alive_entity_mut(e, |world, e| Ok(immediate(world, e))).unwrap_or_else(|status| status)
 }

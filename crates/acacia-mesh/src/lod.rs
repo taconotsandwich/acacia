@@ -2,8 +2,6 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 use crate::Mesh;
-#[cfg(not(target_arch = "wasm32"))]
-use acacia_core::Aabb3D;
 
 /// A single LOD level with its mesh and the screen coverage threshold
 /// at which to switch to a coarser level.
@@ -250,7 +248,7 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
     let uv_sets: Vec<Vec<[f32; 2]>> = base.uv_sets.iter().map(|set| take_2(set)).collect();
     let colors = take_4(&base.colors);
     let tangents = take_4(&base.tangents);
-    let bounds = bounds_from_positions(&positions);
+    let bounds = crate::bounds_from_positions(&positions);
 
     Mesh {
         positions,
@@ -264,22 +262,6 @@ fn compact_mesh(base: &Mesh, indices: &[u32]) -> Mesh {
         vertex_format: base.vertex_format,
         lods: Vec::new(),
     }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn bounds_from_positions(positions: &[[f32; 3]]) -> Aabb3D {
-    let Some((&first, rest)) = positions.split_first() else {
-        return Aabb3D::ZERO;
-    };
-    let mut min = first;
-    let mut max = first;
-    for p in rest {
-        for i in 0..3 {
-            min[i] = min[i].min(p[i]);
-            max[i] = max[i].max(p[i]);
-        }
-    }
-    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
 }
 
 impl LodGroup {

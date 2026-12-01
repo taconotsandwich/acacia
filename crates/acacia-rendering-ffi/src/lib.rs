@@ -1,5 +1,9 @@
+pub mod gpu_resources;
 pub mod graphics;
 mod loaded_asset;
+pub mod particle_system;
+#[cfg(feature = "particle-test-support")]
+pub mod particle_system_testkit;
 mod registration;
 pub mod render_pipeline;
 pub mod screen_capture;

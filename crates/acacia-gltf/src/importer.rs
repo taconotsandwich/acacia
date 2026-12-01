@@ -1,78 +1,74 @@
-use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    ImportValidateSettingsRequest, Importer, ImporterMetadata,
-};
-use acacia_import_core::ImporterRegistry;
+use std::path::{Path, PathBuf};
 
-/// Importer for glTF and GLB files.
-///
-/// Delegates to [`crate::GltfImporter`], injecting an
-/// [`AtexTextureEncoder`](acacia_import_core::atex_texture_encoder::AtexTextureEncoder) so
-/// embedded textures are compressed through the same ATEX pipeline standalone
-/// image files get, keyed to the exact import target.
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
+use acacia_import_core::ImporterRegistry;
+use acacia_import_core::model_importer::{AtexModelImporter, ModelFormatImporter};
+use acacia_model_import::{ModelImportCapabilities, TextureEncoder};
+
+/// Importer specification for glTF and GLB files, injected with
+/// `AtexTextureEncoder` via [`AtexModelImporter`].
 #[derive(Debug, Clone, Copy)]
-struct GltfImporter {
+struct GltfFormat {
     animation_enabled: bool,
 }
 
-impl GltfImporter {
-    const fn new(animation_enabled: bool) -> Self {
-        Self { animation_enabled }
+impl Default for GltfFormat {
+    fn default() -> Self {
+        Self {
+            animation_enabled: true,
+        }
+    }
+}
+
+impl ModelFormatImporter for GltfFormat {
+    fn id(&self) -> &'static str {
+        "gltf"
     }
 
-    const fn capabilities(&self) -> acacia_model_import::ModelImportCapabilities {
+    fn algorithm_version(&self) -> &'static str {
+        if self.animation_enabled && cfg!(feature = "animation") {
+            crate::GLTF_IMPORTER_ANIMATED_ALGORITHM
+        } else {
+            crate::GLTF_IMPORTER_STATIC_ALGORITHM
+        }
+    }
+
+    fn package(&self) -> &'static str {
+        "acacia-import-gltf"
+    }
+
+    fn extensions(&self) -> &'static [&'static str] {
+        &["gltf", "glb"]
+    }
+
+    fn capabilities(&self) -> ModelImportCapabilities {
         crate::model_import_capabilities(self.animation_enabled && cfg!(feature = "animation"))
     }
-}
 
-impl Default for GltfImporter {
-    fn default() -> Self {
-        Self::new(true)
-    }
-}
-
-impl Importer for GltfImporter {
-    fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "gltf",
-            if self.animation_enabled && cfg!(feature = "animation") {
-                crate::GLTF_IMPORTER_ANIMATED_ALGORITHM
-            } else {
-                crate::GLTF_IMPORTER_STATIC_ALGORITHM
-            },
-            "acacia-import-gltf",
-            ["gltf", "glb"],
-            ImportStage::Aggregate,
-        )
+    fn input_files(&self, source: &Path, asset_root: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
+        crate::gltf_importer::model_input_files(source, asset_root)
     }
 
-    fn execute(
+    fn import_with_encoder(
         &self,
         ctx: &ImportExecuteRequest,
-        _progress: &mut dyn acacia_asset::ImportProgressSink,
+        encoder: &dyn TextureEncoder,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
-        crate::GltfImporter.import_with_encoder_and_animation(ctx, &encoder, self.animation_enabled)
+        crate::GltfImporter.import_with_encoder_and_animation(ctx, encoder, self.animation_enabled)
     }
 
-    fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
-        acacia_model_import::model_import_settings_schema(self.capabilities())
+    fn with_action_variant(&self) -> bool {
+        true
     }
+}
 
-    fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
-        acacia_model_import::decode_model_import_settings(&request.settings, self.capabilities())?;
-        Ok(())
-    }
-
-    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(crate::GltfImporter
-            .analyze_with_animation(request, self.animation_enabled && cfg!(feature = "animation"))?
-            .with_action_variant(self.metadata().algorithm_version)?)
-    }
+#[cfg(test)]
+fn importer(animation_enabled: bool) -> AtexModelImporter<GltfFormat> {
+    AtexModelImporter::new(GltfFormat { animation_enabled })
 }
 
 pub fn register(registry: &mut impl ImporterRegistry, animation_enabled: bool) {
-    registry.register_builtin(GltfImporter::new(animation_enabled));
+    registry.register_builtin(AtexModelImporter::new(GltfFormat { animation_enabled }));
 }
 
 #[cfg(test)]

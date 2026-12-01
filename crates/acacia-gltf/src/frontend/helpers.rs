@@ -149,23 +149,10 @@ fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
     match camera.projection() {
         gltf::camera::Projection::Perspective(p) => {
             let fov = p.yfov().to_degrees().clamp(1.0, 179.0);
-            let aspect = p
-                .aspect_ratio()
-                .filter(|aspect| aspect.is_finite() && *aspect > 0.0)
-                .unwrap_or(16.0 / 9.0);
+            let aspect = clamp_camera_aspect(p.aspect_ratio());
             let near = p.znear().max(0.001);
-            let far = p
-                .zfar()
-                .map(|f| f.max(near + 0.001))
-                .unwrap_or_else(|| 1000.0_f32.max(near + 0.001));
-            ModelCamera {
-                projection: CameraProjection::Perspective,
-                fov,
-                aspect,
-                orthographic_size: 20.0,
-                near,
-                far,
-            }
+            let far = clamp_camera_far(p.zfar(), near);
+            ModelCamera::perspective(fov, aspect, near, far)
         }
         gltf::camera::Projection::Orthographic(o) => {
             let xmag = if o.xmag().is_finite() && o.xmag() > 0.0 {
@@ -180,14 +167,7 @@ fn camera_to_model(camera: &gltf::Camera) -> ModelCamera {
             };
             let near = o.znear().max(0.0);
             let far = o.zfar().max(near + 0.001);
-            ModelCamera {
-                projection: CameraProjection::Orthographic,
-                fov: 60.0,
-                aspect: xmag / ymag,
-                orthographic_size: ymag * 2.0,
-                near,
-                far,
-            }
+            ModelCamera::orthographic(xmag / ymag, ymag * 2.0, near, far)
         }
     }
 }
@@ -232,17 +212,6 @@ fn mip_of(filter: Option<MinFilter>) -> SamplerFilter {
             SamplerFilter::Nearest
         }
         _ => SamplerFilter::Linear,
-    }
-}
-
-fn effective_color_space(
-    settings: &ResolvedModelImportSettings,
-    default: ColorSpace,
-) -> ColorSpace {
-    match settings.texture_color_space {
-        TextureColorSpacePolicy::Auto => default,
-        TextureColorSpacePolicy::Srgb => ColorSpace::Srgb,
-        TextureColorSpacePolicy::Linear => ColorSpace::Linear,
     }
 }
 

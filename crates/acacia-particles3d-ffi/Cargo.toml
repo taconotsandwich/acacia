@@ -6,19 +6,16 @@ publish = false
 
 [dependencies]
 acacia-particles3d = { path = "../acacia-particles3d" }
+acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
-acacia-vfx = { path = "../acacia-vfx", default-features = false }
-glam.workspace = true
 
 [dev-dependencies]
-acacia-app = { path = "../acacia-app" }
-acacia-binary = { path = "../acacia-binary" }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-uuid.workspace = true
+acacia-rendering-ffi = { path = "../acacia-rendering-ffi", features = ["particle-test-support"] }
+glam.workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }

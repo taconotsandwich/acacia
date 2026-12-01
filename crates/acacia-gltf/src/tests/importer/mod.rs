@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::Importer;
 use acacia_core::AssetId;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -64,7 +65,7 @@ fn build_triangle_glb() -> Vec<u8> {
 
 #[test]
 fn extensions_include_gltf_and_glb() {
-    let importer = GltfImporter::default();
+    let importer = importer(true);
     let exts = importer.metadata().extensions;
     assert!(exts.iter().any(|extension| extension == "gltf"));
     assert!(exts.iter().any(|extension| extension == "glb"));
@@ -83,12 +84,10 @@ fn import_extracts_mesh_from_glb() {
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        GltfImporter::default().settings_schema().defaults(),
+        importer(true).settings_schema().defaults(),
     );
 
-    let result = GltfImporter::default()
-        .execute(&ctx, &mut ())
-        .expect("import should succeed");
+    let result = importer(true).execute(&ctx, &mut ()).expect("import should succeed");
 
     assert!(
         result.outputs[0].output_path.ends_with(".acaciadata"),
@@ -114,10 +113,10 @@ fn import_rejects_invalid_glb() {
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        GltfImporter::default().settings_schema().defaults(),
+        importer(true).settings_schema().defaults(),
     );
 
-    let result = GltfImporter::default().execute(&ctx, &mut ());
+    let result = importer(true).execute(&ctx, &mut ());
     assert!(result.is_err(), "invalid GLB should produce an error");
 
     fs::remove_dir_all(&source_dir).ok();
@@ -133,19 +132,19 @@ fn disabled_animation_package_suppresses_animation_outputs() {
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        GltfImporter::new(false).settings_schema().defaults(),
+        importer(false).settings_schema().defaults(),
     );
-    let result = GltfImporter::new(false)
+    let result = importer(false)
         .execute(&ctx, &mut ())
         .expect("import static glTF through animation-capable binary");
 
     assert_eq!(
-        GltfImporter::new(false).metadata().algorithm_version,
+        importer(false).metadata().algorithm_version,
         crate::GLTF_IMPORTER_STATIC_ALGORITHM
     );
     #[cfg(feature = "animation")]
     assert_eq!(
-        GltfImporter::new(true).metadata().algorithm_version,
+        importer(true).metadata().algorithm_version,
         crate::GLTF_IMPORTER_ANIMATED_ALGORITHM
     );
 
@@ -265,12 +264,10 @@ fn embedded_texture_is_compressed_to_atex_through_wrapper() {
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         source_dir.to_string_lossy().to_string(),
-        GltfImporter::default().settings_schema().defaults(),
+        importer(true).settings_schema().defaults(),
         acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap(),
     );
-    let result = GltfImporter::default()
-        .execute(&ctx, &mut ())
-        .expect("textured glTF import");
+    let result = importer(true).execute(&ctx, &mut ()).expect("textured glTF import");
 
     // The embedded texture is emitted as an ATEX subasset whose fragment
     // selects the baked-data loader rather than retaining the source PNG.

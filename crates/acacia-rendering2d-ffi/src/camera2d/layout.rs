@@ -5,19 +5,11 @@ use acacia_render::Renderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::validation::require_unit;
 
 fn invalid_camera_2d(message: &str) -> StatusCode {
     set_last_error(message);
     StatusCode::InvalidArgument
-}
-
-fn require_unit(value: f32, name: &str) -> Result<(), StatusCode> {
-    if value.is_finite() && (0.0..=1.0).contains(&value) {
-        Ok(())
-    } else {
-        set_last_error(&format!("{name} must be finite and in [0, 1]"));
-        Err(StatusCode::InvalidArgument)
-    }
 }
 
 pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {

@@ -3,9 +3,11 @@ use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
+use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::ffi::access::{
+    read_overlaid_or_component, with_alive_entity, with_alive_entity_mut, write_overlaid_or_enqueue,
+};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -90,30 +92,14 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, FfiReflectionProbe>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    read_world(|world| {
-        let entity = entity.into();
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
-        }
-        let pending = script_commands::is_deferred()
-            .then(|| script_commands::overlay_get_value(entity, KEY))
-            .flatten();
-        let value = pending.or_else(|| {
-            world
-                .get_component::<ReflectionProbe>(entity)
-                .map(|probe| encode(&probe))
-        });
-        if let Some(value) = value {
-            out.write(value);
-            StatusCode::Ok
-        } else {
-            StatusCode::ComponentNotFound
-        }
-    })
-    .unwrap_or(StatusCode::InternalError)
+    read_overlaid_or_component::<ReflectionProbe, _, FfiReflectionProbe>(
+        entity,
+        KEY,
+        "entity has no ReflectionProbe",
+        out,
+        |probe| probe,
+        encode,
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -127,30 +113,23 @@ pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, Ff
         set_last_error("invalid reflection probe mode, influence or dimensions");
         return StatusCode::InvalidArgument;
     };
-    let entity = entity.into();
-    if script_commands::is_deferred() {
-        return read_world(|world| {
-            if !world.is_alive(entity) {
-                return StatusCode::EntityDead;
-            }
-            script_commands::overlay_record_value(entity, KEY, value);
+    let queued_probe = probe.clone();
+    write_overlaid_or_enqueue(
+        entity,
+        KEY,
+        value,
+        move |entity| {
             script_commands::push_world_command(move |world| {
                 if world.is_alive(entity) {
-                    world.add_component(entity, probe);
+                    world.add_component(entity, queued_probe);
                 }
             });
+        },
+        move |world, entity| {
+            world.add_component(entity, probe);
             StatusCode::Ok
-        })
-        .unwrap_or(StatusCode::InternalError);
-    }
-    write_world(|world| {
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
-        }
-        world.add_component(entity, probe);
-        StatusCode::Ok
-    })
-    .unwrap_or(StatusCode::InternalError)
+        },
+    )
 }
 
 /// Queue one complete realtime probe capture through the existing reflection owner.
@@ -159,10 +138,7 @@ pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, Ff
 pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
     let entity = entity.into();
     if script_commands::is_deferred() {
-        return read_world(|world| {
-            if !world.is_alive(entity) {
-                return StatusCode::EntityDead;
-            }
+        return with_alive_entity(entity, |world, entity| {
             let pending: Option<FfiReflectionProbe> = script_commands::overlay_get_value(entity, KEY);
             let mode = pending.map(|probe| probe.mode).or_else(|| {
                 world
@@ -170,32 +146,29 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
                     .map(|probe| encode(&probe).mode)
             });
             let Some(mode) = mode else {
-                return StatusCode::ComponentNotFound;
+                return Err(StatusCode::ComponentNotFound);
             };
             if mode != FfiReflectionProbeMode::REALTIME {
-                return StatusCode::InvalidArgument;
+                return Err(StatusCode::InvalidArgument);
             }
             script_commands::push_world_command(move |world| {
                 ReflectionProbe::request_capture(world, entity);
             });
-            StatusCode::Ok
+            Ok(StatusCode::Ok)
         })
-        .unwrap_or(StatusCode::InternalError);
+        .unwrap_or_else(|status| status);
     }
-    write_world(|world| {
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
-        }
+    with_alive_entity_mut(entity, |world, entity| {
         if world.get_component::<ReflectionProbe>(entity).is_none() {
-            return StatusCode::ComponentNotFound;
+            return Err(StatusCode::ComponentNotFound);
         }
         if ReflectionProbe::request_capture(world, entity) {
-            StatusCode::Ok
+            Ok(StatusCode::Ok)
         } else {
-            StatusCode::InvalidArgument
+            Err(StatusCode::InvalidArgument)
         }
     })
-    .unwrap_or(StatusCode::InternalError)
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety

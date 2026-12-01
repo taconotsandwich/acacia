@@ -3,10 +3,10 @@ mod builder;
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::status::{
+use acacia_ecs::{LocalTransform2D, World};
+use acacia_navigation_ffi::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
 };
-use acacia_ecs::{LocalTransform2D, World};
 use acacia_navigation2d::{NavMesh2D, NavMeshAgent2D, NavigationWorld2D};
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;

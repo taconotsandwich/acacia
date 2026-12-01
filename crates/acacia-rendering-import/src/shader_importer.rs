@@ -49,22 +49,11 @@ impl Importer for ShaderImporter {
             return Err(AssetRegistryError::Import("shader file is empty".to_string()));
         }
 
-        let output_path = ctx.output_path(ctx.asset_id());
-        let cache_parent = Path::new(&output_path)
-            .parent()
-            .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
-        fs::create_dir_all(cache_parent)?;
-        fs::write(&output_path, source_text.as_bytes())?;
-
-        Ok(ImportResult::single(
-            ctx.asset_id(),
-            <acacia_shader::Shader as acacia_core::Asset>::TYPE_NAME,
-            output_path,
-            ctx.asset_dependencies()
-                .iter()
-                .map(acacia_asset::ImportAssetDependency::asset_id)
-                .collect(),
-        ))
+        acacia_import_core::typed::write_payload(
+            ctx,
+            <acacia_shader::Shader as acacia_core::Asset>::TYPE_NAME.to_string(),
+            source_text.as_bytes(),
+        )
     }
 }
 

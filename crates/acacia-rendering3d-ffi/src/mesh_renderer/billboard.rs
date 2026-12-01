@@ -1,9 +1,9 @@
 use crate::overlays::PendingBillboardRenderer;
 use acacia_core::AssetId;
 use acacia_render3d::{BillboardRenderer, MaterialId};
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
+use acacia_scripting_core::ffi::validation::require_non_negative;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// FFI-safe billboard renderer component.
@@ -41,14 +41,8 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
 }
 
 fn validate_billboard_renderer(data: &FfiBillboardRenderer) -> Result<(), StatusCode> {
-    if !data.size_x.is_finite() || data.size_x < 0.0 {
-        set_last_error("size_x must be finite and non-negative");
-        return Err(StatusCode::InvalidArgument);
-    }
-    if !data.size_y.is_finite() || data.size_y < 0.0 {
-        set_last_error("size_y must be finite and non-negative");
-        return Err(StatusCode::InvalidArgument);
-    }
+    require_non_negative(data.size_x, "size_x")?;
+    require_non_negative(data.size_y, "size_y")?;
     Ok(())
 }
 
@@ -83,39 +77,14 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, FfiBillboardRenderer>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(pending) = crate::overlays::overlay_get_billboard_renderer(e)
-        {
-            out.write(ffi_from_pending_billboard_renderer(&pending));
-            return StatusCode::Ok;
-        }
-        match world.get_component::<BillboardRenderer>(e) {
-            Some(renderer) => {
-                out.write(FfiBillboardRenderer::from(renderer.clone()));
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no BillboardRenderer");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    read_overlaid_or_component::<BillboardRenderer, _, PendingBillboardRenderer>(
+        entity,
+        "acacia.billboard_renderer",
+        "entity has no BillboardRenderer",
+        out,
+        |pending| ffi_from_pending_billboard_renderer(&pending),
+        |renderer| FfiBillboardRenderer::from(renderer.clone()),
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -129,43 +98,21 @@ pub extern "C" fn acacia_billboard_renderer_set(entity: FfiEntity, data: In<'_, 
         return status;
     }
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            crate::overlays::overlay_record_billboard_renderer(e, pending_billboard_renderer_from_ffi(&ffi_renderer));
+    write_overlaid_or_enqueue(
+        entity,
+        "acacia.billboard_renderer",
+        pending_billboard_renderer_from_ffi(&ffi_renderer),
+        move |e| {
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::Render3dCommand::SetBillboardRenderer {
                     entity: e,
                     data: ffi_renderer,
                 },
             );
+        },
+        move |world, e| {
+            write_billboard_renderer(world, e, &ffi_renderer);
             StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        write_billboard_renderer(world, e, &ffi_renderer);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        },
+    )
 }

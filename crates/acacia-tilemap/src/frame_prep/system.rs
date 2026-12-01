@@ -273,7 +273,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         if let Some(atlas_id) = (|| {
             let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = canonical_tileset_handle(server.as_deref(), tilemap.tileset());
+            let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset());
             let tileset = tileset_handle.get()?;
             let atlas_id = tileset.atlas.id();
             if atlas_id == AssetId::NIL {
@@ -304,7 +304,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         };
         let tileset_asset = tilemap.tileset().id();
         let server = world.get_resource::<AssetServer>();
-        let tileset_handle = canonical_tileset_handle(server.as_deref(), tilemap.tileset());
+        let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset());
         let Some(tileset) = tileset_handle.get() else {
             continue;
         };

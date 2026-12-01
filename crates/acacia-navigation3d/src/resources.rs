@@ -9,11 +9,11 @@ use acacia_ecs::Resource;
 use glam::Vec3;
 use hashbrown::HashMap;
 
+use crate::NavPath3D;
 use crate::bake::carve::carve_navmesh;
 use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area_modifiers_from_world};
 use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
-use crate::path::NavPath3D;
 use crate::pathfind;
 use crate::query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
 use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};

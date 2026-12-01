@@ -6,40 +6,22 @@ use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
+pub(super) use acacia_scripting_core::ffi::access::{read_world as with_world, with_component_or_report};
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{TileCell, Tilemap2D, TilemapBoundsError, Tileset, canonical_tileset_handle};
+use acacia_tilemap::{TileCell, Tilemap2D, TilemapBoundsError, Tileset};
 use glam::IVec2;
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,
     f: impl FnOnce(&World, acacia_core::Entity, &Tilemap2D) -> StatusCode,
 ) -> StatusCode {
-    let result = with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(tilemap) = world.get_component::<Tilemap2D>(e) else {
-            set_last_error("entity has no Tilemap2D");
-            return StatusCode::ComponentNotFound;
-        };
-        f(world, e, &tilemap)
-    });
-    match result {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    with_component_or_report::<Tilemap2D>(entity, "entity has no Tilemap2D", f)
 }
 
 pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap2D) -> Result<Arc<Tileset>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
-    match canonical_tileset_handle(server.as_deref(), tilemap.tileset()).get() {
+    match AssetServer::canonical_handle(server.as_deref(), tilemap.tileset()).get() {
         Some(tileset) => Ok(tileset),
         None => {
             set_last_error("tileset asset is not loaded");

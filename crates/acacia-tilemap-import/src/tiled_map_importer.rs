@@ -28,16 +28,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-use acacia_core::AssetId;
-use acacia_node::NodeDimension;
-use acacia_node::file::{COMPONENT_FIELDS_FIELD, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D};
+use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D};
+use acacia_node::{NodeDimension, stable_component_payload, stable_node_uuid};
 use acacia_tilemap::tilemap::Projection;
-use uuid::Uuid;
 
 use crate::tiled_map::{Layer, ObjectShape, TiledMap};
 
@@ -166,7 +163,8 @@ impl Importer for TiledMapImporter {
                         ),
                     ),
                 ],
-            )?;
+            )
+            .map_err(AssetRegistryError::Import)?;
 
             let mut components = acacia_binary::Table::new();
             components.insert(tilemap_key, tilemap_payload);
@@ -253,7 +251,8 @@ impl Importer for TiledMapImporter {
 
                 if let Some(fields) = collider_fields {
                     let (collider_key, collider_payload) =
-                        stable_component_payload("acacia.physics2d.Collider2D", &fields)?;
+                        stable_component_payload("acacia.physics2d.Collider2D", &fields)
+                            .map_err(AssetRegistryError::Import)?;
                     components.insert(collider_key, collider_payload);
                 }
 
@@ -343,14 +342,6 @@ fn parse_tiled_map(text: &str, _ext: &str) -> Result<TiledMap, crate::tiled_map:
     crate::tiled_map::from_str(text)
 }
 
-/// Derive a deterministic `Uuid` for a node within this map import.
-fn stable_node_uuid(asset_id: AssetId, fragment: &str) -> Uuid {
-    Uuid::new_v5(
-        &Uuid::NAMESPACE_URL,
-        format!("acacia://node/{asset_id}#{fragment}").as_bytes(),
-    )
-}
-
 /// Encode Tiled object points as the `[x, y]` array list a Collider2D
 /// `vertices` or `points` field holds.
 fn point_list_value(points: &[[f64; 2]]) -> acacia_binary::Value {
@@ -362,30 +353,6 @@ fn point_list_value(points: &[[f64; 2]]) -> acacia_binary::Value {
             })
             .collect(),
     )
-}
-
-/// Encode a component payload in the canonical `stable_component_payload`
-/// format used by `fbx_importer.rs`. Fields are keyed by `FieldId` (derived
-/// from `component_key + "." + field_path`).
-fn stable_component_payload(
-    component_key: &str,
-    fields: &[(&str, acacia_binary::Value)],
-) -> Result<(String, acacia_binary::Value), AssetRegistryError> {
-    let key = DescriptorKey::new(component_key)
-        .map_err(|err| AssetRegistryError::Import(format!("invalid component key: {err}")))?;
-    let mut encoded_fields = acacia_binary::Table::new();
-    for (field_path, value) in fields {
-        encoded_fields.insert(
-            FieldId::from_component_field(&key, field_path).to_string(),
-            value.clone(),
-        );
-    }
-    let mut payload = acacia_binary::Table::new();
-    payload.insert(
-        COMPONENT_FIELDS_FIELD.to_string(),
-        acacia_binary::Value::Table(encoded_fields),
-    );
-    Ok((key.descriptor_id().to_string(), acacia_binary::Value::Table(payload)))
 }
 
 // ---------------------------------------------------------------------------

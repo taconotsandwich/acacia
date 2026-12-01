@@ -3,7 +3,7 @@ use acacia_asset::{
     ImportActionIdentity, ImportAnalyzeRequest, ImportExecuteRequest, ImportPrimaryInput, ImporterActionIdentity,
     ImporterImplementation, hash_bytes,
 };
-use acacia_model_import::ModelImportSettings;
+use acacia_model_import::{CameraProjection, ModelImportSettings};
 
 fn document(json: &str) -> Document {
     gltf::Gltf::from_slice(json.as_bytes())

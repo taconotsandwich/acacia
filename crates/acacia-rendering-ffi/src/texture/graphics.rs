@@ -7,7 +7,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
-use super::gpu_resources::RemovedTextureGpuResources;
+use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 
 /// Blit (copy) a source runtime texture to a destination render texture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -39,9 +39,10 @@ fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> Stat
         )
     };
 
-    let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+    let mut gpu_resources =
+        RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
     let world = &mut *gpu_resources.world;
-    let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.texture_store.as_mut()) else {
+    let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) else {
         set_last_error("graphics blit requires GPU resources");
         return StatusCode::InternalError;
     };

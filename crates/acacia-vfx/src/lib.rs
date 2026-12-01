@@ -86,7 +86,9 @@ pub mod unstable {
         pub use crate::buffer::ParticleVec;
         pub use crate::compiled::CompiledEffectCache;
         pub use crate::emitter::system;
-        pub use crate::emitter::{AuthoredParticleSystem, EmitterCore, ParticleSystemComponent};
+        pub use crate::emitter::{
+            AuthoredParticleSystem, EmitterCore, ParticleSystemAuthored, ParticleSystemComponent,
+        };
         pub use crate::events::kit::ParticleEvents;
         pub use crate::events::{CollisionHit, CollisionProvider};
         pub use crate::geometry::VfxGeometryVertex;
@@ -95,7 +97,7 @@ pub mod unstable {
             MESH_TRIANGLE_GPU_STRIDE, MeshSampleDataCache, MeshTriangleGpu, SurfaceSamples, VfxMeshSource,
         };
         pub use crate::node_descriptors::{ParticleSystemDescriptor, register_particle_system_descriptor};
-        pub use crate::plugin::PARTICLE_BUDGET_ACCOUNT_SET;
+        pub use crate::plugin::{PARTICLE_BUDGET_ACCOUNT_SET, build_particle_plugin, build_particle_render_plugin};
         pub use crate::render::{VfxViewCamera, VfxViewDescriptor, VfxViewRegistry, VfxViewUniform, register_vfx_view};
         #[cfg(not(target_arch = "wasm32"))]
         pub use crate::render_gpu::read_gpu_pool;

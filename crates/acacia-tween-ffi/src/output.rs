@@ -1,12 +1,11 @@
 use super::error::{boundary, status};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, raw_arc};
 use acacia_scripting_core::{abi::ArgError, report};
 use acacia_tween::{
     TweenError,
     output::{OutputState, registry},
 };
-use std::sync::Arc;
 
 /// Allocate retained output value storage without accessing an engine world.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -39,7 +38,7 @@ pub extern "C" fn acacia_tween_output_create(
         };
         registry::register(&state);
         id.write(state.id);
-        lease.write(Arc::into_raw(state).cast_mut().cast());
+        lease.write(acacia_scripting_core::abi::raw_arc::into_raw(state));
         StatusCode::Ok
     })
 }
@@ -51,16 +50,11 @@ pub extern "C" fn acacia_tween_output_create(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_output_release(lease: *mut u8) -> StatusCode {
     boundary(|| {
-        let pointer = lease.cast::<OutputState>();
-        if pointer.is_null() {
-            return StatusCode::Ok;
+        // SAFETY: caller transfers at most one live Arc ownership from output_create.
+        match unsafe { raw_arc::release::<OutputState>(lease) } {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => report("lease", err),
         }
-        if !pointer.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller transfers exactly one live Arc ownership.
-        drop(unsafe { Arc::from_raw(pointer) });
-        StatusCode::Ok
     })
 }
 

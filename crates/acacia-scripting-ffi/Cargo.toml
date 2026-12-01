@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+test-support = []
 dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",

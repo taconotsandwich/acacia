@@ -1,7 +1,7 @@
 use acacia_scripting_core::abi::slice;
-use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::abi::{In, Out, raw_arc, required};
 use acacia_scripting_core::{abi::ArgError, report};
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::atomic::Ordering;
 
 use acacia_scripting_core::{
     StatusCode,
@@ -344,7 +344,7 @@ pub extern "C" fn acacia_tween_playback_observe(
                 {
                     return StatusCode::InvalidArgument;
                 }
-                out_lease.write(Arc::into_raw(lease).cast_mut().cast());
+                out_lease.write(raw_arc::into_raw(lease));
                 StatusCode::Ok
             }
             Ok(None) => StatusCode::Ok,
@@ -363,16 +363,11 @@ pub extern "C" fn acacia_tween_playback_observe(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_lease_release(lease: *mut u8) -> StatusCode {
     boundary(|| {
-        if lease.is_null() {
-            return StatusCode::Ok;
+        // SAFETY: caller transfers its one live Arc ownership back at most once.
+        match unsafe { raw_arc::release::<PlaybackLease>(lease) } {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => report("lease", err),
         }
-        let lease = lease.cast::<PlaybackLease>();
-        if !lease.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller transfers its one live Arc ownership back exactly once.
-        drop(unsafe { Arc::from_raw(lease) });
-        StatusCode::Ok
     })
 }
 
@@ -389,15 +384,13 @@ pub unsafe extern "C" fn acacia_tween_lease_snapshot(
     output: Out<'_, TweenSnapshotFfi>,
 ) -> StatusCode {
     boundary(|| {
-        let lease = lease.cast::<PlaybackLease>();
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        if lease.is_null() || !lease.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
         // SAFETY: live Arc ownership keeps this shared lease valid for the call.
-        let lease = unsafe { &*lease };
+        let Some(lease) = (unsafe { raw_arc::borrow::<PlaybackLease>(lease) }) else {
+            return StatusCode::InvalidArgument;
+        };
         let snapshot = lease.snapshot();
         output.write(snapshot.into());
         StatusCode::Ok
@@ -413,17 +406,11 @@ pub unsafe extern "C" fn acacia_tween_lease_snapshot(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_lease_control(lease: *const u8, operation: u8) -> StatusCode {
     boundary(|| {
-        let pointer = lease.cast::<PlaybackLease>();
-        if pointer.is_null() || !pointer.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller's owned lease remains alive. A new Arc reference pins it
+        // SAFETY: caller's owned lease remains alive across retain, pinning it
         // across retirement's notifications without borrowing it mutably.
-        unsafe {
-            Arc::increment_strong_count(pointer);
-        }
-        // SAFETY: consumes only the additional reference created immediately above.
-        let lease = unsafe { Arc::from_raw(pointer) };
+        let Some(lease) = (unsafe { raw_arc::retain::<PlaybackLease>(lease) }) else {
+            return StatusCode::InvalidArgument;
+        };
         match operation {
             7 => lease.cancel_requested.store(true, Ordering::Release),
             8 => {

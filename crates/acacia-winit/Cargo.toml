@@ -19,7 +19,6 @@ frame-capture = ["dep:png", "dep:pollster"]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-core = { path = "../acacia-core" }
 acacia-window = { path = "../acacia-window" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 # The window backend only needs raw device contracts. Action mapping and the

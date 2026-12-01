@@ -17,10 +17,7 @@
 
 use std::time::Instant;
 
-use acacia_asset::{
-    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
-    ImporterSettingsSchema,
-};
+use acacia_asset::{AssetRegistryError, ImporterSettingField, ImporterSettings, ImporterSettingsSchema};
 use acacia_video_ffmpeg::TranscodeOptions;
 use serde::Deserialize;
 
@@ -179,104 +176,46 @@ pub fn video_import_settings_schema() -> ImporterSettingsSchema {
     ImporterSettingsSchema::new_versioned_v1([
         (
             "mode",
-            ImporterSettingField::new(
-                ImporterSettingType::Choice {
-                    values: ["auto", "preserve", "transcode"]
-                        .into_iter()
-                        .map(str::to_string)
-                        .collect(),
-                },
-                ImporterSettingValue::String("auto".to_string()),
-            )
-            .expect("video import-mode setting must be valid"),
+            ImporterSettingField::choice("auto", &["auto", "preserve", "transcode"])
+                .expect("video import-mode setting must be valid"),
         ),
         (
             "validation",
-            ImporterSettingField::new(
-                ImporterSettingType::Choice {
-                    values: ["full", "header"].into_iter().map(str::to_string).collect(),
-                },
-                ImporterSettingValue::String("full".to_string()),
-            )
-            .expect("video validation setting must be valid"),
+            ImporterSettingField::choice("full", &["full", "header"]).expect("video validation setting must be valid"),
         ),
         (
             "max_import_seconds",
-            ImporterSettingField::new(
-                ImporterSettingType::Float {
-                    minimum: Some(0.0),
-                    maximum: None,
-                },
-                // Zero means no deadline; the default stays inside the worker
-                // request timeout so the importer can report its own failure.
-                ImporterSettingValue::Float(DEFAULT_MAX_IMPORT_SECONDS),
-            )
-            .expect("video max-import-time setting must be valid"),
+            // Zero means no deadline; the default stays inside the worker
+            // request timeout so the importer can report its own failure.
+            ImporterSettingField::float(DEFAULT_MAX_IMPORT_SECONDS, Some(0.0), None)
+                .expect("video max-import-time setting must be valid"),
         ),
-        (
-            "reject_unsupported_profile",
-            ImporterSettingField::new(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(true))
-                .expect("video profile-refusal setting must be valid"),
-        ),
-        (
-            "keep_audio",
-            ImporterSettingField::new(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(true))
-                .expect("video keep-audio setting must be valid"),
-        ),
+        ("reject_unsupported_profile", ImporterSettingField::boolean(true)),
+        ("keep_audio", ImporterSettingField::boolean(true)),
         (
             "max_width",
-            ImporterSettingField::new(
-                ImporterSettingType::Integer {
-                    minimum: Some(1),
-                    maximum: Some(i64::from(u32::MAX)),
-                },
-                ImporterSettingValue::Integer(i64::from(limits.max_width)),
-            )
-            .expect("video max-width setting must be valid"),
+            ImporterSettingField::integer(i64::from(limits.max_width), Some(1), Some(i64::from(u32::MAX)))
+                .expect("video max-width setting must be valid"),
         ),
         (
             "max_height",
-            ImporterSettingField::new(
-                ImporterSettingType::Integer {
-                    minimum: Some(1),
-                    maximum: Some(i64::from(u32::MAX)),
-                },
-                ImporterSettingValue::Integer(i64::from(limits.max_height)),
-            )
-            .expect("video max-height setting must be valid"),
+            ImporterSettingField::integer(i64::from(limits.max_height), Some(1), Some(i64::from(u32::MAX)))
+                .expect("video max-height setting must be valid"),
         ),
         (
             "max_duration_seconds",
-            ImporterSettingField::new(
-                ImporterSettingType::Float {
-                    minimum: Some(0.0),
-                    maximum: None,
-                },
-                ImporterSettingValue::Float(limits.max_duration),
-            )
-            .expect("video max-duration setting must be valid"),
+            ImporterSettingField::float(limits.max_duration, Some(0.0), None)
+                .expect("video max-duration setting must be valid"),
         ),
         (
             "max_output_width",
-            ImporterSettingField::new(
-                ImporterSettingType::Integer {
-                    minimum: Some(2),
-                    maximum: Some(i64::from(u32::MAX)),
-                },
-                ImporterSettingValue::Integer(i64::from(u32::MAX)),
-            )
-            .expect("video max-output-width setting must be valid"),
+            ImporterSettingField::integer(i64::from(u32::MAX), Some(2), Some(i64::from(u32::MAX)))
+                .expect("video max-output-width setting must be valid"),
         ),
         (
             "max_output_height",
-            ImporterSettingField::new(
-                ImporterSettingType::Integer {
-                    minimum: Some(2),
-                    maximum: Some(i64::from(u32::MAX)),
-                },
-                ImporterSettingValue::Integer(i64::from(u32::MAX)),
-            )
-            .expect("video max-output-height setting must be valid"),
+            ImporterSettingField::integer(i64::from(u32::MAX), Some(2), Some(i64::from(u32::MAX)))
+                .expect("video max-output-height setting must be valid"),
         ),
     ])
     .expect("video importer settings schema must be valid")

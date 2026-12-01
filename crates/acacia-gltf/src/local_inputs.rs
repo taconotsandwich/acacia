@@ -2,7 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
-use acacia_model_import::{ModelSourceDependency, canonical_model_source_input, canonical_model_texture_reference};
+use acacia_import_core::canonical_source_input;
+use acacia_model_import::{ModelSourceDependency, canonical_model_texture_reference};
 use base64::Engine;
 
 use crate::frontend::ResolvedImage;
@@ -66,7 +67,7 @@ pub(crate) fn resolve_gltf_dependencies(
 }
 
 fn parse_gltf_source(source: &Path, asset_root: &Path) -> Result<ParsedGltf, AssetRegistryError> {
-    let source_path = canonical_model_source_input(source, asset_root, "glTF source")?;
+    let source_path = canonical_source_input(source, asset_root, "model asset root", "glTF source")?;
     let source_bytes = fs::read(&source_path)?;
     let parsed = gltf::Gltf::from_slice(&source_bytes)
         .map_err(|error| AssetRegistryError::Import(format!("glTF parse error: {error}")))?;
@@ -218,7 +219,12 @@ fn resolve_external_uri_path(
         base.ok_or_else(|| AssetRegistryError::Import(format!("glTF {kind} URI has no source directory: {uri}")))?
             .join(candidate)
     };
-    let path = canonical_model_source_input(&candidate, asset_root, &format!("glTF {kind} URI '{uri}'"))?;
+    let path = canonical_source_input(
+        &candidate,
+        asset_root,
+        "model asset root",
+        &format!("glTF {kind} URI '{uri}'"),
+    )?;
     Ok(Some(path))
 }
 

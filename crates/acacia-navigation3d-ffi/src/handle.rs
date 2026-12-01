@@ -1,11 +1,10 @@
+use crate::agent::{vec3_from_ffi, vec3_to_ffi};
+use crate::registry;
+use acacia_navigation_ffi::query::write_path_into_buffer;
+use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, ffi_bool};
 use acacia_scripting_core::abi::{Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, report};
-
-use crate::registry;
-use crate::status::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, TRUNCATED, ffi_bool};
-
-use crate::managed::vec3_from_ffi;
 
 /// Allocate a new tiled navmesh and return its opaque handle. Returns 0 if
 /// `tile_size` is not strictly positive.
@@ -123,13 +122,13 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
         }
     };
     let path = query.find_path(vec3_from_ffi(start), vec3_from_ffi(goal));
-    let waypoints = path.waypoints();
-    for (slot, &waypoint) in out.iter_mut().zip(waypoints) {
-        slot.write(waypoint.into());
-    }
-    let total = waypoints.len() as u32;
-    out_count.write(total);
-    out_is_complete.write(u8::from(path.is_complete()));
-    out_total_length.write(path.total_length());
-    if total > out_capacity { TRUNCATED } else { total as i32 }
+    write_path_into_buffer(
+        &path,
+        out,
+        out_capacity,
+        out_count,
+        out_is_complete,
+        out_total_length,
+        vec3_to_ffi,
+    )
 }

@@ -13,7 +13,6 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-import-core = { path = "../acacia-import-core", default-features = false, features = ["model-textures"] }
 acacia-model-import = { path = "../acacia-model-import" }
 acacia-ufbx = { path = "../acacia-ufbx" }
-ufbx = { workspace = true }
 
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }

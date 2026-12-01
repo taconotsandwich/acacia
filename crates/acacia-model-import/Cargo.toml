@@ -22,7 +22,6 @@ acacia-core = { path = "../acacia-core" }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
-acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-xatlas = { path = "../acacia-xatlas", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
@@ -32,10 +31,10 @@ serde = { workspace = true, features = ["derive"] }
 # compiled `acacia_binary` artifact the runtime loads.
 toml = { workspace = true, features = ["parse"] }
 toml_edit = { workspace = true }
-uuid = { workspace = true }
 image.workspace = true
 
 [dev-dependencies]
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core" }
@@ -43,6 +42,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"] }
 glam = { workspace = true }
 tempfile = { workspace = true }
+uuid = { workspace = true }
 
 [lints]
 workspace = true

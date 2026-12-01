@@ -9,8 +9,8 @@ use std::sync::Arc;
 use glam::Vec3;
 use hashbrown::HashSet;
 
+use crate::NavPath3D;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use crate::path::NavPath3D;
 use crate::pathfind;
 use acacia_navigation::area::MAX_AREAS;
 

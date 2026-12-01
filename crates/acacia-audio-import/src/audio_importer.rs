@@ -22,51 +22,25 @@ pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
     ImporterSettingsSchema::new([
         (
             "ambisonic_format",
-            ImporterSettingField::new(
-                ImporterSettingType::Choice {
-                    values: ["auto", "none", "ambix", "fuma"]
-                        .into_iter()
-                        .map(str::to_string)
-                        .collect(),
-                },
-                ImporterSettingValue::String("auto".to_string()),
-            )
-            .expect("ambisonic format setting must be valid"),
+            ImporterSettingField::choice("auto", &["auto", "none", "ambix", "fuma"])
+                .expect("ambisonic format setting must be valid"),
         ),
         (
             "load_type",
-            ImporterSettingField::new(
-                ImporterSettingType::Choice {
-                    values: ["auto", "buffer", "streaming"]
-                        .into_iter()
-                        .map(str::to_string)
-                        .collect(),
-                },
-                ImporterSettingValue::String("auto".to_string()),
-            )
-            .expect("audio load-type setting must be valid"),
+            ImporterSettingField::choice("auto", &["auto", "buffer", "streaming"])
+                .expect("audio load-type setting must be valid"),
         ),
         (
             "conversion_profile",
-            ImporterSettingField::new(
-                ImporterSettingType::Optional {
-                    value: Box::new(ImporterSettingType::String),
-                    default: ImporterSettingValue::String(String::new()),
-                },
-                ImporterSettingValue::String(String::new()),
-            )
-            .expect("audio conversion-profile setting must be valid"),
+            ImporterSettingField::optional(
+                ImporterSettingField::new(ImporterSettingType::String, ImporterSettingValue::String(String::new()))
+                    .expect("audio conversion-profile inner setting must be valid"),
+            ),
         ),
         (
             "streaming_threshold_seconds",
-            ImporterSettingField::new(
-                ImporterSettingType::Float {
-                    minimum: Some(0.0),
-                    maximum: None,
-                },
-                ImporterSettingValue::Float(DEFAULT_STREAMING_THRESHOLD_SECONDS),
-            )
-            .expect("audio streaming-threshold setting must be valid"),
+            ImporterSettingField::float(DEFAULT_STREAMING_THRESHOLD_SECONDS, Some(0.0), None)
+                .expect("audio streaming-threshold setting must be valid"),
         ),
     ])
     .expect("audio importer settings schema must be valid")
@@ -264,12 +238,6 @@ impl Importer for AudioImporter {
         //
         // The pipeline keys the cache directory by exact target, so we
         // route through `ctx.cache_path` to land in the correct subdirectory.
-        let output_path_str = ctx.output_path(ctx.asset_id());
-        let output_path = Path::new(&output_path_str).to_path_buf();
-        if let Some(parent) = output_path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-
         let mut data: Vec<u8> =
             Vec::with_capacity(acacia_audio_codec::stream::imported::IMPORTED_AUDIO_HEADER_LEN + audio_bytes.len());
         write_imported_audio_header(
@@ -285,16 +253,11 @@ impl Importer for AudioImporter {
         .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
         data.extend_from_slice(&audio_bytes);
 
-        fs::write(&output_path, &data)?;
-        Ok(ImportResult::single(
-            ctx.asset_id(),
-            <acacia_audio_core::clip::AudioClip as acacia_core::Asset>::TYPE_NAME,
-            output_path.to_string_lossy().to_string(),
-            ctx.asset_dependencies()
-                .iter()
-                .map(acacia_asset::ImportAssetDependency::asset_id)
-                .collect(),
-        ))
+        acacia_import_core::typed::write_payload(
+            ctx,
+            <acacia_audio_core::clip::AudioClip as acacia_core::Asset>::TYPE_NAME.to_string(),
+            &data,
+        )
     }
 }
 

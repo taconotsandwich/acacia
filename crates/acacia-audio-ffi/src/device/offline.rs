@@ -11,25 +11,23 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::ffi_types::{FfiAudioClipAnalysisOptions, FfiAudioClipAnalysisProgress};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, HandleTable, In, Out};
+use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::handle_tables::SyncHandleTable;
 
 use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_analysis::{AudioClipAnalysis, AudioClipAnalysisProgress};
 
 type Job = Arc<Mutex<AudioClipAnalysis>>;
-static JOBS: Mutex<HandleTable<Job>> = Mutex::new(HandleTable::new());
+static JOBS: SyncHandleTable<Job> = SyncHandleTable::new();
 
 fn with_job<T>(
     id: u64,
     operation: impl FnOnce(&mut AudioClipAnalysis) -> Result<T, acacia_audio_core::AudioError>,
 ) -> Result<T, StatusCode> {
     let job = JOBS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(id)
-        .cloned()
+        .get_cloned(id)
         .ok_or_else(|| value::invalid("unknown or released clip analysis"))?;
     let mut job = job.lock().unwrap_or_else(PoisonError::into_inner);
     operation(&mut job).map_err(status_from_audio_error)
@@ -83,11 +81,7 @@ pub extern "C" fn acacia_audio_analysis_create(
         Ok(analysis) => analysis,
         Err(error) => return status_from_audio_error(error),
     };
-    let id = JOBS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(Arc::new(Mutex::new(analysis)));
-    let Some(id) = id else {
+    let Some(id) = JOBS.insert(Arc::new(Mutex::new(analysis))) else {
         return value::invalid("clip analysis handle space exhausted");
     };
     out.write(id);
@@ -134,8 +128,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_get_error(id: u64, out: *mut u8, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_release(id: u64) -> StatusCode {
-    let removed = JOBS.lock().unwrap_or_else(PoisonError::into_inner).remove(id);
-    if removed.is_some() {
+    if JOBS.remove(id).is_some() {
         StatusCode::Ok
     } else {
         value::invalid("unknown or released clip analysis")

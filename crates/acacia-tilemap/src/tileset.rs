@@ -16,7 +16,7 @@ use acacia_core::Aabb2D;
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 use serde::Deserialize;
@@ -26,22 +26,6 @@ use serde::Serialize;
 // ---------------------------------------------------------------------------
 // Runtime types (no serde — these hold Handle<T>)
 // ---------------------------------------------------------------------------
-
-/// Resolve a tilemap's tileset handle to the one that actually carries data.
-pub fn canonical_tileset_handle(server: Option<&AssetServer>, handle: &Handle<Tileset>) -> Handle<Tileset> {
-    // A handle that already carries loaded data (baked into a node file, or set
-    // up directly in tests) is authoritative. Only a bare runtime handle whose
-    // payload lives in the server's canonical table needs server resolution.
-    if handle.get().is_some() {
-        return handle.clone();
-    }
-    match server {
-        Some(server) => server
-            .get_handle::<Tileset>(handle.id())
-            .unwrap_or_else(|| server.load::<Tileset>(handle.id())),
-        None => handle.clone(),
-    }
-}
 
 /// Per-tile collision shape baked into a [`Tileset`].
 ///

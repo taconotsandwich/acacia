@@ -215,6 +215,7 @@ dependencies = [
  "acacia-ui-shader-aot",
  "acacia-ui-text",
  "acacia-validation",
+ "acacia-value",
  "acacia-vfx",
  "acacia-vfx-shader-aot",
  "acacia-video",
@@ -320,7 +321,6 @@ dependencies = [
  "acacia-render2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "glam 0.34.2",
  "toml",
  "tracing",
  "uuid",
@@ -1257,6 +1257,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-audio",
  "acacia-audio-session-editor",
+ "acacia-core",
  "acacia-editor-build",
  "acacia-editor-protocol",
  "acacia-editor-rs",
@@ -1670,6 +1671,7 @@ dependencies = [
 name = "acacia-collections"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "glam 0.34.2",
  "insta",
  "parry3d",
@@ -1684,6 +1686,7 @@ name = "acacia-collections-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-collections",
+ "acacia-core",
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "glam 0.34.2",
@@ -1696,6 +1699,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-gpu",
+ "acacia-rendering-ffi",
  "acacia-scripting-core",
  "acacia-shader",
 ]
@@ -2648,7 +2652,6 @@ dependencies = [
  "acacia-node",
  "acacia-ufbx",
  "tempfile",
- "ufbx",
 ]
 
 [[package]]
@@ -3422,6 +3425,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-loader",
  "bytemuck",
+ "glam 0.34.2",
  "meshopt",
  "serde",
 ]
@@ -3496,6 +3500,7 @@ dependencies = [
 name = "acacia-navigation-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-navigation",
@@ -3539,6 +3544,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-navigation",
+ "acacia-navigation-ffi",
  "acacia-navigation2d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -3593,6 +3599,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-navigation",
+ "acacia-navigation-ffi",
  "acacia-navigation3d",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -3706,7 +3713,6 @@ dependencies = [
  "acacia-ufbx",
  "image",
  "tempfile",
- "ufbx",
 ]
 
 [[package]]
@@ -3744,19 +3750,15 @@ dependencies = [
 name = "acacia-particles2d-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-app",
- "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
- "acacia-loader",
  "acacia-particles2d",
+ "acacia-rendering-ffi",
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "acacia-vfx",
  "glam 0.34.2",
- "uuid",
 ]
 
 [[package]]
@@ -3786,19 +3788,15 @@ dependencies = [
 name = "acacia-particles3d-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-app",
- "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
- "acacia-loader",
  "acacia-particles3d",
+ "acacia-rendering-ffi",
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
- "acacia-vfx",
  "glam 0.34.2",
- "uuid",
 ]
 
 [[package]]
@@ -4269,6 +4267,7 @@ dependencies = [
 name = "acacia-rendering-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -4280,6 +4279,8 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-scripting-ffi",
  "acacia-shader",
+ "acacia-vfx",
+ "glam 0.34.2",
  "serde",
  "serde_json",
  "toml",
@@ -4428,6 +4429,7 @@ dependencies = [
  "acacia-test",
  "acacia-tween",
  "acacia-tweening-editor",
+ "acacia-value",
  "acacia-world-hydrate",
  "criterion",
  "glam 0.34.2",
@@ -5552,6 +5554,7 @@ dependencies = [
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-style",
+ "acacia-value",
  "acacia-window",
  "criterion",
  "crossbeam-channel",
@@ -5580,6 +5583,7 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-scripting-core",
  "acacia-tween",
+ "acacia-value",
  "crossbeam-channel",
  "glam 0.34.2",
  "serde_json",
@@ -5603,6 +5607,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-mount",
  "acacia-ui-style",
+ "acacia-value",
  "acacia-window",
  "glam 0.34.2",
  "serde_json",
@@ -5849,6 +5854,7 @@ dependencies = [
 name = "acacia-ui-layout"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ui-style",
  "bitflags 2.13.2",
  "taffy",
@@ -5994,6 +6000,16 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "acacia-value"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

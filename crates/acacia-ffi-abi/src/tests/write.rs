@@ -1,7 +1,7 @@
 use core::mem::MaybeUninit;
 use core::ptr;
 
-use crate::{Copied, copy_exact, copy_truncating, out_slice};
+use crate::{Copied, copy_exact, copy_truncating, out_slice, write_iter};
 
 /// Runs `write` over an output view of `buf`, the way an export sees a C#
 /// buffer, and returns what it copied with the buffer afterwards.
@@ -57,4 +57,19 @@ fn a_sizing_query_with_a_null_buffer_reports_the_required_length() {
     // SAFETY: A zero length is empty without reading the null pointer.
     let out = unsafe { out_slice(ptr::null_mut::<u8>(), 0i32) }.expect("an empty buffer");
     assert_eq!(copy_truncating(out, "h\u{e9}llo".as_bytes()).required, 6);
+}
+
+#[test]
+fn write_iter_copies_prefix_until_buffer_or_iterator_ends() {
+    let mut short = [MaybeUninit::<u32>::uninit(); 3];
+    assert_eq!(write_iter(&mut short, [10_u32, 20, 30, 40]), 3);
+    // SAFETY: `write_iter` initialized all 3 slots in `short`.
+    let values = short.map(|slot| unsafe { slot.assume_init() });
+    assert_eq!(values, [10, 20, 30]);
+
+    let mut long = [MaybeUninit::new(99_u32); 4];
+    assert_eq!(write_iter(&mut long, [1_u32, 2]), 2);
+    // SAFETY: all slots in `long` were initialized (first 2 overwritten, last 2 kept at 99).
+    let tail = long.map(|slot| unsafe { slot.assume_init() });
+    assert_eq!(tail, [1, 2, 99, 99]);
 }

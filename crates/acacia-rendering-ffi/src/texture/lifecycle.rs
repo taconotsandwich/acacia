@@ -1,4 +1,4 @@
-use super::gpu_resources::RemovedTextureGpuResources;
+use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_ecs::World;
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
@@ -80,10 +80,10 @@ pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> St
 /// Destroy `handle` and the GPU texture backing it, if any. False when no
 /// texture lives under the handle.
 pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool {
-    let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
+    let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
     let world = &mut *gpu_resources.world;
     let reg = world.resource_mut::<Tex2DRegistry>();
-    if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
+    if let Some(texture_store) = gpu_resources.textures.as_mut() {
         reg.destroy_with_gpu_texture(handle, texture_store)
     } else {
         reg.destroy(handle)
@@ -94,10 +94,11 @@ pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool
 /// when the world has a GPU; without one, mark the pixels for the upload that
 /// follows once it does.
 pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> StatusCode {
-    let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+    let mut gpu_resources =
+        RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
     let world = &mut *gpu_resources.world;
     let reg = world.resource_mut::<Tex2DRegistry>();
-    if let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.texture_store.as_mut()) {
+    if let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) {
         if reg.ensure_gpu_texture(handle, gpu, texture_store).is_some() {
             StatusCode::Ok
         } else {

@@ -1,6 +1,7 @@
 use super::*;
 use acacia_app::App;
-use acacia_core::Aabb2D;
+use acacia_core::{Aabb2D, Asset};
+use acacia_loader::Handle;
 use acacia_render2d::Sprite;
 use glam::Vec2;
 

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::ImportExecuteRequest;
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};

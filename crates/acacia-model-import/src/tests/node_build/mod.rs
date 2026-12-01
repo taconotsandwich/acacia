@@ -1,6 +1,8 @@
 #[cfg(feature = "lights")]
 use std::f32::consts::PI;
 
+use acacia_api_desc::{DescriptorKey, FieldId};
+
 use super::*;
 
 mod names;

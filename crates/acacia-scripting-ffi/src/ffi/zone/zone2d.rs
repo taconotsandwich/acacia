@@ -1,10 +1,10 @@
 //! A `Zone2D`'s authored fields across the scripting boundary.
 
-use acacia_scripting_core::abi::{In, Out, required};
-use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
+use acacia_scripting_core::abi::{In, Out};
+use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode};
 use acacia_zone::{Zone2D, ZoneShape2D};
 
-use super::{check_common, invalid, is_length, profile_bytes, profile_id, read_zone, write_zone};
+use super::{check_zone_fields, invalid_shape, profile_bytes, read_zone, set_zone};
 
 const MISSING: &str = "entity has no Zone2D";
 
@@ -14,15 +14,16 @@ fn decode(data: &FfiZone2D) -> Result<ZoneShape2D, StatusCode> {
         FfiZoneShape2D::GLOBAL => ZoneShape2D::Global,
         FfiZoneShape2D::RECT => ZoneShape2D::Rect,
         FfiZoneShape2D::CIRCLE => ZoneShape2D::Circle,
-        _ => return Err(invalid("shape must be 0 (Global), 1 (Rect) or 2 (Circle)")),
+        _ => return invalid_shape("shape must be 0 (Global), 1 (Rect) or 2 (Circle)"),
     };
-    if !data.rect_size.is_finite() || data.rect_size.min_element() < 0.0 {
-        return Err(invalid("rect_size must be finite and not negative"));
-    }
-    if !is_length(data.circle_radius) {
-        return Err(invalid("circle_radius must be finite and not negative"));
-    }
-    check_common(data.blend_distance, data.weight)?;
+    check_zone_fields(
+        data.rect_size.is_finite() && data.rect_size.min_element() >= 0.0,
+        "rect_size",
+        data.circle_radius,
+        "circle_radius",
+        data.blend_distance,
+        data.weight,
+    )?;
     Ok(shape)
 }
 
@@ -55,27 +56,21 @@ pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone2d_set(entity: FfiEntity, data: In<'_, FfiZone2D>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    let shape = match decode(&data) {
-        Ok(shape) => shape,
-        Err(status) => return status,
-    };
-    write_zone::<Zone2D>(
+    set_zone::<Zone2D, _, _>(
         entity,
+        data,
         MISSING,
+        decode,
         |zone| zone.profile.id(),
-        profile_id(data.profile),
-        |zone, profile| {
+        |d| d.profile,
+        |zone, shape, d, profile| {
             zone.shape = shape;
-            zone.rect_size = data.rect_size;
-            zone.circle_radius = data.circle_radius;
-            zone.priority = data.priority;
-            zone.blend_distance = data.blend_distance;
-            zone.weight = data.weight;
-            zone.layers = data.layers;
+            zone.rect_size = d.rect_size;
+            zone.circle_radius = d.circle_radius;
+            zone.priority = d.priority;
+            zone.blend_distance = d.blend_distance;
+            zone.weight = d.weight;
+            zone.layers = d.layers;
             if let Some(profile) = profile {
                 zone.profile = profile;
             }

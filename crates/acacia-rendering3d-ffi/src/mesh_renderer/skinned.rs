@@ -2,8 +2,7 @@ use crate::ffi_types::FfiSkinInfluence;
 use acacia_core::SkinInfluence;
 use acacia_render3d::SkinnedMeshRenderer3D;
 use acacia_scripting_core::abi::{ArgError, Out, slice};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_component_or_report, with_alive_entity_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 fn to_skin_influence(ffi: FfiSkinInfluence) -> SkinInfluence {
@@ -17,6 +16,20 @@ fn to_skin_influence(ffi: FfiSkinInfluence) -> SkinInfluence {
         ffi.weight2,
         ffi.weight3,
     )
+}
+
+fn write_skinned_renderer(entity: FfiEntity, update: impl FnOnce(&mut SkinnedMeshRenderer3D)) -> StatusCode {
+    with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
+        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
+            update(renderer);
+        } else {
+            let mut renderer = SkinnedMeshRenderer3D::default();
+            update(&mut renderer);
+            world.add_component(e, renderer);
+        }
+        Ok(StatusCode::Ok)
+    })
+    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -37,28 +50,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     };
     let skin_matrices: Vec<glam::Mat4> = values.iter().map(glam::Mat4::from_cols_array).collect();
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-
-        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
-            renderer.set_skin_matrices(skin_matrices);
-        } else {
-            let mut renderer = SkinnedMeshRenderer3D::default();
-            renderer.set_skin_matrices(skin_matrices);
-            world.add_component(e, renderer);
-        }
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_skinned_renderer(entity, |renderer| renderer.set_skin_matrices(skin_matrices))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -97,28 +89,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     };
     let skin_influences = values.iter().copied().map(to_skin_influence).collect();
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-
-        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
-            renderer.set_influences(skin_influences);
-        } else {
-            let mut renderer = SkinnedMeshRenderer3D::default();
-            renderer.set_influences(skin_influences);
-            world.add_component(e, renderer);
-        }
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    write_skinned_renderer(entity, |renderer| renderer.set_influences(skin_influences))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

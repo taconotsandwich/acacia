@@ -6,7 +6,7 @@ use acacia_render2d::Camera2D;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access;
+use acacia_scripting_core::ffi::access::with_alive_entity;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::types::FfiEntity;
 use acacia_scripting_ffi::domain_commands::{push_domain_command, register_domain_command};
@@ -44,24 +44,13 @@ fn require_camera_2d(world: &World, entity: Entity, missing: &str) -> Result<(),
     Ok(())
 }
 
-fn require_alive(world: &World, entity: Entity) -> Result<(), StatusCode> {
-    if world.is_alive(entity) {
-        Ok(())
-    } else {
-        set_last_error("entity is not alive");
-        Err(StatusCode::EntityDead)
-    }
-}
-
 fn missing_camera_2d() -> StatusCode {
     set_last_error("entity has no Camera2D");
     StatusCode::ComponentNotFound
 }
 
 fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
-    access::with_world_status(|world| {
-        let entity = Entity::from(entity);
-        require_alive(world, entity)?;
+    with_alive_entity(Entity::from(entity), |world, entity| {
         require_camera_2d(world, entity, "entity has no Camera2D")?;
         let live = world.get_component::<Camera2D>(entity).ok_or_else(missing_camera_2d)?;
         if is_deferred()
@@ -99,9 +88,7 @@ fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
         return status;
     }
     let deferred = is_deferred();
-    let result = access::with_world_status(|world| {
-        let entity = Entity::from(entity);
-        require_alive(world, entity)?;
+    let result = with_alive_entity(Entity::from(entity), |world, entity| {
         require_camera_2d(
             world,
             entity,

@@ -10,7 +10,6 @@
 //! names each file it was composed from by its project key, so the bytes are
 //! the same from every checkout of the project.
 
-use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -75,22 +74,11 @@ impl Importer for UIDocumentImporter {
         let document: CompiledUiDocument = compile_ui_source(ctx.source_key().as_str(), &authored, &manifest)
             .map_err(|errors| AssetRegistryError::Import(errors.to_string()))?;
 
-        let output_path_str = ctx.output_path(ctx.asset_id());
-        let output_path = Path::new(&output_path_str).to_path_buf();
-        if let Some(parent) = output_path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&output_path, document.to_bytes())?;
-
-        Ok(ImportResult::single(
-            ctx.asset_id(),
-            "acacia.uicore.compileduidocument",
-            output_path.to_string_lossy().to_string(),
-            ctx.asset_dependencies()
-                .iter()
-                .map(acacia_asset::ImportAssetDependency::asset_id)
-                .collect(),
-        ))
+        acacia_import_core::typed::write_payload(
+            ctx,
+            "acacia.uicore.compileduidocument".to_string(),
+            &document.to_bytes(),
+        )
     }
 }
 

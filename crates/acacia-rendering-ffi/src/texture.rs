@@ -1,5 +1,3 @@
-mod gpu_resources;
-
 mod lifecycle;
 pub use lifecycle::{acacia_texture2d_apply, acacia_texture2d_create, acacia_texture2d_destroy};
 

@@ -4,6 +4,8 @@
 
 mod area_costs;
 mod navigation_debug;
+pub mod query;
+pub mod status;
 
 pub use area_costs::{acacia_nav_get_area_cost, acacia_nav_set_area_cost};
 pub use navigation_debug::{

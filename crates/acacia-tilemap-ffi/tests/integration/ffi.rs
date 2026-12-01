@@ -32,7 +32,7 @@ use acacia_tilemap_ffi::{
 };
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::slot::Slot;
+use acacia_scripting_ffi::test_support::Slot;
 
 mod bounds;
 mod codec;

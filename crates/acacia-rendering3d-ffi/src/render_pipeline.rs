@@ -9,6 +9,7 @@ use acacia_render::config::settings::{
 };
 use acacia_render::{PipelineConfig, RenderTargetSettings};
 use acacia_render3d::{IndirectDrawBuffer, indirect_draw_config_from_settings};
+use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rendering_ffi::render_pipeline::PipelineApply;
 use acacia_shader::ShaderVariantCache;
 
@@ -33,22 +34,23 @@ fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig
         .expect("shader cache presence checked")
         .library()
         .clone();
-    let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
-
-    let shadow_depth_pipeline = ShadowDepthPipelineRes::new(
-        &gpu,
-        &shaders,
-        &mut buffers,
-        &bind_groups,
-        model_bg_layout,
-        shadow_config,
-    );
-
-    world.insert_resource(gpu);
-    world.insert_resource(buffers);
-    world.insert_resource(bind_groups);
+    let shadow_depth_pipeline = {
+        let mut gpu_resources = RemovedGpuResources::take(
+            world,
+            GpuResourcesMask::new()
+                .with_gpu(true)
+                .with_buffers(true)
+                .with_bind_groups(true),
+        );
+        ShadowDepthPipelineRes::new(
+            gpu_resources.gpu.as_ref().expect("gpu device checked"),
+            &shaders,
+            gpu_resources.buffers.as_mut().expect("buffer store checked"),
+            gpu_resources.bind_groups.as_ref().expect("bind group store checked"),
+            model_bg_layout,
+            shadow_config,
+        )
+    };
     let shadow_depth_pipeline =
         shadow_depth_pipeline.unwrap_or_else(|error| panic!("shadow pipeline rejected baked shader packages: {error}"));
     let shadow_uniform_handle = shadow_depth_pipeline.shadow_uniform_buffer;
@@ -79,29 +81,29 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
         .library()
         .clone();
 
-    let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
-    let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
-
-    let init = acacia_material::init_gpu_pipeline_resources(
-        &gpu,
-        &shaders,
-        &mut buffers,
-        &mut textures,
-        &mut bind_groups,
-        &mut samplers,
-        acacia_material::GpuPipelineConfig {
-            shadow: &shadow_config,
-            target: target_settings,
-        },
-    );
-    world.insert_resource(gpu);
-    world.insert_resource(buffers);
-    world.insert_resource(textures);
-    world.insert_resource(bind_groups);
-    world.insert_resource(samplers);
+    let init = {
+        let mut gpu_resources = RemovedGpuResources::take(
+            world,
+            GpuResourcesMask::new()
+                .with_gpu(true)
+                .with_buffers(true)
+                .with_textures(true)
+                .with_bind_groups(true)
+                .with_samplers(true),
+        );
+        acacia_material::init_gpu_pipeline_resources(
+            gpu_resources.gpu.as_ref().expect("gpu device checked"),
+            &shaders,
+            gpu_resources.buffers.as_mut().expect("buffer store checked"),
+            gpu_resources.textures.as_mut().expect("texture store checked"),
+            gpu_resources.bind_groups.as_mut().expect("bind group store checked"),
+            gpu_resources.samplers.as_mut().expect("sampler cache checked"),
+            acacia_material::GpuPipelineConfig {
+                shadow: &shadow_config,
+                target: target_settings,
+            },
+        )
+    };
 
     let init = init.unwrap_or_else(|error| panic!("material pipelines rejected baked shader packages: {error}"));
     let default_materials = DefaultMaterialBindGroups {

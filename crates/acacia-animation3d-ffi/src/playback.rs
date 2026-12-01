@@ -1,34 +1,15 @@
 use acacia_animation3d::components::{Animator3D, ParameterValue};
 use acacia_core::Entity;
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStatus, PlaybackStop};
-use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
+use acacia_scripting_core::abi::{In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::ffi::access::{dispatch_component_command, query_owned_playback};
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, FfiVec3, StatusCode, report};
 
 use crate::commands::AnimationCommand;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
-
-/// Stopping or releasing on a target that is gone has nothing left to do and
-/// succeeds, as the deferred form of the same call does.
-fn with_animator_if_present(entity: FfiEntity, f: impl FnOnce(&mut Animator3D)) -> StatusCode {
-    let applied = with_world_mut(|world| {
-        let entity = Entity::from(entity);
-        if world.is_alive(entity)
-            && let Some(animator) = world.get_component_mut::<Animator3D>(entity)
-        {
-            f(animator);
-        }
-    });
-    match applied {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
-}
 
 /// End a playback: its result reads `Cancelled` from now on. `stop` 0 fades it
 /// out by its own blend, 1 removes its pose at once; 1 also ends a fade that is
@@ -45,15 +26,13 @@ pub extern "C" fn acacia_animator3d_stop_playback(
         return StatusCode::InvalidArgument;
     };
     let handle = PlaybackHandle::from_raw(handle.id);
-    if is_deferred() {
-        push_domain_command(AnimationCommand::StopPlayback {
-            entity: Entity::from(entity),
-            handle,
-            stop,
-        });
-        return StatusCode::Ok;
-    }
-    with_animator_if_present(entity, |animator| animator.stop_playback(handle, stop))
+    dispatch_component_command(
+        entity,
+        |entity| {
+            push_domain_command(AnimationCommand::StopPlayback { entity, handle, stop });
+        },
+        |animator: &mut Animator3D| animator.stop_playback(handle, stop),
+    )
 }
 
 /// Read a playback's result and remaining pose contribution. A target that is
@@ -66,31 +45,7 @@ pub extern "C" fn acacia_animator3d_query_playback(
     handle: FfiPlaybackHandle,
     out: Out<'_, FfiPlaybackStatus>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let handle = PlaybackHandle::from_raw(handle.id);
-    let state = read_world(|world| {
-        let entity = Entity::from(entity);
-        if !handle.is_valid() {
-            PlaybackStatus::UNKNOWN
-        } else if !world.is_alive(entity) {
-            PlaybackStatus::TARGET_LOST
-        } else {
-            world
-                .get_component::<Animator3D>(entity)
-                .map_or(PlaybackStatus::TARGET_LOST, |animator| animator.playback_status(handle))
-        }
-    });
-    let Some(state) = state else {
-        set_last_error("no world pointer set");
-        return StatusCode::InternalError;
-    };
-    out.write(FfiPlaybackStatus {
-        result: state.result as u8,
-        contribution: state.contribution as u8,
-    });
-    StatusCode::Ok
+    query_owned_playback::<Animator3D>(entity, handle, out, Animator3D::playback_status)
 }
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
@@ -99,14 +54,13 @@ pub extern "C" fn acacia_animator3d_query_playback(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     let handle = PlaybackHandle::from_raw(handle.id);
-    if is_deferred() {
-        push_domain_command(AnimationCommand::ReleasePlayback {
-            entity: Entity::from(entity),
-            handle,
-        });
-        return StatusCode::Ok;
-    }
-    with_animator_if_present(entity, |animator| animator.release_playback(handle))
+    dispatch_component_command(
+        entity,
+        |entity| {
+            push_domain_command(AnimationCommand::ReleasePlayback { entity, handle });
+        },
+        |animator: &mut Animator3D| animator.release_playback(handle),
+    )
 }
 
 /// An owner has exited: stop its active playbacks the way each was started,
@@ -115,14 +69,13 @@ pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     let owner = PlaybackOwner::from_raw(owner);
-    if is_deferred() {
-        push_domain_command(AnimationCommand::ReleasePlaybackOwner {
-            entity: Entity::from(entity),
-            owner,
-        });
-        return StatusCode::Ok;
-    }
-    with_animator_if_present(entity, |animator| animator.release_owner(owner))
+    dispatch_component_command(
+        entity,
+        |entity| {
+            push_domain_command(AnimationCommand::ReleasePlaybackOwner { entity, owner });
+        },
+        |animator: &mut Animator3D| animator.release_owner(owner),
+    )
 }
 
 fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: ParameterValue) -> StatusCode {

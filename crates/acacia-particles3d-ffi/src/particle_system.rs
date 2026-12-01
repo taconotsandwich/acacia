@@ -1,9 +1,7 @@
 //! FFI exports for the 3D particle systems (`acacia_particle_system3d_*`).
 //!
 //! One ABI serves both 3D components: every entry point takes the system's
-//! `backend` (`1` [`CpuParticleSystem3D`], `2` [`GpuParticleSystem3D`]),
-//! and vectors cross as a `Vec3`.
-//!
+//! `backend` (`1` [`CpuParticleSystem3D`], `2` [`GpuParticleSystem3D`]).
 //! Authored fields round-trip as one [`FfiParticleSystem`]; the setter
 //! updates them in place and never inserts the component. Playback,
 //! emission, parameters and (on a CPU system) the live particles each
@@ -14,20 +12,270 @@
 //! [`GpuParticleSystem3D`]: acacia_particles3d::GpuParticleSystem3D
 //! [`FfiParticleSystem`]: acacia_scripting_core::FfiParticleSystem
 
-mod access;
-mod component;
-mod parameters;
-mod particles;
-mod playback;
+use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
+use acacia_rendering_ffi::particle_system::{
+    ParticleSystemMeta, particle_system_clear, particle_system_emit, particle_system_emit_with, particle_system_get,
+    particle_system_get_parameter, particle_system_get_particles, particle_system_get_status,
+    particle_system_has_parameter, particle_system_pause, particle_system_play, particle_system_reset_parameter,
+    particle_system_restart, particle_system_set, particle_system_set_parameter, particle_system_set_particles,
+    particle_system_simulate, particle_system_stop,
+};
+use acacia_scripting_core::abi::{In, Out};
+use acacia_scripting_core::{
+    FfiBool, FfiEntity, FfiParticle, FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem,
+    FfiParticleSystemStatus, StatusCode,
+};
 
-pub use component::{acacia_particle_system3d_get, acacia_particle_system3d_get_status, acacia_particle_system3d_set};
-pub use parameters::{
-    acacia_particle_system3d_get_parameter, acacia_particle_system3d_has_parameter,
-    acacia_particle_system3d_reset_parameter, acacia_particle_system3d_set_parameter,
+const META: ParticleSystemMeta = ParticleSystemMeta {
+    cpu_missing: "entity has no CpuParticleSystem3D",
+    gpu_missing: "entity has no GpuParticleSystem3D",
+    unknown_backend: "backend must be 1 (CpuParticleSystem3D) or 2 (GpuParticleSystem3D)",
 };
-pub use particles::{acacia_particle_system3d_get_particles, acacia_particle_system3d_set_particles};
-pub use playback::{
-    acacia_particle_system3d_clear, acacia_particle_system3d_emit, acacia_particle_system3d_emit_with,
-    acacia_particle_system3d_pause, acacia_particle_system3d_play, acacia_particle_system3d_restart,
-    acacia_particle_system3d_simulate, acacia_particle_system3d_stop,
-};
+
+/// Read a particle system's authored fields.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_get(
+    entity: FfiEntity,
+    backend: u8,
+    out: Out<'_, FfiParticleSystem>,
+) -> StatusCode {
+    particle_system_get::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, out)
+}
+
+/// Update a particle system's authored fields in place, keeping its live
+/// particles and playback. Never inserts the component: a missing system is
+/// reported.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_set(
+    entity: FfiEntity,
+    backend: u8,
+    data: In<'_, FfiParticleSystem>,
+) -> StatusCode {
+    particle_system_set::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, data)
+}
+
+/// Read a particle system's state, live particle count and playback time.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_get_status(
+    entity: FfiEntity,
+    backend: u8,
+    out: Out<'_, FfiParticleSystemStatus>,
+) -> StatusCode {
+    particle_system_get_status::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, out)
+}
+
+/// Override the parameter `name` (UTF-8, `len` bytes) on this instance. An
+/// override whose type the effect does not declare is ignored with a
+/// warning at runtime.
+///
+/// # Safety
+///
+/// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system3d_set_parameter(
+    entity: FfiEntity,
+    backend: u8,
+    name: *const u8,
+    len: i32,
+    value: In<'_, FfiParticleParameterValue>,
+) -> StatusCode {
+    // SAFETY: caller upholds `name` / `len` contract.
+    unsafe {
+        particle_system_set_parameter::<CpuParticleSystem3D, GpuParticleSystem3D>(
+            &META, entity, backend, name, len, value,
+        )
+    }
+}
+
+/// Read the value the parameter `name` runs with: the instance override,
+/// else the effect's default. `InvalidArgument` when the effect (once
+/// loaded) declares no such parameter.
+///
+/// # Safety
+///
+/// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system3d_get_parameter(
+    entity: FfiEntity,
+    backend: u8,
+    name: *const u8,
+    len: i32,
+    out: Out<'_, FfiParticleParameterValue>,
+) -> StatusCode {
+    // SAFETY: caller upholds `name` / `len` contract.
+    unsafe {
+        particle_system_get_parameter::<CpuParticleSystem3D, GpuParticleSystem3D>(
+            &META, entity, backend, name, len, out,
+        )
+    }
+}
+
+/// Whether the effect declares the parameter `name`.
+///
+/// # Safety
+///
+/// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system3d_has_parameter(
+    entity: FfiEntity,
+    backend: u8,
+    name: *const u8,
+    len: i32,
+    out_has: Out<'_, FfiBool>,
+) -> StatusCode {
+    // SAFETY: caller upholds `name` / `len` contract.
+    unsafe {
+        particle_system_has_parameter::<CpuParticleSystem3D, GpuParticleSystem3D>(
+            &META, entity, backend, name, len, out_has,
+        )
+    }
+}
+
+/// Drop this instance's override of `name`, so the effect's default applies
+/// again; `out_removed` reports whether there was one.
+///
+/// # Safety
+///
+/// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system3d_reset_parameter(
+    entity: FfiEntity,
+    backend: u8,
+    name: *const u8,
+    len: i32,
+    out_removed: Out<'_, FfiBool>,
+) -> StatusCode {
+    // SAFETY: caller upholds `name` / `len` contract.
+    unsafe {
+        particle_system_reset_parameter::<CpuParticleSystem3D, GpuParticleSystem3D>(
+            &META,
+            entity,
+            backend,
+            name,
+            len,
+            out_removed,
+        )
+    }
+}
+
+/// Copy up to `capacity` live particles (world space) into `out_particles`;
+/// `out_count` receives the live count, which may exceed `capacity`. A null
+/// buffer with zero capacity only counts. CPU systems only.
+///
+/// # Safety
+///
+/// `out_particles` points to `capacity` writable records, or `capacity` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system3d_get_particles(
+    entity: FfiEntity,
+    backend: u8,
+    out_particles: *mut FfiParticle,
+    capacity: i32,
+    out_count: Out<'_, i32>,
+) -> StatusCode {
+    // SAFETY: caller upholds `out_particles` / `capacity` contract.
+    unsafe {
+        particle_system_get_particles::<CpuParticleSystem3D>(&META, entity, backend, out_particles, capacity, out_count)
+    }
+}
+
+/// Replace the live particles with `count` particles (world space). Living
+/// particles keep their random seeds; written colors, sizes and rotations
+/// become their start values. `out_written`, when not null, receives how
+/// many particles the pool kept (at most its capacity). CPU systems only.
+///
+/// # Safety
+///
+/// `particles` points to `count` readable records, or `count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_particle_system3d_set_particles(
+    entity: FfiEntity,
+    backend: u8,
+    particles: *const FfiParticle,
+    count: i32,
+    out_written: Out<'_, i32>,
+) -> StatusCode {
+    // SAFETY: caller upholds `particles` / `count` contract.
+    unsafe {
+        particle_system_set_particles::<CpuParticleSystem3D>(&META, entity, backend, particles, count, out_written)
+    }
+}
+
+/// Start or resume playing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_play(entity: FfiEntity, backend: u8) -> StatusCode {
+    particle_system_play::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend)
+}
+
+/// Freeze the system, keeping its particles.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_pause(entity: FfiEntity, backend: u8) -> StatusCode {
+    particle_system_pause::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend)
+}
+
+/// Stop emitting: `behavior` 0 lets the live particles finish, 1 clears
+/// them.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_stop(entity: FfiEntity, backend: u8, behavior: u8) -> StatusCode {
+    particle_system_stop::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, behavior)
+}
+
+/// Clear the particles and play from the start, with the same seed when
+/// `keep_seed` is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_restart(entity: FfiEntity, backend: u8, keep_seed: FfiBool) -> StatusCode {
+    particle_system_restart::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, keep_seed)
+}
+
+/// Remove every live particle without changing the playback state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_clear(entity: FfiEntity, backend: u8) -> StatusCode {
+    particle_system_clear::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend)
+}
+
+/// Advance the system by `seconds` now (from the start when `restart` is
+/// set) and leave it paused.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_simulate(
+    entity: FfiEntity,
+    backend: u8,
+    seconds: f32,
+    restart: FfiBool,
+) -> StatusCode {
+    particle_system_simulate::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, seconds, restart)
+}
+
+/// Emit `count` particles on the next step.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_emit(entity: FfiEntity, backend: u8, count: u32) -> StatusCode {
+    particle_system_emit::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, count)
+}
+
+/// Emit `count` particles on the next step with the overrides `params`
+/// selects.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system3d_emit_with(
+    entity: FfiEntity,
+    backend: u8,
+    count: u32,
+    params: In<'_, FfiParticleEmitParams>,
+) -> StatusCode {
+    particle_system_emit_with::<CpuParticleSystem3D, GpuParticleSystem3D>(&META, entity, backend, count, params)
+}

@@ -7,7 +7,7 @@ use core::fmt;
 
 use acacia_core::__private::collections::HashSet;
 
-use acacia_api_desc::{ComponentDescriptor, DescriptorId, FieldDescriptor, FieldId, FieldType};
+use acacia_api_desc::{ComponentDescriptor, DescriptorId, DescriptorKey, FieldDescriptor, FieldId, FieldType};
 use serde::de::{Error as DeError, MapAccess, Visitor};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use serde::ser::SerializeMap;
@@ -418,6 +418,35 @@ pub struct DecodedComponentPayload {
 
 pub fn component_storage_key(descriptor_id: DescriptorId) -> String {
     descriptor_id.to_string()
+}
+
+/// Derives the deterministic UUIDv5 for a node subasset fragment under `asset_id`.
+pub fn stable_node_uuid(asset_id: acacia_core::AssetId, fragment: &str) -> Uuid {
+    Uuid::new_v5(
+        &Uuid::NAMESPACE_URL,
+        alloc::format!("acacia://node/{asset_id}#{fragment}").as_bytes(),
+    )
+}
+
+/// Encodes a component entry in the canonical packed `DescriptorId` / `FieldId` payload shape.
+pub fn stable_component_payload(
+    component_key: &str,
+    fields: &[(&str, acacia_binary::Value)],
+) -> Result<(String, acacia_binary::Value), String> {
+    let key = DescriptorKey::new(component_key).map_err(|err| alloc::format!("invalid component key: {err}"))?;
+    let mut encoded_fields = acacia_binary::Table::new();
+    for (field_path, value) in fields {
+        encoded_fields.insert(
+            FieldId::from_component_field(&key, field_path).to_string(),
+            value.clone(),
+        );
+    }
+    let mut payload = acacia_binary::Table::new();
+    payload.insert(
+        COMPONENT_FIELDS_FIELD.to_string(),
+        acacia_binary::Value::Table(encoded_fields),
+    );
+    Ok((key.descriptor_id().to_string(), acacia_binary::Value::Table(payload)))
 }
 
 pub fn encode_component_payload(

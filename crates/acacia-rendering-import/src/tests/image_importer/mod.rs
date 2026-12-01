@@ -4,7 +4,7 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 use image::RgbaImage;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn make_temp_dir() -> PathBuf {
     let id = AssetId::new();

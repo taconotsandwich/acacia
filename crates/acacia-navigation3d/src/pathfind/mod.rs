@@ -8,8 +8,8 @@ mod hierarchical;
 use acacia_navigation::corridor::Corridor;
 use glam::Vec3;
 
+use crate::NavPath3D;
 use crate::navmesh::NavMesh3D;
-use crate::path::NavPath3D;
 
 /// Find and smooth a path through the polygon corridor.
 pub(crate) fn find_path(

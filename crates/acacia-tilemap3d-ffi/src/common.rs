@@ -7,8 +7,9 @@ use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::AssetServer;
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
-pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+pub(super) use acacia_scripting_core::ffi::access::{
+    no_world_status, with_component_or_report, write_world as with_world_mut,
+};
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use acacia_tilemap::tilemap3d::{
@@ -23,24 +24,7 @@ pub(super) fn with_tilemap(
     entity: FfiEntity,
     f: impl FnOnce(&World, acacia_core::Entity, &Tilemap3D) -> StatusCode,
 ) -> StatusCode {
-    let result = with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let Some(tilemap) = world.get_component::<Tilemap3D>(e) else {
-            set_last_error("entity has no Tilemap3D");
-            return StatusCode::ComponentNotFound;
-        };
-        f(world, e, &tilemap)
-    });
-    result.unwrap_or_else(no_world)
-}
-
-pub(super) fn no_world() -> StatusCode {
-    set_last_error("no world pointer set");
-    StatusCode::InternalError
+    with_component_or_report::<Tilemap3D>(entity, "entity has no Tilemap3D", f)
 }
 
 /// Apply `edit` to the entity's `Tilemap3D` now, or queue it during
@@ -68,7 +52,7 @@ pub(super) fn apply(
             StatusCode::ComponentNotFound
         }
     })
-    .unwrap_or_else(no_world)
+    .unwrap_or_else(no_world_status)
 }
 
 pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap3D) -> Result<Arc<Tileset3D>, StatusCode> {

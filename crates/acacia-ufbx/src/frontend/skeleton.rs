@@ -209,23 +209,7 @@ impl<'a> Builder<'a> {
     }
 
     fn bind_skeleton_nodes(&mut self) {
-        let Some(skeleton) = self.doc.skeleton.as_mut() else {
-            return;
-        };
-        skeleton
-            .model_node_indices
-            .resize(skeleton.bone_names.len(), None);
-        skeleton
-            .model_node_import_scales
-            .resize(skeleton.bone_names.len(), 1.0);
-        for (&source_node, &bone) in &self.bone_index {
-            let Some(&model_node) = self.node_index.get(&source_node) else {
-                continue;
-            };
-            if let Some(slot) = skeleton.model_node_indices.get_mut(bone as usize) {
-                *slot = Some(model_node);
-            }
-        }
+        self.doc.bind_skeleton_nodes(&self.bone_index, &self.node_index);
     }
 }
 

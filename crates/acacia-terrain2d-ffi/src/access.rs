@@ -1,10 +1,9 @@
 use acacia_core::Entity;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::world_ptr::{with_world, with_world_mut};
-use acacia_scripting_core::script_commands::{
-    is_deferred, overlay_get_value, overlay_record_value, push_world_command,
-};
+use acacia_scripting_core::ffi::access::{no_world_status, observed_overlay_value, with_alive_entity};
+use acacia_scripting_core::ffi::world_ptr::with_world_mut;
+use acacia_scripting_core::script_commands::{is_deferred, overlay_record_value, push_world_command};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use acacia_terrain::terrain2d::{Terrain2D, TerrainError};
 
@@ -13,15 +12,8 @@ use crate::types::invalid;
 const OVERLAY: &str = "acacia.terrain.Terrain2D";
 
 pub(super) fn read(entity: FfiEntity) -> Result<Terrain2D, StatusCode> {
-    let entity = Entity::from(entity);
-    with_world(|world| {
-        if !world.is_alive(entity) {
-            set_last_error("entity is not alive");
-            return Err(StatusCode::EntityDead);
-        }
-        if is_deferred()
-            && let Some(terrain) = overlay_get_value::<Terrain2D>(entity, OVERLAY)
-        {
+    with_alive_entity(Entity::from(entity), |world, entity| {
+        if let Some(terrain) = observed_overlay_value::<Terrain2D>(entity, OVERLAY) {
             return Ok(terrain);
         }
         world
@@ -31,10 +23,6 @@ pub(super) fn read(entity: FfiEntity) -> Result<Terrain2D, StatusCode> {
                 set_last_error("entity has no Terrain2D");
                 StatusCode::ComponentNotFound
             })
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        Err(StatusCode::InternalError)
     })
 }
 
@@ -84,6 +72,6 @@ pub(super) fn mutate(
             world.add_component(entity, terrain);
             StatusCode::Ok
         })
-        .unwrap_or(StatusCode::InternalError)
+        .unwrap_or_else(no_world_status)
     }
 }

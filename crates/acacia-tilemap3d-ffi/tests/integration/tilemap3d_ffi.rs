@@ -35,7 +35,7 @@ use acacia_tilemap3d_ffi::{
 };
 use glam::{IVec3, Vec3};
 
-use crate::slot::Slot;
+use acacia_scripting_ffi::test_support::Slot;
 
 mod codec;
 mod queries;

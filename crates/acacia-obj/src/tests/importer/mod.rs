@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::Importer;
 #[cfg(feature = "mesh")]
 use acacia_core::AssetId;
 #[cfg(feature = "mesh")]
@@ -46,8 +47,8 @@ const CUBE_MTL: &str = "newmtl RedMaterial\nKd 0.8 0.1 0.1\nmap_Kd diffuse.png\n
 
 #[test]
 fn extensions_include_obj() {
-    assert_eq!(ObjImporter.metadata().extensions, &["obj"]);
-    assert_eq!(ObjImporter.metadata().id, "obj");
+    assert_eq!(importer().metadata().extensions, &["obj"]);
+    assert_eq!(importer().metadata().id, "obj");
 }
 
 /// The `.mtl`'s diffuse map is compressed to an ATEX container through the
@@ -69,10 +70,10 @@ fn obj_texture_is_compressed_to_atex_through_wrapper() {
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
         source_dir.to_string_lossy().to_string(),
-        ObjImporter.settings_schema().defaults(),
+        importer().settings_schema().defaults(),
         acacia_asset::ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap(),
     );
-    let result = ObjImporter.execute(&ctx, &mut ()).expect("obj import");
+    let result = importer().execute(&ctx, &mut ()).expect("obj import");
 
     // The diffuse map is emitted as an ATEX subasset whose fragment selects
     // the baked-data loader rather than retaining the source PNG.

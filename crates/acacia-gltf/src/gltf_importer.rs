@@ -9,7 +9,6 @@
 //! [`crate::frontend`]. The same emitter backs the FBX importer, so both formats
 //! produce identical asset structures.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::frontend;
@@ -20,7 +19,8 @@ use acacia_asset::{
 };
 use acacia_model_import::{
     ModelImportCapabilities, ModelSourceDependency, PassthroughEncoder, ResolvedModelImportSettings, TextureEncoder,
-    decode_model_import_settings, emit_model,
+    analyze_model_dependencies, decode_model_import_settings, emit_model, unique_dependency_paths,
+    validate_model_settings,
 };
 
 /// Typed-payload algorithms distinguish the asset shape emitted with animation.
@@ -106,8 +106,7 @@ impl Importer for GltfImporter {
     }
 
     fn validate_settings(&self, request: &ImportValidateSettingsRequest) -> Result<(), AssetRegistryError> {
-        decode_model_import_settings(&request.settings, model_import_capabilities(true))?;
-        Ok(())
+        validate_model_settings(request, model_import_capabilities(true))
     }
 
     fn execute(
@@ -129,11 +128,12 @@ impl GltfImporter {
         request: &ImportAnalyzeRequest,
         animation_enabled: bool,
     ) -> Result<ImportAnalysis, AssetRegistryError> {
-        let settings = decode_model_import_settings(request.settings(), model_import_capabilities(animation_enabled))?;
-        let source = Path::new(request.source_path());
-        Ok(ImportAnalysis::new(self.metadata().algorithm_version)?
-            .with_source_inputs(model_input_files(source, Path::new(request.asset_root()))?)?
-            .with_resolved_asset_references(request, settings.asset_references())?)
+        analyze_model_dependencies(
+            &self.metadata().algorithm_version,
+            request,
+            model_import_capabilities(animation_enabled),
+            model_input_files,
+        )
     }
 }
 
@@ -145,12 +145,7 @@ impl GltfImporter {
 /// so the registered input set never drifts from what the import reads.
 ///
 pub fn model_input_files(source: &Path, asset_root: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
-    Ok(model_dependencies(source, asset_root)?
-        .into_iter()
-        .map(|dependency| dependency.source_path().to_owned())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect())
+    Ok(unique_dependency_paths(model_dependencies(source, asset_root)?))
 }
 
 pub fn model_dependencies(source: &Path, asset_root: &Path) -> Result<Vec<ModelSourceDependency>, AssetRegistryError> {

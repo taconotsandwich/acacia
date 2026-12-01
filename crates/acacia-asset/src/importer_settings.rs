@@ -112,6 +112,14 @@ pub enum ImporterSettingType {
 }
 
 impl ImporterSettingType {
+    /// Builds a [`ImporterSettingType::Choice`] variant from static option labels.
+    #[must_use]
+    pub fn choice(values: &[&str]) -> Self {
+        Self::Choice {
+            values: values.iter().map(|value| (*value).to_owned()).collect(),
+        }
+    }
+
     #[must_use]
     pub fn optional_default(&self) -> Option<&ImporterSettingValue> {
         match self {
@@ -144,6 +152,52 @@ impl ImporterSettingField {
         let default = canonicalize_value(default, "$")?;
         validate_value(&default, &setting_type, "$")?;
         Ok(Self { setting_type, default })
+    }
+
+    /// Builds a boolean importer setting field.
+    #[must_use]
+    pub fn boolean(default: bool) -> Self {
+        Self {
+            setting_type: ImporterSettingType::Boolean,
+            default: ImporterSettingValue::Boolean(default),
+        }
+    }
+
+    /// Wraps an existing setting field as optional with the inner default.
+    #[must_use]
+    pub fn optional(inner: Self) -> Self {
+        Self::new(
+            ImporterSettingType::Optional {
+                value: alloc::boxed::Box::new(inner.setting_type),
+                default: inner.default.clone(),
+            },
+            inner.default,
+        )
+        .expect("optional setting wrapping a valid field must be valid")
+    }
+
+    /// Builds an integer importer setting field with optional bounds.
+    pub fn integer(default: i64, minimum: Option<i64>, maximum: Option<i64>) -> Result<Self, ImporterSettingsError> {
+        Self::new(
+            ImporterSettingType::Integer { minimum, maximum },
+            ImporterSettingValue::Integer(default),
+        )
+    }
+
+    /// Builds a float importer setting field with optional bounds.
+    pub fn float(default: f64, minimum: Option<f64>, maximum: Option<f64>) -> Result<Self, ImporterSettingsError> {
+        Self::new(
+            ImporterSettingType::Float { minimum, maximum },
+            ImporterSettingValue::Float(default),
+        )
+    }
+
+    /// Builds a choice importer setting field from static option labels.
+    pub fn choice(default: impl Into<String>, values: &[&str]) -> Result<Self, ImporterSettingsError> {
+        Self::new(
+            ImporterSettingType::choice(values),
+            ImporterSettingValue::String(default.into()),
+        )
     }
 
     #[must_use]

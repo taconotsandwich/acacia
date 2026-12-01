@@ -21,8 +21,9 @@ use acacia_model_import::{
     CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
     ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe,
     ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin, ModelTexture,
-    NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding, TextureColorSpacePolicy, TextureSampler,
-    TextureSource,
+    NodeAttachment, ResolvedModelImportSettings, SamplerWrap, TextureBinding, TextureSampler, TextureSource,
+    clamp_camera_aspect, clamp_camera_far, clamp_camera_fov_deg, clamp_spot_cone_deg, compute_bind_correction,
+    effective_color_space,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use ufbx::{

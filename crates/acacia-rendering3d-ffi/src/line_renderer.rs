@@ -7,46 +7,12 @@ use acacia_line::{LineAlignment, LineRendererData, TextureMode};
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{with_alive_entity, with_component_mut_or_report};
+pub(super) use acacia_scripting_core::ffi::validation::require_finite_vec3;
+use acacia_scripting_core::ffi::validation::{
+    bool_from_u8, require_non_negative as require_finite_nonnegative, require_unit,
+};
 use acacia_scripting_core::script_commands;
-
-fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
-    match value {
-        0 => Ok(false),
-        1 => Ok(true),
-        _ => {
-            set_last_error(&format!("{name} must be 0 or 1"));
-            Err(StatusCode::InvalidArgument)
-        }
-    }
-}
-
-pub(super) fn require_finite_vec3(value: glam::Vec3, name: &str) -> Result<glam::Vec3, StatusCode> {
-    if value.is_finite() {
-        Ok(value)
-    } else {
-        set_last_error(&format!("{name} must contain only finite values"));
-        Err(StatusCode::InvalidArgument)
-    }
-}
-
-fn require_finite_nonnegative(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if value.is_finite() && value >= 0.0 {
-        Ok(value)
-    } else {
-        set_last_error(&format!("{name} must be finite and non-negative"));
-        Err(StatusCode::InvalidArgument)
-    }
-}
-
-fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if value.is_finite() && (0.0..=1.0).contains(&value) {
-        Ok(value)
-    } else {
-        set_last_error(&format!("{name} must be finite and in [0, 1]"));
-        Err(StatusCode::InvalidArgument)
-    }
-}
 
 /// Helper: access the LineRendererData on a live entity, mutably.
 pub(super) fn with_line_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
@@ -54,51 +20,22 @@ where
     F: FnOnce(&mut LineRendererData) -> StatusCode + Send + Sync + 'static,
 {
     if script_commands::is_deferred() {
-        return match with_world(|world| {
-            let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
+        return with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
             if world.get_component::<LineRendererData>(e).is_none() {
                 set_last_error("entity has no LineRendererData");
-                return StatusCode::ComponentNotFound;
+                return Err(StatusCode::ComponentNotFound);
             }
             script_commands::push_world_command(move |world| {
                 if let Some(lr) = world.get_component_mut::<LineRendererData>(e) {
                     let _ = f(lr);
                 }
             });
-            StatusCode::Ok
-        }) {
-            Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-        };
+            Ok(StatusCode::Ok)
+        })
+        .unwrap_or_else(|status| status);
     }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<LineRendererData>(e) {
-            Some(lr) => f(lr),
-            None => {
-                set_last_error("entity has no LineRendererData");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    with_component_mut_or_report::<LineRendererData>(entity, "entity has no LineRendererData", f)
 }
 
 mod points;

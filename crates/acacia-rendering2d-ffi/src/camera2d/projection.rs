@@ -88,14 +88,10 @@ fn project_camera2d_point<T>(
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    access::with_world_status(|world| {
-        let entity = Entity::from(entity);
-        super::require_alive(world, entity)?;
-        project(world, entity, point)
-    })
-    .map(|point| out.write(point))
-    .err()
-    .unwrap_or(StatusCode::Ok)
+    access::with_alive_entity(Entity::from(entity), |world, entity| project(world, entity, point))
+        .map(|point| out.write(point))
+        .err()
+        .unwrap_or(StatusCode::Ok)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
