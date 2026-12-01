@@ -3,15 +3,11 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render2d::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE, SpriteRenderer};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::ffi::access::{with_alive_entity, write_world};
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-pub(super) fn sprite_renderer_in_world(world: &World, entity: Entity) -> Result<SpriteRenderer, StatusCode> {
-    if !world.is_alive(entity) {
-        set_last_error("entity is not alive");
-        return Err(StatusCode::EntityDead);
-    }
+fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRenderer, StatusCode> {
     let pending = is_deferred().then(|| overlay_get_sprite_renderer(entity)).flatten();
     let renderer = match pending.and_then(|pending| pending.present) {
         Some(false) => None,
@@ -53,10 +49,7 @@ pub(super) fn sprite_renderer_in_world(world: &World, entity: Entity) -> Result<
 }
 
 pub(super) fn read_sprite_renderer(entity: FfiEntity) -> Result<SpriteRenderer, StatusCode> {
-    read_world(|world| sprite_renderer_in_world(world, entity.into())).unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        Err(StatusCode::InternalError)
-    })
+    with_alive_entity(entity.into(), sprite_renderer_for_alive)
 }
 
 pub(super) fn update_sprite_renderer(

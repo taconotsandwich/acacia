@@ -1,4 +1,5 @@
-use super::{Aabb3D, Mesh, ModelMesh, VertexFormat, generate_tangents};
+use super::{Mesh, ModelMesh, VertexFormat, generate_tangents};
+use acacia_mesh::bounds_from_positions;
 
 pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
     let uvs = mesh.uv_sets.first().cloned().unwrap_or_default();
@@ -17,7 +18,7 @@ pub(super) fn build_mesh(mesh: &ModelMesh) -> Mesh {
         colors: mesh.colors.clone(),
         tangents: tangents(mesh),
         indices: mesh.indices.clone(),
-        bounds: compute_bounds(&mesh.positions),
+        bounds: bounds_from_positions(&mesh.positions),
         vertex_format,
         lods: Vec::new(),
     }
@@ -29,19 +30,4 @@ pub(crate) fn tangents(mesh: &ModelMesh) -> Vec<[f32; 4]> {
     }
     let uvs = mesh.uv_sets.first().map(Vec::as_slice).unwrap_or_default();
     generate_tangents(&mesh.positions, &mesh.normals, uvs, &mesh.indices)
-}
-
-fn compute_bounds(positions: &[[f32; 3]]) -> Aabb3D {
-    if positions.is_empty() {
-        return Aabb3D::ZERO;
-    }
-    let mut min = [f32::INFINITY; 3];
-    let mut max = [f32::NEG_INFINITY; 3];
-    for position in positions {
-        for axis in 0..3 {
-            min[axis] = min[axis].min(position[axis]);
-            max[axis] = max[axis].max(position[axis]);
-        }
-    }
-    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
 }

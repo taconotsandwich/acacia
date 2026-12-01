@@ -10,11 +10,12 @@
 //! The system is idempotent: once a tilemap has applied the `TileData` it
 //! references, the system is a no-op for it until the handle changes.
 
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::AssetId;
 use acacia_ecs::Component;
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::Handle;
 
+use crate::hydration_shared::{HydratableTilemap, hydrate_tilemaps};
 use crate::tile_data::TileData;
 use crate::tilemap::Tilemap2D;
 
@@ -26,83 +27,37 @@ pub struct TilemapHydrationState {
     pub tile_data: AssetId,
 }
 
+impl HydratableTilemap for Tilemap2D {
+    type Marker = TilemapHydrationState;
+    type Data = TileData;
+
+    fn tile_data_handle(&self) -> &Handle<Self::Data> {
+        self.tile_data()
+    }
+
+    fn marker_tile_data(marker: &Self::Marker) -> AssetId {
+        marker.tile_data
+    }
+
+    fn make_marker(tile_data: AssetId) -> Self::Marker {
+        TilemapHydrationState { tile_data }
+    }
+
+    fn matches_tile_data(&self, data: &Self::Data) -> bool {
+        self.cell_bounds() == data.cell_bounds() && self.tiles() == data.tiles()
+    }
+
+    fn apply_tile_data(&mut self, data: &Self::Data) {
+        self.apply_tile_data(data);
+    }
+}
+
 /// `PreRender` system: for every entity with a [`Tilemap2D`] that references
 /// a [`TileData`] asset it has not applied yet, copy the asset's bounds and
 /// cells into the component. Skips entities with no tile-data asset or whose
 /// asset is missing or still loading.
 pub fn hydrate_tilemap_tiles_system(world: &mut World) {
-    let tilemap_tid = ComponentTypeId::of::<Tilemap2D>();
-    let hydration_tid = ComponentTypeId::of::<TilemapHydrationState>();
-
-    let mut candidates: Vec<(acacia_core::Entity, Handle<TileData>)> = Vec::new();
-    for table in world.archetypes().tables() {
-        if !table.has_component(tilemap_tid) {
-            continue;
-        }
-        for (_, entity) in table.rows() {
-            if let Some(tilemap) = world.get_component::<Tilemap2D>(entity) {
-                let tile_data = tilemap.tile_data().id();
-                if tile_data == AssetId::NIL {
-                    continue;
-                }
-                if table.has_component(hydration_tid)
-                    && world
-                        .get_component::<TilemapHydrationState>(entity)
-                        .is_some_and(|state| state.tile_data == tile_data)
-                {
-                    continue;
-                }
-                candidates.push((entity, tilemap.tile_data().clone()));
-            }
-        }
-    }
-
-    for (entity, tile_data_handle) in candidates {
-        let server = world.get_resource::<AssetServer>();
-        let tile_data_handle = canonical_tile_data_handle(server.as_deref(), &tile_data_handle);
-        drop(server);
-        let Some(loaded) = tile_data_handle.get() else {
-            continue;
-        };
-        let Some(tilemap_ref) = world.get_component::<Tilemap2D>(entity) else {
-            continue;
-        };
-        let marker = TilemapHydrationState {
-            tile_data: tile_data_handle.id(),
-        };
-        if tiles_already_match(&tilemap_ref, &loaded) {
-            drop(tilemap_ref);
-            world.add_component(entity, marker);
-            continue;
-        }
-        // Clone the component, drop the read borrow, then mutate it via a
-        // clone-and-replace round-trip (matches the pattern used by
-        // `sync_camera2d_projection_system`).
-        let mut updated = tilemap_ref.clone();
-        drop(tilemap_ref);
-        updated.apply_tile_data(&loaded);
-        world.add_component(entity, updated);
-        world.add_component(entity, marker);
-    }
-}
-fn canonical_tile_data_handle(server: Option<&AssetServer>, handle: &Handle<TileData>) -> Handle<TileData> {
-    // A handle that already carries loaded data (baked into a node file, or set
-    // up directly in tests) is authoritative — use it as-is. Only a bare runtime
-    // handle, whose payload lives in the server's canonical table, needs to be
-    // resolved through the AssetServer. Mirrors the atlas resolver in frame_prep.
-    if handle.get().is_some() {
-        return handle.clone();
-    }
-    match server {
-        Some(server) => server
-            .get_handle::<TileData>(handle.id())
-            .unwrap_or_else(|| server.load::<TileData>(handle.id())),
-        None => handle.clone(),
-    }
-}
-
-fn tiles_already_match(tilemap: &Tilemap2D, loaded: &TileData) -> bool {
-    tilemap.cell_bounds() == loaded.cell_bounds() && tilemap.tiles() == loaded.tiles()
+    hydrate_tilemaps::<Tilemap2D>(world);
 }
 
 #[cfg(test)]

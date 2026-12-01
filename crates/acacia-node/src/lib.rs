@@ -58,7 +58,7 @@ pub use file::set_component_table_enabled;
 pub use file::{
     COMPONENT_ENABLED_FIELD, COMPONENT_METADATA_TABLE, MAX_SERIALIZED_REFERENCE_ID, NODE_FILE_FORMAT, NodeData,
     NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable,
-    component_fields_without_metadata, component_table_enabled,
+    component_fields_without_metadata, component_table_enabled, stable_component_payload, stable_node_uuid,
 };
 pub use instance::{NodeAsset, NodeAssetLoader, NodeInstanceSource};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

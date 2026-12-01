@@ -1,3 +1,5 @@
+use acacia_navigation::agent::NavAgentState;
+
 use super::*;
 
 #[test]
@@ -6,21 +8,23 @@ fn set_destination_writes_field() {
     let target = Vec3::new(1.0, 0.0, 2.0);
     assert!(agent.set_destination(target));
     assert_eq!(agent.destination(), Some(target));
-    // Setting the same destination twice does not report a change.
     assert!(!agent.set_destination(target));
 }
 
 #[test]
 fn set_destination_clears_cached_path() {
     let mut agent = NavMeshAgent3D {
-        path: NavPath3D::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0),
-        waypoint_index: 1,
-        has_reached: true,
+        state: NavAgentState {
+            path: NavPath3D::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0),
+            waypoint_index: 1,
+            has_reached: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     agent.set_destination(Vec3::new(5.0, 0.0, 5.0));
     assert!(agent.path().is_empty());
-    assert_eq!(agent.waypoint_index, 0);
+    assert_eq!(agent.state.waypoint_index, 0);
     assert!(!agent.has_reached_destination());
 }
 
@@ -39,11 +43,11 @@ fn reset_path_clears_destination() {
 fn warp_clears_path_and_destination() {
     let mut agent = NavMeshAgent3D::default();
     agent.set_destination(Vec3::new(10.0, 0.0, 0.0));
-    agent.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0)], true, 10.0);
-    agent.waypoint_index = 0;
+    agent.state.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0)], true, 10.0);
+    agent.state.waypoint_index = 0;
     agent.on_off_mesh_link = true;
-    agent.velocity = Vec3::new(1.0, 0.0, 0.0);
-    agent.preferred_velocity = Vec3::new(1.0, 0.0, 0.0);
+    agent.state.velocity = Vec3::new(1.0, 0.0, 0.0);
+    agent.state.preferred_velocity = Vec3::new(1.0, 0.0, 0.0);
     agent.current_off_mesh_link = Some(crate::off_mesh_link::OffMeshLink::default());
     agent.warp(Vec3::new(50.0, 0.0, 50.0));
     assert!(agent.destination().is_none());
@@ -81,20 +85,23 @@ fn desired_velocity_defaults_zero() {
 #[test]
 fn remaining_distance_sums_remaining_segments() {
     let mut agent = NavMeshAgent3D {
-        path: NavPath3D::new(
-            vec![
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(3.0, 0.0, 0.0),
-                Vec3::new(3.0, 0.0, 4.0),
-            ],
-            true,
-            7.0,
-        ),
+        state: NavAgentState {
+            path: NavPath3D::new(
+                vec![
+                    Vec3::new(0.0, 0.0, 0.0),
+                    Vec3::new(3.0, 0.0, 0.0),
+                    Vec3::new(3.0, 0.0, 4.0),
+                ],
+                true,
+                7.0,
+            ),
+            ..Default::default()
+        },
         ..Default::default()
     };
-    agent.waypoint_index = 0;
+    agent.state.waypoint_index = 0;
     assert!((agent.remaining_distance() - 7.0).abs() < 1e-5);
-    agent.waypoint_index = 1;
+    agent.state.waypoint_index = 1;
     assert!((agent.remaining_distance() - 4.0).abs() < 1e-5);
 }
 
@@ -114,7 +121,11 @@ fn path_state_methods_follow_destination_and_path() {
     assert!(!agent.has_path());
     assert!(agent.path_pending());
 
-    agent.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::X], true, 1.0);
+    agent.state.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::X], true, 1.0);
     assert!(agent.has_path());
+    assert!(!agent.path_pending());
+
+    agent.state.path = NavPath3D::empty();
+    agent.state.has_reached = true;
     assert!(!agent.path_pending());
 }

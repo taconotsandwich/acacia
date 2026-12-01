@@ -1,21 +1,19 @@
-use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::{Component, World};
-use acacia_scripting_ffi::ffi::component_probe::{managed_component_enableable, register_component_probe};
+use acacia_scripting_ffi::component_exists;
 
 pub fn register() {
     struct Package;
     crate::commands::register();
-    register_component_probe::<Package>(component_probe);
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe);
     crate::retain_domain_ffi_exports();
 }
 
-fn component_probe(world: &World, entity: Entity, kind: u32) -> Option<(ComponentTypeId, bool)> {
-    const _: () =
-        assert!(<acacia_animation2d::Animator2D as Component>::ENABLEABLE == managed_component_enableable(36));
-    (kind == 36).then(|| {
-        (
-            ComponentTypeId::of::<acacia_animation2d::Animator2D>(),
-            world.get_component::<acacia_animation2d::Animator2D>(entity).is_some(),
-        )
-    })
+fn component_probe(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+    kind: u32,
+) -> Option<(acacia_core::ComponentTypeId, bool)> {
+    match kind {
+        36 => component_exists!(36, world, entity, acacia_animation2d::Animator2D),
+        _ => None,
+    }
 }

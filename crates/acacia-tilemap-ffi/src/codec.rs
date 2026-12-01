@@ -5,16 +5,17 @@
 //! on id `0` and `InvalidHandle` on an id that is not live.
 
 use acacia_core::RectInt;
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, out_slice, slice};
+use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
+use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_tilemap::{TileCell, TileData};
 use glam::IVec2;
 
-use crate::TileDataTable;
 use crate::common::{BoundsOut, bounds_error_status, tile_id_out};
 
-static TILE_DATA: TileDataTable<TileData> = TileDataTable::new();
+static TILE_DATA: SyncHandleTable<TileData> = SyncHandleTable::new();
 
 /// Allocate an empty `TileData`: empty cell bounds at the origin. Returns
 /// its handle, or `0` with the reason as the last error. Dispose with
@@ -22,7 +23,7 @@ static TILE_DATA: TileDataTable<TileData> = TileDataTable::new();
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_new() -> u64 {
-    TILE_DATA.insert(TileData::default())
+    TILE_DATA.insert_or_error(TileData::default(), "every tile data handle is in use")
 }
 
 /// Decode `TileData` asset bytes into a new handle, or return `0` with the
@@ -38,19 +39,14 @@ pub extern "C" fn acacia_tilemap_tile_data_new() -> u64 {
 pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(bytes_ptr: *const u8, bytes_len: i32) -> u64 {
     // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
     // with a zero length.
-    let bytes = match unsafe { slice(bytes_ptr, bytes_len) } {
-        Ok(bytes) => bytes,
-        Err(err) => {
-            report("bytes_ptr", err);
-            return 0;
-        }
-    };
-    match TileData::from_bytes(bytes) {
-        Ok(data) => TILE_DATA.insert(data),
-        Err(err) => {
-            set_last_error(&err.to_string());
-            0
-        }
+    unsafe {
+        decode_handle(
+            &TILE_DATA,
+            "every tile data handle is in use",
+            bytes_ptr,
+            bytes_len,
+            TileData::from_bytes,
+        )
     }
 }
 
@@ -60,7 +56,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(bytes_ptr: *const u8, b
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_dispose(data: u64) {
-    TILE_DATA.remove(data);
+    let _ = TILE_DATA.remove(data);
 }
 
 /// Encode the tile data as `TileData` asset bytes. `out_len` always
@@ -80,33 +76,13 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
     buf_len: i32,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    if out_len.is_null() {
-        return report("out_len", ArgError::Null { len: None });
-    }
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
     // zero length.
-    let out_buf = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => return report("out_buf", err),
-    };
-    let bytes = match TILE_DATA.with(data, |data| data.to_bytes()) {
-        Ok(Ok(bytes)) => bytes,
-        Ok(Err(error)) => {
-            set_last_error(&format!("tile data cannot be encoded: {error}"));
-            return StatusCode::InternalError;
-        }
-        Err(status) => return status,
-    };
-    let Ok(len) = i32::try_from(bytes.len()) else {
-        set_last_error(&format!(
-            "encoded tile data is {} bytes, more than an i32 length holds",
-            bytes.len()
-        ));
-        return StatusCode::InvalidArgument;
-    };
-    out_len.write(len);
-    let _ = copy_exact(out_buf, &bytes);
-    StatusCode::Ok
+    unsafe {
+        encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
+            d.to_bytes()
+        })
+    }
 }
 
 /// Read the cell bounds: the min cell and the size.
@@ -123,7 +99,7 @@ pub extern "C" fn acacia_tilemap_tile_data_get_cell_bounds(
         Ok(out) => out,
         Err(status) => return status,
     };
-    match TILE_DATA.with(data, |data| data.cell_bounds()) {
+    match TILE_DATA.with_status(data, "tile data", |data| data.cell_bounds()) {
         Ok(bounds) => out.write(bounds),
         Err(status) => status,
     }
@@ -137,7 +113,7 @@ pub extern "C" fn acacia_tilemap_tile_data_get_tile(data: u64, x: i32, y: i32, o
     if out_tile.is_null() {
         return report("out_tile", ArgError::Null { len: None });
     }
-    match TILE_DATA.with(data, |data| data.get_tile(IVec2::new(x, y))) {
+    match TILE_DATA.with_status(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
         Ok(tile) => {
             out_tile.write(tile_id_out(tile));
             StatusCode::Ok
@@ -160,7 +136,7 @@ pub extern "C" fn acacia_tilemap_tile_data_set_tile(data: u64, x: i32, y: i32, t
             return StatusCode::InvalidArgument;
         }
     };
-    match TILE_DATA.with(data, |data| data.set_tile(IVec2::new(x, y), tile)) {
+    match TILE_DATA.with_status(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
         Ok(Ok(_)) => StatusCode::Ok,
         Ok(Err(err)) => bounds_error_status(err),
         Err(status) => status,
@@ -182,7 +158,7 @@ pub extern "C" fn acacia_tilemap_tile_data_resize_bounds(
         set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
         return StatusCode::InvalidArgument;
     };
-    match TILE_DATA.with(data, |data| data.resize_bounds(bounds)) {
+    match TILE_DATA.with_status(data, "tile data", |data| data.resize_bounds(bounds)) {
         Ok(Ok(_)) => StatusCode::Ok,
         Ok(Err(err)) => bounds_error_status(err),
         Err(status) => status,
@@ -194,7 +170,7 @@ pub extern "C" fn acacia_tilemap_tile_data_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_compress_bounds(data: u64) -> StatusCode {
-    match TILE_DATA.with(data, TileData::compress_bounds) {
+    match TILE_DATA.with_status(data, "tile data", TileData::compress_bounds) {
         Ok(Ok(_)) => StatusCode::Ok,
         Ok(Err(err)) => bounds_error_status(err),
         Err(status) => status,

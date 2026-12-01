@@ -2,14 +2,15 @@
 //! `Phase::FixedUpdate` in set `"NavRvoStep"`, immediately after
 //! `nav_mesh_agent_system_3d` has produced preferred velocities.
 
-use crate::Avoidance3D;
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, LocalTransform3D};
+use acacia_navigation::agent::navigation_delta_secs;
 use acacia_navigation::rvo::RvoSimulation;
 use glam::{Quat, Vec3};
 
+use crate::Avoidance3D;
 use crate::components::NavMeshAgent3D;
 
 pub type RvoAgentQuery3D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent3D, &'static mut LocalTransform3D), Active>;
@@ -22,56 +23,33 @@ pub fn rvo_system_3d(
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
-    let dt = fixed_timestep
-        .as_ref()
-        .map(|fs| fs.fixed_delta_secs)
-        .filter(|d| *d > 0.0)
-        .unwrap_or_else(|| time.delta_secs())
-        .max(0.0);
-
+    let dt = navigation_delta_secs(&time, fixed_timestep.as_deref());
     integrate_rvo_agents_3d(agents, &avoidance.simulation, dt);
 }
 
 /// Integrate 3D agent transforms from an already-stepped RVO simulation.
 pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulation, dt: f32) {
     for (entity, agent, transform) in agents.iter_mut() {
-        // Agents pinned on an off-mesh link sit still; gameplay code is
-        // expected to teleport / animate them externally.
-        if agent.on_off_mesh_link {
-            agent.velocity = Vec3::ZERO;
-            continue;
-        }
-        if agent.has_reached {
-            agent.velocity = Vec3::ZERO;
+        if agent.on_off_mesh_link || agent.state.has_reached {
+            agent.state.velocity = Vec3::ZERO;
             continue;
         }
 
-        // Read the avoidance-adjusted velocity (or fall through to the
-        // preferred velocity for agents that opted out of RVO).
         if agent.avoidance_enabled
             && let Some(v) = rvo.get_velocity(entity)
         {
-            agent.velocity = Vec3::new(v.x, agent.velocity.y, v.y);
+            agent.state.velocity = Vec3::new(v.x, agent.state.velocity.y, v.y);
         }
 
-        // Integrate position. Y component is taken from `agent.velocity.y`
-        // which is currently always zero (the agent system computes a
-        // flat XZ velocity); this keeps the door open for future stairs /
-        // off-mesh-link traversal that wants vertical motion.
-        let dxyz = agent.velocity * dt;
-        transform.position += dxyz;
+        transform.position += agent.state.velocity * dt;
 
-        // Rotate to face the velocity direction, clamping by angular_speed.
-        let horizontal = Vec3::new(agent.velocity.x, 0.0, agent.velocity.z);
+        let horizontal = Vec3::new(agent.state.velocity.x, 0.0, agent.state.velocity.z);
         if horizontal.length_squared() > 1e-6 {
             let forward = horizontal.normalize();
-            // Treat -Z as the rest forward direction. The yaw is atan2
-            // around the Y axis; we pre-rotate by pi so that velocity
-            // along +Z faces the same way the navmesh corridor extends.
             let target_yaw = forward.x.atan2(forward.z);
             let target_rot = Quat::from_rotation_y(target_yaw);
             let max_step = agent.angular_speed * dt;
-            let new_rotation = if max_step <= 0.0 {
+            transform.rotation = if max_step <= 0.0 {
                 target_rot
             } else {
                 let current = transform.rotation;
@@ -83,7 +61,6 @@ pub fn integrate_rvo_agents_3d(mut agents: RvoAgentQuery3D<'_>, rvo: &RvoSimulat
                     current.slerp(target_rot, t)
                 }
             };
-            transform.rotation = new_rotation;
         }
     }
 }

@@ -1,21 +1,18 @@
 use acacia_animation2d::{Animator2D, SpritePlayOptions, SpriteReplacement};
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStatus};
+use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{
+    dispatch_component_command, no_world_status, query_owned_playback, read_world, write_world as with_world_mut,
+};
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus, StatusCode, report};
 
 use super::playback::clip_handle;
 use crate::commands::Animation2dCommand;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
-
-fn no_world() -> StatusCode {
-    set_last_error("no world pointer set");
-    StatusCode::InternalError
-}
 
 fn invalid_argument(message: &str) -> StatusCode {
     set_last_error(message);
@@ -45,20 +42,6 @@ pub(crate) fn write_play_owned(
     if let Some(animator) = world.get_component_mut::<Animator2D>(entity) {
         animator.play_owned_as(handle, clip, options);
     }
-}
-
-/// Stopping or releasing on a target that is gone has nothing left to do and
-/// succeeds, as the deferred form of the same call does.
-fn with_animator_if_present(entity: FfiEntity, f: impl FnOnce(&mut Animator2D)) -> StatusCode {
-    let applied = with_world_mut(|world| {
-        let entity = Entity::from(entity);
-        if world.is_alive(entity)
-            && let Some(animator) = world.get_component_mut::<Animator2D>(entity)
-        {
-            f(animator);
-        }
-    });
-    applied.map_or_else(no_world, |()| StatusCode::Ok)
 }
 
 /// Play a `SpriteAnimationClip` from time 0 and write the handle its result is
@@ -114,7 +97,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
             });
             StatusCode::Ok
         })
-        .unwrap_or_else(no_world);
+        .unwrap_or_else(no_world_status);
     }
 
     with_world_mut(|world| {
@@ -126,7 +109,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
         out.write(FfiPlaybackHandle { id: handle.id() });
         StatusCode::Ok
     })
-    .unwrap_or_else(no_world)
+    .unwrap_or_else(no_world_status)
 }
 
 /// End a playback: its result reads `Cancelled` from now on and the animator
@@ -136,14 +119,13 @@ pub extern "C" fn acacia_animator2d_play_owned(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     let handle = PlaybackHandle::from_raw(handle.id);
-    if is_deferred() {
-        push_domain_command(Animation2dCommand::StopPlayback {
-            entity: Entity::from(entity),
-            handle,
-        });
-        return StatusCode::Ok;
-    }
-    with_animator_if_present(entity, |animator| animator.stop_playback(handle))
+    dispatch_component_command(
+        entity,
+        |entity| {
+            push_domain_command(Animation2dCommand::StopPlayback { entity, handle });
+        },
+        |animator: &mut Animator2D| animator.stop_playback(handle),
+    )
 }
 
 /// Read a playback's result and remaining contribution. A target that is gone
@@ -156,30 +138,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
     handle: FfiPlaybackHandle,
     out: Out<'_, FfiPlaybackStatus>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let handle = PlaybackHandle::from_raw(handle.id);
-    let status = read_world(|world| {
-        let entity = Entity::from(entity);
-        if !handle.is_valid() {
-            PlaybackStatus::UNKNOWN
-        } else if !world.is_alive(entity) {
-            PlaybackStatus::TARGET_LOST
-        } else {
-            world
-                .get_component::<Animator2D>(entity)
-                .map_or(PlaybackStatus::TARGET_LOST, |animator| animator.playback_status(handle))
-        }
-    });
-    let Some(status) = status else {
-        return no_world();
-    };
-    out.write(FfiPlaybackStatus {
-        result: status.result as u8,
-        contribution: status.contribution as u8,
-    });
-    StatusCode::Ok
+    query_owned_playback::<Animator2D>(entity, handle, out, Animator2D::playback_status)
 }
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
@@ -188,14 +147,13 @@ pub extern "C" fn acacia_animator2d_query_playback(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     let handle = PlaybackHandle::from_raw(handle.id);
-    if is_deferred() {
-        push_domain_command(Animation2dCommand::ReleasePlayback {
-            entity: Entity::from(entity),
-            handle,
-        });
-        return StatusCode::Ok;
-    }
-    with_animator_if_present(entity, |animator| animator.release_playback(handle))
+    dispatch_component_command(
+        entity,
+        |entity| {
+            push_domain_command(Animation2dCommand::ReleasePlayback { entity, handle });
+        },
+        |animator: &mut Animator2D| animator.release_playback(handle),
+    )
 }
 
 /// An owner has exited: stop what it still plays and reclaim its results.
@@ -203,12 +161,11 @@ pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: 
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
     let owner = PlaybackOwner::from_raw(owner);
-    if is_deferred() {
-        push_domain_command(Animation2dCommand::ReleaseOwner {
-            entity: Entity::from(entity),
-            owner,
-        });
-        return StatusCode::Ok;
-    }
-    with_animator_if_present(entity, |animator| animator.release_owner(owner))
+    dispatch_component_command(
+        entity,
+        |entity| {
+            push_domain_command(Animation2dCommand::ReleaseOwner { entity, owner });
+        },
+        |animator: &mut Animator2D| animator.release_owner(owner),
+    )
 }

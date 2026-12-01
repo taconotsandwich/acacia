@@ -1,4 +1,7 @@
-use acacia_animation2d::{PlaybackDirection, playback_cycle_duration, playback_frame_at, playback_repeat_duration};
+use acacia_animation2d::{
+    ClipPlaybackCursor, ClipTiming, FrameOffsetsError, PlaybackDirection, build_frame_offsets, playback_cycle_duration,
+    playback_frame_at, playback_repeat_duration,
+};
 use acacia_app::Time;
 use acacia_core::{Asset, Resource};
 use acacia_ecs::system::param::{Query, Res};
@@ -74,23 +77,13 @@ impl AnimationClip {
                 durations: frame_durations.len(),
             });
         }
-        let mut frame_offsets = Vec::with_capacity(frames.len() + 1);
-        frame_offsets.push(0.0);
-        let mut elapsed = 0.0;
-        for (frame, duration) in frame_durations.into_iter().enumerate() {
-            if !duration.is_finite() || duration <= 0.0 {
-                return Err(AnimationClipError::InvalidDuration { frame, duration });
-            }
-            elapsed += duration;
-            if !elapsed.is_finite() {
-                return Err(AnimationClipError::DurationOverflow);
-            }
-            frame_offsets.push(elapsed);
-        }
-        playback_cycle_duration(&frame_offsets, direction).ok_or(AnimationClipError::DurationOverflow)?;
-        if repeat_count != 0 && playback_repeat_duration(&frame_offsets, repeat_count, direction).is_none() {
-            return Err(AnimationClipError::DurationOverflow);
-        }
+        let frame_offsets =
+            build_frame_offsets(&frame_durations, repeat_count, direction).map_err(|err| match err {
+                FrameOffsetsError::InvalidDuration { frame, duration } => {
+                    AnimationClipError::InvalidDuration { frame, duration }
+                }
+                FrameOffsetsError::Overflow => AnimationClipError::DurationOverflow,
+            })?;
         Ok(Self {
             frames,
             frame_offsets,
@@ -134,6 +127,14 @@ impl AnimationClip {
     pub fn frame_at(&self, time: f32) -> usize {
         playback_frame_at(time, &self.frame_offsets, self.repeat_count, self.direction)
             .expect("validated tilemap animation has at least one frame")
+    }
+
+    fn timing(&self) -> ClipTiming {
+        ClipTiming {
+            traversal_duration: self.traversal_duration(),
+            cycle_duration: self.cycle_duration(),
+            playback_duration: self.playback_duration(),
+        }
     }
 }
 
@@ -228,35 +229,15 @@ impl TilemapAnimator {
     }
 
     fn advance(&mut self, clip: &AnimationClip, dt: f32) {
-        self.finished_pulse = false;
-        if !self.playing || dt == 0.0 {
-            return;
-        }
-        let advance = dt * self.speed;
-        if advance == 0.0 {
-            return;
-        }
-        match clip.playback_duration() {
-            None => {
-                let period = clip.cycle_duration();
-                self.time = (self.time + advance).rem_euclid(period);
-            }
-            Some(duration) => {
-                let current = self.time.clamp(0.0, duration);
-                let next = current + advance;
-                if advance > 0.0 && next >= duration {
-                    self.time = duration;
-                    self.playing = false;
-                    self.finished_pulse = true;
-                } else if advance < 0.0 && next <= 0.0 {
-                    self.time = 0.0;
-                    self.playing = false;
-                    self.finished_pulse = true;
-                } else {
-                    self.time = next;
-                }
-            }
-        }
+        let _ = clip.timing().advance(
+            ClipPlaybackCursor {
+                time: &mut self.time,
+                speed: self.speed,
+                playing: &mut self.playing,
+                finished_pulse: &mut self.finished_pulse,
+            },
+            dt,
+        );
     }
 }
 

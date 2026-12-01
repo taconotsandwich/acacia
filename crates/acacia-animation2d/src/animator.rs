@@ -25,7 +25,7 @@ use acacia_ecs::{Active, Component};
 use acacia_loader::{Handle, HandleState};
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::SpriteAnimationClip;
+use crate::clip::{ClipPlaybackCursor, PlaybackStep, SpriteAnimationClip};
 
 /// What an owned play does while the animator is already playing.
 #[repr(u8)]
@@ -261,18 +261,7 @@ impl Animator2D {
     /// Playback progress in `[0, 1]`. `None` when the animation hasn't
     /// loaded or has zero duration.
     pub fn progress(&self) -> Option<f32> {
-        let anim = self.animation.get()?;
-        let traversal_duration = anim.traversal_duration();
-        if !traversal_duration.is_finite() || traversal_duration <= 0.0 {
-            return None;
-        }
-        match anim.playback_duration() {
-            Some(playback_duration) => Some((self.time / playback_duration).clamp(0.0, 1.0)),
-            None => {
-                let period = anim.cycle_duration();
-                Some(self.time.rem_euclid(period) / period)
-            }
-        }
+        self.animation.get()?.timing().progress(self.time)
     }
 
     /// `true` only for the tick on which a finite clip completed all of its
@@ -318,50 +307,27 @@ impl Animator2D {
         }
     }
 
-    fn complete(&mut self) {
-        self.playing = false;
-        self.finished_pulse = true;
-        self.playbacks.finish(self.current, PlaybackResult::Completed);
-    }
-
     fn resolve_frame(&self, anim: &SpriteAnimationClip) -> usize {
         anim.frame_at(self.time)
     }
 
     fn advance(&mut self, anim: &SpriteAnimationClip, dt: f32) {
-        self.finished_pulse = false;
-        if !self.playing || dt == 0.0 {
-            return;
-        }
-        let traversal_duration = anim.traversal_duration();
-        if !traversal_duration.is_finite() || traversal_duration <= 0.0 {
-            self.lose_current();
-            return;
-        }
-
-        let advance = dt * self.speed;
-        if advance == 0.0 {
-            return;
-        }
-
-        match anim.playback_duration() {
-            None => {
-                let period = anim.cycle_duration().max(f32::EPSILON);
-                self.time = (self.time + advance).rem_euclid(period);
+        match anim.timing().advance(
+            ClipPlaybackCursor {
+                time: &mut self.time,
+                speed: self.speed,
+                playing: &mut self.playing,
+                finished_pulse: &mut self.finished_pulse,
+            },
+            dt,
+        ) {
+            PlaybackStep::Finished => {
+                self.playbacks.finish(self.current, PlaybackResult::Completed);
             }
-            Some(playback_duration) => {
-                let current = self.time.clamp(0.0, playback_duration);
-                let new_time = current + advance;
-                if advance > 0.0 && new_time >= playback_duration {
-                    self.time = playback_duration;
-                    self.complete();
-                } else if advance < 0.0 && new_time <= 0.0 {
-                    self.time = 0.0;
-                    self.complete();
-                } else {
-                    self.time = new_time;
-                }
+            PlaybackStep::InvalidClip => {
+                self.lose_current();
             }
+            PlaybackStep::Unchanged | PlaybackStep::Updated => {}
         }
     }
 }

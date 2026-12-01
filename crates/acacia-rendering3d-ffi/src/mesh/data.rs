@@ -1,6 +1,5 @@
-use acacia_core::Aabb3D;
 use acacia_loader::AssetServer;
-use acacia_mesh::{Mesh, VertexFormat, encode_mesh, generate_tangents};
+use acacia_mesh::{Mesh, VertexFormat, bounds_from_positions, encode_mesh, generate_tangents};
 use acacia_scripting_core::abi::{ArgError, IdIn, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
@@ -66,24 +65,6 @@ fn encode_channels(buffers: ChannelBuffers<'_>) -> Result<Vec<u8>, StatusCode> {
     })
 }
 
-/// Compute an axis-aligned bounding box over `positions`. `positions` must be
-/// non-empty (validated before this is called).
-fn compute_bounds(positions: &[[f32; 3]]) -> Aabb3D {
-    let mut min = positions[0];
-    let mut max = positions[0];
-    for p in &positions[1..] {
-        for axis in 0..3 {
-            if p[axis] < min[axis] {
-                min[axis] = p[axis];
-            }
-            if p[axis] > max[axis] {
-                max[axis] = p[axis];
-            }
-        }
-    }
-    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
-}
-
 /// Validate the gathered channels and assemble a renderable [`Mesh`].
 ///
 /// Mirrors the validation the C# layer performs so the Rust boundary stays safe
@@ -138,7 +119,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
         Vec::new()
     };
     let uv_sets = if has_uvs { vec![uvs.clone()] } else { Vec::new() };
-    let bounds = compute_bounds(&positions);
+    let bounds = bounds_from_positions(&positions);
 
     Ok(Mesh {
         positions,

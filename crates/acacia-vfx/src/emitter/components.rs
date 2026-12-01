@@ -195,6 +195,21 @@ macro_rules! define_particle_system {
                 self.finished_action
             }
 
+            fn auto_play(&self) -> bool {
+                self.auto_play
+            }
+
+            fn apply_authored_fields(&mut self, fields: $crate::unstable::component_kit::ParticleSystemAuthored) {
+                self.effect = fields.effect;
+                self.seed = fields.seed;
+                self.max_particles = fields.max_particles;
+                self.sorting_order = fields.sorting_order;
+                self.simulation_speed = fields.simulation_speed;
+                self.seed_mode = fields.seed_mode;
+                self.auto_play = fields.auto_play;
+                self.finished_action = fields.finished_action;
+            }
+
             fn parameters(&self) -> &ParameterOverrides {
                 &self.parameters
             }

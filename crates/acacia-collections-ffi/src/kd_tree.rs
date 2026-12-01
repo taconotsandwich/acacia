@@ -2,12 +2,13 @@ use crate::ffi_types::FfiNearestResult;
 use acacia_collections::{KdTree, NearestResult};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::report;
 use glam::Vec3;
 
-use super::{Containers, fill, validate_non_negative_radius, vec3_is_finite};
+use super::{fill, validate_non_negative_radius, vec3_is_finite};
 
-static TREES: Containers<KdTree<u64>> = Containers::new();
+static TREES: SyncHandleTable<KdTree<u64>> = SyncHandleTable::new();
 
 fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
     FfiNearestResult {
@@ -51,7 +52,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, v
         return 0;
     }
     let iter = points.iter().copied().zip(values.iter().copied());
-    TREES.insert(KdTree::build(iter))
+    TREES.insert_or_error(KdTree::build(iter), "every container handle is in use")
 }
 
 /// Free a `KdTree<u64>` previously returned by
@@ -60,7 +61,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, v
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
-    TREES.remove(tree);
+    let _ = TREES.remove(tree);
 }
 
 /// Number of points stored in the tree. Returns `0` when `tree` is not live.
@@ -68,7 +69,7 @@ pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
     TREES
-        .with(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
+        .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
         .unwrap_or(0)
 }
 
@@ -83,7 +84,7 @@ pub extern "C" fn acacia_collections_kd_tree_nearest(
     out_result: Out<'_, FfiNearestResult>,
 ) -> bool {
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if out_result.is_null() {
                 report("out_result", ArgError::Null { len: None });
                 return false;
@@ -137,7 +138,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
         return 0;
     }
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if !vec3_is_finite(query) {
                 set_last_error("kd-tree query must contain only finite values");
                 return 0;
@@ -179,7 +180,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
         return 0;
     }
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if !vec3_is_finite(query) {
                 set_last_error("kd-tree query must contain only finite values");
                 return 0;

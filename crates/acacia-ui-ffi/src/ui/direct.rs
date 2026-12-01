@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
         Some(Ok(message)) => {
             let message = message.into_boxed_slice();
             out_len.write(message.len() as i32);
-            out_message.write(Box::into_raw(message) as *mut u8);
+            out_message.write(acacia_scripting_core::abi::raw_box::slice_into_raw(message));
             StatusCode::Ok
         }
         Some(Err(error @ UiProxyError::Message(_))) => {
@@ -75,11 +75,9 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_result_release(message: *mut u8, len: i32) {
-    if !message.is_null() && len > 0 {
+    if len > 0 {
         // SAFETY: the caller hands back the pointer and length of one boxed
-        // slice that `acacia_ui_presentation_execute` leaked, exactly once.
-        unsafe {
-            drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(message, len as usize)));
-        }
+        // slice that `acacia_ui_presentation_execute` leaked, at most once.
+        let _ = unsafe { acacia_scripting_core::abi::raw_box::release_slice::<u8>(message, len as usize) };
     }
 }

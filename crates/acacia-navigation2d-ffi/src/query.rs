@@ -1,23 +1,16 @@
 //! The 2D world's path, sampling, raycast and reachability queries behind
 //! `NavigationWorld2D.cs`.
-//!
-//! Async path handles live in a process-global registry keyed by a non-zero
-//! `u64` id, as the 3D handles do. Lookups are short (poll, take, destroy),
-//! so one `Mutex` guards it.
 
-use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-
-use acacia_navigation2d::{NavPath2D, NavigationWorld2D, PathHandle2D};
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_resource_optional;
-use acacia_scripting_core::{FfiVec2, report};
-
-use crate::agent::{vec2_from_ffi, vec2_to_ffi, write_path2d_into_buffer};
-use crate::status::{
-    ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool,
+use acacia_navigation_ffi::query::{
+    AsyncPathTable, query_world_resource, sample_world_resource, write_path_into_buffer,
 };
+use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool};
+use acacia_navigation2d::{NavigationWorld2D, PathHandle2D};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
+use acacia_scripting_core::{FfiVec2, report};
+use glam::Vec2;
+
+use crate::agent::{vec2_from_ffi, vec2_to_ffi};
 
 /// The C layout of [`acacia_navigation2d::NavMeshHit2D`] for the managed side.
 #[repr(C)]
@@ -30,54 +23,10 @@ pub struct FfiNavMeshHit2D {
     pub area: u32,
 }
 
-/// An async path. A finished one is kept, so a "probe the size, then copy"
-/// pair of takes reads the same path.
-enum HandleState {
-    Pending(PathHandle2D),
-    Ready(NavPath2D),
-}
+static ASYNC_PATHS: AsyncPathTable<Vec2, PathHandle2D> = AsyncPathTable::new();
 
-struct HandleRegistry {
-    next_id: u64,
-    entries: HashMap<u64, HandleState>,
-}
-
-impl HandleRegistry {
-    fn insert(&mut self, handle: PathHandle2D) -> u64 {
-        let id = self.next_id;
-        self.next_id = self.next_id.checked_add(1).unwrap_or(1);
-        self.entries.insert(id, HandleState::Pending(handle));
-        id
-    }
-}
-
-fn lock_registry() -> MutexGuard<'static, HandleRegistry> {
-    static REGISTRY: OnceLock<Mutex<HandleRegistry>> = OnceLock::new();
-    REGISTRY
-        .get_or_init(|| {
-            Mutex::new(HandleRegistry {
-                next_id: 1,
-                entries: HashMap::new(),
-            })
-        })
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Run `query` on the 2D world. When it cannot run, the error buffer says why
-/// and the error is the status a path query returns for it.
 fn query_world<T>(query: impl FnOnce(&NavigationWorld2D) -> T) -> Result<T, i32> {
-    match read_resource_optional::<NavigationWorld2D, _>(query) {
-        Some(Some(value)) => Ok(value),
-        Some(None) => {
-            set_last_error("NavigationWorld2D resource not found");
-            Err(ERROR_INVALID_ARG)
-        }
-        None => {
-            set_last_error("no world pointer set");
-            Err(ERROR_NO_WORLD)
-        }
-    }
+    query_world_resource("NavigationWorld2D resource not found", query)
 }
 
 /// Synchronously compute a path. Returns the number of waypoints written, or
@@ -108,13 +57,14 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
         }
     };
     match query_world(|nav| nav.find_path(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
-        Ok(path) => write_path2d_into_buffer(
+        Ok(path) => write_path_into_buffer(
             &path,
             out_waypoints,
             out_capacity,
             out_count,
             out_is_complete,
             out_total_length,
+            vec2_to_ffi,
         ),
         Err(status) => status,
     }
@@ -126,7 +76,7 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_find_path_async(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u64 {
     match query_world(|nav| nav.find_path_async(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
-        Ok(handle) => lock_registry().insert(handle),
+        Ok(handle) => ASYNC_PATHS.insert(handle),
         Err(_) => 0,
     }
 }
@@ -135,11 +85,7 @@ pub extern "C" fn acacia_nav2d_find_path_async(start: FfiVec2, goal: FfiVec2, ag
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_path_handle_is_complete(handle: u64) -> bool {
-    match lock_registry().entries.get(&handle) {
-        Some(HandleState::Ready(_)) => true,
-        Some(HandleState::Pending(pending)) => pending.is_complete(),
-        None => false,
-    }
+    ASYNC_PATHS.is_complete(handle, PathHandle2D::is_complete)
 }
 
 /// Copy the result of an async pathfind. Returns the number of waypoints
@@ -161,34 +107,18 @@ pub unsafe extern "C" fn acacia_nav2d_path_handle_try_take(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
-    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_waypoints", err);
-            return ERROR_INVALID_ARG;
-        }
-    };
-    let mut registry = lock_registry();
-    let Some(entry) = registry.entries.get_mut(&handle) else {
-        return ERROR_INVALID_HANDLE;
-    };
-    if let HandleState::Pending(pending) = entry {
-        match pending.try_take() {
-            Some(path) => *entry = HandleState::Ready(path),
-            None => return ERROR_PENDING,
-        }
-    }
-    match entry {
-        HandleState::Ready(path) => write_path2d_into_buffer(
-            path,
+    // SAFETY: caller ensures `out_waypoints` addresses `out_capacity` writable slots, or is null.
+    unsafe {
+        ASYNC_PATHS.try_take(
+            handle,
             out_waypoints,
             out_capacity,
             out_count,
             out_is_complete,
             out_total_length,
-        ),
-        HandleState::Pending(_) => ERROR_PENDING,
+            PathHandle2D::try_take,
+            vec2_to_ffi,
+        )
     }
 }
 
@@ -196,7 +126,7 @@ pub unsafe extern "C" fn acacia_nav2d_path_handle_try_take(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_path_handle_destroy(handle: u64) {
-    lock_registry().entries.remove(&handle);
+    ASYNC_PATHS.remove(handle);
 }
 
 /// Find the nearest navmesh point within `max_distance` of `world_pos`.
@@ -213,7 +143,9 @@ pub extern "C" fn acacia_nav2d_sample_position(
         report("out_hit", ArgError::Null { len: None });
         return FFI_ERROR;
     }
-    match query_world(|nav| nav.sample_position(vec2_from_ffi(world_pos), max_distance, agent_type_id)) {
+    match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
+        nav.sample_position(vec2_from_ffi(world_pos), max_distance, agent_type_id)
+    }) {
         Ok(Some(hit)) => {
             out_hit.write(FfiNavMeshHit2D {
                 position: vec2_to_ffi(hit.position),
@@ -225,7 +157,7 @@ pub extern "C" fn acacia_nav2d_sample_position(
             FFI_TRUE
         }
         Ok(None) => FFI_FALSE,
-        Err(_) => FFI_ERROR,
+        Err(status) => status,
     }
 }
 
@@ -244,7 +176,9 @@ pub extern "C" fn acacia_nav2d_raycast(
         report("out_hit", ArgError::Null { len: None });
         return FFI_ERROR;
     }
-    match query_world(|nav| nav.raycast(vec2_from_ffi(start), vec2_from_ffi(end), agent_type_id)) {
+    match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
+        nav.raycast(vec2_from_ffi(start), vec2_from_ffi(end), agent_type_id)
+    }) {
         Ok(Some(result)) => {
             out_hit.write(FfiNavMeshHit2D {
                 position: vec2_to_ffi(result.position),
@@ -253,12 +187,10 @@ pub extern "C" fn acacia_nav2d_raycast(
                 polygon_index: u32::MAX,
                 area: 0,
             });
-            // `hit` means the ray reached its end on the navmesh; the managed
-            // API answers whether it left.
             ffi_bool(!result.hit)
         }
         Ok(None) => FFI_FALSE,
-        Err(_) => FFI_ERROR,
+        Err(status) => status,
     }
 }
 
@@ -266,6 +198,8 @@ pub extern "C" fn acacia_nav2d_raycast(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_is_reachable(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u8 {
-    query_world(|nav| nav.is_reachable(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id))
-        .map_or(FFI_ERROR, ffi_bool)
+    sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
+        nav.is_reachable(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)
+    })
+    .map_or_else(|status| status, ffi_bool)
 }

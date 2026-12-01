@@ -14,7 +14,6 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 use acacia_core::Asset;
@@ -62,22 +61,7 @@ impl Importer for VectorImageImporter {
             .to_bytes()
             .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
-        let output_path_str = ctx.output_path(ctx.asset_id());
-        let output_path = Path::new(&output_path_str).to_path_buf();
-        if let Some(parent) = output_path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::write(&output_path, bytes)?;
-
-        Ok(ImportResult::single(
-            ctx.asset_id(),
-            UiVectorImage::TYPE_NAME,
-            output_path.to_string_lossy().to_string(),
-            ctx.asset_dependencies()
-                .iter()
-                .map(acacia_asset::ImportAssetDependency::asset_id)
-                .collect(),
-        ))
+        acacia_import_core::typed::write_payload(ctx, UiVectorImage::TYPE_NAME.to_string(), &bytes)
     }
 }
 

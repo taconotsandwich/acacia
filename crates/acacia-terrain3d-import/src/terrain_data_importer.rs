@@ -147,12 +147,6 @@ pub(crate) fn import_terrain_source_image(
         .map_err(import_err)?,
     };
 
-    let output_path_str = ctx.output_path(ctx.asset_id());
-    let output_path = Path::new(&output_path_str).to_path_buf();
-    if let Some(parent) = output_path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-
     if settings.split > 1 {
         let outputs = import_split_tiles(
             ctx,
@@ -182,16 +176,11 @@ pub(crate) fn import_terrain_source_image(
         detail_density,
     };
     let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
-    fs::write(&output_path, &bytes)?;
-    Ok(ImportResult::single(
-        ctx.asset_id(),
+    acacia_import_core::typed::write_payload(
+        ctx,
         <acacia_terrain::TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
-        output_path.to_string_lossy().to_string(),
-        ctx.asset_dependencies()
-            .iter()
-            .map(acacia_asset::ImportAssetDependency::asset_id)
-            .collect(),
-    ))
+        &bytes,
+    )
 }
 
 /// Convert one master image set into `split x split` tiles. Tile `(0, 0)` is
@@ -287,15 +276,14 @@ fn import_split_tiles(
             let fragment = format!("tile/x{coord_x}-y{coord_y}.terrain-tile");
             (ctx.subasset_id(&fragment)?, Some(fragment))
         };
-        let tile_output_path = PathBuf::from(ctx.output_path(tile_asset_id));
-        fs::write(&tile_output_path, &bytes)?;
-        outputs.push(ImportOutput {
-            asset_id: tile_asset_id,
+        outputs.push(acacia_import_core::typed::write_output(
+            ctx,
+            tile_asset_id,
             subasset,
-            type_name: <acacia_terrain::TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
-            output_path: tile_output_path.to_string_lossy().to_string(),
-            dependencies: Vec::new(),
-        });
+            <acacia_terrain::TileData as acacia_core::Asset>::TYPE_NAME,
+            &bytes,
+            Vec::new(),
+        )?);
     }
     Ok(outputs)
 }

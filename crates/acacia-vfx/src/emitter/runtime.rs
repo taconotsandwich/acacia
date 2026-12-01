@@ -36,6 +36,20 @@ pub struct AuthoredParticleSystem {
     pub parameters: ParameterOverrides,
 }
 
+/// The editable authored fields of a particle system component (without
+/// parameter overrides).
+#[derive(Debug, Clone, Copy)]
+pub struct ParticleSystemAuthored {
+    pub effect: AssetRef<ParticleEffect>,
+    pub seed: u64,
+    pub max_particles: u32,
+    pub sorting_order: i32,
+    pub simulation_speed: f32,
+    pub seed_mode: SeedMode,
+    pub auto_play: bool,
+    pub finished_action: FinishedAction,
+}
+
 /// What the engine needs from a particle system component: its authored
 /// fields and the runtime state it stores. `define_particle_system!`
 /// implements it; the engine's systems and the component's own methods run
@@ -55,6 +69,22 @@ pub trait ParticleSystemComponent:
     fn simulation_speed(&self) -> f32;
     fn sorting_order(&self) -> i32;
     fn finished_action(&self) -> FinishedAction;
+    fn auto_play(&self) -> bool {
+        true
+    }
+    fn authored_fields(&self) -> ParticleSystemAuthored {
+        ParticleSystemAuthored {
+            effect: self.effect_ref(),
+            seed: self.authored_seed(),
+            max_particles: self.max_particles(),
+            sorting_order: self.sorting_order(),
+            simulation_speed: self.simulation_speed(),
+            seed_mode: self.seed_mode(),
+            auto_play: self.auto_play(),
+            finished_action: self.finished_action(),
+        }
+    }
+    fn apply_authored_fields(&mut self, _fields: ParticleSystemAuthored) {}
     fn parameters(&self) -> &ParameterOverrides;
     fn parameters_mut(&mut self) -> &mut ParameterOverrides;
     fn core(&self) -> &EmitterCore<Self::Vec, Self::Events>;

@@ -28,6 +28,8 @@ mod error;
 mod handle;
 mod len;
 mod out;
+pub mod raw_arc;
+pub mod raw_box;
 mod read;
 mod write;
 
@@ -38,7 +40,7 @@ pub use handle::HandleTable;
 pub use len::Len;
 pub use out::{Out, out_value};
 pub use read::{c_str, out_slice, query_out_slice, slice, slice_mut, utf8};
-pub use write::{Copied, copy_exact, copy_truncating};
+pub use write::{Copied, copy_exact, copy_truncating, write_iter};
 
 /// Export an Acacia C entry point from an MSVC host image.
 #[cfg(all(windows, target_env = "msvc"))]

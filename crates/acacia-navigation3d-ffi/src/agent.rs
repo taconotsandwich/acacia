@@ -1,18 +1,28 @@
-use crate::managed::{vec3_from_ffi, write_path_into_buffer};
-use crate::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED, ffi_bool};
 use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
-use acacia_navigation3d::NavMeshAgent3D;
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{
-    read_world as with_world, write_component_or_report, write_world as with_world_mut,
+use acacia_navigation_ffi::query::{
+    agent_move, agent_mutate, agent_set_destination, read_agent_bool, read_agent_f32, read_agent_option,
+    read_agent_out, read_agent_path,
 };
+use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, TRUNCATED};
+use acacia_navigation3d::NavMeshAgent3D;
+use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use glam::Vec3;
+
+const MISSING_AGENT: &str = "entity has no NavMeshAgent3D";
+
+pub(crate) fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+
+pub(crate) fn vec3_to_ffi(v: Vec3) -> FfiVec3 {
+    FfiVec3 { x: v.x, y: v.y, z: v.z }
+}
 
 /// FFI-safe view of an off-mesh link an agent is currently traversing.
-/// Primitive-only so the C# side can `Marshal.PtrToStructure` it. The link's
-/// tag (UTF-8 bytes, length given by `tag_len`) is fetched separately.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiOffMeshLinkData {
@@ -26,271 +36,106 @@ pub struct FfiOffMeshLinkData {
     pub tag_len: u32,
 }
 
-fn entity_or_default(ffi: FfiEntity) -> Entity {
-    Entity::from(ffi)
-}
-
 /// Set the destination for an entity's NavMeshAgent3D. Returns true if the
 /// destination changed.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_set_destination(entity: FfiEntity, target: FfiVec3) -> u8 {
-    let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
-        ffi_bool(agent.set_destination(vec3_from_ffi(target)))
+    agent_set_destination::<NavMeshAgent3D>(entity, MISSING_AGENT, |agent| {
+        agent.set_destination(vec3_from_ffi(target))
     })
-    .unwrap_or(FFI_ERROR)
 }
 
 /// Cancel the active path on the entity's NavMeshAgent3D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_reset_path(entity: FfiEntity) -> StatusCode {
-    let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
-        agent.reset_path();
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| status)
+    agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::reset_path)
 }
 
-/// Move the entity by a relative offset, without touching its
-/// `NavMeshAgent3D` destination or cached path. Used by gameplay code that
-/// wants to nudge the agent (e.g. knockback, dodge) while preserving the
-/// pathfinding state. Updates `LocalTransform3D.position` in place.
+/// Move the entity by a relative offset without touching its destination or cached path.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
-    let e = entity_or_default(entity);
     let off = vec3_from_ffi(offset);
-    match with_world_mut(|world| {
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if world.get_component::<NavMeshAgent3D>(e).is_none() {
-            set_last_error("entity has no NavMeshAgent3D");
-            return StatusCode::ComponentNotFound;
-        }
-        match world.get_component_mut::<LocalTransform3D>(e) {
-            Some(local) => {
-                local.position += off;
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no LocalTransform3D");
-                StatusCode::ComponentNotFound
-            }
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    agent_move::<NavMeshAgent3D, LocalTransform3D>(entity, MISSING_AGENT, "entity has no LocalTransform3D", |local| {
+        local.position += off;
+    })
 }
 
 /// Teleport the entity's NavMeshAgent3D and invalidate its cached path.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
-    let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
-        agent.warp(vec3_from_ffi(position));
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| status)
+    agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, |agent| agent.warp(vec3_from_ffi(position)))
 }
 
-/// Mark the active off-mesh link traversal complete on the entity's
-/// NavMeshAgent3D.
+/// Mark the active off-mesh link traversal complete on the entity's NavMeshAgent3D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
-    let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
-        agent.complete_off_mesh_link();
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| status)
+    agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::complete_off_mesh_link)
 }
 
 /// Read the current velocity of the entity's NavMeshAgent3D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    if out.is_null() {
-        report("out", ArgError::Null { len: None });
-        return FFI_ERROR;
-    }
-    let e = entity_or_default(entity);
-    let velocity = with_world(|world| world.get_component::<NavMeshAgent3D>(e).map(|agent| agent.velocity()));
-    match velocity {
-        Some(Some(v)) => {
-            out.write(FfiVec3::from(v));
-            FFI_TRUE
-        }
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            FFI_ERROR
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, |agent| vec3_to_ffi(agent.velocity()))
 }
 
-/// Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Differs
-/// from [`acacia_nav_agent3d_get_velocity`] only when RVO avoidance has
-/// adjusted the velocity to avoid collisions.
+/// Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_desired_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    if out.is_null() {
-        report("out", ArgError::Null { len: None });
-        return FFI_ERROR;
-    }
-    let e = entity_or_default(entity);
-    let velocity = with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.desired_velocity())
-    });
-    match velocity {
-        Some(Some(v)) => {
-            out.write(FfiVec3::from(v));
-            FFI_TRUE
-        }
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            FFI_ERROR
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, |agent| {
+        vec3_to_ffi(agent.desired_velocity())
+    })
 }
 
 /// Whether the entity's NavMeshAgent3D currently has a computed path.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_has_path(entity: FfiEntity) -> u8 {
-    let e = entity_or_default(entity);
-    match with_world(|world| world.get_component::<NavMeshAgent3D>(e).map(|agent| agent.has_path())) {
-        Some(Some(has_path)) => ffi_bool(has_path),
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            FFI_ERROR
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::has_path)
 }
 
-/// Whether the entity's NavMeshAgent3D has an active destination but no path
-/// computed yet.
+/// Whether the entity's NavMeshAgent3D has an active destination but no path computed yet.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_path_pending(entity: FfiEntity) -> u8 {
-    let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.path_pending())
-    }) {
-        Some(Some(pending)) => ffi_bool(pending),
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            FFI_ERROR
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::path_pending)
 }
 
 /// Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_is_on_off_mesh_link(entity: FfiEntity) -> u8 {
-    let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.is_on_off_mesh_link())
-    }) {
-        Some(Some(on_link)) => ffi_bool(on_link),
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            FFI_ERROR
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::is_on_off_mesh_link)
 }
 
-/// Read the entity's currently-active off-mesh link descriptor. Returns
-/// `true` and fills `out_data` when the agent is paused at a link;
-/// `false` otherwise. The tag bytes are exposed separately via
-/// [`acacia_nav_agent3d_get_current_off_mesh_link_tag`].
+/// Read the entity's currently-active off-mesh link descriptor.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link(
     entity: FfiEntity,
     out_data: Out<'_, FfiOffMeshLinkData>,
 ) -> u8 {
-    if out_data.is_null() {
-        report("out_data", ArgError::Null { len: None });
-        return FFI_ERROR;
-    }
-    let e = entity_or_default(entity);
-    let snapshot = with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .and_then(|agent| agent.current_off_mesh_link().cloned())
-    });
-    match snapshot {
-        Some(Some(link)) => {
-            out_data.write(FfiOffMeshLinkData {
-                start: FfiVec3::from(link.start),
-                end: FfiVec3::from(link.end),
-                bidirectional: link.bidirectional as u8,
-                area: link.area,
-                _pad0: 0,
-                _pad1: 0,
-                width: link.width,
-                tag_len: link.tag.len() as u32,
-            });
-            FFI_TRUE
-        }
-        Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some()).unwrap_or(false) {
-                FFI_FALSE
-            } else {
-                set_last_error("entity has no NavMeshAgent3D");
-                FFI_ERROR
-            }
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_option::<NavMeshAgent3D, _>(entity, out_data, "out_data", MISSING_AGENT, |agent| {
+        agent.current_off_mesh_link().map(|link| FfiOffMeshLinkData {
+            start: vec3_to_ffi(link.start),
+            end: vec3_to_ffi(link.end),
+            bidirectional: link.bidirectional as u8,
+            area: link.area,
+            _pad0: 0,
+            _pad1: 0,
+            width: link.width,
+            tag_len: link.tag.len() as u32,
+        })
+    })
 }
 
-/// Copy the UTF-8 tag bytes of the entity's active off-mesh link into
-/// `out_tag`. Returns the number of bytes written, or `TRUNCATED` (negative)
-/// when the buffer is smaller than the tag.
-///
-/// Returns `0` when the agent has no active link (or no agent component).
+/// Copy the UTF-8 tag bytes of the entity's active off-mesh link into `out_tag`.
 ///
 /// # Safety
 ///
@@ -311,19 +156,17 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
             return ERROR_INVALID_ARG;
         }
     };
-    let e = entity_or_default(entity);
+    let e = Entity::from(entity);
     let tag = with_world(|world| {
         world
             .get_component::<NavMeshAgent3D>(e)
-            .and_then(|agent| agent.current_off_mesh_link().map(|l| l.tag.clone()))
+            .map(|agent| agent.current_off_mesh_link().map(|l| l.tag.clone()))
     });
     let tag = match tag {
-        Some(Some(t)) => t,
+        Some(Some(Some(t))) => t,
+        Some(Some(None)) => return 0,
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some()).unwrap_or(false) {
-                return 0;
-            }
-            set_last_error("entity has no NavMeshAgent3D");
+            set_last_error(MISSING_AGENT);
             return ERROR_INVALID_ARG;
         }
         None => {
@@ -341,84 +184,26 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_has_reached(entity: FfiEntity) -> u8 {
-    let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.has_reached_destination())
-    }) {
-        Some(Some(reached)) => ffi_bool(reached),
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            FFI_ERROR
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::has_reached_destination)
 }
 
-/// Read the destination of the entity's NavMeshAgent3D. Returns true and fills
-/// `out` if a destination is set.
+/// Read the destination of the entity's NavMeshAgent3D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_destination(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    if out.is_null() {
-        report("out", ArgError::Null { len: None });
-        return FFI_ERROR;
-    }
-    let e = entity_or_default(entity);
-    let destination = with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .and_then(|agent| agent.destination())
-    });
-    match destination {
-        Some(Some(d)) => {
-            out.write(FfiVec3::from(d));
-            FFI_TRUE
-        }
-        Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some()).unwrap_or(false) {
-                FFI_FALSE
-            } else {
-                set_last_error("entity has no NavMeshAgent3D");
-                FFI_ERROR
-            }
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR
-        }
-    }
+    read_agent_option::<NavMeshAgent3D, _>(entity, out, "out", MISSING_AGENT, |agent| {
+        agent.destination().map(vec3_to_ffi)
+    })
 }
 
-/// Distance from the next waypoint through the remaining path on the entity's
-/// NavMeshAgent3D. Returns 0.0 for an idle agent and NaN on invalid runtime state.
+/// Distance from the next waypoint through the remaining path on `NavMeshAgent3D`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_remaining_distance(entity: FfiEntity) -> f32 {
-    let e = entity_or_default(entity);
-    match with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.remaining_distance())
-    }) {
-        Some(Some(distance)) => distance,
-        Some(None) => {
-            set_last_error("entity has no NavMeshAgent3D");
-            f32::NAN
-        }
-        None => {
-            set_last_error("no world pointer set");
-            f32::NAN
-        }
-    }
+    read_agent_f32::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::remaining_distance)
 }
 
-/// Copy the entity's NavMeshAgent3D path into the caller buffer. See
-/// `acacia_nav3d_find_path` for the return-code contract.
+/// Copy the entity's NavMeshAgent3D path into the caller buffer.
 ///
 /// # Safety
 ///
@@ -434,30 +219,17 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_path(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
-    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_waypoints", err);
-            return ERROR_INVALID_ARG;
-        }
-    };
-    let e = entity_or_default(entity);
-    let path_owned = with_world(|world| {
-        world
-            .get_component::<NavMeshAgent3D>(e)
-            .map(|agent| agent.path().clone())
-    });
-    match path_owned {
-        Some(Some(path)) => write_path_into_buffer(
-            &path,
+    // SAFETY: caller ensures `out_waypoints` addresses `out_capacity` writable slots, or is null.
+    unsafe {
+        read_agent_path::<NavMeshAgent3D, _, _>(
+            entity,
             out_waypoints,
             out_capacity,
             out_count,
             out_is_complete,
             out_total_length,
-        ),
-        Some(None) => ERROR_INVALID_ARG,
-        None => ERROR_NO_WORLD,
+            |agent| agent.path().clone(),
+            vec3_to_ffi,
+        )
     }
 }

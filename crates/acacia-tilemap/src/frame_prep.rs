@@ -34,7 +34,7 @@ use glam::Vec2;
 use crate::sort::encode_tilemap_sort_key;
 use crate::tile_data::TileCell;
 use crate::tilemap::{Projection, Tilemap2D};
-use crate::tileset::{Tileset, canonical_tileset_handle};
+use crate::tileset::Tileset;
 use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso};
 
 /// GPU uniform layout for one tilemap draw call.

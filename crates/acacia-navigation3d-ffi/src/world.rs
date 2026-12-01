@@ -2,7 +2,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
 use crate::registry;
-use crate::status::{FFI_ERROR, FFI_TRUE, ffi_bool};
+use acacia_navigation_ffi::status::{FFI_ERROR, FFI_TRUE, ffi_bool};
 use acacia_navigation3d::NavigationWorld3D;
 
 /// Register the tiled navmesh identified by `handle` with the world's

@@ -23,7 +23,6 @@ acacia-import-core = { path = "../acacia-import-core", default-features = false,
 acacia-model-import = { path = "../acacia-model-import", features = ["lights"] }
 acacia-ufbx = { path = "../acacia-ufbx" }
 acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime"], optional = true }
-ufbx = { workspace = true }
 
 [dev-dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

@@ -176,6 +176,52 @@ fn insert_camera2d_vfx(pipeline: &mut RenderPipeline) {
     }
 }
 
+/// Registers a dimension's CPU and GPU particle components, events, budget/simulate
+/// systems, node descriptors, and [`VfxPlugin`].
+pub fn build_particle_plugin<Cpu, Gpu, SimCpu, SimCpuMarker, SimGpu, SimGpuMarker>(
+    app: &mut App,
+    names: (&'static str, &'static str),
+    setup_world: fn(&mut acacia_ecs::world::World),
+    register_descriptors: fn(&mut acacia_node::NodeComponentRegistry),
+    simulate: (SimCpu, SimGpu),
+) where
+    Cpu: crate::emitter::ParticleSystemComponent,
+    Gpu: crate::emitter::ParticleSystemComponent,
+    SimCpu: acacia_ecs::system::IntoSystem<SimCpuMarker, System: 'static>,
+    SimGpu: acacia_ecs::system::IntoSystem<SimGpuMarker, System: 'static>,
+{
+    app.world.register_component::<Cpu>(names.0);
+    app.world.register_component::<Gpu>(names.1);
+    setup_world(&mut app.world);
+    if let Some(registry) = app.world.get_resource_mut::<acacia_node::NodeComponentRegistry>() {
+        register_descriptors(registry);
+    }
+    app.add_event::<<Cpu::Events as crate::events::kit::ParticleEvents>::Death>();
+    app.add_event::<<Cpu::Events as crate::events::kit::ParticleEvents>::Collision>();
+    app.add_event::<<Cpu::Events as crate::events::kit::ParticleEvents>::Finished>();
+    app.schedule.add_system_to_set(
+        Phase::Update,
+        PARTICLE_BUDGET_ACCOUNT_SET,
+        crate::simulate::vfx_budget_account::<Cpu>,
+    );
+    app.schedule.add_system_to_set(
+        Phase::Update,
+        PARTICLE_BUDGET_ACCOUNT_SET,
+        crate::simulate::vfx_budget_account::<Gpu>,
+    );
+    app.schedule
+        .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, simulate.0);
+    app.schedule
+        .add_system_to_set(Phase::Update, PARTICLE_SIMULATE_SET, simulate.1);
+    app.add_plugin(VfxPlugin);
+}
+
+/// Registers a dimension's particle views and [`VfxRenderPlugin`].
+pub fn build_particle_render_plugin(app: &mut App, register_views: fn(&mut acacia_ecs::world::World)) {
+    register_views(&mut app.world);
+    app.add_plugin(VfxRenderPlugin);
+}
+
 #[cfg(test)]
 #[path = "tests/plugin/mod.rs"]
 mod tests;

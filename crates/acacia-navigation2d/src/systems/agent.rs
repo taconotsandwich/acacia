@@ -2,13 +2,15 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
-use acacia_navigation::rvo::{RvoAgentParams, RvoAgentRegistry, RvoSimulation};
+use acacia_navigation::agent::{
+    advance_agent_waypoints, auto_braking_speed, navigation_delta_secs, steer_agent_velocity, stop_agent,
+    sync_rvo_agent,
+};
+use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
 
 use crate::world::{Avoidance2D, NavigationWorld2D};
 use crate::{NavMeshAgent2D, NavPath2D};
-
-const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
 
 pub type AgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static GlobalTransform2D), Active>;
 
@@ -20,13 +22,7 @@ pub fn nav_mesh_agent_system_2d(
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
-    let dt = fixed_timestep
-        .as_ref()
-        .map(|timestep| timestep.fixed_delta_secs)
-        .filter(|delta| *delta > 0.0)
-        .unwrap_or_else(|| time.delta_secs())
-        .max(0.0);
-
+    let dt = navigation_delta_secs(&time, fixed_timestep.as_deref());
     let Avoidance2D { simulation, registry } = &mut *avoidance;
     update_nav_mesh_agents_2d(agents, &nav_world, simulation, registry, dt);
 }
@@ -40,108 +36,73 @@ pub fn update_nav_mesh_agents_2d(
     dt: f32,
 ) {
     for (entity, agent, transform) in agents.iter_mut() {
-        if agent.avoidance_enabled {
-            registry.drive(entity);
-            if rvo.get_velocity(entity).is_none() {
-                rvo.add_agent(
-                    entity,
-                    RvoAgentParams {
-                        radius: agent.radius.max(0.0),
-                        max_speed: agent.speed.max(0.0),
-                        max_neighbors: 8,
-                        neighbor_distance: 5.0,
-                        priority: agent.avoidance_priority,
-                    },
-                );
-            }
-        }
+        sync_rvo_agent(
+            entity,
+            rvo,
+            registry,
+            agent.avoidance_enabled,
+            agent.radius,
+            agent.speed,
+            agent.avoidance_priority,
+            transform.position,
+        );
 
-        rvo.set_position(entity, transform.position);
-
-        let destination = match agent.destination {
+        let destination = match agent.state.destination {
             Some(destination) => destination,
             None => {
-                agent.velocity = Vec2::ZERO;
-                agent.preferred_velocity = Vec2::ZERO;
-                rvo.set_preferred_velocity(entity, Vec2::ZERO);
+                stop_agent(&mut agent.state, entity, rvo);
                 continue;
             }
         };
 
         let current_generation = nav_world.navmesh_generation(agent.agent_type_id);
-        let invalidated = agent.path_generation != current_generation;
-        if invalidated && !agent.path.is_empty() {
-            agent.path = NavPath2D::empty();
-            agent.waypoint_index = 0;
+        if agent.state.path_generation != current_generation && !agent.state.path.is_empty() {
+            agent.state.path = NavPath2D::empty();
+            agent.state.waypoint_index = 0;
         }
 
-        if agent.path.is_empty() {
-            agent.path = nav_world.find_path(transform.position, destination, agent.agent_type_id);
-            agent.waypoint_index = 0;
-            agent.path_generation = current_generation;
-            if agent.path.is_empty() {
-                agent.velocity = Vec2::ZERO;
-                agent.preferred_velocity = Vec2::ZERO;
-                rvo.set_preferred_velocity(entity, Vec2::ZERO);
+        if agent.state.path.is_empty() {
+            agent.state.path = nav_world.find_path(transform.position, destination, agent.agent_type_id);
+            agent.state.waypoint_index = 0;
+            agent.state.path_generation = current_generation;
+            if agent.state.path.is_empty() {
+                stop_agent(&mut agent.state, entity, rvo);
                 continue;
             }
         }
 
-        let waypoints = agent.path.waypoints();
-        let waypoint_threshold = agent.stopping_distance.max(WAYPOINT_ARRIVE_FALLBACK);
-        let last_index = waypoints.len() - 1;
-
-        loop {
-            let index = agent.waypoint_index.min(last_index);
-            let waypoint = waypoints[index];
-            let distance = transform.position.distance(waypoint);
-            if index == last_index {
-                if distance <= agent.stopping_distance {
-                    agent.has_reached = true;
-                    agent.velocity = Vec2::ZERO;
-                    agent.preferred_velocity = Vec2::ZERO;
-                    agent.destination = None;
-                    rvo.set_preferred_velocity(entity, Vec2::ZERO);
-                }
-                break;
-            }
-            if distance > waypoint_threshold {
-                break;
-            }
-            agent.waypoint_index += 1;
-        }
-
-        if agent.has_reached {
+        if advance_agent_waypoints(
+            &mut agent.state,
+            transform.position,
+            agent.stopping_distance,
+            entity,
+            rvo,
+            Vec2::distance,
+        ) {
             continue;
         }
 
-        let index = agent.waypoint_index.min(last_index);
+        let waypoints = agent.state.path.waypoints();
+        let last_index = waypoints.len() - 1;
+        let index = agent.state.waypoint_index.min(last_index);
         let waypoint = waypoints[index];
         let distance = transform.position.distance(waypoint);
-        let mut preferred_speed = agent.speed;
-        if agent.auto_braking && index == last_index {
-            preferred_speed *= (distance / agent.stopping_distance.max(1e-3)).clamp(0.0, 1.0);
-        }
-        preferred_speed = preferred_speed.max(0.0);
-
+        let preferred_speed = auto_braking_speed(
+            agent.speed,
+            distance,
+            agent.stopping_distance,
+            agent.auto_braking,
+            index == last_index,
+        );
         let direction = if distance > 1e-5 {
             (waypoint - transform.position) / distance
         } else {
             Vec2::ZERO
         };
-        let target_velocity = direction * preferred_speed;
-        let max_delta = (agent.acceleration * dt).max(0.0);
-        let delta = target_velocity - agent.velocity;
-        let smoothed = if max_delta > 0.0 && delta.length() > max_delta {
-            agent.velocity + delta.normalize() * max_delta
-        } else {
-            target_velocity
-        };
-        agent.preferred_velocity = smoothed;
-        agent.velocity = smoothed;
+        steer_agent_velocity(&mut agent.state, direction * preferred_speed, agent.acceleration, dt);
 
         if agent.avoidance_enabled {
-            rvo.set_preferred_velocity(entity, smoothed);
+            rvo.set_preferred_velocity(entity, agent.state.preferred_velocity);
         }
     }
 

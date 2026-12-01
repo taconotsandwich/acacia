@@ -1,10 +1,10 @@
 # Authored source files predating the 1024-line or 120-column cap.
-# path<TAB>lines<TAB>wide, sorted by path. A - means that cap is met.
+# Frozen counts must match: growth and shrink both fail. Split or wrap
+# both counts satisfied. Generated and vendored sources are exempt.
 # lines is the exact file line count above 1024; wide is the exact
 # number of lines above 120 Unicode code points, excluding a trailing CR.
-# Frozen counts must match: growth and shrink both fail. Split or wrap
+# path<TAB>lines<TAB>wide, sorted by path. A - means that cap is met.
 # the source, replace a satisfied count with -, and delete rows with
-# both counts satisfied. Generated and vendored sources are exempt.
 .agents/skills/acacia-check/scripts/covering.sh	-	1
 .config/just/ci/common.sh	-	15
 .config/just/ci/fixture.sh	-	7

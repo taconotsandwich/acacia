@@ -1,12 +1,9 @@
-mod managed;
-pub use managed::FfiNavMeshHit3D;
 mod query;
 pub use query::{
-    acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable, acacia_nav3d_path_handle_destroy,
-    acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take, acacia_nav3d_raycast,
-    acacia_nav3d_sample_position,
+    FfiNavMeshHit3D, acacia_nav3d_find_path, acacia_nav3d_find_path_async, acacia_nav3d_is_reachable,
+    acacia_nav3d_path_handle_destroy, acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take,
+    acacia_nav3d_raycast, acacia_nav3d_sample_position,
 };
-mod status;
 
 mod agent;
 pub use agent::{

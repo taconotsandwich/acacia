@@ -5,7 +5,8 @@
 use acacia_core::Entity;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::script_commands::{is_deferred, overlay_get_value, overlay_record_value};
+use acacia_scripting_core::ffi::access::read_overlaid_field;
+use acacia_scripting_core::script_commands::{is_deferred, overlay_record_value};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use acacia_tilemap::tilemap3d::{Tilemap3D, Tilemap3DSettingError};
 use glam::Vec3;
@@ -15,17 +16,6 @@ use crate::common::{apply, ffi_vec3, with_tilemap};
 const CELL_SIZE: &str = "acacia.tilemap3d.cell_size";
 const TILE_ANCHOR: &str = "acacia.tilemap3d.tile_anchor";
 const CAST_SHADOWS: &str = "acacia.tilemap3d.cast_shadows";
-
-/// The calling script's pending value under `key` during deferred
-/// dispatch, else `committed`.
-fn observed<T: Clone + 'static>(e: Entity, key: &'static str, committed: T) -> T {
-    if is_deferred()
-        && let Some(pending) = overlay_get_value(e, key)
-    {
-        return pending;
-    }
-    committed
-}
 
 fn setting_status(result: Result<(), Tilemap3DSettingError>) -> StatusCode {
     match result {
@@ -59,10 +49,7 @@ fn write<T: Copy + Send + Sync + 'static>(
 /// Write the vector setting `read` returns, or the calling script's pending
 /// value under `key`.
 fn read_vec3(entity: FfiEntity, key: &'static str, read: fn(&Tilemap3D) -> Vec3, out: Out<'_, FfiVec3>) -> StatusCode {
-    with_tilemap(entity, |_, e, tilemap| {
-        out.write(ffi_vec3(observed(e, key, read(tilemap))));
-        StatusCode::Ok
-    })
+    read_overlaid_field::<Tilemap3D, _, _>(entity, key, "entity has no Tilemap3D", out, read, ffi_vec3)
 }
 
 /// Read the size of one cell in tilemap-local units.
@@ -115,11 +102,14 @@ pub extern "C" fn acacia_tilemap3d_get_cast_shadows(entity: FfiEntity, out_cast_
     if out_cast_shadows.is_null() {
         return report("out_cast_shadows", ArgError::Null { len: None });
     }
-    with_tilemap(entity, |_, e, tilemap| {
-        let cast = observed(e, CAST_SHADOWS, tilemap.cast_shadows());
-        out_cast_shadows.write(u8::from(cast));
-        StatusCode::Ok
-    })
+    read_overlaid_field::<Tilemap3D, _, _>(
+        entity,
+        CAST_SHADOWS,
+        "entity has no Tilemap3D",
+        out_cast_shadows,
+        Tilemap3D::cast_shadows,
+        u8::from,
+    )
 }
 
 /// Set whether the tiles cast shadows: any non-zero value turns them on.

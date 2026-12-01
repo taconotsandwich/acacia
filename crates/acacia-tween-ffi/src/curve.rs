@@ -1,7 +1,6 @@
 use super::error::{boundary, status};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::abi::slice;
+use acacia_scripting_core::abi::{Out, raw_box, slice};
 use acacia_scripting_core::{abi::ArgError, report};
 use acacia_tween::wire::ease::{WireEase, mode};
 use acacia_tween::{TweenCurve, TweenCurveKey};
@@ -41,7 +40,7 @@ pub unsafe extern "C" fn acacia_tween_curve_create(
             Ok(curve) => curve,
             Err(error) => return status(error),
         };
-        output.write(Box::into_raw(Box::new(curve)).cast());
+        output.write(raw_box::into_raw(curve));
         StatusCode::Ok
     })
 }
@@ -53,16 +52,11 @@ pub unsafe extern "C" fn acacia_tween_curve_create(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_curve_release(curve: *mut u8) -> StatusCode {
     boundary(|| {
-        if curve.is_null() {
-            return StatusCode::Ok;
+        // SAFETY: caller transfers the exact live Box ownership from create at most once.
+        match unsafe { raw_box::release::<TweenCurve>(curve) } {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => report("curve", err),
         }
-        let curve = curve.cast::<TweenCurve>();
-        if !curve.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller returns the exact live Box ownership once.
-        drop(unsafe { Box::from_raw(curve) });
-        StatusCode::Ok
     })
 }
 
@@ -73,15 +67,15 @@ pub unsafe extern "C" fn acacia_tween_curve_release(curve: *mut u8) -> StatusCod
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_curve_evaluate(curve: *const u8, time: f32, output: Out<'_, f32>) -> StatusCode {
     boundary(|| {
-        let curve = curve.cast::<TweenCurve>();
+        let raw_curve = curve;
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        if curve.is_null() || !curve.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
         // SAFETY: caller keeps curve ownership alive throughout this shared read.
-        let value = match unsafe { &*curve }.evaluate(time) {
+        let Some(curve) = (unsafe { raw_box::borrow::<TweenCurve>(raw_curve) }) else {
+            return StatusCode::InvalidArgument;
+        };
+        let value = match curve.evaluate(time) {
             Ok(value) => value,
             Err(error) => return status(error),
         };

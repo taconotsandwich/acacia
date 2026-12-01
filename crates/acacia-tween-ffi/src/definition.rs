@@ -2,8 +2,7 @@ use super::{
     TweenIdFfi,
     error::{boundary, status},
 };
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::abi::slice;
+use acacia_scripting_core::abi::{Out, raw_box, slice};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 use acacia_scripting_core::{abi::ArgError, report};
 use acacia_tween::{TweenClip, wire};
@@ -41,7 +40,7 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
         if let Err(error) = clip.prepare() {
             return status(error);
         }
-        output.write(Box::into_raw(Box::new(clip)).cast());
+        output.write(raw_box::into_raw(clip));
         StatusCode::Ok
     })
 }
@@ -62,13 +61,16 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
     mut output: Out<'_, TweenIdFfi>,
 ) -> StatusCode {
     boundary(|| {
-        let definition = definition.cast::<TweenClip>();
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        if definition.is_null() || !definition.is_aligned() || length > 16 * 1024 * 1024 {
+        if length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
+        // SAFETY: the caller retains definition ownership throughout this call.
+        let Some(clip) = (unsafe { raw_box::borrow::<TweenClip>(definition) }) else {
+            return StatusCode::InvalidArgument;
+        };
         output.reborrow().write(TweenIdFfi::default());
 
         let bytes = if length == 0 {
@@ -80,8 +82,6 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
                 Err(err) => return report("bytes", err),
             }
         };
-        // SAFETY: the caller retains definition ownership throughout this call.
-        let clip = unsafe { &*definition };
         let bindings = match wire::bindings::decode(bytes, clip) {
             Ok(bindings) => bindings,
             Err(error) => return status(error),
@@ -109,15 +109,10 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_definition_release(definition: *mut u8) -> StatusCode {
     boundary(|| {
-        if definition.is_null() {
-            return StatusCode::Ok;
+        // SAFETY: caller transfers at most one live box ownership.
+        match unsafe { raw_box::release::<TweenClip>(definition) } {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => report("definition", err),
         }
-        let definition = definition.cast::<TweenClip>();
-        if !definition.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller transfers exactly one live box ownership.
-        drop(unsafe { Box::from_raw(definition) });
-        StatusCode::Ok
     })
 }

@@ -1,225 +1,126 @@
-use acacia_ecs::world::World;
-use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
+use acacia_core::AssetRef;
+use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, ParticlePlugin2D};
 use acacia_particles2d_ffi::*;
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::ffi::access::read_world as with_world;
-use acacia_scripting_core::ffi::entity::acacia_entity_create;
-use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiBool, FfiColor, FfiEntity, FfiParticleSystem, FfiParticleSystemStatus, StatusCode};
+use acacia_rendering_ffi::particle_system_testkit as kit;
+use kit::ParticleSystemTestSuite;
 
-mod data;
-
-const CPU: u8 = 1;
-const GPU: u8 = 2;
-
-const PLAYING: u8 = 0;
-const PAUSED: u8 = 1;
-const STOPPED: u8 = 2;
-const FINISHING: u8 = 3;
-
-fn setup_world() -> World {
-    let mut world = World::new();
-    world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
-    world.register_component::<GpuParticleSystem2D>("GpuParticleSystem2D");
-    world
-}
-
-/// Create an entity carrying a default (auto-playing) particle system of
-/// `kind`: the setter updates an existing component and never inserts one.
-fn create_system(kind: u8) -> FfiEntity {
-    let entity = acacia_entity_create();
-    acacia_scripting_core::ffi::access::write_world(|world| {
-        let id = acacia_core::Entity::from(entity);
-        match kind {
-            CPU => {
-                world.add_component(id, CpuParticleSystem2D::default());
-            }
-            GPU => {
-                world.add_component(id, GpuParticleSystem2D::default());
-            }
-            _ => panic!("no particle system with backend {kind}"),
-        }
-    })
-    .expect("world pointer set");
-    entity
-}
-
-fn authored() -> FfiParticleSystem {
-    FfiParticleSystem {
-        effect: [0; 16],
-        seed: 0,
-        max_particles: 0,
-        sorting_order: 0,
-        simulation_speed: 1.0,
-        seed_mode: 0,
-        auto_play: 1,
-        finished_action: 0,
-    }
-}
-
-fn get(entity: FfiEntity, kind: u8) -> Result<FfiParticleSystem, StatusCode> {
-    let mut out = FfiParticleSystem {
-        effect: [0; 16],
-        seed: 0,
-        max_particles: 0,
-        sorting_order: 0,
-        simulation_speed: 0.0,
-        seed_mode: 0,
-        auto_play: 0,
-        finished_action: 0,
-    };
-    match acacia_particle_system2d_get(entity, kind, Out::from(&mut out)) {
-        StatusCode::Ok => Ok(out),
-        status => Err(status),
-    }
-}
-
-fn set(entity: FfiEntity, kind: u8, data: FfiParticleSystem) -> StatusCode {
-    acacia_particle_system2d_set(entity, kind, Some(&data))
-}
-
-fn status(entity: FfiEntity, kind: u8) -> FfiParticleSystemStatus {
-    let mut out = FfiParticleSystemStatus {
-        particle_count: u32::MAX,
-        pending_emit: u32::MAX,
-        playback_time: -1.0,
-        state: u8::MAX,
-        emitting: u8::MAX,
-        alive: u8::MAX,
-    };
-    let code = acacia_particle_system2d_get_status(entity, kind, Out::from(&mut out));
-    assert_eq!(code, StatusCode::Ok);
-    out
-}
+const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
+    cpu_name: "CpuParticleSystem2D",
+    gpu_name: "GpuParticleSystem2D",
+    preserves_z: false,
+    install_plugin: |app| {
+        app.add_plugin(ParticlePlugin2D);
+    },
+    register_transform: |world| {
+        world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+    },
+    set_cpu_effect: |world, entity, effect| {
+        world
+            .get_component_mut::<CpuParticleSystem2D>(entity)
+            .expect("system")
+            .effect = AssetRef::new(effect);
+    },
+    set_cpu_max_particles: |world, entity, max_particles| {
+        world
+            .get_component_mut::<CpuParticleSystem2D>(entity)
+            .expect("system")
+            .max_particles = max_particles;
+    },
+    get: acacia_particle_system2d_get,
+    set: acacia_particle_system2d_set,
+    get_status: acacia_particle_system2d_get_status,
+    play: acacia_particle_system2d_play,
+    pause: acacia_particle_system2d_pause,
+    stop: acacia_particle_system2d_stop,
+    restart: acacia_particle_system2d_restart,
+    clear: acacia_particle_system2d_clear,
+    simulate: acacia_particle_system2d_simulate,
+    emit: acacia_particle_system2d_emit,
+    emit_with: acacia_particle_system2d_emit_with,
+    set_parameter: acacia_particle_system2d_set_parameter,
+    get_parameter: acacia_particle_system2d_get_parameter,
+    has_parameter: acacia_particle_system2d_has_parameter,
+    reset_parameter: acacia_particle_system2d_reset_parameter,
+    get_particles: acacia_particle_system2d_get_particles,
+    set_particles: acacia_particle_system2d_set_particles,
+};
 
 #[test]
 fn authored_fields_round_trip() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = create_system(CPU);
-        let data = FfiParticleSystem {
-            effect: *uuid::Uuid::new_v4().as_bytes(),
-            seed: 77,
-            max_particles: 256,
-            sorting_order: 4,
-            simulation_speed: 2.0,
-            finished_action: 1,
-            ..authored()
-        };
-        assert_eq!(set(entity, CPU, data), StatusCode::Ok);
-        assert_eq!(get(entity, CPU), Ok(data));
-    })
-    .expect("no world is bound");
+    kit::authored_fields_round_trip::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
 }
 
 #[test]
 fn playback_walks_the_lifecycle() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let kind = CPU;
-        let entity = create_system(kind);
-        let fresh = status(entity, kind);
-        assert_eq!(fresh.state, PLAYING, "a default system plays on its own");
-        assert_eq!((fresh.emitting, fresh.particle_count), (1, 0));
+    kit::playback_walks_the_lifecycle::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
 
-        assert_eq!(acacia_particle_system2d_pause(entity, kind), StatusCode::Ok);
-        assert_eq!(status(entity, kind).state, PAUSED);
-        assert_eq!(acacia_particle_system2d_play(entity, kind), StatusCode::Ok);
-        assert_eq!(status(entity, kind).state, PLAYING);
+#[test]
+fn emit_queues_particles_and_clear_drops_them() {
+    kit::emit_queues_particles_and_clear_drops_them::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
 
-        // The default stop lets live particles finish.
-        assert_eq!(acacia_particle_system2d_stop(entity, kind, 0), StatusCode::Ok);
-        let finishing = status(entity, kind);
-        assert_eq!((finishing.state, finishing.emitting), (FINISHING, 0));
-        assert_eq!(acacia_particle_system2d_stop(entity, kind, 1), StatusCode::Ok);
-        assert_eq!(status(entity, kind).state, STOPPED);
-        assert_eq!(
-            acacia_particle_system2d_stop(entity, kind, 2),
-            StatusCode::InvalidArgument
-        );
-
-        assert_eq!(
-            acacia_particle_system2d_restart(entity, kind, FfiBool::TRUE),
-            StatusCode::Ok
-        );
-        assert_eq!(status(entity, kind).state, PLAYING);
-
-        // A simulate runs at the next update and leaves the system paused.
-        assert_eq!(
-            acacia_particle_system2d_simulate(entity, kind, 1.5, FfiBool::FALSE),
-            StatusCode::Ok
-        );
-        for bad in [-1.0, f32::NAN, f32::INFINITY] {
-            assert_eq!(
-                acacia_particle_system2d_simulate(entity, kind, bad, FfiBool::TRUE),
-                StatusCode::InvalidArgument,
-                "{bad}"
-            );
-        }
-    })
-    .expect("no world is bound");
+#[test]
+fn set_keeps_the_runtime_state() {
+    kit::set_keeps_the_runtime_state::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
 }
 
 #[test]
 fn set_rejects_invalid_fields() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let kind = CPU;
-        let entity = create_system(kind);
-        let before = get(entity, kind).expect("system");
-        let invalid = [
-            FfiParticleSystem {
-                seed_mode: 2,
-                ..authored()
-            },
-            FfiParticleSystem {
-                auto_play: 2,
-                ..authored()
-            },
-            FfiParticleSystem {
-                finished_action: 3,
-                ..authored()
-            },
-            FfiParticleSystem {
-                simulation_speed: -1.0,
-                ..authored()
-            },
-            FfiParticleSystem {
-                simulation_speed: f32::NAN,
-                ..authored()
-            },
-        ];
-        for data in invalid {
-            assert_eq!(set(entity, kind, data), StatusCode::InvalidArgument, "{data:?}");
-        }
-        assert_eq!(get(entity, kind), Ok(before), "nothing was written");
-    })
-    .expect("no world is bound");
+    kit::set_rejects_invalid_fields::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
 }
 
 #[test]
 fn unknown_backends_are_invalid_arguments() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        for kind in [0, 3, u8::MAX] {
-            assert_eq!(get(entity, kind), Err(StatusCode::InvalidArgument));
-            assert_eq!(acacia_particle_system2d_play(entity, kind), StatusCode::InvalidArgument);
-        }
-    })
-    .expect("no world is bound");
+    kit::unknown_backends_are_invalid_arguments::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn the_backend_picks_the_component() {
+    kit::the_backend_picks_the_component::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn bad_targets_are_reported() {
+    kit::bad_targets_are_reported::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
 }
 
 #[test]
 fn set_never_inserts_a_missing_system() {
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let entity = acacia_entity_create();
-        assert_eq!(set(entity, CPU, authored()), StatusCode::ComponentNotFound);
-        with_world(|world| {
-            let id = acacia_core::Entity::from(entity);
-            assert!(world.get_component::<CpuParticleSystem2D>(id).is_none());
-        });
-    })
-    .expect("no world is bound");
+    kit::set_never_inserts_a_missing_system::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn deferred_scope_applies_writes_in_place_and_inserts_nothing() {
+    kit::deferred_scope_applies_writes_in_place_and_inserts_nothing::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn parameter_overrides_cross_by_name() {
+    kit::parameter_overrides_cross_by_name::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn parameter_arguments_are_checked() {
+    kit::parameter_arguments_are_checked::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn particles_of_a_2d_system_lie_in_the_plane() {
+    kit::cpu_particles_can_be_written_and_read_back::<CpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn a_write_keeps_the_first_capped_particles() {
+    kit::a_write_keeps_the_first_capped_particles::<CpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn gpu_particles_cannot_be_read_or_written() {
+    kit::gpu_particles_cannot_be_read_or_written::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
+}
+
+#[test]
+fn particle_buffer_errors_name_the_argument() {
+    kit::particle_buffer_errors_name_the_argument::<CpuParticleSystem2D, GpuParticleSystem2D>(&SUITE);
 }

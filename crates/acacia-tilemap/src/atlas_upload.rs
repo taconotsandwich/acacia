@@ -21,7 +21,6 @@ use acacia_loader::AssetServer;
 use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, atlas_upload::upload_image};
 
 use crate::tilemap::Tilemap2D;
-use crate::tileset::canonical_tileset_handle;
 
 /// `PreRender` system: walks every entity with a `Tilemap2D`, resolves the
 /// referenced `Tileset.atlas` through the server's canonical handle table
@@ -46,7 +45,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
                 continue;
             };
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = canonical_tileset_handle(server.as_deref(), tilemap.tileset());
+            let tileset_handle = AssetServer::canonical_handle(server.as_deref(), tilemap.tileset());
             let Some(tileset) = tileset_handle.get() else {
                 continue;
             };

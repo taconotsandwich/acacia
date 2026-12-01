@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use acacia_navigation::area::MAX_AREAS;
+use crate::NavPath3D;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use crate::path::NavPath3D;
 use crate::pathfind::astar::polygon_centroid;
 use crate::serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC};
 use crate::tiled_streaming::{

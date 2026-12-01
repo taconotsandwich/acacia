@@ -20,9 +20,6 @@ mod common;
 mod component_probe;
 pub mod overlays;
 
-mod tile_data_table;
-pub(crate) use tile_data_table::TileDataTable;
-
 mod codec;
 pub use codec::{
     acacia_tilemap_tile_data_compress_bounds, acacia_tilemap_tile_data_decode, acacia_tilemap_tile_data_dispose,

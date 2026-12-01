@@ -9,10 +9,10 @@ use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 use glam::Vec2;
 
+use crate::NavPath2D;
 use crate::bake::BakeError2D;
 use crate::config::NavigationConfig2D;
 use crate::navmesh::NavMesh2D;
-use crate::path::NavPath2D;
 use crate::query::{NavMeshHit2D, NavMeshQuery2D, NavMeshRaycastResult2D};
 use crate::systems::ObservedObstacle2D;
 

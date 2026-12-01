@@ -2,13 +2,14 @@
 //! `NavMeshAgent3D` (path follower), `NavMeshObstacle3D` (dynamic carver).
 
 use acacia_ecs::Component;
+use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
+use crate::NavPath3D;
 use crate::bake::AreaModifierShape;
 use crate::obstacle::ObstacleShape3D;
-use crate::path::NavPath3D;
 
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is
 /// collected at bake time and rasterized into the heightfield.
@@ -34,9 +35,8 @@ impl Default for NavMeshSurface3D {
 }
 
 /// Moves an entity along a computed navmesh path. Runtime state fields
-/// (`destination`, `path`, `waypoint_index`, `on_off_mesh_link`, `velocity`,
-/// `preferred_velocity`, `has_reached`, `current_off_mesh_link`,
-/// `path_generation`) are managed by the agent system and not serialized.
+/// (`state`, `on_off_mesh_link`, `current_off_mesh_link`,
+/// `last_tiled_generation`) are managed by the agent system and not serialized.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct NavMeshAgent3D {
@@ -62,42 +62,17 @@ pub struct NavMeshAgent3D {
     /// Auto-braking: decelerate as the agent approaches the destination.
     pub auto_braking: bool,
     // -- Runtime state (managed by the system, not serialized) --
-    /// Current destination. `None` if the agent has no active path.
     #[serde(skip)]
-    pub(crate) destination: Option<Vec3>,
-    /// Current computed path.
-    #[serde(skip)]
-    pub(crate) path: NavPath3D,
-    /// Index of the next waypoint in the path.
-    #[serde(skip)]
-    pub(crate) waypoint_index: usize,
+    pub(crate) state: NavAgentState<Vec3>,
     /// Whether the agent is currently on an off-mesh link.
     #[serde(skip)]
     pub(crate) on_off_mesh_link: bool,
-    /// Final velocity after RVO avoidance (drives transform integration).
-    #[serde(skip)]
-    pub(crate) velocity: Vec3,
-    /// Path-following steering velocity computed BEFORE RVO mixing.
-    #[serde(skip)]
-    pub(crate) preferred_velocity: Vec3,
-    /// Whether the agent has reached its destination.
-    #[serde(skip)]
-    pub(crate) has_reached: bool,
     /// Active off-mesh link the agent is currently traversing, if any.
     #[serde(skip)]
     pub(crate) current_off_mesh_link: Option<crate::off_mesh_link::OffMeshLink>,
-    /// Navmesh generation observed when the agent's cached `path` was computed.
-    /// When the underlying navmesh generation advances (recarve / reload), the
-    /// cached path is invalidated automatically on the next agent system tick.
-    #[serde(skip)]
-    pub(crate) path_generation: u32,
     /// Tiled-navmesh generation observed when the agent's cached `path` was
     /// computed. Only meaningful when a [`crate::TiledNavMesh`] is registered
-    /// for this agent's type; ignored otherwise. Starts at `0` (the "never
-    /// queried" sentinel) and advances to match
-    /// [`crate::TiledNavMesh::generation`] on each successful re-plan. A
-    /// mismatch on a subsequent tick (tile loaded/unloaded during traversal)
-    /// invalidates the cached path so the next tick recomputes it.
+    /// for this agent's type; ignored otherwise.
     #[serde(skip)]
     pub(crate) last_tiled_generation: u64,
 }
@@ -114,15 +89,9 @@ impl Default for NavMeshAgent3D {
             avoidance_enabled: true,
             avoidance_priority: 50,
             auto_braking: true,
-            destination: None,
-            path: NavPath3D::empty(),
-            waypoint_index: 0,
+            state: NavAgentState::default(),
             on_off_mesh_link: false,
-            velocity: Vec3::ZERO,
-            preferred_velocity: Vec3::ZERO,
-            has_reached: false,
             current_off_mesh_link: None,
-            path_generation: 0,
             last_tiled_generation: 0,
         }
     }
@@ -135,42 +104,22 @@ impl NavMeshAgent3D {
     /// navmesh-point projection happens in the agent system; this method only
     /// stores the requested target and resets the cached path.
     pub fn set_destination(&mut self, target: Vec3) -> bool {
-        let changed = match self.destination {
-            Some(existing) => existing != target,
-            None => true,
-        };
-        if changed {
-            self.destination = Some(target);
-            self.path = NavPath3D::empty();
-            self.waypoint_index = 0;
-            self.has_reached = false;
-        }
-        changed
+        self.state.set_destination(target)
     }
 
     /// Cancel any active path. The agent will stop on the next tick. Clears
     /// the cached path, destination, and the `has_reached` flag (so a future
     /// `set_destination` starts fresh).
     pub fn reset_path(&mut self) {
-        self.destination = None;
-        self.path = NavPath3D::empty();
-        self.waypoint_index = 0;
-        self.has_reached = false;
-        self.velocity = Vec3::ZERO;
-        self.preferred_velocity = Vec3::ZERO;
+        self.state.reset_path();
     }
 
     /// Teleport the agent to a new position and clear its current path.
     /// Authored gameplay code that moves the agent's transform directly
     /// should call this so the cached path is invalidated.
     pub fn warp(&mut self, _position: Vec3) {
-        self.path = NavPath3D::empty();
-        self.waypoint_index = 0;
-        self.destination = None;
+        self.state.reset_path();
         self.on_off_mesh_link = false;
-        self.velocity = Vec3::ZERO;
-        self.preferred_velocity = Vec3::ZERO;
-        self.has_reached = false;
         self.current_off_mesh_link = None;
     }
 
@@ -183,58 +132,51 @@ impl NavMeshAgent3D {
 
     /// Current destination, if any.
     pub fn destination(&self) -> Option<Vec3> {
-        self.destination
+        self.state.destination()
     }
 
     /// Current computed path. Empty until the agent system resolves a path
     /// to the active destination.
     pub fn path(&self) -> &NavPath3D {
-        &self.path
+        self.state.path()
     }
 
     /// Whether a computed path is currently available.
     pub fn has_path(&self) -> bool {
-        !self.path.is_empty()
+        self.state.has_path()
     }
 
     /// Whether the agent is waiting for the navigation system to compute the
     /// path to its active destination.
     pub fn path_pending(&self) -> bool {
-        self.destination.is_some() && self.path.is_empty()
+        self.state.path_pending()
     }
 
     /// Current velocity (output of steering + avoidance).
     pub fn velocity(&self) -> Vec3 {
-        self.velocity
+        self.state.velocity()
     }
 
     /// Path-following steering velocity computed by the agent system BEFORE
     /// RVO avoidance adjustment. Differs from [`Self::velocity`] only when
     /// RVO is active and modified the velocity to avoid collisions.
     pub fn desired_velocity(&self) -> Vec3 {
-        self.preferred_velocity
+        self.state.desired_velocity()
     }
 
     /// Whether the agent has finished traveling to its last destination.
     pub fn has_reached_destination(&self) -> bool {
-        self.has_reached
+        self.state.has_reached_destination()
     }
 
     /// Navmesh generation observed when this agent's cached path was last
-    /// computed. Compared against
-    /// [`crate::resources::NavigationWorld3D::navmesh_generation`] on every
-    /// agent system tick; a mismatch invalidates the cached path and forces
-    /// a re-plan.
+    /// computed.
     pub fn path_generation(&self) -> u32 {
-        self.path_generation
+        self.state.path_generation()
     }
 
     /// Tiled-navmesh generation observed when this agent's cached path was
-    /// last computed against a registered tiled navmesh. Compared against
-    /// [`crate::TiledNavMesh::generation`] on every agent system tick when a
-    /// tiled mesh is registered for the agent's type; a mismatch invalidates
-    /// the cached path and forces a re-plan. Returns `0` when the agent has
-    /// never queried a tiled mesh (the "never queried" sentinel).
+    /// last computed against a registered tiled navmesh.
     pub fn last_tiled_generation(&self) -> u64 {
         self.last_tiled_generation
     }
@@ -244,9 +186,7 @@ impl NavMeshAgent3D {
         self.on_off_mesh_link
     }
 
-    /// The off-mesh link the agent is currently traversing, if any. Populated
-    /// by the agent system when the agent reaches a link start; cleared on
-    /// [`Self::complete_off_mesh_link`].
+    /// The off-mesh link the agent is currently traversing, if any.
     pub fn current_off_mesh_link(&self) -> Option<&crate::off_mesh_link::OffMeshLink> {
         self.current_off_mesh_link.as_ref()
     }
@@ -254,16 +194,7 @@ impl NavMeshAgent3D {
     /// Distance from the next waypoint through the remaining path. Returns
     /// `0.0` when the agent has no active path.
     pub fn remaining_distance(&self) -> f32 {
-        let waypoints = self.path.waypoints();
-        if waypoints.is_empty() {
-            return 0.0;
-        }
-        let start = self.waypoint_index.min(waypoints.len().saturating_sub(1));
-        let mut acc = 0.0_f32;
-        for window in waypoints[start..].windows(2) {
-            acc += window[0].distance(window[1]);
-        }
-        acc
+        self.state.remaining_distance()
     }
 }
 
@@ -286,14 +217,12 @@ impl Default for NavMeshObstacle3D {
         Self {
             shape: ObstacleShape3D::default(),
             carve: true,
-            carve_move_threshold: 0.1,
+            carve_move_threshold: DEFAULT_CARVE_MOVE_THRESHOLD,
         }
     }
 }
 
-/// Apply an area type override to a volume of the navmesh at bake time. The
-/// editor uses this to mark "road", "mud", or "water" patches without having
-/// to author per-triangle area overrides on the source geometry.
+/// Apply an area type override to a volume of the navmesh at bake time.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Component)]
 pub struct NavMeshAreaModifier {
     /// Area index applied to navmesh polygons that fall inside the volume.

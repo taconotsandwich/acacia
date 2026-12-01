@@ -65,6 +65,31 @@ fn get_handle_returns_none_for_unknown() {
 }
 
 #[test]
+fn canonical_handle_resolves_bare_handle_and_preserves_loaded_handle() {
+    let mut server = AssetServer::new();
+    server.register_loader(TextLoader);
+
+    let id = AssetId::new();
+    let loaded = server.load_from_bytes::<TextAsset>(id, b"hi");
+    assert!(loaded.get().is_some());
+
+    let bare = Handle::<TextAsset>::new(id);
+    assert!(bare.get().is_none());
+    let resolved = AssetServer::canonical_handle(Some(&server), &bare);
+    assert_eq!(resolved.id(), id);
+    assert!(resolved.get().is_some());
+
+    let standalone = Handle::<TextAsset>::new(AssetId::new());
+    assert!(standalone.set_loading());
+    assert!(standalone.set_loaded(TextAsset {
+        content: "local".to_string(),
+    }));
+    let preserved = AssetServer::canonical_handle(Some(&server), &standalone);
+    assert_eq!(preserved.id(), standalone.id());
+    assert!(preserved.get().is_some());
+}
+
+#[test]
 fn entry_ids_matching_filters_catalog_entries_without_entry_clones() {
     let text_id = AssetId::new();
     let image_id = AssetId::new();

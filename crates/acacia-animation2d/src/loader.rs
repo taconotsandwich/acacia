@@ -14,7 +14,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_render2d::atlas_loader::decode_stored;
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::clip::{SpriteAnimationClip, StoredSpriteAnimationClip, playback_cycle_duration, playback_repeat_duration};
+use crate::clip::{FrameOffsetsError, SpriteAnimationClip, StoredSpriteAnimationClip, build_frame_offsets};
 
 fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
     ctx.add_dependency(id);
@@ -37,40 +37,15 @@ impl AssetLoader for SpriteAnimationClipLoader {
                 stored.frame_durations.len()
             )));
         }
-        if stored
-            .frame_durations
-            .iter()
-            .any(|duration| !duration.is_finite() || *duration <= 0.0)
-        {
-            return Err(AssetError::Deserialize(
-                "SpriteAnimationClip frame durations must be finite and greater than zero".to_string(),
-            ));
-        }
-
-        let mut frame_offsets = Vec::with_capacity(stored.frame_durations.len() + 1);
-        frame_offsets.push(0.0);
-        let mut elapsed = 0.0;
-        for duration in &stored.frame_durations {
-            elapsed += duration;
-            if !elapsed.is_finite() {
-                return Err(AssetError::Deserialize(
-                    "SpriteAnimationClip traversal duration must be finite".to_string(),
-                ));
-            }
-            frame_offsets.push(elapsed);
-        }
-        if !stored.frames.is_empty() {
-            playback_cycle_duration(&frame_offsets, stored.direction).ok_or_else(|| {
-                AssetError::Deserialize("SpriteAnimationClip playback duration must be finite".to_string())
+        let frame_offsets = build_frame_offsets(&stored.frame_durations, stored.repeat_count, stored.direction)
+            .map_err(|err| match err {
+                FrameOffsetsError::InvalidDuration { .. } => AssetError::Deserialize(
+                    "SpriteAnimationClip frame durations must be finite and greater than zero".to_string(),
+                ),
+                FrameOffsetsError::Overflow => {
+                    AssetError::Deserialize("SpriteAnimationClip playback duration must be finite".to_string())
+                }
             })?;
-            if stored.repeat_count != 0
-                && playback_repeat_duration(&frame_offsets, stored.repeat_count, stored.direction).is_none()
-            {
-                return Err(AssetError::Deserialize(
-                    "SpriteAnimationClip playback duration must be finite".to_string(),
-                ));
-            }
-        }
 
         let frames: Vec<Handle<Sprite>> = stored
             .frames

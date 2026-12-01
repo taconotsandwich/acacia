@@ -10,8 +10,8 @@ use acacia_navigation::corridor::find_corridor;
 use acacia_navigation::funnel::{FunnelCorner, funnel_walk};
 use glam::Vec2;
 
+use crate::NavPath2D;
 use crate::navmesh::{NavMesh2D, NavMeshPolygon2D};
-use crate::path::NavPath2D;
 
 /// How far from the navmesh a query's end points are moved onto it, the
 /// horizontal reach of the 3D query.

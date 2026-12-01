@@ -5,9 +5,7 @@ use std::path::Path;
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
-use acacia_render2d::sprite_asset::{
-    ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas,
-};
+use acacia_render2d::sprite_asset::{ColorSpace, SpriteFilter, SpriteWrap};
 use acacia_tilemap::tileset::{
     StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
 };
@@ -16,8 +14,9 @@ use glam::Vec2;
 use crate::tiled_map::{ObjectShape, PropertyValue};
 use crate::tiled_tileset::{TileDef, TiledTileset, resolve_image_dimensions};
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
-use acacia_import_support::sprite_emit::{StoredSpriteCommon, encode_stored};
+use acacia_import_core::typed::write_output;
+use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 #[derive(Debug, Clone)]
@@ -102,11 +101,6 @@ pub(crate) fn emit_tiled_tileset_assets(
         .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
     let ids = asset_ids(ctx, scope)?;
-    let primary_output = ctx.output_path(ctx.asset_id());
-    let output_dir = Path::new(&primary_output)
-        .parent()
-        .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
-    fs::create_dir_all(output_dir)?;
 
     let texture_output = emit_texture(ctx, &ids, rgba.into_raw(), image_width, image_height, texture)?;
 
@@ -119,7 +113,16 @@ pub(crate) fn emit_tiled_tileset_assets(
         wrap: texture.wrap,
         normal_map: None,
     };
-    let mut sprite_outputs = emit_sprite_outputs(ctx, &ids, scope, [image_width, image_height], &emissions, &common)?;
+    let mut sprite_outputs = emit_sprite_outputs_with_prefix(
+        ctx,
+        ids.texture_id,
+        &ids.atlas_fragment,
+        &scope.sprite_fragment_prefix,
+        image_width,
+        image_height,
+        &emissions,
+        &common,
+    )?;
 
     let tileset_output = emit_tileset(ctx, &tileset, &ids, build_stored_tileset(&tileset, ids.atlas_id))?;
 
@@ -158,40 +161,27 @@ fn emit_texture(
     height: u32,
     settings: TiledTilesetTextureSettings,
 ) -> Result<ImportOutput, AssetRegistryError> {
-    let working_bytes = if settings.premultiplied {
-        let mut bytes = rgba_bytes;
-        premultiply_srgb_bytes(&mut bytes);
-        bytes
-    } else {
-        rgba_bytes
-    };
-    let mip = compress_mip(
-        &working_bytes,
+    let baked = bake_atex_texture(
+        rgba_bytes,
         width,
         height,
-        settings.format,
-        settings.input_color_space,
+        AtexBakeOptions {
+            max_size: u32::MAX,
+            generate_mips: false,
+            format: settings.format,
+            premultiply: settings.premultiplied,
+            input_space: settings.input_color_space,
+        },
     )
     .map_err(AssetRegistryError::Import)?;
-
-    let output_path = ctx.output_path(ids.texture_id);
-    let mut data = Vec::new();
-    data.extend_from_slice(ATEX_MAGIC);
-    data.extend_from_slice(&ATEX_V1.to_le_bytes());
-    data.extend_from_slice(&width.to_le_bytes());
-    data.extend_from_slice(&height.to_le_bytes());
-    data.extend_from_slice(&mip.format.to_le_bytes());
-    data.extend_from_slice(&1u32.to_le_bytes());
-    data.extend_from_slice(&(mip.data.len() as u32).to_le_bytes());
-    data.extend_from_slice(&mip.data);
-    fs::write(&output_path, data)?;
-    Ok(ImportOutput {
-        asset_id: ids.texture_id,
-        subasset: ids.texture_fragment.clone(),
-        type_name: <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME.to_string(),
-        output_path,
-        dependencies: Vec::new(),
-    })
+    write_output(
+        ctx,
+        ids.texture_id,
+        ids.texture_fragment.clone(),
+        <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME,
+        &baked.atex,
+        Vec::new(),
+    )
 }
 
 fn slice_tileset_into_emissions(tileset: &TiledTileset, scope: &TiledTilesetAssetScope) -> Vec<SpriteEmission> {
@@ -220,85 +210,6 @@ fn slice_tileset_into_emissions(tileset: &TiledTileset, scope: &TiledTilesetAsse
         .collect()
 }
 
-fn emit_sprite_outputs(
-    ctx: &ImportExecuteRequest,
-    ids: &AssetIds,
-    scope: &TiledTilesetAssetScope,
-    image_size: [u32; 2],
-    emissions: &[SpriteEmission],
-    common: &StoredSpriteCommon,
-) -> Result<Vec<ImportOutput>, AssetRegistryError> {
-    let [width, height] = image_size;
-    let mut outputs = Vec::with_capacity(emissions.len() + 1);
-    let mut atlas_entries = Vec::with_capacity(emissions.len());
-
-    for emission in emissions {
-        let fragment = format!("{}/{}.acaciadata", scope.sprite_fragment_prefix, emission.id_basis);
-        let sprite_id = ctx.subasset_id(&fragment)?;
-        let stored = StoredSprite {
-            atlas: ids.atlas_id,
-            rect: emission.rect,
-            trim_rect: emission.trim_rect,
-            pivot: [emission.pivot.x, emission.pivot.y],
-            pixels_per_unit: common.pixels_per_unit,
-            border: emission.border,
-            mesh: emission.mesh.as_ref().map(|mesh| StoredSpriteMesh {
-                vertices: mesh.vertices.clone(),
-                uvs: mesh.uvs.clone(),
-                indices: mesh.indices.clone(),
-            }),
-            physics_shape: emission.physics.clone(),
-            normal_map: common.normal_map,
-            color_space: common.color_space,
-            premultiplied: common.premultiplied,
-            filter: common.filter,
-            wrap: common.wrap,
-        };
-        let serialized = encode_stored(&stored).map_err(|error| {
-            AssetRegistryError::Import(format!("failed to serialize sprite '{}': {error}", emission.name))
-        })?;
-        let output_path = ctx.output_path(sprite_id);
-        fs::write(&output_path, &serialized)?;
-
-        outputs.push(ImportOutput {
-            asset_id: sprite_id,
-            subasset: Some(fragment),
-            type_name: <acacia_render2d::Sprite as acacia_core::Asset>::TYPE_NAME.to_string(),
-            output_path,
-            dependencies: vec![ids.atlas_id],
-        });
-        atlas_entries.push(StoredAtlasEntry {
-            name: emission.name.clone(),
-            sprite_id,
-            rect: emission.rect,
-            pivot: [emission.pivot.x, emission.pivot.y],
-        });
-    }
-
-    let atlas = StoredTextureAtlas {
-        texture: ids.texture_id,
-        width,
-        height,
-        key: String::new(),
-        sprites: atlas_entries,
-        filter_mode: Default::default(),
-        alpha_mode: Default::default(),
-    };
-    let serialized = encode_stored(&atlas)
-        .map_err(|error| AssetRegistryError::Import(format!("failed to serialize atlas: {error}")))?;
-    let output_path = ctx.output_path(ids.atlas_id);
-    fs::write(&output_path, &serialized)?;
-    outputs.push(ImportOutput {
-        asset_id: ids.atlas_id,
-        subasset: Some(ids.atlas_fragment.clone()),
-        type_name: <acacia_render2d::TextureAtlas as acacia_core::Asset>::TYPE_NAME.to_string(),
-        output_path,
-        dependencies: vec![ids.texture_id],
-    });
-
-    Ok(outputs)
-}
-
 fn emit_tileset(
     ctx: &ImportExecuteRequest,
     tileset: &TiledTileset,
@@ -308,16 +219,14 @@ fn emit_tileset(
     let serialized = encode_stored(&stored).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize Tiled tileset '{}': {error}", tileset.name))
     })?;
-    let output_path = ctx.output_path(ids.tileset_id);
-    fs::write(&output_path, &serialized)?;
-
-    Ok(ImportOutput {
-        asset_id: ids.tileset_id,
-        subasset: Some(ids.tileset_fragment.clone()),
-        type_name: <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME.to_string(),
-        output_path,
-        dependencies: vec![ids.atlas_id],
-    })
+    write_output(
+        ctx,
+        ids.tileset_id,
+        Some(ids.tileset_fragment.clone()),
+        <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME,
+        &serialized,
+        vec![ids.atlas_id],
+    )
 }
 
 fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTileset {

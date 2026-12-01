@@ -132,6 +132,7 @@ mod compression_settings;
 mod document;
 mod emit;
 mod frontend_helpers;
+mod importer_support;
 #[cfg(feature = "mesh")]
 mod lightmap_uv;
 mod material;
@@ -143,7 +144,6 @@ mod settings_decode;
 mod settings_resolve;
 mod settings_schema;
 mod source_dependency;
-mod source_path;
 mod texture;
 
 pub use document::{
@@ -153,6 +153,11 @@ pub use document::{
     ModelTexture, NodeAttachment, SamplerFilter, SamplerWrap, TextureBinding, TextureSampler, TextureSource,
 };
 pub use emit::emit_model;
+pub use frontend_helpers::{
+    clamp_camera_aspect, clamp_camera_far, clamp_camera_fov_deg, clamp_spot_cone_deg, compute_bind_correction,
+    effective_color_space,
+};
+pub use importer_support::{analyze_model_dependencies, unique_dependency_paths, validate_model_settings};
 pub use morph_schema::{
     MORPH_BINDING_TYPE_NAME, MorphBindingSchema, build_morph_binding_schemas, derive_morph_class_name,
     is_csharp_identifier, morph_render_node_name, render_morph_binding_descriptor,
@@ -165,5 +170,4 @@ pub use settings_decode::{canonical_model_texture_reference, decode_model_import
 pub use settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};
 pub use settings_schema::model_import_settings_schema;
 pub use source_dependency::{ModelSourceDependency, ModelSourceDependencyKind};
-pub use source_path::canonical_model_source_input;
 pub use texture::{EncodedTexture, PassthroughEncoder, TextureEncodeRequest, TextureEncoder};

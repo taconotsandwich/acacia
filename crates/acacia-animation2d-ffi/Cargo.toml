@@ -13,7 +13,6 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-glam.workspace = true
 uuid.workspace = true
 tracing.workspace = true
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"] }

@@ -179,44 +179,13 @@ fn exposure_metering_from_ffi(metering: FfiExposureMetering) -> Result<ExposureM
     }
 }
 
+use acacia_scripting_core::ffi::validation::{
+    require_finite, require_non_negative, require_percent, require_positive, require_unit,
+};
+
 fn invalid_camera<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
     Err(StatusCode::InvalidArgument)
-}
-
-fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() {
-        return invalid_camera(&format!("{name} must be finite"));
-    }
-    Ok(value)
-}
-
-fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value <= 0.0 {
-        return invalid_camera(&format!("{name} must be finite and greater than zero"));
-    }
-    Ok(value)
-}
-
-fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value < 0.0 {
-        return invalid_camera(&format!("{name} must be finite and not negative"));
-    }
-    Ok(value)
-}
-
-fn require_percent(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || !(0.0..=100.0).contains(&value) {
-        return invalid_camera(&format!("{name} must be finite and in [0, 100]"));
-    }
-    Ok(value)
-}
-
-fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return invalid_camera(&format!("{name} must be finite and in [0, 1]"));
-    }
-    Ok(value)
 }
 
 fn render_type_from_ffi(render_type: FfiCameraRenderType) -> Result<acacia_render::CameraRenderType, StatusCode> {

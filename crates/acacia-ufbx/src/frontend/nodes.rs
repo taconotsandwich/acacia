@@ -251,23 +251,17 @@ impl<'a> Builder<'a> {
         let Some(skeleton) = self.doc.skeleton.as_ref() else {
             return Vec::new();
         };
-        let skeleton_bind = &skeleton.inverse_bind_matrices;
-        let mut correction = vec![Mat4::IDENTITY; skeleton_bind.len()];
-        for deformer in &mesh.skin_deformers {
-            for cluster in &deformer.clusters {
-                let Some(bone) = &cluster.bone_node else {
-                    continue;
-                };
-                let Some(&bone_idx) = self.bone_index.get(&bone.element.element_id) else {
-                    continue;
-                };
-                let Some(skeleton_ibm) = skeleton_bind.get(bone_idx as usize) else {
-                    continue;
-                };
-                let mesh_ibm = matrix_to_mat4(cluster.geometry_to_bone);
-                correction[bone_idx as usize] = skeleton_ibm.inverse() * mesh_ibm;
-            }
-        }
+        let bone_index = &self.bone_index;
+        let correction = compute_bind_correction(
+            &skeleton.inverse_bind_matrices,
+            mesh.skin_deformers.iter().flat_map(|deformer| {
+                deformer.clusters.iter().filter_map(|cluster| {
+                    let bone = cluster.bone_node.as_ref()?;
+                    let &bone_idx = bone_index.get(&bone.element.element_id)?;
+                    Some((bone_idx, matrix_to_mat4(cluster.geometry_to_bone)))
+                })
+            }),
+        );
         self.bind_correction_cache.insert(key, correction.clone());
         correction
     }

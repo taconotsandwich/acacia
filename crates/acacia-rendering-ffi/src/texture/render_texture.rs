@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
 
-use super::gpu_resources::RemovedTextureGpuResources;
+use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 
 /// Create a new RenderTexture.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -29,16 +29,16 @@ pub extern "C" fn acacia_render_texture_create(
     };
 
     match with_world_mut(|world| {
-        let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+        let mut gpu_resources =
+            RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
         let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<RenderTextureRegistry>();
-        let created = if let (Some(gpu), Some(texture_store)) =
-            (gpu_resources.gpu.as_ref(), gpu_resources.texture_store.as_mut())
-        {
-            reg.create_with_gpu(width, height, fmt, gpu, texture_store)
-        } else {
-            reg.create(width, height, fmt)
-        };
+        let created =
+            if let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) {
+                reg.create_with_gpu(width, height, fmt, gpu, texture_store)
+            } else {
+                reg.create(width, height, fmt)
+            };
         match created {
             Some(handle) => {
                 out_handle.write(handle.to_bits());
@@ -63,11 +63,11 @@ pub extern "C" fn acacia_render_texture_create(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
+        let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
         let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<RenderTextureRegistry>();
         let h: Handle<RenderTexture> = Handle::from_bits(handle);
-        let destroyed = if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
+        let destroyed = if let Some(texture_store) = gpu_resources.textures.as_mut() {
             reg.destroy_with_gpu_textures(h, texture_store)
         } else {
             reg.destroy(h)

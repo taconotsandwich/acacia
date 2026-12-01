@@ -1,9 +1,9 @@
 use crate::ffi_types::FfiProbeVolume;
 use crate::ffi_types::FfiProbeVolumeMode;
 use acacia_light3d::{ProbeVolume, ProbeVolumeMode};
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required};
+use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world, write_world};
+use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -41,26 +41,14 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiProbeVolume>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    read_world(|world| {
-        let entity = entity.into();
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
-        }
-        let pending = script_commands::is_deferred()
-            .then(|| script_commands::overlay_get_value(entity, KEY))
-            .flatten();
-        let value = pending.or_else(|| world.get_component::<ProbeVolume>(entity).map(|volume| encode(&volume)));
-        if let Some(value) = value {
-            out.write(value);
-            StatusCode::Ok
-        } else {
-            StatusCode::ComponentNotFound
-        }
-    })
-    .unwrap_or(StatusCode::InternalError)
+    read_overlaid_or_component::<ProbeVolume, _, FfiProbeVolume>(
+        entity,
+        KEY,
+        "entity has no ProbeVolume",
+        out,
+        |volume| volume,
+        encode,
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -74,30 +62,23 @@ pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiPro
         set_last_error("invalid probe volume mode, size, spacing or blend distance");
         return StatusCode::InvalidArgument;
     };
-    let entity = entity.into();
-    if script_commands::is_deferred() {
-        return read_world(|world| {
-            if !world.is_alive(entity) {
-                return StatusCode::EntityDead;
-            }
-            script_commands::overlay_record_value(entity, KEY, value);
+    let queued_volume = volume.clone();
+    write_overlaid_or_enqueue(
+        entity,
+        KEY,
+        value,
+        move |entity| {
             script_commands::push_world_command(move |world| {
                 if world.is_alive(entity) {
-                    world.add_component(entity, volume);
+                    world.add_component(entity, queued_volume);
                 }
             });
+        },
+        move |world, entity| {
+            world.add_component(entity, volume);
             StatusCode::Ok
-        })
-        .unwrap_or(StatusCode::InternalError);
-    }
-    write_world(|world| {
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
-        }
-        world.add_component(entity, volume);
-        StatusCode::Ok
-    })
-    .unwrap_or(StatusCode::InternalError)
+        },
+    )
 }
 
 /// # Safety

@@ -37,27 +37,29 @@ pub fn model_import_settings_schema(capabilities: ModelImportCapabilities) -> Im
         ("texture_color_space", choice("auto", &["auto", "srgb", "linear"])),
         (
             "textures",
-            field(
+            ImporterSettingField::new(
                 ImporterSettingType::Map {
                     value: Box::new(ImporterSettingType::String),
                 },
                 table([]),
-            ),
+            )
+            .expect("built-in model importer setting must be valid"),
         ),
         (
             "materials",
-            field(
+            ImporterSettingField::new(
                 ImporterSettingType::Map {
                     value: Box::new(ImporterSettingType::Object {
                         fields: material_fields(),
                     }),
                 },
                 table([]),
-            ),
+            )
+            .expect("built-in model importer setting must be valid"),
         ),
         (
             "morph_bindings",
-            field(
+            ImporterSettingField::new(
                 ImporterSettingType::Optional {
                     value: Box::new(ImporterSettingType::Map {
                         value: Box::new(ImporterSettingType::String),
@@ -65,11 +67,12 @@ pub fn model_import_settings_schema(capabilities: ModelImportCapabilities) -> Im
                     default: table([]),
                 },
                 table([]),
-            ),
+            )
+            .expect("built-in model importer setting must be valid"),
         ),
         (
             "lod",
-            field(
+            ImporterSettingField::new(
                 ImporterSettingType::Object { fields: lod_fields() },
                 table([
                     ("enabled", ImporterSettingValue::Boolean(capabilities.lod())),
@@ -77,7 +80,8 @@ pub fn model_import_settings_schema(capabilities: ModelImportCapabilities) -> Im
                     ("target_error", ImporterSettingValue::Float(0.02)),
                     ("screen_thresholds", floats(&[0.4, 0.15])),
                 ]),
-            ),
+            )
+            .expect("built-in model importer setting must be valid"),
         ),
     ])
     .expect("model importer settings schema must be valid")
@@ -137,48 +141,25 @@ fn lod_fields() -> BTreeMap<String, ImporterSettingType> {
     ])
 }
 
-fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
-    ImporterSettingField::new(setting_type, default).expect("built-in model importer setting must be valid")
-}
-
 fn boolean(default: bool) -> ImporterSettingField {
-    field(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(default))
+    ImporterSettingField::boolean(default)
 }
 
 fn optional(setting: ImporterSettingField) -> ImporterSettingField {
-    field(
-        ImporterSettingType::Optional {
-            value: Box::new(setting.setting_type().clone()),
-            default: setting.default_value().clone(),
-        },
-        setting.default_value().clone(),
-    )
+    ImporterSettingField::optional(setting)
 }
 
 fn integer(default: i64, minimum: i64, maximum: i64) -> ImporterSettingField {
-    field(
-        ImporterSettingType::Integer {
-            minimum: Some(minimum),
-            maximum: Some(maximum),
-        },
-        ImporterSettingValue::Integer(default),
-    )
+    ImporterSettingField::integer(default, Some(minimum), Some(maximum))
+        .expect("built-in model importer setting must be valid")
 }
 
 fn float(default: f64, minimum: Option<f64>, maximum: Option<f64>) -> ImporterSettingField {
-    field(
-        ImporterSettingType::Float { minimum, maximum },
-        ImporterSettingValue::Float(default),
-    )
+    ImporterSettingField::float(default, minimum, maximum).expect("built-in model importer setting must be valid")
 }
 
 fn choice(default: &str, values: &[&str]) -> ImporterSettingField {
-    field(
-        ImporterSettingType::Choice {
-            values: values.iter().map(|value| (*value).to_string()).collect(),
-        },
-        ImporterSettingValue::String(default.to_string()),
-    )
+    ImporterSettingField::choice(default, values).expect("built-in model importer setting must be valid")
 }
 
 fn float_array() -> ImporterSettingType {

@@ -3,12 +3,13 @@ use crate::ffi_types::FfiSpatialHandle;
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::report;
 use glam::Vec3;
 
-use super::{Containers, aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite};
+use super::{aabb_from_ffi, fill, validate_aabb, validate_non_negative_radius, vec3_is_finite};
 
-static MAPS: Containers<SpatialMap<u64>> = Containers::new();
+static MAPS: SyncHandleTable<SpatialMap<u64>> = SyncHandleTable::new();
 
 fn spatial_handle_from_ffi(h: FfiSpatialHandle) -> SpatialHandle {
     SpatialHandle::from_raw_parts(h.index, h.generation)
@@ -37,7 +38,7 @@ pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf
         max_leaf_elements,
         max_depth,
     };
-    MAPS.insert(SpatialMap::new(config))
+    MAPS.insert_or_error(SpatialMap::new(config), "every container handle is in use")
 }
 
 /// Free a `SpatialMap<u64>` previously returned by
@@ -46,7 +47,7 @@ pub extern "C" fn acacia_collections_spatial_map_new(bounds: FfiAabb3D, max_leaf
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
-    MAPS.remove(map);
+    let _ = MAPS.remove(map);
 }
 
 /// Insert `value` with bounding box `aabb` into the map. Writes the resulting
@@ -60,7 +61,7 @@ pub extern "C" fn acacia_collections_spatial_map_insert(
     value: u64,
     out_handle: Out<'_, FfiSpatialHandle>,
 ) -> bool {
-    MAPS.with(map, |map| {
+    MAPS.with_mut(map, |map| {
         if out_handle.is_null() {
             report("out_handle", ArgError::Null { len: None });
             return false;
@@ -86,7 +87,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
     handle: FfiSpatialHandle,
     out_value: Out<'_, u64>,
 ) -> bool {
-    MAPS.with(map, |map| {
+    MAPS.with_mut(map, |map| {
         if out_value.is_null() {
             report("out_value", ArgError::Null { len: None });
             return false;
@@ -107,7 +108,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpatialHandle, new_aabb: FfiAabb3D) {
-    MAPS.with(map, |map| {
+    MAPS.with_mut(map, |map| {
         if validate_aabb(new_aabb) {
             map.update(spatial_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
         }
@@ -118,7 +119,7 @@ pub extern "C" fn acacia_collections_spatial_map_update(map: u64, handle: FfiSpa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
-    MAPS.with(map, SpatialMap::clear);
+    MAPS.with_mut(map, SpatialMap::clear);
 }
 
 /// Rebuild the map from its current live element set. Invalidates all
@@ -126,7 +127,7 @@ pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
-    MAPS.with(map, SpatialMap::rebuild);
+    MAPS.with_mut(map, SpatialMap::rebuild);
 }
 
 /// Number of elements currently stored in the map. Returns `0` when `map` is
@@ -134,7 +135,7 @@ pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
-    MAPS.with(map, |map| map.len().min(i32::MAX as usize) as i32)
+    MAPS.with_mut(map, |map| map.len().min(i32::MAX as usize) as i32)
         .unwrap_or(0)
 }
 
@@ -166,7 +167,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     if out.is_empty() {
         return 0;
     }
-    MAPS.with(map, |map| {
+    MAPS.with_mut(map, |map| {
         if !validate_aabb(query) {
             return 0;
         }
@@ -204,7 +205,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     if out.is_empty() {
         return 0;
     }
-    MAPS.with(map, |map| {
+    MAPS.with_mut(map, |map| {
         if !vec3_is_finite(center) {
             set_last_error("sphere center must contain only finite values");
             return 0;

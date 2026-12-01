@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{Asset, AssetId, Entity};
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Active, Component, World};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::AssetServer;
 use acacia_render2d::Sprite;
 
 use super::{ShapeMesh, ShapeMeshSettings, ShapePoint, ShapeProfile, Terrain2D};
@@ -63,7 +63,7 @@ pub fn rebuild_terrain2d_mesh_system(world: &mut World) {
         let profile = if terrain.profile.id() == AssetId::NIL {
             None
         } else {
-            terrain.profile = canonical_handle(server.as_deref(), &terrain.profile);
+            terrain.profile = AssetServer::canonical_handle(server.as_deref(), &terrain.profile);
             let Some(loaded) = terrain.profile.get() else {
                 continue;
             };
@@ -111,20 +111,6 @@ pub fn rebuild_terrain2d_mesh_system(world: &mut World) {
     }
 }
 
-fn canonical_handle<T: Asset>(server: Option<&AssetServer>, handle: &Handle<T>) -> Handle<T> {
-    if handle.get().is_some() {
-        return handle.clone();
-    }
-    server.map_or_else(
-        || handle.clone(),
-        |server| {
-            server
-                .get_handle(handle.id())
-                .unwrap_or_else(|| server.load(handle.id()))
-        },
-    )
-}
-
 fn loaded_sprites(
     server: Option<&AssetServer>,
     profile: Option<&ShapeProfile>,
@@ -140,7 +126,7 @@ fn loaded_sprites(
         .chain(profile.corners.iter().map(|corner| &corner.sprite))
     {
         if let std::collections::hash_map::Entry::Vacant(entry) = sprites.entry(handle.id()) {
-            entry.insert(canonical_handle(server, handle).get()?);
+            entry.insert(AssetServer::canonical_handle(server, handle).get()?);
         }
     }
     Some(sprites)

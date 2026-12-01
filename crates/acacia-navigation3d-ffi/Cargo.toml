@@ -14,6 +14,7 @@ test-fixtures = []
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-navigation = { path = "../acacia-navigation" }
+acacia-navigation-ffi = { path = "../acacia-navigation-ffi" }
 acacia-navigation3d = { path = "../acacia-navigation3d", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }

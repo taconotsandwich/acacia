@@ -47,32 +47,18 @@ pub fn register() {
     struct UiCanvas;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<UiCanvas>(
         |world, entity, kind| match kind {
-            20 => {
-                const _: () = assert!(
-                    <acacia_ui_mount::UICanvas as acacia_ecs::Component>::ENABLEABLE
-                        == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(20,)
-                );
-                Some((
-                    acacia_core::ComponentTypeId::of::<acacia_ui_mount::UICanvas>(),
-                    world.get_component::<acacia_ui_mount::UICanvas>(entity).is_some(),
-                ))
-            }
+            20 => acacia_scripting_ffi::component_exists!(20, world, entity, acacia_ui_mount::UICanvas),
             _ => None,
         },
     );
     struct TextRenderer;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<TextRenderer>(|world, entity, kind| {
         match kind {
-            65 => {
-                const _: () = assert!(
-                    <acacia_ui_mount::TextRenderer as acacia_ecs::Component>::ENABLEABLE
-                        == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable(65,)
-                );
-                Some((
-                    acacia_core::ComponentTypeId::of::<acacia_ui_mount::TextRenderer>(),
-                    text_renderer::text_renderer_exists(world, entity),
-                ))
-            }
+            65 => acacia_scripting_ffi::component_exists!(
+                65,
+                acacia_ui_mount::TextRenderer,
+                text_renderer::text_renderer_exists(world, entity),
+            ),
             _ => None,
         }
     });

@@ -3,7 +3,6 @@ use acacia_core::AssetId;
 use acacia_core::RectInt;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::IVec2;
 
 use crate::{tile_data::TileCell, tileset::Tileset};
@@ -37,36 +36,6 @@ fn unhydrated_tilemap(tile_data: Handle<TileData>) -> Tilemap2D {
 fn register_components(world: &mut World) {
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<TilemapHydrationState>("TilemapHydrationState");
-}
-
-struct TestTileDataLoader;
-
-impl AssetLoader for TestTileDataLoader {
-    type Asset = TileData;
-
-    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, acacia_loader::AssetError> {
-        Ok(tile_data(rect(0, 0, 2, 2), (0..4).map(TileCell::new).collect()))
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["test-tiledata"]
-    }
-}
-
-#[test]
-fn canonical_tile_data_handle_resolves_bare_handle_from_asset_server() {
-    let id = AssetId::new();
-    let mut server = AssetServer::new();
-    server.register_loader(TestTileDataLoader);
-    let loaded = server.load_from_bytes::<TileData>(id, b"tiles");
-    assert!(loaded.get().is_some());
-
-    let bare = Handle::<TileData>::new(id);
-    assert!(bare.get().is_none());
-
-    let resolved = canonical_tile_data_handle(Some(&server), &bare);
-    assert_eq!(resolved.id(), id);
-    assert!(resolved.get().is_some());
 }
 
 #[test]

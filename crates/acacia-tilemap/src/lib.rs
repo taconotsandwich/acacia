@@ -51,6 +51,8 @@ pub mod frame_prep;
 pub mod gpu_frame;
 #[cfg(feature = "tilemap2d")]
 pub mod hydration;
+#[cfg(any(feature = "tilemap2d", feature = "tilemap3d"))]
+mod hydration_shared;
 #[cfg(feature = "tilemap2d")]
 pub mod loader;
 #[cfg(feature = "navigation-2d")]
@@ -136,7 +138,7 @@ pub use tilemap_serde::register_tilemap_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
     StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision,
-    TileDef, TileNavigation, TileNavigationShape, Tileset, canonical_tileset_handle,
+    TileDef, TileNavigation, TileNavigationShape, Tileset,
 };
 #[cfg(feature = "tilemap2d")]
 pub use visible_range::{TileRange, visible_tile_range};

@@ -1,5 +1,5 @@
 use super::playback::boundary;
-use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::{Out, raw_box};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 use acacia_scripting_core::{abi::ArgError, report};
 use acacia_tween::TweenCallbackFailure;
@@ -61,7 +61,7 @@ fn dispatch_report(mut output: Out<'_, TweenDispatchReportFfi>, reset: bool) -> 
             let failures = if failure_count == 0 {
                 core::ptr::null_mut()
             } else {
-                Box::into_raw(Box::new(report.failures)).cast()
+                raw_box::into_raw(report.failures)
             };
             output.write(TweenDispatchReportFfi {
                 invoked: report.invoked,
@@ -89,15 +89,14 @@ pub unsafe extern "C" fn acacia_tween_callback_failure(
     output: Out<'_, TweenCallbackFailureFfi>,
 ) -> StatusCode {
     boundary(|| {
-        let failures = failures.cast::<Failures>();
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        if failures.is_null() || !failures.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
         // SAFETY: caller retains its report ownership through the read.
-        let Some(failure) = (unsafe { &*failures }).get(index as usize) else {
+        let Some(failures) = (unsafe { raw_box::borrow::<Failures>(failures) }) else {
+            return StatusCode::InvalidArgument;
+        };
+        let Some(failure) = failures.get(index as usize) else {
             return StatusCode::InvalidArgument;
         };
         output.write(TweenCallbackFailureFfi {
@@ -118,15 +117,10 @@ pub unsafe extern "C" fn acacia_tween_callback_failure(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_callback_failures_release(failures: *mut u8) -> StatusCode {
     boundary(|| {
-        if failures.is_null() {
-            return StatusCode::Ok;
+        // SAFETY: caller transfers the one Box ownership at most once.
+        match unsafe { raw_box::release::<Failures>(failures) } {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => report("failures", err),
         }
-        let failures = failures.cast::<Failures>();
-        if !failures.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller transfers the one Box ownership exactly once.
-        drop(unsafe { Box::from_raw(failures) });
-        StatusCode::Ok
     })
 }

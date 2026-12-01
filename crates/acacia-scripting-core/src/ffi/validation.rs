@@ -1,0 +1,106 @@
+//! Numeric, vector, unit-interval, and boolean argument validators for FFI
+//! exports.
+//!
+//! Every validator records a diagnostic via [`set_last_error`] and fails with
+//! [`StatusCode::InvalidArgument`].
+
+use glam::{Vec2, Vec3};
+
+use crate::error_buffer::set_last_error;
+use crate::status::StatusCode;
+
+/// Sets `message` as the last error and returns `Err(StatusCode::InvalidArgument)`.
+pub fn invalid_arg<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+/// Requires `value` to be finite.
+pub fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite"))
+    }
+}
+
+/// Requires `value` to be finite and strictly greater than zero.
+pub fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && value > 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite and greater than zero"))
+    }
+}
+
+/// Requires `value` to be finite and `>= 0`.
+pub fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite and non-negative"))
+    }
+}
+
+/// Requires `value` to be finite and in `[0, 1]`.
+pub fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && (0.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite and in [0, 1]"))
+    }
+}
+
+/// Requires `value` to be finite and in `[0, 100]`.
+pub fn require_percent(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && (0.0..=100.0).contains(&value) {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite and in [0, 100]"))
+    }
+}
+
+/// Requires every component of `value` to be finite.
+pub fn require_finite_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must contain only finite values"))
+    }
+}
+
+/// Requires every component of `value` to be finite.
+pub fn require_finite_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must contain only finite values"))
+    }
+}
+
+/// Requires every component of `value` to be finite and `>= 0`.
+pub fn require_non_negative_vec2(value: Vec2, name: &str) -> Result<Vec2, StatusCode> {
+    if value.is_finite() && value.min_element() >= 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite and non-negative"))
+    }
+}
+
+/// Requires every component of `value` to be finite and `>= 0`.
+pub fn require_non_negative_vec3(value: Vec3, name: &str) -> Result<Vec3, StatusCode> {
+    if value.is_finite() && value.min_element() >= 0.0 {
+        Ok(value)
+    } else {
+        invalid_arg(&format!("{name} must be finite and non-negative"))
+    }
+}
+
+/// Validates a wire boolean (`0` or `1`).
+pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
+    match value {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => invalid_arg(&format!("{name} must be 0 or 1")),
+    }
+}

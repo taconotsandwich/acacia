@@ -366,15 +366,14 @@ fn import_animation_clip_3d(
         dependencies,
     )?;
     for segment in segments {
-        let output_path = ctx.output_path(segment.id);
-        std::fs::write(&output_path, &segment.bytes)?;
-        result.outputs.push(acacia_asset::ImportOutput {
-            asset_id: segment.id,
-            subasset: Some(segment.fragment),
-            type_name: <acacia_animation3d::clip::streaming::ClipSegment as acacia_core::Asset>::TYPE_NAME.into(),
-            output_path,
-            dependencies: Vec::new(),
-        });
+        result.outputs.push(acacia_import_core::typed::write_output(
+            ctx,
+            segment.id,
+            Some(segment.fragment),
+            <acacia_animation3d::clip::streaming::ClipSegment as acacia_core::Asset>::TYPE_NAME,
+            &segment.bytes,
+            Vec::new(),
+        )?);
     }
     Ok(result)
 }

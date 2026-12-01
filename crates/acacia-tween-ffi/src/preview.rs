@@ -1,13 +1,11 @@
 use super::playback::{boundary, status};
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::abi::slice;
+use acacia_scripting_core::abi::{Out, raw_arc, slice};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 use acacia_scripting_core::{abi::ArgError, report};
 use acacia_tween::{
     TweenBindings,
     runtime::preview::{self, PreviewLease},
 };
-use std::sync::Arc;
 
 /// Begin silent sampling. No callback registrations are consumed by preview.
 ///
@@ -41,25 +39,13 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
         };
         write_world(|world| match preview::begin(world, &clip, &TweenBindings::new()) {
             Ok(lease) => {
-                output.write(Arc::into_raw(lease).cast_mut().cast());
+                output.write(raw_arc::into_raw(lease));
                 StatusCode::Ok
             }
             Err(error) => status(error),
         })
         .unwrap_or(StatusCode::InternalError)
     })
-}
-
-unsafe fn retain(pointer: *const u8) -> Option<Arc<PreviewLease>> {
-    let pointer = pointer.cast::<PreviewLease>();
-    if pointer.is_null() || !pointer.is_aligned() {
-        return None;
-    }
-    // SAFETY: caller holds one unreleased ownership throughout this call.
-    unsafe {
-        Arc::increment_strong_count(pointer);
-        Some(Arc::from_raw(pointer))
-    }
 }
 
 /// # Safety
@@ -69,7 +55,7 @@ unsafe fn retain(pointer: *const u8) -> Option<Arc<PreviewLease>> {
 pub unsafe extern "C" fn acacia_tween_preview_seek(preview: *const u8, time: f64) -> StatusCode {
     boundary(|| {
         // SAFETY: caller pins the returned ownership for the call.
-        let Some(lease) = (unsafe { retain(preview) }) else {
+        let Some(lease) = (unsafe { raw_arc::retain::<PreviewLease>(preview) }) else {
             return StatusCode::InvalidArgument;
         };
         write_world(|world| preview::seek(world, &lease, time).map_or_else(status, |()| StatusCode::Ok))
@@ -84,7 +70,7 @@ pub unsafe extern "C" fn acacia_tween_preview_seek(preview: *const u8, time: f64
 pub unsafe extern "C" fn acacia_tween_preview_restore(preview: *const u8) -> StatusCode {
     boundary(|| {
         // SAFETY: caller pins the returned ownership for the call.
-        let Some(lease) = (unsafe { retain(preview) }) else {
+        let Some(lease) = (unsafe { raw_arc::retain::<PreviewLease>(preview) }) else {
             return StatusCode::InvalidArgument;
         };
         if lease.is_restored() {
@@ -105,16 +91,14 @@ pub unsafe extern "C" fn acacia_tween_preview_restore(preview: *const u8) -> Sta
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_preview_release(preview: *mut u8) -> StatusCode {
     boundary(|| {
-        let pointer = preview.cast::<PreviewLease>();
-        if pointer.is_null() {
-            return StatusCode::Ok;
+        // SAFETY: consumes at most the ownership supplied by the caller.
+        match unsafe { raw_arc::take::<PreviewLease>(preview) } {
+            Ok(Some(lease)) => {
+                lease.abandon();
+                StatusCode::Ok
+            }
+            Ok(None) => StatusCode::Ok,
+            Err(err) => report("preview", err),
         }
-        if !pointer.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: consumes exactly the ownership supplied by the caller.
-        let lease = unsafe { Arc::from_raw(pointer) };
-        lease.abandon();
-        StatusCode::Ok
     })
 }

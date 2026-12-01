@@ -84,14 +84,7 @@ pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_
     );
 }
 
-pub(super) fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
-    if value <= 1 {
-        Ok(())
-    } else {
-        set_last_error(&format!("{name} must be 0 or 1"));
-        Err(StatusCode::InvalidArgument)
-    }
-}
+pub(super) use acacia_scripting_core::ffi::validation::bool_from_u8 as require_bool_byte;
 
 pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
     require_bool_byte(data.casts_shadows, "casts_shadows")?;

@@ -35,8 +35,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    Importer, ImporterMetadata,
 };
 use acacia_core::Aabb2D;
 use glam::Vec2;
@@ -48,7 +48,7 @@ use crate::tileset_settings::{
 };
 use crate::tileset_slicing::{slice_grid, to_stored_tileset};
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
+use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
@@ -171,44 +171,28 @@ impl Importer for TilesetImporter {
             TilesetColorSpace::Srgb => InputColorSpace::Srgb,
         };
 
-        let rgba_bytes: Vec<u8> = rgba.into_raw();
-        let working_bytes = if premultiply {
-            let mut out = rgba_bytes.clone();
-            premultiply_srgb_bytes(&mut out);
-            out
-        } else {
-            rgba_bytes
-        };
+        let baked = bake_atex_texture(
+            rgba.into_raw(),
+            img_w,
+            img_h,
+            AtexBakeOptions {
+                max_size: u32::MAX,
+                generate_mips: false,
+                format: texture_format,
+                premultiply,
+                input_space,
+            },
+        )
+        .map_err(AssetRegistryError::Import)?;
 
-        let mip = compress_mip(&working_bytes, img_w, img_h, texture_format, input_space)
-            .map_err(AssetRegistryError::Import)?;
-        let pixel_format = mip.format;
-
-        let texture_output_path = ctx.output_path(ctx.asset_id());
-        let cache_parent = Path::new(&texture_output_path)
-            .parent()
-            .ok_or_else(|| AssetRegistryError::Import("tileset cache path has no parent".to_string()))?;
-        fs::create_dir_all(cache_parent)?;
-
-        let mut tex_data: Vec<u8> = Vec::new();
-        tex_data.extend_from_slice(ATEX_MAGIC);
-        tex_data.extend_from_slice(&ATEX_V1.to_le_bytes());
-        tex_data.extend_from_slice(&img_w.to_le_bytes());
-        tex_data.extend_from_slice(&img_h.to_le_bytes());
-        tex_data.extend_from_slice(&pixel_format.to_le_bytes());
-        tex_data.extend_from_slice(&1u32.to_le_bytes()); // mip count = 1
-        let mip_len = mip.data.len() as u32;
-        tex_data.extend_from_slice(&mip_len.to_le_bytes());
-        tex_data.extend_from_slice(&mip.data);
-        fs::write(&texture_output_path, &tex_data)?;
-
-        let primary = ImportOutput {
-            asset_id: ctx.asset_id(),
-            subasset: None,
-            type_name: <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME.to_string(),
-            output_path: texture_output_path,
-            dependencies: Vec::new(),
-        };
+        let primary = acacia_import_core::typed::write_output(
+            ctx,
+            ctx.asset_id(),
+            None,
+            <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME,
+            &baked.atex,
+            Vec::new(),
+        )?;
 
         // Step 6 & 7: build SpriteEmission list and emit sprites + atlas.
         let emissions: Vec<SpriteEmission> = sliced
@@ -256,16 +240,14 @@ impl Importer for TilesetImporter {
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset)
             .map_err(|err| AssetRegistryError::Import(format!("failed to serialize StoredTileset: {err}")))?;
-        let tileset_cache_path = ctx.output_path(tileset_subasset_id);
-        fs::write(&tileset_cache_path, &tileset_bytes)?;
-
-        let tileset_output = ImportOutput {
-            asset_id: tileset_subasset_id,
-            subasset: Some("tileset.acaciadata".to_string()),
-            type_name: <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME.to_string(),
-            output_path: tileset_cache_path,
-            dependencies: vec![atlas_subasset_id],
-        };
+        let tileset_output = acacia_import_core::typed::write_output(
+            ctx,
+            tileset_subasset_id,
+            Some("tileset.acaciadata".to_string()),
+            <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME,
+            &tileset_bytes,
+            vec![atlas_subasset_id],
+        )?;
 
         // Step 10: assemble ImportResult.
         let mut outputs = Vec::with_capacity(1 + sub_outputs.len() + 1);

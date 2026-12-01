@@ -9,8 +9,8 @@ use acacia_navigation::corridor::Corridor;
 use acacia_navigation::funnel::{self, signed_area_2d};
 use glam::{Vec2, Vec3};
 
+use crate::NavPath3D;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use crate::path::NavPath3D;
 
 /// Smooth an A* polygon corridor into a waypoint path using SSFA. Returns
 /// [`NavPath3D::empty`] when the corridor is empty.

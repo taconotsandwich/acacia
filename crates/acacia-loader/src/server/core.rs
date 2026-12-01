@@ -262,6 +262,23 @@ impl AssetServer {
         self.handles.get(&id).and_then(|entry| entry.typed::<T>())
     }
 
+    /// Resolves `handle` to the canonical handle carrying loaded data: keeps a
+    /// handle that already holds data as-is, and resolves a bare handle
+    /// through `server` when one is present.
+    pub fn canonical_handle<T: Asset>(server: Option<&Self>, handle: &Handle<T>) -> Handle<T> {
+        if handle.get().is_some() {
+            return handle.clone();
+        }
+        server.map_or_else(
+            || handle.clone(),
+            |server| {
+                server
+                    .get_handle::<T>(handle.id())
+                    .unwrap_or_else(|| server.load::<T>(handle.id()))
+            },
+        )
+    }
+
     /// Return true if the catalog can resolve this asset ID.
     pub fn has_catalog_entry(&self, id: AssetId) -> bool {
         self.catalogs.resolve_id(id).is_some()

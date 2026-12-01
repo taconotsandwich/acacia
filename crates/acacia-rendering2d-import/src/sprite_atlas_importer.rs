@@ -38,7 +38,7 @@ use image::RgbaImage;
 use serde::Deserialize;
 
 use acacia_asset::TextureFormatOverride;
-use acacia_import_support::compression::{ATEX_MAGIC, ATEX_V1, InputColorSpace, compress_mip, premultiply_srgb_bytes};
+use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
 use acacia_import_support::sprite_emit::{
     StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
 };
@@ -258,43 +258,28 @@ impl Importer for SpriteAtlasImporter {
             TextureColorSpace::Linear => InputColorSpace::Linear,
             TextureColorSpace::Srgb => InputColorSpace::Srgb,
         };
-        let rgba_bytes: Vec<u8> = page.into_raw();
-        let working_bytes = if premultiply {
-            let mut out = rgba_bytes.clone();
-            premultiply_srgb_bytes(&mut out);
-            out
-        } else {
-            rgba_bytes
-        };
-        let mip = compress_mip(&working_bytes, page_w, page_h, texture_format, input_space)
-            .map_err(AssetRegistryError::Import)?;
-        let pixel_format = mip.format;
+        let baked = bake_atex_texture(
+            page.into_raw(),
+            page_w,
+            page_h,
+            AtexBakeOptions {
+                max_size: u32::MAX,
+                generate_mips: false,
+                format: texture_format,
+                premultiply,
+                input_space,
+            },
+        )
+        .map_err(AssetRegistryError::Import)?;
 
-        let output_path = ctx.output_path(ctx.asset_id());
-        let cache_parent = Path::new(&output_path)
-            .parent()
-            .ok_or_else(|| AssetRegistryError::Import("atlas cache path has no parent".to_string()))?;
-        fs::create_dir_all(cache_parent)?;
-
-        let mut data: Vec<u8> = Vec::new();
-        data.extend_from_slice(ATEX_MAGIC);
-        data.extend_from_slice(&ATEX_V1.to_le_bytes());
-        data.extend_from_slice(&page_w.to_le_bytes());
-        data.extend_from_slice(&page_h.to_le_bytes());
-        data.extend_from_slice(&pixel_format.to_le_bytes());
-        data.extend_from_slice(&1u32.to_le_bytes()); // mip count = 1
-        let mip_len = mip.data.len() as u32;
-        data.extend_from_slice(&mip_len.to_le_bytes());
-        data.extend_from_slice(&mip.data);
-        fs::write(&output_path, &data)?;
-
-        let primary = acacia_asset::ImportOutput {
-            asset_id: ctx.asset_id(),
-            subasset: None,
-            type_name: "acacia.image.texture".to_string(),
-            output_path,
-            dependencies: Vec::new(),
-        };
+        let primary = acacia_import_core::typed::write_output(
+            ctx,
+            ctx.asset_id(),
+            None,
+            "acacia.image.texture",
+            &baked.atex,
+            Vec::new(),
+        )?;
 
         // Emit sprite subassets and the binary atlas record.
         let common = StoredSpriteCommon {

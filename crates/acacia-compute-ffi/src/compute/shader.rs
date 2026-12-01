@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::compute_shader::{ComputeDispatchQueue, ComputeShaderEntry, ComputeShaderRegistry, PendingDispatch};
 use acacia_gpu::handle::Handle;
-use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, PipelineCache, ShaderModuleStore};
+use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -10,64 +10,16 @@ use acacia_shader::{Shader, ShaderVariantCache};
 
 use acacia_scripting_core::assets::loaded_asset;
 
-struct RemovedComputeGpuResources<'w> {
-    world: &'w mut World,
-    gpu: Option<GpuDevice>,
-    shader_modules: Option<ShaderModuleStore>,
-    bind_groups: Option<BindGroupStore>,
-    buffer_store: Option<BufferStore>,
-    pipelines: Option<PipelineCache>,
-}
-
-impl<'w> RemovedComputeGpuResources<'w> {
-    fn take(world: &'w mut World, include_pipeline_cache: bool) -> Self {
-        let gpu = world.remove_resource::<GpuDevice>();
-        let shader_modules = world.remove_resource::<ShaderModuleStore>();
-        let bind_groups = if include_pipeline_cache {
-            world.remove_resource::<BindGroupStore>()
-        } else {
-            None
-        };
-        let buffer_store = if include_pipeline_cache {
-            world.remove_resource::<BufferStore>()
-        } else {
-            None
-        };
-        let pipelines = if include_pipeline_cache {
-            world.remove_resource::<PipelineCache>()
-        } else {
-            None
-        };
-        Self {
-            world,
-            gpu,
-            shader_modules,
-            bind_groups,
-            buffer_store,
-            pipelines,
-        }
-    }
-}
-
-impl Drop for RemovedComputeGpuResources<'_> {
-    fn drop(&mut self) {
-        let world = &mut *self.world;
-        if let Some(gpu) = self.gpu.take() {
-            world.insert_resource(gpu);
-        }
-        if let Some(shader_modules) = self.shader_modules.take() {
-            world.insert_resource(shader_modules);
-        }
-        if let Some(bind_groups) = self.bind_groups.take() {
-            world.insert_resource(bind_groups);
-        }
-        if let Some(buffer_store) = self.buffer_store.take() {
-            world.insert_resource(buffer_store);
-        }
-        if let Some(pipelines) = self.pipelines.take() {
-            world.insert_resource(pipelines);
-        }
-    }
+fn take_compute_gpu_resources(world: &mut World, include_pipeline_cache: bool) -> RemovedGpuResources<'_> {
+    RemovedGpuResources::take(
+        world,
+        GpuResourcesMask::new()
+            .with_gpu(true)
+            .with_shader_modules(true)
+            .with_bind_groups(include_pipeline_cache)
+            .with_buffers(include_pipeline_cache)
+            .with_pipelines(include_pipeline_cache),
+    )
 }
 
 /// Instantiate a mutable compute-shader binding state from a loaded baked shader asset.
@@ -105,7 +57,7 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
             return StatusCode::InternalError;
         }
 
-        let mut gpu_resources = RemovedComputeGpuResources::take(world, false);
+        let mut gpu_resources = take_compute_gpu_resources(world, false);
         let world = &mut *gpu_resources.world;
         let Some(gpu) = gpu_resources.gpu.as_ref() else {
             set_last_error("GPU device missing");
@@ -141,7 +93,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
     }
 
     let shader_handle: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
-    let mut gpu_resources = RemovedComputeGpuResources::take(world, true);
+    let mut gpu_resources = take_compute_gpu_resources(world, true);
     let world = &mut *gpu_resources.world;
     let destroyed = {
         let registry = world
@@ -152,7 +104,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
                 shader_handle,
                 shader_modules,
                 gpu_resources.bind_groups.as_mut(),
-                gpu_resources.buffer_store.as_mut(),
+                gpu_resources.buffers.as_mut(),
                 gpu_resources.pipelines.as_mut(),
             )
         } else {

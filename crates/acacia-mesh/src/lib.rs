@@ -18,6 +18,22 @@ pub use vertex::{
     SURFACE_VERTEX_STRIDE, SurfaceVertex, VertexFormat, generate_normals, generate_tangents, orthonormalize_tangent,
 };
 
+/// Computes the axis-aligned bounding box of `positions`, or [`Aabb3D::ZERO`] when empty.
+pub fn bounds_from_positions(positions: &[[f32; 3]]) -> Aabb3D {
+    let Some(&first) = positions.first() else {
+        return Aabb3D::ZERO;
+    };
+    let mut min = first;
+    let mut max = first;
+    for &p in &positions[1..] {
+        for axis in 0..3 {
+            min[axis] = min[axis].min(p[axis]);
+            max[axis] = max[axis].max(p[axis]);
+        }
+    }
+    Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max))
+}
+
 /// CPU-side mesh data. GPU upload is deferred to the render graph phase.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Mesh {

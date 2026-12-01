@@ -1,5 +1,4 @@
 use std::fs;
-use std::path::Path;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
@@ -141,25 +140,19 @@ fn import_texture_or_sprite(
     )
     .map_err(AssetRegistryError::Import)?;
 
-    let output_path = ctx.output_path(ctx.asset_id());
-    let cache_parent = Path::new(&output_path)
-        .parent()
-        .ok_or_else(|| AssetRegistryError::Import("cache path has no parent".to_string()))?;
-    fs::create_dir_all(cache_parent)?;
-
-    fs::write(&output_path, &baked.atex)?;
     let dependencies: Vec<acacia_core::AssetId> = ctx
         .asset_dependencies()
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    let primary = acacia_asset::ImportOutput {
-        asset_id: ctx.asset_id(),
-        subasset: None,
-        type_name: <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME.to_string(),
-        output_path,
-        dependencies: dependencies.clone(),
-    };
+    let primary = acacia_import_core::typed::write_output(
+        ctx,
+        ctx.asset_id(),
+        None,
+        <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME,
+        &baked.atex,
+        dependencies.clone(),
+    )?;
 
     if matches!(settings.asset_kind, ImageAssetKind::Texture) {
         return Ok(ImportResult { outputs: vec![primary] });

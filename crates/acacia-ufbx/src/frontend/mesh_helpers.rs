@@ -95,14 +95,13 @@ fn light_to_model(light: &Light) -> ModelLight {
             intensity: light.intensity as f32,
         },
         ufbx::LightType::Spot => {
-            let outer_deg = (light.outer_angle as f32).clamp(0.1, 179.0);
-            let inner_deg = (light.inner_angle as f32).clamp(0.0, outer_deg);
+            let (inner_angle, outer_angle) = clamp_spot_cone_deg(light.inner_angle as f32, light.outer_angle as f32);
             ModelLight::Spot {
                 color,
                 intensity: light.intensity as f32 * 800.0,
                 range: 20.0,
-                inner_angle: inner_deg.to_radians(),
-                outer_angle: outer_deg.to_radians(),
+                inner_angle,
+                outer_angle,
             }
         }
         _ => ModelLight::Point {
@@ -130,21 +129,13 @@ fn camera_to_model(camera: &Camera) -> ModelCamera {
     } else {
         camera.field_of_view_deg.x
     };
-    let fov = if fov_deg.is_finite() && fov_deg > 0.0 {
-        (fov_deg as f32).clamp(1.0, 179.0)
-    } else {
-        60.0
-    };
+    let fov = clamp_camera_fov_deg(fov_deg as f32);
     let near = if camera.near_plane.is_finite() && camera.near_plane > 0.0 {
         (camera.near_plane as f32).max(0.001)
     } else {
         0.1
     };
-    let far = if camera.far_plane.is_finite() && (camera.far_plane as f32) > near {
-        (camera.far_plane as f32).max(near + 0.001)
-    } else {
-        1000.0_f32.max(near + 0.001)
-    };
+    let far = clamp_camera_far(Some(camera.far_plane as f32), near);
     ModelCamera {
         projection,
         fov,
@@ -163,12 +154,7 @@ fn resolve_camera_frame(
     orthographic_extent: f64,
 ) -> (f32, f32) {
     if projection == CameraProjection::Perspective {
-        let aspect = if aspect_ratio.is_finite() && aspect_ratio > 0.0 {
-            aspect_ratio as f32
-        } else {
-            16.0 / 9.0
-        };
-        return (aspect, 20.0);
+        return (clamp_camera_aspect(Some(aspect_ratio as f32)), 20.0);
     }
 
     let fallback_size = if orthographic_extent.is_finite() && orthographic_extent > 0.0 {
@@ -187,17 +173,6 @@ fn resolve_camera_frame(
         fallback_size
     };
     (width / height, height)
-}
-
-fn effective_color_space(
-    settings: &ResolvedModelImportSettings,
-    default: ColorSpace,
-) -> ColorSpace {
-    match settings.texture_color_space {
-        TextureColorSpacePolicy::Auto => default,
-        TextureColorSpacePolicy::Srgb => ColorSpace::Srgb,
-        TextureColorSpacePolicy::Linear => ColorSpace::Linear,
-    }
 }
 
 fn nearest_bone_parent(node: &Node, is_bone: &HashSet<u32>, bone_index: &HashMap<u32, u16>) -> i16 {

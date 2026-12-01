@@ -1,11 +1,12 @@
 //! ECS components owned by the 2D navigation surface.
 
 use acacia_ecs::Component;
+use acacia_navigation::agent::{DEFAULT_CARVE_MOVE_THRESHOLD, NavAgentState};
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-use crate::path::NavPath2D;
+use crate::NavPath2D;
 
 /// A local-space outline for baking an XY navmesh.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
@@ -46,19 +47,7 @@ pub struct NavMeshAgent2D {
     pub avoidance_priority: u8,
     pub auto_braking: bool,
     #[serde(skip)]
-    pub(crate) destination: Option<Vec2>,
-    #[serde(skip)]
-    pub(crate) path: NavPath2D,
-    #[serde(skip)]
-    pub(crate) waypoint_index: usize,
-    #[serde(skip)]
-    pub(crate) velocity: Vec2,
-    #[serde(skip)]
-    pub(crate) preferred_velocity: Vec2,
-    #[serde(skip)]
-    pub(crate) has_reached: bool,
-    #[serde(skip)]
-    pub(crate) path_generation: u32,
+    pub(crate) state: NavAgentState<Vec2>,
 }
 
 impl Default for NavMeshAgent2D {
@@ -73,87 +62,61 @@ impl Default for NavMeshAgent2D {
             avoidance_enabled: true,
             avoidance_priority: 50,
             auto_braking: true,
-            destination: None,
-            path: NavPath2D::empty(),
-            waypoint_index: 0,
-            velocity: Vec2::ZERO,
-            preferred_velocity: Vec2::ZERO,
-            has_reached: false,
-            path_generation: 0,
+            state: NavAgentState::default(),
         }
     }
 }
 
 impl NavMeshAgent2D {
     pub fn set_destination(&mut self, target: Vec2) -> bool {
-        let changed = self.destination != Some(target);
-        if changed {
-            self.destination = Some(target);
-            self.path = NavPath2D::empty();
-            self.waypoint_index = 0;
-            self.has_reached = false;
-        }
-        changed
+        self.state.set_destination(target)
     }
 
     pub fn reset_path(&mut self) {
-        self.destination = None;
-        self.path = NavPath2D::empty();
-        self.waypoint_index = 0;
-        self.has_reached = false;
-        self.velocity = Vec2::ZERO;
-        self.preferred_velocity = Vec2::ZERO;
+        self.state.reset_path();
     }
 
     pub fn warp(&mut self, _position: Vec2) {
-        self.reset_path();
+        self.state.reset_path();
     }
 
     pub fn destination(&self) -> Option<Vec2> {
-        self.destination
+        self.state.destination()
     }
 
     pub fn path(&self) -> &NavPath2D {
-        &self.path
+        self.state.path()
     }
 
     /// Whether a computed path is currently available.
     pub fn has_path(&self) -> bool {
-        !self.path.is_empty()
+        self.state.has_path()
     }
 
     /// Whether the agent is waiting for the navigation system to compute the
     /// path to its active destination.
     pub fn path_pending(&self) -> bool {
-        self.destination.is_some() && self.path.is_empty() && !self.has_reached
+        self.state.path_pending()
     }
 
     pub fn velocity(&self) -> Vec2 {
-        self.velocity
+        self.state.velocity()
     }
 
     pub fn desired_velocity(&self) -> Vec2 {
-        self.preferred_velocity
+        self.state.desired_velocity()
     }
 
     pub fn has_reached_destination(&self) -> bool {
-        self.has_reached
+        self.state.has_reached_destination()
     }
 
     pub fn path_generation(&self) -> u32 {
-        self.path_generation
+        self.state.path_generation()
     }
 
     pub fn remaining_distance(&self) -> f32 {
-        let waypoints = self.path.waypoints();
-        if waypoints.is_empty() {
-            return 0.0;
-        }
-        let start = self.waypoint_index.min(waypoints.len().saturating_sub(1));
-        waypoints[start..]
-            .windows(2)
-            .map(|window| window[0].distance(window[1]))
-            .sum()
+        self.state.remaining_distance()
     }
 }
 
@@ -191,7 +154,7 @@ impl Default for NavMeshObstacle2D {
         Self {
             shape: ObstacleShape2D::default(),
             carve: true,
-            carve_move_threshold: 0.1,
+            carve_move_threshold: DEFAULT_CARVE_MOVE_THRESHOLD,
         }
     }
 }

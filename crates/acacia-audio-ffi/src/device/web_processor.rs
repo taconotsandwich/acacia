@@ -123,25 +123,26 @@ unsafe extern "C" fn create_instance(
     if managed == 0 {
         return 0;
     }
-    let instance = Box::new(WebInstance {
-        managed,
-        reservation: Some(reservation),
-    });
     // SAFETY: native Instance::create passes a writable instance slot.
-    unsafe { output.write(Box::into_raw(instance).cast()) };
+    unsafe {
+        output.write(acacia_scripting_core::abi::raw_box::into_raw(WebInstance {
+            managed,
+            reservation: Some(reservation),
+        }));
+    }
     1
 }
 
 unsafe extern "C" fn release_context(context: *mut u8) {
     // SAFETY: the SDK registry releases the context box that accept leaked,
     // once, after the last factory and instance.
-    drop(unsafe { Box::from_raw(context.cast::<Context>()) });
+    let _ = unsafe { acacia_scripting_core::abi::raw_box::release::<Context>(context) };
 }
 
 unsafe extern "C" fn destroy_instance(instance: *mut u8) {
     // SAFETY: the native wrapper destroys each box create_instance returned
     // exactly once.
-    drop(unsafe { Box::from_raw(instance.cast::<WebInstance>()) });
+    let _ = unsafe { acacia_scripting_core::abi::raw_box::release::<WebInstance>(instance) };
 }
 
 unsafe fn token(instance: *mut u8) -> u32 {

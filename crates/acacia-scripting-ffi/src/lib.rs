@@ -8,6 +8,8 @@ pub mod package_hooks;
 pub mod plugin;
 pub mod script_spawn;
 pub mod systems;
+#[cfg(feature = "test-support")]
+pub mod test_support;
 
 pub use lifecycle_graph::reconcile_managed_lifecycle_graph;
 pub use plugin::ScriptingPlugin;

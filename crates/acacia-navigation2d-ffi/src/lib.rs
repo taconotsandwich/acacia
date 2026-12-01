@@ -15,8 +15,6 @@ pub use query::{
     acacia_nav2d_raycast, acacia_nav2d_sample_position,
 };
 
-mod status;
-
 mod builder;
 pub use builder::{
     FfiNavMeshBakeSettings2D, acacia_nav2d_bake_scene, acacia_nav2d_builder_add_obstacle_box,

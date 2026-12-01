@@ -1,6 +1,7 @@
 pub mod access;
 pub mod active;
 pub(crate) mod batch;
+pub mod binary_codec;
 pub mod component;
 pub mod entity;
 pub mod find;
@@ -11,4 +12,7 @@ pub mod time;
 pub mod transform3d;
 #[cfg(feature = "dimension-2d")]
 pub mod transform_2d;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod transform_shared;
+pub mod validation;
 pub mod world_ptr;

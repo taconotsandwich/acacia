@@ -2,20 +2,22 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::AssetRegistryError;
 
-pub fn canonical_model_source_input(
+/// Canonicalize `candidate` and confirm it names a regular file strictly inside `asset_root`.
+pub fn canonical_source_input(
     candidate: &Path,
     asset_root: &Path,
+    root_label: &str,
     kind: &str,
 ) -> Result<PathBuf, AssetRegistryError> {
     let canonical_root = asset_root.canonicalize().map_err(|error| {
         AssetRegistryError::Import(format!(
-            "failed to resolve model asset root `{}`: {error}",
+            "failed to resolve {root_label} `{}`: {error}",
             asset_root.display()
         ))
     })?;
     if canonical_root != asset_root {
         return Err(AssetRegistryError::Import(format!(
-            "model asset root `{}` is not canonical; expected `{}`",
+            "{root_label} `{}` is not canonical; expected `{}`",
             asset_root.display(),
             canonical_root.display()
         )));
@@ -29,7 +31,7 @@ pub fn canonical_model_source_input(
     })?;
     if canonical == canonical_root || !canonical.starts_with(&canonical_root) {
         return Err(AssetRegistryError::Import(format!(
-            "{kind} `{}` is outside model asset root `{}`",
+            "{kind} `{}` is outside {root_label} `{}`",
             canonical.display(),
             canonical_root.display()
         )));

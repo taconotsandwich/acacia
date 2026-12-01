@@ -1,6 +1,5 @@
-use crate::managed::FfiNavMeshHit3D;
-use crate::query::{acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take};
-use crate::status::ERROR_INVALID_HANDLE;
+use crate::query::{FfiNavMeshHit3D, acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take};
+use acacia_navigation_ffi::status::ERROR_INVALID_HANDLE;
 use acacia_scripting_core::abi::Out;
 
 #[test]
@@ -21,7 +20,9 @@ fn path_handles_reject_invalid_values() {
 
 #[test]
 fn status_codes_match_the_managed_contract() {
-    use crate::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED};
+    use acacia_navigation_ffi::status::{
+        ERROR_INVALID_ARG, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
+    };
     assert_eq!(
         (
             ERROR_INVALID_ARG,

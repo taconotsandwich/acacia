@@ -1,39 +1,4 @@
 use super::*;
-use acacia_loader::loader::{AssetLoader, LoadContext};
-
-struct TestTilesetLoader;
-
-impl AssetLoader for TestTilesetLoader {
-    type Asset = Tileset;
-
-    fn load(&self, _bytes: &[u8], _ctx: &mut LoadContext) -> Result<Tileset, acacia_loader::AssetError> {
-        Ok(Tileset {
-            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-            tile_size: UVec2::new(16, 16),
-            tiles: Vec::new(),
-        })
-    }
-
-    fn extensions(&self) -> &[&str] {
-        &["test-tileset"]
-    }
-}
-
-#[test]
-fn canonical_handle_resolves_bare_handle_from_asset_server() {
-    let id = AssetId::new();
-    let mut server = AssetServer::new();
-    server.register_loader(TestTilesetLoader);
-    let loaded = server.load_from_bytes::<Tileset>(id, b"tileset");
-    assert!(loaded.get().is_some());
-
-    let bare = Handle::<Tileset>::new(id);
-    assert!(bare.get().is_none());
-
-    let resolved = canonical_tileset_handle(Some(&server), &bare);
-    assert_eq!(resolved.id(), id);
-    assert!(resolved.get().is_some());
-}
 
 #[test]
 fn tile_collision_full_toml_round_trip() {

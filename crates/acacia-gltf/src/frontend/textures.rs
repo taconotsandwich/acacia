@@ -167,11 +167,8 @@ impl<'a> Builder<'a> {
         texture: Option<gltf::Texture<'a>>,
         color_space: ColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
-        if let Some(id) = override_id {
-            return (
-                Some(self.doc.bind_resolved(&mut self.texture_by_asset, id)),
-                None,
-            );
+        if let Some(bound) = self.doc.bind_override_slot(&mut self.texture_by_asset, override_id) {
+            return bound;
         }
         if let Some(texture) = texture {
             let sampler = gltf_sampler_to_model(&texture.sampler());

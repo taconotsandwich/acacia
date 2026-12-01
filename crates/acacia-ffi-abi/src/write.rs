@@ -64,3 +64,22 @@ pub fn copy_exact<T: Copy>(dst: &mut [MaybeUninit<T>], src: &[T]) -> Copied {
         required,
     }
 }
+
+/// Writes elements from `src` into the front of `dst` until either runs out
+/// and returns how many were written. The remainder of `dst` is untouched.
+///
+/// ```
+/// use core::mem::MaybeUninit;
+///
+/// let mut out = [MaybeUninit::<u32>::uninit(); 3];
+/// let written = acacia_ffi_abi::write_iter(&mut out, [10, 20, 30, 40]);
+/// assert_eq!(written, 3);
+/// ```
+pub fn write_iter<T>(dst: &mut [MaybeUninit<T>], src: impl IntoIterator<Item = T>) -> usize {
+    let mut written = 0;
+    for (slot, item) in dst.iter_mut().zip(src) {
+        slot.write(item);
+        written += 1;
+    }
+    written
+}

@@ -510,3 +510,144 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn non_block_aligned_tileset_falls_back_to_rgba8_under_bc7() {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+
+    write_solid_png(&dir.join("odd.png"), 17, 17, [180, 90, 40, 255]);
+    fs::write(
+        dir.join("odd.tilesetimport"),
+        "[tileset]\nmode = \"grid\"\ncell_size = [17, 17]\n\n[texture]\nformat = \"bc\"\n",
+    )
+    .expect("write descriptor");
+
+    let ctx = acacia_import_test_support::requests::execute_request(
+        AssetId::new(),
+        dir.join("odd.tilesetimport").to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+    );
+    let result = TilesetImporter
+        .execute(&ctx, &mut ())
+        .expect("non-4x4 tileset must fall back cleanly to RGBA8");
+    let tex_bytes = fs::read(&result.outputs[0].output_path).expect("read ATEX");
+    let mut load_ctx = LoadContext::new(result.outputs[0].asset_id);
+    load_ctx.extension = Some("acaciadata".to_string());
+    let image = acacia_image::ImageLoader
+        .load(&tex_bytes, &mut load_ctx)
+        .expect("ATEX loads");
+    assert_eq!(image.format, acacia_image::ImageFormat::Rgba8);
+    assert_eq!(image.mip_count(), 1);
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
+    use acacia_import_support::compression::{FORMAT_RGBA8, InputColorSpace};
+    use acacia_render2d::sprite_asset::{
+        AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredTextureAtlas,
+    };
+
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let img_path = dir.join("tiles.png");
+    write_solid_png(&img_path, 5, 5, [200, 100, 0, 128]);
+    let tsj_path = dir.join("tiles.tsj");
+    fs::write(&tsj_path, b"{}").expect("write placeholder tsj");
+
+    let tileset = crate::tiled_tileset::TiledTileset {
+        name: "LinearTiles".to_string(),
+        tile_width: 5,
+        tile_height: 5,
+        spacing: 0,
+        margin: 0,
+        tile_count: 1,
+        columns: 1,
+        image: crate::tiled_tileset::TilesetImage {
+            source: "tiles.png".to_string(),
+            width: 5,
+            height: 5,
+        },
+        tiles: Vec::new(),
+        properties: std::collections::BTreeMap::new(),
+    };
+    let scope = crate::tiled_tileset_emit::TiledTilesetAssetScope::standalone();
+    let ctx = acacia_import_test_support::requests::execute_request(
+        AssetId::new(),
+        tsj_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+    );
+
+    let emitted = crate::tiled_tileset_emit::emit_tiled_tileset_assets(
+        &ctx,
+        &tileset,
+        &img_path,
+        &scope,
+        crate::tiled_tileset_emit::TiledTilesetTextureSettings {
+            format: acacia_asset::TextureFormatOverride::Bc,
+            input_color_space: InputColorSpace::Linear,
+            stored_color_space: ColorSpace::Linear,
+            premultiplied: true,
+            pixels_per_unit: 16.0,
+            filter: SpriteFilter::Linear,
+            wrap: SpriteWrap::Clamp,
+        },
+    )
+    .expect("emit tiled tileset assets");
+
+    let tex_bytes = fs::read(&emitted.outputs[0].output_path).expect("read ATEX");
+    assert_eq!(u32::from_le_bytes(tex_bytes[16..20].try_into().unwrap()), FORMAT_RGBA8);
+    let pixel = &tex_bytes[28..32];
+    assert!(
+        (pixel[0] as i16 - 100).abs() <= 1 && (pixel[1] as i16 - 50).abs() <= 1 && pixel[3] == 128,
+        "expected linear premultiplied RGBA ~[100, 50, 0, 128], got {pixel:?}",
+    );
+
+    let atlas_out = emitted
+        .outputs
+        .iter()
+        .find(|o| o.subasset.as_deref() == Some("atlas.acaciadata"))
+        .expect("atlas output");
+    let atlas_bytes = fs::read(&atlas_out.output_path).expect("read atlas");
+    let stored: StoredTextureAtlas =
+        acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"))
+            .expect("deserialize atlas");
+    assert_eq!(stored.filter_mode, FilterMode::Linear);
+    assert_eq!(stored.alpha_mode, AlphaMode::Premultiplied);
+
+    let straight = crate::tiled_tileset_emit::emit_tiled_tileset_assets(
+        &ctx,
+        &tileset,
+        &img_path,
+        &crate::tiled_tileset_emit::TiledTilesetAssetScope::map(1),
+        crate::tiled_tileset_emit::TiledTilesetTextureSettings {
+            format: acacia_asset::TextureFormatOverride::Original,
+            input_color_space: InputColorSpace::Srgb,
+            stored_color_space: ColorSpace::Srgb,
+            premultiplied: false,
+            pixels_per_unit: 16.0,
+            filter: SpriteFilter::Nearest,
+            wrap: SpriteWrap::Clamp,
+        },
+    )
+    .expect("emit straight tiled tileset");
+    let straight_atlas = straight
+        .outputs
+        .iter()
+        .find(|o| o.subasset.as_deref() == Some("atlas/1.acaciadata"))
+        .expect("straight atlas");
+    let straight_bytes = fs::read(&straight_atlas.output_path).expect("read straight atlas");
+    let stored_straight: StoredTextureAtlas =
+        acacia_binary::from_value(acacia_binary::binary_value::decode(&straight_bytes).expect("decode"))
+            .expect("deserialize");
+    assert_eq!(stored_straight.filter_mode, FilterMode::Nearest);
+    assert_eq!(stored_straight.alpha_mode, AlphaMode::Straight);
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

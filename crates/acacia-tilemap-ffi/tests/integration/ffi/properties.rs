@@ -7,7 +7,7 @@ use acacia_tilemap_ffi::{
     acacia_tilemap_tile_property_string,
 };
 
-use crate::property::{scalar, scalar_raw, string, string_raw};
+use acacia_scripting_ffi::test_support::property::{scalar, scalar_raw, string, string_raw};
 
 use super::*;
 

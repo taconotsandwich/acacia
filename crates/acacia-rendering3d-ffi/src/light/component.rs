@@ -3,33 +3,13 @@ use crate::ffi_types::FfiLightType;
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{observed_overlay_value, with_alive_entity, with_alive_entity_mut};
+use acacia_scripting_core::ffi::validation::{require_non_negative, require_positive, require_unit};
 use acacia_scripting_core::{StatusCode, report};
 
 fn invalid_light<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
     Err(StatusCode::InvalidArgument)
-}
-
-fn require_unit(value: f32, name: &str) -> Result<(), StatusCode> {
-    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return invalid_light(&format!("{name} must be finite and in [0, 1]"));
-    }
-    Ok(())
-}
-
-fn require_non_negative(value: f32, name: &str) -> Result<(), StatusCode> {
-    if !value.is_finite() || value < 0.0 {
-        return invalid_light(&format!("{name} must be finite and non-negative"));
-    }
-    Ok(())
-}
-
-fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
-    if !value.is_finite() || value <= 0.0 {
-        return invalid_light(&format!("{name} must be finite and greater than zero"));
-    }
-    Ok(())
 }
 
 fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
@@ -303,38 +283,26 @@ pub extern "C" fn acacia_light_get(entity: FfiEntity, out: Out<'_, FfiLight>) ->
         return report("out", ArgError::Null { len: None });
     }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
+    with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
         // Read-through overlay: during deferred dispatch, return this script's own
         // pending whole-light write so it observes its own writes within the same
         // callback (even before the deferred command is flushed to the world).
-        if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(light) = crate::overlays::overlay_get_light(e)
-        {
+        if let Some(light) = observed_overlay_value::<FfiLight>(e, "acacia.light3d") {
             out.write(light);
-            return StatusCode::Ok;
+            return Ok(StatusCode::Ok);
         }
         match read_light(world, e) {
             Some(light) => {
                 out.write(light);
-                StatusCode::Ok
+                Ok(StatusCode::Ok)
             }
             None => {
                 set_last_error("entity has no Light component");
-                StatusCode::ComponentNotFound
+                Err(StatusCode::ComponentNotFound)
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
+    .unwrap_or_else(|status| status)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -373,19 +341,9 @@ pub extern "C" fn acacia_light_set(entity: FfiEntity, data: In<'_, FfiLight>) ->
         return StatusCode::Ok;
     }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
+    with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
         write_light(world, e, &ffi_light);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+        Ok(StatusCode::Ok)
+    })
+    .unwrap_or_else(|status| status)
 }

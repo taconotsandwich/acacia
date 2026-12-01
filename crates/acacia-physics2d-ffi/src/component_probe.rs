@@ -1,19 +1,4 @@
-macro_rules! component_exists {
-    ($kind:literal, $ty:ty, $exists:expr) => {{
-        const _: () = assert!(
-            <$ty as acacia_ecs::Component>::ENABLEABLE
-                == acacia_scripting_ffi::ffi::component_probe::managed_component_enableable($kind),
-            concat!(
-                "the bindgen enableable flag of managed component kind ",
-                stringify!($kind),
-                " disagrees with the enablement ",
-                stringify!($ty),
-                " declares"
-            )
-        );
-        Some((acacia_core::ComponentTypeId::of::<$ty>(), $exists))
-    }};
-}
+use acacia_scripting_ffi::component_exists;
 
 pub(crate) fn exists(
     world: &acacia_ecs::world::World,

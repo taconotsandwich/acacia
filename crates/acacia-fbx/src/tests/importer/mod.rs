@@ -1,4 +1,5 @@
 use super::*;
+use acacia_asset::Importer;
 use acacia_core::AssetId;
 #[cfg(feature = "mesh")]
 use acacia_loader::{AssetLoader, AssetServer, HandleState, LoadContext};
@@ -72,9 +73,9 @@ fn direct_import_emits_loadable_canonical_mesh() {
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        FbxImporter::default().settings_schema().defaults(),
+        importer(true).settings_schema().defaults(),
     );
-    let result = FbxImporter::default().execute(&ctx, &mut ()).expect("import fbx");
+    let result = importer(true).execute(&ctx, &mut ()).expect("import fbx");
     let output = &result.outputs[0];
     assert!(Path::new(&output.output_path).exists());
     assert!(output.output_path.ends_with(".acaciadata"));
@@ -109,20 +110,20 @@ fn disabled_animation_package_suppresses_animation_outputs() {
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
-        FbxImporter::new(false).settings_schema().defaults(),
+        importer(false).settings_schema().defaults(),
     );
 
-    let result = FbxImporter::new(false)
+    let result = importer(false)
         .execute(&ctx, &mut ())
         .expect("import static FBX through animation-capable binary");
 
     assert_eq!(
-        FbxImporter::new(false).metadata().algorithm_version,
+        importer(false).metadata().algorithm_version,
         crate::FBX_IMPORTER_STATIC_ALGORITHM
     );
     #[cfg(feature = "animation")]
     assert_eq!(
-        FbxImporter::new(true).metadata().algorithm_version,
+        importer(true).metadata().algorithm_version,
         crate::FBX_IMPORTER_ANIMATED_ALGORITHM
     );
 

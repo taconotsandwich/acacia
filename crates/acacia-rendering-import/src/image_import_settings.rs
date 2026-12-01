@@ -134,7 +134,11 @@ fn settings_error(message: &str) -> AssetRegistryError {
 
 pub(crate) fn image_import_settings_schema() -> ImporterSettingsSchema {
     ImporterSettingsSchema::new([
-        ("asset_kind", choice("texture", &["texture", "sprite", "terrain"])),
+        (
+            "asset_kind",
+            ImporterSettingField::choice("texture", &["texture", "sprite", "terrain"])
+                .expect("built-in image importer setting must be valid"),
+        ),
         (
             "texture",
             field(
@@ -190,8 +194,14 @@ pub(crate) fn image_import_settings_schema() -> ImporterSettingsSchema {
 
 fn texture_fields() -> BTreeMap<String, ImporterSettingType> {
     BTreeMap::from([
-        ("filter".to_string(), choice_type(&["nearest", "linear"])),
-        ("wrap".to_string(), choice_type(&["clamp", "repeat", "mirror"])),
+        (
+            "filter".to_string(),
+            ImporterSettingType::choice(&["nearest", "linear"]),
+        ),
+        (
+            "wrap".to_string(),
+            ImporterSettingType::choice(&["clamp", "repeat", "mirror"]),
+        ),
         ("generate_mips".to_string(), ImporterSettingType::Boolean),
         (
             "max_size".to_string(),
@@ -202,9 +212,12 @@ fn texture_fields() -> BTreeMap<String, ImporterSettingType> {
         ),
         (
             "compression".to_string(),
-            choice_type(&["auto", "none", "bc7", "astc4x4", "etc2"]),
+            ImporterSettingType::choice(&["auto", "none", "bc7", "astc4x4", "etc2"]),
         ),
-        ("color_space".to_string(), choice_type(&["srgb", "linear"])),
+        (
+            "color_space".to_string(),
+            ImporterSettingType::choice(&["srgb", "linear"]),
+        ),
         ("premultiply".to_string(), ImporterSettingType::Boolean),
         ("normal_map".to_string(), ImporterSettingType::Boolean),
         ("sibling_normal".to_string(), ImporterSettingType::String),
@@ -224,7 +237,7 @@ fn sprite_fields() -> BTreeMap<String, ImporterSettingType> {
         ("border".to_string(), float_array()),
         (
             "mode".to_string(),
-            choice_type(&["single", "grid", "manual", "polygon", "automatic"]),
+            ImporterSettingType::choice(&["single", "grid", "manual", "polygon", "automatic"]),
         ),
         (
             "grid".to_string(),
@@ -344,7 +357,10 @@ fn terrain_fields() -> BTreeMap<String, ImporterSettingType> {
             },
         ),
         ("height_range".to_string(), float_array()),
-        ("format".to_string(), choice_type(&["r16unorm", "r32_float"])),
+        (
+            "format".to_string(),
+            ImporterSettingType::choice(&["r16unorm", "r32_float"]),
+        ),
         ("r32_height_range".to_string(), float_array()),
         (
             "tile_coordinates".to_string(),
@@ -372,16 +388,6 @@ fn terrain_fields() -> BTreeMap<String, ImporterSettingType> {
 
 fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
     ImporterSettingField::new(setting_type, default).expect("built-in image importer setting must be valid")
-}
-
-fn choice(default: &str, values: &[&str]) -> ImporterSettingField {
-    field(choice_type(values), string(default))
-}
-
-fn choice_type(values: &[&str]) -> ImporterSettingType {
-    ImporterSettingType::Choice {
-        values: values.iter().map(|value| (*value).to_string()).collect(),
-    }
 }
 
 fn float_array() -> ImporterSettingType {

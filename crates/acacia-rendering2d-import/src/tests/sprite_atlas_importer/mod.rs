@@ -238,3 +238,85 @@ path = "ui/*.png"
     fs::remove_dir_all(&project_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+#[test]
+fn non_block_aligned_atlas_falls_back_to_rgba8_under_bc7() {
+    let project_dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let sources_dir = project_dir.join("ui");
+    fs::create_dir_all(&sources_dir).expect("source dir");
+    write_solid_png(&sources_dir.join("odd.png"), 2, 2, [200, 100, 50, 255]);
+
+    let atlas_path = project_dir.join("odd.spriteatlas");
+    fs::write(
+        &atlas_path,
+        "[atlas]\npadding = 0\ntrim = false\ncompression = \"bc7\"\n[[atlas.sources]]\npath = \"ui/*.png\"\n",
+    )
+    .expect("write atlas");
+
+    let ctx = acacia_import_test_support::requests::execute_request_for(
+        AssetId::new(),
+        atlas_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        project_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+        ImportTarget::default(),
+    );
+
+    let result = SpriteAtlasImporter
+        .execute(&ctx, &mut ())
+        .expect("non-4x4 atlas must fall back to RGBA8 instead of failing BC7 compression");
+    let bytes = fs::read(&result.outputs[0].output_path).expect("read ATEX bytes");
+    assert_eq!(&bytes[..4], acacia_import_support::compression::ATEX_MAGIC);
+    let format = u32::from_le_bytes(bytes[16..20].try_into().unwrap());
+    let mip_count = u32::from_le_bytes(bytes[20..24].try_into().unwrap());
+    assert_eq!(format, acacia_import_support::compression::FORMAT_RGBA8);
+    assert_eq!(mip_count, 1);
+
+    fs::remove_dir_all(&project_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}
+
+#[test]
+fn linear_premultiplied_atlas_avoids_srgb_premultiply_distortion() {
+    let project_dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+    let sources_dir = project_dir.join("ui");
+    fs::create_dir_all(&sources_dir).expect("source dir");
+    write_solid_png(&sources_dir.join("linear.png"), 4, 4, [200, 100, 0, 128]);
+
+    let atlas_path = project_dir.join("linear.spriteatlas");
+    fs::write(
+        &atlas_path,
+        concat!(
+            "[atlas]\npadding = 0\ntrim = false\ncompression = \"none\"\n",
+            "color_space = \"linear\"\npremultiply = true\n",
+            "[[atlas.sources]]\npath = \"ui/*.png\"\n",
+        ),
+    )
+    .expect("write atlas");
+
+    let ctx = acacia_import_test_support::requests::execute_request_for(
+        AssetId::new(),
+        atlas_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        project_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+        ImportTarget::default(),
+    );
+
+    let result = SpriteAtlasImporter.execute(&ctx, &mut ()).expect("import linear atlas");
+    let bytes = fs::read(&result.outputs[0].output_path).expect("read ATEX bytes");
+    assert_eq!(
+        u32::from_le_bytes(bytes[16..20].try_into().unwrap()),
+        acacia_import_support::compression::FORMAT_RGBA8
+    );
+    let pixel = &bytes[28..32];
+    assert!(
+        (pixel[0] as i16 - 100).abs() <= 1 && (pixel[1] as i16 - 50).abs() <= 1 && pixel[3] == 128,
+        "expected linear premultiplied RGBA ~[100, 50, 0, 128], got {pixel:?}",
+    );
+
+    fs::remove_dir_all(&project_dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+}

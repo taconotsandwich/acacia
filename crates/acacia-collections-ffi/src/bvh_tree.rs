@@ -4,12 +4,13 @@ use crate::ffi_types::FfiRayHit;
 use acacia_collections::{BvhHandle, BvhTree};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::report;
 use glam::Vec3;
 
-use super::{Containers, aabb_from_ffi, fill, validate_aabb, vec3_is_finite, vec3_is_nonzero};
+use super::{aabb_from_ffi, fill, validate_aabb, vec3_is_finite, vec3_is_nonzero};
 
-static TREES: Containers<BvhTree<u64>> = Containers::new();
+static TREES: SyncHandleTable<BvhTree<u64>> = SyncHandleTable::new();
 
 fn bvh_handle_from_ffi(h: FfiBvhHandle) -> BvhHandle {
     BvhHandle::from_raw_parts(h.index, h.generation)
@@ -57,7 +58,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
         return 0;
     }
     let iter = aabbs.iter().zip(values.iter()).map(|(a, v)| (aabb_from_ffi(*a), *v));
-    TREES.insert(BvhTree::build(iter))
+    TREES.insert_or_error(BvhTree::build(iter), "every container handle is in use")
 }
 
 /// Free a `BvhTree<u64>` previously returned by
@@ -66,7 +67,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
-    TREES.remove(tree);
+    let _ = TREES.remove(tree);
 }
 
 /// Number of elements currently stored in the BVH. Returns `0` when `tree` is
@@ -75,7 +76,7 @@ pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
     TREES
-        .with(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
+        .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
         .unwrap_or(0)
 }
 
@@ -91,7 +92,7 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
     out_handle: Out<'_, FfiBvhHandle>,
 ) -> bool {
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if out_handle.is_null() {
                 report("out_handle", ArgError::Null { len: None });
                 return false;
@@ -113,7 +114,7 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHandle, out_value: Out<'_, u64>) -> bool {
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if out_value.is_null() {
                 report("out_value", ArgError::Null { len: None });
                 return false;
@@ -134,7 +135,7 @@ pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) {
-    TREES.with(tree, |tree| {
+    TREES.with_mut(tree, |tree| {
         if validate_aabb(new_aabb) {
             tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
         }
@@ -145,7 +146,7 @@ pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
-    TREES.with(tree, BvhTree::clear);
+    TREES.with_mut(tree, BvhTree::clear);
 }
 
 /// Rebuild the BVH from its current live element set. No-op when `tree` is
@@ -153,7 +154,7 @@ pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
-    TREES.with(tree, BvhTree::rebuild);
+    TREES.with_mut(tree, BvhTree::rebuild);
 }
 
 /// Find all elements whose AABBs overlap `query`. Writes up to `buf_len`
@@ -185,7 +186,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
         return 0;
     }
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if !validate_aabb(query) {
                 return 0;
             }
@@ -225,7 +226,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
         return 0;
     }
     TREES
-        .with(tree, |tree| {
+        .with_mut(tree, |tree| {
             if !vec3_is_finite(origin) {
                 set_last_error("ray origin must contain only finite values");
                 return 0;
