@@ -54,9 +54,9 @@ fn window_focus(app: &mut App, focused: bool) {
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
     let store = app.world.resource_mut::<UiDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
-    let mut queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = UiActionSink::new(&mut queue);
+    let mut stream = UiActionSink::new(queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
@@ -86,7 +86,7 @@ fn finish_field(
     source: acacia_ui_mount::UiActionSource,
     key: acacia_ui_api::UiEventKey,
 ) {
-    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         entity,
@@ -344,7 +344,7 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
     assert!(!editor.thread.handle().read().snapshot.can_undo);
 
     let (canvas, source) = editor.control("point-corner");
-    let mut stream = editor.app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let stream = editor.app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         canvas,

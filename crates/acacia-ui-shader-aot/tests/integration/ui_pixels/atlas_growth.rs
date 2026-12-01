@@ -110,10 +110,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             if growth_frames > 0 {
                 let growth = app.world.spawn();
                 app.world.add_component(growth, GlobalTransform2D::identity());
+                let distinct_glyphs: String = ('\u{0021}'..='\u{04FF}').filter(|ch| !ch.is_control()).collect();
                 app.world.add_component(
                     growth,
                     TextRenderer {
-                        text: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".into(),
+                        text: distinct_glyphs,
                         font_size: 384.0,
                         pixels_per_unit: 32.0,
                         color: [0.0; 4],

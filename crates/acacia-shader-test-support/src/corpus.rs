@@ -37,10 +37,12 @@ pub fn assert_json_bytes_equal<T: DeserializeOwned + PartialEq + Debug>(bytes: &
     assert_eq!(&parsed, expected, "{context}");
 }
 
+pub const WGPU_BACKENDS: &[acacia_core::ShaderBackend] = &[acacia_core::ShaderBackend::Wgpu];
+pub const ASH_BACKENDS: &[acacia_core::ShaderBackend] = &[acacia_core::ShaderBackend::Ash];
+
 #[macro_export]
 macro_rules! assert_registries_bake {
     ($aot:path, $registries:expr) => {{
-        use acacia_core::ShaderBackend;
         use shader_aot::{build_shader_library, validate_registries};
         use $aot as shader_aot;
         let registries = $registries;
@@ -90,9 +92,9 @@ macro_rules! assert_registries_bake {
             );
         }
 
-        let wgpu = build_shader_library(registries, &[ShaderBackend::Wgpu]).unwrap();
+        let wgpu = build_shader_library(registries, $crate::corpus::WGPU_BACKENDS).unwrap();
         $crate::corpus::assert_wgpu_library(&wgpu, report.total_variants);
-        let ash = build_shader_library(registries, &[ShaderBackend::Ash]).unwrap();
+        let ash = build_shader_library(registries, $crate::corpus::ASH_BACKENDS).unwrap();
         $crate::corpus::assert_ash_library(&ash, report.total_variants);
     }};
 }

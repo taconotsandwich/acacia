@@ -22,7 +22,7 @@ use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec2;
 
-use super::render2d_frame::{add_render2d_plugins, atlas};
+use super::super::render2d_frame::{add_render2d_plugins, atlas};
 
 fn spawn_sorted_sprite(
     app: &mut App,

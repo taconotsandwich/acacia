@@ -25,6 +25,7 @@ serde.workspace = true
 [dev-dependencies]
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-loader = { path = "../acacia-loader" }
+acacia-model-import = { path = "../acacia-model-import", default-features = false }
 tempfile.workspace = true
 
 [lints]

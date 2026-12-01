@@ -90,20 +90,34 @@ fn collect(scope: &str, module: &[String], items: &[Item], apis: &mut BTreeSet<F
 fn test_configuration(attributes: &[Attribute]) -> bool {
     has_test_attribute(attributes)
         || attributes.iter().any(|attribute| {
-            (attribute.path().is_ident("cfg") || attribute.path().is_ident("cfg_attr"))
-                && attribute
-                    .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-                    .is_ok_and(|items| items.iter().any(mentions_test))
+            acacia_dev_catalog::source_modules::requires_test(attribute)
+                || (attribute.path().is_ident("cfg_attr")
+                    && attribute
+                        .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+                        .is_ok_and(|items| items.iter().skip(1).any(applied_meta_requires_test)))
         })
 }
 
-fn mentions_test(meta: &Meta) -> bool {
+fn applied_meta_requires_test(meta: &Meta) -> bool {
+    match meta {
+        Meta::Path(path) => path.segments.last().is_some_and(|segment| segment.ident == "test"),
+        Meta::List(list) if list.path.is_ident("cfg") => list
+            .parse_args::<Meta>()
+            .is_ok_and(|inner| cfg_predicate_requires_test(&inner)),
+        Meta::List(_) | Meta::NameValue(_) => false,
+    }
+}
+
+fn cfg_predicate_requires_test(meta: &Meta) -> bool {
     match meta {
         Meta::Path(path) => path.is_ident("test"),
-        Meta::List(list) => list
+        Meta::List(list) if list.path.is_ident("all") => list
             .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-            .is_ok_and(|items| items.iter().any(mentions_test)),
-        Meta::NameValue(_) => false,
+            .is_ok_and(|items| items.iter().any(cfg_predicate_requires_test)),
+        Meta::List(list) if list.path.is_ident("any") => list
+            .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+            .is_ok_and(|items| !items.is_empty() && items.iter().all(cfg_predicate_requires_test)),
+        Meta::List(_) | Meta::NameValue(_) => false,
     }
 }
 
@@ -177,6 +191,44 @@ pub fn source() -> &'static str { include_str!("engine.rs") }
                 ("crates/example/src/lib.rs".into(), "inline_helper".into()),
                 ("crates/example/src/lib.rs".into(), "public_async_test".into()),
             ]
+        );
+    }
+
+    #[test]
+    fn mixed_production_and_test_cfg_any_keeps_production_api_boundary() {
+        let inventory = inventory_from_sources(&[
+            (
+                "crates/example/src/lib.rs",
+                r#"
+#[cfg(any(feature = "shader-authoring", all(test, feature = "runtime-render")))]
+pub mod shader_registry;
+#[cfg(any(test, all(test, unix)))]
+pub mod test_only;
+#[cfg(test)] mod tests {
+    #[test] fn uses_prod_api() { let _ = crate::shader_registry::variant_sets(); }
+    #[test] fn uses_test_only() { assert!(crate::test_only::source().contains("expected")); }
+}
+"#,
+            ),
+            (
+                "crates/example/src/shader_registry.rs",
+                r#"
+const DATA: &str = include_str!("shader.wgsl");
+pub const fn variant_sets() -> &'static str { DATA }
+"#,
+            ),
+            (
+                "crates/example/src/test_only.rs",
+                r#"
+pub fn source() -> &'static str { include_str!("shader.wgsl") }
+"#,
+            ),
+            ("crates/example/src/shader.wgsl", ""),
+        ])
+        .unwrap();
+        assert_eq!(
+            inventory,
+            [("crates/example/src/lib.rs".into(), "tests::uses_test_only".into())]
         );
     }
 }

@@ -207,9 +207,9 @@ impl Fixture {
             acacia_ui_mount::set_presentation_text(document, element, value).unwrap();
             acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
         };
-        let mut queue = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
+        let queue = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
         queue.begin_frame();
-        let mut stream = acacia_ui_mount::UiActionSink::new(&mut queue);
+        let mut stream = acacia_ui_mount::UiActionSink::new(queue);
         let value = stream.push_text(value).unwrap();
         assert!(stream.push(
             self.canvas,

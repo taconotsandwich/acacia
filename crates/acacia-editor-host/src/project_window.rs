@@ -7,9 +7,6 @@ use acacia_editor::recent::{LauncherProjectResult, LauncherServiceError};
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute};
 
-#[cfg(test)]
-pub(crate) use acacia_project::toolchain::PROCESS_LOCAL_STARTUP_ENVIRONMENT;
-
 pub mod workflow;
 
 /// Owns the process policy for opening a project in a separate editor window.

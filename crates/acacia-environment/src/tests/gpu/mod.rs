@@ -62,7 +62,7 @@ fn app(gpu: &GpuDevice) -> App {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
     // The sky is captured into the light crate's image-based lighting.
     let registries = [
-        ("acacia-environment", crate::shader_registry::VARIANT_SETS),
+        ("acacia-environment", crate::shader_registry::variant_sets()),
         ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
     ];
     let library =

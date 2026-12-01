@@ -15,6 +15,8 @@ use super::mixed_camera_jobs::{
 };
 
 mod formats;
+mod ui_particles;
+mod ui_sort_interleaving;
 
 /// The mixed app of the camera job tests with UI, its Camera3D looking at
 /// z = 0 from z = 111, and the Camera3D.

@@ -110,11 +110,11 @@ fn tick(world: &mut World) {
         |_| panic!("programmer event has no child"),
         |_| panic!("no snapshot instrument"),
     );
-    if let Some(mut queue) = world.get_resource_mut::<acacia_events::EngineEventQueue>() {
+    if let Some(queue) = world.get_resource_mut::<acacia_events::EngineEventQueue>() {
         let rate = beat.sample_rate();
         let notices: Vec<_> = events.drain_notices().collect();
         for notice in notices {
-            events.publish_notice_to_engine_queue(&mut queue, &notice, rate);
+            events.publish_notice_to_engine_queue(queue, &notice, rate);
         }
     }
     world.insert_resource(events);

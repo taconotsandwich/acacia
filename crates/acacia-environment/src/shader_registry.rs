@@ -117,7 +117,7 @@ const CLOUD_SHADOW_INCLUDES: &[(&str, &str)] = &[
     ),
 ];
 
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+const VARIANT_SETS: &[ShaderVariantSet] = &[
     ShaderVariantSet {
         name: "cloud_resolve",
         root_path: "shaders/clouds/resolve.wgsl",
@@ -210,3 +210,8 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
         define_sets: &[&[]],
     },
 ];
+
+#[must_use]
+pub const fn variant_sets() -> &'static [ShaderVariantSet] {
+    VARIANT_SETS
+}

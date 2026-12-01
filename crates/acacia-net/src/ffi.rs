@@ -116,8 +116,6 @@ pub use standalone::{
 pub use validator::acacia_net_managed_validator_revoke_v1;
 
 #[cfg(test)]
-use events::encode_event;
-#[cfg(test)]
 use standalone::{
     ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSION_INVARIANT_BROKEN, STANDALONE_SESSIONS, StandaloneSession,
     begin_managed_play_session, finish_managed_play_session, next_standalone_session_id, restore_standalone_session,

@@ -16,7 +16,7 @@ use {
     acacia_ui_api::UiElementId,
     acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas, UiActionRecord, UiActionSink,
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas, UiActionRecord,
         UiDocumentStore,
     },
 };
@@ -184,10 +184,11 @@ impl Fixture {
         ]
     }
 
-    pub fn actions(&self) -> Borrow<'_, [UiActionRecord]> {
-        Borrow::map(self.app.world.resource::<acacia_events::EngineEventQueue>(), |stream| {
-            stream.current_frame_ui_actions()
-        })
+    pub fn actions(&self) -> Vec<UiActionRecord> {
+        self.app
+            .world
+            .resource::<acacia_events::EngineEventQueue>()
+            .current_frame_ui_actions()
     }
 
     pub fn commands(&mut self) -> Vec<WindowCommand> {

@@ -139,20 +139,21 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
     let phase = action.phase;
     assert_eq!(action.value, ActionValue::Bool(phase != ActionPhase::Canceled));
     if phase == ActionPhase::Started {
-        let mut stream = fixture
+        let mut queue = fixture
             .app
             .world
             .remove_resource::<acacia_events::EngineEventQueue>()
             .unwrap();
+        let mut sink = UiActionSink::new(&mut queue);
         let state = fixture
             .app
             .world
             .resource_mut::<UiDocumentStore>()
             .get_mut(fixture.secondary)
             .unwrap();
-        let moved = move_presentation_focus(state, Some(&mut stream), fixture.secondary, UiFocusDirection::Up);
+        let moved = move_presentation_focus(state, Some(&mut sink), fixture.secondary, UiFocusDirection::Up);
         assert_eq!(moved, Some(state.element_handle("first").unwrap()));
-        fixture.app.world.insert_resource(stream);
+        fixture.app.world.insert_resource(queue);
     }
     Some(phase)
 }

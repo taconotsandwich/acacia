@@ -128,9 +128,9 @@ fn an_element_that_names_no_event_carries_empty_sets() {
 fn a_name_no_published_event_spells_is_refused() {
     let errors = compile(&document(
         "",
-        r#"<div data-on="click dragover key" data-on-stop="Click"></div>"#,
+        r#"<div data-on="click dragover load" data-on-stop="Click"></div>"#,
     ))
-    .expect_err("dragover, key and Click are no published event's name");
+    .expect_err("dragover, load and Click are no published event's name");
 
     assert_eq!(
         kinds(&errors),
@@ -141,7 +141,7 @@ fn a_name_no_published_event_spells_is_refused() {
             },
             UiCompileErrorKind::UnknownEvent {
                 attribute: "data-on".into(),
-                value: "key".into()
+                value: "load".into()
             },
             UiCompileErrorKind::UnknownEvent {
                 attribute: "data-on-stop".into(),

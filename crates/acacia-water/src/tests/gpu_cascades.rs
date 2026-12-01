@@ -17,7 +17,7 @@ const RELATIVE_TOLERANCE: f32 = 2.0e-4;
 
 fn pipelines(gpu: &GpuDevice) -> WavePipelines {
     let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
-    let library = build_shader_library(&[("acacia-water", crate::shader_registry::VARIANT_SETS)], &backends)
+    let library = build_shader_library(&[("acacia-water", crate::shader_registry::variant_sets())], &backends)
         .expect("bake water shaders for the local backends");
     WavePipelines::new(gpu, &library).expect("water pipelines")
 }

@@ -131,7 +131,7 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     show(&mut app, "log");
     let toggle = source(&app, canvas, "log-info");
     use acacia_ui_mount::UiActionQueueExt;
-    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         canvas,
