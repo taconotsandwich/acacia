@@ -1,3 +1,4 @@
+use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition};
 use acacia_editor::project::{AssetDocument, AssetFilesystemOperation, EditorProjectError};
 use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
@@ -100,18 +101,107 @@ pub(super) fn apply(document: &mut TweenDocument, key: &str, value: &str) -> Res
         ),
         "@ease" => {
             let kind = settings::EASES[option()].1;
-            if setting["ease"]["kind"].as_str().unwrap_or("built_in") == kind {
+            if settings::ease_kind(setting) == kind {
                 return Ok(());
             }
+            if kind == "curve" {
+                document.set_field(
+                    index,
+                    "/settings/ease",
+                    serde_json::to_value(Ease::Linear).map_err(invalid)?,
+                )?;
+                let default_curve = Curve::try_normalized(
+                    &[CurveKey::new(0.0, 0.0), CurveKey::new(1.0, 1.0)],
+                    CurveInterpolation::Linear,
+                )
+                .map_err(invalid)?;
+                return document.set_field(
+                    index,
+                    "/settings/curve",
+                    serde_json::to_value(&default_curve).map_err(invalid)?,
+                );
+            }
+            document.set_field(index, "/settings/curve", Value::Null)?;
             let ease = match kind {
-                "built_in" => json!({"kind":kind,"ease":0}),
-                "curve" => json!({"kind":kind,"interpolation":0,"keys":[[0,0,0,0],[1,1,0,0]]}),
-                key if key.ends_with("back") => json!({"kind":kind,"overshoot":1.70158}),
-                _ => json!({"kind":kind,"amplitude":1,"period":0.3}),
+                "built_in" => Ease::Linear,
+                "back" => Ease::Back {
+                    direction: EaseDirection::Out,
+                    overshoot: 1.70158,
+                },
+                "elastic" => Ease::Elastic {
+                    direction: EaseDirection::InOut,
+                    amplitude: 1.0,
+                    period: 0.3,
+                },
+                "cubic_bezier" => Ease::EASE,
+                "steps" => Ease::Steps {
+                    count: 4,
+                    position: StepPosition::JumpEnd,
+                },
+                _ => return Err(invalid("unknown ease kind")),
             };
-            document.set_field(index, "/settings/ease", ease)
+            document.set_field(index, "/settings/ease", serde_json::to_value(ease).map_err(invalid)?)
         }
-        "@built-in" => document.set_field(index, "/settings/ease", json!({"kind":"built_in","ease":option()})),
+        "@built-in" => {
+            let ease = Ease::from_built_in_index(option() as u8).ok_or_else(|| invalid("unknown built-in ease"))?;
+            document.set_field(index, "/settings/ease", serde_json::to_value(ease).map_err(invalid)?)
+        }
+        "@ease-direction" => match serde_json::from_value::<Ease>(setting["ease"].clone()).map_err(invalid)? {
+            Ease::Back { overshoot, .. } => document.set_field(
+                index,
+                "/settings/ease",
+                serde_json::to_value(Ease::Back {
+                    direction: EaseDirection::from_u8(option() as u8).ok_or_else(|| invalid("direction"))?,
+                    overshoot,
+                })
+                .map_err(invalid)?,
+            ),
+            Ease::Elastic { amplitude, period, .. } => document.set_field(
+                index,
+                "/settings/ease",
+                serde_json::to_value(Ease::Elastic {
+                    direction: EaseDirection::from_u8(option() as u8).ok_or_else(|| invalid("direction"))?,
+                    amplitude,
+                    period,
+                })
+                .map_err(invalid)?,
+            ),
+            _ => Err(invalid("selected ease has no direction")),
+        },
+        "@step-position" => match serde_json::from_value::<Ease>(setting["ease"].clone()).map_err(invalid)? {
+            Ease::Steps { count, .. } => {
+                let position = StepPosition::from_u8(option() as u8).ok_or_else(|| invalid("step position"))?;
+                let ease = Ease::steps(count, position).map_err(invalid)?;
+                document.set_field(index, "/settings/ease", serde_json::to_value(ease).map_err(invalid)?)
+            }
+            _ => Err(invalid("selected ease has no step position")),
+        },
+        "@curve-interpolation" => {
+            let curve: Curve<f32> = serde_json::from_value(setting["curve"].clone()).map_err(invalid)?;
+            let target = if option() == 0 {
+                CurveInterpolation::Linear
+            } else {
+                CurveInterpolation::CubicHermite
+            };
+            let keys: Vec<_> = curve
+                .as_keys()
+                .unwrap_or(&[])
+                .iter()
+                .map(|k| CurveKey {
+                    time: k.time,
+                    value: k.value,
+                    in_tangent: (target == CurveInterpolation::CubicHermite).then_some(k.in_tangent.unwrap_or(0.0)),
+                    out_tangent: (target == CurveInterpolation::CubicHermite).then_some(k.out_tangent.unwrap_or(0.0)),
+                    ease: k.ease,
+                })
+                .collect();
+            let updated = Curve::try_normalized(&keys, target).map_err(invalid)?;
+            document.set_field(
+                index,
+                "/settings/curve",
+                serde_json::to_value(&updated).map_err(invalid)?,
+            )
+        }
         "@effect" => {
             let previous = node["effect"]["kind"].as_u64().map(|v| v + 1).unwrap_or(0);
             if previous == option() as u64 {
@@ -139,10 +229,17 @@ pub(super) fn apply(document: &mut TweenDocument, key: &str, value: &str) -> Res
             if option() == 0 {
                 return Ok(());
             }
-            let mut keys = setting["ease"]["keys"].as_array().expect("keys").clone();
+            let curve: Curve<f32> = serde_json::from_value(setting["curve"].clone()).map_err(invalid)?;
+            let mut keys = curve.as_keys().unwrap_or(&[]).to_vec();
             keys.remove(option());
-            document.set_field(index, "/settings/ease/keys", keys.into())
+            let updated = Curve::try_normalized(&keys, curve.interpolation).map_err(invalid)?;
+            document.set_field(
+                index,
+                "/settings/curve",
+                serde_json::to_value(&updated).map_err(invalid)?,
+            )
         }
+        p if p.starts_with("/settings/curve/keys/") => edit_curve_key(document, index, p, number()?),
         "/to" | "/from" => {
             use acacia_value::{Value as TweenVal, ValueShape};
             let shape = serde_json::from_value::<TweenVal>(node["to"].clone())
@@ -194,40 +291,72 @@ pub(super) fn apply(document: &mut TweenDocument, key: &str, value: &str) -> Res
     }
 }
 
+fn edit_curve_key(document: &mut TweenDocument, node: usize, path: &str, val: f64) -> Result<(), EditorProjectError> {
+    let val = val as f32;
+    let rest = path
+        .strip_prefix("/settings/curve/keys/")
+        .ok_or_else(|| invalid("invalid curve key path"))?;
+    let (idx_str, field) = rest.split_once('/').ok_or_else(|| invalid("invalid curve key path"))?;
+    let key_idx: usize = idx_str.parse().map_err(invalid)?;
+    let curve: Curve<f32> =
+        serde_json::from_value(document.nodes()[node]["settings"]["curve"].clone()).map_err(invalid)?;
+    let mut keys = curve.as_keys().unwrap_or(&[]).to_vec();
+    let k = keys.get_mut(key_idx).ok_or_else(|| invalid("unknown key"))?;
+    match field {
+        "time" => k.time = val,
+        "value" => k.value = val,
+        "in_tangent" => k.in_tangent = Some(val),
+        "out_tangent" => k.out_tangent = Some(val),
+        _ => return Err(invalid("unknown curve key field")),
+    }
+    let updated = Curve::try_normalized(&keys, curve.interpolation).map_err(invalid)?;
+    document.set_field(
+        node,
+        "/settings/curve",
+        serde_json::to_value(&updated).map_err(invalid)?,
+    )
+}
+
 fn unit(mode: u64) -> u64 {
     if matches!(mode, 1 | 2) { 2 } else { 1 }
 }
 
 fn insert_key(document: &mut TweenDocument, node: usize, time: f64) -> Result<(), EditorProjectError> {
-    let ease = &document.nodes()[node]["settings"]["ease"];
-    let mut keys = ease["keys"].as_array().expect("keys").clone();
-    let time = f64::from(time as f32);
-    if !time.is_finite() || time <= 0. || time >= 1. || keys.len() >= 65_536 {
+    let curve: Curve<f32> =
+        serde_json::from_value(document.nodes()[node]["settings"]["curve"].clone()).map_err(invalid)?;
+    let mut keys = curve.as_keys().unwrap_or(&[]).to_vec();
+    let time_f32 = time as f32;
+    if !time_f32.is_finite() || time_f32 <= 0. || time_f32 >= 1. || keys.len() >= 65_536 {
         return Err(invalid("key time must be between zero and one"));
     }
-    let next = keys.partition_point(|key| key[0].as_f64().expect("key time") < time);
-    if keys[next][0].as_f64() == Some(time) {
+    let next = keys.partition_point(|key| key.time < time_f32);
+    if keys.get(next).is_some_and(|key| key.time == time_f32) {
         return Err(invalid("a key already exists at this time"));
     }
-    let a = &keys[next - 1];
-    let b = &keys[next];
-    let start = a[0].as_f64().expect("time");
-    let width = b[0].as_f64().expect("time") - start;
-    let t = (time - start) / width;
-    let av = a[1].as_f64().expect("value");
-    let bv = b[1].as_f64().expect("value");
-    let (value, tangent) = if ease["interpolation"] == 0 {
-        (av + (bv - av) * t, (bv - av) / width)
+    let sampled = curve.try_evaluate(time_f32).map_err(invalid)?;
+    let inserted = if curve.interpolation == CurveInterpolation::CubicHermite {
+        let a = keys[next - 1];
+        let b = keys[next];
+        let width = f64::from(b.time) - f64::from(a.time);
+        let t = (f64::from(time_f32) - f64::from(a.time)) / width;
+        let [c3, c2, c1, _] = acacia_curve::hermite_coefficients(
+            a.time,
+            b.time,
+            a.value,
+            b.value,
+            a.out_tangent.unwrap_or(0.0),
+            b.in_tangent.unwrap_or(0.0),
+        );
+        let tangent = (((3.0 * c3 * t + 2.0 * c2) * t + c1) / width) as f32;
+        CurveKey::hermite(time_f32, sampled, tangent, tangent)
     } else {
-        let out = a[3].as_f64().expect("tangent") * width;
-        let incoming = b[2].as_f64().expect("tangent") * width;
-        let c3 = 2. * av - 2. * bv + out + incoming;
-        let c2 = -3. * av + 3. * bv - 2. * out - incoming;
-        (
-            ((c3 * t + c2) * t + out) * t + av,
-            ((3. * c3 * t + 2. * c2) * t + out) / width,
-        )
+        CurveKey::new(time_f32, sampled)
     };
-    keys.insert(next, json!([time, value, tangent, tangent]));
-    document.set_field(node, "/settings/ease/keys", keys.into())
+    keys.insert(next, inserted);
+    let updated = Curve::try_normalized(&keys, curve.interpolation).map_err(invalid)?;
+    document.set_field(
+        node,
+        "/settings/curve",
+        serde_json::to_value(&updated).map_err(invalid)?,
+    )
 }

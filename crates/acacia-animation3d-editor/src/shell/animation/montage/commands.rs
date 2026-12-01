@@ -2,25 +2,26 @@
 
 use crate::{
     montage_authoring::{
-        BlendCurve, BlendParams, ClipSource, MontageEdit, MontageEditorSnapshot, MontageEventDescriptor,
-        MontageInterruption, MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
+        BlendParams, ClipSource, MontageEdit, MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption,
+        MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
     },
     presentation::montage::stamp,
     retarget_authoring::{AnimationClip3D, RetargetMap},
     session::MontageEditing,
 };
 use acacia_core::{Asset, AssetId};
+use acacia_curve::Ease;
 use acacia_editor::{
     session::{EditorCommandResult, EditorSession},
     state::EditorPanelSnapshot,
 };
 
-fn next_curve(curve: BlendCurve) -> BlendCurve {
+fn next_curve(curve: Ease) -> Ease {
     match curve {
-        BlendCurve::Linear => BlendCurve::EaseIn,
-        BlendCurve::EaseIn => BlendCurve::EaseOut,
-        BlendCurve::EaseOut => BlendCurve::EaseInOut,
-        BlendCurve::EaseInOut => BlendCurve::Linear,
+        Ease::Linear => Ease::InQuad,
+        Ease::InQuad => Ease::OutQuad,
+        Ease::OutQuad => Ease::InOutQuad,
+        _ => Ease::Linear,
     }
 }
 

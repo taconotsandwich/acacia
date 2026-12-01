@@ -1,4 +1,3 @@
-using Acacia.Engine.Tweening;
 
 namespace Acacia.Engine.Timeline;
 
@@ -78,7 +77,7 @@ public sealed class TimelineCameraBlendClip : TimelineClip
         float duration,
         TimelineBindingId fromCameraBindingId,
         TimelineBindingId toCameraBindingId,
-        Ease blendCurve = Ease.Linear)
+        Ease blendCurve = default)
         : base(id, startTime, duration)
     {
         FromCameraBindingId = fromCameraBindingId;

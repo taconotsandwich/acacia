@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -275,13 +274,13 @@ public class TimelineBlendCoordinatorTests
     /// </summary>
     private static TimelineDefinition MakeVec3Asset(TrackTypeId id, Vector3 constantValue)
     {
-        var curve = new AnimationCurve<Vector3>(
+        var curve = new Curve<Vector3>(
             new[]
             {
-                new Keyframe<Vector3>(0f, constantValue),
-                new Keyframe<Vector3>(2f, constantValue),
+                new CurveKey<Vector3>(0f, constantValue),
+                new CurveKey<Vector3>(2f, constantValue),
             },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
         var track = Track("V", id);
         track.AddClip(CurveClip("v", 0f, 2f, curve));
         return Asset(2f, new[] { track });

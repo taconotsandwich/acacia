@@ -2,10 +2,10 @@ use super::chains::{chain_descriptor, joint, keys, model_rotations, retarget, sa
 use super::*;
 use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::clip_source::LoadedClipSource;
-use crate::curve::{AnimationCurve, InterpolationMode};
 use crate::pose::PoseBuffer;
 use crate::retarget::RetargetGoalSpace::{ChainRoot, Model};
 use crate::skeleton::SkeletonLod;
+use acacia_curve::{Curve, CurveInterpolation};
 use std::sync::Arc;
 
 /// `root`, `tail` below it, then joints `c0..` with `c0` at `hip` and each
@@ -107,12 +107,12 @@ fn sampled(map: &RetargetMap, source: &Skeleton, target: &Skeleton, required: u1
         let bend = if bone % 2 == 0 { 0.6 } else { -1.2 };
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(keys(translation, translation), InterpolationMode::Linear),
-            rotations: AnimationCurve::new(
+            translations: Curve::new(keys(translation, translation), CurveInterpolation::Linear),
+            rotations: Curve::new(
                 keys(Quat::IDENTITY, Quat::from_rotation_z(bend) * Quat::from_rotation_x(0.1)),
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            scales: AnimationCurve::new(keys(Vec3::ONE, Vec3::ONE), InterpolationMode::Linear),
+            scales: Curve::new(keys(Vec3::ONE, Vec3::ONE), CurveInterpolation::Linear),
         });
     }
     let loaded = LoadedClipSource::from_assets(

@@ -23,4 +23,4 @@ drag = 0.5
 [render]
 mode = "Trail"
 blend = "Premultiplied"
-trail = { lifetime = 0.4, width = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 1.0 }, { t = 1.0, value = 0.0 }] } } }
+trail = { lifetime = 0.4, width = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 1.0 }, { time = 1.0, value = 0.0 }] } } }

@@ -11,13 +11,14 @@ use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetMap, RetargetMapDescriptor, RetargetTranslation, UnmappedBonePolicy,
 };
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
-use acacia_animation3d::{AnimationCurve, BoneTrack, ClipSource, InterpolationMode, Keyframe, LoadedClipSource};
+use acacia_animation3d::{BoneTrack, ClipSource, LoadedClipSource};
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
     ImportExecuteRequest, ImportPrimaryInput, ImportResult, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, hash_file,
 };
 use acacia_core::{Asset, AssetId};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use acacia_loader::{AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
@@ -49,16 +50,10 @@ fn skeleton(leg: f32) -> Skeleton {
     )
 }
 
-fn curve<T: serde::Serialize>(from: T, to: T, duration: f32) -> AnimationCurve<T> {
-    AnimationCurve::new(
-        vec![
-            Keyframe { time: 0.0, value: from },
-            Keyframe {
-                time: duration,
-                value: to,
-            },
-        ],
-        InterpolationMode::Linear,
+fn curve<T>(from: T, to: T, duration: f32) -> Curve<T> {
+    Curve::new(
+        vec![CurveKey::new(0.0, from), CurveKey::new(duration, to)],
+        CurveInterpolation::Linear,
     )
 }
 
@@ -143,7 +138,7 @@ impl Fixture {
         let mut clip = clip(self.target, 1.0, Vec3::X, LoopMode::Loop);
         clip.root_motion = Some(RootMotionTrack {
             translations: curve(Vec3::ZERO, Vec3::Z, 1.0),
-            rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
         });
         clip
     }

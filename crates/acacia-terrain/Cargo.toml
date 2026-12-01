@@ -23,6 +23,7 @@ terrain3d = [
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-core",
+    "dep:acacia-curve",
     "dep:acacia-ecs",
     "dep:acacia-image",
     "dep:acacia-loader",
@@ -64,6 +65,7 @@ terrain2d = [
     "dep:acacia-api-desc",
     "dep:acacia-app",
     "dep:acacia-core",
+    "dep:acacia-curve",
     "dep:acacia-ecs",
     "dep:acacia-loader",
     "dep:acacia-node",
@@ -93,6 +95,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
+acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }

@@ -367,6 +367,23 @@ namespace Acacia.SourceGenerator
                     "null");
             }
 
+            if (GeneratorTypes.IsExactEngineType(named, "Ease"))
+            {
+                string defArg = required ? string.Empty : ", defaultValue: \"Linear\"";
+                string parseExpr =
+                    $"global::Acacia.Engine.Ease.TryFromName(reader.String({name}), out var __ease_{parameter.Name}) " +
+                    $"? __ease_{parameter.Name} " +
+                    ": throw new global::System.InvalidOperationException(\"Unknown Ease curve.\")";
+                return new TaskFieldInfo(
+                    parameter.Name,
+                    "string",
+                    required,
+                    $"{TaskFieldType}.String({name}, {requiredArgument}{defArg})",
+                    parseExpr,
+                    null,
+                    GeneratorStrings.JsonString("Linear"));
+            }
+
             if (IsIdentifierType(named))
             {
                 return new TaskFieldInfo(

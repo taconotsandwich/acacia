@@ -1,11 +1,12 @@
 use acacia_asset::ProjectImportStore;
 use acacia_core::{Asset, AssetId};
+use acacia_curve::Ease;
 
 use crate::montage_authoring::{
-    BlendCurve, BlendParams, ClipSource, Montage, MontageDescriptor, MontageDocument, MontageEdit,
-    MontageEditorSession, MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption, MontagePhase,
-    MontagePreviewAction, MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult,
-    PlaybackStop, SlotReplacement,
+    BlendParams, ClipSource, Montage, MontageDescriptor, MontageDocument, MontageEdit, MontageEditorSession,
+    MontageEditorSnapshot, MontageEventDescriptor, MontageInterruption, MontagePhase, MontagePreviewAction,
+    MontagePreviewSnapshot, MontageSectionDescriptor, PlaybackContribution, PlaybackResult, PlaybackStop,
+    SlotReplacement,
 };
 use crate::retarget_authoring::{AnimationClip3D, Skeleton};
 
@@ -375,7 +376,7 @@ fn applying_imports_the_authored_settings_and_keeps_the_source_comments() {
     project.edit(MontageEdit::RootMotion(true));
     let blend = BlendParams {
         duration: 0.1,
-        curve: BlendCurve::EaseIn,
+        curve: Ease::InQuad,
     };
     project.edit(MontageEdit::BlendIn(blend));
     project.edit(MontageEdit::BlendOutTrigger(0.1));
@@ -581,7 +582,7 @@ fn a_dirty_draft_outlives_entering_and_leaving_play() {
     let (_temp, mut session) = play_session(FixtureBackend::default());
     let blend = BlendParams {
         duration: 0.2,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     let document = MontageDocument::new(MontageDescriptor {
         slot: "default".into(),

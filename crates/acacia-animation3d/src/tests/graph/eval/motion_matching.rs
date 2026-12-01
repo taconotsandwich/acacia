@@ -4,14 +4,13 @@
 use super::*;
 use crate::clip::{AnimationClipLoader3D, BoneTrack, RootMotionTrack};
 use crate::clip_source::ClipSamplingScratch;
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::motion_matching::async_query::MotionMatchRequest;
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
 use crate::motion_matching::database::MotionDatabaseLoader;
 use crate::motion_matching::features::FeatureWeights;
 use crate::skeleton::SkeletonLoader;
 use crate::test_assets::load;
-use serde::Serialize;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::f32::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
@@ -79,16 +78,10 @@ fn skeleton() -> Skeleton {
     )
 }
 
-fn linear<T: Serialize>(from: T, to: T) -> AnimationCurve<T> {
-    AnimationCurve::new(
-        vec![
-            Keyframe { time: 0.0, value: from },
-            Keyframe {
-                time: DURATION,
-                value: to,
-            },
-        ],
-        InterpolationMode::Linear,
+fn linear<T>(from: T, to: T) -> Curve<T> {
+    Curve::new(
+        vec![CurveKey::new(0.0, from), CurveKey::new(DURATION, to)],
+        CurveInterpolation::Linear,
     )
 }
 
@@ -101,8 +94,8 @@ fn clip(skeleton_id: AssetId, travel: Vec3, turn: f32, feet: [(Vec3, Vec3); 2]) 
         tracks.push(BoneTrack {
             bone_index,
             translations: linear(from, to),
-            rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-            scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
         });
     }
     clip.root_motion = Some(RootMotionTrack {

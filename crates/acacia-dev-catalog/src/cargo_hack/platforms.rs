@@ -282,6 +282,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-ui-paint"
         | "acacia-ui-style"
         | "acacia-ui-text"
+        | "acacia-curve"
         | "acacia-value"
         | "acacia-vfx"
         | "acacia-particles2d"

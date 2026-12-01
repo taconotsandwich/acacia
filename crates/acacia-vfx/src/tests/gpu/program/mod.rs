@@ -1,8 +1,8 @@
 use super::*;
-use crate::curve::{Curve, CurveKey};
 use crate::effect::{ColorModifier, DragModifier, GravityModifier, ModifierDesc, ParticleEffect, SimulationSpace};
 use crate::parameters::{ParameterDecl, ParameterValue};
 use crate::value::{ParticleColor, ParticleValue};
+use acacia_curve::{Curve, CurveKey};
 
 fn encode(effect: &ParticleEffect, role: ProgramRole) -> Result<GpuProgram, ProgramOverflow> {
     let compiled = CompiledEffect::compile(effect);

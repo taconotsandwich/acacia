@@ -7,11 +7,10 @@
 use glam::{Quat, Vec2, Vec3};
 
 use crate::buffer::ParticleVec;
-use crate::curve::Lerp;
 use crate::events::ParticleDimension;
 
 /// A particle vector type the simulation can run in.
-pub trait SimVec: ParticleVec + Lerp + PartialEq + std::fmt::Debug + Send + Sync + 'static {
+pub trait SimVec: ParticleVec + PartialEq + std::fmt::Debug + Send + Sync + 'static {
     /// How an emitter in this dimension is oriented.
     type Rotation: Copy + std::fmt::Debug + PartialEq + Default + Send + Sync + 'static;
 

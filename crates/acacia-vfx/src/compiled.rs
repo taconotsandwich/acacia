@@ -15,7 +15,6 @@ use glam::{EulerRot, Quat, UVec2, Vec2, Vec3, Vec4};
 
 use crate::budget::CullingConfig;
 use crate::buffer::TRAIL_SAMPLES;
-use crate::curve::{Curve, Gradient};
 use crate::effect::{
     EmitFrom, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderConfig, RenderMode, ShapeOptions,
     SimulationSpace, SubEmitterDesc,
@@ -29,6 +28,7 @@ use crate::space::SimVec;
 use crate::sub_emitter::{AuthoredEvents, authored_events};
 use crate::validate::{EffectReport, ValidationTarget, capability_errors, validate_effect};
 use crate::value::{ParticleColor, ParticleValue, RandomMode, ValueType};
+use acacia_curve::Curve;
 
 include!("compiled/lut.rs");
 include!("compiled/values.rs");

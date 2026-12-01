@@ -7,6 +7,7 @@
 //! format-specific state.
 
 use acacia_core::{AssetId, NodePose3D};
+use acacia_curve::{CurveInterpolation, CurveKey};
 use glam::{Mat4, Quat, Vec3};
 
 /// The parsed contents of one model file, ready for emission.
@@ -451,32 +452,18 @@ pub struct ModelAnimation {
 #[derive(Debug, Clone)]
 pub struct ModelBoneTrack {
     pub bone_index: u16,
-    pub translations: Vec<ModelKeyframe<Vec3>>,
-    pub rotations: Vec<ModelKeyframe<Quat>>,
-    pub scales: Vec<ModelKeyframe<Vec3>>,
-    pub interpolation: ModelInterpolation,
+    pub translations: Vec<CurveKey<Vec3>>,
+    pub rotations: Vec<CurveKey<Quat>>,
+    pub scales: Vec<CurveKey<Vec3>>,
+    pub interpolation: CurveInterpolation,
 }
 
 #[derive(Debug, Clone)]
 pub struct ModelMorphTrack {
     pub target_name: String,
     pub target_bone_index: u16,
-    pub weights: Vec<ModelKeyframe<f32>>,
-    pub interpolation: ModelInterpolation,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct ModelKeyframe<T> {
-    pub time: f32,
-    pub value: T,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ModelInterpolation {
-    Step,
-    #[default]
-    Linear,
-    CubicSpline,
+    pub weights: Vec<CurveKey<f32>>,
+    pub interpolation: CurveInterpolation,
 }
 
 /// One morph target's per-vertex position and normal deltas.

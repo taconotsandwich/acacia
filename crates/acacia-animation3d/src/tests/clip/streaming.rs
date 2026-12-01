@@ -1,53 +1,42 @@
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
-use crate::{
-    AnimationCurve, BoneTransform, ClipSamplingScratch, ClipSource, InterpolationMode, Keyframe, MorphTrack,
-    PoseBuffer, Skeleton,
-};
+use crate::{BoneTransform, ClipSamplingScratch, ClipSource, MorphTrack, PoseBuffer, Skeleton};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-fn fixture(mode: InterpolationMode) -> (Arc<Skeleton>, AnimationClip3D) {
+fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton>, AnimationClip3D) {
     let skeleton = Skeleton::new(
         vec!["root".into()],
         vec![-1],
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    let vector = AnimationCurve::new(
+    let vector = Curve::new(
         (0..129)
             .map(|i| {
                 let t = i as f32 / 32.0;
-                Keyframe {
-                    time: t,
-                    value: Vec3::new(t.sin(), t.cos(), t * 0.25),
-                }
+                CurveKey::new(t, Vec3::new(t.sin(), t.cos(), t * 0.25))
             })
             .collect(),
         mode,
     );
-    let rotation = AnimationCurve::new(
+    let rotation = Curve::new(
         (0..129)
             .map(|i| {
                 let t = i as f32 / 32.0;
-                Keyframe {
-                    time: t,
-                    value: Quat::from_rotation_y(t * 0.2),
-                }
+                CurveKey::new(t, Quat::from_rotation_y(t * 0.2))
             })
             .collect(),
         mode,
     );
-    let morph = AnimationCurve::new(
+    let morph = Curve::new(
         (0..129)
             .map(|i| {
                 let t = i as f32 / 32.0;
-                Keyframe {
-                    time: t,
-                    value: t.sin(),
-                }
+                CurveKey::new(t, t.sin())
             })
             .collect(),
         mode,
@@ -58,7 +47,7 @@ fn fixture(mode: InterpolationMode) -> (Arc<Skeleton>, AnimationClip3D) {
         bone_index: 0,
         translations: vector.clone(),
         rotations: rotation.clone(),
-        scales: AnimationCurve::new(Vec::new(), mode),
+        scales: Curve::new(Vec::new(), mode),
     });
     tracks.morphs.push(MorphTrack {
         target_name: "smile".into(),
@@ -74,9 +63,9 @@ fn fixture(mode: InterpolationMode) -> (Arc<Skeleton>, AnimationClip3D) {
 #[test]
 fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
     for mode in [
-        InterpolationMode::Step,
-        InterpolationMode::Linear,
-        InterpolationMode::CubicSpline,
+        CurveInterpolation::Step,
+        CurveInterpolation::Linear,
+        CurveInterpolation::CubicSpline,
     ] {
         for loop_mode in [LoopMode::Once, LoopMode::Loop, LoopMode::PingPong] {
             let (skeleton, mut source) = fixture(mode);
@@ -155,7 +144,7 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
 
 #[test]
 fn segment_loader_rejects_corruption_and_manifest_mismatches() {
-    let (_, source) = fixture(InterpolationMode::CubicSpline);
+    let (_, source) = fixture(CurveInterpolation::CubicSpline);
     let id = AssetId::new();
     let baked = source.segmented(id, "", 0.5).unwrap();
     let bytes = &baked.segments[0].bytes;
@@ -206,7 +195,7 @@ fn segment_loader_rejects_corruption_and_manifest_mismatches() {
 
 #[test]
 fn sampling_refuses_a_different_payload_with_the_same_asset_id() {
-    let (skeleton, source) = fixture(InterpolationMode::Linear);
+    let (skeleton, source) = fixture(CurveInterpolation::Linear);
     let id = AssetId::new();
     let baked = source.segmented(id, "", 1.0).unwrap();
     let mut server = AssetServer::new();

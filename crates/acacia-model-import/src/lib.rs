@@ -148,9 +148,9 @@ mod texture;
 
 pub use document::{
     CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
-    ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelInterpolation, ModelKeyframe,
-    ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin,
-    ModelTexture, NodeAttachment, SamplerFilter, SamplerWrap, TextureBinding, TextureSampler, TextureSource,
+    ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh,
+    ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, SamplerFilter,
+    SamplerWrap, TextureBinding, TextureSampler, TextureSource,
 };
 pub use emit::emit_model;
 pub use frontend_helpers::{

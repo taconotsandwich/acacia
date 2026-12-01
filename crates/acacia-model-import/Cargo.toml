@@ -17,6 +17,7 @@ animation = ["dep:acacia-animation3d", "acacia-animation3d/authoring"]
 lights = ["dep:acacia-light3d"]
 
 [dependencies]
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-light3d = { path = "../acacia-light3d", optional = true }

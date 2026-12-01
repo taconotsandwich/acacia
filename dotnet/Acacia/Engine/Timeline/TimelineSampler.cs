@@ -1,6 +1,5 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
-using Acacia.Engine.Tweening;
 
 namespace Acacia.Engine.Timeline;
 
@@ -101,7 +100,7 @@ public static class TimelineSampler
             if (intoClip < clip.BlendInDuration)
             {
                 float ratio = intoClip / clip.BlendInDuration;
-                weight = MathF.Min(weight, EaseEvaluator.Evaluate(clip.BlendInCurve, ratio));
+                weight = MathF.Min(weight, clip.BlendInCurve.Evaluate(ratio));
             }
         }
 
@@ -111,7 +110,7 @@ public static class TimelineSampler
             if (untilEnd < clip.BlendOutDuration)
             {
                 float ratio = untilEnd / clip.BlendOutDuration;
-                weight = MathF.Min(weight, EaseEvaluator.Evaluate(clip.BlendOutCurve, ratio));
+                weight = MathF.Min(weight, clip.BlendOutCurve.Evaluate(ratio));
             }
         }
 

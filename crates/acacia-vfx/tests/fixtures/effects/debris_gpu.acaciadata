@@ -31,9 +31,9 @@ type = "Gravity"
 [[modifiers]]
 type = "ColorOverLifetime"
 color = { mode = "Gradient", gradient = { keys = [
-    { t = 0.0, value = [1.0, 1.0, 1.0, 1.0] },
-    { t = 0.8, value = [1.0, 1.0, 1.0, 1.0] },
-    { t = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
+    { time = 0.0, value = [1.0, 1.0, 1.0, 1.0] },
+    { time = 0.8, value = [1.0, 1.0, 1.0, 1.0] },
+    { time = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
 ] } }
 
 [collision]

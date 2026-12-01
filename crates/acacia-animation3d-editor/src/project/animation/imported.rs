@@ -16,10 +16,10 @@
 use std::collections::BTreeMap;
 
 use acacia_animation3d::clip::AdditiveMode;
-use acacia_animation3d::curve::{AnimationCurve, CurveValue};
-use acacia_animation3d::{BoneTransform, InterpolationMode, TagPayload};
+use acacia_animation3d::{BoneTransform, TagPayload};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_curve::{Curve, CurveInterpolation};
 use acacia_import::ProjectImportService;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value, value};
 
@@ -54,11 +54,11 @@ fn components(numbers: &[f32]) -> Value {
 #[derive(Default)]
 struct CurveKeys {
     keys: Vec<(f64, Value)>,
-    interpolation: Option<InterpolationMode>,
+    interpolation: Option<CurveInterpolation>,
 }
 
 impl CurveKeys {
-    fn append<T: CurveValue>(&mut self, curve: &AnimationCurve<T>, read: impl Fn(T) -> Value) {
+    fn append<T: Clone>(&mut self, curve: &Curve<T>, read: impl Fn(T) -> Value) {
         if curve.is_empty() {
             return;
         }
@@ -79,7 +79,10 @@ impl CurveKeys {
             self.keys.push((0.0, held?));
         }
         let mut table = Table::new();
-        table["interpolation"] = value(format!("{:?}", self.interpolation.unwrap_or(InterpolationMode::Linear)));
+        table["interpolation"] = value(format!(
+            "{:?}",
+            self.interpolation.unwrap_or(CurveInterpolation::Linear)
+        ));
         write_keys(&mut table, &self.keys);
         Some(table)
     }

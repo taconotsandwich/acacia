@@ -13,7 +13,6 @@
 //! while one only waits, and never while nothing does.
 
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::animation::ease;
 use acacia_ui_style::{ScrollbarMotion, ScrollbarTransition};
 
 use crate::mounted::MountedUiInstance;
@@ -101,7 +100,8 @@ impl<T: Mix> Tween<T> {
         if elapsed <= 0.0 {
             return self.from;
         }
-        self.from.mix(self.to, ease(motion.timing, elapsed / motion.duration))
+        self.from
+            .mix(self.to, motion.timing.evaluate(elapsed / motion.duration))
     }
 
     /// How long after `now` the part next moves: zero while it is moving, the

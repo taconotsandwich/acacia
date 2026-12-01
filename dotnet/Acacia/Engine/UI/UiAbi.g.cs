@@ -576,55 +576,15 @@ internal static class UiAbi
         internal const int Align = 4;
         internal const int @items = 0;
     }
-    internal static class UiStepPosition
-    {
-        internal const int Size = 4;
-        internal const int Align = 4;
-        internal const uint JumpStart = 0;
-        internal const uint JumpEnd = 1;
-        internal const uint JumpNone = 2;
-        internal const uint JumpBoth = 3;
-    }
-    internal static class UiCubicBezier
-    {
-        internal const int Size = 16;
-        internal const int Align = 4;
-        internal const int @x1 = 0;
-        internal const int @y1 = 4;
-        internal const int @x2 = 8;
-        internal const int @y2 = 12;
-    }
-    internal static class UiSteps
-    {
-        internal const int Size = 8;
-        internal const int Align = 4;
-        internal const int @count = 0;
-        internal const int @position = 4;
-    }
-    internal static class UiTimingFunctionKind
-    {
-        internal const int Size = 4;
-        internal const int Align = 4;
-        internal const uint Linear = 0;
-        internal const uint Ease = 1;
-        internal const uint EaseIn = 2;
-        internal const uint EaseOut = 3;
-        internal const uint EaseInOut = 4;
-        internal const uint CubicBezier = 5;
-        internal const uint Steps = 6;
-    }
-    internal static class UiTimingFunction
+    internal static class UiEase
     {
         internal const int Size = 20;
         internal const int Align = 4;
-        internal const int Payload = 4;
-        internal const uint Linear = 0;
-        internal const uint Ease = 1;
-        internal const uint EaseIn = 2;
-        internal const uint EaseOut = 3;
-        internal const uint EaseInOut = 4;
-        internal const uint CubicBezier = 5;
-        internal const uint Steps = 6;
+        internal const int @tag = 0;
+        internal const int @a = 4;
+        internal const int @b = 8;
+        internal const int @c = 12;
+        internal const int @d = 16;
     }
     internal static class UiTrackRepeatKind
     {

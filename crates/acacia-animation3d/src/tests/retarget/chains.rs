@@ -1,10 +1,10 @@
 use super::*;
 use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::clip_source::LoadedClipSource;
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
 use crate::skeleton::SkeletonLod;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 /// `root`, then joints `c0..` up +Y whose consecutive distances are
@@ -106,14 +106,8 @@ pub(super) fn same_rotation(actual: Quat, expected: Quat, tolerance: f32) -> boo
     actual.abs_diff_eq(expected, tolerance) || actual.abs_diff_eq(-expected, tolerance)
 }
 
-pub(super) fn keys<T: Serialize>(start: T, end: T) -> Vec<Keyframe<T>> {
-    vec![
-        Keyframe {
-            time: 0.0,
-            value: start,
-        },
-        Keyframe { time: 1.0, value: end },
-    ]
+pub(super) fn keys<T>(start: T, end: T) -> Vec<CurveKey<T>> {
+    vec![CurveKey::new(0.0, start), CurveKey::new(1.0, end)]
 }
 
 #[test]
@@ -481,18 +475,18 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
         let rest = source.rest_pose[bone as usize];
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(
+            translations: Curve::new(
                 keys(rest.translation, rest.translation + Vec3::X * 0.3),
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            rotations: AnimationCurve::new(
+            rotations: Curve::new(
                 keys(
                     Quat::IDENTITY,
                     Quat::from_rotation_z(0.6) * Quat::from_rotation_x(0.2 * bone as f32),
                 ),
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            scales: AnimationCurve::new(keys(Vec3::ONE, Vec3::splat(1.2)), InterpolationMode::Linear),
+            scales: Curve::new(keys(Vec3::ONE, Vec3::splat(1.2)), CurveInterpolation::Linear),
         });
     }
     let loaded = LoadedClipSource::from_assets(

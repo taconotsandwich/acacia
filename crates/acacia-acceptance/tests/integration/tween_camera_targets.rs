@@ -79,7 +79,7 @@ fn camera_overshoot_saturates_without_invalidating_valid_playback() {
             let end = if kind == 0 { 3. } else { 0.1 };
             let handle = clip(target, end)
                 .with(TweenSettings {
-                    ease: acacia_tween::TweenEase::out_back(2.).unwrap(),
+                    ease: acacia_curve::Ease::out_back(2.).unwrap(),
                     ..Default::default()
                 })
                 .unwrap()

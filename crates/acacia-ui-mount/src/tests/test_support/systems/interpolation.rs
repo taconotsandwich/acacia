@@ -29,7 +29,7 @@ pub fn running(
             start,
             end,
             duration_secs: 1.0,
-            timing: acacia_ui_style::property::TimingFunction::Linear,
+            timing: acacia_curve::Ease::Linear,
         },
         -elapsed,
         0.0,

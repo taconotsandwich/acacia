@@ -6,6 +6,7 @@ use crate::graph::descriptor::*;
 use crate::graph::eval::{PlayStateOptions, SeekEvents, StateTarget};
 use crate::tags::TagEventType;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 /// Tagged: range "range" over [0.5, 0.75) and point "point" at 0.25.
 const TAGGED: StateTarget = StateTarget { channel: 10, state: 1 };
@@ -15,21 +16,12 @@ fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip3D {
     clip.loop_mode = LoopMode::Loop;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::ZERO,
-                },
-                Keyframe {
-                    time: 1.0,
-                    value: Vec3::X,
-                },
-            ],
-            InterpolationMode::Linear,
+        translations: Curve::new(
+            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X)],
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     clip.tags = tags;
     clip

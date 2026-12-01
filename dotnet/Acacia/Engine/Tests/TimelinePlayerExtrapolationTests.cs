@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -57,9 +56,9 @@ public class TimelinePlayerExtrapolationTests
     public void PostHold_Vector3Track_KeepsTheLastKeyAfterTheClip()
     {
         var last = new Vector3(1f, 2f, 3f);
-        var clip = CurveClip("move", 1f, 2f, new AnimationCurve<Vector3>(
-            new[] { new Keyframe<Vector3>(0f, Vector3.Zero), new Keyframe<Vector3>(2f, last) },
-            InterpolationMode.Linear));
+        var clip = CurveClip("move", 1f, 2f, new Curve<Vector3>(
+            new[] { new CurveKey<Vector3>(0f, Vector3.Zero), new CurveKey<Vector3>(2f, last) },
+            CurveInterpolation.Linear));
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var (player, binder) = Start<RecordingBinder<Vector3>>(Vec3Id, clip);
 
@@ -142,12 +141,12 @@ public class TimelinePlayerExtrapolationTests
         TimelineRegistry.Register<RecordingBinder<Color>>(ColorId);
 
         // At t = 5 the looping clip is two periods past its start and samples its first key.
-        var looping = CurveClip("tint", 1f, 2f, new AnimationCurve<Color>(
-            new[] { new Keyframe<Color>(0f, Color.Red), new Keyframe<Color>(2f, Color.Green) },
-            InterpolationMode.Linear));
+        var looping = CurveClip("tint", 1f, 2f, new Curve<Color>(
+            new[] { new CurveKey<Color>(0f, Color.Red), new CurveKey<Color>(2f, Color.Green) },
+            CurveInterpolation.Linear));
         looping.PostExtrapolation = ClipExtrapolation.Loop;
-        var steady = CurveClip("steady", 0f, 10f, new AnimationCurve<Color>(
-            new[] { new Keyframe<Color>(0f, Color.Blue) }, InterpolationMode.Linear));
+        var steady = CurveClip("steady", 0f, 10f, new Curve<Color>(
+            new[] { new CurveKey<Color>(0f, Color.Blue) }, CurveInterpolation.Linear));
         var playerA = NewPlayer(ColorId, 0.7f, looping);
         var playerB = NewPlayer(ColorId, 0.3f, steady);
 
@@ -165,9 +164,9 @@ public class TimelinePlayerExtrapolationTests
     [Fact]
     public void PostLoop_ColorTrack_RepeatsTheInRangeColor()
     {
-        var curve = new AnimationCurve<Color>(
-            new[] { new Keyframe<Color>(0f, Color.Red), new Keyframe<Color>(2f, Color.Green) },
-            InterpolationMode.Linear);
+        var curve = new Curve<Color>(
+            new[] { new CurveKey<Color>(0f, Color.Red), new CurveKey<Color>(2f, Color.Green) },
+            CurveInterpolation.Linear);
         var clip = CurveClip("tint", 1f, 2f, curve);
         clip.PostExtrapolation = ClipExtrapolation.Loop;
         var (player, binder) = Start<RecordingBinder<Color>>(ColorId, clip);
@@ -235,9 +234,9 @@ public class TimelinePlayerExtrapolationTests
     private static TimelineCurveClip<float> FloatClip(
         string id, float start, ClipExtrapolation pre, ClipExtrapolation post)
     {
-        var clip = CurveClip(id, start, 2f, new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 0f), new Keyframe<float>(2f, 20f) },
-            InterpolationMode.Linear));
+        var clip = CurveClip(id, start, 2f, new Curve<float>(
+            new[] { new CurveKey<float>(0f, 0f), new CurveKey<float>(2f, 20f) },
+            CurveInterpolation.Linear));
         clip.PreExtrapolation = pre;
         clip.PostExtrapolation = post;
         return clip;

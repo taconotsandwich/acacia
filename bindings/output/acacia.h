@@ -150,6 +150,9 @@ typedef struct acacia_collider_props2_d acacia_collider_props2_d;
 typedef struct acacia_circle_collider2_d acacia_circle_collider2_d;
 typedef struct acacia_box_collider2_d acacia_box_collider2_d;
 typedef struct acacia_capsule_collider2_d acacia_capsule_collider2_d;
+typedef struct acacia_ffi_ease acacia_ffi_ease;
+typedef struct acacia_ffi_curve_value acacia_ffi_curve_value;
+typedef struct acacia_ffi_curve_key acacia_ffi_curve_key;
 typedef struct acacia_ffi_atmosphere acacia_ffi_atmosphere;
 typedef struct acacia_ffi_sky_cubemap acacia_ffi_sky_cubemap;
 typedef struct acacia_ffi_volumetric_clouds acacia_ffi_volumetric_clouds;
@@ -219,7 +222,6 @@ typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
 typedef struct acacia_tween_start_ffi acacia_tween_start_ffi;
 typedef struct acacia_tween_id_ffi acacia_tween_id_ffi;
 typedef struct acacia_tween_snapshot_ffi acacia_tween_snapshot_ffi;
-typedef struct acacia_tween_curve_key acacia_tween_curve_key;
 typedef struct acacia_tween_dispatch_report_ffi acacia_tween_dispatch_report_ffi;
 typedef struct acacia_tween_callback_failure_ffi acacia_tween_callback_failure_ffi;
 typedef struct acacia_tween_capacity_ffi acacia_tween_capacity_ffi;
@@ -305,6 +307,23 @@ typedef uint8_t acacia_exposure_metering;
 #define ACACIA_EXPOSURE_METERING_AVERAGE 0
 #define ACACIA_EXPOSURE_METERING_CENTER_WEIGHTED 1
 #define ACACIA_EXPOSURE_METERING_SPOT 2
+
+typedef uint8_t acacia_step_position;
+#define ACACIA_STEP_POSITION_JUMP_START 0
+#define ACACIA_STEP_POSITION_JUMP_END 1
+#define ACACIA_STEP_POSITION_JUMP_NONE 2
+#define ACACIA_STEP_POSITION_JUMP_BOTH 3
+
+typedef uint8_t acacia_ease_direction;
+#define ACACIA_EASE_DIRECTION_IN 0
+#define ACACIA_EASE_DIRECTION_OUT 1
+#define ACACIA_EASE_DIRECTION_IN_OUT 2
+
+typedef uint8_t acacia_curve_interpolation;
+#define ACACIA_CURVE_INTERPOLATION_STEP 0
+#define ACACIA_CURVE_INTERPOLATION_LINEAR 1
+#define ACACIA_CURVE_INTERPOLATION_CUBIC_SPLINE 2
+#define ACACIA_CURVE_INTERPOLATION_CUBIC_HERMITE 3
 
 typedef uint8_t acacia_action_phase;
 #define ACACIA_ACTION_PHASE_WAITING 0
@@ -469,6 +488,13 @@ struct acacia_capsule_collider2_d {
     float radius;
 };
 
+struct acacia_ffi_curve_value {
+    float x;
+    float y;
+    float z;
+    float w;
+};
+
 struct acacia_ffi_sky_cubemap {
     acacia_asset_ref_t positive_x;
     acacia_asset_ref_t negative_x;
@@ -485,13 +511,6 @@ struct acacia_ffi_volumetric_fog {
     float scattering;
     float absorption;
     float anisotropy;
-};
-
-struct acacia_tween_curve_key {
-    float time;
-    float value;
-    float in_tangent;
-    float out_tangent;
 };
 
 struct acacia_playback_status {
@@ -915,6 +934,23 @@ struct acacia_spatial_handle {
 struct acacia_bvh_handle {
     uint32_t index;
     uint32_t generation;
+};
+
+struct acacia_ffi_ease {
+    uint32_t tag;
+    uint32_t a;
+    uint32_t b;
+    uint32_t c;
+    uint32_t d;
+};
+
+struct acacia_ffi_curve_key {
+    float time;
+    acacia_ffi_curve_value value;
+    acacia_ffi_curve_value in_tangent;
+    acacia_ffi_curve_value out_tangent;
+    acacia_ffi_ease ease;
+    uint32_t flags;
 };
 
 struct acacia_input_binding_state {
@@ -1877,7 +1913,11 @@ struct acacia_tween_start_ffi {
     uint8_t target;
     uint8_t property;
     uint8_t value_shape;
-    uint8_t ease;
+    uint32_t ease_tag;
+    uint32_t ease_a;
+    uint32_t ease_b;
+    uint32_t ease_c;
+    uint32_t ease_d;
     uint8_t cycle_mode;
     uint8_t clock;
     uint8_t update_phase;
@@ -2829,8 +2869,8 @@ acacia_status_code acacia_animator3d_get_root_motion_delta(acacia_entity entity,
 acacia_status_code acacia_animator3d_is_tag_active(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, uint8_t* out);
 acacia_status_code acacia_animator3d_play_montage(acacia_entity entity, uint64_t montage_handle, float speed, uint64_t owner, uint8_t replacement, uint8_t on_owner_exit, acacia_playback_handle* out);
 acacia_status_code acacia_animator3d_play_montage_authored(acacia_entity entity, uint64_t montage_handle, float speed, uint64_t owner, acacia_playback_handle* out);
-acacia_status_code acacia_animator3d_play_state(acacia_entity entity, uint32_t channel, uint16_t state, float fade, uint8_t curve, uint8_t restart, uint8_t sync, uint64_t owner, acacia_playback_handle* out);
-acacia_status_code acacia_animator3d_then_state(acacia_entity entity, acacia_playback_handle predecessor, uint32_t channel, uint16_t state, float fade, uint8_t curve, float early_fade, uint8_t sync, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_play_state(acacia_entity entity, uint32_t channel, uint16_t state, float fade, acacia_ffi_ease curve, uint8_t restart, uint8_t sync, uint64_t owner, acacia_playback_handle* out);
+acacia_status_code acacia_animator3d_then_state(acacia_entity entity, acacia_playback_handle predecessor, uint32_t channel, uint16_t state, float fade, acacia_ffi_ease curve, float early_fade, uint8_t sync, acacia_playback_handle* out);
 acacia_status_code acacia_animator3d_seek_state(acacia_entity entity, uint32_t channel, uint16_t state, float normalized, uint8_t events);
 acacia_status_code acacia_animator3d_stop_playback(acacia_entity entity, acacia_playback_handle handle, uint8_t stop);
 acacia_status_code acacia_animator3d_query_playback(acacia_entity entity, acacia_playback_handle handle, acacia_playback_status* out);
@@ -3715,6 +3755,12 @@ acacia_status_code acacia_readback_request_buffer(uint64_t buffer_handle, uint64
 acacia_status_code acacia_readback_poll(uint64_t handle, uint8_t* out_status);
 acacia_status_code acacia_readback_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
 acacia_status_code acacia_readback_release(uint64_t handle);
+acacia_status_code acacia_curve_ease_evaluate(acacia_ffi_ease ease, float time, float* output);
+acacia_status_code acacia_curve_ease_validate(acacia_ffi_ease ease);
+acacia_status_code acacia_curve_validate_keys(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t shape, uint8_t normalized);
+acacia_status_code acacia_curve_sample(const acacia_ffi_curve_key* keys, uint32_t count, uint8_t interpolation, uint8_t shape, float time, acacia_ffi_curve_value* output);
+acacia_status_code acacia_curve_step_index(const float* times, uint32_t count, float time, uint32_t* out_index);
+acacia_status_code acacia_curve_find_segment(const float* times, uint32_t count, float time, uint32_t* out_lower, float* out_alpha);
 acacia_status_code acacia_data_register_type(uint64_t type_id, const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_data_load(const uint8_t* asset_id_ptr, int32_t asset_id_len, const uint8_t* payload_ptr, int32_t payload_len);
 acacia_status_code acacia_data_load_ref(const uint8_t* asset_id_ptr);
@@ -4559,10 +4605,6 @@ acacia_status_code acacia_tween_playback_observe(uint64_t session, uint32_t inde
 acacia_status_code acacia_tween_advance(double delta, uint8_t clock, uint8_t phase);
 acacia_status_code acacia_tween_advance_clock(double delta, const uint8_t* name_ptr, int32_t name_len, uint8_t phase);
 acacia_status_code acacia_tween_dispatch(void);
-acacia_status_code acacia_tween_curve_create(const acacia_tween_curve_key* keys, uint32_t count, uint8_t interpolation, void** output);
-acacia_status_code acacia_tween_curve_release(void* curve);
-acacia_status_code acacia_tween_curve_evaluate(const void* curve, float time, float* output);
-acacia_status_code acacia_tween_ease_evaluate(const uint8_t* bytes, uint32_t length, float time, float* output);
 acacia_status_code acacia_tween_preview_begin(const uint8_t* bytes, uint32_t length, void** output);
 acacia_status_code acacia_tween_preview_seek(const void* preview, double time);
 acacia_status_code acacia_tween_preview_restore(const void* preview);

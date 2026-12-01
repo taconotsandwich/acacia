@@ -7,13 +7,14 @@ use std::path::{Path, PathBuf};
 use acacia_animation3d::SlotReplacement;
 use acacia_animation3d::clip::AnimationClip3D;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
-use acacia_animation3d::montage::{BlendCurve, BlendParams, MontageInterruption};
+use acacia_animation3d::montage::{BlendParams, MontageInterruption};
 use acacia_animation3d::skeleton::Skeleton;
 use acacia_animation3d_editor::montage_authoring::MontageEdit;
 use acacia_animation3d_editor::session::{MontageEditing, PosePreviewing};
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::playback::PlaybackStop;
 use acacia_core::{Asset, AssetId};
+use acacia_curve::Ease;
 use acacia_editor::session::{
     AssetCreation, EditorCommandResult, EditorCommandStatus, EditorSession, WorldAssetTarget,
 };
@@ -307,7 +308,7 @@ pub(super) fn joint_height(session: &mut EditorSession, speed: &str) -> f32 {
 fn linear(duration: f32) -> BlendParams {
     BlendParams {
         duration,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     }
 }
 

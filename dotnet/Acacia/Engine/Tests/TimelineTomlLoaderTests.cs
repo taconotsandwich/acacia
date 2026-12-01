@@ -1,6 +1,5 @@
 using System.Numerics;
 using Acacia.Engine.Timeline;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -101,8 +100,8 @@ public partial class TimelineTomlLoaderTests
         Assert.Equal(new TimelineClipId("Move"), built.Id);
         Assert.Equal(0f, built.StartTime);
         Assert.Equal(1f, built.Duration);
-        Assert.Equal(2, built.Curve.Keyframes.Count);
-        Assert.Equal(new Vector3(1f, 2f, 3f), built.Curve.Keyframes[1].Value);
+        Assert.Equal(2, built.Curve.Keys.Count);
+        Assert.Equal(new Vector3(1f, 2f, 3f), built.Curve.Keys[1].Value);
     }
 
     // ---------------------------------------------------------------------
@@ -194,7 +193,7 @@ public partial class TimelineTomlLoaderTests
 
         var clip = Assert.IsType<TimelineAnimationOverrideClip>(asset.Tracks[0].Clips[0]);
         Assert.Equal("Speed", clip.ParameterName);
-        Assert.Equal(1f, clip.Curve.Keyframes[1].Value, Tol);
+        Assert.Equal(1f, clip.Curve.Keys[1].Value, Tol);
     }
 
     // ---------------------------------------------------------------------

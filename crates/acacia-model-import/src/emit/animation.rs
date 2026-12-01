@@ -1,12 +1,11 @@
-use crate::document::{
-    ModelAnimation, ModelBoneTrack, ModelDocument, ModelInterpolation, ModelKeyframe, ModelMorphTrack,
-};
+use crate::document::{ModelAnimation, ModelBoneTrack, ModelDocument, ModelMorphTrack};
 use acacia_animation3d::clip::ResolvedClipCompression;
 use acacia_animation3d::{
-    AnimationClip3D, AnimationCurve, BoneTrack, ClipCompressionError, ClipCompressionSettings, InterpolationMode,
-    Keyframe, LoopMode, MorphTrack, scoped_morph_target_name,
+    AnimationClip3D, BoneTrack, ClipCompressionError, ClipCompressionSettings, LoopMode, MorphTrack,
+    scoped_morph_target_name,
 };
 use acacia_core::AssetId;
+use acacia_curve::Curve;
 
 pub(super) fn build_clip(animation: &ModelAnimation, skeleton_id: AssetId) -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(skeleton_id, animation.duration, animation.sample_rate);
@@ -61,36 +60,17 @@ pub(super) fn compress_clip(
 }
 
 fn build_bone_track(track: &ModelBoneTrack) -> BoneTrack {
-    let interpolation = interpolation_mode(track.interpolation);
     BoneTrack {
         bone_index: track.bone_index,
-        translations: AnimationCurve::new(keyframes(&track.translations), interpolation),
-        rotations: AnimationCurve::new(keyframes(&track.rotations), interpolation),
-        scales: AnimationCurve::new(keyframes(&track.scales), interpolation),
+        translations: Curve::new(track.translations.clone(), track.interpolation),
+        rotations: Curve::new(track.rotations.clone(), track.interpolation),
+        scales: Curve::new(track.scales.clone(), track.interpolation),
     }
 }
 
 fn build_morph_track(track: &ModelMorphTrack) -> MorphTrack {
     MorphTrack {
         target_name: scoped_morph_target_name(track.target_bone_index, &track.target_name),
-        weights: AnimationCurve::new(keyframes(&track.weights), interpolation_mode(track.interpolation)),
-    }
-}
-
-fn keyframes<T: Copy + serde::Serialize>(source: &[ModelKeyframe<T>]) -> Vec<Keyframe<T>> {
-    source
-        .iter()
-        .map(|keyframe| Keyframe {
-            time: keyframe.time,
-            value: keyframe.value,
-        })
-        .collect()
-}
-
-fn interpolation_mode(mode: ModelInterpolation) -> InterpolationMode {
-    match mode {
-        ModelInterpolation::Step => InterpolationMode::Step,
-        ModelInterpolation::Linear => InterpolationMode::Linear,
-        ModelInterpolation::CubicSpline => InterpolationMode::CubicSpline,
+        weights: Curve::new(track.weights.clone(), track.interpolation),
     }
 }

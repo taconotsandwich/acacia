@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase, TweenRepeat, TweenSettings,
-    TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime,
+    Curve, CurveInterpolation, CurveKey, Ease, TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget,
+    TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 use std::sync::{Arc, Mutex};
@@ -45,7 +45,7 @@ fn sequence_easing_moves_activation_and_preserves_captured_start_values() {
         .append(move_to(entity, 20.))
         .unwrap()
         .with(TweenSettings {
-            ease: EaseKind::InQuad.into(),
+            ease: Ease::InQuad,
             ..Default::default()
         })
         .unwrap();
@@ -69,7 +69,7 @@ fn nonlinear_marker_order_matches_large_and_small_updates_across_roots() {
             .append(TweenClip::delay(1.).unwrap())
             .unwrap()
             .with(TweenSettings {
-                ease: EaseKind::InQuad.into(),
+                ease: Ease::InQuad,
                 ..Default::default()
             })
             .unwrap()
@@ -93,14 +93,9 @@ fn nonlinear_marker_order_matches_large_and_small_updates_across_roots() {
 
 #[test]
 fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
-    let curve = TweenCurve::create(
-        &[(0., 0.), (0.25, 1.), (0.5, 0.), (1., 1.)].map(|(time, value)| TweenCurveKey {
-            time,
-            value,
-            in_tangent: 0.,
-            out_tangent: 0.,
-        }),
-        TweenCurveInterpolation::Linear,
+    let curve = Curve::try_normalized(
+        &[(0., 0.), (0.25, 1.), (0.5, 0.), (1., 1.)].map(|(time, value)| CurveKey::new(time, value)),
+        CurveInterpolation::Linear,
     )
     .unwrap();
     for partition in [false, true] {
@@ -114,7 +109,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
             .insert(1., marker(&events, 1))
             .unwrap()
             .with(TweenSettings {
-                ease: TweenEase::curve(curve.clone()),
+                curve: Some(curve.clone()),
                 ..Default::default()
             })
             .unwrap();
@@ -137,7 +132,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
         .append(move_to(second, 20.))
         .unwrap()
         .with(TweenSettings {
-            ease: TweenEase::curve(curve),
+            curve: Some(curve),
             ..Default::default()
         })
         .unwrap()
@@ -160,7 +155,7 @@ fn sequence_yoyo_and_rewind_reverse_easing_differently() {
             .append(move_to(entity, 10.))
             .unwrap()
             .with(TweenSettings {
-                ease: EaseKind::InQuad.into(),
+                ease: Ease::InQuad,
                 repeat,
                 ..Default::default()
             })
@@ -181,7 +176,7 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
         .append(move_to(entity, 10.))
         .unwrap()
         .with(TweenSettings {
-            ease: EaseKind::InQuad.into(),
+            ease: Ease::InQuad,
             repeat: TweenRepeat::incremental(2).unwrap(),
             ..Default::default()
         })
@@ -190,7 +185,7 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
         .append(inner)
         .unwrap()
         .with(TweenSettings {
-            ease: EaseKind::InQuad.into(),
+            ease: Ease::InQuad,
             repeat: TweenRepeat::incremental(2).unwrap(),
             ..Default::default()
         })
@@ -205,62 +200,56 @@ fn nested_easing_and_incremental_groups_share_inverse_capture_times() {
 
 #[test]
 fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
-    let mut eases: Vec<_> = EaseKind::ALL.into_iter().map(TweenEase::built_in).collect();
-    eases.extend([
-        TweenEase::in_back(4.).unwrap(),
-        TweenEase::out_back(4.).unwrap(),
-        TweenEase::in_out_back(4.).unwrap(),
-        TweenEase::in_elastic(2., 0.1).unwrap(),
-        TweenEase::out_elastic(2., 0.1).unwrap(),
-        TweenEase::in_out_elastic(2., 0.1).unwrap(),
-        TweenEase::curve(
-            TweenCurve::create(
-                &[
-                    TweenCurveKey {
-                        time: 0.,
-                        value: 0.,
-                        in_tangent: 0.,
-                        out_tangent: 12.,
-                    },
-                    TweenCurveKey {
-                        time: 0.5,
-                        value: 0.5,
-                        in_tangent: -12.,
-                        out_tangent: 12.,
-                    },
-                    TweenCurveKey {
-                        time: 1.,
-                        value: 1.,
-                        in_tangent: -12.,
-                        out_tangent: 0.,
-                    },
-                ],
-                TweenCurveInterpolation::CubicHermite,
-            )
-            .unwrap(),
-        ),
-        TweenEase::curve(
-            TweenCurve::create(
-                &[
-                    TweenCurveKey {
-                        time: 0.,
-                        value: 0.4,
-                        in_tangent: 0.,
-                        out_tangent: 0.,
-                    },
-                    TweenCurveKey {
-                        time: 1.,
-                        value: 0.6,
-                        in_tangent: 0.,
-                        out_tangent: 0.,
-                    },
-                ],
-                TweenCurveInterpolation::Linear,
-            )
-            .unwrap(),
-        ),
-    ]);
-    for ease in eases {
+    let mut settings_list: Vec<TweenSettings> = Ease::BUILT_IN_ALL
+        .into_iter()
+        .map(|ease| TweenSettings {
+            ease,
+            repeat: TweenRepeat::yoyo(2).unwrap(),
+            ..Default::default()
+        })
+        .collect();
+    for ease in [
+        Ease::in_back(4.).unwrap(),
+        Ease::out_back(4.).unwrap(),
+        Ease::in_out_back(4.).unwrap(),
+        Ease::in_elastic(2., 0.1).unwrap(),
+        Ease::out_elastic(2., 0.1).unwrap(),
+        Ease::in_out_elastic(2., 0.1).unwrap(),
+        Ease::EASE,
+        Ease::Steps {
+            count: 4,
+            position: acacia_tween::StepPosition::JumpEnd,
+        },
+    ] {
+        settings_list.push(TweenSettings {
+            ease,
+            repeat: TweenRepeat::yoyo(2).unwrap(),
+            ..Default::default()
+        });
+    }
+    for curve in [
+        Curve::try_normalized(
+            &[
+                CurveKey::hermite(0., 0., 0., 12.),
+                CurveKey::hermite(0.5, 0.5, -12., 12.),
+                CurveKey::hermite(1., 1., -12., 0.),
+            ],
+            CurveInterpolation::CubicHermite,
+        )
+        .unwrap(),
+        Curve::try_normalized(
+            &[CurveKey::new(0., 0.4), CurveKey::new(1., 0.6)],
+            CurveInterpolation::Linear,
+        )
+        .unwrap(),
+    ] {
+        settings_list.push(TweenSettings {
+            curve: Some(curve),
+            repeat: TweenRepeat::yoyo(2).unwrap(),
+            ..Default::default()
+        });
+    }
+    for settings in settings_list {
         let run = |partition| {
             let mut world = World::new();
             let events = Arc::new(Mutex::new(Vec::new()));
@@ -268,14 +257,7 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
             for (i, time) in [0., 0.25, 0.5, 0.75, 1.].into_iter().enumerate() {
                 clip = clip.insert(time, marker(&events, i as u8)).unwrap();
             }
-            clip.with(TweenSettings {
-                ease: ease.clone(),
-                repeat: TweenRepeat::yoyo(2).unwrap(),
-                ..Default::default()
-            })
-            .unwrap()
-            .play(&mut world)
-            .unwrap();
+            clip.with(settings.clone()).unwrap().play(&mut world).unwrap();
             if partition {
                 for _ in 0..64 {
                     tick(&mut world, 0.0625);
@@ -286,6 +268,6 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
 
             events.lock().unwrap().clone()
         };
-        assert_eq!(run(false), run(true), "{ease:?}");
+        assert_eq!(run(false), run(true), "{settings:?}");
     }
 }

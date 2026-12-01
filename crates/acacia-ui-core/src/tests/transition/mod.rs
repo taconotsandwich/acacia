@@ -1,4 +1,6 @@
-use acacia_ui_style::property::TimingFunction;
+use acacia_curve::Ease;
+
+#[cfg(test)]
 use acacia_ui_style::{Color, CustomProperties, LengthPercentageAuto, Sides, UiPropertyId, units};
 
 use super::*;
@@ -37,7 +39,7 @@ fn moving(property: &str, start: f32, end: f32, duration_secs: f32) -> Transitio
             start: AnimatableValue::Float(start),
             end: AnimatableValue::Float(end),
             duration_secs,
-            timing: TimingFunction::Linear,
+            timing: Ease::Linear,
         },
         0.0,
         0.0,
@@ -300,12 +302,12 @@ fn the_lists_are_paired_by_index_and_cycle() {
     let opacity = only(&active, "opacity");
     assert_eq!(opacity.segment.duration_secs, 1.0);
     assert_eq!(opacity.delay_secs, 0.5);
-    assert_eq!(opacity.segment.timing, TimingFunction::Linear);
+    assert_eq!(opacity.segment.timing, Ease::Linear);
 
     let color = only(&active, "color");
     assert_eq!(color.segment.duration_secs, 2.0);
     assert_eq!(color.delay_secs, 0.5);
-    assert_eq!(color.segment.timing, TimingFunction::EaseIn);
+    assert_eq!(color.segment.timing, Ease::EASE_IN);
 }
 
 /// A property named twice is moved the way the list said last.

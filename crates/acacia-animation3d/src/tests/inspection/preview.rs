@@ -1,6 +1,7 @@
 //! A graph running in a world of its own, loaded the way a session loads it.
 
 use acacia_core::Asset;
+use acacia_curve::Ease;
 
 use super::*;
 use crate::graph::descriptor::encode_animation_graph_descriptor;
@@ -116,7 +117,7 @@ fn a_preview_runs_what_it_is_told_to_play_through_to_its_end() {
         JUMP,
         PlayStateOptions {
             fade: 0.0,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
             owner: PlaybackOwner::NONE,
             ..PlayStateOptions::default()
         },

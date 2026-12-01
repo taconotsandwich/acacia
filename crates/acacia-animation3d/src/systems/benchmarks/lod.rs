@@ -1,9 +1,9 @@
 use super::*;
 use crate::clip::{BoneTrack, LoopMode};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::node::GraphNode;
 use crate::graph::parameter::ParameterLayout;
 use crate::skeleton::BoneLodLevel;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 use std::hint::black_box;
 
@@ -66,25 +66,19 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, Ass
         for bone in 0..bones {
             clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
                 bone_index: bone,
-                translations: AnimationCurve::new(
+                translations: Curve::new(
                     [0.0, 2.0]
-                        .map(|time| Keyframe {
-                            time,
-                            value: Vec3::Y * (bone as f32 * 0.001 + time * direction),
-                        })
+                        .map(|time| CurveKey::new(time, Vec3::Y * (bone as f32 * 0.001 + time * direction)))
                         .to_vec(),
-                    InterpolationMode::Linear,
+                    CurveInterpolation::Linear,
                 ),
-                rotations: AnimationCurve::new(
+                rotations: Curve::new(
                     [0.0, 2.0]
-                        .map(|time| Keyframe {
-                            time,
-                            value: Quat::from_rotation_y(time * direction * 0.1),
-                        })
+                        .map(|time| CurveKey::new(time, Quat::from_rotation_y(time * direction * 0.1)))
                         .to_vec(),
-                    InterpolationMode::Linear,
+                    CurveInterpolation::Linear,
                 ),
-                scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+                scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
             });
         }
         clips.push(super::assets::load(&mut server, AssetId::new(), &clip).id());

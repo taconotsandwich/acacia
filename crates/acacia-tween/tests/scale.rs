@@ -66,13 +66,13 @@ fn rotation(target: Entity, duration: f64) -> TweenClip {
     .unwrap()
 }
 
-fn with_curve(target: Entity, curve: &TweenCurve) -> TweenClip {
+fn with_curve(target: Entity, curve: &Curve<f32>) -> TweenClip {
     TweenClip::to(
         TweenTarget::local_position_3d(target).unwrap(),
         END,
         LONG,
         TweenSettings {
-            ease: TweenEase::curve(curve.clone()),
+            curve: Some(curve.clone()),
             ..coexisting()
         },
     )
@@ -87,7 +87,7 @@ fn all_params(world: &mut World, target: Entity) -> TweenHandle {
         Vec3::ONE,
         SHORT,
         TweenSettings {
-            ease: ease::EaseKind::InOutBounce.into(),
+            ease: Ease::InOutBounce,
             repeat: TweenRepeat::yoyo(1).unwrap(),
             delay: SHORT,
             clock: TweenClock::REAL,
@@ -317,14 +317,12 @@ fn starting(
     }
 }
 
-fn eased_curve() -> TweenCurve {
-    let key = |time, value| TweenCurveKey {
-        time,
-        value,
-        in_tangent: 0.,
-        out_tangent: 0.,
-    };
-    TweenCurve::create(&[key(0., 0.), key(1., 1.)], TweenCurveInterpolation::CubicHermite).unwrap()
+fn eased_curve() -> Curve<f32> {
+    Curve::try_normalized(
+        &[CurveKey::hermite(0., 0., 0., 0.), CurveKey::hermite(1., 1., 0., 0.)],
+        CurveInterpolation::CubicHermite,
+    )
+    .unwrap()
 }
 
 fn measure(case: &str, count: usize) -> Option<Record> {

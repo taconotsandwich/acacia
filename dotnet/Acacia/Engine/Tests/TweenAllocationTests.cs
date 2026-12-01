@@ -165,7 +165,7 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
             }
             Assert.Equal(0, bytes);
 
-            var curved = new TweenSettings { Ease = TweenEase.OutBack(1.5f) };
+            var curved = new TweenSettings { Ease = Ease.Back(EaseDirection.Out, 1.5f) };
             var viaClip = Tween.Position(entity, Vector3.One, 1, curved);
             Assert.True(viaClip.IsActive);
             Retire(viaClip);

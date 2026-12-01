@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -154,7 +153,7 @@ public sealed class TimelineBlendOwnershipTests : IDisposable
     {
         var track = Track("value", typeId);
         track.AddClip(CurveClip("value", 0f, 2f,
-            new AnimationCurve<T>(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Linear)));
+            new Curve<T>(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Linear)));
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(4f, new[] { track }), RootBindings(Lamp));
         player.Play();

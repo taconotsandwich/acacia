@@ -26,6 +26,38 @@ impl FfiHandleState {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiStepPosition(pub u8);
+
+impl FfiStepPosition {
+    pub const JUMP_START: Self = Self(0);
+    pub const JUMP_END: Self = Self(1);
+    pub const JUMP_NONE: Self = Self(2);
+    pub const JUMP_BOTH: Self = Self(3);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiEaseDirection(pub u8);
+
+impl FfiEaseDirection {
+    pub const IN: Self = Self(0);
+    pub const OUT: Self = Self(1);
+    pub const IN_OUT: Self = Self(2);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiCurveInterpolation(pub u8);
+
+impl FfiCurveInterpolation {
+    pub const STEP: Self = Self(0);
+    pub const LINEAR: Self = Self(1);
+    pub const CUBIC_SPLINE: Self = Self(2);
+    pub const CUBIC_HERMITE: Self = Self(3);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshBakeSettings2DFfi {
     pub max_verts_per_poly: u8,

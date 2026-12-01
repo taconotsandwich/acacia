@@ -1,0 +1,24 @@
+[package]
+name = "acacia-curve"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["std"]
+std = ["acacia-core/std", "acacia-value/std", "glam/std", "serde/std"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-value = { path = "../acacia-value", default-features = false }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm", "serde"] }
+libm = { version = "=0.2.16", default-features = false }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+toml = { workspace = true, features = ["parse", "display"] }
+
+[lints]
+workspace = true

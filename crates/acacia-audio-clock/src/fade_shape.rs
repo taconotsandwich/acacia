@@ -12,11 +12,12 @@ pub enum FadeShape {
 
 impl FadeShape {
     pub fn sample(self, t: f32) -> f32 {
-        match self {
-            Self::Linear => t,
-            Self::EaseIn => t * t,
-            Self::EaseOut => 1.0 - (1.0 - t) * (1.0 - t),
-            Self::SCurve => t * t * (3.0 - 2.0 * t),
-        }
+        let ease = match self {
+            Self::Linear => acacia_curve::Ease::Linear,
+            Self::EaseIn => acacia_curve::Ease::InQuad,
+            Self::EaseOut => acacia_curve::Ease::OutQuad,
+            Self::SCurve => acacia_curve::Ease::SMOOTH_STEP,
+        };
+        ease.evaluate(t)
     }
 }

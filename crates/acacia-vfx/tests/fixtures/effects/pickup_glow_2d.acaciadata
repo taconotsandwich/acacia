@@ -29,11 +29,11 @@ color = { mode = "Binding", parameter = "tint", intensity = 1.0 }
 
 [[modifiers]]
 type = "RotationOverLifetime"
-rotation = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.0 }, { t = 1.0, value = 3.1415927 }] } }
+rotation = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 3.1415927 }] } }
 
 [[modifiers]]
 type = "SizeOverLifetime"
-size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.0 }, { t = 0.3, value = 1.0 }, { t = 1.0, value = 0.0 }] } }
+size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.0 }, { time = 0.3, value = 1.0 }, { time = 1.0, value = 0.0 }] } }
 
 [render]
 blend = "Additive"

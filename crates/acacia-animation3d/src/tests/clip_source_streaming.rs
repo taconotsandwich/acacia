@@ -3,6 +3,7 @@ use crate::clip::streaming::ClipSegmentLoader;
 use crate::clip::{AnimationClipLoader3D, ClipTrackStorage};
 use crate::{BoneTransform, PoseBuffer, Skeleton};
 use acacia_core::Asset;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetLoader, HandleState, LoadContext, TomlCatalog};
 use glam::{Mat4, Quat, Vec3};
 
@@ -150,33 +151,20 @@ fn refused_travel_keeps_a_segment_another_sampler_reads() {
 /// one unit per second along x.
 fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
     use crate::clip::{BoneTrack, RootMotionTrack};
-    use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
-    let translations = AnimationCurve::new(
+    let translations = Curve::new(
         vec![
-            Keyframe {
-                time: 0.0,
-                value: Vec3::ZERO,
-            },
-            Keyframe {
-                time: 2.0,
-                value: Vec3::new(2.0, 0.0, 0.0),
-            },
+            CurveKey::new(0.0, Vec3::ZERO),
+            CurveKey::new(2.0, Vec3::new(2.0, 0.0, 0.0)),
         ],
-        InterpolationMode::Linear,
+        CurveInterpolation::Linear,
     );
-    let rotations = AnimationCurve::new(
-        vec![Keyframe {
-            time: 0.0,
-            value: Quat::IDENTITY,
-        }],
-        InterpolationMode::Linear,
-    );
+    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
     let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     clip.root_motion = Some(RootMotionTrack {
         translations,
@@ -207,15 +195,14 @@ fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> 
 
 #[test]
 fn morph_weights_come_from_the_segment_the_time_falls_in() {
-    use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
     use crate::morph::MorphTrack;
     let owner = AssetId::new();
     let mut clip = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
-        weights: AnimationCurve::new(
-            vec![Keyframe { time: 0.0, value: 0.0 }, Keyframe { time: 2.0, value: 1.0 }],
-            InterpolationMode::Linear,
+        weights: Curve::new(
+            vec![CurveKey::new(0.0, 0.0), CurveKey::new(2.0, 1.0)],
+            CurveInterpolation::Linear,
         ),
     });
     let id = AssetId::new();

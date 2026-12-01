@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -164,9 +163,9 @@ public class TimelineContinuousBlendTests
 
     private static TimelineDefinition ConstantAsset<T>(TrackTypeId id, T value)
     {
-        var curve = new AnimationCurve<T>(
-            new[] { new Keyframe<T>(0f, value), new Keyframe<T>(2f, value) },
-            InterpolationMode.Linear);
+        var curve = new Curve<T>(
+            new[] { new CurveKey<T>(0f, value), new CurveKey<T>(2f, value) },
+            CurveInterpolation.Linear);
         var track = Track("V", id);
         track.AddClip(CurveClip("v", 0f, 2f, curve));
         return Asset(2f, new[] { track });

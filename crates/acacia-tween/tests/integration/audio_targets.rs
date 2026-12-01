@@ -30,7 +30,7 @@ fn audio_easing_overshoot_stays_alive_and_returns_to_the_endpoint() {
     let mut world = World::new();
     let (voice, _rx) = install(&mut world);
     let settings = TweenSettings {
-        ease: acacia_tween::TweenEase::out_back(2.).unwrap(),
+        ease: acacia_tween::Ease::out_back(2.).unwrap(),
         ..Default::default()
     };
     let volume_handle = clip(voice, 0.)

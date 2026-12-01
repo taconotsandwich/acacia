@@ -109,7 +109,7 @@ fn a_scrollbar_transition_lists_the_parts_that_ease() {
         Some(ScrollbarMotion {
             duration: 0.15,
             delay: 0.15,
-            timing: TimingFunction::EaseOut,
+            timing: acacia_curve::Ease::EASE_OUT,
         })
     );
     assert_eq!(
@@ -117,7 +117,7 @@ fn a_scrollbar_transition_lists_the_parts_that_ease() {
         Some(ScrollbarMotion {
             duration: 0.15,
             delay: 0.0,
-            timing: TimingFunction::Linear,
+            timing: acacia_curve::Ease::Linear,
         })
     );
     assert_eq!(
@@ -125,7 +125,7 @@ fn a_scrollbar_transition_lists_the_parts_that_ease() {
         Some(ScrollbarMotion {
             duration: 0.15,
             delay: 0.0,
-            timing: TimingFunction::Ease,
+            timing: acacia_curve::Ease::EASE,
         })
     );
     assert_eq!(transition.button_width, None);

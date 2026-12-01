@@ -1,9 +1,9 @@
 use std::sync::Arc;
 #[cfg(feature = "script-bridge")]
 pub mod bindings;
-pub mod ease;
 
 use acacia_core::{ComponentTypeId, Entity};
+use acacia_curve::{Curve, Ease};
 use serde::Deserialize;
 
 use crate::{
@@ -97,7 +97,10 @@ enum WireClock {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireSettings {
-    ease: self::ease::WireEase,
+    #[serde(default)]
+    ease: Ease,
+    #[serde(default)]
+    curve: Option<Curve<f32>>,
     cycles: u64,
     cycle_mode: u8,
     delay: f64,
@@ -109,8 +112,13 @@ struct WireSettings {
 
 impl WireSettings {
     fn decode(&self) -> Result<TweenSettings, TweenError> {
+        self.ease.validate().map_err(|_| TweenError::InvalidValue)?;
+        if let Some(curve) = &self.curve {
+            curve.validate_normalized().map_err(|_| TweenError::InvalidValue)?;
+        }
         Ok(TweenSettings {
-            ease: self.ease.decode()?,
+            ease: self.ease,
+            curve: self.curve.clone(),
             repeat: crate::TweenRepeat::from_legs(self.cycles, cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,

@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -228,13 +227,13 @@ public class TimelineLiveEngineTests
 
     private static TimelineDefinition MakeSingleClipAsset(Vector3 constant)
     {
-        var curve = new AnimationCurve<Vector3>(
+        var curve = new Curve<Vector3>(
             new[]
             {
-                new Keyframe<Vector3>(0f, constant),
-                new Keyframe<Vector3>(1f, constant),
+                new CurveKey<Vector3>(0f, constant),
+                new CurveKey<Vector3>(1f, constant),
             },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
         var track = Track("Pos", IntegrationTypeId);
         track.AddClip(CurveClip("position", 0f, 1f, curve));
         return Asset(1f, new[] { track });

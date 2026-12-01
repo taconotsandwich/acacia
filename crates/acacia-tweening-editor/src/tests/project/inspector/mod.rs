@@ -61,9 +61,9 @@ fn inspector_edits_typed_values_bindings_and_round_trip_units() {
 fn inspector_preserves_custom_curves_when_inserting_keys() {
     let mut doc = document();
     apply(&mut doc, "@ease", "Curve");
-    apply(&mut doc, "/settings/ease/interpolation", "Cubic Hermite");
-    apply(&mut doc, "/settings/ease/keys/0/3", "3");
-    apply(&mut doc, "/settings/ease/keys/1/2", "-2");
+    apply(&mut doc, "@curve-interpolation", "Cubic Hermite");
+    apply(&mut doc, "/settings/curve/keys/0/out_tangent", "3");
+    apply(&mut doc, "/settings/curve/keys/1/in_tangent", "-2");
     let evaluate = |doc: &TweenDocument, time| {
         // Native decoding is the authority for curve and repeat semantics.
         let mut value = doc.nodes()[1].clone();
@@ -72,9 +72,7 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
         TweenClip::deserialize(&serde_json::to_vec(&json!({"version":2,"nodes":[value]})).unwrap())
             .unwrap()
             .settings()
-            .ease
             .evaluate(time)
-            .unwrap()
     };
     let before: Vec<_> = (0..=100).map(|i| evaluate(&doc, i as f32 / 100.)).collect();
     apply(&mut doc, "@insert-key", "0.4");
@@ -85,7 +83,7 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
     assert!(edit::apply(&mut doc, "tween:1:@insert-key", "0").is_err());
     assert!(edit::apply(&mut doc, "tween:1:@remove-key", "Key 0").is_err());
     apply(&mut doc, "@remove-key", "Key 1");
-    assert_eq!(doc.nodes()[1]["settings"]["ease"]["keys"].as_array().unwrap().len(), 2);
+    assert_eq!(doc.nodes()[1]["settings"]["curve"]["keys"].as_array().unwrap().len(), 2);
 }
 
 #[test]
@@ -97,10 +95,10 @@ fn inspector_exposes_all_native_easing_functions_and_effect_controls() {
     for (label, _) in settings::EASES {
         apply(&mut doc, "@ease", label);
     }
-    apply(&mut doc, "@ease", "Back out");
-    apply(&mut doc, "/settings/ease/overshoot", "2.5");
-    apply(&mut doc, "@ease", "Back out");
-    assert_eq!(doc.nodes()[1]["settings"]["ease"]["overshoot"], 2.5);
+    apply(&mut doc, "@ease", "Back");
+    apply(&mut doc, "/settings/ease/Back/overshoot", "2.5");
+    apply(&mut doc, "@ease", "Back");
+    assert_eq!(doc.nodes()[1]["settings"]["ease"]["Back"]["overshoot"], 2.5);
     apply(&mut doc, "@effect", "Shake");
     apply(&mut doc, "/effect/frequency", "5");
     apply(&mut doc, "/effect/damping", "4");

@@ -2,12 +2,12 @@ use super::*;
 
 use glam::{UVec2, Vec3, Vec4};
 
-use crate::curve::Curve;
 use crate::effect::{
     Burst, LimitVelocityModifier, NoiseModifier, SizeModifier, SubEmitterDesc, SubEmitterEventDesc,
     TextureSheetModifier,
 };
 use crate::parameters::ParameterValue;
+use acacia_curve::Curve;
 
 fn paths(report: &EffectReport, severity: Severity) -> Vec<&str> {
     report

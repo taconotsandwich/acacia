@@ -14,7 +14,7 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
-    ColorModifier, DragModifier, EmitterShapeDesc, Gradient, GravityModifier, ModifierDesc, NoiseModifier,
+    ColorModifier, Curve, DragModifier, EmitterShapeDesc, GravityModifier, ModifierDesc, NoiseModifier,
     ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace,
 };
 use glam::{Vec2, Vec3, Vec4};
@@ -46,7 +46,7 @@ fn spray(shape: EmitterShapeDesc, space: SimulationSpace) -> ParticleEffect {
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -4.0, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.3)),
         ModifierDesc::Noise(noise),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Gradient::from_pairs([
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
             (0.0, Vec4::ONE),
             (1.0, Vec4::new(0.0, 0.0, 1.0, 0.0)),
         ])))),

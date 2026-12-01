@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -65,9 +64,9 @@ public class TimelineBinderTests
     [Fact]
     public void TimelineCurveClip_StoresProvidedCurveAndTiming()
     {
-        var curve = new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(2f, 5f) },
-            InterpolationMode.Linear);
+        var curve = new Curve<float>(
+            new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(2f, 5f) },
+            CurveInterpolation.Linear);
         var clip = CurveClip("curve", startTime: 1f, duration: 2f, curve);
 
         Assert.Equal(new TimelineClipId("curve"), clip.Id);
@@ -299,7 +298,7 @@ public class TimelineBinderTests
 
         var track = Track("Move", id);
         track.AddClip(CurveClip("move", 0f, 2f,
-            new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 0f) }, InterpolationMode.Linear)));
+            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear)));
 
         var asset = Asset(2f, new[] { track });
 
@@ -326,7 +325,7 @@ public class TimelineBinderTests
         TimelineRegistry.Reset();
         var track = Track("X", new TrackTypeId(7));
         track.AddClip(CurveClip("x", 0f, 1f,
-            new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 0f) }, InterpolationMode.Linear)));
+            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear)));
 
         var player = Player(Asset(1f, new[] { track }));
         player.Play();
@@ -433,7 +432,7 @@ public class TimelineBinderTests
 
         var track = Track("Value", id);
         var clip = CurveClip("value", 0f, 4f,
-            new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 0f) }, InterpolationMode.Linear));
+            new Curve<float>(new[] { new CurveKey<float>(0f, 0f) }, CurveInterpolation.Linear));
         track.AddClip(clip);
 
         var player = Player(Asset(4f, new[] { track }));
@@ -497,14 +496,14 @@ public class TimelineBinderTests
     [Fact]
     public void Sampler_SamplingThroughCurveClip_ProducesExpectedValue()
     {
-        // End-to-end: typed clip + sampler + AnimationCurve produce the linearly interpolated value.
-        var curve = new AnimationCurve<Vector3>(
+        // End-to-end: typed clip + sampler + Curve produce the linearly interpolated value.
+        var curve = new Curve<Vector3>(
             new[]
             {
-                new Keyframe<Vector3>(0f, Vector3.Zero),
-                new Keyframe<Vector3>(2f, new Vector3(2f, 4f, 6f)),
+                new CurveKey<Vector3>(0f, Vector3.Zero),
+                new CurveKey<Vector3>(2f, new Vector3(2f, 4f, 6f)),
             },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
         var clip = CurveClip("curve", startTime: 1f, duration: 2f, curve);
 
         float local = TimelineSampler.ClipLocalTime(clip, 2f);

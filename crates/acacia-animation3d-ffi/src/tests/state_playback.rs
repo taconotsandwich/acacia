@@ -50,13 +50,18 @@ fn invalid_arguments_are_refused_and_write_nothing() {
     crate::register();
     let scene = scene();
     let mut out = FfiPlaybackHandle { id: 42 };
+    let linear = acacia_scripting_ffi::ffi::curve::FfiEase::default();
+    let bad_ease = acacia_scripting_ffi::ffi::curve::FfiEase {
+        tag: 200,
+        ..Default::default()
+    };
     for (fade, curve, restart, sync) in [
-        (-1.0, 0, 0, 0),
-        (f32::NAN, 0, 0, 0),
-        (f32::INFINITY, 0, 0, 0),
-        (0.0, 4, 0, 0),
-        (0.0, 0, 2, 0),
-        (0.0, 0, 0, 2),
+        (-1.0, linear, 0, 0),
+        (f32::NAN, linear, 0, 0),
+        (f32::INFINITY, linear, 0, 0),
+        (0.0, bad_ease, 0, 0),
+        (0.0, linear, 2, 0),
+        (0.0, linear, 0, 2),
     ] {
         assert_eq!(
             scene.play_raw(fade, curve, restart, sync, &mut out),
@@ -64,17 +69,17 @@ fn invalid_arguments_are_refused_and_write_nothing() {
         );
     }
     assert_eq!(
-        scene.play_raw(0.0, 0, 0, 0, std::ptr::null_mut()),
+        scene.play_raw(0.0, linear, 0, 0, std::ptr::null_mut()),
         StatusCode::InvalidArgument
     );
 
     let play = scene.play();
     for (fade, curve, early_fade, sync) in [
-        (-1.0, 0, 0.0, 0),
-        (0.0, 4, 0.0, 0),
-        (0.0, 0, -1.0, 0),
-        (0.0, 0, f32::NAN, 0),
-        (0.0, 0, 0.0, 2),
+        (-1.0, linear, 0.0, 0),
+        (0.0, bad_ease, 0.0, 0),
+        (0.0, linear, -1.0, 0),
+        (0.0, linear, f32::NAN, 0),
+        (0.0, linear, 0.0, 2),
     ] {
         assert_eq!(
             scene.then_raw(play, fade, curve, early_fade, sync, &mut out),
@@ -82,7 +87,7 @@ fn invalid_arguments_are_refused_and_write_nothing() {
         );
     }
     assert_eq!(
-        scene.then_raw(play, 0.0, 0, 0.0, 0, std::ptr::null_mut()),
+        scene.then_raw(play, 0.0, linear, 0.0, 0, std::ptr::null_mut()),
         StatusCode::InvalidArgument
     );
     assert_eq!(out.id, 42);
@@ -141,7 +146,10 @@ fn a_request_on_a_gone_target_reports_it() {
     let entity = scene.entity;
     scene.host(|world| world.despawn(entity));
     let mut out = FfiPlaybackHandle { id: 42 };
-    assert_eq!(scene.play_raw(0.0, 0, 0, 0, &mut out), StatusCode::EntityDead);
+    assert_eq!(
+        scene.play_raw(0.0, Default::default(), 0, 0, &mut out),
+        StatusCode::EntityDead
+    );
     assert_eq!(out.id, 42);
     assert_eq!(
         acacia_animator3d_seek_state(scene.ffi(), CHANNEL, 1, 0.5, 0),

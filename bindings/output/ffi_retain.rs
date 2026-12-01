@@ -1755,6 +1755,12 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_cone_collider_set();
         #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_custom();
+        fn acacia_curve_ease_evaluate();
+        fn acacia_curve_ease_validate();
+        fn acacia_curve_find_segment();
+        fn acacia_curve_sample();
+        fn acacia_curve_step_index();
+        fn acacia_curve_validate_keys();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_cylinder_collider_get();
         #[cfg(feature = "acacia-physics3d")]
@@ -3363,12 +3369,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_copy_snapshots();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_curve_create();
-        #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_curve_evaluate();
-        #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_curve_release();
-        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_definition_create();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_definition_play();
@@ -3380,8 +3380,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tween_drain_callbacks();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_drain_completions();
-        #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_ease_evaluate();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_get_statistics();
         #[cfg(feature = "acacia-tweening")]
@@ -5341,6 +5339,12 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_cone_collider_set as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_custom as *const () as usize);
+    black_box(acacia_curve_ease_evaluate as *const () as usize);
+    black_box(acacia_curve_ease_validate as *const () as usize);
+    black_box(acacia_curve_find_segment as *const () as usize);
+    black_box(acacia_curve_sample as *const () as usize);
+    black_box(acacia_curve_step_index as *const () as usize);
+    black_box(acacia_curve_validate_keys as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cylinder_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
@@ -6949,12 +6953,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_copy_snapshots as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_curve_create as *const () as usize);
-    #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_curve_evaluate as *const () as usize);
-    #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_curve_release as *const () as usize);
-    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_definition_create as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_definition_play as *const () as usize);
@@ -6966,8 +6964,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tween_drain_callbacks as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_drain_completions as *const () as usize);
-    #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_ease_evaluate as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_get_statistics as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

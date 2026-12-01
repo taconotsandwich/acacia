@@ -1,0 +1,373 @@
+#nullable enable
+using System.Numerics;
+using System.Text.Json;
+using Acacia.Engine.Mathematics;
+
+namespace Acacia.Engine;
+
+/// <summary>
+/// Canonical keyed curve evaluated through the engine's native curve evaluator.
+/// </summary>
+public sealed class Curve<T>
+{
+    private const uint FlagHasInTangent = 1u << 0;
+    private const uint FlagHasOutTangent = 1u << 1;
+    private const uint FlagHasEase = 1u << 2;
+
+    private readonly CurveKey<T>[] _keys;
+    private readonly float[] _times;
+    private readonly FfiCurveKey[]? _nativeKeys;
+
+    public IReadOnlyList<CurveKey<T>> Keys { get; }
+    public CurveInterpolation Interpolation { get; }
+    public float Duration => _keys.Length == 0 ? 0f : _keys[^1].Time;
+
+    public Curve(IEnumerable<CurveKey<T>> keys, CurveInterpolation interpolation = CurveInterpolation.Linear)
+        : this(keys, interpolation, normalized: false)
+    {
+    }
+
+    private unsafe Curve(IEnumerable<CurveKey<T>> keys, CurveInterpolation interpolation, bool normalized)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        EnumGuards.ThrowIfUndefined(interpolation, nameof(interpolation));
+        _keys = keys.ToArray();
+
+        foreach (var key in _keys)
+        {
+            if (!float.IsFinite(key.Time))
+                throw new ArgumentOutOfRangeException(nameof(keys), key.Time, "Curve key times must be finite.");
+            ValidateValue(key.Value);
+            if (key.HasInTangent) ValidateValue(key.InTangent);
+            if (key.HasOutTangent) ValidateValue(key.OutTangent);
+            if (key.Ease is { } ease && !ease.IsValid)
+                throw new ArgumentOutOfRangeException(nameof(keys), "Curve key contains an invalid Ease.");
+        }
+
+        if (!normalized)
+            Array.Sort(_keys, static (a, b) => a.Time.CompareTo(b.Time));
+
+        for (int i = 1; i < _keys.Length; i++)
+        {
+            if (_keys[i].Time <= _keys[i - 1].Time)
+                throw new ArgumentException("Curve key times must be finite and strictly increasing.", nameof(keys));
+        }
+
+        _times = new float[_keys.Length];
+        for (int i = 0; i < _keys.Length; i++)
+            _times[i] = _keys[i].Time;
+
+        if (TryGetNumericShape(out ValueShape shape))
+        {
+            _nativeKeys = new FfiCurveKey[_keys.Length];
+            for (int i = 0; i < _keys.Length; i++)
+                _nativeKeys[i] = ToNativeKey(_keys[i]);
+
+            fixed (FfiCurveKey* ptr = _nativeKeys)
+            {
+                StatusCode status = NativeMethods.acacia_curve_validate_keys(
+                    (IntPtr)ptr,
+                    checked((uint)_nativeKeys.Length),
+                    (byte)interpolation,
+                    (byte)shape,
+                    normalized ? (byte)1 : (byte)0);
+                if (status != StatusCode.Ok)
+                    throw new ArgumentOutOfRangeException(
+                        nameof(keys),
+                        "Invalid curve keys or Hermite segment overflow.");
+            }
+        }
+        else if (normalized)
+        {
+            throw new NotSupportedException($"Normalized curve is not supported for discrete type {typeof(T).Name}.");
+        }
+
+        Keys = Array.AsReadOnly(_keys);
+        Interpolation = interpolation;
+    }
+
+    /// <summary>Construct a strictly normalized <c>[0, 1]</c> curve for tween easing.</summary>
+    public static Curve<T> CreateNormalized(ReadOnlySpan<CurveKey<T>> keys, CurveInterpolation interpolation) =>
+        new(keys.ToArray(), interpolation, normalized: true);
+
+    /// <summary>Sample a scalar function once at creation into a normalized linear <c>[0, 1]</c> curve.</summary>
+    public static Curve<float> Bake(Func<float, float> function, int sampleCount)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        if (sampleCount < 2 || sampleCount > 65_536)
+            throw new ArgumentOutOfRangeException(
+                nameof(sampleCount),
+                sampleCount,
+                "Sample count must lie in 2..=65536.");
+        var keys = new CurveKey<float>[sampleCount];
+        for (int i = 0; i < keys.Length; i++)
+        {
+            float t = (float)i / (sampleCount - 1);
+            keys[i] = new CurveKey<float>(t, function(t));
+        }
+        return Curve<float>.CreateNormalized(keys, CurveInterpolation.Linear);
+    }
+
+    public unsafe (int Lower, float Alpha) FindSegment(float time)
+    {
+        if (!float.IsFinite(time))
+            throw new ArgumentOutOfRangeException(nameof(time), time, "Sample time must be finite.");
+        uint lower = 0;
+        float alpha = 0f;
+        fixed (float* ptr = _times)
+        {
+            CheckStatus(NativeMethods.acacia_curve_find_segment(
+                (IntPtr)ptr, checked((uint)_times.Length), time, (IntPtr)(&lower), (IntPtr)(&alpha)));
+        }
+        return (checked((int)lower), alpha);
+    }
+
+    public unsafe T? SampleStep(float time)
+    {
+        if (!float.IsFinite(time))
+            throw new ArgumentOutOfRangeException(nameof(time), time, "Sample time must be finite.");
+        if (_keys.Length == 0)
+            return default;
+        uint index = 0;
+        fixed (float* ptr = _times)
+        {
+            CheckStatus(NativeMethods.acacia_curve_step_index(
+                (IntPtr)ptr, checked((uint)_times.Length), time, (IntPtr)(&index)));
+        }
+        return _keys[index].Value;
+    }
+
+    internal unsafe FfiCurveValue SampleNative(ValueShape shape, float time)
+    {
+        if (!float.IsFinite(time))
+            throw new ArgumentOutOfRangeException(nameof(time), time, "Sample time must be finite.");
+        if (_nativeKeys is null)
+            throw new NotSupportedException($"Native interpolation is not supported for {typeof(T).Name}.");
+        FfiCurveValue result = default;
+        fixed (FfiCurveKey* ptr = _nativeKeys)
+        {
+            CheckStatus(NativeMethods.acacia_curve_sample(
+                (IntPtr)ptr,
+                checked((uint)_nativeKeys.Length),
+                (byte)Interpolation,
+                (byte)shape,
+                time,
+                (IntPtr)(&result)));
+        }
+        return result;
+    }
+
+    private static bool TryGetNumericShape(out ValueShape shape)
+    {
+        if (typeof(T) == typeof(float)) { shape = ValueShape.Float; return true; }
+        if (typeof(T) == typeof(Vector2)) { shape = ValueShape.Vec2; return true; }
+        if (typeof(T) == typeof(Vector3)) { shape = ValueShape.Vec3; return true; }
+        if (typeof(T) == typeof(Vector4)) { shape = ValueShape.Vec4; return true; }
+        if (typeof(T) == typeof(Quaternion)) { shape = ValueShape.Quat; return true; }
+        if (typeof(T) == typeof(Color)) { shape = ValueShape.Color; return true; }
+        shape = default;
+        return false;
+    }
+
+    private static FfiCurveKey ToNativeKey(CurveKey<T> key)
+    {
+        uint flags = 0;
+        FfiCurveValue inTan = default;
+        FfiCurveValue outTan = default;
+        FfiEase ease = default;
+        if (key.HasInTangent)
+        {
+            flags |= FlagHasInTangent;
+            inTan = PackValue(key.InTangent!);
+        }
+        if (key.HasOutTangent)
+        {
+            flags |= FlagHasOutTangent;
+            outTan = PackValue(key.OutTangent!);
+        }
+        if (key.Ease is { } segmentEase)
+        {
+            flags |= FlagHasEase;
+            ease = segmentEase.Wire;
+        }
+        return new FfiCurveKey
+        {
+            Time = key.Time,
+            Value = PackValue(key.Value),
+            InTangent = inTan,
+            OutTangent = outTan,
+            Ease = ease,
+            Flags = flags,
+        };
+    }
+
+    private static FfiCurveValue PackValue(T value) => value switch
+    {
+        float s => new FfiCurveValue { X = s },
+        Vector2 v => new FfiCurveValue { X = v.X, Y = v.Y },
+        Vector3 v => new FfiCurveValue { X = v.X, Y = v.Y, Z = v.Z },
+        Vector4 v => new FfiCurveValue { X = v.X, Y = v.Y, Z = v.Z, W = v.W },
+        Quaternion q => new FfiCurveValue { X = q.X, Y = q.Y, Z = q.Z, W = q.W },
+        Color c => new FfiCurveValue { X = c.R, Y = c.G, Z = c.B, W = c.A },
+        _ => default,
+    };
+
+    private static void ValidateValue(T? value)
+    {
+        switch (value)
+        {
+            case float s:
+                if (!float.IsFinite(s))
+                    throw new ArgumentOutOfRangeException(nameof(value), "Curve key scalar must be finite.");
+                break;
+            case Vector2 v:
+                if (!float.IsFinite(v.X) || !float.IsFinite(v.Y))
+                    throw new ArgumentOutOfRangeException(nameof(value), "Curve key Vector2 must be finite.");
+                break;
+            case Vector3 v:
+                if (!float.IsFinite(v.X) || !float.IsFinite(v.Y) || !float.IsFinite(v.Z))
+                    throw new ArgumentOutOfRangeException(nameof(value), "Curve key Vector3 must be finite.");
+                break;
+            case Vector4 v:
+                if (!float.IsFinite(v.X) || !float.IsFinite(v.Y) || !float.IsFinite(v.Z) || !float.IsFinite(v.W))
+                    throw new ArgumentOutOfRangeException(nameof(value), "Curve key Vector4 must be finite.");
+                break;
+            case Quaternion q:
+                if (!float.IsFinite(q.X) || !float.IsFinite(q.Y) || !float.IsFinite(q.Z) || !float.IsFinite(q.W))
+                    throw new ArgumentOutOfRangeException(nameof(value), "Curve key Quaternion must be finite.");
+                break;
+        }
+    }
+
+    private static void CheckStatus(StatusCode status)
+    {
+        if (status == StatusCode.InvalidArgument)
+            throw new ArgumentOutOfRangeException(null, "Invalid curve evaluation arguments.");
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException($"Native curve operation failed with status {status}.");
+    }
+
+    internal unsafe bool IsNormalized
+    {
+        get
+        {
+            if (_nativeKeys is null || !TryGetNumericShape(out ValueShape shape))
+                return false;
+            fixed (FfiCurveKey* ptr = _nativeKeys)
+            {
+                return NativeMethods.acacia_curve_validate_keys(
+                    (IntPtr)ptr,
+                    checked((uint)_nativeKeys.Length),
+                    (byte)Interpolation,
+                    (byte)shape,
+                    1) == StatusCode.Ok;
+            }
+        }
+    }
+
+    internal static void WriteScalarJson(Curve<float> curve, Utf8JsonWriter writer)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("interpolation", Enum.GetName(curve.Interpolation) ?? nameof(CurveInterpolation.Linear));
+        writer.WriteStartArray("keys");
+        foreach (CurveKey<float> key in curve._keys)
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("time", key.Time);
+            writer.WriteNumber("value", key.Value);
+            if (key.HasInTangent) writer.WriteNumber("in_tangent", key.InTangent);
+            if (key.HasOutTangent) writer.WriteNumber("out_tangent", key.OutTangent);
+            if (key.Ease is { } ease)
+            {
+                writer.WritePropertyName("ease");
+                ease.WriteJson(writer);
+            }
+            writer.WriteEndObject();
+        }
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    internal static Curve<float> ReadScalarJson(JsonElement element)
+    {
+        CurveInterpolation interpolation = element.TryGetProperty("interpolation", out JsonElement interpEl)
+            ? Enum.Parse<CurveInterpolation>(interpEl.GetString()!)
+            : CurveInterpolation.Linear;
+        JsonElement keysEl = element.GetProperty("keys");
+        var keys = new CurveKey<float>[keysEl.GetArrayLength()];
+        int i = 0;
+        foreach (JsonElement item in keysEl.EnumerateArray())
+        {
+            float time = item.GetProperty("time").GetSingle();
+            float value = item.GetProperty("value").GetSingle();
+            bool hasIn = item.TryGetProperty("in_tangent", out JsonElement inEl)
+                && inEl.ValueKind != JsonValueKind.Null;
+            bool hasOut = item.TryGetProperty("out_tangent", out JsonElement outEl)
+                && outEl.ValueKind != JsonValueKind.Null;
+            Ease? keyEase = item.TryGetProperty("ease", out JsonElement easeEl)
+                && easeEl.ValueKind != JsonValueKind.Null
+                ? Ease.ReadJson(easeEl)
+                : null;
+            if (hasIn || hasOut)
+            {
+                float inTan = hasIn ? inEl.GetSingle() : 0f;
+                float outTan = hasOut ? outEl.GetSingle() : 0f;
+                keys[i++] = new CurveKey<float>(time, value, inTan, outTan);
+            }
+            else if (keyEase is { } ke)
+            {
+                keys[i++] = new CurveKey<float>(time, value, ke);
+            }
+            else
+            {
+                keys[i++] = new CurveKey<float>(time, value);
+            }
+        }
+        return Curve<float>.CreateNormalized(keys, interpolation);
+    }
+}
+
+/// <summary>Closed-type sampling helpers for <see cref="Curve{T}"/> backing native evaluation.</summary>
+public static class CurveExtensions
+{
+    public static float Sample(this Curve<float> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        return curve.SampleNative(ValueShape.Float, time).X;
+    }
+
+    public static Vector2 Sample(this Curve<Vector2> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var v = curve.SampleNative(ValueShape.Vec2, time);
+        return new Vector2(v.X, v.Y);
+    }
+
+    public static Vector3 Sample(this Curve<Vector3> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var v = curve.SampleNative(ValueShape.Vec3, time);
+        return new Vector3(v.X, v.Y, v.Z);
+    }
+
+    public static Vector4 Sample(this Curve<Vector4> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var v = curve.SampleNative(ValueShape.Vec4, time);
+        return new Vector4(v.X, v.Y, v.Z, v.W);
+    }
+
+    public static Quaternion Sample(this Curve<Quaternion> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var v = curve.SampleNative(ValueShape.Quat, time);
+        return new Quaternion(v.X, v.Y, v.Z, v.W);
+    }
+
+    public static Color Sample(this Curve<Color> curve, float time)
+    {
+        ArgumentNullException.ThrowIfNull(curve);
+        var v = curve.SampleNative(ValueShape.Color, time);
+        return new Color(v.X, v.Y, v.Z, v.W);
+    }
+}

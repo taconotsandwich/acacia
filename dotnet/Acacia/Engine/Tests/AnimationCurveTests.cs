@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -15,7 +14,7 @@ public class AnimationCurveTests
 {
     private const float Tol = 1e-6f;
 
-    private static Keyframe<T> Kf<T>(float time, T value) => new(time, value);
+    private static CurveKey<T> Kf<T>(float time, T value) => new(time, value);
 
     // ---------------------------------------------------------------------
     // FindSegment
@@ -24,9 +23,9 @@ public class AnimationCurveTests
     [Fact]
     public void FindSegment_BasicSamplePoints_HitExpectedSegments()
     {
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[] { Kf(0f, 0f), Kf(1f, 1f), Kf(2f, 2f) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         var (idx, alpha) = curve.FindSegment(0f);
         Assert.Equal(0, idx);
@@ -52,9 +51,9 @@ public class AnimationCurveTests
     [Fact]
     public void FindSegment_OutOfRangeTimes_ClampToFirstAndLastSegments()
     {
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[] { Kf(1f, 0f), Kf(2f, 1f), Kf(3f, 2f) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         var (idx, alpha) = curve.FindSegment(0f);
         Assert.Equal(0, idx);
@@ -68,13 +67,13 @@ public class AnimationCurveTests
     [Fact]
     public void Constructor_UnorderedKeyframes_AreSortedByTime()
     {
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[] { Kf(2f, 2f), Kf(0f, 0f), Kf(1f, 1f) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
-        Assert.Equal(0f, curve.Keyframes[0].Time, Tol);
-        Assert.Equal(1f, curve.Keyframes[1].Time, Tol);
-        Assert.Equal(2f, curve.Keyframes[2].Time, Tol);
+        Assert.Equal(0f, curve.Keys[0].Time, Tol);
+        Assert.Equal(1f, curve.Keys[1].Time, Tol);
+        Assert.Equal(2f, curve.Keys[2].Time, Tol);
         Assert.Equal(0.5f, curve.Sample(0.5f), Tol);
     }
 
@@ -85,9 +84,9 @@ public class AnimationCurveTests
     [Fact]
     public void SampleFloat_LinearMidpoint_ReturnsLerpedValue()
     {
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[] { Kf(0f, 1f), Kf(1f, 2f) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         Assert.Equal(1.5f, curve.Sample(0.5f), Tol);
     }
@@ -95,9 +94,9 @@ public class AnimationCurveTests
     [Fact]
     public void SampleFloat_LinearAtEndpoints_ReturnsKeyframeValuesExactly()
     {
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[] { Kf(0f, 1f), Kf(1f, 5f) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         Assert.Equal(1f, curve.Sample(0f), Tol);
         Assert.Equal(5f, curve.Sample(1f), Tol);
@@ -110,13 +109,13 @@ public class AnimationCurveTests
     [Fact]
     public void SampleVec3_LinearMidpoint_ReturnsLerpedVector()
     {
-        var curve = new AnimationCurve<Vector3>(
+        var curve = new Curve<Vector3>(
             new[]
             {
                 Kf(0f, Vector3.Zero),
                 Kf(1f, new Vector3(2f, 4f, 6f)),
             },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         var v = curve.Sample(0.5f);
         Assert.Equal(1f, v.X, Tol);
@@ -139,9 +138,9 @@ public class AnimationCurveTests
 
         Assert.True(Quaternion.Dot(a, b) < 0f);
 
-        var curve = new AnimationCurve<Quaternion>(
+        var curve = new Curve<Quaternion>(
             new[] { Kf(0f, a), Kf(1f, b) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         var mid = curve.Sample(0.5f);
         // Shortest-arc slerp should match interpolating toward the equivalent positive quat.
@@ -199,10 +198,10 @@ public class AnimationCurveTests
     [Fact]
     public void SampleStep_EmptyOrSingleKeyCurve_ReturnsDefaultOrThatValue()
     {
-        var empty = new AnimationCurve<string>(Array.Empty<Keyframe<string>>(), InterpolationMode.Step);
+        var empty = new Curve<string>(Array.Empty<CurveKey<string>>(), CurveInterpolation.Step);
         Assert.Null(empty.SampleStep(0f));
 
-        var single = new AnimationCurve<string>(new[] { Kf(1f, "on") }, InterpolationMode.Step);
+        var single = new Curve<string>(new[] { Kf(1f, "on") }, CurveInterpolation.Step);
         Assert.Equal("on", single.SampleStep(0f));
         Assert.Equal("on", single.SampleStep(5f));
     }
@@ -216,9 +215,9 @@ public class AnimationCurveTests
         TimelineRegistry.Register<FloatRecorder>(typeId);
 
         // Off at 0 s and on at 1 s; the clip runs to 2 s and holds its end after that.
-        var clip = CurveClip("switch", 0f, 2f, new AnimationCurve<float>(
+        var clip = CurveClip("switch", 0f, 2f, new Curve<float>(
             new[] { Kf(0f, 0f), Kf(1f, 1f) },
-            InterpolationMode.Step));
+            CurveInterpolation.Step));
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var track = Track("Switch", typeId);
         track.AddClip(clip);
@@ -253,9 +252,9 @@ public class AnimationCurveTests
     /// <paramref name="sample"/> at <paramref name="time"/> returns the value at <paramref name="held"/>.
     /// </summary>
     private static void AssertStepHolds<T>(
-        float time, int held, Func<AnimationCurve<T>, float, T> sample, params T[] values)
+        float time, int held, Func<Curve<T>, float, T> sample, params T[] values)
     {
-        var curve = new AnimationCurve<T>(values.Select((value, i) => Kf((float)i, value)), InterpolationMode.Step);
+        var curve = new Curve<T>(values.Select((value, i) => Kf((float)i, value)), CurveInterpolation.Step);
         Assert.Equal(values[held], sample(curve, time));
     }
 
@@ -266,15 +265,15 @@ public class AnimationCurveTests
     [Fact]
     public void SingleKeyframe_AnyTime_ReturnsThatValue()
     {
-        var f = new AnimationCurve<float>(new[] { Kf(0.5f, 42f) }, InterpolationMode.Linear);
+        var f = new Curve<float>(new[] { Kf(0.5f, 42f) }, CurveInterpolation.Linear);
         Assert.Equal(42f, f.Sample(0f), Tol);
         Assert.Equal(42f, f.Sample(1f), Tol);
 
-        var v = new AnimationCurve<Vector3>(new[] { Kf(0f, Vector3.One) }, InterpolationMode.Linear);
+        var v = new Curve<Vector3>(new[] { Kf(0f, Vector3.One) }, CurveInterpolation.Linear);
         var sampled = v.Sample(999f);
         Assert.True((sampled - Vector3.One).Length() < Tol);
 
-        var q = new AnimationCurve<Quaternion>(new[] { Kf(0f, Quaternion.Identity) }, InterpolationMode.Step);
+        var q = new Curve<Quaternion>(new[] { Kf(0f, Quaternion.Identity) }, CurveInterpolation.Step);
         var qs = q.Sample(5f);
         Assert.True(MathF.Abs(Quaternion.Dot(qs, Quaternion.Identity)) > 0.999f);
     }
@@ -282,14 +281,14 @@ public class AnimationCurveTests
     [Fact]
     public void EmptyCurve_Sample_ReturnsTypeDefault()
     {
-        var f = new AnimationCurve<float>(Array.Empty<Keyframe<float>>(), InterpolationMode.Linear);
+        var f = new Curve<float>(Array.Empty<CurveKey<float>>(), CurveInterpolation.Linear);
         Assert.Equal(0f, f.Sample(0f));
         Assert.Equal(0f, f.Duration);
 
-        var v = new AnimationCurve<Vector3>(Array.Empty<Keyframe<Vector3>>(), InterpolationMode.Linear);
+        var v = new Curve<Vector3>(Array.Empty<CurveKey<Vector3>>(), CurveInterpolation.Linear);
         Assert.Equal(Vector3.Zero, v.Sample(1f));
 
-        var q = new AnimationCurve<Quaternion>(Array.Empty<Keyframe<Quaternion>>(), InterpolationMode.Linear);
+        var q = new Curve<Quaternion>(Array.Empty<CurveKey<Quaternion>>(), CurveInterpolation.Linear);
         Assert.Equal(Quaternion.Identity, q.Sample(1f));
     }
 
@@ -300,9 +299,9 @@ public class AnimationCurveTests
     [Fact]
     public void Duration_ReturnsLastKeyframeTime()
     {
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[] { Kf(0f, 0f), Kf(1.25f, 1f), Kf(3f, 2f) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
         Assert.Equal(3f, curve.Duration, Tol);
     }
 }

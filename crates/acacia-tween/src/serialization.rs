@@ -37,15 +37,22 @@ fn encode(clip: &TweenClip, parent: i32, at: f64, depth: u8, nodes: &mut Vec<Val
         Some(code) => json!(code),
         None => json!(settings.clock.clock_id().expect("custom clock").as_str()),
     };
+    let mut settings_json = json!({
+        "ease": settings.ease,
+        "cycles": settings.repeat.legs,
+        "cycle_mode": settings.repeat.mode as u8,
+        "delay": settings.delay,
+        "time_scale": settings.time_scale,
+        "clock": clock_json,
+        "update_phase": settings.update_phase as u8,
+        "conflict": settings.conflict as u8,
+    });
+    if let Some(curve) = &settings.curve {
+        settings_json["curve"] = json!(curve);
+    }
     let mut node = json!({
         "parent":parent, "at":at, "duration":0,
-        "settings":{
-            "ease":crate::wire::ease::encode(&settings.ease),
-            "cycles":settings.repeat.legs, "cycle_mode":settings.repeat.mode as u8,
-            "delay":settings.delay, "time_scale":settings.time_scale,
-            "clock":clock_json, "update_phase":settings.update_phase as u8,
-            "conflict":settings.conflict as u8,
-        },
+        "settings": settings_json,
     });
     match &clip.node.content {
         ClipContent::To {

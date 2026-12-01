@@ -27,7 +27,7 @@ fn color_output_retains_the_delivered_value_for_the_next_activation() {
         Color::WHITE,
         1.,
         TweenSettings {
-            ease: TweenEase::out_back(2.).unwrap(),
+            ease: Ease::out_back(2.).unwrap(),
             ..manual()
         },
     )
@@ -66,7 +66,7 @@ fn bounded_color_fields_saturate_and_preview_restores() {
         Color::CLEAR,
         1.,
         TweenSettings {
-            ease: TweenEase::out_back(2.).unwrap(),
+            ease: Ease::out_back(2.).unwrap(),
             ..manual()
         },
     )
@@ -94,7 +94,7 @@ fn color_cycles_apply_offsets_before_saturation_and_match_partitioned_time() {
             1.,
             TweenSettings {
                 repeat: TweenRepeat::incremental(4).unwrap(),
-                ease: TweenEase::in_back(2.).unwrap(),
+                ease: Ease::in_back(2.).unwrap(),
                 ..manual()
             },
         )

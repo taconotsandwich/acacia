@@ -225,6 +225,7 @@ test-fixtures = [
     "dep:crossbeam-channel",
     "dep:uuid",
     "dep:acacia-core",
+    "dep:acacia-curve",
     "dep:acacia-binary",
     "acacia-binary/authoring",
     "dep:acacia-loader",
@@ -285,6 +286,7 @@ acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core", optional = true }
+acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }

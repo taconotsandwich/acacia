@@ -11,6 +11,7 @@ test-support = []
 
 [dependencies]
 acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 serde.workspace = true
 crossbeam-utils.workspace = true

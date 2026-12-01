@@ -153,7 +153,7 @@ public sealed class PlayPoseStateTask : BehaviorTask<PlayPoseStateTask.Config>
         [BehaviorTaskClaim(AnimationTasks.PlaybackKeyClaim, ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(AnimationTaskCompletion.WhenFinished))]
         PlaybackKey Playback = default,
         float FadeSeconds = 0f,
-        AnimationBlendCurve Curve = AnimationBlendCurve.Linear,
+        Ease Curve = default,
         AnimationRestart Restart = AnimationRestart.Restart,
         AnimationSync Sync = AnimationSync.None,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,
@@ -223,7 +223,7 @@ public sealed class QueuePoseStateTask : BehaviorTask<QueuePoseStateTask.Config>
         [BehaviorTaskChoices(PoseTaskChoices.Domain, PoseTaskChoices.States, nameof(Graph), FilterFrom = nameof(Channel))]
         AnimationStateIndex State,
         float FadeSeconds = 0f,
-        AnimationBlendCurve Curve = AnimationBlendCurve.Linear,
+        Ease Curve = default,
         float EarlyFadeSeconds = 0f,
         AnimationSync Sync = AnimationSync.None,
         AnimationTaskCompletion Completion = AnimationTaskCompletion.WhenFinished,

@@ -1628,6 +1628,59 @@ internal struct FfiCapsuleCollider2D
 }
 
 #endif
+public enum StepPosition : byte
+{
+    JumpStart = 0,
+    JumpEnd = 1,
+    JumpNone = 2,
+    JumpBoth = 3,
+}
+
+public enum EaseDirection : byte
+{
+    In = 0,
+    Out = 1,
+    InOut = 2,
+}
+
+public enum CurveInterpolation : byte
+{
+    Step = 0,
+    Linear = 1,
+    CubicSpline = 2,
+    CubicHermite = 3,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiEase
+{
+    public uint Tag;
+    public uint A;
+    public uint B;
+    public uint C;
+    public uint D;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCurveValue
+{
+    public float X;
+    public float Y;
+    public float Z;
+    public float W;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiCurveKey
+{
+    public float Time;
+    public FfiCurveValue Value;
+    public FfiCurveValue InTangent;
+    public FfiCurveValue OutTangent;
+    public FfiEase Ease;
+    public uint Flags;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAtmosphere
@@ -2539,7 +2592,11 @@ internal unsafe struct FfiTweenStart
     public byte Target;
     public byte Property;
     public byte ValueShape;
-    public byte Ease;
+    public uint EaseTag;
+    public uint EaseA;
+    public uint EaseB;
+    public uint EaseC;
+    public uint EaseD;
     public byte CycleMode;
     public byte Clock;
     public byte UpdatePhase;
@@ -2571,15 +2628,6 @@ internal struct FfiTweenSnapshot
     public byte State;
     public byte Outcome;
     public byte IsReversing;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiTweenCurveKey
-{
-    public float Time;
-    public float Value;
-    public float InTangent;
-    public float OutTangent;
 }
 
 [StructLayout(LayoutKind.Sequential)]

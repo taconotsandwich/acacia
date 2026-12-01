@@ -13,7 +13,7 @@ public sealed class TweenAudioTargetTests
     {
         WithVoice(voice =>
         {
-            var settings = Manual with { Ease = TweenEase.OutBack(2) };
+            var settings = Manual with { Ease = Ease.Back(EaseDirection.Out, 2) };
             int completions = 0;
             var volume = Volume(voice, 0).With(settings).Play().OnComplete(() => completions++);
             var pitch = TweenClip.To(TweenTargets.AudioPitch(voice), 0.01f, 1, settings)

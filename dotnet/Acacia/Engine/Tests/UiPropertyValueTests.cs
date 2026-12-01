@@ -154,7 +154,7 @@ public sealed class UiPropertyValueTests
         Assert.Equal(RecordSize("UiTrack"), UiPropertyValue.Tracks([UiTrack.Fraction(2)]).ArenaByteLength);
         Assert.Equal(RecordSize("UiFilterItem"), UiPropertyValue.Filters([UiFilterItem.Brightness(2)]).ArenaByteLength);
         Assert.Equal(RecordSize("UiShadow"), UiPropertyValue.Shadows([new(default, default, default, default, Vector4.One)]).ArenaByteLength);
-        Assert.Equal(RecordSize("UiTimingFunction"), UiPropertyValue.TimingFunctions([UiTimingFunction.Steps(4)]).ArenaByteLength);
+        Assert.Equal(RecordSize("UiEase"), UiPropertyValue.TimingFunctions([Ease.Steps(4)]).ArenaByteLength);
         Assert.Equal(4, UiPropertyValue.Properties([UiPropertyId.Opacity]).ArenaByteLength);
         Assert.Equal(-0.25f, Float(Encode(UiPropertyValue.Duration(-0.25f)).Value, 8));
         Assert.Equal("入場", Encoding.UTF8.GetString(Encode(UiPropertyValue.Text("入場")).Arena));
@@ -188,8 +188,8 @@ public sealed class UiPropertyValueTests
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Scale(float.PositiveInfinity, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.Blur(UiLengthPercentage.Pixels(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.DropShadow(default, default, UiLengthPercentage.Pixels(-1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.CubicBezier(2, 0, 0, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.Steps(1, UiStepPosition.JumpNone));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.CubicBezier(2, 0, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Steps(1, StepPosition.JumpNone));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.LinearGradient(0, [new(Vector4.One)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.ClipPolygon([default, default]));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.Angle(float.NaN));

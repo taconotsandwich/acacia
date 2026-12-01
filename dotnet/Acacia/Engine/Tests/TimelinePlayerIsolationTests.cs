@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -104,7 +103,7 @@ public class TimelinePlayerIsolationTests
         TimelineRegistry.Register(id, () => new AnimationOverrideBinder(
             (entity, _) => speeds[entity],
             (entity, _, value) => speeds[entity] = value));
-        var curve = new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 5f) }, InterpolationMode.Linear);
+        var curve = new Curve<float>(new[] { new CurveKey<float>(0f, 5f) }, CurveInterpolation.Linear);
         var clip = AnimationOverrideClip("Override", 0f, 1f, curve, "Speed");
         var track = Track("Override", id);
         track.AddClip(clip);

@@ -424,7 +424,7 @@ fn overshooting_curves_saturate_css_domains_without_retiring_playback() {
     let mut world = World::new();
     let (canvas, first, _) = scene::install(&mut world);
     let settings = TweenSettings {
-        ease: acacia_tween::TweenEase::out_back(3.).unwrap(),
+        ease: acacia_tween::Ease::out_back(3.).unwrap(),
         ..Default::default()
     };
     let handle = clip(canvas, first, "opacity", 0.)

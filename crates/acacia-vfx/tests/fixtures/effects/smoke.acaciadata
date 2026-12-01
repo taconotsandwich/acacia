@@ -37,14 +37,14 @@ octaves = 2
 
 [[modifiers]]
 type = "SizeOverLifetime"
-size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.6 }, { t = 1.0, value = 2.0 }] } }
+size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.6 }, { time = 1.0, value = 2.0 }] } }
 
 [[modifiers]]
 type = "ColorOverLifetime"
 color = { mode = "Gradient", gradient = { keys = [
-    { t = 0.0, value = [1.0, 1.0, 1.0, 0.0] },
-    { t = 0.2, value = [1.0, 1.0, 1.0, 1.0] },
-    { t = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
+    { time = 0.0, value = [1.0, 1.0, 1.0, 0.0] },
+    { time = 0.2, value = [1.0, 1.0, 1.0, 1.0] },
+    { time = 1.0, value = [1.0, 1.0, 1.0, 0.0] },
 ] } }
 
 [render]

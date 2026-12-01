@@ -1,9 +1,9 @@
 use super::*;
 use crate::clip::{BoneTrack, LoopMode};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::node::GraphNode;
 use crate::graph::parameter::ParameterLayout;
 use crate::skeleton::{BoneLodLevel, SkeletonLod};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 #[path = "constraints.rs"]
 mod constraints;
@@ -92,21 +92,15 @@ fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
     for bone in 0..bones {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(
+            translations: Curve::new(
                 vec![
-                    Keyframe {
-                        time: 0.0,
-                        value: Vec3::X * (bone as f32 + offset),
-                    },
-                    Keyframe {
-                        time: 2.0,
-                        value: Vec3::X * (bone as f32 + offset + 2.0),
-                    },
+                    CurveKey::new(0.0, Vec3::X * (bone as f32 + offset)),
+                    CurveKey::new(2.0, Vec3::X * (bone as f32 + offset + 2.0)),
                 ],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-            scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+            rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
         });
     }
     clip

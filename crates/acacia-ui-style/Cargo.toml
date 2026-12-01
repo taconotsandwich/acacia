@@ -14,7 +14,10 @@ test-support = []
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve" }
 acacia-ui-api = { path = "../acacia-ui-api" }
+acacia-value = { path = "../acacia-value" }
 cssparser = { workspace = true }
 selectors = { workspace = true }
 precomputed-hash = "=0.1.1"

@@ -1,11 +1,11 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
 #[cfg(all(test, feature = "runtime-render"))]
 use acacia_core::playback::PlaybackContribution;
 use acacia_core::playback::{PlaybackHandle, PlaybackResult};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::Handle;
 
 /// Every update advances by this binary fraction, so cursors add up exactly.
@@ -42,21 +42,15 @@ pub(in crate::systems) fn ramp(server: &mut AssetServer, duration: f32, loop_mod
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::new(0.0, height, 0.0),
-                },
-                Keyframe {
-                    time: duration,
-                    value: Vec3::new(duration, height, 0.0),
-                },
+                CurveKey::new(0.0, Vec3::new(0.0, height, 0.0)),
+                CurveKey::new(duration, Vec3::new(duration, height, 0.0)),
             ],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     super::assets::load(server, id, &clip);
     id

@@ -1,9 +1,9 @@
 use super::*;
 use crate::clip::{AnimationClip3D, BoneTrack};
 use crate::clip_source::LoadedClipSource;
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::pose::PoseBuffer;
 use crate::skeleton::SkeletonLod;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 #[test]
@@ -26,39 +26,21 @@ fn compact_retarget_preserves_ancestor_rotations_rest_offsets_and_scale() {
     for bone in 0..3 {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(
+            translations: Curve::new(
                 vec![
-                    Keyframe {
-                        time: 0.0,
-                        value: Vec3::X * (bone as f32 + 0.2),
-                    },
-                    Keyframe {
-                        time: 1.0,
-                        value: Vec3::Y * (bone as f32 + 0.7),
-                    },
+                    CurveKey::new(0.0, Vec3::X * (bone as f32 + 0.2)),
+                    CurveKey::new(1.0, Vec3::Y * (bone as f32 + 0.7)),
                 ],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            rotations: AnimationCurve::new(
+            rotations: Curve::new(
                 vec![
-                    Keyframe {
-                        time: 0.0,
-                        value: Quat::from_rotation_y(0.1 * bone as f32),
-                    },
-                    Keyframe {
-                        time: 1.0,
-                        value: Quat::from_rotation_z(0.8),
-                    },
+                    CurveKey::new(0.0, Quat::from_rotation_y(0.1 * bone as f32)),
+                    CurveKey::new(1.0, Quat::from_rotation_z(0.8)),
                 ],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            scales: AnimationCurve::new(
-                vec![Keyframe {
-                    time: 0.0,
-                    value: Vec3::splat(1.1),
-                }],
-                InterpolationMode::Linear,
-            ),
+            scales: Curve::new(vec![CurveKey::new(0.0, Vec3::splat(1.1))], CurveInterpolation::Linear),
         });
     }
     let loaded = LoadedClipSource::from_assets(

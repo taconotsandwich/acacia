@@ -2,8 +2,8 @@ use super::*;
 use acacia_animation3d::AnimationClip3D;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
-    MontageSectionDescriptor, MontageSource, SlotReplacement,
+    BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
+    MontageSource, SlotReplacement,
 };
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency,
@@ -12,6 +12,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;
+use acacia_curve::Ease;
 use acacia_import_core::typed_data::ACACIADATA_IMPORTER_ALGORITHM;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -40,7 +41,7 @@ fn descriptor(clip: AssetId, second_end: f32) -> MontageDescriptor {
     };
     let blend = |duration| BlendParams {
         duration,
-        curve: BlendCurve::EaseIn,
+        curve: Ease::InQuad,
     };
     MontageDescriptor {
         slot: "upper".into(),
@@ -151,7 +152,7 @@ fn an_authored_montage_imports_with_everything_it_authored() {
     assert_eq!(montage.slot, "upper");
     assert!(montage.root_motion);
     assert_eq!(montage.blend_in.duration, 0.25);
-    assert_eq!(montage.blend_out.curve, BlendCurve::EaseIn);
+    assert_eq!(montage.blend_out.curve, Ease::InQuad);
     assert_eq!(montage.blend_out_trigger, 0.125);
     assert_eq!(montage.interruption.replacement, SlotReplacement::Reject);
     assert_eq!(montage.interruption.on_owner_exit, PlaybackStop::Immediate);

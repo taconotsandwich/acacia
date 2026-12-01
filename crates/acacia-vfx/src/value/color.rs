@@ -22,19 +22,19 @@ pub enum ParticleColor {
     /// A gradient sampled at `x`.
     Gradient {
         /// The gradient.
-        gradient: Gradient<Vec4>,
+        gradient: Curve<Vec4>,
     },
     /// A random blend between two gradients sampled at `x`.
     TwoGradients {
         /// One bounding gradient.
-        min: Gradient<Vec4>,
+        min: Curve<Vec4>,
         /// The other bounding gradient.
-        max: Gradient<Vec4>,
+        max: Curve<Vec4>,
     },
     /// A color picked at a random point along a gradient (ignores `x`).
     RandomColor {
         /// The gradient to pick from.
-        gradient: Gradient<Vec4>,
+        gradient: Curve<Vec4>,
     },
     /// The current value of a declared `Color` parameter, scaled by
     /// `intensity` (RGB only; alpha is kept).
@@ -70,7 +70,7 @@ impl ParticleColor {
     }
 
     /// A gradient.
-    pub fn gradient(gradient: Gradient<Vec4>) -> Self {
+    pub fn gradient(gradient: Curve<Vec4>) -> Self {
         Self::Gradient { gradient }
     }
 
@@ -92,9 +92,8 @@ impl ParticleColor {
 
     /// Every number this color is authored with, for finiteness checks.
     pub(crate) fn authored_numbers(&self) -> Vec<f32> {
-        let gradient = |g: &Gradient<Vec4>| -> Vec<f32> {
-            g.keys()
-                .iter()
+        let gradient = |g: &Curve<Vec4>| -> Vec<f32> {
+            g.keyframes()
                 .flat_map(|key| key.value.to_array())
                 .collect()
         };
@@ -122,14 +121,14 @@ enum TaggedColor {
         random: RandomMode,
     },
     Gradient {
-        gradient: Gradient<Vec4>,
+        gradient: Curve<Vec4>,
     },
     TwoGradients {
-        min: Gradient<Vec4>,
-        max: Gradient<Vec4>,
+        min: Curve<Vec4>,
+        max: Curve<Vec4>,
     },
     RandomColor {
-        gradient: Gradient<Vec4>,
+        gradient: Curve<Vec4>,
     },
     Binding {
         parameter: String,
@@ -171,14 +170,14 @@ enum TaggedColorRef<'a> {
         random: &'a RandomMode,
     },
     Gradient {
-        gradient: &'a Gradient<Vec4>,
+        gradient: &'a Curve<Vec4>,
     },
     TwoGradients {
-        min: &'a Gradient<Vec4>,
-        max: &'a Gradient<Vec4>,
+        min: &'a Curve<Vec4>,
+        max: &'a Curve<Vec4>,
     },
     RandomColor {
-        gradient: &'a Gradient<Vec4>,
+        gradient: &'a Curve<Vec4>,
     },
     Binding {
         parameter: &'a str,

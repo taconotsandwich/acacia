@@ -1,6 +1,5 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
-using Acacia.Engine.Tweening;
 
 namespace Acacia.Engine.Cameras3D;
 
@@ -50,8 +49,42 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// <summary>Default blend duration, in seconds, when transitioning between VCams.</summary>
     public float DefaultBlendDuration = 2f;
 
+    [SerializeField, HideInInspector]
+    private uint _defaultBlendEaseTag = Ease.TagInOutQuad;
+
+    [SerializeField, HideInInspector]
+    private uint _defaultBlendEaseA;
+
+    [SerializeField, HideInInspector]
+    private uint _defaultBlendEaseB;
+
+    [SerializeField, HideInInspector]
+    private uint _defaultBlendEaseC;
+
+    [SerializeField, HideInInspector]
+    private uint _defaultBlendEaseD;
+
     /// <summary>Default easing curve applied to blends.</summary>
-    public Ease DefaultBlendEase = Ease.InOutQuad;
+    public Ease DefaultBlendEase
+    {
+        get => new(new FfiEase
+        {
+            Tag = _defaultBlendEaseTag,
+            A = _defaultBlendEaseA,
+            B = _defaultBlendEaseB,
+            C = _defaultBlendEaseC,
+            D = _defaultBlendEaseD,
+        });
+        set
+        {
+            FfiEase wire = value.Wire;
+            _defaultBlendEaseTag = wire.Tag;
+            _defaultBlendEaseA = wire.A;
+            _defaultBlendEaseB = wire.B;
+            _defaultBlendEaseC = wire.C;
+            _defaultBlendEaseD = wire.D;
+        }
+    }
 
     /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
     public CameraChannel ChannelMask = CameraChannel.Default;

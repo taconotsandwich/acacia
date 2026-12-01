@@ -1,43 +1,44 @@
+use acacia_curve::{Curve, CurveInterpolation};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::*;
 use crate::clip::MorphTrackKey;
-use crate::curve::CurveValue;
+use crate::clip::acl_curve::AclCurveValue;
 use crate::morph::scoped_morph_target_name;
 use crate::{ClipCompressionSettings, ClipSamplingScratch, LoadedClipSource, MorphTrack};
 
 fn source_clip() -> AnimationClip3D {
     let mut clip = AnimationClip3D::new(AssetId::new(), 127.0 / 30.0, 30.0);
-    let translations = AnimationCurve::new(
+    let translations = Curve::new(
         (0..128)
             .map(|i| {
                 let t = i as f32 / 30.0;
                 kf(t, Vec3::new(t * 0.3, t.sin(), 0.0))
             })
             .collect(),
-        InterpolationMode::Linear,
+        CurveInterpolation::Linear,
     );
-    let rotations = AnimationCurve::new(
+    let rotations = Curve::new(
         (0..128)
             .map(|i| {
                 let t = i as f32 / 30.0;
                 kf(t, Quat::from_rotation_y(t * 0.1))
             })
             .collect(),
-        InterpolationMode::Linear,
+        CurveInterpolation::Linear,
     );
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "smile".into(),
-        weights: AnimationCurve::new(
+        weights: Curve::new(
             (0..128).map(|i| kf(i as f32 / 30.0, (i as f32 * 0.02).sin())).collect(),
-            InterpolationMode::CubicSpline,
+            CurveInterpolation::CubicSpline,
         ),
     });
     clip.root_motion = Some(RootMotionTrack {
@@ -149,7 +150,7 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     );
     let mut malformed = source.clone();
     malformed.tracks.resident_mut().unwrap().bones[0].translations =
-        AnimationCurve::new(vec![kf(0.0, Vec3::NAN)], InterpolationMode::Linear);
+        Curve::new(vec![kf(0.0, Vec3::NAN)], CurveInterpolation::Linear);
     assert!(
         malformed
             .compressed(&Default::default())

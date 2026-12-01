@@ -1,9 +1,7 @@
 use acacia_core::{ClockId, ClockIdError};
+use acacia_curve::{Curve, Ease};
 
-use crate::{
-    error::{TweenError, validate_time},
-    tween_ease::TweenEase,
-};
+use crate::error::{TweenError, validate_time};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TweenCycleMode {
@@ -78,7 +76,9 @@ pub enum TweenConflictPolicy {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TweenSettings {
-    pub ease: TweenEase,
+    pub ease: Ease,
+    /// Optional normalized `[0, 1]` scalar curve that overrides [`Self::ease`] when set.
+    pub curve: Option<Curve<f32>>,
     pub repeat: crate::TweenRepeat,
     pub delay: f64,
     pub time_scale: f64,
@@ -90,7 +90,8 @@ pub struct TweenSettings {
 impl Default for TweenSettings {
     fn default() -> Self {
         Self {
-            ease: TweenEase::default(),
+            ease: Ease::Linear,
+            curve: None,
             repeat: crate::TweenRepeat::ONCE,
             delay: 0.0,
             time_scale: 1.0,
@@ -102,10 +103,23 @@ impl Default for TweenSettings {
 }
 
 impl TweenSettings {
+    /// Sample this tween's configured ease or normalized override curve at progress `t`.
+    #[inline(always)]
+    pub fn evaluate(&self, t: f32) -> f32 {
+        match &self.curve {
+            Some(curve) => curve.sample(t),
+            None => self.ease.evaluate(t),
+        }
+    }
+
     #[inline(always)]
     pub fn validate(&self, duration: f64) -> Result<(), TweenError> {
         validate_time(self.delay)?;
         validate_time(self.time_scale)?;
+        self.ease.validate().map_err(|_| TweenError::InvalidValue)?;
+        if let Some(curve) = &self.curve {
+            curve.validate_normalized().map_err(|_| TweenError::InvalidValue)?;
+        }
         if duration.is_nan() || duration < 0.0 || (duration == 0.0 && self.repeat.legs == 0) {
             return Err(TweenError::InvalidTime);
         }

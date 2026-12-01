@@ -1,8 +1,6 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
-using Acacia.Engine.Tweening;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;
 
 namespace Acacia.Engine.Timeline;
@@ -302,24 +300,24 @@ public static partial class TimelineTomlLoader
         float duration,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        InterpolationMode interpolation = TimelineCurveClip<T>.IsDiscreteValue
+        CurveInterpolation interpolation = TimelineCurveClip<T>.IsDiscreteValue
             ? ReadDiscreteInterpolation(clipEntry)
             : ReadInterpolationMode(clipEntry);
-        var keyframes = new List<Keyframe<T>>();
+        var keyframes = new List<CurveKey<T>>();
         foreach (var keyframe in ReadTableList(clipEntry, "keyframes"))
         {
             RejectUnknownKeys(keyframe, "time", "value");
-            keyframes.Add(new Keyframe<T>(ReadFloat(keyframe, "time"), readValue(keyframe, "value")));
+            keyframes.Add(new CurveKey<T>(ReadFloat(keyframe, "time"), readValue(keyframe, "value")));
         }
-        return new TimelineCurveClip<T>(id, startTime, duration, new AnimationCurve<T>(keyframes, interpolation));
+        return new TimelineCurveClip<T>(id, startTime, duration, new Curve<T>(keyframes, interpolation));
     }
 
     // A discrete value only steps, so its clips may leave the mode out.
-    private static InterpolationMode ReadDiscreteInterpolation(IReadOnlyDictionary<string, object?> clipEntry)
+    private static CurveInterpolation ReadDiscreteInterpolation(IReadOnlyDictionary<string, object?> clipEntry)
     {
-        if (!clipEntry.TryGetValue("interpolation", out var raw) || raw is null) return InterpolationMode.Step;
-        if (raw is string name && DataValueReader.TryParseEnum(name, out InterpolationMode mode)
-            && mode == InterpolationMode.Step)
+        if (!clipEntry.TryGetValue("interpolation", out var raw) || raw is null) return CurveInterpolation.Step;
+        if (raw is string name && DataValueReader.TryParseEnum(name, out CurveInterpolation mode)
+            && mode == CurveInterpolation.Step)
             return mode;
         throw new FormatException($"timeline TOML: 'interpolation' must be Step for a discrete value (got '{raw}')");
     }

@@ -168,8 +168,7 @@ impl Playback {
                     remainder(active_time, node.duration) / node.duration
                 };
                 let fraction = if reverse { 1. - progress } else { progress };
-                time.content =
-                    super::warp::TimeWarp::sample(&node.settings.ease, fraction, mirror_ease) * node.duration;
+                time.content = super::warp::TimeWarp::sample(&node.settings, fraction, mirror_ease) * node.duration;
             }
             self.times[index] = Some(time);
             if endpoint.is_some_and(|group| index < group || index >= self.nodes[group].subtree_end) {
@@ -216,7 +215,7 @@ impl Playback {
                 ..
             } = &node.content
             {
-                let ease = |t| node.settings.ease.sample(t);
+                let ease = |t| node.settings.evaluate(t);
                 let progress = if time.mirror_ease {
                     1.0 - ease(1.0 - time.fraction)
                 } else {

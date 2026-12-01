@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 
 namespace Acacia.Engine.Tests;
@@ -51,14 +50,14 @@ internal static class TimelineTestHelpers
         string id,
         float startTime,
         float duration,
-        AnimationCurve<T> curve) =>
+        Curve<T> curve) =>
         new(new TimelineClipId(id), startTime, duration, curve);
 
     internal static TimelineAnimationOverrideClip AnimationOverrideClip(
         string id,
         float startTime,
         float duration,
-        AnimationCurve<float> curve,
+        Curve<float> curve,
         string parameterName) =>
         new(new TimelineClipId(id), startTime, duration, curve, parameterName);
 

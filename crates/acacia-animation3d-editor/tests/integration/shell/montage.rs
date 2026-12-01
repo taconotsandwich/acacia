@@ -1,8 +1,7 @@
 use super::*;
-use acacia_animation3d_editor::montage_authoring::{
-    BlendCurve, Montage, MontageEditorSnapshot, PlaybackStop, SlotReplacement,
-};
+use acacia_animation3d_editor::montage_authoring::{Montage, MontageEditorSnapshot, PlaybackStop, SlotReplacement};
 use acacia_core::Asset;
+use acacia_curve::Ease;
 use acacia_editor::session::EditorSession;
 use acacia_ui_api::UiElementId;
 use acacia_ui_script::UiPresentationCommands;
@@ -249,9 +248,9 @@ fn every_montage_setting_is_authored_in_the_panel_and_saved_only_by_apply() {
     assert_eq!(descriptor.slot, "upper");
     assert!(descriptor.root_motion);
     assert_eq!(descriptor.blend_in.duration, 0.5);
-    assert_eq!(descriptor.blend_in.curve, BlendCurve::EaseIn);
+    assert_eq!(descriptor.blend_in.curve, Ease::InQuad);
     assert_eq!(descriptor.blend_out.duration, 0.25);
-    assert_eq!(descriptor.blend_out.curve, BlendCurve::EaseOut);
+    assert_eq!(descriptor.blend_out.curve, Ease::OutQuad);
     assert_eq!(descriptor.blend_out_trigger, 0.125);
     assert_eq!(descriptor.interruption.replacement, SlotReplacement::Cut);
     assert_eq!(descriptor.interruption.on_owner_exit, PlaybackStop::Immediate);

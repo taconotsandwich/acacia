@@ -1,5 +1,6 @@
 use super::*;
 use acacia_animation3d::{AnimationClip3D, ClipCompressionSettings};
+use acacia_curve::{CurveInterpolation, CurveKey};
 
 #[test]
 fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
@@ -8,10 +9,7 @@ fn emitted_clip_keeps_quantized_storage_through_runtime_decode() {
     doc.animations[0].bone_tracks[0].translations = (0..128)
         .map(|index| {
             let time = index as f32 / 127.0;
-            ModelKeyframe {
-                time,
-                value: Vec3::new(time.sin(), time.cos(), 0.0),
-            }
+            CurveKey::new(time, Vec3::new(time.sin(), time.cos(), 0.0))
         })
         .collect();
     let read_clip = |settings: &ModelImportSettings| {
@@ -55,12 +53,9 @@ fn model_overrides_apply_to_sparse_clips_without_hiding_unknown_tracks() {
         target_name: "smile".into(),
         target_bone_index: 0,
         weights: (0..128)
-            .map(|index| ModelKeyframe {
-                time: index as f32 / 127.0,
-                value: index as f32 / 127.0,
-            })
+            .map(|index| CurveKey::new(index as f32 / 127.0, index as f32 / 127.0))
             .collect(),
-        interpolation: ModelInterpolation::Linear,
+        interpolation: CurveInterpolation::Linear,
     });
     let mut settings = no_lod_settings();
     settings.animation_compression.bone_tracks.insert(
@@ -134,10 +129,7 @@ fn bone_override_follows_its_bone_when_reimport_inserts_a_bone() {
                 translations: (0..128)
                     .map(|index| {
                         let time = index as f32 / 127.0;
-                        ModelKeyframe {
-                            time,
-                            value: Vec3::new((time * (bone + 1) as f32).sin(), time.cos(), 0.0),
-                        }
+                        CurveKey::new(time, Vec3::new((time * (bone + 1) as f32).sin(), time.cos(), 0.0))
                     })
                     .collect(),
                 ..template.clone()

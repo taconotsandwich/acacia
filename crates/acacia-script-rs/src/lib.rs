@@ -242,10 +242,11 @@ pub use storage::{ScriptStorageError, register_script_components};
 pub use teardown::{detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown};
 pub use transitions::install_native_script_activity_observer;
 
-// Canonical core color, geometry, and pose value types shared with C#.
+// Canonical core color, geometry, curve, and pose value types shared with C#.
 pub use acacia_core::{
     Aabb2D, Aabb3D, BoundsInt, Color, Color32, Frustum, NodePose2D, NodePose3D, Plane, Rect, RectInt, SkinInfluence,
 };
+pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition, ValueCurve};
 
 // Re-exported so downstream scripts refer to the one shared identity type,
 // never a second copy.

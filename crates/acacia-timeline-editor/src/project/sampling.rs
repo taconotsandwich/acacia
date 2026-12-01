@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_animation3d::{AnimationCurve, InterpolationMode, Keyframe};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document};
 use acacia_editor::state::{EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components};
 use acacia_node::NodeFile;
@@ -10,16 +10,13 @@ use super::descriptor::{TimelineTrackDescriptor, timeline_track_descriptor};
 use super::timeline_number;
 
 /// A clip parsed for sampling: its placement on the lane plus the value curve.
-struct TimelineSampleClip<V>
-where
-    V: serde::Serialize,
-{
+struct TimelineSampleClip<V> {
     start: f32,
     duration: f32,
     speed: f32,
     blend_in: f32,
     blend_out: f32,
-    curve: AnimationCurve<V>,
+    curve: Curve<V>,
 }
 
 /// Local time inside a clip after its speed multiplier (C# `ClipLocalTime`).
@@ -77,11 +74,11 @@ fn timeline_clip_blend_weight(start: f32, duration: f32, blend_in: f32, blend_ou
 
 /// Parse a clip's `interpolation` key into a curve interpolation mode, defaulting
 /// to `Linear` (the C# loader's default).
-fn timeline_interpolation_mode(clip: &acacia_binary::Table) -> InterpolationMode {
+fn timeline_interpolation_mode(clip: &acacia_binary::Table) -> CurveInterpolation {
     match clip.get("interpolation").and_then(acacia_binary::Value::as_str) {
-        Some("Step") => InterpolationMode::Step,
-        Some("CubicSpline") => InterpolationMode::CubicSpline,
-        _ => InterpolationMode::Linear,
+        Some("Step") => CurveInterpolation::Step,
+        Some("CubicSpline") => CurveInterpolation::CubicSpline,
+        _ => CurveInterpolation::Linear,
     }
 }
 
@@ -125,7 +122,7 @@ fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> O
         {
             value[index] = component;
         }
-        keyframes.push(Keyframe { time, value });
+        keyframes.push(CurveKey::new(time, value));
     }
     if keyframes.is_empty() {
         return None;
@@ -137,7 +134,7 @@ fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> O
         speed,
         blend_in,
         blend_out,
-        curve: AnimationCurve::new(keyframes, timeline_interpolation_mode(clip)),
+        curve: Curve::new(keyframes, timeline_interpolation_mode(clip)),
     })
 }
 
@@ -149,10 +146,10 @@ fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampl
         let table = keyframe.as_table()?;
         let time = timeline_number(table.get("time"));
         let components = timeline_value_components(table.get("value"), 4)?;
-        keyframes.push(Keyframe {
+        keyframes.push(CurveKey::new(
             time,
-            value: Quat::from_xyzw(components[0], components[1], components[2], components[3]),
-        });
+            Quat::from_xyzw(components[0], components[1], components[2], components[3]),
+        ));
     }
     if keyframes.is_empty() {
         return None;
@@ -164,7 +161,7 @@ fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampl
         speed,
         blend_in,
         blend_out,
-        curve: AnimationCurve::new(keyframes, timeline_interpolation_mode(clip)),
+        curve: Curve::new(keyframes, timeline_interpolation_mode(clip)),
     })
 }
 
@@ -174,10 +171,7 @@ fn timeline_active_clips<V>(
     clips: &[acacia_binary::Value],
     time: f32,
     parse: impl Fn(&acacia_binary::Table) -> Option<TimelineSampleClip<V>>,
-) -> Vec<(TimelineSampleClip<V>, f32)>
-where
-    V: serde::Serialize,
-{
+) -> Vec<(TimelineSampleClip<V>, f32)> {
     let mut active = Vec::new();
     for clip_value in clips {
         let Some(clip_table) = clip_value.as_table() else {

@@ -9,11 +9,11 @@
 //! is for: nothing else pairs the lists up, so there is one normalization
 //! rather than one per reader.
 
+use acacia_curve::Ease;
 use acacia_ui_api::UiPropertyId;
 use serde::{Deserialize, Serialize};
 
 use crate::computed::ComputedStyle;
-use crate::property::TimingFunction;
 
 /// The longhands one entry of `transition-property` moves.
 ///
@@ -49,7 +49,7 @@ pub struct Transition<'a> {
     /// the movement already in progress.
     pub delay_secs: f32,
     /// How the movement is paced.
-    pub timing_function: TimingFunction,
+    pub timing_function: Ease,
 }
 
 impl Transition<'_> {
@@ -76,7 +76,7 @@ impl Transition<'_> {
 /// keep it from being.
 const INITIAL_DURATION_SECS: f32 = 0.0;
 const INITIAL_DELAY_SECS: f32 = 0.0;
-const INITIAL_TIMING_FUNCTION: TimingFunction = TimingFunction::Ease;
+const INITIAL_TIMING_FUNCTION: Ease = Ease::EASE;
 
 /// The transitions `style` declares: one per entry of `transition-property`,
 /// with the other three lists cycled to its length.

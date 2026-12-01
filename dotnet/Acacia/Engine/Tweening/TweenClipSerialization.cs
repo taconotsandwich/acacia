@@ -8,7 +8,10 @@ internal static class TweenClipSerialization
     internal static unsafe TweenClip Read(ReadOnlySpan<byte> data)
     {
         if (data.Length == 0 || data.Length > 16 * 1024 * 1024)
-            throw TweenErrors.Create(TweenError.InvalidComposition, "A serialized clip must contain at most 16 MiB.", nameof(data));
+            throw TweenErrors.Create(
+                TweenError.InvalidComposition,
+                "A serialized clip must contain at most 16 MiB.",
+                nameof(data));
         fixed (byte* bytes = data)
             TweenLease.Check(NativeMethods.acacia_tween_clip_validate_definition((IntPtr)bytes, (uint)data.Length));
         // Validation and semantics are shared with Rust. Rebuild the immutable
@@ -65,10 +68,18 @@ internal static class TweenClipSerialization
                     return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), prop.Value[2].GetSingle(), 0);
                 case "vec4":
                     shape = ValueShape.Vec4;
-                    return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), prop.Value[2].GetSingle(), prop.Value[3].GetSingle());
+                    return new(
+                        prop.Value[0].GetSingle(),
+                        prop.Value[1].GetSingle(),
+                        prop.Value[2].GetSingle(),
+                        prop.Value[3].GetSingle());
                 case "quat":
                     shape = ValueShape.Quat;
-                    return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), prop.Value[2].GetSingle(), prop.Value[3].GetSingle());
+                    return new(
+                        prop.Value[0].GetSingle(),
+                        prop.Value[1].GetSingle(),
+                        prop.Value[2].GetSingle(),
+                        prop.Value[3].GetSingle());
                 case "color":
                     shape = ValueShape.Color;
                     return new(
@@ -125,35 +136,16 @@ internal static class TweenClipSerialization
                 _ => TweenClock.Manual,
             }
             : TweenClock.Named(clockJson.GetString()!);
+        Curve<float>? curve = value.TryGetProperty("curve", out var curveEl) && curveEl.ValueKind != JsonValueKind.Null
+            ? Curve<float>.ReadScalarJson(curveEl)
+            : null;
         return new() {
-            Ease = ReadEase(value.GetProperty("ease")), Repeat = repeat,
+            Ease = Ease.ReadJson(value.GetProperty("ease")),
+            Curve = curve,
+            Repeat = repeat,
             Delay = value.GetProperty("delay").GetDouble(), TimeScale = value.GetProperty("time_scale").GetDouble(),
             Clock = clock, UpdatePhase = (TweenUpdatePhase)value.GetProperty("update_phase").GetByte(),
             Conflict = (TweenConflictPolicy)value.GetProperty("conflict").GetByte(),
         };
-    }
-
-    private static TweenEase ReadEase(JsonElement value)
-    {
-        if (value.ValueKind == JsonValueKind.Number) return TweenEase.BuiltIn((Ease)value.GetByte());
-        string kind = value.GetProperty("kind").GetString()!;
-        return kind switch {
-            "built_in" => TweenEase.BuiltIn((Ease)value.GetProperty("ease").GetByte()),
-            "in_back" => TweenEase.InBack(value.GetProperty("overshoot").GetSingle()),
-            "out_back" => TweenEase.OutBack(value.GetProperty("overshoot").GetSingle()),
-            "in_out_back" => TweenEase.InOutBack(value.GetProperty("overshoot").GetSingle()),
-            "in_elastic" => TweenEase.InElastic(value.GetProperty("amplitude").GetSingle(), value.GetProperty("period").GetSingle()),
-            "out_elastic" => TweenEase.OutElastic(value.GetProperty("amplitude").GetSingle(), value.GetProperty("period").GetSingle()),
-            "in_out_elastic" => TweenEase.InOutElastic(value.GetProperty("amplitude").GetSingle(), value.GetProperty("period").GetSingle()),
-            _ => ReadCurve(value),
-        };
-    }
-
-    private static TweenEase ReadCurve(JsonElement value)
-    {
-        var keys = value.GetProperty("keys").EnumerateArray()
-            .Select(key => new TweenCurveKey(key[0].GetSingle(), key[1].GetSingle(), key[2].GetSingle(), key[3].GetSingle())).ToArray();
-        using var curve = TweenCurve.Create(keys, (TweenCurveInterpolation)value.GetProperty("interpolation").GetByte());
-        return TweenEase.Curve(curve);
     }
 }

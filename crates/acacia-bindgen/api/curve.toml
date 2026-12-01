@@ -1,0 +1,125 @@
+[[types]]
+name = "StepPosition"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["JumpStart", "JumpEnd", "JumpNone", "JumpBoth"]
+doc = "Where an Ease::Steps curve jumps within each step interval."
+
+[[types]]
+name = "EaseDirection"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["In", "Out", "InOut"]
+doc = "Direction of parameterized Back or Elastic easing curves."
+
+[[types]]
+name = "CurveInterpolation"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Step", "Linear", "CubicSpline", "CubicHermite"]
+doc = "Interpolation strategy applied between consecutive keyframes in a Curve<T>."
+
+[[types]]
+name = "FfiEase"
+kind = "struct"
+fields = [
+    { name = "tag", type = "u32" },
+    { name = "a", type = "u32" },
+    { name = "b", type = "u32" },
+    { name = "c", type = "u32" },
+    { name = "d", type = "u32" },
+]
+
+[[types]]
+name = "FfiCurveValue"
+kind = "struct"
+fields = [
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+
+[[types]]
+name = "FfiCurveKey"
+kind = "struct"
+fields = [
+    { name = "time", type = "f32" },
+    { name = "value", type = "FfiCurveValue" },
+    { name = "in_tangent", type = "FfiCurveValue" },
+    { name = "out_tangent", type = "FfiCurveValue" },
+    { name = "ease", type = "FfiEase" },
+    { name = "flags", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_curve_ease_evaluate"
+returns = "StatusCode"
+params = [
+    { name = "ease", type = "FfiEase" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut f32" },
+]
+doc = "Validate and evaluate an Ease curve at normalized time in [0, 1]."
+
+[[functions]]
+name = "acacia_curve_ease_validate"
+returns = "StatusCode"
+params = [
+    { name = "ease", type = "FfiEase" },
+]
+doc = "Validate an Ease specification."
+
+[[functions]]
+name = "acacia_curve_validate_keys"
+returns = "StatusCode"
+params = [
+    { name = "keys", type = "*const FfiCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "shape", type = "u8" },
+    { name = "normalized", type = "u8" },
+]
+doc = "Validate typed Curve keys (finite, strictly increasing, bounded Hermite extrema)."
+
+[[functions]]
+name = "acacia_curve_sample"
+returns = "StatusCode"
+params = [
+    { name = "keys", type = "*const FfiCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "shape", type = "u8" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut FfiCurveValue" },
+]
+doc = "Evaluate a typed Curve at time using the engine's canonical curve evaluator."
+
+[[functions]]
+name = "acacia_curve_step_index"
+returns = "StatusCode"
+params = [
+    { name = "times", type = "*const f32" },
+    { name = "count", type = "u32" },
+    { name = "time", type = "f32" },
+    { name = "out_index", type = "*mut u32" },
+]
+doc = "Compute the glTF STEP key index for a sorted timestamp slice."
+
+[[functions]]
+name = "acacia_curve_find_segment"
+returns = "StatusCode"
+params = [
+    { name = "times", type = "*const f32" },
+    { name = "count", type = "u32" },
+    { name = "time", type = "f32" },
+    { name = "out_lower", type = "*mut u32" },
+    { name = "out_alpha", type = "*mut f32" },
+]
+doc = "Binary-search a sorted timestamp slice for the segment containing time."

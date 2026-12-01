@@ -110,17 +110,17 @@ fn tracks_timing_and_transition_targets_reach_the_cascade() {
     let timings = list(
         &mut arena,
         &[
-            UiTimingFunction::new(UiTimingFunctionData::EaseIn),
-            UiTimingFunction::new(UiTimingFunctionData::Steps(UiSteps {
+            UiEase::from(acacia_curve::Ease::EASE_IN),
+            UiEase::from(acacia_curve::Ease::Steps {
                 count: 4,
-                position: UiStepPosition::JumpBoth,
-            })),
-            UiTimingFunction::new(UiTimingFunctionData::CubicBezier(UiCubicBezier {
+                position: acacia_curve::StepPosition::JumpBoth,
+            }),
+            UiEase::from(acacia_curve::Ease::CubicBezier {
                 x1: 0.2,
                 y1: -0.5,
                 x2: 0.7,
                 y2: 1.5,
-            })),
+            }),
         ],
     );
     equivalent(
@@ -340,14 +340,12 @@ fn malformed_compound_payloads_are_refused_before_writing() {
     );
     let timing = list(
         &mut arena,
-        &[UiTimingFunction::new(UiTimingFunctionData::CubicBezier(
-            UiCubicBezier {
-                x1: 1.5,
-                y1: 0.0,
-                x2: 0.5,
-                y2: 1.0,
-            },
-        ))],
+        &[UiEase::from(acacia_curve::Ease::CubicBezier {
+            x1: 1.5,
+            y1: 0.0,
+            x2: 0.5,
+            y2: 1.0,
+        })],
     );
     assert_eq!(
         descriptor_by_name("animation-timing-function")

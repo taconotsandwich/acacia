@@ -1,11 +1,12 @@
 use super::*;
-use crate::curve::{InterpolationMode, Keyframe};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Mat4;
 
+mod acl_curve;
 mod compression;
 
-fn kf<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
-    Keyframe { time, value }
+fn kf<T>(time: f32, value: T) -> CurveKey<T> {
+    CurveKey::new(time, value)
 }
 
 fn make_skeleton(bone_count: u16) -> Skeleton {
@@ -94,15 +95,15 @@ fn test_sample_writes_animated_bones_only() {
     let mut clip = make_clip(1.0, LoopMode::Once);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(5.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        scales: AnimationCurve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], InterpolationMode::Linear),
+        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear),
     });
 
     clip.sample(0.5, &skel, &mut output).unwrap();
@@ -139,12 +140,12 @@ fn sample_partial_trs_track_preserves_rest_pose_components() {
     let mut clip = make_clip(1.0, LoopMode::Once);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::new(1.0, 2.0, 3.0)), kf(1.0, Vec3::new(5.0, 2.0, 3.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
 
     clip.sample(0.5, &skel, &mut output).unwrap();
@@ -162,12 +163,12 @@ fn stepped_clip_holds_each_key_from_its_time_through_the_end() {
     let mut clip = make_clip(1.0, LoopMode::Once);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(0.5, Vec3::X), kf(1.0, Vec3::Y)],
-            InterpolationMode::Step,
+            CurveInterpolation::Step,
         ),
-        rotations: AnimationCurve::new(vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)], InterpolationMode::Step),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Step),
+        rotations: Curve::new(vec![kf(0.0, Quat::IDENTITY), kf(1.0, turned)], CurveInterpolation::Step),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Step),
     });
 
     for (loop_mode, time, translation, rotation) in [
@@ -190,15 +191,15 @@ fn test_animation_clip_loader_round_trip() {
     let mut clip = make_clip(1.0, LoopMode::Once);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(2.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        scales: AnimationCurve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], InterpolationMode::Linear),
+        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear),
     });
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
@@ -237,17 +238,17 @@ fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
 #[test]
 fn test_root_motion_delta() {
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![
                 kf(0.0, Vec3::ZERO),
                 kf(1.0, Vec3::new(2.0, 0.0, 0.0)),
                 kf(2.0, Vec3::new(4.0, 0.0, 0.0)),
             ],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(2.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 
@@ -265,13 +266,13 @@ fn test_root_motion_delta() {
 fn test_root_motion_delta_loop_crossing() {
     // Linear motion from (0,0,0) at t=0 to (4,0,0) at t=2.
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(2.0, Vec3::new(4.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(2.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 
@@ -286,13 +287,13 @@ fn test_root_motion_delta_loop_crossing() {
 #[test]
 fn test_root_motion_delta_raw_full_loop() {
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 
@@ -305,13 +306,13 @@ fn test_root_motion_delta_raw_full_loop() {
 #[test]
 fn test_root_motion_delta_raw_reverse_loop() {
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 
@@ -324,16 +325,16 @@ fn test_root_motion_delta_raw_reverse_loop() {
 #[test]
 fn test_root_motion_delta_raw_composes_rotated_loop_translation() {
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![
                 kf(0.0, Quat::IDENTITY),
                 kf(1.0, Quat::from_rotation_y(std::f32::consts::PI)),
             ],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 
@@ -352,16 +353,16 @@ fn test_root_motion_delta_raw_composes_rotated_loop_translation() {
 #[test]
 fn test_root_motion_delta_once_uses_relative_transform_space() {
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![
                 kf(0.0, Quat::IDENTITY),
                 kf(1.0, Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
             ],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 
@@ -376,13 +377,13 @@ fn test_root_motion_delta_once_uses_relative_transform_space() {
 fn test_root_motion_delta_raw_loop_uses_start_relative_transform_space() {
     let start_rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     let root_motion = RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, start_rotation), kf(1.0, start_rotation)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     };
 

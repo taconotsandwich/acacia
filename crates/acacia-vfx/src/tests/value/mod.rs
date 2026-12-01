@@ -1,5 +1,5 @@
 use super::*;
-use crate::curve::CurveKey;
+use acacia_curve::CurveKey;
 
 /// Parse `v = <source>` through the engine's binary value model, the path the
 /// asset loader takes.
@@ -63,14 +63,17 @@ fn tables_dispatch_on_mode() {
 #[test]
 fn curves_default_their_multiplier_to_one_and_sort_their_keys() {
     let value = parse::<ParticleValue<f32>>(
-        r#"{ mode = "Curve", curve = { keys = [{ t = 1.0, value = 0.0 }, { t = 0.0, value = 2.0 }] } }"#,
+        r#"{ mode = "Curve", curve = { keys = [{ time = 1.0, value = 0.0 }, { time = 0.0, value = 2.0 }] } }"#,
     )
     .unwrap();
     let ParticleValue::Curve { curve, multiplier } = value else {
         panic!("expected a curve, got {value:?}");
     };
     assert_eq!(multiplier, 1.0);
-    assert_eq!(curve.keys(), &[CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]);
+    assert_eq!(
+        curve.as_keys().unwrap(),
+        &[CurveKey::new(0.0, 2.0), CurveKey::new(1.0, 0.0)]
+    );
 }
 
 #[test]
@@ -124,7 +127,7 @@ fn every_mode_round_trips() {
         assert_eq!(round_trip(&value), value);
     }
 
-    let gradient = Gradient::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]);
+    let gradient = Curve::from_pairs([(0.0, Vec4::ONE), (1.0, Vec4::ZERO)]);
     let colors = vec![
         ParticleColor::Constant(Vec4::new(1.0, 0.0, 0.0, 1.0)),
         ParticleColor::Range {

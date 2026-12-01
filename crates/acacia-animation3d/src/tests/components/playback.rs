@@ -1,14 +1,15 @@
 use super::*;
 use crate::graph::parameter::ParameterLayout;
-use crate::montage::{BlendCurve, BlendParams, MontagePhase, MontageSection};
+use crate::montage::{BlendParams, MontagePhase, MontageSection};
 use acacia_core::playback::PLAYBACK_RESULT_RETENTION;
+use acacia_curve::Ease;
 
 const ID: AssetId = AssetId::NIL;
 
 fn blend(duration: f32) -> BlendParams {
     BlendParams {
         duration,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     }
 }
 

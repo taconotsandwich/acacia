@@ -137,7 +137,7 @@ internal sealed class CameraBlendCore<TState>
 
         _elapsed += dt;
         float t = Math.Clamp(_elapsed / _duration, 0f, 1f);
-        float eased = EaseEvaluator.Evaluate(_ease, t);
+        float eased = _ease.Evaluate(t);
         _output = _lerp(in _from, in _target, eased);
 
         if (t >= 1f)

@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use acacia_curve::Ease;
+
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
@@ -10,8 +12,8 @@ use crate::property::{
     LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
     OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle,
     ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth,
-    TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
+    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -181,7 +183,7 @@ pub struct ComputedStyle {
     pub transition_delay: Vec<f32>,
     /// CSS `transition-timing-function`: how each declared movement is paced.
     /// Never empty, and cycled the same way.
-    pub transition_timing_function: Vec<TimingFunction>,
+    pub transition_timing_function: Vec<Ease>,
 
     /// CSS `animation-name`: which `@keyframes` rule each animation this
     /// element declares runs, with `None` for the `none` keyword. The list's
@@ -203,7 +205,7 @@ pub struct ComputedStyle {
     pub animation_play_state: Vec<PlayState>,
     /// CSS `animation-timing-function`: the pacing each animation gives a key
     /// that states none of its own.
-    pub animation_timing_function: Vec<TimingFunction>,
+    pub animation_timing_function: Vec<Ease>,
     pub background_image: BackgroundImage,
     pub background_size: BackgroundSize,
     pub background_position: BackgroundPosition,
@@ -413,7 +415,7 @@ impl Default for ComputedStyle {
             transition_property: vec![TransitionTarget::All],
             transition_duration: vec![0.0],
             transition_delay: vec![0.0],
-            transition_timing_function: vec![TimingFunction::Ease],
+            transition_timing_function: vec![Ease::EASE],
             animation_name: vec![None],
             animation_duration: vec![0.0],
             animation_delay: vec![0.0],
@@ -421,7 +423,7 @@ impl Default for ComputedStyle {
             animation_direction: vec![PlaybackDirection::Normal],
             animation_fill_mode: vec![FillMode::None],
             animation_play_state: vec![PlayState::Running],
-            animation_timing_function: vec![TimingFunction::Ease],
+            animation_timing_function: vec![Ease::EASE],
             background_image: BackgroundImage::None,
             background_size: BackgroundSize::default(),
             background_position: BackgroundPosition::default(),

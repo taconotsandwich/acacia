@@ -1,13 +1,12 @@
 use super::*;
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::skeleton::{BoneTransform, Skeleton};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::{Mat4, Quat, Vec3};
-use serde::Serialize;
 use std::sync::Arc;
 
-fn kf<T: Serialize>(time: f32, value: T) -> Keyframe<T> {
-    Keyframe { time, value }
+fn kf<T>(time: f32, value: T) -> CurveKey<T> {
+    CurveKey::new(time, value)
 }
 
 fn test_skeleton() -> Skeleton {
@@ -31,15 +30,15 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::new(1.0, 0.0, 0.0))],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(
+        rotations: Curve::new(
             vec![kf(0.0, Quat::IDENTITY), kf(1.0, Quat::IDENTITY)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        scales: AnimationCurve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], InterpolationMode::Linear),
+        scales: Curve::new(vec![kf(0.0, Vec3::ONE), kf(1.0, Vec3::ONE)], CurveInterpolation::Linear),
     });
     clip
 }
@@ -185,11 +184,11 @@ fn once_clip_trajectory_stops_at_the_last_root_position() {
     let skeleton = test_skeleton();
     let mut clip = moving_clip(skeleton_id, LoopMode::Once);
     clip.root_motion = Some(RootMotionTrack {
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![kf(0.0, Vec3::ZERO), kf(1.0, Vec3::Z * 2.0)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     let clips = bind(skeleton_id, vec![clip]);
     let db = build_database(skeleton_id, &skeleton, &clips, &config(vec![0.25, 0.75])).unwrap();

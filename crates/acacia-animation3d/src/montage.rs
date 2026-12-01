@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
+use acacia_curve::Ease;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use crate::clip_source::ClipSource;
@@ -12,56 +13,13 @@ mod source;
 pub use source::{InvalidMontage, MontageDescriptor, MontageEventDescriptor, MontageSectionDescriptor, MontageSource};
 
 // ---------------------------------------------------------------------------
-// BlendCurve
-// ---------------------------------------------------------------------------
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[repr(u8)]
-pub enum BlendCurve {
-    #[default]
-    Linear = 0,
-    EaseIn = 1,
-    EaseOut = 2,
-    EaseInOut = 3,
-}
-
-impl BlendCurve {
-    pub fn from_raw(raw: u8) -> Option<Self> {
-        match raw {
-            0 => Some(Self::Linear),
-            1 => Some(Self::EaseIn),
-            2 => Some(Self::EaseOut),
-            3 => Some(Self::EaseInOut),
-            _ => None,
-        }
-    }
-
-    /// Evaluate the curve at parameter `t` (expected in 0..=1).
-    pub fn evaluate(&self, t: f32) -> f32 {
-        let t = t.clamp(0.0, 1.0);
-        match self {
-            BlendCurve::Linear => t,
-            BlendCurve::EaseIn => t * t,
-            BlendCurve::EaseOut => t * (2.0 - t),
-            BlendCurve::EaseInOut => {
-                if t < 0.5 {
-                    2.0 * t * t
-                } else {
-                    -1.0 + (4.0 - 2.0 * t) * t
-                }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
 // BlendParams
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct BlendParams {
     pub duration: f32,
-    pub curve: BlendCurve,
+    pub curve: Ease,
 }
 
 // ---------------------------------------------------------------------------

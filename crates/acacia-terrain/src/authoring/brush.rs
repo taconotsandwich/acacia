@@ -127,39 +127,14 @@ impl BrushFalloff {
         let t = normalised_distance.clamp(0.0, 1.0);
         match self {
             BrushFalloff::Linear => 1.0 - t,
-            BrushFalloff::Smooth => {
-                // smoothstep(1, 0, t) == smoothstep(0, 1, 1 - t).
-                let u = 1.0 - t;
-                u * u * (3.0 - 2.0 * u)
-            }
+            BrushFalloff::Smooth => acacia_curve::Ease::SMOOTH_STEP.evaluate(1.0 - t),
             BrushFalloff::Constant => 1.0,
-            BrushFalloff::Custom(samples) => evaluate_custom(samples, t),
-        }
-    }
-}
-
-fn evaluate_custom(samples: &[(f32, f32)], t: f32) -> f32 {
-    debug_assert!(!samples.is_empty(), "validated in try_custom");
-    if t <= samples[0].0 {
-        return samples[0].1;
-    }
-    if t >= samples[samples.len() - 1].0 {
-        return samples[samples.len() - 1].1;
-    }
-    // Linear search is fine — MAX_CUSTOM_FALLOFF_SAMPLES caps at 128.
-    for window in samples.windows(2) {
-        let (d0, i0) = window[0];
-        let (d1, i1) = window[1];
-        if t >= d0 && t <= d1 {
-            let span = d1 - d0;
-            if span <= f32::EPSILON {
-                return i0;
+            BrushFalloff::Custom(samples) => {
+                debug_assert!(!samples.is_empty(), "validated in try_custom");
+                acacia_curve::sample_linear_pairs(samples, t)
             }
-            let alpha = (t - d0) / span;
-            return i0 + (i1 - i0) * alpha;
         }
     }
-    samples.last().map(|s| s.1).unwrap_or(0.0)
 }
 
 /// Errors returned by [`BrushFalloff::try_custom`].

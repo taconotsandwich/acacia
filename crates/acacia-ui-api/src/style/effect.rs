@@ -144,75 +144,59 @@ crate::abi_record! {
     }
 }
 
-crate::abi_enum! {
-    /// Where a stepped timing function jumps.
-    pub enum UiStepPosition {
-        /// Jump at the start of each interval; authored `start` normalizes here.
-        JumpStart = 0,
-        /// Jump at the end of each interval; authored `end` normalizes here.
-        JumpEnd = 1,
-        /// Jump at neither end.
-        JumpNone = 2,
-        /// Jump at both ends.
-        JumpBoth = 3,
-    }
-}
-
 crate::abi_record! {
-    /// A cubic Bezier easing curve's two control points.
-    pub struct UiCubicBezier {
-        /// First control point, horizontal.
-        pub x1: f32,
-        /// First control point, vertical.
-        pub y1: f32,
-        /// Second control point, horizontal.
-        pub x2: f32,
-        /// Second control point, vertical.
-        pub y2: f32,
-    }
-}
-
-crate::abi_record! {
-    /// A stepped easing curve.
-    pub struct UiSteps {
-        /// Number of steps; always at least one.
-        pub count: u32,
-        /// Where each step jumps.
-        pub position: UiStepPosition,
+    /// Canonical wire-encoded easing function ([`acacia_curve::EaseWire`]).
+    pub struct UiEase {
+        /// Wire discriminant (`EaseWire::tag`).
+        pub tag: u32,
+        /// First packed parameter word (`EaseWire::a`).
+        pub a: u32,
+        /// Second packed parameter word (`EaseWire::b`).
+        pub b: u32,
+        /// Third packed parameter word (`EaseWire::c`).
+        pub c: u32,
+        /// Fourth packed parameter word (`EaseWire::d`).
+        pub d: u32,
     }
     validate(this) {
-        if this.count == 0 {
+        if acacia_curve::Ease::from_wire((*this).into()).is_err() {
             return Err(AbiError::OutOfRange {
-                record: "UiSteps",
-                field: "count",
+                record: "UiEase",
+                field: "tag",
             });
         }
     }
 }
 
-crate::abi_union! {
-    /// One easing curve.
-    pub struct UiTimingFunction {
-        /// Which easing curve is active.
-        kind: UiTimingFunctionKind,
-        /// Decoded easing curve.
-        data: UiTimingFunctionData,
-        payload: AbiPayload4<16>,
-        variants {
-            /// Constant rate.
-            Linear = 0,
-            /// The `ease` keyword curve.
-            Ease = 1,
-            /// The `ease-in` keyword curve.
-            EaseIn = 2,
-            /// The `ease-out` keyword curve.
-            EaseOut = 3,
-            /// The `ease-in-out` keyword curve.
-            EaseInOut = 4,
-            /// An explicit cubic Bezier curve.
-            CubicBezier = 5 (curve: UiCubicBezier),
-            /// A stepped curve.
-            Steps = 6 (steps: UiSteps),
+impl From<acacia_curve::Ease> for UiEase {
+    fn from(ease: acacia_curve::Ease) -> Self {
+        let wire = ease.to_wire();
+        Self {
+            tag: wire.tag,
+            a: wire.a,
+            b: wire.b,
+            c: wire.c,
+            d: wire.d,
         }
+    }
+}
+
+impl From<UiEase> for acacia_curve::EaseWire {
+    fn from(wire: UiEase) -> Self {
+        Self {
+            tag: wire.tag,
+            a: wire.a,
+            b: wire.b,
+            c: wire.c,
+            d: wire.d,
+        }
+    }
+}
+
+impl TryFrom<UiEase> for acacia_curve::Ease {
+    type Error = acacia_curve::CurveError;
+
+    fn try_from(wire: UiEase) -> Result<Self, Self::Error> {
+        Self::from_wire(wire.into())
     }
 }

@@ -36,7 +36,7 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_state(
-                    Entity.Inner, state.Channel.Value, state.Index, fade.Seconds, (byte)fade.Curve,
+                    Entity.Inner, state.Channel.Value, state.Index, fade.Seconds, fade.Curve.Wire,
                     (byte)restart, (byte)sync, owner.Id, (nint)(&result)),
                 "State play failed");
             return NewPlayback(result);
@@ -61,7 +61,7 @@ public sealed partial class Animator3D
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_then_state(
                     Entity.Inner, Ffi(predecessor), state.Channel.Value, state.Index, fade.Seconds,
-                    (byte)fade.Curve, earlyFade, (byte)sync, (nint)(&result)),
+                    fade.Curve.Wire, earlyFade, (byte)sync, (nint)(&result)),
                 "State follow-on failed");
             return NewPlayback(result);
         }
@@ -105,7 +105,9 @@ public sealed partial class Animator3D
     {
         AnimationGraph.RequireFinite(fade.Seconds, argumentName);
         AnimationGraph.RequireNonNegative(fade.Seconds, argumentName);
-        EnumGuards.ThrowIfUndefined(fade.Curve, argumentName);
+        if (!fade.Curve.IsValid)
+            throw new ArgumentOutOfRangeException(
+                argumentName, fade.Curve, $"{argumentName} contains invalid Ease parameters.");
     }
 
     // -----------------------------------------------------------------------

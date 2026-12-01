@@ -23,11 +23,11 @@ fn one_section_montage(clip: AssetId, blend_in: f32, blend_out: f32) -> Montage 
         duration: 1.0,
         blend_in: BlendParams {
             duration: blend_in,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out: BlendParams {
             duration: blend_out,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out_trigger: 0.0,
         root_motion: false,

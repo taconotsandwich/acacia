@@ -1,4 +1,4 @@
-use acacia_animation3d::{AnimationCurve, InterpolationMode, Keyframe};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, EditorContext,
     EditorGui, EditorWindow, WindowHandle, bind_curve, editor_window, json,
@@ -11,23 +11,20 @@ const SAMPLES: &str = "assets/editor/curve.samples.txt";
 const SEED: &str = "Linear\n0 0\n2 0.25\n4 0\n";
 const COLUMNS: usize = 200;
 
-type Point = CurvePoint<InterpolationMode>;
+type Point = CurvePoint<CurveInterpolation>;
 
 /// Four seconds of a value from -1 to 1, as the animation runtime evaluates it.
 struct Track;
 
-fn runtime(mode: InterpolationMode, keys: impl Iterator<Item = (f64, f64)>) -> AnimationCurve<f32> {
+fn runtime(mode: CurveInterpolation, keys: impl Iterator<Item = (f64, f64)>) -> Curve<f32> {
     let keyframes = keys
-        .map(|(x, y)| Keyframe {
-            time: x as f32,
-            value: y as f32,
-        })
+        .map(|(x, y)| CurveKey::new(x as f32, y as f32))
         .collect();
-    AnimationCurve::new(keyframes, mode)
+    Curve::new(keyframes, mode)
 }
 
 impl CurveDomain for Track {
-    type Interpolation = InterpolationMode;
+    type Interpolation = CurveInterpolation;
 
     fn x_axis(&self) -> CurveAxis {
         CurveAxis::new([0.0, 4.0], "s").with_snap(0.25)
@@ -37,11 +34,11 @@ impl CurveDomain for Track {
         CurveAxis::new([-1.0, 1.0], "").with_snap(0.1)
     }
 
-    fn interpolations(&self) -> &[InterpolationMode] {
+    fn interpolations(&self) -> &[CurveInterpolation] {
         &[
-            InterpolationMode::Linear,
-            InterpolationMode::Step,
-            InterpolationMode::CubicSpline,
+            CurveInterpolation::Linear,
+            CurveInterpolation::Step,
+            CurveInterpolation::CubicSpline,
         ]
     }
 
@@ -51,7 +48,7 @@ impl CurveDomain for Track {
     }
 
     /// The runtime holds one interpolation for the whole curve.
-    fn set_interpolation(&self, points: &mut [Point], _: usize, mode: InterpolationMode) {
+    fn set_interpolation(&self, points: &mut [Point], _: usize, mode: CurveInterpolation) {
         points
             .iter_mut()
             .for_each(|point| point.interpolation = mode);
@@ -68,9 +65,9 @@ fn project_file(path: &str) -> Result<PathBuf, String> {
 fn parse(text: &str) -> Result<Vec<Point>, String> {
     let mut lines = text.lines();
     let mode = match lines.next() {
-        Some("Linear") => InterpolationMode::Linear,
-        Some("Step") => InterpolationMode::Step,
-        Some("CubicSpline") => InterpolationMode::CubicSpline,
+        Some("Linear") => CurveInterpolation::Linear,
+        Some("Step") => CurveInterpolation::Step,
+        Some("CubicSpline") => CurveInterpolation::CubicSpline,
         other => return Err(format!("Unknown curve mode {other:?}")),
     };
     lines
@@ -86,9 +83,9 @@ fn parse(text: &str) -> Result<Vec<Point>, String> {
 
 fn format(points: &[Point]) -> String {
     let mode = match points[0].interpolation {
-        InterpolationMode::Linear => "Linear",
-        InterpolationMode::Step => "Step",
-        InterpolationMode::CubicSpline => "CubicSpline",
+        CurveInterpolation::Linear => "Linear",
+        CurveInterpolation::Step => "Step",
+        CurveInterpolation::CubicSpline => "CubicSpline",
     };
     let mut text = format!("{mode}\n");
     for point in points {
@@ -129,7 +126,7 @@ fn curve(window: &mut CurveWindow) -> &mut CurveEditor<Track> {
         .expect("the control exists once the GUI does")
 }
 
-fn commit(window: &mut CurveWindow, edit: &CurveEdit<InterpolationMode>) -> Result<(), String> {
+fn commit(window: &mut CurveWindow, edit: &CurveEdit<CurveInterpolation>) -> Result<(), String> {
     let text = format(&edit.points);
     EditorContext::current()?.invoke(
         "Acacia.Editor.Assets.EditorAssets.WriteBytes",
@@ -151,7 +148,7 @@ fn interpolation(
     window: &mut CurveWindow,
     gui: &EditorGui<CurveWindow>,
     what: (UiEventId, UiEventPhase),
-    mode: InterpolationMode,
+    mode: CurveInterpolation,
 ) -> Result<(), String> {
     if what != (UiEventId::Click, UiEventPhase::End) {
         return Ok(());
@@ -198,14 +195,14 @@ impl EditorWindow for CurveWindow {
         )?);
         bind_curve(gui, &surface, curve, |window, _, edit| commit(window, edit))?;
         gui.on_action("curve-step", |window, gui, action| {
-            interpolation(window, gui, action.event.what(), InterpolationMode::Step)
+            interpolation(window, gui, action.event.what(), CurveInterpolation::Step)
         })?;
         gui.on_action("curve-cubic", |window, gui, action| {
             interpolation(
                 window,
                 gui,
                 action.event.what(),
-                InterpolationMode::CubicSpline,
+                CurveInterpolation::CubicSpline,
             )
         })?;
         // The runtime's curve, rebuilt from nothing but the written document.

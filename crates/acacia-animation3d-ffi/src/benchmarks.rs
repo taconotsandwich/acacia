@@ -54,7 +54,7 @@ impl Scene {
     pub(crate) fn play_raw(
         &self,
         fade: f32,
-        curve: u8,
+        curve: acacia_scripting_ffi::ffi::curve::FfiEase,
         restart: u8,
         sync: u8,
         out: *mut FfiPlaybackHandle,
@@ -66,7 +66,7 @@ impl Scene {
     #[cfg(test)]
     pub(crate) fn play(&self) -> FfiPlaybackHandle {
         let mut out = FfiPlaybackHandle { id: 0 };
-        assert_eq!(self.play_raw(0.1, 0, 0, 0, &mut out), StatusCode::Ok);
+        assert_eq!(self.play_raw(0.1, Default::default(), 0, 0, &mut out), StatusCode::Ok);
         assert_ne!(out.id, 0);
         out
     }
@@ -76,7 +76,7 @@ impl Scene {
         &self,
         predecessor: FfiPlaybackHandle,
         fade: f32,
-        curve: u8,
+        curve: acacia_scripting_ffi::ffi::curve::FfiEase,
         early_fade: f32,
         sync: u8,
         out: *mut FfiPlaybackHandle,
@@ -88,7 +88,10 @@ impl Scene {
     #[cfg(test)]
     pub(crate) fn then(&self, predecessor: FfiPlaybackHandle) -> FfiPlaybackHandle {
         let mut out = FfiPlaybackHandle { id: 0 };
-        assert_eq!(self.then_raw(predecessor, 0.1, 0, 0.0, 0, &mut out), StatusCode::Ok);
+        assert_eq!(
+            self.then_raw(predecessor, 0.1, Default::default(), 0.0, 0, &mut out),
+            StatusCode::Ok
+        );
         assert_ne!(out.id, 0);
         out
     }
@@ -153,7 +156,15 @@ impl AnimationDispatchWorkload {
             // the installed world containing each target entity.
             unsafe {
                 std::hint::black_box(acacia_animator3d_play_state(
-                    entity, CHANNEL, 1, 0.1, 0, 0, 0, 0, &mut play,
+                    entity,
+                    CHANNEL,
+                    1,
+                    0.1,
+                    Default::default(),
+                    0,
+                    0,
+                    0,
+                    &mut play,
                 ));
                 std::hint::black_box(acacia_animator3d_then_state(
                     entity,
@@ -161,7 +172,7 @@ impl AnimationDispatchWorkload {
                     CHANNEL,
                     2,
                     0.1,
-                    0,
+                    Default::default(),
                     0.0,
                     0,
                     &mut follow,

@@ -5,9 +5,12 @@ use serde::{Deserialize, Serialize};
 use super::{AnimationClip3D, ClipTracks};
 #[cfg(any(feature = "authoring", test))]
 use super::{BoneTrack, ClipTrackStorage, RootMotionTrack};
-use crate::curve::CurveCompressionError;
 #[cfg(any(feature = "authoring", test))]
-use crate::curve::{AnimationCurve, CurveValue};
+use acacia_curve::Curve;
+
+use super::acl_curve::CurveCompressionError;
+#[cfg(any(feature = "authoring", test))]
+use super::acl_curve::{AclCurveValue, compress_curve};
 #[cfg(any(feature = "authoring", test))]
 use crate::morph::MorphTrack;
 
@@ -205,14 +208,8 @@ fn limit(path: &str, value: f32) -> Result<(), ClipCompressionError> {
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn curve<T: CurveValue>(
-    source: &AnimationCurve<T>,
-    error: f32,
-    path: String,
-) -> Result<AnimationCurve<T>, ClipCompressionError> {
-    source
-        .compressed(error)
-        .map_err(|source| ClipCompressionError::Curve { track: path, source })
+fn curve<T: AclCurveValue>(source: &Curve<T>, error: f32, path: String) -> Result<Curve<T>, ClipCompressionError> {
+    compress_curve(source, error).map_err(|source| ClipCompressionError::Curve { track: path, source })
 }
 
 impl AnimationClip3D {

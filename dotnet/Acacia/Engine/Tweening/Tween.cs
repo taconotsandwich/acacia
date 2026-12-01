@@ -9,7 +9,7 @@ public static class Tween
         TweenSettings? settings = null) where T : unmanaged
     {
         settings ??= TweenSettings.Default;
-        if (target.Binding is { Transform: { } property } binding && settings.Ease.IsBuiltIn)
+        if (target.Binding is { Transform: { } property } binding && settings.Curve is null)
             return StartTransform<T>(binding.Entity, property, to, duration, settings);
         return TweenClip.To(target, to, duration, settings).Play();
     }
@@ -33,7 +33,7 @@ public static class Tween
         TweenSettings? settings) where T : unmanaged
     {
         settings ??= TweenSettings.Default;
-        if (!settings.Ease.IsBuiltIn) return To(TweenTargets.Component(entity, binding), to, duration, settings);
+        if (settings.Curve is not null) return To(TweenTargets.Component(entity, binding), to, duration, settings);
         TweenTargets.RequireEntityIdentity(entity);
         binding.Validate();
         TweenSettings.RequireTime(duration, nameof(duration));
@@ -62,7 +62,11 @@ public static class Tween
             Cycles = settings.Cycles,
             Delay = settings.Delay,
             TimeScale = settings.TimeScale,
-            Ease = (byte)settings.Ease.BuiltInKind,
+            EaseTag = settings.Ease.Wire.Tag,
+            EaseA = settings.Ease.Wire.A,
+            EaseB = settings.Ease.Wire.B,
+            EaseC = settings.Ease.Wire.C,
+            EaseD = settings.Ease.Wire.D,
             CycleMode = (byte)settings.CycleMode,
             Clock = settings.Clock.NativeKind,
             UpdatePhase = (byte)settings.UpdatePhase,
@@ -144,7 +148,7 @@ public static class Tween
         Func<EntityRef, TweenTarget<T>> target, T to, double duration, TweenSettings? settings) where T : unmanaged
     {
         settings ??= TweenSettings.Default;
-        return settings.Ease.IsBuiltIn
+        return settings.Curve is null
             ? StartTransform(entity, property, to, duration, settings)
             : TweenClip.To(target(entity), to, duration, settings).Play();
     }

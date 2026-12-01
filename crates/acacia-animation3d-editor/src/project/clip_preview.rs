@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use acacia_animation3d::curve::{AnimationCurve, CurveValue};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_curve::Curve;
 
 use super::animation::push_event_lanes;
 use crate::clip_preview::ClipPreviewPlayer;
@@ -226,7 +226,7 @@ fn key_views(id: &str, lane_index: usize, keys: &CurveKeys) -> Vec<AnimationKeyV
 
 /// Add a curve's keys after those already read. Neighbouring segments share
 /// their boundary key.
-fn append_keys<T: CurveValue>(curve: &AnimationCurve<T>, keys: &mut CurveKeys, format: impl Fn(T) -> String) {
+fn append_keys<T: Clone>(curve: &Curve<T>, keys: &mut CurveKeys, format: impl Fn(T) -> String) {
     for key in curve.keyframes() {
         if keys.last().is_none_or(|(time, _)| *time < key.time) {
             keys.push((key.time, format(key.value)));

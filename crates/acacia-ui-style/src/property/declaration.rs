@@ -10,6 +10,8 @@
 //! so the bytes of a stored declaration never depend on where its variant
 //! sits in this list.
 
+use acacia_curve::Ease;
+
 use super::*;
 use crate::dimension::Angle;
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
@@ -178,7 +180,7 @@ pub enum CssProperty {
     TransitionDelay(Vec<f32>),
     /// `transition-timing-function`: how each declared transition is paced,
     /// cycled the same way.
-    TransitionTimingFunction(Vec<TimingFunction>),
+    TransitionTimingFunction(Vec<Ease>),
 
     /// `animation-name`: the `@keyframes` rule each declared animation runs.
     /// `None` is the `none` keyword, which holds the entry's place in the eight
@@ -199,7 +201,7 @@ pub enum CssProperty {
     AnimationPlayState(Vec<PlayState>),
     /// `animation-timing-function`: the pacing each animation gives a key that
     /// states none of its own.
-    AnimationTimingFunction(Vec<TimingFunction>),
+    AnimationTimingFunction(Vec<Ease>),
     BackgroundImage(BackgroundImage),
     BackgroundSize(BackgroundSize),
     BackgroundPosition(BackgroundPosition),

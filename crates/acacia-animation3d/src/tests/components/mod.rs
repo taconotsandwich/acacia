@@ -1,6 +1,7 @@
 use super::*;
 use crate::montage::{Montage, MontagePlayOptions, SlotReplacement};
 use acacia_core::playback::PlaybackStop;
+use acacia_curve::Ease;
 
 fn make_layout() -> ParameterLayout {
     let mut layout = ParameterLayout::default();
@@ -12,7 +13,7 @@ fn make_layout() -> ParameterLayout {
 }
 
 fn make_montage() -> Montage {
-    use crate::montage::{BlendCurve, BlendParams, MontageSection};
+    use crate::montage::{BlendParams, MontageSection};
 
     Montage {
         slot: "UpperBody".to_string(),
@@ -28,11 +29,11 @@ fn make_montage() -> Montage {
         duration: 2.0,
         blend_in: BlendParams {
             duration: 0.0,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out: BlendParams {
             duration: 0.0,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out_trigger: 0.0,
         root_motion: false,

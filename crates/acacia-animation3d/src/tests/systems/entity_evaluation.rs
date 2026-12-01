@@ -104,9 +104,9 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
         .morphs
         .push(MorphTrack {
             target_name: "Smile".to_string(),
-            weights: AnimationCurve::new(
+            weights: Curve::new(
                 vec![keyframe(0.0, 0.2_f32), keyframe(1.0, 0.2_f32)],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
         });
     clip_b
@@ -116,9 +116,9 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
         .morphs
         .push(MorphTrack {
             target_name: "Smile".to_string(),
-            weights: AnimationCurve::new(
+            weights: Curve::new(
                 vec![keyframe(0.0, 1.0_f32), keyframe(1.0, 1.0_f32)],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
         });
     let server = server_with_clips(&[(clip_a_id, clip_a), (clip_b_id, clip_b)]);
@@ -188,9 +188,9 @@ fn sampled_zero_morph_weight_is_retained_as_an_override() {
     let mut clip = make_translation_clip(AssetId::NIL, 0.0);
     clip.tracks.resident_mut().unwrap().morphs.push(MorphTrack {
         target_name: "borelo".to_string(),
-        weights: AnimationCurve::new(
+        weights: Curve::new(
             vec![keyframe(0.0, 0.0_f32), keyframe(1.0, 0.0_f32)],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
     });
     let server = server_with_clips(&[(clip_id, clip)]);
@@ -324,20 +324,20 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         .bones
         .push(BoneTrack {
             bone_index: 0,
-            translations: AnimationCurve::new(
+            translations: Curve::new(
                 vec![
                     keyframe(0.0, Vec3::ZERO),
                     keyframe(1.0, Vec3::new(4.0, 0.0, 0.0)),
                 ],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            rotations: AnimationCurve::new(
+            rotations: Curve::new(
                 vec![keyframe(0.0, Quat::IDENTITY), keyframe(1.0, Quat::IDENTITY)],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            scales: AnimationCurve::new(
+            scales: Curve::new(
                 vec![keyframe(0.0, Vec3::ONE), keyframe(1.0, Vec3::ONE)],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
         });
     montage_clip.tags.push(AnimationTag {
@@ -360,11 +360,11 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
         duration: 1.0,
         blend_in: BlendParams {
             duration: 0.0,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out: BlendParams {
             duration: 0.0,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out_trigger: 0.0,
         root_motion: true,

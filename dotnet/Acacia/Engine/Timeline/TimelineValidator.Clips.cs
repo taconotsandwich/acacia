@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Timeline;
 
@@ -173,7 +172,7 @@ public static partial class TimelineValidator
         foreach (var clip in track.Clips)
         {
             if (clip is not ITimelineCurveClip { IsDiscrete: true } curve
-                || curve.Interpolation == InterpolationMode.Step) continue;
+                || curve.Interpolation == CurveInterpolation.Step) continue;
             diagnostics.Add(new(
                 TimelineDiagnosticSeverity.Error,
                 "DiscreteClipNotStepped",

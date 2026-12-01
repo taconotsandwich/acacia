@@ -1,8 +1,9 @@
 use acacia_animation3d::ParameterLayout;
-use acacia_animation3d::montage::{BlendCurve, BlendParams, Montage, MontageSection, SlotReplacement};
+use acacia_animation3d::montage::{BlendParams, Montage, MontageSection, SlotReplacement};
 use acacia_binary::typed_payload;
 use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
 use acacia_core::{Asset, AssetId};
+use acacia_curve::Ease;
 use acacia_ecs::World;
 use acacia_loader::handle::UntypedHandle;
 use acacia_loader::{AssetServer, HandleState, TomlCatalog};
@@ -37,7 +38,7 @@ impl Drop for Scene {
 fn montage_asset() -> Montage {
     let blend = |duration| BlendParams {
         duration,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     let section = |name: &str, next: Option<&str>| MontageSection {
         name: name.to_string(),

@@ -2,7 +2,6 @@ using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -39,7 +38,8 @@ public class CinemachineApiValidationTests
         var blend = new CameraBlend3D();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, -0.1f, Ease.Linear));
-        Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, 0.1f, (Ease)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            blend.SetTarget(Valid3D, 0.1f, new Ease(new FfiEase { Tag = 200 })));
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.Advance(float.NaN));
     }
 
@@ -49,15 +49,17 @@ public class CinemachineApiValidationTests
         var blend = new CameraBlend2D();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid2D, -0.1f, Ease.Linear));
-        Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid2D, 0.1f, (Ease)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            blend.SetTarget(Valid2D, 0.1f, new Ease(new FfiEase { Tag = 200 })));
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.Advance(-0.1f));
     }
 
     [Fact]
     public void EaseEvaluator_RejectsUndefinedEaseAndNonFiniteT()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate((Ease)200, 0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate(Ease.Linear, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.FromBuiltInIndex(200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Ease(new FfiEase { Tag = 200 }).Evaluate(0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.Linear.Evaluate(float.NaN));
     }
 
     [Fact]

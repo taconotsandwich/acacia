@@ -55,6 +55,9 @@ files = [
   "Component.cs",
   "ComponentRegistry.cs",
   "ContinuationScheduler.cs",
+  "Curves/Curve.cs",
+  "Curves/CurveKey.cs",
+  "Curves/Ease.cs",
   "DataBridge.cs",
   "Debug.cs",
   "DirPathAttribute.cs",
@@ -278,12 +281,6 @@ files = [
   "Animation2D/SpriteAnimationClip.cs",
   "Animation2D/SpritePlayback.cs",
   "Enablement/Animator2D.g.cs",
-]
-
-[[projects.groups]]
-requirements = [["acacia-animation3d", "acacia-cameras", "acacia-timeline"]]
-files = [
-  "Animation/AnimationCurve.cs",
 ]
 
 [[projects.groups]]
@@ -1052,8 +1049,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-tweening"]]
 files = [
-  "Tweening/Ease.cs",
-  "Tweening/EaseEvaluator.cs",
   "Tweening/LoopMode.cs",
   "Tweening/Tween.cs",
   "Tweening/TweenBinding.cs",
@@ -1078,8 +1073,6 @@ files = [
   "Tweening/TweenSequence.cs",
   "Tweening/TweenSettings.cs",
   "Tweening/TweenEffects.cs",
-  "Tweening/TweenEase.cs",
-  "Tweening/TweenCurve.cs",
   "Tweening/TweenTarget.cs",
   "Tweening/TweenTargets.Output.cs",
 ]

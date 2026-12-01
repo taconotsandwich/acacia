@@ -23,7 +23,7 @@ impl LutAtlas {
     }
 
     /// Bake a gradient and return its row.
-    pub(crate) fn add_gradient(&mut self, gradient: &Gradient<Vec4>) -> u32 {
+    pub(crate) fn add_gradient(&mut self, gradient: &Curve<Vec4>) -> u32 {
         self.add_row(|x| gradient.sample(x))
     }
 

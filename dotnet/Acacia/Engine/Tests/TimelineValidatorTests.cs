@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -12,11 +11,11 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TimelineValidatorTests
 {
-    private static AnimationCurve<Vector3> ZeroCurveVec3 =>
-        new(new[] { new Keyframe<Vector3>(0f, Vector3.Zero) }, InterpolationMode.Linear);
+    private static Curve<Vector3> ZeroCurveVec3 =>
+        new(new[] { new CurveKey<Vector3>(0f, Vector3.Zero) }, CurveInterpolation.Linear);
 
-    private static AnimationCurve<T> OneKey<T>(T value) =>
-        new(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Linear);
+    private static Curve<T> OneKey<T>(T value) =>
+        new(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Linear);
 
     private static TrackTypeId BoundId => new(99);
     private static TrackTypeId UnboundId => TrackTypeId.Unbound;
@@ -305,9 +304,9 @@ public class TimelineValidatorTests
     // ---------------------------------------------------------------------
 
     [Theory]
-    [InlineData(InterpolationMode.Linear)]
-    [InlineData(InterpolationMode.CubicSpline)]
-    public void Validate_DiscreteClipThatDoesNotStep_EmitsErrorNamingTrackAndClip(InterpolationMode mode)
+    [InlineData(CurveInterpolation.Linear)]
+    [InlineData(CurveInterpolation.CubicSpline)]
+    public void Validate_DiscreteClipThatDoesNotStep_EmitsErrorNamingTrackAndClip(CurveInterpolation mode)
     {
         // Only code builds these; a document's discrete clips always load as Step.
         TimelineClip[] clips =
@@ -341,17 +340,17 @@ public class TimelineValidatorTests
     public void Validate_SteppedDiscreteClipsAndInterpolatedContinuousClip_NoDiscreteError()
     {
         var track = Track("lane-1", BoundId, name: "Lamp keys");
-        track.AddClip(CurveClip("lit", 0f, 1f, Keys(InterpolationMode.Step, false, true)));
+        track.AddClip(CurveClip("lit", 0f, 1f, Keys(CurveInterpolation.Step, false, true)));
         track.AddClip(CurveClip("mode", 1f, 1f,
-            Keys(InterpolationMode.Step, PropertyTrackLampMode.Off, PropertyTrackLampMode.Blinking)));
-        track.AddClip(CurveClip("fade", 2f, 1f, Keys(InterpolationMode.Linear, 0f, 1f)));
+            Keys(CurveInterpolation.Step, PropertyTrackLampMode.Off, PropertyTrackLampMode.Blinking)));
+        track.AddClip(CurveClip("fade", 2f, 1f, Keys(CurveInterpolation.Linear, 0f, 1f)));
 
         var diagnostics = TimelineValidator.Validate(Asset(5f, new[] { track }));
         Assert.DoesNotContain(diagnostics, d => d.Code == "DiscreteClipNotStepped");
     }
 
-    private static AnimationCurve<T> Keys<T>(InterpolationMode mode, T first, T second) =>
-        new(new[] { new Keyframe<T>(0f, first), new Keyframe<T>(0.5f, second) }, mode);
+    private static Curve<T> Keys<T>(CurveInterpolation mode, T first, T second) =>
+        new(new[] { new CurveKey<T>(0f, first), new CurveKey<T>(0.5f, second) }, mode);
 
     // ---------------------------------------------------------------------
     // Extrapolation (gap conflicts: TimelineExtrapolationTests)

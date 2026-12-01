@@ -1,3 +1,4 @@
+use acacia_curve::{CurveInterpolation, CurveKey};
 impl<'a> Builder<'a> {
     fn build_animations(&mut self) {
         let settings = self.settings;
@@ -61,28 +62,19 @@ impl<'a> Builder<'a> {
                     translations: node
                         .translation_keys
                         .iter()
-                        .map(|k| ModelKeyframe {
-                            time: k.time as f32,
-                            value: vec3f(k.value),
-                        })
+                        .map(|k| CurveKey::new(k.time as f32, vec3f(k.value)))
                         .collect(),
                     rotations: node
                         .rotation_keys
                         .iter()
-                        .map(|k| ModelKeyframe {
-                            time: k.time as f32,
-                            value: quatf(k.value),
-                        })
+                        .map(|k| CurveKey::new(k.time as f32, quatf(k.value)))
                         .collect(),
                     scales: node
                         .scale_keys
                         .iter()
-                        .map(|k| ModelKeyframe {
-                            time: k.time as f32,
-                            value: vec3f(k.value),
-                        })
+                        .map(|k| CurveKey::new(k.time as f32, vec3f(k.value)))
                         .collect(),
-                    interpolation: ModelInterpolation::Linear,
+                    interpolation: CurveInterpolation::Linear,
                 });
             }
             bone_tracks.sort_by_key(|track| track.bone_index);
@@ -101,13 +93,10 @@ impl<'a> Builder<'a> {
                     let Some(prop) = prop else {
                         continue;
                     };
-                    let weights: Vec<ModelKeyframe<f32>> = prop
+                    let weights: Vec<CurveKey<f32>> = prop
                         .keys
                         .iter()
-                        .map(|k| ModelKeyframe {
-                            time: k.time as f32,
-                            value: k.value.x as f32,
-                        })
+                        .map(|k| CurveKey::new(k.time as f32, k.value.x as f32))
                         .collect();
                     let Some(target_bones) = channel_target_bones
                         .get(&element.element_id)
@@ -124,7 +113,7 @@ impl<'a> Builder<'a> {
                             target_name: name.clone(),
                             target_bone_index,
                             weights: weights.clone(),
-                            interpolation: ModelInterpolation::Linear,
+                            interpolation: CurveInterpolation::Linear,
                         });
                     }
                 }

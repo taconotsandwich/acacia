@@ -91,17 +91,31 @@ fn button(app: &mut App, entity: acacia_core::Entity, name: &str) {
 #[test]
 fn every_tween_kind_button_creates_its_native_clip() {
     let (_temp, mut app, thread, entity, path) = tween_fixture();
-    for (index, (kind, value_kind)) in [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 0), (2, 0), (3, 0), (0, 5)]
-        .into_iter()
-        .enumerate()
+    for (index, (kind, to_key)) in [
+        (0, Some("float")),
+        (0, Some("vec2")),
+        (0, Some("vec3")),
+        (0, Some("vec4")),
+        (0, Some("quat")),
+        (1, None),
+        (2, None),
+        (3, None),
+        (0, Some("color")),
+    ]
+    .into_iter()
+    .enumerate()
     {
         button(&mut app, entity, "append");
         let doc: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let nodes = doc["nodes"].as_array().unwrap();
         assert_eq!(nodes.len(), index + 2, "clip type {index}");
         assert_eq!(nodes[index + 1]["kind"], kind);
-        if kind == 0 {
-            assert_eq!(nodes[index + 1]["value_kind"], value_kind);
+        if let Some(to_key) = to_key {
+            assert!(
+                nodes[index + 1]["to"].get(to_key).is_some(),
+                "expected `{to_key}` in {:?}",
+                nodes[index + 1]["to"]
+            );
         }
         button(&mut app, entity, "kind");
     }

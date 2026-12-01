@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 
 pub mod asset_codec;
-pub mod curve;
 pub mod math;
 
 #[cfg(all(test, feature = "runtime"))]
@@ -82,7 +81,6 @@ pub use clip_source::{
 };
 #[cfg(feature = "runtime")]
 pub use components::{AnimationStateError, Animator3D, AnimatorState, SkinRef, TransformAnimationTarget3D};
-pub use curve::{AnimationCurve, InterpolationMode, Keyframe};
 #[cfg(feature = "runtime")]
 pub use debug::{
     AnimatorDebug3D, AnimatorDebugSnapshot, MotionCandidateDebug, MotionMatchDebug, MotionQueryDebug,

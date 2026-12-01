@@ -64,6 +64,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-curve"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-value",
+ "glam",
+ "libm",
+ "serde",
+]
+
+[[package]]
 name = "acacia-derive"
 version = "0.1.0"
 dependencies = [
@@ -228,6 +239,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-dylib",
  "acacia-ecs",
  "acacia-input-core",
@@ -296,6 +308,15 @@ dependencies = [
  "serde",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-value"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "glam",
+ "serde",
 ]
 
 [[package]]

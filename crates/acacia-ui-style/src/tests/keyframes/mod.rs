@@ -1,6 +1,10 @@
+use acacia_curve::{Ease, StepPosition};
+
+use crate::AnimatableValue;
 use crate::animation::sample;
+use crate::animation::timeline::from_curve_value;
 use crate::parse_stylesheet;
-use crate::property::{Color, LengthPercentageAuto, StepPosition, Steps};
+use crate::property::{Color, LengthPercentageAuto};
 
 use super::*;
 
@@ -28,7 +32,7 @@ fn once(name: &str) -> Animation<'_> {
         direction: PlaybackDirection::Normal,
         fill: FillMode::None,
         play_state: PlayState::Running,
-        timing_function: TimingFunction::Linear,
+        timing_function: Ease::Linear,
     }
 }
 
@@ -52,8 +56,8 @@ fn floats(timeline: &Timeline, css_name: &str) -> Vec<(f32, f32)> {
     track(timeline, css_name)
         .keys()
         .iter()
-        .map(|key| match key.value {
-            AnimatableValue::Float(value) => (key.offset, value),
+        .map(|key| match from_curve_value(&key.value) {
+            AnimatableValue::Float(value) => (key.time, value),
             other => panic!("{css_name} moves through {other:?}"),
         })
         .collect()
@@ -153,16 +157,13 @@ fn a_key_may_pace_the_movement_that_leaves_it() {
     );
     let keys = track(&timeline, "opacity").keys();
     assert_eq!(
-        keys[0].timing,
-        Some(TimingFunction::Steps(Steps {
+        keys[0].ease,
+        Some(Ease::Steps {
             count: 2,
             position: StepPosition::JumpEnd,
-        }))
+        })
     );
-    assert_eq!(
-        keys[1].timing, None,
-        "a key that states no pacing takes the animation's"
-    );
+    assert_eq!(keys[1].ease, None, "a key that states no pacing takes the animation's");
     assert_eq!(
         moved(&timeline),
         ["opacity"],
@@ -210,7 +211,7 @@ fn a_block_may_move_several_longhands_at_once() {
     );
     assert_eq!(moved(&timeline), ["background-color", "opacity"]);
     assert_eq!(
-        track(&timeline, "background-color").keys()[1].value,
+        from_curve_value(&track(&timeline, "background-color").keys()[1].value),
         AnimatableValue::Color(Color {
             r: 1.0,
             g: 1.0,
@@ -231,7 +232,7 @@ fn the_timing_the_element_declares_is_the_timeline_it_gets() {
         direction: PlaybackDirection::AlternateReverse,
         fill: FillMode::Both,
         play_state: PlayState::Paused,
-        timing_function: TimingFunction::Linear,
+        timing_function: Ease::Linear,
     };
     let timeline = compile(&rule, &animation, &ComputedStyle::default(), &units::Context::default());
     assert_eq!(timeline.duration_secs, 2.0);
@@ -239,7 +240,7 @@ fn the_timing_the_element_declares_is_the_timeline_it_gets() {
     assert_eq!(timeline.iteration_count, IterationCount::Infinite);
     assert_eq!(timeline.direction, PlaybackDirection::AlternateReverse);
     assert_eq!(timeline.fill, FillMode::Both);
-    assert_eq!(timeline.timing, TimingFunction::Linear);
+    assert_eq!(timeline.timing, Ease::Linear);
 }
 
 #[test]
@@ -315,5 +316,5 @@ fn an_empty_list_is_worth_the_value_css_starts_it_at() {
     };
     let declared: Vec<Animation<'_>> = animations(&style).collect();
     assert_eq!(declared[0].duration_secs, 0.0);
-    assert_eq!(declared[0].timing_function, TimingFunction::Ease);
+    assert_eq!(declared[0].timing_function, Ease::EASE);
 }

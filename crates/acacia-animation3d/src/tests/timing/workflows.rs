@@ -12,6 +12,7 @@ use crate::retarget::{
     BonePath, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace, RetargetMapDescriptor,
     RetargetTranslation, UnmappedBonePolicy,
 };
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 fn rig(lengths: &[f32]) -> Skeleton {
     let count = lengths.len() + 1;
@@ -78,21 +79,15 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     for (bone, angles) in [(0, [0.2, 0.8]), (1, [-0.8, -0.8])] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(vec![], InterpolationMode::Linear),
-            rotations: AnimationCurve::new(
+            translations: Curve::new(vec![], CurveInterpolation::Linear),
+            rotations: Curve::new(
                 vec![
-                    Keyframe {
-                        time: 0.0,
-                        value: Quat::from_rotation_z(angles[0]),
-                    },
-                    Keyframe {
-                        time: 1.0,
-                        value: Quat::from_rotation_z(angles[1]),
-                    },
+                    CurveKey::new(0.0, Quat::from_rotation_z(angles[0])),
+                    CurveKey::new(1.0, Quat::from_rotation_z(angles[1])),
                 ],
-                InterpolationMode::Linear,
+                CurveInterpolation::Linear,
             ),
-            scales: AnimationCurve::new(vec![], InterpolationMode::Linear),
+            scales: Curve::new(vec![], CurveInterpolation::Linear),
         });
     }
     let server = app.world.resource_mut::<AssetServer>();

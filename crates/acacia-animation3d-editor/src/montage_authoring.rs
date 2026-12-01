@@ -1,9 +1,10 @@
 pub use acacia_animation3d::clip_source::ClipSource;
 pub use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, InvalidMontage, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
-    MontagePhase, MontageSectionDescriptor, MontageSource, SlotReplacement,
+    BlendParams, InvalidMontage, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontagePhase,
+    MontageSectionDescriptor, MontageSource, SlotReplacement,
 };
 pub use acacia_core::playback::{PlaybackContribution, PlaybackResult, PlaybackStop};
+pub use acacia_curve::Ease;
 use toml_edit::{DocumentMut, Item, Table, Value};
 
 mod draft;

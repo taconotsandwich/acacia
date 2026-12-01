@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Timeline;
 
@@ -17,7 +16,7 @@ namespace Acacia.Engine.Timeline;
 public sealed class TimelineAnimationOverrideClip : TimelineClip
 {
     /// <summary>Sampled curve of float values; same role as <see cref="TimelineCurveClip{T}.Curve"/>.</summary>
-    public AnimationCurve<float> Curve { get; }
+    public Curve<float> Curve { get; }
 
     /// <summary>Name of the <c>AnimationGraph</c> float parameter to override.</summary>
     public string ParameterName { get; }
@@ -27,7 +26,7 @@ public sealed class TimelineAnimationOverrideClip : TimelineClip
         TimelineClipId id,
         float startTime,
         float duration,
-        AnimationCurve<float> curve,
+        Curve<float> curve,
         string parameterName)
         : base(id, startTime, duration)
     {

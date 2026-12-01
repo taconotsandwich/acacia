@@ -7,7 +7,6 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 mod allocations;
 #[cfg(feature = "audio")]
 mod audio;
-mod curves;
 mod diagnostics;
 #[cfg(feature = "dimension-3d")]
 mod ffi;
