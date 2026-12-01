@@ -187,6 +187,15 @@ pub struct FfiParticleSystemFinishedEvent {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiClockState {
+    pub elapsed_secs: f64,
+    pub scale: f32,
+    pub delta_secs: f32,
+    pub paused: u8,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiValueShape(pub u8);
 
@@ -204,15 +213,6 @@ impl FfiValueShape {
     pub const ID: Self = Self(10);
     pub const STRING: Self = Self(11);
     pub const LIST: Self = Self(12);
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiClockState {
-    pub elapsed_secs: f64,
-    pub scale: f32,
-    pub delta_secs: f32,
-    pub paused: u8,
 }
 
 #[repr(C)]

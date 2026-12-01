@@ -60,6 +60,7 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
         desc::field_descriptor!("WorldSize", "World Size", FieldType::Vec2),
         desc::field_descriptor!("DepthTest", "Depth Test", FieldType::Bool),
         desc::field_descriptor!("FaceCamera", "Face Camera", FieldType::Bool),
+        desc::field_descriptor!("Clock", "Clock", FieldType::String),
     ];
     descriptor
 }
@@ -105,6 +106,7 @@ fn sample_canvas() -> UICanvas {
         world_size: [1.0, 1.0],
         depth_test: true,
         face_camera: false,
+        clock: None,
     }
 }
 

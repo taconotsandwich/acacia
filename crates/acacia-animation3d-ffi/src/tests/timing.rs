@@ -87,33 +87,36 @@ fn clock_validates_and_applies_direct_and_deferred_writes() {
     let ffi_entity = FfiEntity::from(entity);
     let mut buf = [0_u8; 64];
     let mut len = 0_u32;
-    enter_world(&mut world, |_| unsafe {
-        assert_eq!(
-            acacia_animator3d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)),
-            StatusCode::Ok
-        );
-        assert_eq!(&buf[..len as usize], b"game");
+    enter_world(&mut world, |_| {
+        // SAFETY: Buffers `buf` (64 bytes), `len`, and static name slices match their declared lengths.
+        unsafe {
+            assert_eq!(
+                acacia_animator3d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)),
+                StatusCode::Ok
+            );
+            assert_eq!(&buf[..len as usize], b"game");
 
-        assert_eq!(
-            acacia_animator3d_set_clock(ffi_entity, b"cutscene".as_ptr(), 8),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_animator3d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)),
-            StatusCode::Ok
-        );
-        assert_eq!(&buf[..len as usize], b"cutscene");
+            assert_eq!(
+                acacia_animator3d_set_clock(ffi_entity, b"cutscene".as_ptr(), 8),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_animator3d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)),
+                StatusCode::Ok
+            );
+            assert_eq!(&buf[..len as usize], b"cutscene");
 
-        assert_eq!(
-            acacia_animator3d_set_clock(ffi_entity, b"".as_ptr(), 0),
-            StatusCode::InvalidArgument
-        );
+            assert_eq!(
+                acacia_animator3d_set_clock(ffi_entity, b"".as_ptr(), 0),
+                StatusCode::InvalidArgument
+            );
 
-        enter_deferred();
-        assert_eq!(
-            acacia_animator3d_set_clock(ffi_entity, b"real".as_ptr(), 4),
-            StatusCode::Ok
-        );
+            enter_deferred();
+            assert_eq!(
+                acacia_animator3d_set_clock(ffi_entity, b"real".as_ptr(), 4),
+                StatusCode::Ok
+            );
+        }
     })
     .expect("no world is bound");
     assert_eq!(

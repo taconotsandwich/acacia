@@ -206,6 +206,7 @@ fn canvas_clock_ffi_defaults_by_space_and_allows_override_and_reset() {
 
         let mut buf = [0_u8; 64];
         let mut len = 0_u32;
+        // SAFETY: `buf` (64 writable bytes), `len`, and static name slices match their declared lengths.
         unsafe {
             assert_eq!(
                 acacia_ui_canvas_get_clock(FfiEntity::from(overlay), buf.as_mut_ptr(), 64, Out::from(&mut len)),

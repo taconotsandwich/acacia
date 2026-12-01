@@ -361,7 +361,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
     );
 
     {
-        let mut time = app.world.resource_mut::<acacia_app::Time>();
+        let time = app.world.resource_mut::<acacia_app::Time>();
         time.add_clock(ui_clock).unwrap();
         time.set_clock_scale(ui_clock, 2.0).unwrap();
         time.set_scale(0.0).unwrap();
