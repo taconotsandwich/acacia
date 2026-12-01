@@ -553,4 +553,60 @@ public static partial class TestHelper
         ScriptSerializer.Track(counter);
         return MarshalHelper.Alloc(counter);
     }
+
+    [UnmanagedCallersOnly(EntryPoint = "verify_clock_table_phase1")]
+    public static int VerifyClockTablePhase1()
+    {
+        try
+        {
+            EnsureGeneratedRuntime();
+            if (!Application.IsPlaying)
+                return -1;
+            Time.AddClock("cutscene");
+            if (!Time.HasClock("cutscene"))
+                return -2;
+            Time.SetClockScale("cutscene", 2.0f);
+            Time.TimeScale = 0.0f;
+            if (!Application.IsPlaying)
+                return -3;
+            if (Time.TimeScale != 0.0f)
+                return -4;
+            return 0;
+        }
+        catch
+        {
+            return -99;
+        }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "verify_clock_table_phase2")]
+    public static int VerifyClockTablePhase2()
+    {
+        try
+        {
+            if (!Application.IsPlaying)
+                return -10;
+            if (Time.ElapsedTime != 0.0 || Time.GetClock("game").DeltaSeconds != 0.0f)
+                return -11;
+            if (MathF.Abs(Time.UnscaledDeltaTime - 0.25f) > 1e-4f)
+                return -12;
+            if (Math.Abs(Time.UnscaledElapsedTime - 0.25) > 1e-4)
+                return -13;
+            ClockState cutscene = Time.GetClock("cutscene");
+            if (MathF.Abs(cutscene.Scale - 2.0f) > 1e-4f ||
+                cutscene.Paused ||
+                MathF.Abs(cutscene.DeltaSeconds - 0.5f) > 1e-4f ||
+                Math.Abs(cutscene.ElapsedSeconds - 0.5) > 1e-4)
+            {
+                return -14;
+            }
+            Time.RemoveClock("cutscene");
+            Time.TimeScale = 1.0f;
+            return Time.HasClock("cutscene") ? -15 : 0;
+        }
+        catch
+        {
+            return -99;
+        }
+    }
 }

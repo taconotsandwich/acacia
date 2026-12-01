@@ -2,6 +2,7 @@ pub mod access;
 pub mod active;
 pub(crate) mod batch;
 pub mod binary_codec;
+pub mod clock;
 pub mod component;
 pub mod entity;
 pub mod find;

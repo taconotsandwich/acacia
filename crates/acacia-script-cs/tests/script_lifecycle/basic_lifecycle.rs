@@ -509,3 +509,59 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
     assert!(is_script_started(&mut world, entity, tid));
 }
+
+#[test]
+fn managed_clock_table_keeps_application_is_playing_at_zero_scale() {
+    use acacia_script_cs::dispatch::ManagedPlayBeginExitFn;
+    use acacia_script_cs::ffi::world_ptr::enter_world;
+
+    struct PlayExitGuard(ManagedPlayBeginExitFn);
+    impl Drop for PlayExitGuard {
+        fn drop(&mut self) {
+            assert_eq!((self.0)(), 0, "PlayModeRuntime.BeginExit failed");
+        }
+    }
+
+    let (assembly_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let (_, _, play) = shared_host()
+        .resolve_project_dispatchers(&assembly_dll, "ScriptTestAssembly")
+        .expect("project PlayModeRuntime dispatcher must resolve");
+
+    let helper_type = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
+    // SAFETY: `VerifyClockTablePhase1` and `VerifyClockTablePhase2` are
+    // `[UnmanagedCallersOnly]` methods matching `extern "C" fn() -> i32`,
+    // and the shared CoreCLR host remains loaded for the process lifetime.
+    let phase1: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "VerifyClockTablePhase1") }
+            .expect("VerifyClockTablePhase1 must resolve");
+    // SAFETY: Same lifetime and exact signature guarantee as `phase1`.
+    let phase2: extern "C" fn() -> i32 =
+        unsafe { runtime.get_function_pointer(&assembly_dll, helper_type, "VerifyClockTablePhase2") }
+            .expect("VerifyClockTablePhase2 must resolve");
+
+    assert_eq!(
+        (play.begin_generation)(),
+        0,
+        "PlayModeRuntime.BeginGeneration must activate managed play"
+    );
+    let _exit_guard = PlayExitGuard(play.begin_exit);
+
+    let mut world = World::new();
+    world.insert_resource(acacia_app::AppExit::default());
+    world.insert_resource(acacia_app::Time::new());
+    enter_world(&mut world, |_| {
+        assert_eq!(phase1(), 0, "phase 1 managed clock checks must pass");
+    })
+    .expect("no world should already be bound");
+
+    world
+        .resource_mut::<acacia_app::Time>()
+        .advance_seconds_before_schedule(0.25);
+
+    enter_world(&mut world, |_| {
+        assert_eq!(phase2(), 0, "phase 2 managed clock checks must pass");
+    })
+    .expect("no world should already be bound");
+}

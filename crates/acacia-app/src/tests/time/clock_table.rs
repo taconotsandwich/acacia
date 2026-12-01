@@ -54,10 +54,7 @@ fn custom_clocks_scale_pause_and_reject_invalid_inputs() {
     time.add_clock(ui).unwrap();
     time.add_clock(cutscene).unwrap();
     assert_eq!(time.add_clock(ui), Err(ClockError::AlreadyExists(ui)));
-    assert_eq!(
-        time.set_clock_scale(ui, -0.5),
-        Err(ClockError::InvalidScale(-0.5))
-    );
+    assert_eq!(time.set_clock_scale(ui, -0.5), Err(ClockError::InvalidScale(-0.5)));
     assert!(matches!(
         time.set_clock_scale(ui, f32::NAN),
         Err(ClockError::InvalidScale(scale)) if scale.is_nan()
@@ -99,13 +96,10 @@ fn fixed_timestep_and_controlled_clock_obey_game_clock() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.add_resource(FixedTicks::default());
-    app.schedule
-        .add_system(Phase::FixedUpdate, count_fixed_ticks);
+    app.schedule.add_system(Phase::FixedUpdate, count_fixed_ticks);
 
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
-    app.world
-        .resource_mut::<Time>()
-        .advance_seconds_before_schedule(0.125);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.125);
     app.update();
     assert_eq!(app.world.resource::<FixedTicks>().0, 0);
     assert_eq!(app.world.resource::<Time>().unscaled_total_secs(), 0.125);

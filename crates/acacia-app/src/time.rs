@@ -3,8 +3,8 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::time::Duration;
 
-use acacia_ecs::Resource;
 pub use acacia_core::{ClockId, ClockIdError};
+use acacia_ecs::Resource;
 
 #[cfg(all(feature = "std", target_arch = "wasm32"))]
 #[derive(Clone, Copy, PartialEq, PartialOrd)]

@@ -1,11 +1,12 @@
 use alloc::string::ToString;
 
-use acacia_app::{ClockError, ClockId, Time};
+use acacia_app::{ClockError, Time};
 use acacia_script_time::time::TimeResource;
 
-use crate::abi::{ArgError, Out, utf8};
+use crate::abi::{ArgError, Out};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
+use crate::ffi::clock::parse_clock_id;
 use crate::status::StatusCode;
 use crate::types::FfiClockState;
 
@@ -27,21 +28,6 @@ fn read_engine_or_snapshot<T>(
         return value;
     }
     read_time_snapshot(from_snapshot)
-}
-
-fn parse_clock_id(name_ptr: *const u8, name_len: i32) -> Result<ClockId, StatusCode> {
-    if name_ptr.is_null() {
-        return Err(report("name", ArgError::Null { len: Some(0) }));
-    }
-    // SAFETY: Caller provides `name_ptr` pointing to `name_len` valid UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return Err(report("name", err)),
-    };
-    ClockId::new(name).map_err(|err| {
-        set_last_error(&err.to_string());
-        StatusCode::InvalidArgument
-    })
 }
 
 fn map_clock_error(err: ClockError) -> StatusCode {
@@ -185,7 +171,8 @@ pub extern "C" fn acacia_time_set_paused(paused: bool) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_time_add_clock(name_ptr: *const u8, name_len: i32) -> StatusCode {
-    let id = match parse_clock_id(name_ptr, name_len) {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };
@@ -207,7 +194,8 @@ pub unsafe extern "C" fn acacia_time_add_clock(name_ptr: *const u8, name_len: i3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_time_remove_clock(name_ptr: *const u8, name_len: i32) -> StatusCode {
-    let id = match parse_clock_id(name_ptr, name_len) {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };
@@ -238,7 +226,8 @@ pub unsafe extern "C" fn acacia_time_has_clock(
         return report("out_exists", ArgError::Null { len: None });
     }
     out_exists.reborrow().write(0);
-    let id = match parse_clock_id(name_ptr, name_len) {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };
@@ -270,7 +259,8 @@ pub unsafe extern "C" fn acacia_time_get_clock(
     if out_state.is_null() {
         return report("out_state", ArgError::Null { len: None });
     }
-    let id = match parse_clock_id(name_ptr, name_len) {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };
@@ -299,12 +289,9 @@ pub unsafe extern "C" fn acacia_time_get_clock(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_time_set_clock_scale(
-    name_ptr: *const u8,
-    name_len: i32,
-    scale: f32,
-) -> StatusCode {
-    let id = match parse_clock_id(name_ptr, name_len) {
+pub unsafe extern "C" fn acacia_time_set_clock_scale(name_ptr: *const u8, name_len: i32, scale: f32) -> StatusCode {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };
@@ -328,12 +315,9 @@ pub unsafe extern "C" fn acacia_time_set_clock_scale(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_time_set_clock_paused(
-    name_ptr: *const u8,
-    name_len: i32,
-    paused: bool,
-) -> StatusCode {
-    let id = match parse_clock_id(name_ptr, name_len) {
+pub unsafe extern "C" fn acacia_time_set_clock_paused(name_ptr: *const u8, name_len: i32, paused: bool) -> StatusCode {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };

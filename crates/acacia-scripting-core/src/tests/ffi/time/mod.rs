@@ -181,6 +181,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
     enter_world(&mut world, |scope| {
         let mut exists = 0u8;
         assert_eq!(
+            // SAFETY: `b"game"` points to 4 readable bytes and `exists` is valid for write.
             unsafe { acacia_time_has_clock(b"game".as_ptr(), 4, Out::from(&mut exists)) },
             StatusCode::Ok
         );
@@ -193,6 +194,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
             elapsed_secs: 0.0,
         };
         assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes and `state` is valid for write.
             unsafe { acacia_time_get_clock(b"real".as_ptr(), 4, Out::from(&mut state)) },
             StatusCode::Ok
         );
@@ -202,20 +204,24 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
 
         // Built-in "real" rejects scaling, pausing, and removal.
         assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes.
             unsafe { acacia_time_set_clock_scale(b"real".as_ptr(), 4, 0.0) },
             StatusCode::InvalidArgument
         );
         assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes.
             unsafe { acacia_time_set_clock_paused(b"real".as_ptr(), 4, true) },
             StatusCode::InvalidArgument
         );
         assert_eq!(
+            // SAFETY: `b"real"` points to 4 readable bytes.
             unsafe { acacia_time_remove_clock(b"real".as_ptr(), 4) },
             StatusCode::InvalidArgument
         );
 
         // Custom clock tracks its own scale and pause independently from "game".
         assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
             unsafe { acacia_time_add_clock(b"cutscene".as_ptr(), 8) },
             StatusCode::Ok
         );
@@ -223,6 +229,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         assert_eq!(acacia_time_set_paused(true), StatusCode::Ok);
         assert!(acacia_time_get_paused());
         assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
             unsafe { acacia_time_set_clock_scale(b"cutscene".as_ptr(), 8, 2.0) },
             StatusCode::Ok
         );
@@ -237,6 +244,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         assert_eq!(acacia_time_get_unscaled_delta_time(), 0.5);
         assert_eq!(acacia_time_get_unscaled_elapsed(), 0.75);
         assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes and `state` is valid for write.
             unsafe { acacia_time_get_clock(b"cutscene".as_ptr(), 8, Out::from(&mut state)) },
             StatusCode::Ok
         );
@@ -246,10 +254,12 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         assert_eq!(state.elapsed_secs, 1.0);
 
         assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
             unsafe { acacia_time_remove_clock(b"cutscene".as_ptr(), 8) },
             StatusCode::Ok
         );
         assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes and `exists` is valid for write.
             unsafe { acacia_time_has_clock(b"cutscene".as_ptr(), 8, Out::from(&mut exists)) },
             StatusCode::Ok
         );
