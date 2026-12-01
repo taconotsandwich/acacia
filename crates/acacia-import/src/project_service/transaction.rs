@@ -5,7 +5,9 @@ use acacia_asset::{AssetRegistry, AssetRegistryError, ImportManifest, ImporterSe
 use acacia_core::AssetId;
 use acacia_import_protocol::ImportFailure;
 
-use crate::pipeline::{ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline};
+use crate::pipeline::{
+    ImportBatchProgressReporter, ImportBatchRun, ImportOptions, ImportOutcome, ImportPipeline, ImportReport,
+};
 
 pub struct ProjectImportTransaction<'a> {
     pub(super) pipeline: MutexGuard<'a, Option<ImportPipeline>>,
@@ -59,12 +61,15 @@ impl ProjectImportTransaction<'_> {
         self.coordinator_mut().stale_assets()
     }
 
-    pub fn commit(mut self) -> Result<Sha256Digest, ImportFailure> {
-        let result = self.coordinator_mut().save_state();
-        if result.is_ok() {
-            self.finished = true;
-        }
-        result
+    pub fn commit(self) -> Result<Sha256Digest, ImportFailure> {
+        self.commit_report().map(|(generation, _)| generation)
+    }
+
+    pub fn commit_report(mut self) -> Result<(Sha256Digest, ImportReport), ImportFailure> {
+        let generation = self.coordinator_mut().save_state()?;
+        self.finished = true;
+        let report = self.coordinator().last_report().clone();
+        Ok((generation, report))
     }
 
     pub(crate) fn registry_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {

@@ -93,6 +93,7 @@ impl ImporterRegistry {
     }
 
     pub fn analyze(&self, importer_id: &str, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, ImportFailure> {
+        let _span = tracing::info_span!(target: "acacia::import", "importer_analyze", importer = importer_id).entered();
         match self
             .worker
             .invoke(importer_id, ImporterRequest::Analyze(request.clone()), &mut ())?
@@ -108,6 +109,12 @@ impl ImporterRegistry {
         request: &ImportExecuteRequest,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, ImportFailure> {
+        let _span = tracing::info_span!(
+            target: "acacia::import",
+            "importer_dispatch",
+            importer = importer_id,
+        )
+        .entered();
         match self
             .worker
             .invoke(importer_id, ImporterRequest::Execute(request.clone()), progress)?
@@ -119,6 +126,10 @@ impl ImporterRegistry {
 
     pub(crate) fn worker_capacity(&self) -> usize {
         self.worker.capacity()
+    }
+
+    pub(crate) fn worker_spawn_count(&self) -> u64 {
+        self.worker.spawn_count()
     }
 
     pub fn materialize_registry_defaults(&self, registry: &mut AssetRegistry) -> Result<usize, AssetRegistryError> {

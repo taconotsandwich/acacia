@@ -82,6 +82,13 @@ async fn spawn_session(
     socket: PathBuf,
     idle_timeout: Option<Duration>,
 ) -> Result<EditorHostResponse, String> {
+    let _span = tracing::info_span!(
+        target: "acacia::editor_cli",
+        "spawn_editor_host",
+        project = %project.display(),
+    )
+    .entered();
+    let started = std::time::Instant::now();
     if socket.try_exists().map_err(|error| error.to_string())? {
         return Err(format!(
             "Socket {} already exists; select it explicitly or choose a new path",
@@ -106,7 +113,14 @@ async fn spawn_session(
     if let Some(idle_timeout) = idle_timeout {
         command.arg("--idle-timeout").arg(idle_timeout.as_secs().to_string());
     }
+    acacia_process_supervisor::propagate_trace_env(&mut command);
     let mut child = command.spawn().map_err(|error| error.to_string())?;
+    tracing::info!(
+        target: "acacia::editor_cli",
+        pid = child.id(),
+        elapsed_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "editor-host process spawned"
+    );
     let mut client = EditorClient::targeted(
         socket.clone(),
         Target {

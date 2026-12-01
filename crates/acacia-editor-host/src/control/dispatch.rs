@@ -32,6 +32,7 @@ impl QueuedRequest {
         {
             return;
         }
+        let _span = tracing::info_span!(target: "acacia::editor_host", "control_request").entered();
         let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handler(&self.line)))
             .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"));
         let _ = self.reply.send(response);

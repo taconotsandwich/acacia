@@ -227,67 +227,167 @@ pub fn build_project(
     role: ImportRole,
     options: BuildOptions,
 ) -> Result<PathBuf, CliError> {
+    build_project_outcome(project_dir, profile, target, role, options).bundle_dir
+}
+
+/// Build the normal authored project and return a structured [`BuildReport`].
+pub fn build_project_report(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: ImportRole,
+    options: BuildOptions,
+) -> Result<acacia_editor_protocol::build::BuildReport, CliError> {
+    let (report, result) = build_project_report_outcome(project_dir, profile, target, role, options);
+    result.map(|_| report)
+}
+
+/// Build the normal authored project, returning a structured [`BuildReport`]
+/// for both succeeded and failed builds alongside the bundle directory result.
+pub fn build_project_report_outcome(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: ImportRole,
+    options: BuildOptions,
+) -> (acacia_editor_protocol::build::BuildReport, Result<PathBuf, CliError>) {
+    use acacia_editor_protocol::build::{BuildProfileId, BuildReport, BuildResultKind};
+    let started = std::time::Instant::now();
+    let execution = build_project_outcome(project_dir, profile, target, role, options);
+    let profile_id = BuildProfileId(format!("{}-{}", target.package_token(), profile.cargo_profile()));
+    let duration = started.elapsed();
+    let report = match &execution.bundle_dir {
+        Ok(path) => BuildReport {
+            profile: profile_id,
+            result: BuildResultKind::Succeeded,
+            output_path: path.display().to_string(),
+            duration,
+            warnings: Vec::new(),
+            errors: Vec::new(),
+            stages: execution.stages,
+            bundle_size: execution.bundle_size,
+        },
+        Err(error) => BuildReport {
+            profile: profile_id,
+            result: BuildResultKind::Failed,
+            output_path: String::new(),
+            duration,
+            warnings: Vec::new(),
+            errors: vec![error.to_string()],
+            stages: execution.stages,
+            bundle_size: None,
+        },
+    };
+    (report, execution.bundle_dir)
+}
+
+struct BuildExecution {
+    bundle_dir: Result<PathBuf, CliError>,
+    stages: Vec<acacia_editor_protocol::build::BuildStageTiming>,
+    bundle_size: Option<acacia_editor_protocol::build::BundleSizeSummary>,
+}
+
+fn build_project_outcome(
+    project_dir: &Path,
+    profile: BuildProfile,
+    target: TargetPlatform,
+    role: ImportRole,
+    options: BuildOptions,
+) -> BuildExecution {
+    let _span = tracing::info_span!(
+        target: "acacia::build",
+        "build_project",
+        profile = profile.cargo_profile(),
+        target = target.as_str(),
+    )
+    .entered();
+    let empty_err = |err: CliError| BuildExecution {
+        bundle_dir: Err(err),
+        stages: Vec::new(),
+        bundle_size: None,
+    };
     if role == ImportRole::Editor {
-        return Err(CliError::Other(
+        return empty_err(CliError::Other(
             "editor import role cannot produce a player build".to_string(),
         ));
     }
     if role == ImportRole::Server && !target.supports_server_build() {
-        return Err(CliError::Other(format!(
+        return empty_err(CliError::Other(format!(
             "target '{}' does not support dedicated server builds",
             target.package_token()
         )));
     }
 
-    import_lifetime::check_import_store_available(project_dir)?;
+    if let Err(err) = import_lifetime::check_import_store_available(project_dir) {
+        return empty_err(err);
+    }
 
     let ctx = match role {
-        ImportRole::Client => BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref())?,
-        ImportRole::Server => {
-            BuildContext::new_server_with_host(project_dir, profile, target, options.host.as_deref())?
-        }
+        ImportRole::Client => BuildContext::new_with_host(project_dir, profile, target, options.host.as_deref()),
+        ImportRole::Server => BuildContext::new_server_with_host(project_dir, profile, target, options.host.as_deref()),
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
-    build_context(ctx, options)
+    match ctx {
+        Ok(ctx) => build_context_outcome(ctx, options),
+        Err(err) => empty_err(err),
+    }
 }
 
-fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
+fn build_context(ctx: BuildContext, options: BuildOptions) -> Result<PathBuf, CliError> {
+    build_context_outcome(ctx, options).bundle_dir
+}
+
+fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildExecution {
+    let fail = |err: CliError| BuildExecution {
+        bundle_dir: Err(err),
+        stages: Vec::new(),
+        bundle_size: None,
+    };
     ctx.import_worker = options.import_worker.clone();
     ctx.codesign_identity = options.overrides.codesign_identity.clone();
-    let managed_mode = profile_options::apply(&mut ctx, &options)?;
+    let managed_mode = match profile_options::apply(&mut ctx, &options) {
+        Ok(mode) => mode,
+        Err(err) => return fail(err),
+    };
     for (key, features) in &options.native_plugin_features {
-        let plugin = ctx.manifest.native_plugins.get_mut(key).ok_or_else(|| {
-            CliError::Other(format!(
+        let Some(plugin) = ctx.manifest.native_plugins.get_mut(key) else {
+            return fail(CliError::Other(format!(
                 "native plugin feature selection names undeclared plugin '{key}'"
-            ))
-        })?;
+            )));
+        };
         if plugin.importers {
-            return Err(CliError::Other(format!(
+            return fail(CliError::Other(format!(
                 "plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph"
             )));
         }
         let NativePluginSource::Crate { features: selected, .. } = &mut plugin.source else {
-            return Err(CliError::Other(format!(
+            return fail(CliError::Other(format!(
                 "plugin '{key}' ships a built library, which has no features to select"
             )));
         };
         *selected = features.clone();
     }
-    validate_host_build_config(&ctx, managed_mode.is_some())?;
-    window_config::validate_window_build_config(
+    if let Err(err) = validate_host_build_config(&ctx, managed_mode.is_some()) {
+        return fail(err);
+    }
+    if let Err(err) = window_config::validate_window_build_config(
         ctx.target,
         !ctx.is_server() && !ctx.host_kind().is_no_std() && ctx.engine_packages.contains("acacia-window"),
         &ctx.manifest.build.features,
-    )?;
+    ) {
+        return fail(err);
+    }
     if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() || ctx.host_kind().is_no_std() {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
-        validate_release_build_config(
+        if let Err(err) = validate_release_build_config(
             &ctx,
             &release_profile::runtime_build_config(&ctx),
             ctx.uses_audio_worklet(),
             ctx.host_kind(),
             host_profile_name,
-        )?;
+        ) {
+            return fail(err);
+        }
     }
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,
@@ -295,12 +395,17 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     // `[scripting].runtime` value is deliberately NOT validated here — it keeps
     // its existing behavior of being ignored where inapplicable.
     if let Some(mode) = managed_mode {
-        validate_managed_mode_override(ctx.target, ctx.profile, mode)
-            .map_err(|err| CliError::Other(err.to_string()))?;
+        if let Err(err) = validate_managed_mode_override(ctx.target, ctx.profile, mode) {
+            return fail(CliError::Other(err.to_string()));
+        }
         ctx.managed_mode_override = Some(mode);
     }
-    validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
-    validate_engine_package_target_support(ctx.target, &ctx.engine_packages, ctx.role)?;
+    if let Err(err) = validate_platform_build_package(ctx.target, &ctx.engine_packages) {
+        return fail(err);
+    }
+    if let Err(err) = validate_engine_package_target_support(ctx.target, &ctx.engine_packages, ctx.role) {
+        return fail(err);
+    }
 
     eprintln!(
         "building {} for {} ({})",
@@ -322,68 +427,77 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
     // before any expensive step: a package-off build with a `.csproj` is a hard
     // error (the managed code would be silently dropped), and an enabled host with
     // no sources gets a one-time strippable hint. The other two combos are inert.
-    validate_scripting_package_for_build(&ctx)?;
+    if let Err(err) = validate_scripting_package_for_build(&ctx) {
+        return fail(err);
+    }
 
     let mut progress = BuildProgress::stderr(options.size_report.is_some());
-    progress.run(BuildStage::ResolvePackages, || step_resolve_packages(&mut ctx))?;
-    let import_service = progress.run(BuildStage::ImportAssets, || {
-        reset_build_data_dir(&ctx)?;
-        let import_service = project_import_service_for_build(&ctx)?;
-        if let Err(error) = step_import(&ctx, &import_service) {
-            return finish_import_service(&import_service, Err(error));
-        }
-        Ok(import_service)
-    })?;
-    let imported = (|| {
-        progress.run(BuildStage::MergePackageAssets, || {
-            step_merge_package_assets(&ctx, &import_service)
+    let mut bundle_size = None;
+    let bundle_dir = (|| -> Result<PathBuf, CliError> {
+        progress.run(BuildStage::ResolvePackages, || step_resolve_packages(&mut ctx))?;
+        let import_service = progress.run(BuildStage::ImportAssets, || {
+            reset_build_data_dir(&ctx)?;
+            let import_service = project_import_service_for_build(&ctx)?;
+            if let Err(error) = step_import(&ctx, &import_service) {
+                return finish_import_service(&import_service, Err(error));
+            }
+            Ok(import_service)
         })?;
-        progress.run(BuildStage::ValidateAudioBuses, || {
-            step_validate_project_audio_buses(&ctx)
+        let imported = (|| {
+            progress.run(BuildStage::MergePackageAssets, || {
+                step_merge_package_assets(&ctx, &import_service)
+            })?;
+            progress.run(BuildStage::ValidateAudioBuses, || {
+                step_validate_project_audio_buses(&ctx)
+            })?;
+            let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
+            let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
+            progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
+            progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
+            progress.run(BuildStage::StageProjectSettings, || step_copy_project_settings(&ctx))?;
+            // Derive runtime capabilities from the nodes that will ship.
+            let node_capabilities = progress.run(BuildStage::PackNodes, || {
+                let packed = step_pack_nodes(&ctx, &import_service)?;
+                particle_validation::validate_particle_emitters(&shaders.particle_effects, packed.particle_emitters())?;
+                Ok(packed)
+            })?;
+            Ok((managed, shaders, node_capabilities))
+        })();
+        let (managed, shaders, node_capabilities) = finish_import_service(&import_service, imported)?;
+        drop(import_service);
+        // Resolve decoder features from the same catalog the player will load.
+        progress.run(BuildStage::PackContentGroups, || {
+            step_pack_content_groups(&ctx, &shaders.project_assets)
         })?;
-        let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
-        let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
-        progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
-        progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
-        progress.run(BuildStage::StageProjectSettings, || step_copy_project_settings(&ctx))?;
-        // Derive runtime capabilities from the nodes that will ship.
-        let node_capabilities = progress.run(BuildStage::PackNodes, || {
-            let packed = step_pack_nodes(&ctx, &import_service)?;
-            particle_validation::validate_particle_emitters(&shaders.particle_effects, packed.particle_emitters())?;
-            Ok(packed)
+        progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
+        let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
+            step_compile_runtime(&mut ctx, shaders.library_path.as_deref(), &node_capabilities)
         })?;
-        Ok((managed, shaders, node_capabilities))
-    })();
-    let (managed, shaders, node_capabilities) = finish_import_service(&import_service, imported)?;
-    drop(import_service);
-    // Resolve decoder features from the same catalog the player will load.
-    progress.run(BuildStage::PackContentGroups, || {
-        step_pack_content_groups(&ctx, &shaders.project_assets)
-    })?;
-    progress.run(BuildStage::GenerateCatalog, || step_generate_catalog(&ctx))?;
-    let runtime_dir = progress.run(BuildStage::CompileRuntime, || {
-        step_compile_runtime(&mut ctx, shaders.library_path.as_deref(), &node_capabilities)
-    })?;
-    let linked_dir = progress.run(BuildStage::StagePlayer, || {
-        step_link(
-            &ctx,
-            &runtime_dir,
-            &managed.scripts_dir,
-            managed.coreclr_entry_assembly.as_deref(),
-        )
-    })?;
-    let bundle_dir = progress.run(BuildStage::BundlePlayer, || {
-        step_bundle(&ctx, &linked_dir, managed.host_mode)
-    })?;
+        let linked_dir = progress.run(BuildStage::StagePlayer, || {
+            step_link(
+                &ctx,
+                &runtime_dir,
+                &managed.scripts_dir,
+                managed.coreclr_entry_assembly.as_deref(),
+            )
+        })?;
+        let bundle_dir = progress.run(BuildStage::BundlePlayer, || {
+            step_bundle(&ctx, &linked_dir, managed.host_mode)
+        })?;
 
-    eprintln!("build output: {}", ctx.build_dir.display());
-    if let Some(size_options) = options.size_report.as_ref() {
-        progress.run(BuildStage::MeasureBundle, || {
-            step_size_report(&ctx, &bundle_dir, size_options);
-            Ok(())
-        })?;
+        eprintln!("build output: {}", ctx.build_dir.display());
+        if let Some(size_options) = options.size_report.as_ref() {
+            bundle_size = progress.run(BuildStage::MeasureBundle, || {
+                Ok(step_size_report(&ctx, &bundle_dir, size_options))
+            })?;
+        }
+        Ok(bundle_dir)
+    })();
+    BuildExecution {
+        bundle_dir,
+        stages: progress.into_stages(),
+        bundle_size,
     }
-    Ok(bundle_dir)
 }
 
 #[cfg(test)]

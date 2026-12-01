@@ -17,7 +17,8 @@ mod format;
 
 use format::ModelFormat;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum StagedDependencyKind {
     Auxiliary,
     Texture,
@@ -31,7 +32,8 @@ struct ModelDependency {
     kind: StagedDependencyKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StagedDependency {
     pub reference: String,
     pub source_relative_path: PathBuf,
@@ -40,13 +42,15 @@ pub struct StagedDependency {
     pub kind: StagedDependencyKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportModelReport {
     pub source_path: PathBuf,
     pub staged_path: PathBuf,
     pub asset_id: AssetId,
     pub staged_dependencies: Vec<StagedDependency>,
     pub imported_texture_ids: Vec<AssetId>,
+    pub duration_ms: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,6 +127,13 @@ fn import_staged_model(
     staged: StagedModel,
     import_service: &ProjectImportService,
 ) -> Result<ImportModelReport, CliError> {
+    let _span = tracing::info_span!(
+        target: "acacia::import_cli",
+        "cmd_import_source",
+        source = %staged.source_path.display(),
+    )
+    .entered();
+    let started = std::time::Instant::now();
     let asset_dir = project_dir.join("assets");
     let catalog = import_service.catalog_snapshot()?;
     let default_settings = catalog
@@ -194,6 +205,7 @@ fn import_staged_model(
         asset_id,
         staged_dependencies: staged.staged_dependencies,
         imported_texture_ids,
+        duration_ms: started.elapsed().as_secs_f64() * 1000.0,
     })
 }
 

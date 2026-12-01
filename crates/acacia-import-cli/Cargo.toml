@@ -248,7 +248,9 @@ acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-project = { path = "../acacia-project" }
+serde = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

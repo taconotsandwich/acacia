@@ -1,6 +1,8 @@
 use std::io::Write;
 use std::time::Instant;
 
+use acacia_editor_protocol::build::BuildStageTiming;
+
 use super::CliError;
 
 const PLAYER_BUILD_STAGE_COUNT: usize = 15;
@@ -26,6 +28,27 @@ pub(super) enum BuildStage {
 }
 
 impl BuildStage {
+    pub(super) const fn id(self) -> &'static str {
+        match self {
+            Self::ResolvePackages => "resolve_packages",
+            Self::ImportAssets => "import_assets",
+            Self::MergePackageAssets => "merge_package_assets",
+            Self::ValidateAudioBuses => "validate_audio_buses",
+            Self::CompileScripts => "compile_scripts",
+            Self::CompileShaders => "compile_shaders",
+            Self::BuildNativePlugins => "build_native_plugins",
+            Self::WriteRuntimeManifest => "write_runtime_manifest",
+            Self::StageProjectSettings => "stage_project_settings",
+            Self::PackNodes => "pack_nodes",
+            Self::PackContentGroups => "pack_content_groups",
+            Self::GenerateCatalog => "generate_catalog",
+            Self::CompileRuntime => "compile_runtime",
+            Self::StagePlayer => "stage_player",
+            Self::BundlePlayer => "bundle_player",
+            Self::MeasureBundle => "measure_bundle",
+        }
+    }
+
     const fn component(self) -> &'static str {
         match self {
             Self::ResolvePackages => "packages",
@@ -67,6 +90,7 @@ pub(super) struct BuildProgress<W> {
     output: W,
     completed: usize,
     total: usize,
+    stages: Vec<BuildStageTiming>,
 }
 
 impl BuildProgress<std::io::Stderr> {
@@ -84,7 +108,12 @@ impl<W: Write> BuildProgress<W> {
             output,
             completed: 0,
             total,
+            stages: Vec::with_capacity(total),
         }
+    }
+
+    pub(super) fn into_stages(self) -> Vec<BuildStageTiming> {
+        self.stages
     }
 
     pub(super) fn run<T>(
@@ -100,15 +129,31 @@ impl<W: Write> BuildProgress<W> {
             stage.component(),
             stage.action()
         );
+        let _span = tracing::info_span!(
+            target: "acacia::build",
+            "build_stage",
+            stage = stage.id(),
+            component = stage.component(),
+            action = stage.action(),
+        )
+        .entered();
         let started = Instant::now();
-        match operation() {
+        let outcome = operation();
+        let elapsed = started.elapsed();
+        self.stages.push(BuildStageTiming {
+            stage: stage.id().to_owned(),
+            component: stage.component().to_owned(),
+            action: stage.action().to_owned(),
+            duration_ms: elapsed.as_secs_f64() * 1000.0,
+        });
+        match outcome {
             Ok(value) => {
                 let _ = writeln!(
                     self.output,
                     "[build {index}/{}] {}: completed in {:.1?}",
                     self.total,
                     stage.component(),
-                    started.elapsed()
+                    elapsed
                 );
                 self.completed = index;
                 Ok(value)
@@ -119,7 +164,7 @@ impl<W: Write> BuildProgress<W> {
                     "[build {index}/{}] {}: failed after {:.1?}",
                     self.total,
                     stage.component(),
-                    started.elapsed()
+                    elapsed
                 );
                 Err(error)
             }

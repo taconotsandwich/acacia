@@ -236,6 +236,12 @@ impl WorkerProcess {
         timeout: Duration,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ImporterResponse, InvocationError> {
+        let _span = tracing::info_span!(
+            target: "acacia::import",
+            "worker_ipc_invoke",
+            importer = importer_id,
+        )
+        .entered();
         self.control.check().map_err(InvocationError::Process)?;
         let deadline = self.control.deadline_for(timeout);
         let (reply_tx, reply_rx) = mpsc::sync_channel(1);

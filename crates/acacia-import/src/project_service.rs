@@ -9,7 +9,7 @@ use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhas
 use crate::pipeline::failure::project_failure;
 use crate::pipeline::{
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportPipeline,
-    PublishedImportGraph, RegistryValidationMode,
+    ImportReport, PublishedImportGraph, RegistryValidationMode,
 };
 use crate::project_catalog::HostPluginRole;
 #[cfg(feature = "import-worker-fixtures")]
@@ -321,6 +321,10 @@ impl ProjectImportService {
                 unreachable!("a fresh import-all cancellation token cannot be cancelled")
             }
         }
+    }
+
+    pub fn import_all_report(&self) -> Result<(Vec<ImportOutcome>, ImportReport), ImportFailure> {
+        self.run_import_all_report()
     }
 
     pub fn import_all_with_progress(

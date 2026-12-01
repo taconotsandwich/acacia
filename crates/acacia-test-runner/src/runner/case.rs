@@ -61,6 +61,12 @@ pub(super) fn run_case(
     request: &crate::TestRunRequest,
     event: &mut impl FnMut(TestEvent),
 ) -> TestResult {
+    let _span = tracing::info_span!(
+        target: "acacia::test_runner",
+        "test_run_case",
+        case = %descriptor.id,
+    )
+    .entered();
     let started = Instant::now();
     let mut result = empty_result(descriptor.clone());
     if canceled.load(Ordering::Acquire) {

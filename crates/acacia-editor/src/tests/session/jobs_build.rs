@@ -7,10 +7,15 @@ fn session_jobs_track_queue_progress_and_completion() {
     let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
     assert_eq!(job_id.as_u64(), 1);
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Queued);
+    assert!(session.jobs()[0].queued_at_ms > 0);
+    assert_eq!(session.jobs()[0].started_at_ms, None);
+    assert_eq!(session.jobs()[0].duration_ms, None);
 
     let started = session.start_job(job_id);
     assert_eq!(started.status, EditorCommandStatus::Succeeded);
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Running);
+    assert!(session.jobs()[0].started_at_ms.is_some());
+    assert_eq!(session.jobs()[0].duration_ms, None);
 
     let progressed = session.update_job_progress(job_id, 42, "Compiling scripts.");
     assert_eq!(progressed.status, EditorCommandStatus::Succeeded);
@@ -22,6 +27,7 @@ fn session_jobs_track_queue_progress_and_completion() {
     assert_eq!(session.jobs()[0].status, EditorJobStatus::Succeeded);
     assert_eq!(session.jobs()[0].progress_percent, 100);
     assert_eq!(session.jobs()[0].message, "Scripts built.");
+    assert!(session.jobs()[0].duration_ms.is_some_and(|ms| ms >= 0.0));
 }
 
 #[test]

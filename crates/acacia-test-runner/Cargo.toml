@@ -244,6 +244,7 @@ tempfile.workspace = true
 acacia-test = { path = "../acacia-test", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 acacia-validation = { path = "../acacia-validation" }
 # The rendering package's project tests play each project on the linked GPU.
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }

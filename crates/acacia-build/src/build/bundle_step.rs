@@ -8,6 +8,12 @@ pub(super) fn step_bundle(
     linked_dir: &Path,
     managed_host_mode: Option<ManagedHostMode>,
 ) -> Result<PathBuf, CliError> {
+    let _span = tracing::info_span!(
+        target: "acacia::build",
+        "step_bundle",
+        target = ctx.target.as_str(),
+    )
+    .entered();
     eprintln!("  target: {}", ctx.target.as_str());
 
     let output_dir = ctx.bundle_dir.clone().unwrap_or_else(|| ctx.build_dir.join("bundle"));

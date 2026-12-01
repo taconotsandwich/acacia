@@ -115,6 +115,8 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
         duration: std::time::Duration::from_millis(request.duration_ms),
         warnings: Vec::new(),
         errors: request.errors,
+        stages: Vec::new(),
+        bundle_size: None,
     };
     T::default().on_postprocess_build(&report)?;
     Ok(String::new())

@@ -191,8 +191,11 @@ pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
             ("status", format!("{:?}", job.status).into()),
             ("progressPercent", u64::from(job.progress_percent).into()),
             ("message", job.message.into()),
+            ("queuedAtMs", job.queued_at_ms.into()),
         ]
         .into_iter()
+        .chain(job.started_at_ms.map(|ms| ("startedAtMs", ms.into())))
+        .chain(job.duration_ms.map(|ms| ("durationMs", EditorHostValue::F64(ms))))
         .chain(result.map(|result| ("result", result))),
     )
 }

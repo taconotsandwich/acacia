@@ -41,6 +41,8 @@ pub(super) struct ResolvedImport {
     pub(super) record: ImportRecord,
     pub(super) prepared: Option<ProjectImportPreparedSavepoint>,
     pub(super) executed: bool,
+    pub(super) output_bytes: u64,
+    pub(super) cache_hit: bool,
 }
 
 impl PendingImportExecution {
@@ -49,6 +51,13 @@ impl PendingImportExecution {
         importer_registry: &ImporterRegistry,
         progress: &mut dyn ImportProgressSink,
     ) -> Result<ResolvedImport, ImportFailure> {
+        let _span = tracing::info_span!(
+            target: "acacia::import",
+            "import_action",
+            importer = %self.execution.importer_id,
+            source = %self.execution.relative_path,
+        )
+        .entered();
         let cached = if self.force {
             None
         } else if let Some(action_cache) = &self.action_cache {
@@ -141,6 +150,10 @@ impl PendingImportExecution {
                 error,
             )
         })?;
+        let output_bytes: u64 = staged_outputs
+            .iter()
+            .map(|output_path| std::fs::metadata(output_path).map(|meta| meta.len()).unwrap_or(0))
+            .sum();
         let prepared = savepoint.prepare(&staged_outputs).map_err(|error| {
             action_failure(
                 &source_path,
@@ -220,6 +233,7 @@ impl PendingImportExecution {
             )
         })?;
 
+        let cache_hit = cached_record.is_some();
         if let Some(cached_record) = cached_record {
             if cached_record != record {
                 return Err(action_failure(
@@ -267,6 +281,8 @@ impl PendingImportExecution {
             record,
             prepared: Some(prepared),
             executed,
+            output_bytes,
+            cache_hit,
         })
     }
 
@@ -349,6 +365,11 @@ impl PendingImportExecution {
                 AssetRegistryError::Import("current local import record is not canonical".to_string()),
             ));
         }
+        let output_bytes: u64 = local_current
+            .object_paths
+            .iter()
+            .map(|object_path| std::fs::metadata(object_path).map(|meta| meta.len()).unwrap_or(0))
+            .sum();
         let action_cache = action_cache.expect("local-current cache seeding requires a configured transport");
         action_cache
             .store(&record, &local_current.object_paths)
@@ -372,6 +393,8 @@ impl PendingImportExecution {
             record,
             prepared: None,
             executed: false,
+            output_bytes,
+            cache_hit: false,
         })
     }
 

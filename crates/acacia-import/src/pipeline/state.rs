@@ -25,6 +25,8 @@ impl ImportPipeline {
 
     /// Commit registry, this target manifest, and artifacts as one generation.
     pub(crate) fn save_state(&mut self) -> Result<Sha256Digest, ImportFailure> {
+        let _span = tracing::info_span!(target: "acacia::import", "import_publish_commit").entered();
+        let commit_started = std::time::Instant::now();
         self.load_state()?;
         self.validate_registry_for_mode().map_err(|error| {
             project_failure(
@@ -72,6 +74,10 @@ impl ImportPipeline {
             .unwrap_or_else(|| ImportManifest::new(self.target.clone()));
         self.snapshot = Some(snapshot);
         self.publish_generated_bindings();
+        if let Some(started) = self.active_batch.started.take() {
+            self.last_report.publish_ms += commit_started.elapsed().as_secs_f64() * 1000.0;
+            self.last_report.total_ms = started.elapsed().as_secs_f64() * 1000.0;
+        }
         Ok(generation_sha256)
     }
 

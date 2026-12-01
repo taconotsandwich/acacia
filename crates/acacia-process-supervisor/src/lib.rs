@@ -1,12 +1,18 @@
 mod capture;
 mod command;
 mod line_channel;
+#[cfg(feature = "trace")]
+mod trace;
+mod trace_env;
 
 pub use capture::{BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM, display_output};
 pub use command::{
     ProcessRunError, ProcessRunErrorKind, check_cancellation, lock_file, lock_file_shared, run_captured,
 };
 pub use line_channel::{LineChannel, MAX_LINE_FRAME_BYTES};
+#[cfg(feature = "trace")]
+pub use trace::{TraceConfig, TraceGuard, TraceWriterLayer, finalize_trace, init_process_tracing};
+pub use trace_env::{TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, propagate_trace_env};
 
 use std::{
     fmt,
@@ -49,6 +55,9 @@ pub fn process_is_running(pid: u32) -> std::io::Result<bool> {
 #[cfg(all(test, any(unix, windows)))]
 #[path = "tests/liveness.rs"]
 mod liveness_tests;
+#[cfg(all(test, feature = "trace"))]
+#[path = "tests/trace.rs"]
+mod trace_tests;
 
 pub fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
     #[cfg(unix)]
@@ -210,6 +219,7 @@ impl ProcessContainment {
     }
 
     pub fn spawn(command: &mut Command) -> Result<(Child, Self), ProcessSpawnError> {
+        trace_env::propagate_trace_env(command);
         Self::prepare(command);
         let mut child = command
             .spawn()

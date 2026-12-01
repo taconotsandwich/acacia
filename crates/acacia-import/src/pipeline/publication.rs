@@ -21,6 +21,12 @@ impl ImportPipeline {
     }
 
     fn publish_resolved_import_inner(&mut self, resolved: ResolvedImport) -> Result<ImportOutcome, ImportFailure> {
+        let _span = tracing::info_span!(
+            target: "acacia::import",
+            "import_publish_action",
+            asset = %resolved.relative_path,
+        )
+        .entered();
         let ResolvedImport {
             source_path,
             asset_id,
@@ -30,6 +36,8 @@ impl ImportPipeline {
             record,
             prepared,
             executed,
+            output_bytes: _,
+            cache_hit: _,
         } = resolved;
 
         apply_record_to_registry(&mut self.registry, asset_id, &record).map_err(|error| {

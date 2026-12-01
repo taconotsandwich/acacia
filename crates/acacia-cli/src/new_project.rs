@@ -6,6 +6,7 @@ use acacia_project::scaffold::ScaffoldOptions;
 use crate::error::CliError;
 
 pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<(), CliError> {
+    let _span = tracing::info_span!(target: "acacia::cli", "new_project", template).entered();
     let engine_paths = resolve_engine_paths(std::env::var("ACACIA_ENGINE_DIR").ok().map(PathBuf::from));
     let project_dir = Path::new(name);
     let project_name = project_dir.file_name().and_then(|n| n.to_str()).unwrap_or(name);

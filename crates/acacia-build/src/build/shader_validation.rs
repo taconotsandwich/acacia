@@ -87,6 +87,12 @@ pub(super) struct ShaderBuildOutput {
 }
 
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
+    let _span = tracing::info_span!(
+        target: "acacia::build",
+        "step_build_shader_library",
+        target = ctx.target.as_str(),
+    )
+    .entered();
     let inputs = collect_project_shader_inputs(ctx)?;
     // acacia-build links the shader compiler only with the acacia-rendering
     // package; a project that enables it fails on a build without it.

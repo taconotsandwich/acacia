@@ -323,3 +323,26 @@ async fn process_rejects_unknown_options_without_starting_a_transport() {
         .unwrap();
     assert!(stderr.contains("unknown argument '--unknown'"), "{stderr}");
 }
+
+#[tokio::test]
+async fn trace_out_records_mcp_call_tool_events() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("editor.sock");
+    let trace_path = dir.path().join("mcp.trace.json");
+    let _editor = EditorSocket::start(&path);
+    let mut client = StdioClient::connect_with_options(&path, &["--trace-out", trace_path.to_str().unwrap()]).await;
+    let listed = client
+        .request("tools/call", json!({"name": "editor.list", "arguments": {}}))
+        .await;
+    assert_eq!(listed["result"]["isError"], false);
+    client.shutdown().await;
+
+    let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&trace_path).unwrap()).unwrap();
+    let events = doc["traceEvents"].as_array().unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|event| event["name"] == "mcp_call_tool" && event["args"]["tool"] == "editor.list"),
+        "{events:?}"
+    );
+}

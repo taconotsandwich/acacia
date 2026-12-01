@@ -22,6 +22,12 @@ pub(super) fn step_link(
     scripts_dir: &Path,
     coreclr_entry_assembly: Option<&str>,
 ) -> Result<PathBuf, CliError> {
+    let _span = tracing::info_span!(
+        target: "acacia::build",
+        "step_stage_player",
+        target = ctx.target.as_str(),
+    )
+    .entered();
     eprintln!("  target: {}", ctx.target.as_str());
 
     let output_dir = ctx.build_dir.join("linked");

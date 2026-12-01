@@ -62,10 +62,12 @@ pub use acacia_import_protocol::{
 };
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
+pub use action_cache::ActionCacheStats;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
-    ArtifactChange, ArtifactChangeKind, ImportBatchAction, ImportBatchActionCompletion, ImportBatchCancellation,
-    ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, RegistryValidationMode,
+    ArtifactChange, ArtifactChangeKind, ImportActionTiming, ImportBatchAction, ImportBatchActionCompletion,
+    ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportReport,
+    RegistryValidationMode,
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;

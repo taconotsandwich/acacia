@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use acacia_asset::{AssetRegistryError, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
@@ -15,7 +16,7 @@ use super::{
 };
 
 pub(super) enum PlannedImportReadiness {
-    Complete(ImportOutcome),
+    Complete { outcome: ImportOutcome, output_bytes: u64 },
     // Boxed: a pending execution carries the whole analyze request and action
     // identity, which dwarfs a finished outcome by an order of magnitude.
     Execute(Box<PendingImportExecution>),
@@ -83,16 +84,22 @@ impl ImportPipeline {
                 error,
             )
         })?;
+        self.active_batch.reset(self.action_cache.as_deref());
+        let planning_started = Instant::now();
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let plan = match selected {
-            Some(selected) => self.plan_selected_import_batch(selected, reporter),
-            None => self.plan_import_batch(reporter),
+        let plan = {
+            let _span = tracing::info_span!(target: "acacia::import", "import_planning").entered();
+            match selected {
+                Some(selected) => self.plan_selected_import_batch(selected, reporter),
+                None => self.plan_import_batch(reporter),
+            }
         };
         let result = plan.and_then(|plan| {
             if selected.is_some() {
                 self.retain_selected_planning_state(&before_registry, &before_manifest, &plan);
             }
+            self.active_batch.planning_ms = planning_started.elapsed().as_secs_f64() * 1000.0;
             reporter.emit(ImportBatchProgress::Planned {
                 actions: plan.progress_actions(),
             });
@@ -331,13 +338,25 @@ impl ImportPipeline {
                         .iter()
                         .map(|output| artifact_change(ArtifactChangeKind::Unchanged, output, write))
                         .collect::<Vec<_>>();
-                    return Ok(PlannedImportReadiness::Complete(ImportOutcome {
-                        asset_id,
-                        importer_id,
-                        source_path: relative_path,
-                        executed: false,
-                        artifacts,
-                    }));
+                    let output_bytes = record
+                        .outputs
+                        .iter()
+                        .map(|output| {
+                            std::fs::metadata(write.object_path(&output.object_sha256))
+                                .map(|meta| meta.len())
+                                .unwrap_or(0)
+                        })
+                        .sum();
+                    return Ok(PlannedImportReadiness::Complete {
+                        outcome: ImportOutcome {
+                            asset_id,
+                            importer_id,
+                            source_path: relative_path,
+                            executed: false,
+                            artifacts,
+                        },
+                        output_bytes,
+                    });
                 }
                 local_current = true;
             } else {

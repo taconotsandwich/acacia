@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 use acacia_asset::{
     AssetRegistry, AssetRegistryError, ImportManifest, ImportTarget, ProjectImportStore, ProjectImportWrite,
@@ -7,7 +8,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
-use crate::action_cache::ActionCacheTransport;
+use crate::action_cache::{ActionCacheStats, ActionCacheTransport};
 use crate::registry::ImporterRegistry;
 
 #[path = "pipeline/action.rs"]
@@ -62,6 +63,51 @@ pub(crate) struct ImportPipeline {
     registry_validation_mode: RegistryValidationMode,
     write: Option<ProjectImportWrite>,
     snapshot: Option<ProjectImportStore>,
+    reported_worker_spawns: u64,
+    active_batch: ImportBatchMetrics,
+    last_report: ImportReport,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ImportBatchMetrics {
+    pub(crate) started: Option<Instant>,
+    pub(crate) planning_ms: f64,
+    pub(crate) publish_ns: u64,
+    pub(crate) cache_before: ActionCacheStats,
+}
+
+impl ImportBatchMetrics {
+    pub(crate) fn reset(&mut self, cache: Option<&dyn ActionCacheTransport>) {
+        self.started = Some(Instant::now());
+        self.planning_ms = 0.0;
+        self.publish_ns = 0;
+        self.cache_before = cache.map(ActionCacheTransport::stats).unwrap_or_default();
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportActionTiming {
+    pub source_path: String,
+    pub importer_id: String,
+    pub duration_ms: f64,
+    pub output_bytes: u64,
+    pub cache_hit: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportReport {
+    pub target: String,
+    pub total_ms: f64,
+    pub planning_ms: f64,
+    pub publish_ms: f64,
+    pub executed_count: usize,
+    pub skipped_count: usize,
+    pub worker_spawns: u64,
+    pub action_cache: ActionCacheStats,
+    #[serde(default)]
+    pub actions: Vec<ImportActionTiming>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -149,12 +195,22 @@ impl ImportPipeline {
             importer_registry: Arc::new(importer_registry),
             asset_dir: project_root.join("assets"),
             project_root,
-            target,
+            target: target.clone(),
             action_cache,
             registry_validation_mode,
             write: None,
             snapshot: None,
+            reported_worker_spawns: 0,
+            active_batch: ImportBatchMetrics::default(),
+            last_report: ImportReport {
+                target: format!("{}-{}", target.platform(), target.role().as_str()),
+                ..ImportReport::default()
+            },
         }
+    }
+
+    pub(crate) fn last_report(&self) -> &ImportReport {
+        &self.last_report
     }
 
     pub(crate) fn output_path(&self, id: AssetId) -> Result<Option<PathBuf>, AssetRegistryError> {
