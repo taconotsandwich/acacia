@@ -993,6 +993,7 @@ dependencies = [
  "acacia-audio-session-editor",
  "acacia-audio-source-graph",
  "acacia-benchmark-support",
+ "acacia-core",
  "acacia-editor",
  "acacia-editor-build",
  "acacia-editor-protocol",
@@ -1888,6 +1889,7 @@ name = "acacia-dev-inspect"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-core",
  "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-editor-cli",
@@ -2240,6 +2242,7 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-build",
+ "acacia-scripting-core",
  "acacia-scripting-tools",
  "acacia-shader",
  "acacia-ui",
@@ -2343,6 +2346,7 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-rhi",
+ "acacia-scripting-core",
  "acacia-window",
  "mach2 0.7.0",
  "memmap2",
@@ -2359,6 +2363,7 @@ dependencies = [
 name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-scripting-tools",
  "serde",
  "serde_json",
@@ -2416,6 +2421,7 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-fields",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-core",
@@ -2440,6 +2446,7 @@ dependencies = [
 name = "acacia-editor-shaders"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-engine-packages",
  "acacia-environment3d-shader-aot",
  "acacia-gpu",
@@ -2708,6 +2715,7 @@ dependencies = [
 name = "acacia-gizmos"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "glam 0.34.2",
 ]
 
@@ -2741,6 +2749,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-benchmark-support",
+ "acacia-core",
  "acacia-ecs",
  "acacia-profiler",
  "acacia-rhi",
@@ -2760,6 +2769,7 @@ dependencies = [
 name = "acacia-gpu-test-support"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-gpu",
  "toml",
 ]
@@ -3195,6 +3205,7 @@ dependencies = [
 name = "acacia-launcher"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-editor-protocol",
  "acacia-engine-identity",
  "acacia-engine-packages",
@@ -3862,6 +3873,7 @@ name = "acacia-persistence-ffi"
 version = "0.1.0"
 dependencies = [
  "acacia-binary",
+ "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-scripting-core",
@@ -4042,6 +4054,7 @@ dependencies = [
  "acacia-runtime",
  "acacia-script-manifest",
  "acacia-script-rs",
+ "acacia-scripting-core",
  "acacia-test-host",
  "acacia-ui-editor",
  "acacia-video-editor",
@@ -4078,6 +4091,7 @@ name = "acacia-post-shader-aot"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-post",
@@ -4560,6 +4574,7 @@ dependencies = [
 name = "acacia-rhi"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "bitflags 2.13.2",
  "raw-window-handle",
  "serde",
@@ -4570,6 +4585,7 @@ dependencies = [
 name = "acacia-rhi-ash"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-paths",
  "acacia-rhi",
  "acacia-vulkan-host",
@@ -4589,6 +4605,7 @@ dependencies = [
 name = "acacia-rhi-metal"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-rhi",
  "dispatch2",
  "objc2 0.6.5",
@@ -4607,6 +4624,7 @@ dependencies = [
 name = "acacia-rhi-wgpu"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-paths",
  "acacia-rhi",
  "acacia-vulkan-video-capabilities",
@@ -4682,6 +4700,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-script-cs",
  "acacia-script-fields",
+ "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-script-time",
  "acacia-scripting-build",
@@ -4934,6 +4953,7 @@ dependencies = [
  "criterion",
  "dashmap",
  "glam 0.34.2",
+ "serde",
  "thiserror 2.0.21",
  "tracing",
  "xxhash-rust",
@@ -5008,6 +5028,7 @@ dependencies = [
 name = "acacia-shader-aot"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-gpu",
  "acacia-process-supervisor",
  "acacia-rhi",
@@ -5153,6 +5174,7 @@ dependencies = [
 name = "acacia-terrain-import"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-import-support",
  "acacia-terrain",
  "clap",
@@ -5281,6 +5303,7 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-console",
+ "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-input",
@@ -6258,6 +6281,7 @@ dependencies = [
 name = "acacia-video-vulkan"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-gpu",
  "acacia-video",
  "acacia-video-fixtures",
@@ -6380,6 +6404,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-runtime",
+ "acacia-scripting-core",
  "acacia-window",
 ]
 

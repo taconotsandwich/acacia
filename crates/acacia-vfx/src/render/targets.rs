@@ -568,7 +568,7 @@ fn build_particle_pipeline(
         depth_stencil: Some(acacia_gpu::api::DepthStencilState {
             format: depth_format,
             depth_write_enabled: Some(false),
-            depth_compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
+            depth_compare: Some(acacia_core::CompareFunction::LessEqual),
             stencil: acacia_gpu::api::StencilState::default(),
             bias: acacia_gpu::api::DepthBiasState::default(),
         }),

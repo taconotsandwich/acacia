@@ -48,7 +48,7 @@ pub(super) fn apply_transitions_for_terrain(
             .tile_data
             .as_ref()
             .map(|h| h.state())
-            .unwrap_or(HandleState::NotLoaded);
+            .unwrap_or(AssetState::NotLoaded);
         match evaluate_tile_transition(tile.state, distance, handle_state, &config) {
             Some(t) => pending.push((*child, tile.state, distance, t)),
             None => {

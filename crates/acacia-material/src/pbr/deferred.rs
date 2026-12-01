@@ -221,7 +221,7 @@ pub(super) fn lighting_depth_stencil(
     acacia_gpu::api::DepthStencilState {
         format: depth_format,
         depth_write_enabled: Some(false),
-        depth_compare: Some(acacia_gpu::api::CompareFunction::Greater),
+        depth_compare: Some(acacia_core::CompareFunction::Greater),
         stencil: acacia_gpu::api::StencilState::default(),
         bias: acacia_gpu::api::DepthBiasState::default(),
     }

@@ -23,7 +23,6 @@ mod transform;
 
 pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
 pub use decoration::DecorationRun;
-pub use direction::Direction;
 pub use edit::{CaretRect, TextAffinity, TextHit};
 pub use editing::{
     ClipboardAction, ClipboardEdit, HistoryStep, TEXT_UNDO_DEPTH, TextComposition, TextEditHistory, TextEditKeys,
@@ -35,7 +34,7 @@ pub use ellipsis::LineOverflow;
 pub use error::TextError;
 pub use fit::fitted_size;
 pub use font_asset::{Font, FontLoader};
-pub use font_system::{FontStyle, FontSystem};
+pub use font_system::FontSystem;
 pub use line_break::{BreakPolicy, LineBreaks};
 pub use preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 pub use prepared_text::{PreparedRun, PreparedText};

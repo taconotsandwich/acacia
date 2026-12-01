@@ -125,7 +125,7 @@ keys = ["project://assets/child.acaciadata"]
         .unwrap()
         .load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
     world.resource_mut::<AssetServer>().process_dependencies();
-    assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
+    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
     world.insert_resource(VfxBudget::with_global_budget(7));
     let first = spawn_fixture(&mut world, id, Vec3::ZERO);
     begin_budget(&mut world);

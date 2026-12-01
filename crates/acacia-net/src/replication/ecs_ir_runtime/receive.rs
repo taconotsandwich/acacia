@@ -2,12 +2,13 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeRole};
+use super::super::bridge::MAX_REPLICATION_BRIDGE_BATCHES;
 use super::super::ecs_ir_wire::{EcsIrMessage, decode_ecs_ir_message};
 use super::disconnect::terminal_disconnect;
 use super::emit::{flush_pending_replies, send_or_retain_reply};
 use super::pending_assets::WaitingBatch;
 use super::state::{PendingReply, RuntimeResources};
+use crate::core::net::SessionRole;
 
 pub(super) fn process_inbound(world: &mut World, resources: &mut RuntimeResources) {
     flush_pending_replies(world, resources);
@@ -24,7 +25,7 @@ pub(super) fn process_inbound(world: &mut World, resources: &mut RuntimeResource
     );
     for waiting in batches {
         let batch = &waiting.batch;
-        if resources.runtime.role() == ReplicationBridgeRole::Host && batch.peer.0 == 0 {
+        if resources.runtime.role() == SessionRole::Host && batch.peer.0 == 0 {
             continue;
         }
         if !resources.runtime.peers.contains(&batch.peer) {
@@ -56,15 +57,13 @@ pub(super) fn process_inbound(world: &mut World, resources: &mut RuntimeResource
             }
         };
         match resources.runtime.role() {
-            ReplicationBridgeRole::Client => {
+            SessionRole::Client => {
                 if process_client_message(world, resources, batch.peer, message) {
                     retain_waiting(world, resources, waiting);
                 }
             }
-            ReplicationBridgeRole::Server | ReplicationBridgeRole::Host => {
-                process_server_message(world, resources, batch.peer, message)
-            }
-            ReplicationBridgeRole::Offline => terminal_disconnect(
+            SessionRole::Server | SessionRole::Host => process_server_message(world, resources, batch.peer, message),
+            SessionRole::Offline => terminal_disconnect(
                 world,
                 resources,
                 batch.peer,

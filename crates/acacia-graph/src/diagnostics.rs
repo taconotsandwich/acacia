@@ -1,18 +1,11 @@
 use acacia_api_desc::DescriptorRef;
+use acacia_core::DiagnosticSeverity;
 use serde::{Deserialize, Serialize};
 
 use crate::GraphElementId;
 
 /// The code of the diagnostic for a required property that holds no value.
 pub const GRAPH_REQUIRED_PROPERTY: &str = "graph.required_property";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DiagnosticSeverity {
-    Info,
-    Warning,
-    Error,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphQuickFix {

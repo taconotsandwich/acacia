@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioState, PlaybackState};
+use acacia_audio::{AudioBackend, AudioClock, AudioNotice, AudioRenderState, AudioState};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
@@ -93,7 +93,7 @@ fn acacia_server_moves_report_effective_routes_without_restarting_duplex() {
         assert!(capture.error().is_none());
         assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
         assert!(monitor.played_seconds() >= position);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
     }
     drop(capture);
     drop(app);
@@ -113,7 +113,7 @@ fn acacia_duplex_preserves_stereo_and_releases_streams() {
         );
         backend_signal::read_signal(&mut app, &mut capture);
         buffering::assert_duplex(&app, &capture);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         assert!(capture.error().is_none());
         let state = control(json!({"action": "inspect"}));
         for kind in ["outputs", "inputs"] {
@@ -166,7 +166,7 @@ fn acacia_duplex_recovers_after_server_restart_without_restarting_the_voice() {
         }
         assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
         assert!(monitor.played_seconds() >= position);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         let state = app.world.resource::<AudioState>();
         let output = state.output_format().unwrap();
         assert_eq!(output.backend, AudioBackend::PulseAudio);
@@ -451,7 +451,7 @@ fn acacia_removed_sink_moves_duplex_to_the_remaining_default() {
     assert_eq!(capture.format().unwrap().device_id, "pulseaudio:acacia_sink.monitor");
     assert!(capture.error().is_none());
     assert!(app.world.resource::<AudioClock>().0.current_samples() > before);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     drop(capture);
     drop(app);
     assert_released();
@@ -511,7 +511,7 @@ fn acacia_last_sink_loss_reports_input_loss_and_reopens_replacement() {
     buffering::assert_duplex(&app, &capture);
     assert!(clock.0.current_samples() > before);
     assert!(monitor.played_seconds() >= position);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert!(capture.error().is_none());
     drop(capture);
     drop(app);

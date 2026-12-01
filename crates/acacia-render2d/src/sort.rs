@@ -11,7 +11,7 @@ use glam::Vec2;
 
 use crate::renderer::SpriteRenderer;
 use crate::sort_key::encode;
-use crate::sprite_asset::{AlphaMode, TextureAtlas};
+use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
 
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
 /// sort layer. Under Acacia's `+Y up` convention, smaller y is "lower on
@@ -218,8 +218,10 @@ pub fn sprite_sort_key(
     atlas: &TextureAtlas,
     atlas_index: u32,
 ) -> u128 {
-    let translucent = matches!(atlas.alpha_mode, AlphaMode::Premultiplied | AlphaMode::Straight)
-        && (renderer.color[3] < 1.0 - f32::EPSILON);
+    let translucent = matches!(
+        atlas.alpha_mode,
+        SpriteAlphaEncoding::Premultiplied | SpriteAlphaEncoding::Straight
+    ) && (renderer.color[3] < 1.0 - f32::EPSILON);
     encode(
         renderer.sort_layer,
         translucent,

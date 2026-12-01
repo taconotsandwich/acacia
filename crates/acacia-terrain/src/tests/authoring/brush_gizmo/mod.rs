@@ -1,6 +1,6 @@
 use super::*;
-use crate::data::HeightmapFormat;
 use acacia_core::AssetId;
+use acacia_core::HeightmapFormat;
 use acacia_loader::Handle;
 
 // -----------------------------------------------------------------

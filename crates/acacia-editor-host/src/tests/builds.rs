@@ -126,15 +126,15 @@ fn web_build() -> PlayerBuild {
 }
 
 #[test]
-fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
-    use acacia_script_rs::editor::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
+fn profile_payload_preserves_the_fields_of_build_profile() {
+    use acacia_editor_protocol::build::{BuildConfiguration, BuildProfile, BuildProfileId, BuildTarget};
     let profile = BuildProfile {
-        id: BuildProfileId("linux-release"),
-        name: "Linux",
+        id: BuildProfileId("linux-release".into()),
+        name: "Linux".into(),
         target: BuildTarget::Linux,
         configuration: BuildConfiguration::Release,
-        output_path: "artifacts/player",
-        startup_node_asset: "assets/start.acacia",
+        output_path: "artifacts/player".into(),
+        startup_node_asset: "assets/start.acacia".into(),
         development: false,
         aot: Some(true),
     };
@@ -142,10 +142,13 @@ fn profile_payload_preserves_the_fields_of_the_rust_profile_twin() {
         acacia_engine_packages::platform_build_target("linux").unwrap(),
         "release",
     );
-    build.output_path = Some(profile.output_path.into());
-    build.startup_node_asset = Some(profile.startup_node_asset.into());
+    build.output_path = Some(profile.output_path.clone().into());
+    build.startup_node_asset = Some(profile.startup_node_asset.clone());
     for choice in [None, Some(false), Some(true)] {
-        let profile = BuildProfile { aot: choice, ..profile };
+        let profile = BuildProfile {
+            aot: choice,
+            ..profile.clone()
+        };
         build.aot = profile.aot;
         let json = build.to_json();
         assert_eq!(json["outputPath"], profile.output_path);
@@ -193,7 +196,7 @@ fn shutdown_keeps_a_cancelled_player_report_for_postprocessing() {
     let reports = work.take_player_builds();
     assert_eq!(reports.len(), 1);
     assert_eq!(reports[0].build, web_build());
-    assert_eq!(reports[0].result, PlayerBuildResult::Cancelled);
+    assert_eq!(reports[0].result, BuildResultKind::Cancelled);
     work.shutdown();
     assert!(work.player_builds.is_empty());
 }
@@ -210,13 +213,13 @@ fn an_ended_player_build_reports_how_it_ended() {
             Ok(project::PlatformBuildSummary {
                 label: "Build Web (dev)".into(),
             }),
-            PlayerBuildResult::Succeeded,
+            BuildResultKind::Succeeded,
             Vec::new(),
         ),
-        (Err(failed), PlayerBuildResult::Failed, vec![failure]),
+        (Err(failed), BuildResultKind::Failed, vec![failure]),
         (
             Err(project::PlatformBuildError::Cancelled),
-            PlayerBuildResult::Cancelled,
+            BuildResultKind::Cancelled,
             Vec::new(),
         ),
     ];
@@ -254,7 +257,7 @@ fn waiting_for_one_player_build_preserves_other_completion_reports() {
         Some(older),
         PlayerBuildReport {
             build: web_build(),
-            result: PlayerBuildResult::Failed,
+            result: BuildResultKind::Failed,
             duration: Duration::ZERO,
             errors: vec!["older".into()],
         },
@@ -267,7 +270,7 @@ fn waiting_for_one_player_build_preserves_other_completion_reports() {
         })
         .unwrap();
     let report = work.wait_platform(&session, job_id, None).unwrap();
-    assert_eq!(report.result, PlayerBuildResult::Succeeded);
+    assert_eq!(report.result, BuildResultKind::Succeeded);
     assert_eq!(work.player_builds.len(), 1);
     assert_eq!(work.player_builds[0].0, Some(older));
     assert!(!work.is_building());
@@ -290,7 +293,7 @@ fn a_player_build_that_cannot_start_still_reports_a_failure() {
             None,
             PlayerBuildReport {
                 build: web_build(),
-                result: PlayerBuildResult::Failed,
+                result: BuildResultKind::Failed,
                 duration: Duration::ZERO,
                 errors: vec![start.result.message.clone()],
             }

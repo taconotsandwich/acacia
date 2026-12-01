@@ -82,7 +82,7 @@ fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
                 "Player".to_string(),
                 7,
                 0,
-                crate::state::ScriptDimension::General,
+                crate::state::NodeDimension::General,
             )
             .unwrap(),
         ],
@@ -366,7 +366,7 @@ fn managed_behavior_entry() -> crate::state::ScriptBehaviorEntry {
         "Player".to_string(),
         7,
         0,
-        crate::state::ScriptDimension::General,
+        crate::state::NodeDimension::General,
     )
     .unwrap()
 }

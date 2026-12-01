@@ -13,7 +13,7 @@ fn set_and_get_rigidbody_round_trip() {
             mass_override: 10.0,
             freeze_rotation: FfiBVec3 { x: 1, y: 0, z: 1 },
             freeze_position: FfiBVec3 { x: 0, y: 0, z: 0 },
-            body_type: FfiBodyType3D::KINEMATIC,
+            body_type: FfiBodyType::KINEMATIC,
             ccd_enabled: 1,
             has_mass_override: 1,
         };
@@ -30,7 +30,7 @@ fn set_and_get_rigidbody_round_trip() {
         assert_eq!(out.freeze_rotation.x, 1);
         assert_eq!(out.freeze_rotation.y, 0);
         assert_eq!(out.freeze_rotation.z, 1);
-        assert_eq!(out.body_type, FfiBodyType3D::KINEMATIC);
+        assert_eq!(out.body_type, FfiBodyType::KINEMATIC);
         assert_eq!(out.ccd_enabled, 1);
         assert_eq!(out.has_mass_override, 1);
     })
@@ -49,15 +49,15 @@ fn rigidbody3d_set_rejects_invalid_ffi_values() {
             mass_override: 0.0,
             freeze_rotation: FfiBVec3 { x: 0, y: 0, z: 0 },
             freeze_position: FfiBVec3 { x: 0, y: 0, z: 0 },
-            body_type: FfiBodyType3D::DYNAMIC,
+            body_type: FfiBodyType::DYNAMIC,
             ccd_enabled: 0,
             has_mass_override: 0,
         };
 
-        rb.body_type = FfiBodyType3D(255);
+        rb.body_type = FfiBodyType(255);
         assert_eq!(acacia_rigidbody3d_set(entity, Some(&rb)), StatusCode::InvalidArgument);
 
-        rb.body_type = FfiBodyType3D::DYNAMIC;
+        rb.body_type = FfiBodyType::DYNAMIC;
         rb.gravity_scale = f32::NAN;
         assert_eq!(acacia_rigidbody3d_set(entity, Some(&rb)), StatusCode::InvalidArgument);
 

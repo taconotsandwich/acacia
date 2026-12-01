@@ -141,8 +141,9 @@ fn unload_label_no_world_returns_negative() {
 
 #[test]
 fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure() {
+    use acacia_core::PackCompression;
     use acacia_loader::binary_catalog::BinaryCatalog;
-    use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+    use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
     let id = AssetId::new();
     let key = "project://assets/hero.png#sprite/idle.acaciadata";
     let entry = CatalogEntry {
@@ -159,7 +160,7 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
     let group = GroupDescriptor {
         id: GroupId(1),
         file: "unavailable.bin".to_owned(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&[entry], &[group]).unwrap()).unwrap();
@@ -196,8 +197,9 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
 /// ids. Each entry must satisfy a request for its own type and no other.
 #[test]
 fn packaged_catalog_answers_audio_graph_and_language_requests() {
+    use acacia_core::PackCompression;
     use acacia_loader::binary_catalog::BinaryCatalog;
-    use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+    use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
     let requested = ["acacia.audio.sourcegraph", "acacia.audio.audiolanguagevariants"];
     let entries: Vec<CatalogEntry> = requested
         .iter()
@@ -216,7 +218,7 @@ fn packaged_catalog_answers_audio_graph_and_language_requests() {
     let group = GroupDescriptor {
         id: GroupId(1),
         file: "audio.bin".to_owned(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap()).unwrap();

@@ -1,4 +1,4 @@
-use acacia_app::FullscreenMode;
+use acacia_app::WindowMode;
 use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
@@ -107,19 +107,19 @@ pub fn update_state_and_queue_by_id(
     })
 }
 
-pub fn fullscreen_to_u8(mode: FullscreenMode) -> u8 {
+pub fn window_mode_to_u8(mode: WindowMode) -> u8 {
     match mode {
-        FullscreenMode::Windowed => 0,
-        FullscreenMode::Borderless => 1,
-        FullscreenMode::Exclusive => 2,
+        WindowMode::Windowed => 0,
+        WindowMode::Borderless => 1,
+        WindowMode::Exclusive => 2,
     }
 }
 
-pub fn fullscreen_from_u8(mode: u8) -> Option<FullscreenMode> {
+pub fn window_mode_from_u8(mode: u8) -> Option<WindowMode> {
     match mode {
-        0 => Some(FullscreenMode::Windowed),
-        1 => Some(FullscreenMode::Borderless),
-        2 => Some(FullscreenMode::Exclusive),
+        0 => Some(WindowMode::Windowed),
+        1 => Some(WindowMode::Borderless),
+        2 => Some(WindowMode::Exclusive),
         _ => None,
     }
 }
@@ -146,8 +146,7 @@ pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
 #[path = "window/lifecycle.rs"]
 mod lifecycle;
 pub use lifecycle::{
-    FfiWindowDescriptor, acacia_window_create, acacia_window_exists, acacia_window_primary_id, acacia_windows_count,
-    acacia_windows_get_ids,
+    acacia_window_create, acacia_window_exists, acacia_window_primary_id, acacia_windows_count, acacia_windows_get_ids,
 };
 
 #[path = "window/properties.rs"]

@@ -1,10 +1,11 @@
 //! Prefiltered specular environment cubemap for image-based lighting.
 
+use acacia_core::FilterMode;
 use acacia_ecs::Resource;
 use acacia_gpu::api::{Sampler, Texture, TextureDescriptor, TextureView, TextureViewDescriptor};
 use acacia_gpu::{
-    AddressMode, GpuDevice, GpuError, GpuFilterMode, MipmapFilterMode, SamplerDescriptor, TextureDimension,
-    TextureFormat, TextureUsages, TextureViewDimension,
+    AddressMode, GpuDevice, GpuError, SamplerDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDimension,
 };
 
 pub const PREFILTER_BASE_SIZE: u32 = 128;
@@ -50,9 +51,9 @@ impl IblPrefilteredEnv {
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,
-            mag_filter: GpuFilterMode::Linear,
-            min_filter: GpuFilterMode::Linear,
-            mipmap_filter: MipmapFilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
             ..Default::default()
         })?;
         Ok(Self { texture, view, sampler })

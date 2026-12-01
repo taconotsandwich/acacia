@@ -1,11 +1,10 @@
 use std::path::Path;
 
 use acacia_app::App;
+use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_gpu_test_support::gpu_or_skip;
-use acacia_loader::{
-    GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy as ManifestAdapterPolicy,
-};
+use acacia_loader::{GraphicsManifest, RuntimeManifest};
 use acacia_node::{NodeComponentRegistry, NodeFile, canonicalize_node_components, load_node_file_into_world};
 use acacia_render::ScreenSize;
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
@@ -46,8 +45,8 @@ pub(crate) fn start_player(
             engine_packages: packages,
             project_settings: Vec::new(),
             graphics: GraphicsManifest {
-                device_preference: GraphicsPreference::Auto,
-                software_adapter: ManifestAdapterPolicy::Forbid,
+                device_preference: DevicePreference::Auto,
+                software_adapter: SoftwareAdapterPolicy::Forbid,
             },
             max_save_slots: 10,
             persistence_encryption: "none".to_string(),

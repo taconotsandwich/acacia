@@ -176,10 +176,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         assert!(state.output_format().is_none());
         assert_eq!(state.render(1000).unwrap(), vec![0.0; 2000]);
         assert_eq!(clock.current_samples(), manual_start + 1000);
-        assert_eq!(
-            monitor.read().state,
-            acacia_audio_voice::voice::monitor::PlaybackState::Playing
-        );
+        assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Playing);
         assert!((monitor.played_seconds() - clock.current_samples() as f64 / 48_000.0).abs() < 1e-9);
         assert_eq!(control.current_generation(), generation);
     }

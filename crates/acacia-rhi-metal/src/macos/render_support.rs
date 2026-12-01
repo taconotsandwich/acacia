@@ -1,6 +1,6 @@
+use acacia_core::FrontFace;
 use acacia_rhi::{
-    ColorAttachment, DepthStencilAttachment, Face, FrontFace, IndexFormat, LoadOp, PrimitiveTopology, RhiResult,
-    StoreOp,
+    ColorAttachment, DepthStencilAttachment, Face, IndexFormat, LoadOp, PrimitiveTopology, RhiResult, StoreOp,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{

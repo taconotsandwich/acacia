@@ -2,14 +2,15 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
+use acacia_core::CompareFunction;
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
     ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    Color, ColorWrites, CompareFunction, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture,
-    RenderTextureFormat, RenderTextureRegistry, StencilState, TextureFormat, TextureHandle, TexturePool, TextureStore,
+    Color, ColorWrites, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture, RenderTextureFormat,
+    RenderTextureRegistry, StencilState, TextureFormat, TextureHandle, TexturePool, TextureStore,
 };
 use acacia_render::{
     CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,

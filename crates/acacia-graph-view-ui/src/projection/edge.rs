@@ -1,7 +1,6 @@
 use super::{NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT, ProjectedRecord, screen_point, style};
-use acacia_graph_view::{
-    GraphView, GraphViewEdge, GraphViewElementId, GraphViewEndpoint, GraphViewPortDirection, GraphViewState,
-};
+use acacia_core::PortDirection;
+use acacia_graph_view::{GraphView, GraphViewEdge, GraphViewElementId, GraphViewEndpoint, GraphViewState};
 
 pub(crate) fn record(asset: &GraphView, state: &GraphViewState, edge: &GraphViewEdge) -> Option<ProjectedRecord> {
     let from = endpoint_anchor(asset, edge.from(), true, state)?;
@@ -50,7 +49,7 @@ fn endpoint_anchor(
         .and_then(|id| node.port(id))
         .map(|port| port.direction());
     let on_right = direction
-        .map(|direction| direction == GraphViewPortDirection::Output)
+        .map(|direction| direction == PortDirection::Output)
         .unwrap_or(is_from);
     let row = endpoint
         .port()

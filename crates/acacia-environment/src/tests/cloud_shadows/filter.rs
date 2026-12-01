@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 
+use acacia_core::ShaderBackend;
 use acacia_gpu::{GpuDevice, api::*};
 use acacia_light3d::GpuCloudShadow;
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 
 const PROBE: ShaderVariantSet = ShaderVariantSet {
     name: "cloud_shadow_filter_probe",

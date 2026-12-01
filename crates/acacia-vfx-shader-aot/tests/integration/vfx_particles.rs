@@ -10,9 +10,10 @@ use std::sync::Arc;
 
 use acacia_app::{App, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::GlobalTransform3D;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
@@ -78,7 +79,7 @@ fn fixture(
     let value = acacia_binary::to_value(effect).expect("the effect serializes");
     let server = app.world.resource_mut::<AssetServer>();
     let handle = server.load_from_bytes::<ParticleEffect>(id, &encode_binary_value(&value).unwrap());
-    assert_eq!(handle.state(), HandleState::Loaded, "the effect loads synchronously");
+    assert_eq!(handle.state(), AssetState::Loaded, "the effect loads synchronously");
     let entity = app.world.spawn();
     match backend {
         ParticleBackend::Gpu => {

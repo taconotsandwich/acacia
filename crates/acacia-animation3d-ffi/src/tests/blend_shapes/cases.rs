@@ -249,7 +249,7 @@
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Out::from(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::NotLoaded as u8);
+            assert_eq!(state, AssetState::NotLoaded as u8);
 
             // The load is in flight: the state a first-frame Start() observes.
             assert!(handle.set_loading());
@@ -270,7 +270,7 @@
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Out::from(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::Loading as u8);
+            assert_eq!(state, AssetState::Loading as u8);
 
             // The asset lands later in the frame, in Phase::PreRender.
             assert!(handle.set_loaded(MorphTargetData {
@@ -291,7 +291,7 @@
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Out::from(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::Loaded as u8);
+            assert_eq!(state, AssetState::Loaded as u8);
         })
         .expect("no world is bound");
     }
@@ -318,7 +318,7 @@
             let status =
                 acacia_skinned_mesh_renderer_get_blend_shape_state(entity, Out::from(&mut state));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(state, HandleState::Missing as u8);
+            assert_eq!(state, AssetState::Missing as u8);
             assert_eq!(
                 acacia_skinned_mesh_renderer_get_blend_shape_count(entity, Out::null()),
                 StatusCode::InvalidArgument

@@ -1,6 +1,6 @@
-use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
+use crate::material::{AlphaMode, MaterialPassMask, MaterialStore};
 use crate::pbr::{PbrPass, PbrPipelineRes, PbrVariantKey};
-use acacia_core::Entity;
+use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::{IncludeInactive, IntoSystem, Resource, System, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderingPath;

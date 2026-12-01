@@ -553,7 +553,7 @@ fn resolve_graph_asset(
 
     match server.get_handle::<AnimationGraph>(graph_id) { Some(handle) => {
         animator.set_graph_handle(handle);
-    } _ => if animator.graph_instance.graph.state() == HandleState::NotLoaded
+    } _ => if animator.graph_instance.graph.state() == AssetState::NotLoaded
         && server.has_catalog_entry(graph_id)
     {
         animator.set_graph_handle(server.load::<AnimationGraph>(graph_id));

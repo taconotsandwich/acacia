@@ -1,7 +1,7 @@
 use crate::AudioPcmFormat;
 use acacia_audio_capture_api::StreamingVoiceCursor;
 use acacia_audio_clock::Fade;
-use acacia_audio_core::{AudioError, BusId, ConcurrencyOptions, VoiceId};
+use acacia_audio_core::{AudioError, AudioRenderState, BusId, ConcurrencyOptions, VoiceId};
 use acacia_audio_spatial::AmbisonicOptions;
 
 #[derive(Debug, Clone)]
@@ -76,26 +76,12 @@ pub struct AudioPcmStreamStatus {
     pub voice_finished: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AudioPcmStreamPlaybackState {
-    Pending,
-    Scheduled,
-    Playing,
-    Paused,
-    Stopping,
-    Finished,
-    Stopped,
-    Rejected,
-    Evicted,
-    Virtualized,
-}
-
 pub trait AudioPcmStreamCompletionState: std::fmt::Debug + Send + Sync {
     fn voice_finished(&self) -> bool;
 
     fn stopped(&self) -> bool;
 
-    fn playback_state(&self) -> AudioPcmStreamPlaybackState;
+    fn playback_state(&self) -> AudioRenderState;
 
     fn position_seconds(&self) -> f64;
 }
@@ -120,7 +106,7 @@ impl AudioPcmStreamCompletion {
         self.state.stopped()
     }
 
-    pub fn playback_state(&self) -> AudioPcmStreamPlaybackState {
+    pub fn playback_state(&self) -> AudioRenderState {
         self.state.playback_state()
     }
 

@@ -11,7 +11,7 @@ pub enum GpuError {
     InvalidBackend(String),
 
     #[error("graphics backend '{0}' is not linked into this build")]
-    UnlinkedBackend(crate::selection::GraphicsBackendPreference),
+    UnlinkedBackend(acacia_core::GraphicsBackendPreference),
 
     #[error("graphics operation failed: {0}")]
     Rhi(#[from] acacia_rhi::RhiError),

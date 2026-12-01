@@ -68,8 +68,9 @@ fn validate_mapping(
 
 #[cfg(feature = "physics3d")]
 fn validate_bodies(world: &World, entity: Entity, mapping: &RagdollMapping) -> Result<(), StatusCode> {
+    use acacia_core::BodyType;
     use acacia_ecs::IncludeInactive;
-    use acacia_physics3d::{BodyType3D, Rigidbody3D};
+    use acacia_physics3d::Rigidbody3D;
     for bone in &mapping.bones {
         if bone.body == entity || !world.is_alive(bone.body) {
             return Err(error(
@@ -80,7 +81,7 @@ fn validate_bodies(world: &World, entity: Entity, mapping: &RagdollMapping) -> R
         let body = world
             .get_component::<Rigidbody3D>(bone.body)
             .ok_or_else(|| error(StatusCode::ComponentNotFound, "ragdoll body has no Rigidbody3D"))?;
-        if body.body_type == BodyType3D::Static {
+        if body.body_type == BodyType::Static {
             return Err(error(StatusCode::InvalidArgument, "ragdoll cannot drive a static body"));
         }
         let mut already_bound = false;

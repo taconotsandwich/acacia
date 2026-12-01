@@ -58,8 +58,8 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
         engine_packages: Vec::new(),
         project_settings: Vec::new(),
         graphics: acacia_loader::GraphicsManifest {
-            device_preference: acacia_loader::GraphicsPreference::Auto,
-            software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
+            device_preference: acacia_core::DevicePreference::Auto,
+            software_adapter: acacia_core::SoftwareAdapterPolicy::Forbid,
         },
         max_save_slots: 10,
         persistence_encryption: "none".to_string(),
@@ -79,8 +79,8 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     manifest.engine_identity = EngineBuildIdentity::new("0.7.0".into(), "b".repeat(40), true).unwrap();
     manifest.project_name = "Mapped".to_string();
     manifest.engine_packages = vec!["acacia-core".to_string()];
-    manifest.graphics.device_preference = acacia_loader::GraphicsPreference::Efficiency;
-    manifest.graphics.software_adapter = acacia_loader::SoftwareAdapterPolicy::Require;
+    manifest.graphics.device_preference = acacia_core::DevicePreference::Efficiency;
+    manifest.graphics.software_adapter = acacia_core::SoftwareAdapterPolicy::Require;
     manifest.embedded_native_plugins = vec!["physics".to_string()];
     manifest.native_plugins = vec![("audio".to_string(), "plugins/audio.dylib".to_string())];
     let renderer = acacia_core::AssetId::from_stable_name("mapped-renderer");
@@ -103,11 +103,11 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     assert_eq!(config.project_name, "Mapped");
     assert_eq!(
         config.graphics.device_preference,
-        acacia_loader::GraphicsPreference::Efficiency
+        acacia_core::DevicePreference::Efficiency
     );
     assert_eq!(
         config.graphics.software_adapter,
-        acacia_loader::SoftwareAdapterPolicy::Require
+        acacia_core::SoftwareAdapterPolicy::Require
     );
     assert_eq!(config.embedded_native_plugins, vec!["physics".to_string()]);
     assert_eq!(

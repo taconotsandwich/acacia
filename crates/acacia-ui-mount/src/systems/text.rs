@@ -1,6 +1,7 @@
 use acacia_core::Asset;
+use acacia_core::AssetState;
 use acacia_ecs::{IncludeInactive, World};
-use acacia_loader::{AssetServer, CatalogEntry, HandleState};
+use acacia_loader::{AssetServer, CatalogEntry};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::TextRendering;
 use acacia_ui_text::{AtlasRegion, Font, FontSystem, GlyphAtlas, GlyphQuad, ShapedText};
@@ -54,12 +55,12 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                 continue;
             }
             match handle.state() {
-                HandleState::NotLoaded | HandleState::Loading => {
+                AssetState::NotLoaded | AssetState::Loading => {
                     pending = true;
                     continue;
                 }
-                HandleState::Failed | HandleState::Missing => continue,
-                HandleState::Loaded => {}
+                AssetState::Failed | AssetState::Missing => continue,
+                AssetState::Loaded => {}
             }
             let Some(asset) = handle.get() else {
                 pending = true;

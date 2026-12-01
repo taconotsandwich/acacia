@@ -117,7 +117,10 @@ fn the_editor_starts_on_the_chosen_graphics_backend() {
     fs::create_dir_all(&project).unwrap();
     let plan = launch_plan_with_editor(&store, project.clone(), temp.path().join("editor")).unwrap();
 
-    for (backend, value) in [(GraphicsBackend::Native, "native"), (GraphicsBackend::Wgpu, "wgpu")] {
+    for (backend, value) in [
+        (GraphicsBackendPreference::Native, "native"),
+        (GraphicsBackendPreference::Wgpu, "wgpu"),
+    ] {
         let command = editor_command(&plan, backend);
         let envs = command
             .get_envs()

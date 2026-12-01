@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
-use acacia_core::{AssetId, NodePose3D};
+use acacia_core::{AssetId, GizmoTool, NodePose3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -15,7 +15,7 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
     ViewportViewMode,
 };
 use crate::world_view::{FrameOverride, WorldView};

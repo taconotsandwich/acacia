@@ -6,11 +6,12 @@ use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::snapshot::GraphSnapshot;
 use std::collections::BTreeMap;
 
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     ConnectionDecision, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic,
     GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSchema,
-    GraphSourceDocument, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortCapacity, PortDescriptor,
-    PortDirection, PortFlags, PortId, PortOrientation, PropertyDescriptor, descriptor,
+    GraphSourceDocument, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortDescriptor, PortFlags, PortId,
+    PortOrientation, PropertyDescriptor, descriptor,
 };
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
 use acacia_graph_editor::session::schemas::GraphSchemaHooks;

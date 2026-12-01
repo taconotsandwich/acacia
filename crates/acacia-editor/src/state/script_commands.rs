@@ -1,13 +1,14 @@
 use std::collections::HashSet;
 
+use acacia_api_desc::ComponentDimension;
+
 use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::seed_script_table;
 use super::console::ConsoleEntry;
 use super::field_values::invalid_script_field;
 use super::node_validation::{attached_script_key, normalize_script_name};
 use super::requirements::with_requirements;
-use super::script_model::{ScriptAttachRule, ScriptBehaviorEntry, script_attaches_to};
-use super::{EditorState, EditorStateError, dimension_label};
+use super::{EditorState, EditorStateError, component_attaches_to, dimension_label};
 
 impl EditorState {
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> Result<(), EditorStateError> {
@@ -44,21 +45,21 @@ impl EditorState {
         // script attaches anywhere; an `AcaciaScript2D`/`AcaciaScript3D` needs a
         // matching node.
         let node_dim = node.dimension();
-        let rule = self
+        let required = self
             .script_behaviors
             .iter()
             .find(|behavior| behavior.is_named(&script_name))
-            .map(ScriptBehaviorEntry::attach_rule);
-        if let Some(rule) = rule
-            && !script_attaches_to(rule, node_dim)
+            .map(|behavior| behavior.descriptor.dimension);
+        if let Some(required) = required
+            && !component_attaches_to(required, node_dim)
         {
             let label_name = node.label_for_status();
-            let reason = match rule {
-                ScriptAttachRule::Requires2D => "this script requires a 2D node",
-                ScriptAttachRule::Requires3D => "this script requires a 3D node",
-                // `Anywhere` always passes `script_attaches_to`, so it never
+            let reason = match required {
+                ComponentDimension::Requires2D => "this script requires a 2D node",
+                ComponentDimension::Requires3D => "this script requires a 3D node",
+                // `Any` always passes `component_attaches_to`, so it never
                 // reaches this branch; keep the match exhaustive.
-                ScriptAttachRule::Anywhere => "this script cannot attach here",
+                ComponentDimension::Any => "this script cannot attach here",
             };
             self.console_entries.push(ConsoleEntry::warn(
                 format!(

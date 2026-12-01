@@ -1,18 +1,19 @@
 #[cfg(not(target_arch = "wasm32"))]
 use crate::RuntimeError;
+use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
 
 #[derive(Debug, Clone)]
 #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
 pub(crate) struct RuntimeGraphicsConfig {
-    pub(crate) device_preference: acacia_loader::GraphicsPreference,
-    pub(crate) software_adapter: acacia_loader::SoftwareAdapterPolicy,
+    pub(crate) device_preference: DevicePreference,
+    pub(crate) software_adapter: SoftwareAdapterPolicy,
 }
 
 impl Default for RuntimeGraphicsConfig {
     fn default() -> Self {
         Self {
-            device_preference: acacia_loader::GraphicsPreference::Auto,
-            software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
+            device_preference: DevicePreference::Auto,
+            software_adapter: SoftwareAdapterPolicy::Forbid,
         }
     }
 }
@@ -20,17 +21,11 @@ impl Default for RuntimeGraphicsConfig {
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 impl RuntimeGraphicsConfig {
     pub(crate) fn to_gpu_config(&self) -> acacia_gpu::GraphicsConfig {
-        let preference = match self.device_preference {
-            acacia_loader::GraphicsPreference::Auto => acacia_gpu::DevicePreference::Auto,
-            acacia_loader::GraphicsPreference::Performance => acacia_gpu::DevicePreference::Performance,
-            acacia_loader::GraphicsPreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
-        };
-        let software = match self.software_adapter {
-            acacia_loader::SoftwareAdapterPolicy::Forbid => acacia_gpu::SoftwareAdapterPolicy::Forbid,
-            acacia_loader::SoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
-        };
         acacia_gpu::GraphicsConfig {
-            adapter: acacia_gpu::AdapterSelection { preference, software },
+            adapter: acacia_gpu::AdapterSelection {
+                preference: self.device_preference,
+                software: self.software_adapter,
+            },
             ..acacia_gpu::GraphicsConfig::default()
         }
     }

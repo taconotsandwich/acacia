@@ -125,7 +125,7 @@ impl BuildService {
                     return;
                 }
                 let (ended, errors) = if job_status(session, job_id) == Some(EditorJobStatus::Cancelled) {
-                    (PlayerBuildResult::Cancelled, Vec::new())
+                    (BuildResultKind::Cancelled, Vec::new())
                 } else {
                     changed(update, &[EditorRefreshHint::Console]);
                     match result {
@@ -133,17 +133,17 @@ impl BuildService {
                             let message = format!("Build succeeded: {}.", summary.label);
                             session.push_console_entry(ConsoleEntry::info(message.clone(), "build"));
                             session.complete_job(job_id, message);
-                            (PlayerBuildResult::Succeeded, Vec::new())
+                            (BuildResultKind::Succeeded, Vec::new())
                         }
                         Err(project::PlatformBuildError::Cancelled) => {
                             session.cancel_job(job_id);
-                            (PlayerBuildResult::Cancelled, Vec::new())
+                            (BuildResultKind::Cancelled, Vec::new())
                         }
                         Err(error) => {
                             let message = error.to_string();
                             session.push_console_entry(ConsoleEntry::error(message.clone(), "build"));
                             session.fail_job(job_id, EditorCommandErrorKind::ExternalTool, message.clone());
-                            (PlayerBuildResult::Failed, vec![message])
+                            (BuildResultKind::Failed, vec![message])
                         }
                     }
                 };

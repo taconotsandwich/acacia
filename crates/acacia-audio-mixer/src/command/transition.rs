@@ -49,12 +49,12 @@ impl VoiceTransition {
         self.voices.iter().flatten().any(|voice| voice.id == id)
     }
 
-    pub(crate) fn report(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
+    pub(crate) fn report(&self, state: acacia_audio_core::AudioRenderState, sample: u64) {
         if state.is_terminal() {
             if let Some(bridge) = &self.bridge {
                 bridge.start.cancel();
             }
-            if state == acacia_audio_voice::voice::monitor::PlaybackState::Rejected {
+            if state == acacia_audio_core::AudioRenderState::Rejected {
                 self.start.reject();
             } else {
                 self.start.cancel();

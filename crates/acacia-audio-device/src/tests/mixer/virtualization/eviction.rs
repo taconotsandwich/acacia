@@ -1,6 +1,6 @@
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::state::options::PlayOptions;
-use acacia_audio_pcm::push::{AudioPcmStreamOptions, AudioPcmStreamPlaybackState};
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 
 use super::*;
@@ -38,7 +38,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             assert_eq!(
                 monitor.read().state,
-                PlaybackState::Evicted,
+                AudioRenderState::Evicted,
                 "old scheduled={old_scheduled}, new scheduled={new_scheduled}"
             );
             assert_eq!(monitor.read().dsp_sample, 8);
@@ -47,7 +47,7 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
             assert_eq!(h.mixer.active_voices.len() + h.mixer.scheduled_voices.len(), 1);
             h.render(2100);
             assert_eq!(h.audio.voice_state(new), VoiceState::Playing);
-            assert_eq!(monitor.read().state, PlaybackState::Evicted);
+            assert_eq!(monitor.read().state, AudioRenderState::Evicted);
             assert_eq!(h.mixer.active_voices.len(), 1);
         }
     }
@@ -80,10 +80,7 @@ fn a_pcm_start_retires_its_scheduled_capacity_victim_before_the_future_start() {
         .unwrap();
     writer.write_interleaved(&[0.25; 32]);
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Evicted);
+    assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert!(h.mixer.scheduled_voices.is_empty());
-    assert_eq!(
-        writer.completion().playback_state(),
-        AudioPcmStreamPlaybackState::Playing
-    );
+    assert_eq!(writer.completion().playback_state(), AudioRenderState::Playing);
 }

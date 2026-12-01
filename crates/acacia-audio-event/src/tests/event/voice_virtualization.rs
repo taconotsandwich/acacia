@@ -4,6 +4,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
@@ -16,7 +17,7 @@ use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, event::TransitionLatePolicy, state::options::PlayOptions,
 };
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions};
+use acacia_audio_voice::voice::oscillator::OscillatorOptions;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};
@@ -287,6 +288,6 @@ fn kill_ends_the_event_when_its_only_voice_loses_its_slot() {
         .unwrap();
     h.render(16);
     h.tick();
-    assert_eq!(monitor.read().state, PlaybackState::Evicted);
+    assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert_eq!(h.events.state(id), EventState::Stopped);
 }

@@ -16,11 +16,12 @@ use acacia_animation3d::montage::{
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;
+use acacia_core::{DiagnosticSeverity, VariableScope};
 use acacia_curve::Ease;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetValue, GraphDocument, GraphElementId, GraphSourceDocument, GraphValue, GraphVariable,
-    NodeId, OpaqueTable, VariableId, VariableScope, descriptor,
+    GraphAssetValue, GraphDocument, GraphElementId, GraphSourceDocument, GraphValue, GraphVariable, NodeId,
+    OpaqueTable, VariableId, descriptor,
 };
 
 use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_manifest};

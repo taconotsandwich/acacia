@@ -210,7 +210,7 @@ fn test_evaluate_sample_clip_advances_cursor() {
     let clip = crate::clip::AnimationClip3D::new(AssetId::NIL, 1.0, 30.0);
     let handle =
         server.load_from_bytes::<crate::clip::AnimationClip3D>(clip_id, &crate::asset_codec::encode(&clip).unwrap());
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     let mut ctx = make_ctx(&skel);
     ctx.asset_server = Some(&server);
     let layout = ParameterLayout::default();

@@ -2,10 +2,8 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
-use acacia_net::core::net::ConnectionId;
-use acacia_net::replication::bridge::{
-    MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeRole, ReplicationBridgeSession,
-};
+use acacia_net::core::net::{ConnectionId, SessionRole};
+use acacia_net::replication::bridge::{MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, ReplicationBridgeSession};
 use acacia_net::replication::ecs_ir_client::EcsIrClientReplication;
 use acacia_net::replication::ecs_ir_server::EcsIrServerReplication;
 use acacia_net::replication::ecs_ir_wire::{EcsIrMessage, EcsIrSnapshotBatch, decode_ecs_ir_message};
@@ -211,7 +209,7 @@ fn entity_bits(entity: Entity) -> u64 {
 
 fn bridge() -> ReplicationBridgeSession {
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+    bridge.transition(SessionRole::Server, 1).unwrap();
     bridge.connect_peer(PEER).unwrap();
     bridge
 }

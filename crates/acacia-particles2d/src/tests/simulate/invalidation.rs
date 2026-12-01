@@ -77,7 +77,7 @@ macro_rules! unresolved_transition {
             let handle = world
                 .resource_mut::<AssetServer>()
                 .load_from_bytes::<ParticleEffect>(next, &encode_binary_value(&value).unwrap());
-            assert_eq!(handle.state(), HandleState::Loaded);
+            assert_eq!(handle.state(), AssetState::Loaded);
             update(&mut world);
             {
                 let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();

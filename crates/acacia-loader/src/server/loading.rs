@@ -218,7 +218,7 @@ impl AssetServer {
                 .handles
                 .snapshot()
                 .iter()
-                .any(|(_, handle)| handle.state() == crate::handle::HandleState::Loading)
+                .any(|(_, handle)| handle.state() == acacia_core::AssetState::Loading)
     }
 
     /// Process pending dependency loads. Called each frame by the tick system.
@@ -243,19 +243,19 @@ impl AssetServer {
             let all_loaded = completions[i].dep_ids.iter().all(|dep_id| {
                 self.handles
                     .get(dep_id)
-                    .map(|h| h.state() == crate::handle::HandleState::Loaded)
+                    .map(|h| h.state() == acacia_core::AssetState::Loaded)
                     .unwrap_or(false)
             });
             let any_failed = completions[i].dep_ids.iter().any(|dep_id| {
                 self.handles
                     .get(dep_id)
-                    .map(|h| h.state() == crate::handle::HandleState::Failed)
+                    .map(|h| h.state() == acacia_core::AssetState::Failed)
                     .unwrap_or(false)
             });
             let any_missing = completions[i].dep_ids.iter().any(|dep_id| {
                 self.handles
                     .get(dep_id)
-                    .map(|h| h.state() == crate::handle::HandleState::Missing)
+                    .map(|h| h.state() == acacia_core::AssetState::Missing)
                     .unwrap_or(true)
             });
 
@@ -395,7 +395,7 @@ impl AssetServer {
 
         if let Some(existing) = self.handles.get(&id) {
             if existing.asset_type_id() == starter.rust_type_id {
-                if existing.state() == crate::handle::HandleState::Missing {
+                if existing.state() == acacia_core::AssetState::Missing {
                     return Err(AssetError::NotFound(format!("dependency {id} is missing")));
                 }
                 return Ok(());

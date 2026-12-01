@@ -12,10 +12,7 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
         aot: Some(true),
         ..Default::default()
     };
-    assert_eq!(
-        apply(&mut ctx, &options).unwrap(),
-        Some(ManagedRuntimeRequest::NativeAot)
-    );
+    assert_eq!(apply(&mut ctx, &options).unwrap(), Some(ManagedHostMode::NativeAot));
     let expected_bundle = dunce::canonicalize(root.path()).unwrap().join("artifacts/player");
     assert_eq!(ctx.bundle_dir, Some(expected_bundle));
     assert_eq!(ctx.manifest.build.startup_world.as_deref(), Some("assets/start.acacia"));
@@ -50,7 +47,7 @@ fn fixed_runtimes_accept_matching_aot_choices_and_reject_conflicts() {
     };
     assert_eq!(
         managed_mode(TargetPlatform::Linux, BuildProfile::Release, &options).unwrap(),
-        Some(ManagedRuntimeRequest::CoreClr)
+        Some(ManagedHostMode::CoreClr)
     );
 }
 

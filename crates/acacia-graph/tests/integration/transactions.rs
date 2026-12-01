@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, HashSet};
 
+use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use acacia_graph::{
     CoalesceKey, EdgeId, GraphChangeHints, GraphCommand, GraphElementId, GraphFragment, GraphGroup, GraphNode,
     GraphNote, GraphPort, GraphSourceDocument, GraphTransaction, GraphTransactionError, GraphValue, GraphVariable,
-    GroupId, NodeId, NoteId, PortCapacity, PortDirection, PortId, VariableId, VariableScope, descriptor,
+    GroupId, NodeId, NoteId, PortId, VariableId, descriptor,
 };
 
 const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");

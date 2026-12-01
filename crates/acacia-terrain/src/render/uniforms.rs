@@ -26,8 +26,8 @@ pub(super) fn build_frame_uniform(
         height_max: terrain_data.height_range.1,
         num_layers: terrain_data.layers.len().min(16) as u32,
         heightmap_format: match terrain_data.heightmap_format {
-            crate::data::HeightmapFormat::R16Unorm => 0,
-            crate::data::HeightmapFormat::R32Float => 1,
+            acacia_core::HeightmapFormat::R16Unorm => 0,
+            acacia_core::HeightmapFormat::R32Float => 1,
         },
         grid_size: terrain.grid_size.to_array(),
         hole_mask_words_per_slot: storage.hole_mask_words_per_slot(),

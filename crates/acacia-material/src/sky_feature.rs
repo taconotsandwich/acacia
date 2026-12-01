@@ -178,7 +178,7 @@ fn skybox_depth_stencil(depth_format: acacia_gpu::api::TextureFormat) -> acacia_
     acacia_gpu::api::DepthStencilState {
         format: depth_format,
         depth_write_enabled: Some(false),
-        depth_compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
+        depth_compare: Some(acacia_core::CompareFunction::LessEqual),
         stencil: acacia_gpu::api::StencilState::default(),
         bias: acacia_gpu::api::DepthBiasState::default(),
     }
@@ -280,9 +280,9 @@ impl SkyboxPipelineRes {
 
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("skybox_sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Linear,
-            min_filter: acacia_gpu::api::FilterMode::Linear,
-            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
 

@@ -6,7 +6,7 @@
 //! set plus the campaign's material-extension surface; it deliberately holds no
 //! format-specific state.
 
-use acacia_core::{AssetId, NodePose3D};
+use acacia_core::{AssetId, FilterMode, MaterialPipelineKind, NodePose3D, TextureColorSpace, TextureWrapMode};
 use acacia_curve::{CurveInterpolation, CurveKey};
 use glam::{Mat4, Quat, Vec3};
 
@@ -133,27 +133,18 @@ pub struct ModelMesh {
     pub morph_targets: Vec<usize>,
 }
 
-/// Which rendering pipeline a material targets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MaterialPipeline {
-    Pbr,
-    Unlit,
-    Stylized,
-}
-
-impl MaterialPipeline {
-    /// The one type name a material of this pipeline carries. It is written as
-    /// the `type = "..."` header of the `.acaciadata` envelope and reported as
-    /// the emitted sub-asset's catalog type name. The runtime hydrates
-    /// materials by the catalog name and the editor dispatches on the header,
-    /// so those are the same string and a new pipeline has nowhere to disagree
-    /// with itself.
-    pub fn type_name(self) -> &'static str {
-        match self {
-            MaterialPipeline::Pbr => "acacia.material.pbrmaterial",
-            MaterialPipeline::Unlit => "acacia.material.unlitmaterial",
-            MaterialPipeline::Stylized => "acacia.material.stylizedmaterial",
-        }
+/// The one type name a material of this pipeline carries. It is written as
+/// the `type = "..."` header of the `.acaciadata` envelope and reported as
+/// the emitted sub-asset's catalog type name. The runtime hydrates
+/// materials by the catalog name and the editor dispatches on the header,
+/// so those are the same string and a new pipeline has nowhere to disagree
+/// with itself.
+pub fn material_pipeline_type_name(pipeline: MaterialPipelineKind) -> &'static str {
+    match pipeline {
+        MaterialPipelineKind::Pbr => "acacia.material.pbrmaterial",
+        MaterialPipelineKind::Unlit => "acacia.material.unlitmaterial",
+        MaterialPipelineKind::Lit => "acacia.material.litmaterial",
+        MaterialPipelineKind::Stylized => "acacia.material.stylizedmaterial",
     }
 }
 
@@ -173,11 +164,11 @@ pub struct ModelMaterial {
 }
 
 impl ModelMaterial {
-    pub fn pipeline(&self) -> MaterialPipeline {
+    pub fn pipeline(&self) -> MaterialPipelineKind {
         match self.core {
-            MaterialCore::Pbr { .. } => MaterialPipeline::Pbr,
-            MaterialCore::Unlit => MaterialPipeline::Unlit,
-            MaterialCore::Stylized { .. } => MaterialPipeline::Stylized,
+            MaterialCore::Pbr { .. } => MaterialPipelineKind::Pbr,
+            MaterialCore::Unlit => MaterialPipelineKind::Unlit,
+            MaterialCore::Stylized { .. } => MaterialPipelineKind::Stylized,
         }
     }
 }
@@ -304,45 +295,23 @@ pub struct MaterialSamplers {
 /// Texture sampling settings. Mirrors the shape and serialized spelling of
 /// `acacia_material::TextureSampler` without depending on that (wgpu-bearing)
 /// crate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TextureSampler {
-    pub wrap_u: SamplerWrap,
-    pub wrap_v: SamplerWrap,
-    pub mag: SamplerFilter,
-    pub min: SamplerFilter,
-    pub mip: SamplerFilter,
+    pub wrap_u: TextureWrapMode,
+    pub wrap_v: TextureWrapMode,
+    pub mag: FilterMode,
+    pub min: FilterMode,
+    pub mip: FilterMode,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SamplerWrap {
-    #[default]
-    Repeat,
-    Clamp,
-    Mirror,
-}
-
-impl SamplerWrap {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            SamplerWrap::Repeat => "repeat",
-            SamplerWrap::Clamp => "clamp",
-            SamplerWrap::Mirror => "mirror",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SamplerFilter {
-    #[default]
-    Linear,
-    Nearest,
-}
-
-impl SamplerFilter {
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            SamplerFilter::Linear => "linear",
-            SamplerFilter::Nearest => "nearest",
+impl Default for TextureSampler {
+    fn default() -> Self {
+        Self {
+            wrap_u: TextureWrapMode::Repeat,
+            wrap_v: TextureWrapMode::Repeat,
+            mag: FilterMode::Linear,
+            min: FilterMode::Linear,
+            mip: FilterMode::Linear,
         }
     }
 }
@@ -354,7 +323,7 @@ pub struct ModelTexture {
     /// Optional sampler hint the encoder may consult.
     pub sampler: Option<TextureSampler>,
     /// Color-space hint passed to the [`crate::texture::TextureEncoder`].
-    pub color_space: ColorSpace,
+    pub color_space: TextureColorSpace,
 }
 
 #[derive(Debug, Clone)]
@@ -368,13 +337,6 @@ pub enum TextureSource {
     },
     /// A texture already present in the project.
     Asset { asset_id: AssetId },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ColorSpace {
-    #[default]
-    Srgb,
-    Linear,
 }
 
 /// A shared skeleton. `rest_pose`, `parent_indices`, and

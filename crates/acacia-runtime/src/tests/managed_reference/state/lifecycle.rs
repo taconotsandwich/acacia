@@ -160,7 +160,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     }
     install_managed_reference_collection_probe(&mut app.world, MANAGED_REFERENCE_PROBE_RELOAD);
     let reload = crate::reload_managed_play(&mut app).expect("full managed play reload");
-    assert_eq!(reload.mode, crate::ManagedPlayScriptReloadMode::Full);
+    assert_eq!(reload.mode, acacia_scripting_core::ScriptReloadMode::Full);
     assert_eq!(reload.detached_scripts, 3);
     assert_eq!(reload.reattached_scripts, 3);
     assert_eq!(MANAGED_REFERENCE_COLLECTION_CALLS.load(Ordering::SeqCst), 3);

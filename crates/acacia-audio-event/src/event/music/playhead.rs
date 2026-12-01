@@ -1,7 +1,8 @@
 use crate::event::EventInstance;
 use crate::event::instance::EventVoice;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_event_model::instrument::InstrumentInternal as _;
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor};
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 
 /// A playing segment's position and the output sample it holds there, so any
 /// later clip position converts to the sample the segment reaches it on.
@@ -41,14 +42,14 @@ impl SegmentPlayhead {
             .find(|voice| !voice.monitor.read().state.is_terminal())
         {
             let status = voice.monitor.read();
-            if status.state == PlaybackState::Paused {
+            if status.state == AudioRenderState::Paused {
                 return None;
             }
             let (played, position) = consistent_progress(&voice.monitor);
             let speed = f64::from(voice.playback_rate) * f64::from(voice.time_stretch.tempo);
             let reached = if played == 0.0 {
                 started.map_or(clock, |started| started.max(clock))
-            } else if status.state == PlaybackState::Playing {
+            } else if status.state == AudioRenderState::Playing {
                 continuous(status.dsp_sample, played, speed, rate, clock, block_frames)
             } else {
                 clock

@@ -5,7 +5,7 @@ use super::*;
 use acacia_editor::{
     presentation::inspector::component_gui_row_key,
     session::{ComponentEditorSection, EditorSession},
-    state::{EditorState, Node, ScriptBehaviorEntry, ScriptDimension},
+    state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry},
 };
 use acacia_editor_host::managed_editor::fixture::{build_fixture_assembly, managed_editor_dir};
 
@@ -65,7 +65,7 @@ fn turret_editor(rust: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Sess
     };
     let mut editor = EditorState::default();
     editor.set_project("Turret", project.path().display().to_string(), "Loaded");
-    let mut behavior = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, ScriptDimension::General).unwrap();
+    let mut behavior = ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, NodeDimension::General).unwrap();
     let mut count = acacia_api_desc::FieldDescriptor::new("Count", acacia_api_desc::FieldType::I32);
     count.default_value = Some(acacia_api_desc::DescriptorValue(0.into()));
     if drawer {

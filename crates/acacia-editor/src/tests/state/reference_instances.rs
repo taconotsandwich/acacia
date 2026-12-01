@@ -360,7 +360,7 @@ fn direct_reference_script_picker_writes_the_script_table_and_rejects_non_role_p
             "OwnerScript".to_string(),
             xxhash_rust::xxh64::xxh64(b"Game.OwnerScript", 0),
             0,
-            ScriptDimension::General,
+            NodeDimension::General,
         )
         .unwrap();
         behavior.descriptor.fields = vec![acacia_api_desc::field_descriptor!(

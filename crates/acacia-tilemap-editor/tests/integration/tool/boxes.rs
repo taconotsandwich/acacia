@@ -22,7 +22,7 @@ impl TileTools {
     fn axis_pointer(&self, phase: ToolPointerPhase, cell_center: [f32; 3]) {
         let direction = [1.0, -1.0, -1.0];
         let origin = std::array::from_fn(|axis| cell_center[axis] - 10.0 * direction[axis]);
-        self.pointer_input(&ToolPointer {
+        self.pointer_input(&ToolPointerEvent {
             phase,
             button: ToolPointerButton::Primary,
             modifiers: ToolModifiers {
@@ -290,7 +290,7 @@ fn transformed_box_axis_extension_keeps_local_cells_under_rotation_and_nonunifor
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     tools.box_mode(3, CellAxis::PositiveY, 0);
     let pointer = |phase, origin: [f32; 3], direction: [f32; 3], shift| {
-        tools.pointer_input(&ToolPointer {
+        tools.pointer_input(&ToolPointerEvent {
             phase,
             button: ToolPointerButton::Primary,
             modifiers: ToolModifiers {

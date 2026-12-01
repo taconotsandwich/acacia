@@ -15,13 +15,13 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_asset::AssetRegistryError;
-use acacia_core::{AssetId, NodePose3D};
+use acacia_core::{AssetId, FilterMode, MaterialPipelineKind, NodePose3D, TextureColorSpace, TextureWrapMode};
 use acacia_model_import::{
-    ColorSpace, CubicSplineMode, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
-    ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh,
-    ModelMorph, ModelMorphTrack, ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, ResolvedModelImportSettings,
-    SamplerFilter, SamplerWrap, TextureBinding, TextureSampler, TextureSource, clamp_camera_aspect, clamp_camera_far,
-    compute_bind_correction, effective_color_space,
+    CubicSplineMode, MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelAnimation, ModelBoneTrack,
+    ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack,
+    ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, ResolvedModelImportSettings, TextureBinding,
+    TextureSampler, TextureSource, clamp_camera_aspect, clamp_camera_far, compute_bind_correction,
+    effective_color_space,
 };
 use glam::{Mat4, Quat, Vec3, Vec4};
 use gltf::Document;
@@ -89,7 +89,7 @@ struct Builder<'a> {
     /// Resolved project asset -> `doc.textures` index.
     texture_by_asset: HashMap<AssetId, usize>,
     /// glTF texture index -> (`doc.textures` index, recorded color space).
-    texture_by_gltf: HashMap<usize, (usize, ColorSpace)>,
+    texture_by_gltf: HashMap<usize, (usize, TextureColorSpace)>,
     /// glTF node index -> skeleton bone index.
     bone_index: HashMap<usize, u16>,
     /// glTF node index -> primary `doc.nodes` index.

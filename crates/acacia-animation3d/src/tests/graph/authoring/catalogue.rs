@@ -1,9 +1,10 @@
 //! Graphs built from the schema catalogue the way an editor builds them, so
 //! tests see exactly the nodes, ports and defaults an author starts from.
 
+use acacia_core::PortDirection;
 use acacia_graph::{
-    GraphAssetValue, GraphListValue, GraphSchemaProvider, GraphValue, NodeId, NodeKindDescriptor, PortDirection,
-    PropertyDescriptor, VariableId,
+    GraphAssetValue, GraphListValue, GraphSchemaProvider, GraphValue, NodeId, NodeKindDescriptor, PropertyDescriptor,
+    VariableId,
 };
 
 use crate::graph::authoring::{AnimationGraphDescriptorKeys as Keys, AnimationGraphSchema};

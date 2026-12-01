@@ -4,10 +4,11 @@ use acacia_audio_mixer::config::AudioConfig;
 use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::*;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_mixer::{AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart};
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::source::VoiceSource};
+use acacia_audio_voice::voice::source::VoiceSource;
 
 fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
     crate::workloads::wait::wait_until("process output recovery timed out", None, || {
@@ -90,7 +91,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
         assert!(output.current_route().is_none(), "failed output still owns a route");
     }
     assert_eq!(clock.current_samples(), paused);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
 
     app.world
         .resource_mut::<AudioState>()

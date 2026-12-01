@@ -12,7 +12,7 @@ fn bone_world(app: &App, controller: Entity) -> Mat4 {
 }
 
 fn controlled(app: &mut App) -> (Entity, Entity) {
-    let (controller, body) = scene(app, BodyType3D::Kinematic, 1.0);
+    let (controller, body) = scene(app, BodyType::Kinematic, 1.0);
     app.world.insert(controller, RagdollControl::new(1));
     tick(app);
     tick(app);
@@ -22,7 +22,7 @@ fn controlled(app: &mut App) -> (Entity, Entity) {
 #[test]
 fn partial_physics_does_not_feed_its_result_back_into_a_static_graph() {
     let mut app = app(true);
-    let (controller, _) = scene(&mut app, BodyType3D::Dynamic, 0.5);
+    let (controller, _) = scene(&mut app, BodyType::Dynamic, 0.5);
     tick(&mut app);
     let expected = bone_world(&app, controller);
     for _ in 0..8 {
@@ -72,10 +72,7 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
                 .0
                 .abs_diff_eq(start + velocity * 0.1, 1e-4)
         );
-        assert_eq!(
-            app.world.get::<Rigidbody3D>(body).unwrap().body_type,
-            BodyType3D::Dynamic
-        );
+        assert_eq!(app.world.get::<Rigidbody3D>(body).unwrap().body_type, BodyType::Dynamic);
     }
 }
 
@@ -108,10 +105,7 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
         app.world.get::<RagdollControl>(controller).unwrap().phase(),
         RagdollPhase::Recovering
     );
-    assert_eq!(
-        app.world.get::<Rigidbody3D>(body).unwrap().body_type,
-        BodyType3D::Dynamic
-    );
+    assert_eq!(app.world.get::<Rigidbody3D>(body).unwrap().body_type, BodyType::Dynamic);
     tick(&mut app);
     assert!(bone_world(&app, controller).abs_diff_eq(before, 1e-4));
     assert_eq!(
@@ -120,7 +114,7 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
     );
     assert_eq!(
         app.world.get::<Rigidbody3D>(body).unwrap().body_type,
-        BodyType3D::Kinematic
+        BodyType::Kinematic
     );
     assert!((app.world.get::<GlobalTransform3D>(controller).unwrap().position.x - 4.0).abs() < 1e-4);
 }
@@ -225,7 +219,7 @@ fn invalid_controller_does_not_change_body_types_or_swallow_root_motion() {
     tick(&mut app);
     assert_eq!(
         app.world.get::<Rigidbody3D>(body).unwrap().body_type,
-        BodyType3D::Kinematic
+        BodyType::Kinematic
     );
     assert!(!app.world.get::<RagdollControl>(controller).unwrap().owns_root_motion());
 }
@@ -235,7 +229,7 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
     let mut app = app(false);
     app.world
         .register_component::<acacia_ecs::hierarchy::Children>("Children");
-    let (controller, body) = scene(&mut app, BodyType3D::Kinematic, 1.0);
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
     let parent = app.world.spawn();
     set_transform(
         &mut app,
@@ -316,7 +310,7 @@ fn losing_the_physics_backend_releases_root_motion_without_advancing_control() {
 fn rollback_restores_ragdoll_blend_and_animated_pose_cache() {
     use acacia_animation3d::systems::AnimationSnapshot;
     let mut app = app(true);
-    let (controller, body) = scene(&mut app, BodyType3D::Kinematic, 1.0);
+    let (controller, body) = scene(&mut app, BodyType::Kinematic, 1.0);
     app.world.get_component_mut::<RagdollMapping>(controller).unwrap().bones[0]
         .body_from_bone
         .rotation = Quat::IDENTITY;

@@ -33,7 +33,7 @@ pub(super) fn lamp_and_fan_state() -> crate::state::EditorState {
     manifest.components.push(fan);
     state.set_component_manifest(manifest);
     let mut spin =
-        crate::state::ScriptBehaviorEntry::managed("Game.Spin", "Spin", 1, 0, crate::state::ScriptDimension::General)
+        crate::state::ScriptBehaviorEntry::managed("Game.Spin", "Spin", 1, 0, crate::state::NodeDimension::General)
             .unwrap();
     spin.descriptor
         .fields

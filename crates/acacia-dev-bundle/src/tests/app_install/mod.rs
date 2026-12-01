@@ -48,7 +48,7 @@ fn snapshot(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 #[test]
 fn defaults_and_explicit_prefix_do_not_require_an_installation_id() {
     let root = tempfile::tempdir().unwrap();
-    let mac = Layout::resolve(None, None, TargetPlatform::MacOs).unwrap();
+    let mac = Layout::resolve(None, None, TargetPlatform::MacOS).unwrap();
     assert_eq!(mac.payload, Path::new("/Applications/acacia.app"));
     let linux = Layout::resolve(None, Some(root.path()), TargetPlatform::Ubuntu).unwrap();
     assert!(linux.payload.ends_with(".local/share/acacia/application"));
@@ -112,8 +112,8 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
 #[test]
 fn mac_install_materializes_binaries_and_keeps_ownership_outside_the_signed_app() {
     let root = tempfile::tempdir().unwrap();
-    let layout = layout(root.path(), TargetPlatform::MacOs);
-    let source = stage(root.path(), TargetPlatform::MacOs, b"release executable");
+    let layout = layout(root.path(), TargetPlatform::MacOS);
+    let source = stage(root.path(), TargetPlatform::MacOS, b"release executable");
     let link = source.join("Contents/MacOS/acacia-launcher-app");
     let binary = root.path().join("cargo-output");
     fs::rename(&link, &binary).unwrap();
@@ -138,8 +138,8 @@ fn mac_install_materializes_binaries_and_keeps_ownership_outside_the_signed_app(
 #[test]
 fn signing_failure_preserves_the_previous_installation() {
     let root = tempfile::tempdir().unwrap();
-    let layout = layout(root.path(), TargetPlatform::MacOs);
-    let source = stage(root.path(), TargetPlatform::MacOs, b"first release");
+    let layout = layout(root.path(), TargetPlatform::MacOS);
+    let source = stage(root.path(), TargetPlatform::MacOS, b"first release");
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     let before = snapshot(&layout.prefix);
@@ -152,8 +152,8 @@ fn signing_failure_preserves_the_previous_installation() {
 #[test]
 fn unowned_and_replaced_applications_are_never_removed() {
     let root = tempfile::tempdir().unwrap();
-    let layout = layout(root.path(), TargetPlatform::MacOs);
-    let source = stage(root.path(), TargetPlatform::MacOs, b"release");
+    let layout = layout(root.path(), TargetPlatform::MacOS);
+    let source = stage(root.path(), TargetPlatform::MacOS, b"release");
     let _lock = layout.lock().unwrap();
     fs::create_dir(&layout.payload).unwrap();
     fs::write(layout.payload.join("unowned"), "keep").unwrap();
@@ -175,8 +175,8 @@ fn unowned_and_replaced_applications_are_never_removed() {
 #[test]
 fn a_changed_device_number_does_not_disown_the_application() {
     let root = tempfile::tempdir().unwrap();
-    let layout = layout(root.path(), TargetPlatform::MacOs);
-    let source = stage(root.path(), TargetPlatform::MacOs, b"first release");
+    let layout = layout(root.path(), TargetPlatform::MacOS);
+    let source = stage(root.path(), TargetPlatform::MacOS, b"first release");
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     // A receipt naming the device number the volume had before a reboot.
@@ -208,8 +208,8 @@ fn a_changed_device_number_does_not_disown_the_application() {
 #[test]
 fn a_replaced_application_stays_refused_on_the_same_device() {
     let root = tempfile::tempdir().unwrap();
-    let layout = layout(root.path(), TargetPlatform::MacOs);
-    let source = stage(root.path(), TargetPlatform::MacOs, b"release");
+    let layout = layout(root.path(), TargetPlatform::MacOS);
+    let source = stage(root.path(), TargetPlatform::MacOS, b"release");
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     let owned = fs::metadata(&layout.payload).unwrap();
@@ -244,7 +244,7 @@ fn dev_destinations_symlinks_and_concurrent_operations_are_rejected() {
     let inside_dev = Layout::resolve(
         Some(&root.path().join("dev-bundles/nightly")),
         None,
-        TargetPlatform::MacOs,
+        TargetPlatform::MacOS,
     )
     .unwrap();
     assert!(inside_dev.lock().unwrap_err().contains("development slot"));
@@ -304,7 +304,7 @@ fn stage_with_cli(root: &Path, platform: TargetPlatform) -> PathBuf {
 #[test]
 fn install_links_the_cli_into_the_home_command_directory_and_uninstall_removes_it() {
     for (platform, cli) in [
-        (TargetPlatform::MacOs, "Contents/MacOS/acacia"),
+        (TargetPlatform::MacOS, "Contents/MacOS/acacia"),
         (TargetPlatform::Ubuntu, "bin/acacia"),
     ] {
         let root = tempfile::tempdir().unwrap();

@@ -61,17 +61,22 @@ pub use gizmos::{EditorGizmos, GizmoTarget};
 #[cfg(feature = "plugin")]
 mod assets;
 #[cfg(feature = "plugin")]
-pub use assets::{AssetChangeEvent, AssetChangeKind, AssetChanges, AssetId, AssetPostprocessor};
+pub use acacia_core::AssetId;
+#[cfg(feature = "plugin")]
+pub use acacia_editor_protocol::assets::{AssetChangeEvent, AssetChangeKind, AssetChanges};
+#[cfg(feature = "plugin")]
+pub use assets::AssetPostprocessor;
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{asset_postprocessor, asset_preview_provider, build_processor, editor_tool};
 #[cfg(feature = "graph")]
 mod graph_schemas;
+pub use acacia_editor_protocol::events::EditorEventKind;
 pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
 pub use acacia_script_rs::editor::graph_schema;
-pub use context::{EditorContext, EditorEvent, EditorEventKind, EditorEvents};
+pub use context::{EditorContext, EditorEvent, EditorEvents};
 pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
@@ -99,11 +104,13 @@ pub fn declarations() -> Result<String, String> {
 #[cfg(feature = "plugin")]
 mod session;
 #[cfg(feature = "plugin")]
+pub use acacia_editor_protocol::assets::{
+    AssetPreviewAnswer, AssetPreviewAsset, AssetPreviewRequest, AssetPreviewState,
+};
+#[cfg(feature = "plugin")]
 pub use session::EditorPluginSession;
 #[cfg(feature = "plugin")]
-pub use session::previews::{
-    AssetPreviewAnswer, AssetPreviewAsset, AssetPreviewProvider, AssetPreviewRequest, AssetPreviewState,
-};
+pub use session::previews::AssetPreviewProvider;
 #[cfg(feature = "plugin")]
 mod linked;
 #[cfg(feature = "plugin")]

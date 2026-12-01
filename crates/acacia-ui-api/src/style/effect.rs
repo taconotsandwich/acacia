@@ -144,6 +144,53 @@ crate::abi_record! {
     }
 }
 
+/// How an element subtree or layer composites onto its backdrop.
+///
+/// The variants are the ones the compositing specification names, in its
+/// order; what each one computes is that specification's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash, serde::Serialize, serde::Deserialize)]
+pub enum UiBlendMode {
+    /// Lay the subtree over the backdrop, which is what an unblended box does.
+    #[default]
+    Normal,
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColorDodge,
+    ColorBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
+    PlusLighter,
+}
+
+impl UiBlendMode {
+    /// Whether the composite reads a copy of what lies behind the layer.
+    ///
+    /// Six modes are one blend state each, which the GPU computes against the
+    /// target as it writes; every other mode needs the backdrop's colour in the
+    /// shader, so the backdrop is drawn into a surface of its own.
+    pub fn reads_backdrop(self) -> bool {
+        !matches!(
+            self,
+            Self::Normal | Self::Multiply | Self::Screen | Self::Darken | Self::Lighten | Self::PlusLighter
+        )
+    }
+
+    /// The number the composite shader knows this mode by: its place in the
+    /// list above.
+    pub fn shader_code(self) -> f32 {
+        f32::from(self as u8)
+    }
+}
+
 crate::abi_record! {
     /// Canonical wire-encoded easing function ([`acacia_curve::EaseWire`]).
     pub struct UiEase {

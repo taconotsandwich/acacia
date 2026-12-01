@@ -5,8 +5,9 @@
 use acacia_graph_editor::session::GraphEditing;
 use std::{path::Path, rc::Rc};
 
+use acacia_core::DiagnosticSeverity;
 use acacia_editor::session::{AssetCreation, EditorSession};
-use acacia_graph::{DiagnosticSeverity, GraphElementId, GraphNode};
+use acacia_graph::{GraphElementId, GraphNode};
 use acacia_graph_editor::graph_authoring::GraphImportState;
 
 use acacia_editor_host::editor_services::EditorServices;

@@ -1,8 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_ecs::{Resource, World};
-use acacia_loader::{AssetServer, HandleState, UntypedHandle};
+use acacia_loader::{AssetServer, UntypedHandle};
 
 use crate::{NodeComponentRegistry, NodeError, NodeFile};
 
@@ -45,7 +46,7 @@ impl SceneAssetReferences {
 struct DiscoveryInputs {
     files: usize,
     collectors: usize,
-    assets: Vec<(AssetId, HandleState)>,
+    assets: Vec<(AssetId, AssetState)>,
 }
 
 pub(crate) struct SceneAssets {
@@ -58,7 +59,7 @@ pub(crate) struct SceneAssets {
     last_ready: bool,
     waiting: bool,
     collected_inputs: Option<DiscoveryInputs>,
-    dependency_states: HashMap<AssetId, HandleState>,
+    dependency_states: HashMap<AssetId, AssetState>,
 }
 
 impl SceneAssets {
@@ -195,15 +196,15 @@ impl SceneAssets {
             }
             for (&id, handle) in &self.handles {
                 match handle.state() {
-                    HandleState::Loaded => {}
-                    HandleState::Failed => match handle.error() {
+                    AssetState::Loaded => {}
+                    AssetState::Failed => match handle.error() {
                         Some(error) => server.report_failure_once(id, Some(&error)),
                         // Failed is published before its diagnostic by the
                         // loading worker. Report that error before activation.
                         None => pending = true,
                     },
-                    HandleState::Missing => server.report_failure_once(id, None),
-                    HandleState::NotLoaded | HandleState::Loading => pending = true,
+                    AssetState::Missing => server.report_failure_once(id, None),
+                    AssetState::NotLoaded | AssetState::Loading => pending = true,
                 }
             }
         }
@@ -228,8 +229,8 @@ impl SceneAssets {
         settled
     }
 
-    fn asset_state(&self, id: AssetId) -> HandleState {
-        self.handles.get(&id).map_or(HandleState::Missing, UntypedHandle::state)
+    fn asset_state(&self, id: AssetId) -> AssetState {
+        self.handles.get(&id).map_or(AssetState::Missing, UntypedHandle::state)
     }
 
     pub(crate) fn wait(mut self, world: &mut World, registry: &NodeComponentRegistry) {

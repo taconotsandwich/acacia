@@ -55,8 +55,8 @@ public partial class ProjectSettingsTests
         Assert.Equal(2.0f, s.sleep_time_threshold);
         Assert.Equal(0.5f, s.default_friction);
         Assert.Equal(0.0f, s.default_restitution);
-        Assert.Equal(CombineMode3D.Average, s.friction_combine);
-        Assert.Equal(CombineMode3D.Average, s.restitution_combine);
+        Assert.Equal(CombineMode.Average, s.friction_combine);
+        Assert.Equal(CombineMode.Average, s.restitution_combine);
     }
 
     [Fact]
@@ -65,8 +65,8 @@ public partial class ProjectSettingsTests
         var s = new PhysicsSettings2D();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.gravity);
         Assert.Equal(0.1f, s.sleep_linear_threshold);
-        Assert.Equal(CombineMode2D.Average, s.friction_combine);
-        Assert.Equal(CombineMode2D.Average, s.restitution_combine);
+        Assert.Equal(CombineMode.Average, s.friction_combine);
+        Assert.Equal(CombineMode.Average, s.restitution_combine);
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public partial class ProjectSettingsTests
         var physics3d = ProjectSettings.Get<PhysicsSettings3D>();
         var physics2d = ProjectSettings.Get<PhysicsSettings2D>();
 
-        Assert.Equal(CombineMode3D.Maximum, physics3d.friction_combine);
-        Assert.Equal(CombineMode3D.Multiply, physics3d.restitution_combine);
-        Assert.Equal(CombineMode2D.Minimum, physics2d.friction_combine);
-        Assert.Equal(CombineMode2D.Maximum, physics2d.restitution_combine);
+        Assert.Equal(CombineMode.Maximum, physics3d.friction_combine);
+        Assert.Equal(CombineMode.Multiply, physics3d.restitution_combine);
+        Assert.Equal(CombineMode.Minimum, physics2d.friction_combine);
+        Assert.Equal(CombineMode.Maximum, physics2d.restitution_combine);
     }
 
     [Fact]
@@ -141,15 +141,15 @@ public partial class ProjectSettingsTests
         Assert.True(s.DefaultCameraRenderer2D.IsEmpty);
         Assert.Equal(1.0f, s.render_scale, 5);
         Assert.Equal(1.0f, s.RenderScale, 5);
-        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.hdr_format);
-        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.HdrFormat);
-        Assert.Equal(AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb, s.ldr_format);
-        Assert.Equal(AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb, s.LdrFormat);
-        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth32Float, s.depth_format);
-        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth32Float, s.DepthFormat);
+        Assert.Equal(HdrRenderTargetFormat.Rgba16Float, s.hdr_format);
+        Assert.Equal(HdrRenderTargetFormat.Rgba16Float, s.HdrFormat);
+        Assert.Equal(LdrRenderTargetFormat.Rgba8UnormSrgb, s.ldr_format);
+        Assert.Equal(LdrRenderTargetFormat.Rgba8UnormSrgb, s.LdrFormat);
+        Assert.Equal(DepthRenderTargetFormat.Depth32Float, s.depth_format);
+        Assert.Equal(DepthRenderTargetFormat.Depth32Float, s.DepthFormat);
         Assert.Equal(1, s.sample_count);
         Assert.Equal(1, s.SampleCount);
-        Assert.Equal(AcaciaMsaaSampleCount.One, s.MsaaSampleCount);
+        Assert.Equal(MsaaSampleCount.One, s.MsaaSampleCount);
         Assert.Equal(ExposureMode.Fixed, s.default_camera3d_exposure_mode);
         Assert.Equal(ExposureMode.Fixed, s.DefaultCamera3DExposureMode);
 
@@ -157,13 +157,13 @@ public partial class ProjectSettingsTests
         s.DefaultCameraRenderer3D = AssetRef<AcaciaRendererAsset3D>.From(renderer3DId);
         Assert.Equal(renderer3DId.ToString(), s.default_camera3d_renderer);
         Assert.Equal(renderer3DId, s.DefaultCameraRenderer3D.Id);
-        Assert.Equal(renderer3DId, s.DefaultRendererFor(AcaciaRenderSourceKind.Camera3D).Id);
+        Assert.Equal(renderer3DId, s.DefaultRendererFor(CameraSourceKind.Camera3D).Id);
 
         var renderer2DId = AssetId.New();
         s.DefaultCameraRenderer2D = AssetRef<AcaciaRendererAsset2D>.From(renderer2DId);
         Assert.Equal(renderer2DId.ToString(), s.default_camera2d_renderer);
         Assert.Equal(renderer2DId, s.DefaultCameraRenderer2D.Id);
-        Assert.Equal(renderer2DId, s.DefaultRendererFor(AcaciaRenderSourceKind.Camera2D).Id);
+        Assert.Equal(renderer2DId, s.DefaultRendererFor(CameraSourceKind.Camera2D).Id);
 
         s.DefaultCameraRenderer3D = AssetRef<AcaciaRendererAsset3D>.Empty;
         s.DefaultCameraRenderer2D = AssetRef<AcaciaRendererAsset2D>.Empty;
@@ -177,17 +177,17 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRenderPipelineAsset
         {
             RenderScale = 0.5f,
-            HdrFormat = AcaciaHdrRenderTargetFormat.Rgba32Float,
-            LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
-            DepthFormat = AcaciaDepthRenderTargetFormat.Depth24PlusStencil8,
-            MsaaSampleCount = AcaciaMsaaSampleCount.Four,
+            HdrFormat = HdrRenderTargetFormat.Rgba32Float,
+            LdrFormat = LdrRenderTargetFormat.Bgra8UnormSrgb,
+            DepthFormat = DepthRenderTargetFormat.Depth24PlusStencil8,
+            MsaaSampleCount = MsaaSampleCount.Four,
             DefaultCamera3DExposureMode = ExposureMode.Automatic,
         };
 
         Assert.Equal(0.5f, s.render_scale, 5);
-        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba32Float, s.hdr_format);
-        Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
-        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth24PlusStencil8, s.depth_format);
+        Assert.Equal(HdrRenderTargetFormat.Rgba32Float, s.hdr_format);
+        Assert.Equal(LdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
+        Assert.Equal(DepthRenderTargetFormat.Depth24PlusStencil8, s.depth_format);
         Assert.Equal(4, s.sample_count);
         Assert.Equal(ExposureMode.Automatic, s.default_camera3d_exposure_mode);
     }
@@ -211,8 +211,8 @@ public partial class ProjectSettingsTests
     {
         var s = new AcaciaRendererAsset3D();
 
-        Assert.Equal(AcaciaRendererPath.Deferred, s.rendering_path);
-        Assert.Equal(AcaciaRendererPath.Deferred, s.RenderingPath);
+        Assert.Equal(RenderingPath.Deferred, s.rendering_path);
+        Assert.Equal(RenderingPath.Deferred, s.RenderingPath);
         Assert.Empty(s.feature_assets);
         Assert.Empty(s.FeatureAssets);
     }
@@ -224,14 +224,14 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.Deferred,
+            RenderingPath = RenderingPath.Deferred,
         };
 
         s.SetFeatureAssets(
             AssetRef<AcaciaRendererFeatureAsset>.From(gbufferId),
             AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId));
 
-        Assert.Equal(AcaciaRendererPath.Deferred, s.rendering_path);
+        Assert.Equal(RenderingPath.Deferred, s.rendering_path);
         Assert.Equal(new[] { gbufferId.ToString(), tonemapId.ToString() }, s.feature_assets);
         Assert.Equal(new[] { gbufferId, tonemapId }, s.FeatureAssets.Select(asset => asset.Id).ToArray());
 
@@ -240,11 +240,11 @@ public partial class ProjectSettingsTests
     }
 
     [Theory]
-    [InlineData(AcaciaRendererPath.Forward, 0)]
-    [InlineData(AcaciaRendererPath.ForwardPlus, 1)]
-    [InlineData(AcaciaRendererPath.Deferred, 2)]
+    [InlineData(RenderingPath.Forward, 0)]
+    [InlineData(RenderingPath.ForwardPlus, 1)]
+    [InlineData(RenderingPath.Deferred, 2)]
     public void AcaciaRendererAsset3D_PipelineConfigPayloadEmitsRenderingPath(
-        AcaciaRendererPath path, int expected)
+        RenderingPath path, int expected)
     {
         var s = new AcaciaRendererAsset3D { RenderingPath = path };
 
@@ -447,7 +447,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[]
             {
                 indirectId.ToString(),
@@ -474,7 +474,7 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
 
         Assert.Throws<InvalidOperationException>(
-            () => AcaciaRenderPipeline.LoadProjectCameraRenderer(AcaciaRenderSourceKind.Camera3D));
+            () => AcaciaRenderPipeline.LoadProjectCameraRenderer(CameraSourceKind.Camera3D));
     }
 
     [Fact]
@@ -497,7 +497,7 @@ public partial class ProjectSettingsTests
             "settings://render_pipeline",
             $"type = \"AcaciaRenderPipelineAsset\"\ndefault_camera3d_renderer = \"{rendererId}\"");
 
-        var renderer = AcaciaRenderPipeline.LoadProjectCameraRenderer(AcaciaRenderSourceKind.Camera3D);
+        var renderer = AcaciaRenderPipeline.LoadProjectCameraRenderer(CameraSourceKind.Camera3D);
 
         Assert.Equal(rendererId, renderer.Id);
         Assert.Equal(new[] { gbufferId.ToString(), tonemapId.ToString() }, renderer.feature_assets);
@@ -521,7 +521,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 2");
         var s = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 

@@ -10,7 +10,7 @@ fn make_ball_on_floor(initial_y: f32) -> (App, Entity, Entity) {
     app.world.insert(
         floor,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );
@@ -60,7 +60,7 @@ fn collision_enter_event_fires_on_first_contact() {
     for _ in 0..120 {
         app.update();
         for ev in collision_events(&app) {
-            if matches!(ev.kind, CollisionEventKind2D::Enter)
+            if matches!(ev.kind, PhysicsEventPhase::Enter)
                 && (ev.entity_a == ball || ev.entity_b == ball)
                 && (ev.entity_a == floor || ev.entity_b == floor)
             {
@@ -86,7 +86,7 @@ fn collision_stay_event_fires_each_tick_while_in_contact() {
         app.update();
         if collision_events(&app)
             .iter()
-            .any(|e| matches!(e.kind, CollisionEventKind2D::Enter))
+            .any(|e| matches!(e.kind, PhysicsEventPhase::Enter))
         {
             break;
         }
@@ -98,7 +98,7 @@ fn collision_stay_event_fires_each_tick_while_in_contact() {
         app.update();
         stay_count += collision_events(&app)
             .iter()
-            .filter(|e| matches!(e.kind, CollisionEventKind2D::Stay))
+            .filter(|e| matches!(e.kind, PhysicsEventPhase::Stay))
             .count();
     }
     assert!(
@@ -115,7 +115,7 @@ fn collision_exit_event_fires_when_bodies_separate() {
         app.update();
         if collision_events(&app)
             .iter()
-            .any(|e| matches!(e.kind, CollisionEventKind2D::Enter))
+            .any(|e| matches!(e.kind, PhysicsEventPhase::Enter))
         {
             break;
         }
@@ -129,7 +129,7 @@ fn collision_exit_event_fires_when_bodies_separate() {
         app.update();
         if collision_events(&app)
             .iter()
-            .any(|e| matches!(e.kind, CollisionEventKind2D::Exit))
+            .any(|e| matches!(e.kind, PhysicsEventPhase::Exit))
         {
             seen_exit = true;
             break;
@@ -146,7 +146,7 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     app.world.insert(
         sensor,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );
@@ -172,7 +172,7 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     for _ in 0..120 {
         app.update();
         if trigger_events(&app).iter().any(|e| {
-            matches!(e.kind, TriggerEventKind2D::Enter)
+            matches!(e.kind, PhysicsEventPhase::Enter)
                 && (e.entity_a == ball || e.entity_b == ball)
         }) {
             seen = true;
@@ -189,7 +189,7 @@ fn despawn_emits_exit_event_for_active_pair() {
         app.update();
         if collision_events(&app)
             .iter()
-            .any(|e| matches!(e.kind, CollisionEventKind2D::Enter))
+            .any(|e| matches!(e.kind, PhysicsEventPhase::Enter))
         {
             break;
         }
@@ -201,7 +201,7 @@ fn despawn_emits_exit_event_for_active_pair() {
         app.update();
         if collision_events(&app)
             .iter()
-            .any(|e| matches!(e.kind, CollisionEventKind2D::Exit))
+            .any(|e| matches!(e.kind, PhysicsEventPhase::Exit))
         {
             seen_exit = true;
             break;
@@ -244,7 +244,7 @@ fn events_isolated_per_world() {
         app.world.insert(
             floor,
             Rigidbody2D {
-                body_type: BodyType2D::Static,
+                body_type: BodyType::Static,
                 world,
                 ..Default::default()
             },
@@ -276,7 +276,7 @@ fn events_isolated_per_world() {
     for _ in 0..120 {
         app.update();
         for ev in collision_events(&app) {
-            if !matches!(ev.kind, CollisionEventKind2D::Enter) {
+            if !matches!(ev.kind, PhysicsEventPhase::Enter) {
                 continue;
             }
             if ev.entity_a == ball0 || ev.entity_b == ball0 {
@@ -307,7 +307,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
     app.world.insert(
         sensor,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );
@@ -351,7 +351,7 @@ fn event_pair_ordering_is_deterministic() {
     for _ in 0..120 {
         app.update();
         for ev in collision_events(&app) {
-            if matches!(ev.kind, CollisionEventKind2D::Enter)
+            if matches!(ev.kind, PhysicsEventPhase::Enter)
                 && (ev.entity_a == ball || ev.entity_b == ball)
                 && (ev.entity_a == floor || ev.entity_b == floor)
             {

@@ -1,24 +1,19 @@
 use std::collections::HashMap;
 use std::hash::Hash;
 
-use acacia_core::{AssetId, NodePose3D};
+use acacia_core::{AssetId, NodePose3D, TextureColorSpace};
 use glam::Mat4;
 
 use crate::document::{
-    CameraProjection, ColorSpace, MaterialTextures, ModelCamera, ModelDocument, ModelNode, ModelTexture,
-    NodeAttachment, TextureBinding, TextureSampler, TextureSource,
+    CameraProjection, MaterialTextures, ModelCamera, ModelDocument, ModelNode, ModelTexture, NodeAttachment,
+    TextureBinding, TextureSampler, TextureSource,
 };
-use crate::settings::TextureColorSpacePolicy;
 use crate::settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};
 
 /// Resolve the effective texture color space for a material slot under import settings.
 #[must_use]
-pub fn effective_color_space(settings: &ResolvedModelImportSettings, default: ColorSpace) -> ColorSpace {
-    match settings.texture_color_space {
-        TextureColorSpacePolicy::Auto => default,
-        TextureColorSpacePolicy::Srgb => ColorSpace::Srgb,
-        TextureColorSpacePolicy::Linear => ColorSpace::Linear,
-    }
+pub fn effective_color_space(settings: &ResolvedModelImportSettings, default: TextureColorSpace) -> TextureColorSpace {
+    settings.texture_color_space.unwrap_or(default)
 }
 
 /// Compute per-bone bind correction transforms (`skeleton_ibm.inverse() * mesh_ibm`)
@@ -156,7 +151,7 @@ impl ModelDocument {
         self.textures.push(ModelTexture {
             source: TextureSource::Asset { asset_id: id },
             sampler: None,
-            color_space: ColorSpace::Srgb,
+            color_space: TextureColorSpace::Srgb,
         });
         texture_by_asset.insert(id, index);
         index

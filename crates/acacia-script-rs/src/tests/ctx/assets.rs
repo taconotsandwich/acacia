@@ -17,13 +17,13 @@
 
 #[cfg(feature = "assets")]
 mod with_the_asset_stack {
-    use acacia_core::{Asset, AssetId};
+    use acacia_core::{Asset, AssetId, AssetState, PackCompression};
     use acacia_ecs::{Access, World, WorldAccess};
-    use acacia_loader::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
-    use acacia_loader::{AssetServer, Bytes, BytesLoader, HandleState, Text, TextLoader};
+    use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
+    use acacia_loader::{AssetServer, Bytes, BytesLoader, Text, TextLoader};
     use acacia_scripting_core::assets::asset_handles;
 
-    use crate::ctx::{AssetError, AssetSeam, AssetState, ScriptCtx, ScriptSeams};
+    use crate::ctx::{AssetError, AssetSeam, ScriptCtx, ScriptSeams};
     use crate::mask::Callback;
 
     const TEXT_KEY: &str = "project://assets/texts/story.txt";
@@ -45,7 +45,7 @@ mod with_the_asset_stack {
                 groups: vec![GroupDescriptor {
                     id: GroupId(1),
                     file: "group.bin".to_string(),
-                    compression: Compression::None,
+                    compression: PackCompression::None,
                     always_loaded: false,
                 }],
             }
@@ -120,16 +120,16 @@ mod with_the_asset_stack {
 
         assert_eq!(
             server.load_from_bytes::<Text>(text, b"hello").state(),
-            HandleState::Loaded
+            AssetState::Loaded
         );
         assert_eq!(
             server.load_from_bytes::<Bytes>(binary, &[1, 2, 3]).state(),
-            HandleState::Loaded
+            AssetState::Loaded
         );
         // Not UTF-8, so `TextLoader` refuses it and the handle carries why.
         assert_eq!(
             server.load_from_bytes::<Text>(broken, &[0xff, 0xfe]).state(),
-            HandleState::Failed
+            AssetState::Failed
         );
 
         let mut world = World::new();
@@ -179,7 +179,7 @@ mod with_the_asset_stack {
         server.register_loader(NodeFixtureLoader(node_file));
         server.add_catalog(TestCatalog::new().with_entry(id, "project://actor", crate::NodeAsset::TYPE_NAME));
         let loaded = server.load_from_bytes::<acacia_node::NodeAsset>(id, &[]);
-        assert_eq!(loaded.state(), HandleState::Loaded);
+        assert_eq!(loaded.state(), AssetState::Loaded);
         let mut world = World::new();
         world.insert_resource(server);
         acacia_node::ensure_node_runtime(&mut world);

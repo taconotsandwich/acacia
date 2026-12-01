@@ -1,76 +1,45 @@
+use acacia_core::{FilterMode, TextureWrapMode};
+
 use super::*;
 
-/// Per-texture GPU sampler wrap mode for a 3D material texture slot.
-///
-/// Mirrors the sprite pipeline's `SpriteWrap` serde style but defaults to the
-/// 3D convention (`Repeat`) so authored meshes with UVs outside `[0, 1]` tile
-/// as expected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SamplerWrap {
-    /// Tile the texture: UV outside `[0, 1]` wraps around.
-    #[default]
-    Repeat,
-    /// Clamp UV outside `[0, 1]` to the edge texel.
-    Clamp,
-    /// Mirror at each unit boundary.
-    Mirror,
-}
-
-impl SamplerWrap {
-    fn address_mode(self) -> acacia_gpu::api::AddressMode {
-        match self {
-            SamplerWrap::Repeat => acacia_gpu::api::AddressMode::Repeat,
-            SamplerWrap::Clamp => acacia_gpu::api::AddressMode::ClampToEdge,
-            SamplerWrap::Mirror => acacia_gpu::api::AddressMode::MirrorRepeat,
-        }
+fn address_mode(wrap: TextureWrapMode) -> acacia_gpu::api::AddressMode {
+    match wrap {
+        TextureWrapMode::Repeat => acacia_gpu::api::AddressMode::Repeat,
+        TextureWrapMode::Clamp => acacia_gpu::api::AddressMode::ClampToEdge,
+        TextureWrapMode::Mirror => acacia_gpu::api::AddressMode::MirrorRepeat,
     }
 }
 
-/// Per-texture GPU sampler filter mode for a 3D material texture slot.
-///
-/// Mirrors the sprite pipeline's `SpriteFilter` serde style but defaults to the
-/// 3D convention (`Linear`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SamplerFilter {
-    /// Bilinear sampling.
-    #[default]
-    Linear,
-    /// Nearest-neighbour sampling.
-    Nearest,
-}
-
-impl SamplerFilter {
-    fn filter_mode(self) -> acacia_gpu::api::FilterMode {
-        match self {
-            SamplerFilter::Linear => acacia_gpu::api::FilterMode::Linear,
-            SamplerFilter::Nearest => acacia_gpu::api::FilterMode::Nearest,
-        }
-    }
-
-    fn mipmap_filter_mode(self) -> acacia_gpu::api::MipmapFilterMode {
-        match self {
-            SamplerFilter::Linear => acacia_gpu::api::MipmapFilterMode::Linear,
-            SamplerFilter::Nearest => acacia_gpu::api::MipmapFilterMode::Nearest,
-        }
-    }
+fn default_linear_filter() -> FilterMode {
+    FilterMode::Linear
 }
 
 /// Authored per-texture GPU sampler settings for a single 3D material texture
 /// slot. Defaults to repeat wrap on both axes with linear mag/min/mip filtering.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TextureSampler {
     #[serde(default)]
-    pub wrap_u: SamplerWrap,
+    pub wrap_u: TextureWrapMode,
     #[serde(default)]
-    pub wrap_v: SamplerWrap,
-    #[serde(default)]
-    pub mag: SamplerFilter,
-    #[serde(default)]
-    pub min: SamplerFilter,
-    #[serde(default)]
-    pub mip: SamplerFilter,
+    pub wrap_v: TextureWrapMode,
+    #[serde(default = "default_linear_filter")]
+    pub mag: FilterMode,
+    #[serde(default = "default_linear_filter")]
+    pub min: FilterMode,
+    #[serde(default = "default_linear_filter")]
+    pub mip: FilterMode,
+}
+
+impl Default for TextureSampler {
+    fn default() -> Self {
+        Self {
+            wrap_u: TextureWrapMode::Repeat,
+            wrap_v: TextureWrapMode::Repeat,
+            mag: FilterMode::Linear,
+            min: FilterMode::Linear,
+            mip: FilterMode::Linear,
+        }
+    }
 }
 
 impl TextureSampler {
@@ -79,11 +48,11 @@ impl TextureSampler {
     pub fn descriptor(&self) -> acacia_gpu::api::SamplerDescriptor<'static> {
         acacia_gpu::api::SamplerDescriptor {
             label: Some("material_texture_sampler"),
-            address_mode_u: self.wrap_u.address_mode(),
-            address_mode_v: self.wrap_v.address_mode(),
-            mag_filter: self.mag.filter_mode(),
-            min_filter: self.min.filter_mode(),
-            mipmap_filter: self.mip.mipmap_filter_mode(),
+            address_mode_u: address_mode(self.wrap_u),
+            address_mode_v: address_mode(self.wrap_v),
+            mag_filter: self.mag,
+            min_filter: self.min,
+            mipmap_filter: self.mip,
             ..Default::default()
         }
     }

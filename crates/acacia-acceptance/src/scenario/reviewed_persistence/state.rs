@@ -2,7 +2,8 @@ use std::fmt;
 
 use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_binary::{Table, Value};
-use acacia_storage::{PersistenceError, PersistenceManager, SaveDocument};
+use acacia_core::SaveDocument;
+use acacia_storage::{PersistenceError, PersistenceManager};
 use acacia_validation::EvidenceDigest;
 
 #[derive(Clone, Debug, Eq, PartialEq)]

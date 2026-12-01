@@ -5,10 +5,10 @@
 use std::collections::HashMap;
 
 use acacia_app::App;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia_loader::Handle;
-use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
@@ -99,7 +99,7 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     app.world.add_component(
         floor,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );
@@ -109,7 +109,7 @@ fn a_ball_rests_on_a_painted_floor_and_falls_through_an_erased_cell() {
     app.world.add_component(
         ball,
         Rigidbody3D {
-            body_type: BodyType3D::Dynamic,
+            body_type: BodyType::Dynamic,
             ..Rigidbody3D::default()
         },
     );

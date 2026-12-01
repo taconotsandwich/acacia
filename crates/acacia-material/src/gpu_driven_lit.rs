@@ -58,6 +58,8 @@ use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{InstanceBuffer, MultiBatchArgs};
 use glam::Mat4;
 
+use acacia_core::MaterialPipelineKind;
+
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, MultiBatchDraw};
 use crate::gpu_driven_unlit::{
@@ -65,7 +67,7 @@ use crate::gpu_driven_unlit::{
     stable_key,
 };
 use crate::lit::LitMaterial;
-use crate::material::{AlphaMode, MaterialPipelineKind, MaterialStore};
+use crate::material::{AlphaMode, MaterialStore};
 
 /// Production toggle for routing the live lit forward pass through the
 /// GPU-driven batch path. The lit sibling of [`crate::GpuDrivenUnlitConfig`].

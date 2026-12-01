@@ -1,7 +1,7 @@
 use acacia_audio_clock::transport::{Mailbox, RuntimeReceiver};
 
 use crate::{mixer::graph::BusGraph, state::RuntimeAudioCommand};
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_core::AudioRenderState;
 
 #[derive(Debug)]
 pub struct RuntimeUpdate {
@@ -14,7 +14,7 @@ impl Drop for RuntimeUpdate {
     fn drop(&mut self) {
         if let Some(receiver) = &mut self.receiver {
             while let Ok(queued) = receiver.pop() {
-                queued.command.report_retired(PlaybackState::Stopped, 0);
+                queued.command.report_retired(AudioRenderState::Stopped, 0);
             }
         }
     }

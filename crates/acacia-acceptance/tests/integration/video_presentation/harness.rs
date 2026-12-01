@@ -10,10 +10,11 @@ use acacia_gpu::test_helpers::{
 };
 use acacia_gpu::{GpuDevice, read_texture_rgba8};
 use acacia_shader::ShaderLibrary;
+use acacia_ui_api::UiImageSampler;
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame,
-    UiDynamicSourceFormat, UiDynamicSourceId, UiGpuBuffers, UiImageGpuInstance, UiImageSampler, UiImageSource,
-    UiPipelineRes, UiTextInstance,
+    UiDynamicSourceFormat, UiDynamicSourceId, UiGpuBuffers, UiImageGpuInstance, UiImageSource, UiPipelineRes,
+    UiTextInstance,
 };
 use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 

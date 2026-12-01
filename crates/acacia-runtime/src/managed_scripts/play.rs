@@ -13,7 +13,7 @@ mod session;
 mod shutdown;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use reload::{ManagedPlayScriptReloadMode, ManagedPlayScriptReloadReport, reload_managed_play};
+pub use reload::{ManagedPlayScriptReloadReport, reload_managed_play};
 pub use shutdown::teardown_managed_play;
 
 #[cfg(any(not(target_arch = "wasm32"), feature = "project-tests"))]

@@ -8,7 +8,7 @@
 
 use std::any::Any;
 
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::GlobalTransform3D;
 use glam::{Quat, Vec3};
 use hashbrown::{HashMap, HashSet};
@@ -18,9 +18,8 @@ use rapier3d::prelude::*;
 
 use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
-    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D, ForceEntry3D,
-    Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
-    TriggerEventKind3D,
+    Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D,
+    PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
 };
 
 use crate::conversions::{isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier};

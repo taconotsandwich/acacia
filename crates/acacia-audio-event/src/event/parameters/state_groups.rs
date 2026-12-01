@@ -2,7 +2,8 @@ use acacia_audio_event_model::schema::state_group::AudioStateGroupInternal as _;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use std::sync::Arc;
 
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 use serde::{Deserialize, Serialize};
 
 use crate::event::runtime::AudioEvents;
@@ -145,7 +146,7 @@ fn poll(
             &loading.insert((reference.to_owned(), handle)).1
         }
     };
-    if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+    if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
         return Err(AudioError::InvalidEvent(handle.error().map_or_else(
             || format!("snapshot asset '{reference}' is missing"),
             |error| error.to_string(),

@@ -13,12 +13,12 @@ use serde::Serialize;
 
 use crate::camera::ExposureMode;
 use crate::camera_source::CameraSourceKind;
-use crate::config::{RenderTargetConfig, render_target_settings_from_config, renderer_integer, renderer_number};
+use crate::config::{
+    DepthRenderTargetFormat, HdrRenderTargetFormat, LdrRenderTargetFormat, RenderTargetConfig,
+    render_target_settings_from_config, renderer_integer, renderer_number,
+};
 use crate::target_settings::RenderTargetSettings;
 
-const HDR_FORMAT_TOKENS: [&str; 3] = ["rgba16_float", "rgba32_float", "rg11b10_ufloat"];
-const LDR_FORMAT_TOKENS: [&str; 4] = ["rgba8_unorm_srgb", "bgra8_unorm_srgb", "rgba8_unorm", "bgra8_unorm"];
-const DEPTH_FORMAT_TOKENS: [&str; 3] = ["depth32_float", "depth24_plus", "depth24_plus_stencil8"];
 const EXPOSURE_MODE_KEY: &str = "default_camera3d_exposure_mode";
 
 /// Project-level graphics settings for default renderers and the global render target.
@@ -63,19 +63,19 @@ fn compile_render_target(table: &Table) -> Result<RenderTargetConfig, SettingsEr
     }
     Ok(RenderTargetConfig {
         render_scale: Some(render_scale),
-        hdr_format: Some(enum_token(table, "hdr_format", &HDR_FORMAT_TOKENS)?),
-        ldr_format: Some(enum_token(table, "ldr_format", &LDR_FORMAT_TOKENS)?),
-        depth_format: Some(enum_token(table, "depth_format", &DEPTH_FORMAT_TOKENS)?),
+        hdr_format: Some(enum_from_table(table, "hdr_format", &HdrRenderTargetFormat::ALL)?),
+        ldr_format: Some(enum_from_table(table, "ldr_format", &LdrRenderTargetFormat::ALL)?),
+        depth_format: Some(enum_from_table(table, "depth_format", &DepthRenderTargetFormat::ALL)?),
         sample_count: Some(sample_count),
     })
 }
 
-fn enum_token(table: &Table, key: &str, tokens: &[&str]) -> Result<String, SettingsError> {
+fn enum_from_table<T: Copy>(table: &Table, key: &str, variants: &[T]) -> Result<T, SettingsError> {
     let index = usize::try_from(renderer_integer(table, key, 0).map_err(|message| invalid_value(key, message))?)
         .map_err(|_| invalid_value(key, format!("render pipeline {key} has an invalid negative value")))?;
-    tokens
+    variants
         .get(index)
-        .map(|token| (*token).to_string())
+        .copied()
         .ok_or_else(|| invalid_value(key, format!("render pipeline {key} has unsupported value {index}")))
 }
 
@@ -108,15 +108,14 @@ fn resolved_render_target(config: &RenderTargetConfig) -> Result<RenderTargetSet
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn enum_ordinal(value: Option<&str>, key: &str, tokens: &[&str]) -> Result<i64, SettingsError> {
+fn enum_ordinal<T: Copy + Eq>(value: Option<T>, variants: &[T]) -> i64 {
     let Some(value) = value else {
-        return Ok(0);
+        return 0;
     };
-    tokens
+    variants
         .iter()
-        .position(|token| *token == value)
-        .map(|index| index as i64)
-        .ok_or_else(|| invalid_value(key, format!("render pipeline {key} has unsupported value \"{value}\"")))
+        .position(|candidate| *candidate == value)
+        .map_or(0, |index| index as i64)
 }
 
 impl RenderPipelineSettings {
@@ -204,27 +203,18 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
         );
         table.insert(
             "hdr_format".to_string(),
-            Value::Integer(enum_ordinal(
-                self.render_target.hdr_format.as_deref(),
-                "hdr_format",
-                &HDR_FORMAT_TOKENS,
-            )?),
+            Value::Integer(enum_ordinal(self.render_target.hdr_format, &HdrRenderTargetFormat::ALL)),
         );
         table.insert(
             "ldr_format".to_string(),
-            Value::Integer(enum_ordinal(
-                self.render_target.ldr_format.as_deref(),
-                "ldr_format",
-                &LDR_FORMAT_TOKENS,
-            )?),
+            Value::Integer(enum_ordinal(self.render_target.ldr_format, &LdrRenderTargetFormat::ALL)),
         );
         table.insert(
             "depth_format".to_string(),
             Value::Integer(enum_ordinal(
-                self.render_target.depth_format.as_deref(),
-                "depth_format",
-                &DEPTH_FORMAT_TOKENS,
-            )?),
+                self.render_target.depth_format,
+                &DepthRenderTargetFormat::ALL,
+            )),
         );
         table.insert(
             "sample_count".to_string(),
@@ -291,11 +281,12 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                             field_type: SettingsFieldType::Enum,
                             tooltip: None,
                             range: None,
-                            variants: Some(vec![
-                                "Rgba16Float".to_string(),
-                                "Rgba32Float".to_string(),
-                                "Rg11B10Ufloat".to_string(),
-                            ]),
+                            variants: Some(
+                                HdrRenderTargetFormat::ALL
+                                    .iter()
+                                    .map(|format| format.name().to_string())
+                                    .collect(),
+                            ),
                         },
                         SettingsFieldDef {
                             key: "ldr_format".to_string(),
@@ -303,12 +294,12 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                             field_type: SettingsFieldType::Enum,
                             tooltip: None,
                             range: None,
-                            variants: Some(vec![
-                                "Rgba8UnormSrgb".to_string(),
-                                "Bgra8UnormSrgb".to_string(),
-                                "Rgba8Unorm".to_string(),
-                                "Bgra8Unorm".to_string(),
-                            ]),
+                            variants: Some(
+                                LdrRenderTargetFormat::ALL
+                                    .iter()
+                                    .map(|format| format.name().to_string())
+                                    .collect(),
+                            ),
                         },
                         SettingsFieldDef {
                             key: "depth_format".to_string(),
@@ -316,11 +307,12 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                             field_type: SettingsFieldType::Enum,
                             tooltip: None,
                             range: None,
-                            variants: Some(vec![
-                                "Depth32Float".to_string(),
-                                "Depth24Plus".to_string(),
-                                "Depth24PlusStencil8".to_string(),
-                            ]),
+                            variants: Some(
+                                DepthRenderTargetFormat::ALL
+                                    .iter()
+                                    .map(|format| format.name().to_string())
+                                    .collect(),
+                            ),
                         },
                         SettingsFieldDef {
                             key: "sample_count".to_string(),

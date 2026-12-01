@@ -1,11 +1,12 @@
+use acacia_core::CompareFunction;
+
 use crate::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendFactor, BufferBindingType, ColorTargetState,
-    ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Fact, FragmentState, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RhiError,
-    SamplerBindingType, ShaderEntryPointId, ShaderHandle, ShaderStages, StencilFaceState, StencilOperation,
-    StorageTextureAccess, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
-    TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
-    VertexStepMode,
+    ColorWrites, DepthBiasState, DepthStencilState, Fact, FragmentState, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimits, IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RhiError, SamplerBindingType,
+    ShaderEntryPointId, ShaderHandle, ShaderStages, StencilFaceState, StencilOperation, StorageTextureAccess,
+    TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType, TextureUsages,
+    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
 };
 
 use super::{

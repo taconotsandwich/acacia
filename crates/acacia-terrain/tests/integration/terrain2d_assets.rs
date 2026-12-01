@@ -2,12 +2,10 @@ use acacia_core::Aabb2D;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_core::AssetId;
-use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
-use acacia_render2d::{
-    AlphaMode, ColorSpace, FilterMode, Sprite, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite,
-    StoredTextureAtlas, TextureAtlas,
-};
+use acacia_core::AssetState;
+use acacia_core::{AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
+use acacia_render2d::{Sprite, SpriteAlphaEncoding, StoredAtlasEntry, StoredSprite, StoredTextureAtlas, TextureAtlas};
 use acacia_terrain::terrain2d::{
     SHAPE_PROFILE_TYPE_NAME, ShapeMeshCache, ShapePoint, ShapeProfile, StoredShapeAngleRange, StoredShapeFill,
     StoredShapeProfile, Terrain2D, TerrainPlugin2D, rebuild_terrain2d_mesh_system,
@@ -69,7 +67,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
             pivot: [0.5, 0.5],
         }],
         filter_mode: FilterMode::Nearest,
-        alpha_mode: AlphaMode::Straight,
+        alpha_mode: SpriteAlphaEncoding::Straight,
     });
     let sprite_bytes = encode_fixture(&StoredSprite {
         atlas: atlas_id,
@@ -81,10 +79,10 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         mesh: None,
         physics_shape: None,
         normal_map: Some(sprite_normal_id),
-        color_space: ColorSpace::Srgb,
+        color_space: TextureColorSpace::Srgb,
         premultiplied: false,
-        filter: SpriteFilter::Nearest,
-        wrap: SpriteWrap::Clamp,
+        filter: FilterMode::Nearest,
+        wrap: TextureWrapMode::Clamp,
     });
     let profile_bytes = encode_fixture(&StoredShapeProfile {
         fill: StoredShapeFill {
@@ -163,12 +161,12 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         let server = app.world.resource::<AssetServer>();
         let profile = server.load::<ShapeProfile>(profile_id);
         let deadline = Instant::now() + Duration::from_secs(5);
-        while matches!(profile.state(), HandleState::NotLoaded | HandleState::Loading) {
+        while matches!(profile.state(), AssetState::NotLoaded | AssetState::Loading) {
             assert!(Instant::now() < deadline, "profile dependency load timed out");
             server.process_dependencies();
             std::thread::yield_now();
         }
-        assert_eq!(profile.state(), HandleState::Loaded, "{:?}", profile.error());
+        assert_eq!(profile.state(), AssetState::Loaded, "{:?}", profile.error());
         let profile = server.get_handle::<ShapeProfile>(profile_id).unwrap();
         let profile = profile.get().expect("canonical profile must be loaded");
         assert_eq!(profile.fill.texture, Some(fill_image_id));
@@ -176,10 +174,10 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
         assert_eq!(profile.angle_ranges[0].sprites[0].id(), sprite_id);
 
         let sprite = server.get_handle::<Sprite>(sprite_id).unwrap();
-        assert_eq!(sprite.state(), HandleState::Loaded);
+        assert_eq!(sprite.state(), AssetState::Loaded);
         assert_eq!(sprite.get().unwrap().atlas.id(), atlas_id);
         let atlas = server.get_handle::<TextureAtlas>(atlas_id).unwrap();
-        assert_eq!(atlas.state(), HandleState::Loaded);
+        assert_eq!(atlas.state(), AssetState::Loaded);
         let atlas = atlas.get().unwrap();
         assert_eq!(atlas.source_texture, atlas_image_id);
         assert_eq!(atlas.sprites[0].sprite_id, sprite_id);
@@ -193,7 +191,7 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
                     .get_untyped_handle(id)
                     .expect("image dependency must be tracked")
                     .state(),
-                HandleState::Loaded,
+                AssetState::Loaded,
             );
             assert_dependencies(&server, id, &[]);
         }

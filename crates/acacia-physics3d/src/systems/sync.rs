@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Added, Changed, With, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
 
 use crate::components::Collider3D as EcsCollider;
-use crate::components::{BodyType3D, ColliderProps3D, Rigidbody3D};
+use crate::components::{ColliderProps3D, Rigidbody3D};
 use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
 
 type SyncQuery<'w> = Query<
@@ -131,7 +131,7 @@ pub fn physics_sync(
     }
 
     let static_rigidbody = Rigidbody3D {
-        body_type: BodyType3D::Static,
+        body_type: BodyType::Static,
         ..Rigidbody3D::default()
     };
 

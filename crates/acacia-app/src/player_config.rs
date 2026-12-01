@@ -21,7 +21,7 @@ use crate::settings::{PreparedSettingsApply, SettingsError, SettingsProvider};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "lowercase")]
-pub enum FullscreenMode {
+pub enum WindowMode {
     Windowed,
     Borderless,
     Exclusive,
@@ -101,7 +101,7 @@ impl FrameRenderMode {
 pub struct PlayerConfig {
     pub default_width: u32,
     pub default_height: u32,
-    pub fullscreen_mode: FullscreenMode,
+    pub fullscreen_mode: WindowMode,
     pub resizable: bool,
     pub transparent: bool,
     pub decorations: bool,
@@ -127,7 +127,7 @@ impl Default for PlayerConfig {
         Self {
             default_width: 1920,
             default_height: 1080,
-            fullscreen_mode: FullscreenMode::Windowed,
+            fullscreen_mode: WindowMode::Windowed,
             resizable: true,
             transparent: false,
             decorations: true,

@@ -95,6 +95,7 @@ tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-engine-identity = { path = "../acacia-engine-identity" }

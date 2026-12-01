@@ -2,7 +2,8 @@ use std::fmt::Write;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use acacia_shader_aot::{ProjectShaderSource, ShaderBackend, build_player_shader_library};
+use acacia_core::ShaderBackend;
+use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 
 #[path = "../../acacia-gpu/src/tests/compute_shader/sources.rs"]
 mod sources;

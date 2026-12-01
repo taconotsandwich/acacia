@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, NodePose3D};
+use acacia_core::{AssetId, Entity, GizmoTool, NodePose3D};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -15,7 +15,7 @@ use glam::Vec3;
 
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, GizmoTool, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
     ViewportViewMode,
 };
 

@@ -1,6 +1,7 @@
+use acacia_core::{DiagnosticSeverity, PortCapacity};
 use acacia_graph::{
-    DiagnosticSeverity, EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphSourceDocument, GraphValue, NodeId,
-    PortCapacity, VariableId, validate_core,
+    EdgeId, GraphEdge, GraphElementId, GraphEndpoint, GraphSourceDocument, GraphValue, NodeId, VariableId,
+    validate_core,
 };
 use proptest::prelude::*;
 

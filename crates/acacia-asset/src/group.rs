@@ -3,7 +3,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashSet;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, PackCompression};
 use uuid::Uuid;
 
 use crate::error::AssetRegistryError;
@@ -15,25 +15,9 @@ const RECORD_HEADER_LEN: usize = 20;
 const MAX_RECORDS: usize = 1_000_000;
 const MAX_ENCODED_ASSET_LEN: usize = 512 * 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum AssetGroupCompressionV1 {
-    None = 0,
-    Lz4 = 1,
-    Zstd = 2,
-}
-
-impl AssetGroupCompressionV1 {
-    fn from_tag(tag: u8) -> Result<Self, AssetRegistryError> {
-        match tag {
-            0 => Ok(Self::None),
-            1 => Ok(Self::Lz4),
-            2 => Ok(Self::Zstd),
-            _ => Err(format_error(format!(
-                "asset group V1 has unknown compression tag {tag}"
-            ))),
-        }
-    }
+fn compression_from_tag(tag: u8) -> Result<PackCompression, AssetRegistryError> {
+    PackCompression::from_tag(tag)
+        .ok_or_else(|| format_error(format!("asset group V1 has unknown compression tag {tag}")))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +52,7 @@ impl EncodedAssetGroupV1 {
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn encode_asset_group_v1(
-    compression: AssetGroupCompressionV1,
+    compression: PackCompression,
     assets: &[(AssetId, &[u8])],
 ) -> Result<EncodedAssetGroupV1, AssetRegistryError> {
     validate_record_count(assets.len())?;
@@ -125,7 +109,7 @@ pub fn encode_asset_group_v1(
 #[derive(Debug)]
 pub struct AssetGroupV1<'a> {
     bytes: &'a [u8],
-    compression: AssetGroupCompressionV1,
+    compression: PackCompression,
     records: Vec<AssetGroupRecordV1>,
 }
 
@@ -159,7 +143,7 @@ impl<'a> AssetGroupV1<'a> {
                 "asset group V1 is too short for its declared record count",
             ));
         }
-        let compression = AssetGroupCompressionV1::from_tag(bytes[12])?;
+        let compression = compression_from_tag(bytes[12])?;
         let mut records = Vec::with_capacity(record_count);
         let mut seen_ids = HashSet::with_capacity(record_count);
         let mut cursor = HEADER_LEN;
@@ -219,7 +203,7 @@ impl<'a> AssetGroupV1<'a> {
         })
     }
 
-    pub fn compression(&self) -> AssetGroupCompressionV1 {
+    pub fn compression(&self) -> PackCompression {
         self.compression
     }
 

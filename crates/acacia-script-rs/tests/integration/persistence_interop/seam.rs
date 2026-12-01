@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
+use acacia_core::SaveDocument;
 use acacia_ecs::World;
-use acacia_script_rs::{PersistenceError, PersistenceSeam, ScriptSeams, StoredSave};
+use acacia_script_rs::{PersistenceError, PersistenceSeam, ScriptSeams};
 
 use super::Store;
 use crate::support::fixture;
@@ -24,7 +25,7 @@ fn a_save_goes_through_the_world_store_and_back() {
     seam.write_save(&store.world, 1, b"tree", &pairs).expect("writes");
 
     assert_eq!(seam.save_exists(&store.world, 1), Ok(true));
-    let mut read = StoredSave::default();
+    let mut read = SaveDocument::default();
     assert_eq!(seam.read_save(&store.world, 1, &mut read), Ok(true));
     assert_eq!((read.data.as_slice(), &read.metadata), (&b"tree"[..], &pairs));
     let document = store.manager().read_save(1).expect("reads").expect("a save");
@@ -35,7 +36,7 @@ fn a_save_goes_through_the_world_store_and_back() {
     assert_eq!(slots.len(), 1);
     assert_eq!(
         (
-            slots[0].slot,
+            slots[0].slot_index,
             slots[0].playtime_seconds,
             slots[0].thumbnail_path.as_deref()
         ),
@@ -69,7 +70,7 @@ fn the_csharp_written_slot_file_reads_with_its_metadata_and_tree() {
     let store = Store::new(1);
     store.place("saves/slot_0.bin", &fixture("storage/save.acsv"));
 
-    let mut read = StoredSave::default();
+    let mut read = SaveDocument::default();
     assert_eq!(PersistenceSeam::local().read_save(&store.world, 0, &mut read), Ok(true));
     assert_eq!(read.timestamp_unix_seconds, 1_700_000_000);
     assert_eq!(read.metadata, metadata(&[("chapter", "2"), ("character", "Aría")]));
@@ -90,7 +91,7 @@ fn a_store_failure_carries_the_store_message() {
     let store = Store::new(1);
     store.place("saves/slot_0.bin", b"junk");
     assert_eq!(
-        PersistenceSeam::local().read_save(&store.world, 0, &mut StoredSave::default()),
+        PersistenceSeam::local().read_save(&store.world, 0, &mut SaveDocument::default()),
         Err(PersistenceError::Storage(String::from(
             "invalid persistence data: persistence document has invalid magic"
         )))

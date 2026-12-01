@@ -1,6 +1,7 @@
 use acacia_app::App;
+use acacia_core::BodyType;
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia_physics3d::{BodyType3D, Collider3D, PhysicsWorld3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
 use glam::{Quat, Vec3};
 
 use crate::{PhysicsPlugin3D, RapierBackend3D};
@@ -94,7 +95,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     app.world.insert(
         body,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );

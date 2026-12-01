@@ -15,9 +15,10 @@
 
 use std::sync::Arc;
 
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Commands, EventWriter, IncludeInactive, Query, ResMut};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use glam::{Vec3, Vec4};
 
 use crate::budget::{VfxBudget, should_simulate_while_culled};

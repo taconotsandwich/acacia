@@ -306,7 +306,8 @@ fn the_element_keeps_the_background_its_author_wrote() {
 
 #[test]
 fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
-    use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength, UiObjectFit};
+    use acacia_ui_api::UiObjectFit;
+    use acacia_ui_paint::{UiBackgroundPositionAxis, UiImageLength};
     let (mut world, entity) = world_with_video(
         "<style>video { object-fit: scale-down; object-position: right 12px bottom 8px; }</style><video id=\"clip\"/>"
     );

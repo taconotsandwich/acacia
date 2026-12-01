@@ -10,10 +10,8 @@ use std::{
     time::Duration,
 };
 
-use acacia_project::{
-    manifest::GraphicsSoftwareAdapterPolicy,
-    scaffold::{TemplatePreset, bundled_template_presets},
-};
+use acacia_core::SoftwareAdapterPolicy;
+use acacia_project::scaffold::{TemplatePreset, bundled_template_presets};
 use wait_timeout::ChildExt;
 
 mod project;
@@ -25,7 +23,7 @@ const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
 const INSPECT_USAGE: &str =
     "just inspect [all|sample-core|sample-2d-minimal|sample-3d-minimal|sample-rust-minimal|sample-nostd-minimal]";
 
-pub(super) fn inspect(args: Vec<String>, software_adapter_policy: GraphicsSoftwareAdapterPolicy) -> Result<(), String> {
+pub(super) fn inspect(args: Vec<String>, software_adapter_policy: SoftwareAdapterPolicy) -> Result<(), String> {
     let options = acacia_dev_support::SelectionOptions::parse("inspect", &args)?;
     if options.help {
         print_inspect_help();
@@ -77,7 +75,7 @@ fn print_inspect_help() {
 fn inspect_sample(
     executable: &Path,
     id: &str,
-    software_adapter_policy: GraphicsSoftwareAdapterPolicy,
+    software_adapter_policy: SoftwareAdapterPolicy,
     play_child: &Path,
     import_fixture_worker: &Path,
 ) -> Result<(), String> {

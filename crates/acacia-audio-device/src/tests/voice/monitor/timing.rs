@@ -1,8 +1,8 @@
 use super::*;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
@@ -74,7 +74,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
         })
     );
     assert!(monitor.poll_marker().is_none());
-    assert_eq!(monitor.read().state, PlaybackState::Finished);
+    assert_eq!(monitor.read().state, AudioRenderState::Finished);
 }
 
 #[test]

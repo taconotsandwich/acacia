@@ -4,10 +4,11 @@ use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, hash_bytes,
 };
+use acacia_core::{MaterialPipelineKind, PackCompression};
 use acacia_ecs::{Active, IntoSystem, System, World};
-use acacia_loader::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, MemoryProvider};
+use acacia_loader::{Catalog, CatalogEntry, GroupDescriptor, GroupId, MemoryProvider};
 use acacia_model_import::{
-    MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings, ModelMaterial, PassthroughEncoder, emit_model,
+    MaterialCore, ModelDocument, ModelImportSettings, ModelMaterial, PassthroughEncoder, emit_model,
 };
 use acacia_render3d::MaterialId;
 use std::sync::{Arc, Mutex};
@@ -84,15 +85,16 @@ fn install_warn_capture() -> (WarnCapture, DefaultGuard) {
 /// the compiled artifact bytes read back off disk. Nothing here stands in
 /// for the importer, so both halves of an import -- the name a material is
 /// catalogued under and the bytes its artifact holds -- are the real ones.
-fn emitted_material(pipeline: MaterialPipeline) -> (AssetId, String, Vec<u8>) {
+fn emitted_material(pipeline: MaterialPipelineKind) -> (AssetId, String, Vec<u8>) {
     let core = match pipeline {
-        MaterialPipeline::Pbr => MaterialCore::Pbr {
+        MaterialPipelineKind::Pbr => MaterialCore::Pbr {
             metallic: 0.25,
             roughness: 0.75,
             emissive_color: [0.0, 0.0, 0.0],
         },
-        MaterialPipeline::Unlit => MaterialCore::Unlit,
-        MaterialPipeline::Stylized => MaterialCore::Stylized {
+        MaterialPipelineKind::Unlit => MaterialCore::Unlit,
+        MaterialPipelineKind::Lit => unreachable!("model import emits Unlit, Pbr, or Stylized"),
+        MaterialPipelineKind::Stylized => MaterialCore::Stylized {
             shade_color: [0.4, 0.4, 0.5, 1.0],
             rim_color: [1.0, 1.0, 1.0, 1.0],
             outline_color: [0.0, 0.0, 0.0, 1.0],
@@ -173,7 +175,7 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
         group: GroupDescriptor {
             id: GroupId(1),
             file: "materials.bin".to_string(),
-            compression: Compression::None,
+            compression: PackCompression::None,
             always_loaded: true,
         },
     };
@@ -206,7 +208,7 @@ fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> Wor
 /// emitted, published under the catalog type name the importer chose.
 ///
 /// Returns whether `MaterialStore` ever received the material.
-fn imported_material_reaches_store(pipeline: MaterialPipeline) -> bool {
+fn imported_material_reaches_store(pipeline: MaterialPipelineKind) -> bool {
     let (material_id, type_name, body) = emitted_material(pipeline);
     let mut world = material_world(material_id, type_name, body);
 
@@ -227,17 +229,17 @@ fn imported_material_reaches_store(pipeline: MaterialPipeline) -> bool {
 
 #[test]
 fn imported_pbr_material_hydrates_into_the_store() {
-    assert!(imported_material_reaches_store(MaterialPipeline::Pbr));
+    assert!(imported_material_reaches_store(MaterialPipelineKind::Pbr));
 }
 
 #[test]
 fn imported_unlit_material_hydrates_into_the_store() {
-    assert!(imported_material_reaches_store(MaterialPipeline::Unlit));
+    assert!(imported_material_reaches_store(MaterialPipelineKind::Unlit));
 }
 
 #[test]
 fn imported_stylized_material_hydrates_into_the_store() {
-    assert!(imported_material_reaches_store(MaterialPipeline::Stylized));
+    assert!(imported_material_reaches_store(MaterialPipelineKind::Stylized));
 }
 
 /// A material catalogued under a name no loader claims is skipped for as
@@ -246,7 +248,7 @@ fn imported_stylized_material_hydrates_into_the_store() {
 #[test]
 fn an_unclaimed_material_catalog_type_name_is_reported_once() {
     let material_id = AssetId::new();
-    let (_, _, body) = emitted_material(MaterialPipeline::Pbr);
+    let (_, _, body) = emitted_material(MaterialPipelineKind::Pbr);
     let mut world = material_world(material_id, "acacia.material.holographic".to_string(), body);
 
     let mut system = sync_referenced_material_assets.into_system();
@@ -306,7 +308,7 @@ fn static_batch_material_hydrates_without_a_mesh_renderer() {
         InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
     };
     use bytemuck::Zeroable;
-    let (material_id, type_name, body) = emitted_material(MaterialPipeline::Unlit);
+    let (material_id, type_name, body) = emitted_material(MaterialPipelineKind::Unlit);
     let mut world = material_world(material_id, type_name, body);
     let mut renderers = Vec::new();
     world.query_each::<acacia_core::Entity, Active, acacia_ecs::With<MeshRenderer3D>>(|entity| renderers.push(entity));

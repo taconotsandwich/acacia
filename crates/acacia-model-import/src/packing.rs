@@ -2,11 +2,10 @@ use std::collections::BTreeSet;
 use std::io::Cursor;
 
 use acacia_asset::AssetRegistryError;
+use acacia_core::{MaterialPipelineKind, TextureColorSpace};
 use image::{Rgba, RgbaImage};
 
-use crate::document::{
-    ColorSpace, MaterialPipeline, ModelDocument, ModelMaterial, ModelTexture, TextureBinding, TextureSource,
-};
+use crate::document::{ModelDocument, ModelMaterial, ModelTexture, TextureBinding, TextureSource};
 
 fn index(binding: &Option<TextureBinding>) -> Option<usize> {
     binding.as_ref().map(|TextureBinding::Texture(index)| *index)
@@ -16,7 +15,7 @@ pub(crate) fn pack_pbr_textures(doc: &mut ModelDocument) -> Result<BTreeSet<usiz
     let original_count = doc.textures.len();
     for material_index in 0..doc.materials.len() {
         let material = &doc.materials[material_index];
-        if material.pipeline() != MaterialPipeline::Pbr {
+        if material.pipeline() != MaterialPipelineKind::Pbr {
             continue;
         }
         let lobe_flags = authored_lobe_flags(material);
@@ -184,10 +183,10 @@ impl Packing {
         }
     }
 
-    fn color_space(self) -> ColorSpace {
+    fn color_space(self) -> TextureColorSpace {
         match self {
-            Self::Base | Self::Sheen | Self::Specular => ColorSpace::Srgb,
-            Self::Orm | Self::Coat | Self::Volume => ColorSpace::Linear,
+            Self::Base | Self::Sheen | Self::Specular => TextureColorSpace::Srgb,
+            Self::Orm | Self::Coat | Self::Volume => TextureColorSpace::Linear,
         }
     }
 }

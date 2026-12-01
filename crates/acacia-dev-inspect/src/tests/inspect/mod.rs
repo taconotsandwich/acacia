@@ -62,7 +62,7 @@ fn inspection_project_does_not_alias_canonical_sample() {
     let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
     let source_generation = source_store.generation_sha256().unwrap().to_owned();
     let source_registry = source_store.registry().to_toml().unwrap();
-    let (_staging, project) = stage_inspection_project("sample-core", GraphicsSoftwareAdapterPolicy::Forbid).unwrap();
+    let (_staging, project) = stage_inspection_project("sample-core", SoftwareAdapterPolicy::Forbid).unwrap();
 
     assert_ne!(
         std::fs::canonicalize(&source).unwrap(),

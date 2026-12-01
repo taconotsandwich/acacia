@@ -18,8 +18,8 @@ fn parses_background_image_fitting_properties() {
     assert_eq!(
         *sheet.rules[0].declarations[2].parsed().unwrap(),
         CssProperty::BackgroundRepeat(BackgroundRepeat {
-            x: BackgroundRepeatStyle::NoRepeat,
-            y: BackgroundRepeatStyle::NoRepeat,
+            x: UiBackgroundRepeatStyle::NoRepeat,
+            y: UiBackgroundRepeatStyle::NoRepeat,
         })
     );
 }
@@ -103,22 +103,22 @@ fn parses_background_repeat_axis_forms() {
         (
             "repeat-x",
             BackgroundRepeat {
-                x: BackgroundRepeatStyle::Repeat,
-                y: BackgroundRepeatStyle::NoRepeat,
+                x: UiBackgroundRepeatStyle::Repeat,
+                y: UiBackgroundRepeatStyle::NoRepeat,
             },
         ),
         (
             "repeat-y",
             BackgroundRepeat {
-                x: BackgroundRepeatStyle::NoRepeat,
-                y: BackgroundRepeatStyle::Repeat,
+                x: UiBackgroundRepeatStyle::NoRepeat,
+                y: UiBackgroundRepeatStyle::Repeat,
             },
         ),
         (
             "space round",
             BackgroundRepeat {
-                x: BackgroundRepeatStyle::Space,
-                y: BackgroundRepeatStyle::Round,
+                x: UiBackgroundRepeatStyle::Space,
+                y: UiBackgroundRepeatStyle::Round,
             },
         ),
     ] {

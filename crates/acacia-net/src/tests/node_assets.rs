@@ -63,7 +63,7 @@ pub fn install(world: &mut World, file: NodeFile, waiting: bool) -> (AssetId, Ha
     server.add_catalog(FixtureCatalog(entries));
     if let Some(id) = dependency {
         let dependency = server.load_from_bytes::<NodeAsset>(id, &[]);
-        assert_eq!(dependency.state(), acacia_loader::HandleState::Loaded);
+        assert_eq!(dependency.state(), acacia_core::AssetState::Loaded);
     }
     let handle = server.load_from_bytes::<NodeAsset>(asset, &[]);
     acacia_node::ensure_node_runtime(world);

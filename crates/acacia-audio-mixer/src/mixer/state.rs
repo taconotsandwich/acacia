@@ -131,10 +131,10 @@ impl ActiveVoice {
             usize::from(self.clip_channels)
         }
     }
-    pub(crate) fn report(&self, state: acacia_audio_voice::voice::monitor::PlaybackState, sample: u64) {
+    pub(crate) fn report(&self, state: acacia_audio_core::AudioRenderState, sample: u64) {
         if state.is_terminal() {
             if let Some(group) = &self.group_start {
-                if state == acacia_audio_voice::voice::monitor::PlaybackState::Rejected {
+                if state == acacia_audio_core::AudioRenderState::Rejected {
                     group.reject();
                 } else {
                     group.cancel();

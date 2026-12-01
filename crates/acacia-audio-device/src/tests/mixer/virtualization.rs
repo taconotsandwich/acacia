@@ -1,4 +1,5 @@
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use crate::AudioState;
@@ -10,8 +11,7 @@ use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_voice::{
-    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions,
-    voice::source::VoiceState,
+    voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
 };
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
@@ -87,15 +87,15 @@ fn virtual_oscillator_preserves_phase_and_resumes_without_restarting() {
     let high_monitor = h.audio.voice_monitor(high).unwrap();
     h.render(13);
     assert_eq!(h.mixer.active_voices.len(), 2);
-    assert_eq!(low_monitor.read().state, PlaybackState::Virtualized);
-    assert_eq!(high_monitor.read().state, PlaybackState::Playing);
+    assert_eq!(low_monitor.read().state, AudioRenderState::Virtualized);
+    assert_eq!(high_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), VoiceState::Virtualized);
     assert_eq!(low_monitor.position_seconds(), 13.0 / 48_000.0);
     h.audio.stop(high, Fade::NONE).unwrap();
     let resumed = h.render(11);
-    assert_eq!(low_monitor.read().state, PlaybackState::Playing);
+    assert_eq!(low_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.audio.voice_state(low), VoiceState::Playing);
-    assert_eq!(high_monitor.read().state, PlaybackState::Stopped);
+    assert_eq!(high_monitor.read().state, AudioRenderState::Stopped);
     let mut reference = Harness::new(1, 4);
     reference.tone(1);
     reference.render(13);
@@ -122,13 +122,13 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     let monitor = h.audio.voice_monitor(low).unwrap();
     h.tone(255);
     h.render(8);
-    assert_eq!(monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 3);
     assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 7);
     h.audio.pause(low).unwrap();
     h.render(5);
-    assert_eq!(monitor.read().state, PlaybackState::Paused);
+    assert_eq!(monitor.read().state, AudioRenderState::Paused);
     assert_eq!(monitor.position_seconds(), 4.0 / 48_000.0);
     h.audio.resume(low).unwrap();
     h.audio.stop_at(low, 16.into(), Fade::NONE).unwrap();
@@ -136,7 +136,7 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Stopped,
+            state: AudioRenderState::Stopped,
             dsp_sample: 16
         }
     );
@@ -228,7 +228,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
         assert_eq!(
             monitor.read(),
             VoiceStatus {
-                state: PlaybackState::Finished,
+                state: AudioRenderState::Finished,
                 dsp_sample: 5
             }
         );
@@ -257,20 +257,20 @@ fn scheduled_voice_uses_no_physical_slot_until_its_start() {
     let low_monitor = h.audio.voice_monitor(low).unwrap();
     let high_monitor = h.audio.voice_monitor(high).unwrap();
     h.render(8);
-    assert_eq!(low_monitor.read().state, PlaybackState::Playing);
-    assert_eq!(high_monitor.read().state, PlaybackState::Scheduled);
+    assert_eq!(low_monitor.read().state, AudioRenderState::Playing);
+    assert_eq!(high_monitor.read().state, AudioRenderState::Scheduled);
     h.render(8);
     assert_eq!(
         low_monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Virtualized,
+            state: AudioRenderState::Virtualized,
             dsp_sample: 12
         }
     );
     assert_eq!(
         high_monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Playing,
+            state: AudioRenderState::Playing,
             dsp_sample: 12
         }
     );
@@ -294,11 +294,11 @@ fn virtual_pcm_stream_consumes_input_and_finishes_after_its_writer() {
     assert_eq!(writer.write_interleaved(&[0.25; 32]), 32);
     h.tone(255);
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 16.0 / 48_000.0);
     writer.finish();
     h.render(32);
-    assert_eq!(monitor.read().state, PlaybackState::Finished);
+    assert_eq!(monitor.read().state, AudioRenderState::Finished);
     assert_eq!(monitor.position_seconds(), 32.0 / 48_000.0);
 }
 
@@ -311,20 +311,20 @@ fn virtual_state_is_published_with_device_consumption_and_can_be_promoted() {
     let high = h.tone(255);
     let monitor = h.audio.voice_monitor(low).unwrap();
     h.render(8);
-    assert_eq!(monitor.read().state, PlaybackState::Pending);
+    assert_eq!(monitor.read().state, AudioRenderState::Pending);
     let mut batch = acacia_audio_voice::voice::monitor::delivery::batch::PlaybackBatch::default();
     delivery.take(&mut batch);
     batch.consume(0, 8);
     batch.finish();
-    assert_eq!(monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), 8.0 / 48_000.0);
     h.audio.stop(high, Fade::NONE).unwrap();
     h.render(8);
-    assert_eq!(monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     delivery.take(&mut batch);
     batch.consume(8, 16);
     batch.finish();
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(monitor.position_seconds(), 16.0 / 48_000.0);
 }
 

@@ -61,7 +61,7 @@ d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></vector-path></body></html>"#;
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     let ring = state.dom().query_selector("#ring").unwrap();
-    assert_eq!(state.style(ring).fill_rule, acacia_ui_style::FillRule::EvenOdd);
+    assert_eq!(state.style(ring).fill_rule, acacia_ui_api::UiFillRule::EvenOdd);
     let list = world.resource::<UiDrawList>();
     let lime = [0.0, 1.0, 0.0, 1.0];
     let red = [1.0, 0.0, 0.0, 1.0];

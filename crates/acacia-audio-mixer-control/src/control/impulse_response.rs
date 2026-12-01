@@ -6,7 +6,8 @@ use acacia_audio_mixer::dsp::chain::PreparedEffect;
 use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
 
 use acacia_audio_mixer::dsp::chain::parameters::PreparedEffectInternal;
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 pub struct PendingImpulse {
     config: DspEffectConfig,
     handle: Option<Handle<AudioClip>>,
@@ -222,7 +223,7 @@ impl PendingImpulse {
                 self.handle = Some(resolve(ir)?);
             }
             let handle = self.handle.as_ref().expect("resolved IR handle");
-            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+            if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 return Err(AudioError::Decode(handle.error().map_or_else(
                     || format!("impulse response '{ir}' is missing"),
                     |error| error.to_string(),

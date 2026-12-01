@@ -3,9 +3,9 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use acacia_core::__private::collections::HashMap;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldAccess};
-use acacia_loader::HandleState;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::{self, CoreCommand, WorldCommand};
@@ -26,8 +26,8 @@ pub fn loaded_node_asset(handle: u64) -> Result<(AssetId, NodeFile), StatusCode>
         .typed::<acacia_node::NodeAsset>()
         .ok_or_else(|| failure(StatusCode::InvalidHandle, "handle is not a NodeAsset"))?;
     match typed.state() {
-        HandleState::Loaded => {}
-        HandleState::Failed => {
+        AssetState::Loaded => {}
+        AssetState::Failed => {
             return Err(failure(
                 StatusCode::InvalidHandle,
                 &typed

@@ -198,7 +198,7 @@ labels = ["stale_label"]
     assert_eq!(group.asset_ids(), vec![id]);
     assert_eq!(group.failed_count(), 1);
     assert!(group.has_failed());
-    assert_eq!(original.state(), HandleState::Loaded);
+    assert_eq!(original.state(), AssetState::Loaded);
     assert_eq!(original.get().unwrap().content, "old");
     assert!(server
         .drain_events()
@@ -266,7 +266,7 @@ keys = ["project://assets/asset.other"]
     assert_eq!(group.asset_ids(), vec![id]);
     assert_eq!(group.failed_count(), 1);
     assert!(group.has_failed());
-    assert_eq!(original.state(), HandleState::Loaded);
+    assert_eq!(original.state(), AssetState::Loaded);
     assert_eq!(original.get().unwrap().content, "old");
     assert!(server
         .drain_events()
@@ -324,7 +324,7 @@ keys = ["project://assets/asset.other"]
     server.add_catalog(base_catalog);
 
     let original = server.load_from_bytes::<TextAsset>(id, b"old");
-    assert_eq!(original.state(), HandleState::Loaded);
+    assert_eq!(original.state(), AssetState::Loaded);
 
     server.add_catalog(override_catalog);
     let err = server
@@ -339,7 +339,7 @@ keys = ["project://assets/asset.other"]
             ..
         } if error_id == id && requested == "OtherAsset"
     ));
-    assert_eq!(original.state(), HandleState::Loaded);
+    assert_eq!(original.state(), AssetState::Loaded);
     assert_eq!(original.get().unwrap().content, "old");
 }
 
@@ -377,7 +377,7 @@ keys = ["project://assets/asset.txt"]
     let untyped = server.load_by_id_untyped(id).unwrap();
 
     let start = std::time::Instant::now();
-    while untyped.state() != HandleState::Loaded {
+    while untyped.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("untyped asset load timed out");
         }

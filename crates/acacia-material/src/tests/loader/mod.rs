@@ -1,7 +1,7 @@
 use super::*;
 use crate::material::{
     MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR,
-    MATERIAL_FLAG_TRANSMISSION, Material, MaterialPassMask, SamplerFilter, SamplerWrap,
+    MATERIAL_FLAG_TRANSMISSION, Material, MaterialPassMask,
 };
 
 fn bake(source: &[u8]) -> Vec<u8> {

@@ -4,8 +4,8 @@ use acacia_script_time::time::TimeResource;
 
 #[test]
 fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut server = empty_metadata_app(SessionRole::Server);
+    let mut client = empty_metadata_app(SessionRole::Client);
     server.world.insert_resource(TimeResource {
         fixed_tick_count: 300,
         fixed_elapsed: 5.0,
@@ -51,12 +51,9 @@ fn runtime_samples_authority_after_readiness_and_drops_disconnected_clock() {
 #[test]
 fn runtime_rejects_clock_traffic_before_initial_readiness() {
     for (role, message) in [
+        (SessionRole::Server, EcsIrMessage::ClockProbe(std::num::NonZeroU64::MIN)),
         (
-            ReplicationBridgeRole::Server,
-            EcsIrMessage::ClockProbe(std::num::NonZeroU64::MIN),
-        ),
-        (
-            ReplicationBridgeRole::Client,
+            SessionRole::Client,
             EcsIrMessage::ClockSample(crate::replication::ecs_ir_wire::EcsIrClockSample {
                 nonce: std::num::NonZeroU64::MIN,
                 tick: 1,

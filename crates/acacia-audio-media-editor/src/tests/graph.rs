@@ -4,9 +4,10 @@
 use std::path::PathBuf;
 
 use acacia_audio_source_graph::authoring::{AudioGraphDescriptorKeys as Keys, AudioGraphSchema};
+use acacia_core::PortDirection;
 use acacia_graph::{
     EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphNode, GraphSchema, GraphSchemaProvider, GraphValue,
-    PortDirection, descriptor,
+    descriptor,
 };
 
 use super::{AudioGraphEditorSchema, EMPTY_TEMPLATE, TONE_TEMPLATE};

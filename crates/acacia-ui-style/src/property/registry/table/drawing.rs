@@ -19,8 +19,8 @@ macro_rules! rows_drawing {
 
         341, "fill-rule", FillRule -> fill_rule,
             grammar keywords!(CssProperty::FillRule {
-                "nonzero" => FillRule::NonZero,
-                "evenodd" => FillRule::EvenOdd,
+                "nonzero" => UiFillRule::NonZero,
+                "evenodd" => UiFillRule::EvenOdd,
             }),
             initial "nonzero",
             inherit yes,

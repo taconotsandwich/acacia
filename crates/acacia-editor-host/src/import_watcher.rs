@@ -29,7 +29,7 @@ mod asset_changes;
 use asset_changes::import_outcome_changes;
 #[cfg(test)]
 use asset_changes::imported_asset_changes;
-pub use asset_changes::{AssetChangeEvent, AssetChangeKind, ImportedAssetActionTracker, ImportedAssetChanges};
+pub use asset_changes::{AssetChangeEvent, ImportedAssetActionTracker, ImportedAssetChanges};
 mod flight;
 use flight::ImportFlight;
 mod progress;

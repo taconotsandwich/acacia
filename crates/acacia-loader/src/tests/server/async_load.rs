@@ -3,7 +3,7 @@ fn load_from_bytes_no_loader_fails() {
     let server = AssetServer::new();
     let id = AssetId::new();
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
 }
 
 #[test]
@@ -48,7 +48,7 @@ keys = ["project://assets/test.txt"]
 
     // Wait for async completion (poll with timeout)
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
+    while handle.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("async load timed out");
         }
@@ -100,14 +100,14 @@ keys = ["project://assets/missing.txt"]
     let handle = server.load::<TextAsset>(id);
 
     let start = std::time::Instant::now();
-    while handle.state() == HandleState::Loading {
+    while handle.state() == AssetState::Loading {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("async load timed out");
         }
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
 }
 
 #[test]
@@ -183,7 +183,7 @@ keys = ["project://assets/events.txt"]
 
     // Wait for completion
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
+    while handle.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out");
         }
@@ -245,7 +245,7 @@ keys = ["project://assets/b.txt"]
 
     let start = std::time::Instant::now();
     loop {
-        if h1.state() == HandleState::Loaded && h2.state() == HandleState::Loaded {
+        if h1.state() == AssetState::Loaded && h2.state() == AssetState::Loaded {
             break;
         }
         if start.elapsed() > core::time::Duration::from_secs(5) {
@@ -295,7 +295,7 @@ keys = ["project://assets/test.txt"]
         .unwrap();
 
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
+    while handle.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out");
         }
@@ -307,13 +307,13 @@ keys = ["project://assets/test.txt"]
     handle.set_missing();
     let retried = server.retry::<TextAsset>(id);
     let start = std::time::Instant::now();
-    while retried.state() != HandleState::Loaded {
+    while retried.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("retry timed out");
         }
         std::thread::sleep(core::time::Duration::from_millis(10));
     }
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(retried.get().unwrap().content, "hello");
 }
 
@@ -354,7 +354,7 @@ keys = ["project://assets/ui/chrome/title-background.png"]
         .unwrap();
 
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
+    while handle.state() != AssetState::Loaded {
         if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out");
         }

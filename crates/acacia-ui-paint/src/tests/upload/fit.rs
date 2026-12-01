@@ -1,8 +1,9 @@
 use super::*;
+use acacia_ui_api::{UiBackgroundRepeatStyle, UiObjectFit};
 
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiImageGpuInstance,
-    UiImageLength, UiObjectFit, UiObjectImageLayout,
+    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundSize, UiImageGpuInstance, UiImageLength,
+    UiObjectImageLayout,
 };
 
 const CENTRE: [UiBackgroundPositionAxis; 2] = [

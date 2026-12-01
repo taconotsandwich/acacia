@@ -1,8 +1,10 @@
+use acacia_core::FilterMode;
+
 use crate::{
     BindGroupDescriptor, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBindingType, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT, FilterMode, GraphicsCapabilities,
-    MipmapFilterMode, RhiError, RhiResult, SamplerBindingType, SamplerDescriptor, TextureAspect, TextureDescriptor,
-    TextureFormat, TextureFormatFeatures, TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension,
+    BufferBindingType, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT, GraphicsCapabilities, RhiError,
+    RhiResult, SamplerBindingType, SamplerDescriptor, TextureAspect, TextureDescriptor, TextureFormat,
+    TextureFormatFeatures, TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension,
 };
 
 use super::{super::common::invalid_descriptor, super::common::limit, layout::storage_feature};
@@ -122,7 +124,7 @@ pub fn validate_sampler_binding(entry: &BindGroupLayoutEntry, sampler: &SamplerD
         SamplerBindingType::NonFiltering
             if sampler.mag_filter != FilterMode::Nearest
                 || sampler.min_filter != FilterMode::Nearest
-                || sampler.mipmap_filter != MipmapFilterMode::Nearest
+                || sampler.mipmap_filter != FilterMode::Nearest
                 || sampler.max_anisotropy != 1 =>
         {
             Err(invalid_descriptor(

@@ -52,7 +52,7 @@ fn log_backend(backend: &acacia_gpu::LinkedBackend, wgpu_api: Option<&str>) {
 /// launcher sets it for the editor it starts, and every process the editor
 /// starts inherits it, so a host opening its own device opens it on the
 /// editor's backend.
-pub fn graphics_backend_override() -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String> {
+pub fn graphics_backend_override() -> Result<Option<acacia_core::GraphicsBackendPreference>, String> {
     parse_backend(std::env::var_os(GRAPHICS_BACKEND_ENV).as_deref())
 }
 
@@ -66,20 +66,20 @@ fn gpu_config(config: &RuntimeConfig, backend: Option<&OsStr>) -> Result<acacia_
     Ok(gpu_config)
 }
 
-fn parse_backend(value: Option<&OsStr>) -> Result<Option<acacia_gpu::GraphicsBackendPreference>, String> {
+fn parse_backend(value: Option<&OsStr>) -> Result<Option<acacia_core::GraphicsBackendPreference>, String> {
     let Some(value) = value else {
         return Ok(None);
     };
     match value.to_str() {
-        Some("native") => Ok(Some(acacia_gpu::GraphicsBackendPreference::Native)),
-        Some("wgpu") => Ok(Some(acacia_gpu::GraphicsBackendPreference::Wgpu)),
+        Some("native") => Ok(Some(acacia_core::GraphicsBackendPreference::Native)),
+        Some("wgpu") => Ok(Some(acacia_core::GraphicsBackendPreference::Wgpu)),
         _ => Err(format!(
             "{GRAPHICS_BACKEND_ENV} must be 'native' or 'wgpu', found {value:?}"
         )),
     }
 }
 
-fn linked_backend(preference: acacia_gpu::GraphicsBackendPreference) -> Result<acacia_gpu::LinkedBackend, String> {
+fn linked_backend(preference: acacia_core::GraphicsBackendPreference) -> Result<acacia_gpu::LinkedBackend, String> {
     acacia_gpu::linked_backend(preference).map_err(|error| error.to_string())
 }
 

@@ -3,7 +3,7 @@ use super::*;
 pub trait UntypedHandleInner: Send + Sync {
     fn with_loaded(&self, visit: &mut dyn FnMut(&dyn Any)) -> bool;
     fn id(&self) -> AssetId;
-    fn state(&self) -> HandleState;
+    fn state(&self) -> AssetState;
     fn error(&self) -> Option<Arc<AssetError>>;
     fn ref_count(&self) -> u32;
     fn asset_type_id(&self) -> TypeId;
@@ -45,8 +45,8 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         self.id
     }
 
-    fn state(&self) -> HandleState {
-        HandleState::from_u8(self.state.load(Ordering::Acquire))
+    fn state(&self) -> AssetState {
+        AssetState::from_u8(self.state.load(Ordering::Acquire))
     }
 
     fn error(&self) -> Option<Arc<AssetError>> {
@@ -87,8 +87,8 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         let entered_loading = self
             .state
             .compare_exchange(
-                HandleState::Loaded as u8,
-                HandleState::Loading as u8,
+                AssetState::Loaded as u8,
+                AssetState::Loading as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -98,7 +98,7 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         }
         self.publish(*typed, footprint);
         *self.error.lock() = None;
-        self.state.store(HandleState::Loaded as u8, Ordering::Release);
+        self.state.store(AssetState::Loaded as u8, Ordering::Release);
         true
     }
 
@@ -109,8 +109,8 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         let ok = self
             .state
             .compare_exchange(
-                HandleState::Loading as u8,
-                HandleState::Loaded as u8,
+                AssetState::Loading as u8,
+                AssetState::Loaded as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -130,8 +130,8 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
         let ok = self
             .state
             .compare_exchange(
-                HandleState::Loading as u8,
-                HandleState::Failed as u8,
+                AssetState::Loading as u8,
+                AssetState::Failed as u8,
                 Ordering::AcqRel,
                 Ordering::Acquire,
             )
@@ -147,7 +147,7 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
     }
 
     fn erased_set_missing(&self) {
-        self.state.store(HandleState::Missing as u8, Ordering::Release);
+        self.state.store(AssetState::Missing as u8, Ordering::Release);
         // Clear data so readers see None.
         self.data.store(None);
         *self.error.lock() = None;
@@ -207,7 +207,7 @@ impl UntypedHandle {
     }
 
     /// Current state of this handle.
-    pub fn state(&self) -> HandleState {
+    pub fn state(&self) -> AssetState {
         self.inner.state()
     }
 

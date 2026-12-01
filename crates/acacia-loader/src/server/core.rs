@@ -80,7 +80,7 @@ impl AssetServer {
 
         fn start_dep<T: Asset>(server: &AssetServer, id: AssetId) -> Result<(), AssetError> {
             let handle = server.load::<T>(id);
-            if handle.state() == crate::handle::HandleState::Failed {
+            if handle.state() == acacia_core::AssetState::Failed {
                 let error = handle
                     .error()
                     .as_deref()

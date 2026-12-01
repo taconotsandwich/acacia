@@ -248,7 +248,7 @@ fn the_parameters_hold_the_settings_to_their_ranges() {
     view.jitter = Vec2::new(0.01, -0.02);
     view.view_projection = view.jitter_projection(unjittered);
     let config = TemporalAaConfig {
-        quality: TemporalAaQuality::High,
+        quality: TemporalAntiAliasingQuality::High,
         sharpness: 3.0,
         current_frame_weight: 0.0,
         anti_flicker: -1.0,
@@ -277,13 +277,13 @@ fn the_parameters_hold_the_settings_to_their_ranges() {
 #[test]
 fn the_authored_quality_names_each_level_once() {
     for quality in [
-        TemporalAaQuality::Low,
-        TemporalAaQuality::Medium,
-        TemporalAaQuality::High,
+        TemporalAntiAliasingQuality::Low,
+        TemporalAntiAliasingQuality::Medium,
+        TemporalAntiAliasingQuality::High,
     ] {
-        assert_eq!(TemporalAaQuality::from_index(quality.index()), Some(quality));
+        assert_eq!(TemporalAntiAliasingQuality::from_index(quality.index()), Some(quality));
     }
-    assert_eq!(TemporalAaQuality::from_index(3), None);
+    assert_eq!(TemporalAntiAliasingQuality::from_index(3), None);
 }
 
 #[test]

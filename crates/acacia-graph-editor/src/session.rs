@@ -4,6 +4,7 @@ use crate::graph_authoring::{
 };
 use crate::project;
 use acacia_api_desc::DescriptorKey;
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_editor::EditorHistoryReplay;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewSubject, SessionDomain,
@@ -11,7 +12,7 @@ use acacia_editor::session::{
 use acacia_editor::state::AssetLifecycleState;
 use acacia_graph::{
     CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint, GraphNode, GraphTransaction,
-    GraphTransactionError, GraphValue, NodeId, PortCapacity, PortDirection, PortId, descriptor,
+    GraphTransactionError, GraphValue, NodeId, PortId, descriptor,
 };
 use schemas::GraphConnectionProposal;
 use std::borrow::{Borrow, BorrowMut};

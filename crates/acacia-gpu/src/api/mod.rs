@@ -7,12 +7,11 @@ mod shader;
 
 pub use acacia_rhi::{
     AddressMode, AstcBlock, AstcChannel, BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, Color,
-    ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Extent3d, Face, FilterMode,
-    FrontFace, GraphicsFeatures, GraphicsLimits, IndexFormat, MemoryIntent, MipmapFilterMode, MultisampleState,
-    Origin3d, PrimitiveState, PrimitiveTopology, SamplerBorderColor, ShaderStage, ShaderStages, StencilFaceState,
-    StencilOperation, StencilState, StorageTextureAccess, TextureAspect, TextureDimension, TextureFormat,
-    TextureFormatFeatures, TextureSampleClass, TextureSampleType, TextureUsages, TextureViewDimension, VertexAttribute,
-    VertexFormat, VertexStepMode,
+    ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, Extent3d, Face, GraphicsFeatures, GraphicsLimits,
+    IndexFormat, MemoryIntent, MultisampleState, Origin3d, PrimitiveState, PrimitiveTopology, SamplerBorderColor,
+    ShaderStage, ShaderStages, StencilFaceState, StencilOperation, StencilState, StorageTextureAccess, TextureAspect,
+    TextureDimension, TextureFormat, TextureFormatFeatures, TextureSampleClass, TextureSampleType, TextureUsages,
+    TextureViewDimension, VertexAttribute, VertexFormat, VertexStepMode,
 };
 
 pub use binding::{

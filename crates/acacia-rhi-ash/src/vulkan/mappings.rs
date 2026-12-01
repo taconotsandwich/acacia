@@ -1,6 +1,7 @@
+use acacia_core::{CompareFunction, FilterMode};
 use acacia_rhi::{
-    AddressMode, BufferUsages, CompareFunction, FilterMode, MipmapFilterMode, SamplerBorderColor, TextureAspect,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
+    AddressMode, BufferUsages, SamplerBorderColor, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages, TextureViewDimension,
 };
 use ash::vk;
 
@@ -156,10 +157,10 @@ pub(super) const fn filter(value: FilterMode) -> vk::Filter {
     }
 }
 
-pub(super) const fn mipmap_mode(value: MipmapFilterMode) -> vk::SamplerMipmapMode {
+pub(super) const fn mipmap_mode(value: FilterMode) -> vk::SamplerMipmapMode {
     match value {
-        MipmapFilterMode::Nearest => vk::SamplerMipmapMode::NEAREST,
-        MipmapFilterMode::Linear => vk::SamplerMipmapMode::LINEAR,
+        FilterMode::Nearest => vk::SamplerMipmapMode::NEAREST,
+        FilterMode::Linear => vk::SamplerMipmapMode::LINEAR,
     }
 }
 

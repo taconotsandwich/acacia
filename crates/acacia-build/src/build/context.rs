@@ -8,7 +8,7 @@ use acacia_engine_packages::{
 use acacia_project::manifest::{BuildHostKind, BuildHostProfile, HostSelection, ProjectManifest};
 
 use crate::error::BuildError as CliError;
-use crate::platform::{BuildProfile, ManagedRuntimeRequest, ResolvedBuildTarget, TargetPlatform};
+use crate::platform::{BuildProfile, ManagedHostMode, ResolvedBuildTarget, TargetPlatform};
 
 fn has_configured_platform_package(packages: &ResolvedEnginePackages) -> bool {
     packages.requested().iter().any(|package| {
@@ -72,7 +72,7 @@ pub struct BuildContext {
     /// manifest value and then the resolver default. Only ever `Some` for desktop
     /// release builds — it is validated at build entry against the target and
     /// profile before it reaches the C# compile step.
-    pub managed_mode_override: Option<ManagedRuntimeRequest>,
+    pub managed_mode_override: Option<ManagedHostMode>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

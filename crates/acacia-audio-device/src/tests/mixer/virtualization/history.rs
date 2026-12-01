@@ -1,12 +1,12 @@
 use super::*;
 use crate::AudioMixer;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
 use acacia_audio_spatial::{SpatialParams, spatial::hrtf::HrtfSpatializer};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::monitor::VoiceStatus;
 
 fn impulse_clip(frames: usize) -> AudioClip {
@@ -81,13 +81,13 @@ fn a_virtual_voice_discards_its_inaudible_tail_at_the_demotion_sample() {
     let voice = delayed_voice(&mut h, 1);
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(1);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     h.tone(255);
     render_without_memory_operations(&mut h, &mut [0.0; 2]);
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Finished,
+            state: AudioRenderState::Finished,
             dsp_sample: 1
         }
     );

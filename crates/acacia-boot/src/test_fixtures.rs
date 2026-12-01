@@ -3,10 +3,9 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use acacia_binary::{Table, Value};
+use acacia_core::{DevicePreference, SoftwareAdapterPolicy};
 use acacia_loader::ContentImageBuilder;
-use acacia_loader::binary_manifest::{
-    self, GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
-};
+use acacia_loader::binary_manifest::{self, GraphicsManifest, RendererManifest, RuntimeManifest};
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable};
 
 pub fn runtime_manifest(settings: Vec<String>, startup_node: Option<&str>) -> RuntimeManifest {
@@ -18,7 +17,7 @@ pub fn runtime_manifest(settings: Vec<String>, startup_node: Option<&str>) -> Ru
         engine_packages: Vec::new(),
         project_settings: settings,
         graphics: GraphicsManifest {
-            device_preference: GraphicsPreference::Performance,
+            device_preference: DevicePreference::Performance,
             software_adapter: SoftwareAdapterPolicy::Forbid,
         },
         max_save_slots: 0,

@@ -8,8 +8,7 @@
 
 use acacia_gpu::api::{BlendComponent, BlendFactor, BlendOperation, BlendState};
 use acacia_gpu::{GpuDevice, GpuError};
-
-use crate::layer::UiBlendMode;
+use acacia_ui_api::UiBlendMode;
 
 /// One blend's composite, in each kind of pass a layer is composited in.
 pub struct UiCompositeFlavours {
@@ -71,8 +70,8 @@ impl UiCompositePipelines {
             Ok::<_, GpuError>(UiCompositeFlavours {
                 stencil: pipeline("_stencil", Some(super::stencil::test_state()))?,
                 plain: pipeline("", None)?,
-                depth: pipeline("_depth", depth(acacia_gpu::api::CompareFunction::LessEqual))?,
-                depth_always: pipeline("_depth_always", depth(acacia_gpu::api::CompareFunction::Always))?,
+                depth: pipeline("_depth", depth(acacia_core::CompareFunction::LessEqual))?,
+                depth_always: pipeline("_depth_always", depth(acacia_core::CompareFunction::Always))?,
             })
         };
         Ok(Self {

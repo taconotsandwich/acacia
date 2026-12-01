@@ -1,9 +1,11 @@
 use crate::property::{
-    BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle,
-    BackgroundSize, BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BoxShadow, ClipPath, FillRule,
-    FilterList, FilterOp, GradientGeometry, LinearDirection, RadialGradientShape, ScrollbarMotion, ScrollbarTransition,
-    ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
+    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, ClipPath, FilterList, FilterOp, GradientGeometry,
+    LinearDirection, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
+    TrackRepeat, TrackSize,
 };
+use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
+
 use crate::transform::{TransformList, TransformOp};
 
 use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string, fmt_timing_function};
@@ -117,8 +119,8 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                 }
                 GradientGeometry::Radial { shape, center } => {
                     let shape = match shape {
-                        RadialGradientShape::Circle => "circle",
-                        RadialGradientShape::Ellipse => "ellipse",
+                        UiRadialGradientShape::Circle => "circle",
+                        UiRadialGradientShape::Ellipse => "ellipse",
                     };
                     format!(
                         "radial-gradient({shape} at {}, {stops})",
@@ -178,12 +180,12 @@ pub(super) fn fmt_background_repeat(repeat: BackgroundRepeat) -> String {
     }
 }
 
-fn fmt_repeat_style(style: BackgroundRepeatStyle) -> &'static str {
+fn fmt_repeat_style(style: UiBackgroundRepeatStyle) -> &'static str {
     match style {
-        BackgroundRepeatStyle::Repeat => "repeat",
-        BackgroundRepeatStyle::NoRepeat => "no-repeat",
-        BackgroundRepeatStyle::Space => "space",
-        BackgroundRepeatStyle::Round => "round",
+        UiBackgroundRepeatStyle::Repeat => "repeat",
+        UiBackgroundRepeatStyle::NoRepeat => "no-repeat",
+        UiBackgroundRepeatStyle::Space => "space",
+        UiBackgroundRepeatStyle::Round => "round",
     }
 }
 
@@ -317,8 +319,8 @@ pub(super) fn fmt_clip_path(clip: &ClipPath) -> String {
         ),
         ClipPath::Polygon { rule, points } => {
             let rule_prefix = match rule {
-                FillRule::NonZero => "",
-                FillRule::EvenOdd => "evenodd, ",
+                UiFillRule::NonZero => "",
+                UiFillRule::EvenOdd => "evenodd, ",
             };
             let pts = points
                 .iter()

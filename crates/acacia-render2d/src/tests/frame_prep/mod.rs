@@ -54,7 +54,7 @@ fn build_prepared_atlases_dedups_and_preserves_order() {
         },
         atlas_asset: asset_id,
         atlas_texture: texture,
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,
     };
@@ -96,7 +96,7 @@ fn build_prepared_atlases_reuses_metadata_scratch() {
         },
         atlas_asset: asset_id,
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,
     };
@@ -138,7 +138,7 @@ fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
         },
         atlas_asset: atlas,
         atlas_texture: None, // GPU upload hasn't completed
-        atlas_alpha_mode: AlphaMode::Straight,
+        atlas_alpha_mode: SpriteAlphaEncoding::Straight,
         normal_map: None,
         normal_texture: None,
     };
@@ -148,7 +148,7 @@ fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
     // Alpha mode is preserved even when texture is missing — the
     // render feature uses it to pick the pipeline once the texture
     // eventually loads.
-    assert!(matches!(prepared[0].alpha_mode, AlphaMode::Straight));
+    assert!(matches!(prepared[0].alpha_mode, SpriteAlphaEncoding::Straight));
 }
 
 #[test]
@@ -174,7 +174,7 @@ fn resolves_sprite_normal_map_via_bindings() {
         },
         atlas_asset: atlas,
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: Some(normal_handle),
         normal_texture: None,
     };
@@ -211,7 +211,7 @@ fn leaves_sprite_normal_none_without_normal_map() {
         },
         atlas_asset: atlas,
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,
     };

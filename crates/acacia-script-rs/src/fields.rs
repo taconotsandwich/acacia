@@ -52,8 +52,10 @@ use uuid::Uuid;
 // `__private` without a direct scripting-core path in generated code.
 pub use acacia_script_fields::authored_fields::{AuthoredFieldError, AuthoredScriptFields};
 
+use acacia_script_manifest::{FieldContainer, FieldKind};
+
 use crate::reference::NodeRef;
-use crate::registry::records::{DeserializeStatus, FieldContainer, FieldKind, FieldMeta};
+use crate::registry::records::{DeserializeStatus, FieldMeta};
 
 mod collections;
 mod nested;

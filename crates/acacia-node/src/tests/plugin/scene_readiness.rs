@@ -3,10 +3,11 @@ use crate::{
     load_node_async, load_node_file_into_world, load_node_file_into_world_with_sources,
 };
 use acacia_app::App;
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId, ComponentTypeId, Resource};
 use acacia_loader::{
     AssetLoader, AssetLoaderPlugin, AssetProvider, AssetServer, BinaryCatalog, CatalogEntry, GroupDescriptor,
-    HandleState, LoadContext, MemoryProvider,
+    LoadContext, MemoryProvider,
 };
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicBool, Ordering};
@@ -137,7 +138,7 @@ fn app_with_gate(root: AssetId, child: AssetId, failed: bool, gate: Option<Arc<F
     let groups = [GroupDescriptor {
         id: acacia_loader::GroupId(0),
         file: "scene-data".into(),
-        compression: acacia_loader::Compression::None,
+        compression: acacia_core::PackCompression::None,
         always_loaded: false,
     }];
     let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &groups).unwrap()).unwrap();
@@ -196,7 +197,7 @@ fn scene_activation_settles_references_before_creating_entities() {
     for id in [root, child] {
         assert_eq!(
             server.get_untyped_handle(id).map(|handle| handle.state()),
-            Some(HandleState::Loaded)
+            Some(AssetState::Loaded)
         );
     }
 }
@@ -265,7 +266,7 @@ fn failed_scene_assets_settle_and_report_the_error_once() {
             .get_untyped_handle(root)
             .unwrap()
             .state(),
-        HandleState::Failed
+        AssetState::Failed
     );
     assert_eq!(
         messages
@@ -306,7 +307,7 @@ fn authoring_scene_loads_remain_progressive() {
             .get_untyped_handle(root)
             .unwrap()
             .state(),
-        HandleState::Loading
+        AssetState::Loading
     );
 }
 
@@ -387,7 +388,7 @@ fn a_runtime_scene_change_keeps_the_old_scene_until_the_new_closure_settles() {
     }
     assert!(fetch_started, "the fixture did not hold the new scene's child asset");
     assert!(old_survived && new_was_absent && !ready_before_release);
-    assert_eq!(states, [Some(HandleState::Loaded); 2]);
+    assert_eq!(states, [Some(AssetState::Loaded); 2]);
     assert!(operation.is_complete());
     assert!(!app.world.is_alive(old_entity));
     assert!(app.world.lookup_by_id(new.nodes[0].id).is_some());
@@ -406,7 +407,7 @@ fn an_explicit_unrelated_async_load_does_not_delay_scene_activation() {
     let state_at_activation = handle.state();
     gate.release();
     assert_eq!(loaded.all_entities.len(), 1);
-    assert_eq!(state_at_activation, HandleState::Loading);
+    assert_eq!(state_at_activation, AssetState::Loading);
 }
 
 #[path = "scene_discovery.rs"]

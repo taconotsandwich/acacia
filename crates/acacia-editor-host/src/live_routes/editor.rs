@@ -4,10 +4,10 @@ use crate::{
 };
 use acacia_editor::{
     host::command_response,
-    play::ScriptReloadMode,
     session::{EditorJobId, EditorSession},
 };
 use acacia_editor_protocol::{EditorHostResponse, EditorHostValue, routes::job_start_value};
+use acacia_scripting_core::ScriptReloadMode;
 
 pub fn select_asset(session: &mut EditorSession, path: &str) -> EditorHostResponse {
     let asset = session.snapshot().assets.into_iter().find(|asset| asset.path == path);

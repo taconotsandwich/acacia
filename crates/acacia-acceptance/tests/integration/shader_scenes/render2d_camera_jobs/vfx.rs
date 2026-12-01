@@ -103,7 +103,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 .world
                 .resource_mut::<AssetServer>()
                 .load_from_bytes::<ParticleEffect>(id, &bytes);
-            assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+            assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
             let emitter = app.world.spawn();
             if on_gpu {
                 let mut system = GpuParticleSystem2D::from_ref(AssetRef::new(id));
@@ -212,7 +212,7 @@ fn assert_dimension_viewports(on_gpu: bool) {
             .world
             .resource_mut::<AssetServer>()
             .load_from_bytes::<ParticleEffect>(id, &bytes);
-        assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+        assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
         let emitter = app.world.spawn();
         if in_2d {
             if on_gpu {
@@ -317,7 +317,7 @@ fn assert_particle_order(on_gpu: bool) {
         .world
         .resource_mut::<AssetServer>()
         .load_from_bytes::<ParticleEffect>(id, &bytes);
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     let mut cpu = CpuParticleSystem2D::from_ref(AssetRef::new(id));
     let mut on_device = GpuParticleSystem2D::from_ref(AssetRef::new(id));
     for (x, color) in [
@@ -459,7 +459,7 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
                 .world
                 .resource_mut::<AssetServer>()
                 .load_from_bytes::<ParticleEffect>(id, &bytes);
-            assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+            assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
             let emitter = app.world.spawn();
             if on_gpu {
                 let mut system = GpuParticleSystem2D::from_ref(AssetRef::new(id));

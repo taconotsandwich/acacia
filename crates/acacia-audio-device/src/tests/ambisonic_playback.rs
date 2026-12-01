@@ -1,6 +1,7 @@
 use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::channels::AmbisonicFormat;
 use acacia_audio_core::channels::SpeakerLayout;
@@ -16,7 +17,6 @@ use acacia_audio_source_graph::SourceGraphOptions;
 use acacia_audio_spatial::AmbisonicOptions;
 use acacia_audio_spatial::spatial::ListenerState;
 use acacia_audio_spatial::{spatial::listeners::AudioListener, spatial::listeners::ListenerSelection};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::source::VoiceSource;
 use acacia_audio_voice::voice::time_stretch::TimeStretchOptions;
 
@@ -306,7 +306,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
         mixer.render(&mut output, 2, 2, 1_000);
         mixer.advance_clock(2);
         assert_eq!(output, [0.0; 4]);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
         audio
             .set_listener(
                 0,
@@ -323,7 +323,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert_eq!(output, [0.0, 0.0, 0.0, 0.0, volume.unwrap_or(0.0), 0.0, 0.0, 0.0]);
-        assert_eq!(monitor.read().state, PlaybackState::Finished);
+        assert_eq!(monitor.read().state, AudioRenderState::Finished);
         assert!(mixer.drain_reclaims() > 0);
     }
 }

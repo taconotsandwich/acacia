@@ -21,7 +21,7 @@ impl std::fmt::Display for PipelineSlot {
 }
 
 /// How a 3D renderer shades its opaque geometry. The values are the ones an
-/// authored renderer stores, those of the managed `AcaciaRendererPath`.
+/// authored renderer stores, those of the managed `RenderingPath`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RenderingPath {
     Forward = 0,

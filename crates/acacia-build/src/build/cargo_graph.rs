@@ -4,11 +4,12 @@ use std::{
     process::Command,
 };
 
+use acacia_core::ShaderBackend;
 use acacia_project::manifest::{BuildHostKind, ProjectKind};
 use camino::{Utf8Path, Utf8PathBuf};
 use cargo_metadata::{Metadata, PackageId, Resolve};
 
-use crate::platform::{GraphicsBackend, TargetPlatform};
+use crate::platform::TargetPlatform;
 
 use super::{BuildContext, CliError};
 
@@ -321,13 +322,13 @@ fn validate_release_graph(
 /// link are absent instead of only checking the one pair it happens to know.
 const RHI_BACKEND_PACKAGES: [&str; 3] = ["acacia-rhi-metal", "acacia-rhi-wgpu", "acacia-rhi-ash"];
 
-fn rhi_backend_package(backend: GraphicsBackend) -> &'static str {
+fn rhi_backend_package(backend: ShaderBackend) -> &'static str {
     // A release player links exactly one backend, and matching here makes a
-    // fourth `GraphicsBackend` a compile error rather than an unguarded graph.
+    // fourth `ShaderBackend` a compile error rather than an unguarded graph.
     match backend {
-        GraphicsBackend::Metal => "acacia-rhi-metal",
-        GraphicsBackend::Wgpu => "acacia-rhi-wgpu",
-        GraphicsBackend::Ash => "acacia-rhi-ash",
+        ShaderBackend::Metal => "acacia-rhi-metal",
+        ShaderBackend::Wgpu => "acacia-rhi-wgpu",
+        ShaderBackend::Ash => "acacia-rhi-ash",
     }
 }
 

@@ -20,7 +20,8 @@ pub(crate) use platform_builder::PlatformBuilder;
 mod play_wait;
 pub(crate) use play_wait::report_play_build_cancelled;
 mod workflow;
-pub use player::{BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport, PlayerBuildResult};
+use acacia_editor_protocol::build::BuildResultKind;
+pub use player::{BuildStage, PlayerBuild, PlayerBuildOrigin, PlayerBuildReport};
 pub use workflow::{BuildFollowUp, BuildUpdate, EditorExtensionReload};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -248,7 +249,7 @@ impl BuildService {
                 None,
                 PlayerBuildReport {
                     build,
-                    result: PlayerBuildResult::Failed,
+                    result: BuildResultKind::Failed,
                     duration: Duration::ZERO,
                     errors: vec![refused.result.message.clone()],
                 },
@@ -303,7 +304,7 @@ impl BuildService {
                     Some(job_id),
                     PlayerBuildReport {
                         build,
-                        result: PlayerBuildResult::Failed,
+                        result: BuildResultKind::Failed,
                         duration: Duration::ZERO,
                         errors: vec![error.to_string()],
                     },
@@ -359,7 +360,7 @@ impl BuildService {
                 Some(job_id),
                 PlayerBuildReport {
                     build,
-                    result: PlayerBuildResult::Cancelled,
+                    result: BuildResultKind::Cancelled,
                     duration: started.elapsed(),
                     errors: Vec::new(),
                 },

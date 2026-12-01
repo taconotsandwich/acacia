@@ -1,14 +1,15 @@
+use acacia_core::FilterMode;
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FilterMode, FragmentState,
+    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FragmentState,
     PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
     SamplerBindingType, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TextureSampleType, TextureView,
     TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState, PrimitiveTopology,
-    ShaderArtifactPackage, ShaderStages, TextureFormat,
+    ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderArtifactPackage,
+    ShaderStages, TextureFormat,
 };
 
 pub(super) struct BloomShaderPackages {
@@ -38,7 +39,7 @@ pub(super) fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sam
         label: Some(label),
         mag_filter: FilterMode::Linear,
         min_filter: FilterMode::Linear,
-        mipmap_filter: MipmapFilterMode::Linear,
+        mipmap_filter: FilterMode::Linear,
         ..Default::default()
     })
 }

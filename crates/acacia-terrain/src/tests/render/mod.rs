@@ -2,9 +2,10 @@ use super::*;
 
 mod uniform_uses;
 use crate::components::{StreamingConfig, Terrain3D};
-use crate::data::{HeightmapFormat, TerrainData};
+use crate::data::TerrainData;
 use crate::gpu_storage::TerrainGpuStorage;
 use acacia_core::AssetId;
+use acacia_core::HeightmapFormat;
 use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_render::graph::RenderGraph;

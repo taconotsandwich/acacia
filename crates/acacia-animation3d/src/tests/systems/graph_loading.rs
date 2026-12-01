@@ -56,10 +56,10 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
         });
         add_test_graph_catalog(server, graph_id);
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
-        assert_eq!(graph_handle.state(), HandleState::Loaded);
+        assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
         let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
-        assert_eq!(clip_handle.state(), HandleState::Loaded);
+        assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
     let skeleton = make_test_skeleton(2);
@@ -141,10 +141,10 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         });
         add_test_graph_catalog(server, graph_id);
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
-        assert_eq!(graph_handle.state(), HandleState::Loaded);
+        assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
         let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
-        assert_eq!(clip_handle.state(), HandleState::Loaded);
+        assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
     let skeleton = make_test_skeleton(2);
@@ -236,10 +236,10 @@ fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
         });
         add_test_graph_catalog(server, graph_id);
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
-        assert_eq!(graph_handle.state(), HandleState::Loaded);
+        assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
         let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
-        assert_eq!(clip_handle.state(), HandleState::Loaded);
+        assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
     let skeleton = make_test_skeleton(2);
@@ -338,8 +338,8 @@ keys = ["project://assets/graphs/simple.acag-test"]
             .expect("catalog graph should create an AssetServer handle")
     };
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
-        if handle.state() == HandleState::Failed {
+    while handle.state() != AssetState::Loaded {
+        if handle.state() == AssetState::Failed {
             panic!("catalog graph load failed: {:?}", handle.error().as_deref());
         }
         assert!(

@@ -62,10 +62,10 @@ fn oracle_config() -> RuntimeConfig {
     // The adapter class comes from the test env, like the viewport tests.
     config.graphics.software_adapter =
         match acacia_gpu::adapter::gpu_adapter_policy().expect("valid GPU test adapter env") {
-            acacia_gpu::SoftwareAdapterPolicy::Forbid => acacia_loader::SoftwareAdapterPolicy::Forbid,
-            acacia_gpu::SoftwareAdapterPolicy::Require => acacia_loader::SoftwareAdapterPolicy::Require,
+            acacia_core::SoftwareAdapterPolicy::Forbid => acacia_core::SoftwareAdapterPolicy::Forbid,
+            acacia_core::SoftwareAdapterPolicy::Require => acacia_core::SoftwareAdapterPolicy::Require,
             // A player manifest names one adapter class; it has no "either".
-            acacia_gpu::SoftwareAdapterPolicy::Allow => {
+            acacia_core::SoftwareAdapterPolicy::Allow => {
                 panic!("the activity oracle needs ACACIA_GPU_TEST_ADAPTER=hardware or software")
             }
         };

@@ -94,7 +94,8 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
 
 #[test]
 fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
-    use acacia_loader::{AssetServer, HandleState};
+    use acacia_core::AssetState;
+    use acacia_loader::AssetServer;
     use acacia_script_cs::ffi::world_ptr::{cross_world, enter_world};
     use acacia_scripting_core::script_commands::DeferredWorldScope;
 
@@ -155,7 +156,7 @@ dimension = "general"
     let mut server = AssetServer::new();
     server.register_loader(acacia_node::NodeAssetLoader);
     let handle = server.load_from_bytes::<acacia_node::NodeAsset>(asset_id, &packed);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     world.insert_resource(server);
 
     enter_world(&mut world, |scope| {

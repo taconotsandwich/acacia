@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
-use acacia_core::{Aabb3D, AssetId, Entity};
+use acacia_core::{Aabb3D, AssetId, Entity, ShaderBackend};
 use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
@@ -12,7 +12,6 @@ use acacia_render3d::{
     StaticInstanceOwner,
 };
 use acacia_shader::ShaderVariantCache;
-use acacia_shader_aot::ShaderBackend;
 use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 

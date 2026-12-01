@@ -141,7 +141,7 @@ fn server_with_default_effect() -> (AssetServer, AssetId) {
     let value = acacia_binary::to_value(ParticleEffect::default()).expect("effect serializes");
     let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let handle = server.load_from_bytes::<ParticleEffect>(id, &bytes);
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     (server, id)
 }
 

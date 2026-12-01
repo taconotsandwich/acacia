@@ -19,15 +19,14 @@ public enum ShadingModel
     Eye = 2,
 }
 
-public enum SamplerWrap { Repeat, Clamp, Mirror }
-public enum SamplerFilter { Linear, Nearest }
+public enum FilterMode : byte { Nearest = 0, Linear = 1 }
 public record struct TextureSampler
 {
-    public SamplerWrap WrapU { get; set; }
-    public SamplerWrap WrapV { get; set; }
-    public SamplerFilter Mag { get; set; }
-    public SamplerFilter Min { get; set; }
-    public SamplerFilter Mip { get; set; }
+    public TextureWrapMode WrapU { get; set; }
+    public TextureWrapMode WrapV { get; set; }
+    public FilterMode Mag { get; set; }
+    public FilterMode Min { get; set; }
+    public FilterMode Mip { get; set; }
 }
 
 public record struct Clearcoat

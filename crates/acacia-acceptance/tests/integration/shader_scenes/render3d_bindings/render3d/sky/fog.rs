@@ -18,7 +18,7 @@ pub fn qualify(gpu: &GpuDevice) {
                 scale,
                 forward: false,
                 transmission: 0.0,
-                kind: acacia_material::MaterialPipelineKind::Pbr,
+                kind: acacia_core::MaterialPipelineKind::Pbr,
                 altitude: 0.0,
                 role: AtmosphereLight::Primary,
                 base_color: [0.0, 0.0, 0.0, 1.0],
@@ -76,9 +76,8 @@ pub fn qualify_glass(gpu: &GpuDevice) {
 }
 
 fn qualify_media(gpu: &GpuDevice, transparent: bool, transmission: f32) {
-    use acacia_core::Entity;
+    use acacia_core::{Entity, MaterialPipelineKind};
     use acacia_environment::Atmosphere;
-    use acacia_material::MaterialPipelineKind;
     use acacia_render::CameraClearMode;
     use acacia_render3d::Camera3D;
 

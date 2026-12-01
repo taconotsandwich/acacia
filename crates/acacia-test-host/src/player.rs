@@ -222,10 +222,10 @@ impl PlayerWorker {
     }
 }
 
-fn software_adapter(adapter: acacia_test::TestGpuAdapter) -> acacia_runtime::SoftwareAdapterPolicy {
+fn software_adapter(adapter: acacia_test::TestGpuAdapter) -> acacia_core::SoftwareAdapterPolicy {
     match adapter {
-        acacia_test::TestGpuAdapter::Hardware => acacia_runtime::SoftwareAdapterPolicy::Forbid,
-        acacia_test::TestGpuAdapter::Software => acacia_runtime::SoftwareAdapterPolicy::Require,
+        acacia_test::TestGpuAdapter::Hardware => acacia_core::SoftwareAdapterPolicy::Forbid,
+        acacia_test::TestGpuAdapter::Software => acacia_core::SoftwareAdapterPolicy::Require,
     }
 }
 

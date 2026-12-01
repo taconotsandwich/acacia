@@ -1,9 +1,10 @@
 use super::*;
 use crate::components::StreamingConfig;
-use crate::data::{HeightmapFormat, TileData};
+use crate::data::TileData;
 use crate::hole_mask::HoleMask;
 use crate::tile_loader::decode_tile;
 use acacia_core::AssetId;
+use acacia_core::HeightmapFormat;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 

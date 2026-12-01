@@ -7,7 +7,7 @@ use acacia_asset::ImportRole;
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
-use acacia_build::{BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options};
+use acacia_build::{BuildOptions, ManagedHostMode, SizeReportOptions, cmd_build_with_options};
 #[cfg(feature = "lighting")]
 use acacia_cli::bake_lighting::BuildAction;
 use acacia_cli::check::{CheckArgs, cmd_check};
@@ -441,7 +441,7 @@ fn main() {
             };
             let role = if server { ImportRole::Server } else { ImportRole::Client };
             let managed_mode = match managed_mode {
-                Some(value) => match value.parse::<ManagedRuntimeRequest>() {
+                Some(value) => match value.parse::<ManagedHostMode>() {
                     Ok(mode) => Some(mode),
                     Err(e) => {
                         eprintln!("error: {e}");

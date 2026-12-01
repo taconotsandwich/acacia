@@ -25,8 +25,9 @@ use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
     FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
     PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
-    PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
+    PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
+use acacia_scripting_core::ScriptReloadMode;
 
 /// A play viewport of the given size, otherwise as a fresh window opens.
 fn sized(width: u32, height: u32) -> PlayViewport {

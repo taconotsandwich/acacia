@@ -1,7 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_core::{Asset, Resource};
-use serde::{Deserialize, Serialize};
+use acacia_core::{Asset, PortCapacity, PortDirection, Resource, VariableScope};
 
 use crate::{
     GraphViewEdgeId, GraphViewElementId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId,
@@ -33,26 +32,6 @@ impl GraphViewDescriptor {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum GraphViewPortDirection {
-    Input,
-    Output,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum GraphViewPortCapacity {
-    None,
-    Single,
-    Multi,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum GraphViewVariableScope {
-    Local,
-    Input,
-    Output,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GraphViewEndpoint {
     pub(crate) node: GraphViewNodeId,
@@ -74,8 +53,8 @@ pub struct GraphViewPort {
     pub(crate) id: GraphViewPortId,
     pub(crate) descriptor: GraphViewDescriptor,
     pub(crate) data_type: GraphViewDescriptor,
-    pub(crate) direction: GraphViewPortDirection,
-    pub(crate) capacity: GraphViewPortCapacity,
+    pub(crate) direction: PortDirection,
+    pub(crate) capacity: PortCapacity,
     pub(crate) order: i32,
     pub(crate) value_preview: Option<String>,
 }
@@ -93,11 +72,11 @@ impl GraphViewPort {
         &self.data_type
     }
 
-    pub const fn direction(&self) -> GraphViewPortDirection {
+    pub const fn direction(&self) -> PortDirection {
         self.direction
     }
 
-    pub const fn capacity(&self) -> GraphViewPortCapacity {
+    pub const fn capacity(&self) -> PortCapacity {
         self.capacity
     }
 
@@ -201,7 +180,7 @@ pub struct GraphViewVariable {
     pub(crate) id: GraphViewVariableId,
     pub(crate) name: String,
     pub(crate) data_type: GraphViewDescriptor,
-    pub(crate) scope: GraphViewVariableScope,
+    pub(crate) scope: VariableScope,
     pub(crate) order: i32,
     pub(crate) value_preview: Option<String>,
 }
@@ -219,7 +198,7 @@ impl GraphViewVariable {
         &self.data_type
     }
 
-    pub const fn scope(&self) -> GraphViewVariableScope {
+    pub const fn scope(&self) -> VariableScope {
         self.scope
     }
 

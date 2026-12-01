@@ -111,7 +111,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     server
         .world
         .resource::<ReplicationBridgeSession>()
-        .transition(ReplicationBridgeRole::Offline, 2)
+        .transition(SessionRole::Offline, 2)
         .unwrap();
     let fabric = LoopbackFabric::new();
     for (app, port) in [(&mut server, 7301), (&mut client, 7302)] {

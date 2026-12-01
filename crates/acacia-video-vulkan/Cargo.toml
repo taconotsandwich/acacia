@@ -19,6 +19,7 @@ thiserror.workspace = true
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 
 [dev-dependencies]
+acacia-core = { path = "../acacia-core" }
 # The conformance suite, the committed fixtures, and the rav1d references this
 # backend is judged against. Every backend uses the same ones.
 acacia-video-fixtures = { path = "../acacia-video-fixtures", default-features = false }

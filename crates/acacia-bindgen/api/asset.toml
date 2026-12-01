@@ -3,7 +3,7 @@ name = "HandleState"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
-public = true
+public = false
 namespace = "Acacia.Engine"
 variants = ["NotLoaded", "Loading", "Loaded", "Failed", "Missing"]
 

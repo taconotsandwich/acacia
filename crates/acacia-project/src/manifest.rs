@@ -10,9 +10,9 @@ mod graphics_config;
 mod native_plugin_dep;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
-    DEFAULT_BARE_HEAP_BYTES, HostSelection, PackCompression, TracingLevel,
+    DEFAULT_BARE_HEAP_BYTES, HostSelection, TracingLevel,
 };
-pub use graphics_config::{GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy};
+pub use graphics_config::GraphicsSection;
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
 
 #[derive(Debug, thiserror::Error)]

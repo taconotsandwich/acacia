@@ -20,9 +20,6 @@ const INTERNAL_TYPES: &[&str] = &[
     "StatusCode",
 ];
 
-/// The one `Ffi` type scripts use.
-const PUBLIC_FFI_TYPE: &str = "FfiRenderMode";
-
 /// Members no caller uses: the hook the Weaver overrides on each script, and what
 /// the compiler adds to each record.
 const HIDDEN_MEMBERS: [&str; 4] = [
@@ -136,7 +133,7 @@ fn without_namespace<'a>(name: &'a str, owner: &Item) -> &'a str {
 fn is_internal(name: &str) -> bool {
     name.split('.').any(|part| {
         let part = part.split('`').next().unwrap_or(part);
-        INTERNAL_TYPES.contains(&part) || (part.starts_with("Ffi") && part != PUBLIC_FFI_TYPE)
+        INTERNAL_TYPES.contains(&part) || part.starts_with("Ffi")
     })
 }
 

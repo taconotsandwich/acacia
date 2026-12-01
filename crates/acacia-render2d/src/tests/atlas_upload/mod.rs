@@ -11,11 +11,11 @@ fn rgba8_copy_extent_passes_through_unchanged() {
 #[test]
 fn normal_upload_uses_linear_texture_formats() {
     assert_eq!(
-        image_wgpu_format(ImageFormat::Rgba8, UploadColorSpace::Linear),
+        image_wgpu_format(ImageFormat::Rgba8, TextureColorSpace::Linear),
         acacia_gpu::api::TextureFormat::Rgba8Unorm
     );
     assert_eq!(
-        image_wgpu_format(ImageFormat::Rgba8, UploadColorSpace::Srgb),
+        image_wgpu_format(ImageFormat::Rgba8, TextureColorSpace::Srgb),
         acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
     );
 }

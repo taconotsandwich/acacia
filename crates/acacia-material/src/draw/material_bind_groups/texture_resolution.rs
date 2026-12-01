@@ -1,40 +1,42 @@
+use acacia_core::TextureColorSpace;
+
 use super::*;
 use crate::material::{
     AssetTextureSource, BaseTextureSource, LitTextureBindings, MaterialTextureBindings, MaterialTextureSources,
     PbrTextureBindings, ResolvedTextureBinding, StylizedTextureBindings, UnlitTextureBindings,
 };
 
-const BASE_TEXTURE_COLOR_SPACES: [UploadColorSpace; 1] = [UploadColorSpace::Srgb];
-const PBR_TEXTURE_COLOR_SPACES: [UploadColorSpace; 10] = [
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
+const BASE_TEXTURE_COLOR_SPACES: [TextureColorSpace; 1] = [TextureColorSpace::Srgb];
+const PBR_TEXTURE_COLOR_SPACES: [TextureColorSpace; 10] = [
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Linear,
 ];
-const STYLIZED_TEXTURE_COLOR_SPACES: [UploadColorSpace; 8] = [
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Srgb,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
-    UploadColorSpace::Linear,
+const STYLIZED_TEXTURE_COLOR_SPACES: [TextureColorSpace; 8] = [
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Srgb,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Linear,
+    TextureColorSpace::Linear,
 ];
 
 /// One base texture and the color space its bytes are uploaded in.
 struct BaseTextureRequest<'a> {
     source: BaseTextureSource<'a>,
-    color_space: UploadColorSpace,
+    color_space: TextureColorSpace,
 }
 
-pub(super) fn pipeline_texture_color_spaces(pipeline: MaterialPipelineKind) -> &'static [UploadColorSpace] {
+pub(super) fn pipeline_texture_color_spaces(pipeline: MaterialPipelineKind) -> &'static [TextureColorSpace] {
     match pipeline {
         MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit => &BASE_TEXTURE_COLOR_SPACES,
         MaterialPipelineKind::Pbr => &PBR_TEXTURE_COLOR_SPACES,
@@ -46,7 +48,7 @@ impl MaterialBindGroupStore {
     pub(crate) fn resolve_authored_texture(
         &mut self,
         source: AssetTextureSource<'_>,
-        color_space: UploadColorSpace,
+        color_space: TextureColorSpace,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         samplers: &mut SamplerCache,
@@ -181,7 +183,7 @@ impl MaterialBindGroupStore {
     fn resolve_asset(
         &mut self,
         source: AssetTextureSource<'_>,
-        color_space: UploadColorSpace,
+        color_space: TextureColorSpace,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         samplers: &mut SamplerCache,
@@ -198,7 +200,7 @@ impl MaterialBindGroupStore {
     fn texture_for_asset_source(
         &mut self,
         texture_source: Option<&Handle<Texture>>,
-        color_space: UploadColorSpace,
+        color_space: TextureColorSpace,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         white_texture: TextureHandle,
@@ -262,14 +264,7 @@ impl MaterialBindGroupStore {
         if let Some(authored_store) = authored_store {
             for (_, material) in authored_store.iter() {
                 for (texture, handle) in material.instance.textures.iter().zip(&material.textures) {
-                    insert_live_texture(
-                        &mut live_textures,
-                        handle.as_ref(),
-                        match texture.color_space {
-                            crate::MaterialTextureColorSpace::Srgb => UploadColorSpace::Srgb,
-                            crate::MaterialTextureColorSpace::Linear => UploadColorSpace::Linear,
-                        },
-                    );
+                    insert_live_texture(&mut live_textures, handle.as_ref(), texture.color_space);
                 }
             }
         }
@@ -280,7 +275,7 @@ impl MaterialBindGroupStore {
 fn insert_live_texture(
     live_textures: &mut HashSet<MaterialTextureKey>,
     handle: Option<&Handle<Texture>>,
-    color_space: UploadColorSpace,
+    color_space: TextureColorSpace,
 ) {
     let Some(handle) = handle else {
         return;
@@ -295,36 +290,36 @@ fn insert_live_texture(
 
 fn visit_asset_sources(
     sources: MaterialTextureSources<'_>,
-    mut visit: impl FnMut(Option<&Handle<Texture>>, UploadColorSpace),
+    mut visit: impl FnMut(Option<&Handle<Texture>>, TextureColorSpace),
 ) {
     match sources {
         MaterialTextureSources::Unlit(sources) => {
-            visit(sources.base.asset, UploadColorSpace::Srgb);
+            visit(sources.base.asset, TextureColorSpace::Srgb);
         }
         MaterialTextureSources::Lit(sources) => {
-            visit(sources.base.asset, UploadColorSpace::Srgb);
+            visit(sources.base.asset, TextureColorSpace::Srgb);
         }
         MaterialTextureSources::Pbr(sources) => {
-            visit(sources.base.asset, UploadColorSpace::Srgb);
-            visit(sources.normal.asset, UploadColorSpace::Linear);
-            visit(sources.metallic_roughness.asset, UploadColorSpace::Linear);
-            visit(sources.emissive.asset, UploadColorSpace::Srgb);
-            visit(sources.clearcoat.asset, UploadColorSpace::Linear);
-            visit(sources.clearcoat_normal.asset, UploadColorSpace::Linear);
-            visit(sources.sheen_color.asset, UploadColorSpace::Srgb);
-            visit(sources.specular.asset, UploadColorSpace::Srgb);
-            visit(sources.transmission.asset, UploadColorSpace::Linear);
-            visit(sources.anisotropy.asset, UploadColorSpace::Linear);
+            visit(sources.base.asset, TextureColorSpace::Srgb);
+            visit(sources.normal.asset, TextureColorSpace::Linear);
+            visit(sources.metallic_roughness.asset, TextureColorSpace::Linear);
+            visit(sources.emissive.asset, TextureColorSpace::Srgb);
+            visit(sources.clearcoat.asset, TextureColorSpace::Linear);
+            visit(sources.clearcoat_normal.asset, TextureColorSpace::Linear);
+            visit(sources.sheen_color.asset, TextureColorSpace::Srgb);
+            visit(sources.specular.asset, TextureColorSpace::Srgb);
+            visit(sources.transmission.asset, TextureColorSpace::Linear);
+            visit(sources.anisotropy.asset, TextureColorSpace::Linear);
         }
         MaterialTextureSources::Stylized(sources) => {
-            visit(sources.base.asset, UploadColorSpace::Srgb);
-            visit(sources.normal.asset, UploadColorSpace::Linear);
-            visit(sources.shade.asset, UploadColorSpace::Srgb);
-            visit(sources.shade_mask.asset, UploadColorSpace::Linear);
-            visit(sources.matcap.asset, UploadColorSpace::Srgb);
-            visit(sources.matcap_mask.asset, UploadColorSpace::Linear);
-            visit(sources.rim_mask.asset, UploadColorSpace::Linear);
-            visit(sources.outline_mask.asset, UploadColorSpace::Linear);
+            visit(sources.base.asset, TextureColorSpace::Srgb);
+            visit(sources.normal.asset, TextureColorSpace::Linear);
+            visit(sources.shade.asset, TextureColorSpace::Srgb);
+            visit(sources.shade_mask.asset, TextureColorSpace::Linear);
+            visit(sources.matcap.asset, TextureColorSpace::Srgb);
+            visit(sources.matcap_mask.asset, TextureColorSpace::Linear);
+            visit(sources.rim_mask.asset, TextureColorSpace::Linear);
+            visit(sources.outline_mask.asset, TextureColorSpace::Linear);
         }
     }
 }

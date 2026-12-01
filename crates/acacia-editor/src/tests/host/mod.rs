@@ -586,7 +586,7 @@ fn script_attach_host() -> (EditorFixture, String) {
                 "SampleBehaviour".to_string(),
                 1,
                 0,
-                crate::state::ScriptDimension::General,
+                crate::state::NodeDimension::General,
             )
             .unwrap(),
         ],

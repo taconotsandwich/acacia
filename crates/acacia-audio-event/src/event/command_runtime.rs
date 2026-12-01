@@ -3,7 +3,7 @@ use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_event_model::command::EventCommandInternal as _;
 use std::sync::Arc;
 
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 use super::tick::EventTick;
 use super::{AudioEvents, EventInstance, EventState};
@@ -36,7 +36,7 @@ impl AudioEvents {
                 instance.nested.pending = Some((tick.resolve_event)(path)?);
             }
             let handle = instance.nested.pending.as_ref().expect("command event handle");
-            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+            if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 return Err(AudioError::InvalidEvent(handle.error().map_or_else(
                     || "command event asset is missing".into(),
                     |error| error.to_string(),

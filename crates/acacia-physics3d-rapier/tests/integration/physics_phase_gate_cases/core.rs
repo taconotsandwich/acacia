@@ -83,7 +83,7 @@ fn collision_event_correctness() {
         app.update();
         for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
-            if ids.contains(&entity_a) && ids.contains(&entity_b) && ev.kind == CollisionEventKind3D::Enter {
+            if ids.contains(&entity_a) && ids.contains(&entity_b) && ev.kind == PhysicsEventPhase::Enter {
                 collision_found = true;
                 assert!(!ev.contact_points.is_empty() || ev.total_normal_impulse >= 0.0);
                 break;
@@ -296,7 +296,7 @@ fn force_collision_event_pipeline() {
         app.update();
         for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
-            if ids.contains(&body_a) && ids.contains(&body_b) && ev.kind == CollisionEventKind3D::Enter {
+            if ids.contains(&body_a) && ids.contains(&body_b) && ev.kind == PhysicsEventPhase::Enter {
                 collision_found = true;
                 break;
             }

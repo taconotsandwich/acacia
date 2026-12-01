@@ -1,6 +1,7 @@
+use acacia_core::PackCompression;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Text;
-use acacia_loader::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
 
 /// A catalog assembled entry by entry, so a test can state exactly the shape it
 /// wants without going through an authored file.
@@ -16,7 +17,7 @@ impl TestCatalog {
             groups: vec![GroupDescriptor {
                 id: GroupId(1),
                 file: "group.bin".to_string(),
-                compression: Compression::None,
+                compression: PackCompression::None,
                 always_loaded: false,
             }],
         }

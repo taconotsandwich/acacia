@@ -1,8 +1,9 @@
 use std::path::{Component, Path, PathBuf};
 
 use acacia_app::SettingsScope;
+use acacia_core::SoftwareAdapterPolicy;
 use acacia_engine_packages::{EnginePackageDomain, package_spec};
-use acacia_loader::{GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy};
+use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
 use crate::build::BuildContext;
@@ -33,8 +34,8 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         engine_packages: runtime_manifest_engine_packages(ctx),
         project_settings: collect_project_settings_manifest_paths(ctx)?,
         graphics: GraphicsManifest {
-            device_preference: graphics_preference_from_name(ctx.manifest.graphics.device_preference.as_str())?,
-            software_adapter: software_policy_from_name(ctx.manifest.graphics.software_adapter.as_str())?,
+            device_preference: ctx.manifest.graphics.device_preference,
+            software_adapter: validate_manifest_software_adapter(ctx.manifest.graphics.software_adapter)?,
         },
         max_save_slots: persistence.max_save_slots,
         persistence_encryption: protection.encryption,
@@ -431,24 +432,12 @@ pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliErr
     Ok(normalized)
 }
 
-fn graphics_preference_from_name(name: &str) -> Result<GraphicsPreference, CliError> {
-    match name {
-        "auto" => Ok(GraphicsPreference::Auto),
-        "performance" => Ok(GraphicsPreference::Performance),
-        "efficiency" => Ok(GraphicsPreference::Efficiency),
-        other => Err(CliError::Other(format!(
-            "unknown graphics preference '{other}' in runtime manifest"
-        ))),
-    }
-}
-
-fn software_policy_from_name(name: &str) -> Result<SoftwareAdapterPolicy, CliError> {
-    match name {
-        "forbid" => Ok(SoftwareAdapterPolicy::Forbid),
-        "require" => Ok(SoftwareAdapterPolicy::Require),
-        other => Err(CliError::Other(format!(
-            "unknown software adapter policy '{other}' in runtime manifest"
-        ))),
+fn validate_manifest_software_adapter(policy: SoftwareAdapterPolicy) -> Result<SoftwareAdapterPolicy, CliError> {
+    match policy {
+        SoftwareAdapterPolicy::Forbid | SoftwareAdapterPolicy::Require => Ok(policy),
+        SoftwareAdapterPolicy::Allow => Err(CliError::Other(
+            "unknown software adapter policy 'allow' in runtime manifest".to_string(),
+        )),
     }
 }
 

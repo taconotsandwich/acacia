@@ -8,11 +8,12 @@ use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as Animat
 use acacia_behavior::BehaviorGraph;
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::AssetId;
+use acacia_core::DiagnosticSeverity;
 use acacia_editor::host::EditorHost;
 use acacia_editor::presentation::options::filter_assets_by_kind;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
-use acacia_graph::{DiagnosticSeverity, GraphValue};
+use acacia_graph::GraphValue;
 use acacia_graph_editor::graph_authoring::GraphImportState;
 use acacia_graph_editor::session::GraphEditing;
 

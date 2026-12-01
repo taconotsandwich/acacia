@@ -1,6 +1,6 @@
 use acacia_core::Rect;
+use acacia_ui_api::UiFillRule;
 use acacia_ui_paint::UiPathVertex;
-use acacia_ui_style::FillRule;
 use lyon_tessellation::{
     BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions, StrokeTessellator,
     StrokeVertex, VertexBuffers,
@@ -120,7 +120,7 @@ const SIDE_PROBE: f32 = 0.01;
 /// and a translucent fill stays even up to its edge.
 pub(super) fn fill_path(
     data: &str,
-    rule: FillRule,
+    rule: UiFillRule,
     origin: [f32; 2],
     color: [f32; 4],
 ) -> Result<Vec<UiPathVertex>, String> {
@@ -133,7 +133,7 @@ pub(super) fn fill_path(
 /// The fill of the closed polygons `contours`, as `fill_path` paints it.
 pub(super) fn fill_contours(
     contours: &[Vec<Point>],
-    rule: FillRule,
+    rule: UiFillRule,
     origin: [f32; 2],
     color: [f32; 4],
 ) -> Result<Vec<UiPathVertex>, String> {
@@ -148,8 +148,8 @@ pub(super) fn fill_contours(
         outline.end(true);
     }
     let options = FillOptions::tolerance(PATH_TOLERANCE).with_fill_rule(match rule {
-        FillRule::NonZero => lyon_tessellation::FillRule::NonZero,
-        FillRule::EvenOdd => lyon_tessellation::FillRule::EvenOdd,
+        UiFillRule::NonZero => lyon_tessellation::FillRule::NonZero,
+        UiFillRule::EvenOdd => lyon_tessellation::FillRule::EvenOdd,
     });
     let mut mesh: VertexBuffers<Point, u32> = VertexBuffers::new();
     FillTessellator::new()
@@ -211,7 +211,7 @@ pub(super) fn flatten(path: &Path) -> Vec<Vec<Point>> {
 /// The fringe outside every edge, each corner it turns away from rounded,
 /// emitted as triangle corners with the point on the edge each one measures
 /// its coverage from.
-fn fringe(contours: &[Vec<Point>], rule: FillRule, emit: &mut impl FnMut(Point, Point)) {
+fn fringe(contours: &[Vec<Point>], rule: UiFillRule, emit: &mut impl FnMut(Point, Point)) {
     for contour in contours {
         let count = contour.len();
         // The side of each edge the fill leaves empty, or `None` for an edge
@@ -275,7 +275,7 @@ fn fringe(contours: &[Vec<Point>], rule: FillRule, emit: &mut impl FnMut(Point, 
 }
 
 /// Whether `rule` puts `point` inside the polygons `contours`.
-fn covers(contours: &[Vec<Point>], rule: FillRule, point: Point) -> bool {
+fn covers(contours: &[Vec<Point>], rule: UiFillRule, point: Point) -> bool {
     let mut winding = 0i32;
     for contour in contours {
         for at in 0..contour.len() {
@@ -291,8 +291,8 @@ fn covers(contours: &[Vec<Point>], rule: FillRule, point: Point) -> bool {
         }
     }
     match rule {
-        FillRule::NonZero => winding != 0,
-        FillRule::EvenOdd => winding % 2 != 0,
+        UiFillRule::NonZero => winding != 0,
+        UiFillRule::EvenOdd => winding % 2 != 0,
     }
 }
 

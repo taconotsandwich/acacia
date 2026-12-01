@@ -44,9 +44,7 @@ use std::mem::{align_of, offset_of, size_of};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use acacia_dylib::export_plugin;
-use acacia_physics3d::events::{
-    CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D, TriggerEventKind3D,
-};
+use acacia_physics3d::events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 use acacia_physics3d::Rigidbody3D;
 use acacia_script_rs::{script, ScriptCtx, Update};
 
@@ -73,14 +71,6 @@ static BOUNCER_CONTACTS: AtomicUsize = AtomicUsize::new(0);
 static BUMPER_HITS: AtomicUsize = AtomicUsize::new(0);
 static BUMPER_CONTACTS: AtomicUsize = AtomicUsize::new(0);
 
-fn kind_code(kind: TriggerEventKind3D) -> u32 {
-    match kind {
-        TriggerEventKind3D::Enter => 0,
-        TriggerEventKind3D::Stay => 1,
-        TriggerEventKind3D::Exit => 2,
-    }
-}
-
 /// An exclusive script (no declared access) that polls the trigger stream every
 /// update and publishes what it saw.
 #[script]
@@ -99,7 +89,7 @@ impl Update for Watcher {
         match events.first() {
             Some(event) => {
                 TRIGGER_ENTITY.store(event.entity_a.index(), Ordering::SeqCst);
-                TRIGGER_KIND.store(kind_code(event.kind), Ordering::SeqCst);
+                TRIGGER_KIND.store(event.kind as u32, Ordering::SeqCst);
             }
             None => {
                 TRIGGER_ENTITY.store(NONE, Ordering::SeqCst);

@@ -55,7 +55,10 @@ pub use camera_rect::camera_pass_rect;
 pub use camera_source::CameraSourceKind;
 pub use capabilities::MultiviewSupport;
 pub use compile::{CompiledGraph, ResourceLifetime};
-pub use config::{FeatureConfig, PipelineConfig, RenderTargetConfig};
+pub use config::{
+    DepthRenderTargetFormat, FeatureConfig, HdrRenderTargetFormat, LdrRenderTargetFormat, PipelineConfig,
+    RenderTargetConfig,
+};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
 pub use convergence::{RenderConvergence, camera_is_converged};
 pub use depth_resolve::{DepthResolveGpu, prepare_depth_resolve_gpu};

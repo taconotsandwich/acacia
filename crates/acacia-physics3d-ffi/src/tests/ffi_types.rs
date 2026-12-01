@@ -1,4 +1,5 @@
-use crate::ffi_types::{FfiBVec3, FfiBodyType3D, FfiRigidbody3D};
+use crate::ffi_types::{FfiBVec3, FfiRigidbody3D};
+use acacia_scripting_core::FfiBodyType;
 use std::mem;
 
 #[test]
@@ -14,7 +15,7 @@ fn ffi_rigidbody_size() {
 
 #[test]
 fn ffi_body_type_sizes() {
-    assert_eq!(mem::size_of::<FfiBodyType3D>(), 1);
+    assert_eq!(mem::size_of::<FfiBodyType>(), 1);
 }
 
 #[test]

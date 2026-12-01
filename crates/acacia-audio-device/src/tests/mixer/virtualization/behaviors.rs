@@ -1,10 +1,10 @@
 use super::*;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::ConcurrencyOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::command::DuckingRamp;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_mixer::{event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use std::f32::consts::FRAC_1_SQRT_2;
 
 #[path = "behavior_streams.rs"]
@@ -107,7 +107,7 @@ fn assert_ramped_from(output: &[f32], from: usize) {
 
 struct Return {
     while_away: f64,
-    state_away: PlaybackState,
+    state_away: AudioRenderState,
     after: f64,
     output: Vec<f32>,
 }
@@ -124,7 +124,7 @@ fn away_and_back(settings: VirtualSettings) -> Return {
     let state_away = monitor.read().state;
     h.audio.stop(high, Fade::NONE).unwrap();
     let output = left(&h.render(256));
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     Return {
         while_away,
         state_away,
@@ -136,7 +136,7 @@ fn away_and_back(settings: VirtualSettings) -> Return {
 #[test]
 fn continue_returns_at_the_clock_with_no_ramp() {
     let back = away_and_back(behavior(VirtualBehavior::Continue));
-    assert_eq!(back.state_away, PlaybackState::Virtualized);
+    assert_eq!(back.state_away, AudioRenderState::Virtualized);
     assert_eq!(back.while_away, seconds(480));
     assert_eq!(back.after, seconds(736));
     for (frame, sample) in back.output.iter().enumerate() {
@@ -147,7 +147,7 @@ fn continue_returns_at_the_clock_with_no_ramp() {
 #[test]
 fn play_from_elapsed_returns_at_the_clock_behind_a_ramp() {
     let back = away_and_back(behavior(VirtualBehavior::PlayFromElapsed));
-    assert_eq!(back.state_away, PlaybackState::Virtualized);
+    assert_eq!(back.state_away, AudioRenderState::Virtualized);
     assert_eq!(back.while_away, seconds(480));
     assert_eq!(back.after, seconds(736));
     assert_ramped_from(&back.output, 480);
@@ -156,7 +156,7 @@ fn play_from_elapsed_returns_at_the_clock_behind_a_ramp() {
 #[test]
 fn play_from_beginning_holds_its_position_away_and_returns_to_the_start() {
     let back = away_and_back(behavior(VirtualBehavior::PlayFromBeginning));
-    assert_eq!(back.state_away, PlaybackState::Virtualized);
+    assert_eq!(back.state_away, AudioRenderState::Virtualized);
     assert_eq!(back.while_away, seconds(160));
     assert_eq!(back.after, seconds(256));
     assert_ramped_from(&back.output, 0);
@@ -176,9 +176,9 @@ fn a_one_shot_ends_while_away_unless_it_is_waiting_to_rewind() {
         h.render(FRAMES + 256);
         assert_eq!(h.mixer.active_voices.contains_key(&voice), !ends);
         let expected = if ends {
-            PlaybackState::Finished
+            AudioRenderState::Finished
         } else {
-            PlaybackState::Virtualized
+            AudioRenderState::Virtualized
         };
         assert_eq!(monitor.read().state, expected, "{settings:?}");
     }
@@ -190,10 +190,10 @@ fn kill_ends_a_voice_that_loses_its_slot_for_good() {
     let voice = play(&mut h, low_priority(), behavior(VirtualBehavior::Kill));
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(160);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     let high = h.tone(255);
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Evicted);
+    assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert!(!h.mixer.active_voices.contains_key(&voice));
     h.audio.stop(high, Fade::NONE).unwrap();
     assert!(h.render(160).iter().all(|sample| *sample == 0.0));
@@ -215,11 +215,11 @@ fn kill_spares_a_protected_voice_which_stays_virtual() {
     h.render(16);
     let high = h.tone(255);
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(monitor.read().state, AudioRenderState::Virtualized);
     assert_eq!(monitor.position_seconds(), seconds(32));
     h.audio.stop(high, Fade::NONE).unwrap();
     let output = left(&h.render(16));
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     for (frame, sample) in output.iter().enumerate() {
         close(*sample, at_frame(32 + frame));
     }
@@ -241,7 +241,7 @@ fn a_paused_voice_neither_dies_nor_rewinds() {
         h.audio.stop(high, Fade::NONE).unwrap();
         h.audio.resume(voice).unwrap();
         let output = left(&h.render(16));
-        assert_eq!(monitor.read().state, PlaybackState::Playing, "{settings:?}");
+        assert_eq!(monitor.read().state, AudioRenderState::Playing, "{settings:?}");
         assert_eq!(monitor.position_seconds(), seconds(176), "{settings:?}");
         close(output[15], at_frame(175));
     }
@@ -281,8 +281,8 @@ fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
     let plain_monitor = h.audio.voice_monitor(plain).unwrap();
 
     let output = left(&h.render(32));
-    assert_eq!(filtered_monitor.read().state, PlaybackState::Virtualized);
-    assert_eq!(plain_monitor.read().state, PlaybackState::Playing);
+    assert_eq!(filtered_monitor.read().state, AudioRenderState::Virtualized);
+    assert_eq!(plain_monitor.read().state, AudioRenderState::Playing);
     assert_eq!(
         h.mixer
             .spatial_voices
@@ -297,12 +297,12 @@ fn threshold_virtualizes_with_spare_slots_and_returns_when_volume_rises() {
 
     h.audio.set_volume(filtered, 1.0, Fade::NONE).unwrap();
     let output = left(&h.render(32));
-    assert_eq!(filtered_monitor.read().state, PlaybackState::Playing);
+    assert_eq!(filtered_monitor.read().state, AudioRenderState::Playing);
     close(output[20], at_frame(52) * 1.05);
 
     h.audio.set_volume(filtered, 0.05, Fade::NONE).unwrap();
     h.render(32);
-    assert_eq!(filtered_monitor.read().state, PlaybackState::Virtualized);
+    assert_eq!(filtered_monitor.read().state, AudioRenderState::Virtualized);
 }
 
 #[test]
@@ -316,7 +316,7 @@ fn a_threshold_just_under_the_volume_stays_physical() {
     let voice = play(&mut h, options, threshold(VirtualBehavior::Continue, db - 0.01));
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
 }
 
 #[test]
@@ -325,10 +325,10 @@ fn kill_ends_a_voice_under_its_threshold_with_slots_spare() {
     let voice = play(&mut h, PlayOptions::default(), threshold(VirtualBehavior::Kill, -20.0));
     let monitor = h.audio.voice_monitor(voice).unwrap();
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     h.audio.set_volume(voice, 0.01, Fade::NONE).unwrap();
     h.render(16);
-    assert_eq!(monitor.read().state, PlaybackState::Evicted);
+    assert_eq!(monitor.read().state, AudioRenderState::Evicted);
     assert!(!h.mixer.active_voices.contains_key(&voice));
 }
 

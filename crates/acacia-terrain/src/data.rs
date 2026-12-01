@@ -11,39 +11,14 @@
 //! (`tile_loader.rs`) land in the next slice; only the data types live
 //! here on the foundation branch.
 
-use acacia_core::{Asset, Resource};
+use acacia_core::{Asset, HeightmapFormat, Resource};
 use glam::UVec2;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+#[cfg(any(feature = "authoring", test))]
+use serde::Serialize;
 
 use crate::hole_mask::HoleMask;
 use crate::layer::TerrainLayer;
-
-/// On-disk encoding for the heightmap blob carried by each tile.
-///
-/// `Serialize`/`Deserialize` derives let this enum be reused by both the
-/// runtime [`TerrainData`] (in-memory, no serde traffic) and the TOML
-/// descriptor `StoredTerrainData` in `stored.rs`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum HeightmapFormat {
-    /// 16-bit unsigned normalised. Mapped to
-    /// [`TerrainData::height_range`] at sample time. Gives 65 536
-    /// discrete height levels across the vertical range.
-    R16Unorm,
-    /// 32-bit float. Stores absolute heights and bypasses the
-    /// `height_range` remap. Used for terrains with very large vertical
-    /// extent or sub-centimetre precision needs.
-    R32Float,
-}
-
-impl HeightmapFormat {
-    /// Bytes per heightmap texel.
-    pub fn bytes_per_texel(self) -> usize {
-        match self {
-            HeightmapFormat::R16Unorm => 2,
-            HeightmapFormat::R32Float => 4,
-        }
-    }
-}
 
 /// Authoring-time description of a whole terrain.
 ///
@@ -144,7 +119,8 @@ impl TerrainData {
     /// # Examples
     ///
     /// ```
-    /// use acacia_terrain::{HeightmapFormat, TerrainData};
+    /// use acacia_core::HeightmapFormat;
+    /// use acacia_terrain::TerrainData;
     /// use glam::UVec2;
     ///
     /// let data = TerrainData {

@@ -40,7 +40,7 @@ pub mod uri;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use acaciadata::{read_type_header as read_acaciadata_type_header, type_header as acaciadata_type_header};
 pub use error::AssetRegistryError;
-pub use group::{ASSET_GROUP_V1, AssetGroupCompressionV1, AssetGroupRecordV1, AssetGroupV1};
+pub use group::{ASSET_GROUP_V1, AssetGroupRecordV1, AssetGroupV1};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use group::{EncodedAssetGroupV1, encode_asset_group_v1};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

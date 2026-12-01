@@ -187,8 +187,7 @@ bitflags! {
 mod descriptors;
 
 pub use descriptors::{
-    AddressMode, BufferDescriptor, CompareFunction, FilterMode, MipmapFilterMode, SamplerBorderColor,
-    SamplerDescriptor, TextureDescriptor, TextureViewDescriptor,
+    AddressMode, BufferDescriptor, SamplerBorderColor, SamplerDescriptor, TextureDescriptor, TextureViewDescriptor,
 };
 
 #[cfg(test)]

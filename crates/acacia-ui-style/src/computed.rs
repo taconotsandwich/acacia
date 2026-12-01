@@ -1,19 +1,20 @@
 use std::sync::Arc;
 
 use acacia_curve::Ease;
+use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundRepeat,
-    BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType,
-    Corners, Cursor, Direction, Display, FillMode, FillRule, FilterList, FlexDirection, FlexWrap, FontSizeFit,
-    FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent,
-    LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
-    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle,
-    ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, Cursor,
+    Direction, Display, FillMode, FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent,
+    GridAutoFlow, GridLine, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    MaskMode, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
+    PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -215,12 +216,12 @@ pub struct ComputedStyle {
     /// How a replaced element's own image is sized inside its box, and where
     /// the sized image sits. Meaningless on an element that presents no image
     /// of its own, exactly as in CSS.
-    pub object_fit: ObjectFit,
+    pub object_fit: UiObjectFit,
     pub object_position: BackgroundPosition,
     /// How every image this element paints -- background, replaced content and
     /// border image alike -- is filtered when it is not drawn at its own pixel
     /// size.
-    pub image_rendering: ImageRendering,
+    pub image_rendering: UiImageSampler,
     pub box_shadow: Vec<BoxShadow>,
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
@@ -292,7 +293,7 @@ pub struct ComputedStyle {
     /// transparent -- no fill at all -- until one is given.
     pub fill: Color,
     /// CSS `fill-rule`: how a drawn path decides which points it encloses.
-    pub fill_rule: FillRule,
+    pub fill_rule: UiFillRule,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -302,7 +303,7 @@ pub struct ComputedStyle {
     pub backdrop_filter: FilterList,
     /// CSS `mix-blend-mode`: how this box's drawn subtree, filtered and
     /// masked, is laid onto what lies beneath it.
-    pub mix_blend_mode: BlendMode,
+    pub mix_blend_mode: UiBlendMode,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -429,9 +430,9 @@ impl Default for ComputedStyle {
             background_position: BackgroundPosition::default(),
             background_repeat: BackgroundRepeat::default(),
             background_clip: BackgroundBox::default(),
-            object_fit: ObjectFit::default(),
+            object_fit: UiObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
-            image_rendering: ImageRendering::default(),
+            image_rendering: UiImageSampler::default(),
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 
@@ -453,10 +454,10 @@ impl Default for ComputedStyle {
             mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),
             fill: Color::TRANSPARENT,
-            fill_rule: FillRule::default(),
+            fill_rule: UiFillRule::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
-            mix_blend_mode: BlendMode::Normal,
+            mix_blend_mode: UiBlendMode::Normal,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

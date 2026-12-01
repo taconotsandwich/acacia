@@ -3,12 +3,13 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_core::{CompareFunction, ShaderBackend};
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CloudQuality, SkyFeature};
 use acacia_render::{RenderFeature, RenderGraph, RenderTargetSettings};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec3, Vec4};
 

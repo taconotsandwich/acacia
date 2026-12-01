@@ -16,7 +16,7 @@ fn integration_load_through_server() {
     server.add_catalog(catalog);
     let handle = server.load_from_bytes::<Texture>(id, &png_bytes);
 
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     let img = handle.get().unwrap();
     assert_eq!(img.width, 2);
     assert_eq!(img.height, 2);

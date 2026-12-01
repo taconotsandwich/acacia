@@ -27,7 +27,7 @@ fn typed_image_settings_builder_returns_the_complete_contract() {
         513,
         256.0,
         [-10.0, 90.0],
-        TerrainImageFormat::R32Float,
+        HeightmapFormat::R32Float,
         [-10.0, 90.0],
         [2, 3],
         vec!["splat.png".to_string()],
@@ -39,7 +39,7 @@ fn typed_image_settings_builder_returns_the_complete_contract() {
     .unwrap();
 
     assert_eq!(settings.tile_coordinates, [2, 3]);
-    assert_eq!(settings.format, TerrainImageFormat::R32Float);
+    assert_eq!(settings.format, HeightmapFormat::R32Float);
     assert_eq!(settings.splatmaps, ["splat.png"]);
 }
 
@@ -49,7 +49,7 @@ fn typed_image_settings_builder_validates_the_complete_contract() {
         513,
         256.0,
         [0.0, 1.0],
-        TerrainImageFormat::R16Unorm,
+        HeightmapFormat::R16Unorm,
         [0.0, 1.0],
         [0, 0],
         Vec::new(),
@@ -76,7 +76,7 @@ fn import_settings_resolution_grid_matches_the_runtime_loader() {
             resolution,
             256.0,
             [0.0, 1.0],
-            TerrainImageFormat::R16Unorm,
+            HeightmapFormat::R16Unorm,
             [0.0, 1.0],
             [0, 0],
             Vec::new(),

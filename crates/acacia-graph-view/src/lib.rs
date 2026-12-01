@@ -27,14 +27,13 @@ pub use ids::{
 pub use loader::{GraphViewLoader, GraphViewPlugin};
 pub use model::{
     GraphView, GraphViewDescriptor, GraphViewEdge, GraphViewElementRef, GraphViewEndpoint, GraphViewGroup,
-    GraphViewNode, GraphViewNote, GraphViewPort, GraphViewPortCapacity, GraphViewPortDirection, GraphViewVariable,
-    GraphViewVariableScope,
+    GraphViewNode, GraphViewNote, GraphViewPort, GraphViewVariable,
 };
 pub use payload::{
     RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode,
     RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
 };
 pub use state::{
-    GraphViewDiagnosticSeverity, GraphViewExecutionStatus, GraphViewRuntimeDiagnostic, GraphViewSelectionMode,
-    GraphViewState, GraphViewStateError, GraphViewTelemetry,
+    GraphViewExecutionStatus, GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewState, GraphViewStateError,
+    GraphViewTelemetry,
 };

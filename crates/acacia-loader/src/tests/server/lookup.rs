@@ -43,7 +43,7 @@ fn load_missing_catalog_entry_fails() {
     server.register_loader(TextLoader);
 
     let handle = server.load::<TextAsset>(AssetId::new());
-    assert_eq!(handle.state(), HandleState::Failed);
+    assert_eq!(handle.state(), AssetState::Failed);
 }
 
 #[test]

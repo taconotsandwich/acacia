@@ -5,17 +5,18 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{ReplicationBridgeRole, ReplicationBridgeSession};
+use super::super::bridge::ReplicationBridgeSession;
 use super::super::ecs_ir_client::EcsIrClientReplication;
 use super::super::ecs_ir_server::EcsIrServerReplication;
 use super::super::ecs_ir_wire::{EcsIrAck, EcsIrMessage};
 use super::super::schema::{SchemaGeneration, ScriptSchemaAccept, ScriptSchemaHandshake};
 use super::super::script::ScriptReplicationCatalog;
 use super::status::EcsIrReplicationStatus;
+use crate::core::net::SessionRole;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct SessionIdentity {
-    pub(super) role: ReplicationBridgeRole,
+    pub(super) role: SessionRole,
     pub(super) generation: u64,
 }
 
@@ -145,9 +146,8 @@ pub(super) struct EcsIrRuntimeState {
 impl Resource for EcsIrRuntimeState {}
 
 impl EcsIrRuntimeState {
-    pub(super) fn role(&self) -> ReplicationBridgeRole {
-        self.session
-            .map_or(ReplicationBridgeRole::Offline, |session| session.role)
+    pub(super) fn role(&self) -> SessionRole {
+        self.session.map_or(SessionRole::Offline, |session| session.role)
     }
 
     pub(super) fn ready_peers(&self) -> Vec<ConnectionId> {

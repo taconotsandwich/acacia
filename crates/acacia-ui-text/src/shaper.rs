@@ -1,11 +1,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use acacia_ui_style::{Direction, FontStyle};
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Weight, Wrap};
 
 use crate::decoration;
-use crate::direction::{self, Direction, is_direction_mark};
+use crate::direction::{self, is_direction_mark};
 use crate::ellipsis::{self, Elision, LineOverflow};
-use crate::font_system::{FontStyle, FontSystem};
+use crate::font_system::{FontSystem, font_style_attribute};
 use crate::line_break::{BreakPolicy, LineBreaks, is_word_joiner, suppress_word_opportunities};
 use crate::prepared_text::PreparedText;
 use crate::shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
@@ -138,7 +139,7 @@ impl TextShaper {
         if let Some(w) = attributes.weight {
             attrs = attrs.weight(Weight(w));
         }
-        attrs = attrs.style(style.attribute());
+        attrs = attrs.style(font_style_attribute(style));
         let joined = keep_all_text(text, attributes.breaks);
         let text = joined.as_ref().unwrap_or(text);
         let directed = direction::directed_text(text, attributes.direction, true);
@@ -234,7 +235,7 @@ impl TextShaper {
         for ((span, text), (family, style)) in spans.iter().zip(&texts).zip(&faces) {
             let mut attrs = Attrs::new()
                 .weight(Weight(span.weight))
-                .style(style.attribute())
+                .style(font_style_attribute(*style))
                 .metadata(span.metadata)
                 .metrics(Metrics::new(span.font_size, span.line_height));
             if let Some(name) = family.as_deref() {

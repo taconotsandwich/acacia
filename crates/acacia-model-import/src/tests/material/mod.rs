@@ -1,5 +1,6 @@
 use super::*;
-use crate::document::{MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap, TextureSampler};
+use crate::document::{MaterialExt, MaterialSamplers, TextureSampler};
+use acacia_core::{FilterMode, TextureWrapMode};
 
 /// Decode a compiled material artifact the way every loader does. A
 /// material the importer wrote as source text fails here, as it fails in
@@ -89,18 +90,18 @@ fn writes_extensions_only_when_set_and_samplers_inline() {
             emissive_strength: Some(2.0),
             samplers: MaterialSamplers {
                 base_color: Some(TextureSampler {
-                    wrap_u: SamplerWrap::Clamp,
-                    wrap_v: SamplerWrap::Mirror,
-                    mag: SamplerFilter::Nearest,
-                    min: SamplerFilter::Linear,
-                    mip: SamplerFilter::Nearest,
+                    wrap_u: TextureWrapMode::Clamp,
+                    wrap_v: TextureWrapMode::Mirror,
+                    mag: FilterMode::Nearest,
+                    min: FilterMode::Linear,
+                    mip: FilterMode::Nearest,
                 }),
                 clearcoat: Some(TextureSampler {
-                    wrap_u: SamplerWrap::Mirror,
-                    wrap_v: SamplerWrap::Clamp,
-                    mag: SamplerFilter::Linear,
-                    min: SamplerFilter::Nearest,
-                    mip: SamplerFilter::Linear,
+                    wrap_u: TextureWrapMode::Mirror,
+                    wrap_v: TextureWrapMode::Clamp,
+                    mag: FilterMode::Linear,
+                    min: FilterMode::Nearest,
+                    mip: FilterMode::Linear,
                 }),
                 ..MaterialSamplers::default()
             },

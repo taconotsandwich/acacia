@@ -1,6 +1,8 @@
+use acacia_core::{CompareFunction, FilterMode};
+
 use super::{
-    AddressMode, BufferUsages, CompareFunction, Extent3d, FilterMode, MemoryIntent, MipmapFilterMode,
-    SamplerBorderColor, TextureAspect, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
+    AddressMode, BufferUsages, Extent3d, MemoryIntent, SamplerBorderColor, TextureAspect, TextureDimension,
+    TextureFormat, TextureUsages, TextureViewDimension,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -115,7 +117,7 @@ pub struct SamplerDescriptor<'a> {
     pub address_mode_w: AddressMode,
     pub mag_filter: FilterMode,
     pub min_filter: FilterMode,
-    pub mipmap_filter: MipmapFilterMode,
+    pub mipmap_filter: FilterMode,
     pub lod_min_clamp: f32,
     pub lod_max_clamp: f32,
     pub compare: Option<CompareFunction>,
@@ -151,7 +153,7 @@ impl Default for SamplerDescriptor<'_> {
             address_mode_w: AddressMode::ClampToEdge,
             mag_filter: FilterMode::Nearest,
             min_filter: FilterMode::Nearest,
-            mipmap_filter: MipmapFilterMode::Nearest,
+            mipmap_filter: FilterMode::Nearest,
             lod_min_clamp: 0.0,
             lod_max_clamp: 32.0,
             compare: None,

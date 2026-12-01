@@ -2,6 +2,7 @@ use crate::FadeState;
 use crate::MixerEngine;
 use acacia_audio_clock::DspClock;
 use acacia_audio_clock::Fade;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
@@ -12,7 +13,6 @@ use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 use acacia_audio_spatial::spatial::doppler::doppler_pitch;
 use acacia_audio_spatial::spatial::panning::compute_pan_angle;
 use acacia_audio_spatial::spatial::panning::constant_power_pan;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::voice::source::VoiceSource;
@@ -140,9 +140,9 @@ fn voice_scoring_and_stealing_8_voices_4_slots() {
         assert_eq!(
             monitor.read().state,
             if index < 4 {
-                PlaybackState::Playing
+                AudioRenderState::Playing
             } else {
-                PlaybackState::Virtualized
+                AudioRenderState::Virtualized
             }
         );
     }
@@ -235,13 +235,13 @@ fn voice_stealing_promotes_new_high_priority() {
     let near = start_spatial_voice(&mut mixer, 0, Vec3::X, 10, 1.0);
     let farther = start_spatial_voice(&mut mixer, 1, Vec3::X * 2.0, 10, 1.0);
     mixer.render(&mut [0.0; 16], 8, 2, 48_000);
-    assert_eq!(near.read().state, PlaybackState::Playing);
-    assert_eq!(farther.read().state, PlaybackState::Playing);
+    assert_eq!(near.read().state, AudioRenderState::Playing);
+    assert_eq!(farther.read().state, AudioRenderState::Playing);
     let high = start_spatial_voice(&mut mixer, 2, Vec3::X * 50.0, 255, 1.0);
     mixer.render(&mut [0.0; 16], 8, 2, 48_000);
-    assert_eq!(near.read().state, PlaybackState::Playing);
-    assert_eq!(farther.read().state, PlaybackState::Virtualized);
-    assert_eq!(high.read().state, PlaybackState::Playing);
+    assert_eq!(near.read().state, AudioRenderState::Playing);
+    assert_eq!(farther.read().state, AudioRenderState::Virtualized);
+    assert_eq!(high.read().state, AudioRenderState::Playing);
 }
 
 #[cfg(feature = "wav")]
@@ -340,14 +340,14 @@ fn two_hundred_play_voice_one_shots() {
     assert_eq!(
         monitors
             .iter()
-            .filter(|m| m.read().state == PlaybackState::Playing)
+            .filter(|m| m.read().state == AudioRenderState::Playing)
             .count(),
         64
     );
     assert_eq!(
         monitors
             .iter()
-            .filter(|m| m.read().state == PlaybackState::Virtualized)
+            .filter(|m| m.read().state == AudioRenderState::Virtualized)
             .count(),
         136
     );

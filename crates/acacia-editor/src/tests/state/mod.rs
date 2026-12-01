@@ -477,12 +477,12 @@ fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
         full_name.rsplit('.').next().unwrap_or(full_name).to_string(),
         1,
         0,
-        ScriptDimension::General,
+        NodeDimension::General,
     )
     .unwrap()
 }
 
-fn behavior_with_dimension(dimension: ScriptDimension) -> ScriptBehaviorEntry {
+fn behavior_with_dimension(dimension: NodeDimension) -> ScriptBehaviorEntry {
     ScriptBehaviorEntry::managed("Game.Sample".to_string(), "Sample".to_string(), 1, 0, dimension).unwrap()
 }
 

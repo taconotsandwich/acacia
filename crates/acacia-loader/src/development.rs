@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, PackCompression};
 
-use crate::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use crate::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use crate::error::AssetError;
 use crate::provider::AssetProvider;
 
@@ -47,7 +47,7 @@ impl DevelopmentCatalog {
         let group = GroupDescriptor {
             id: group_id,
             file: cache_file.to_string(),
-            compression: Compression::None,
+            compression: PackCompression::None,
             always_loaded: false,
         };
         let gi = self.groups.len();

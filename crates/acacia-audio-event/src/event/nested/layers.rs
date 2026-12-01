@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_loader::HandleState;
+use acacia_core::AssetState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTick};
 use crate::event::tick::VoiceControls;
@@ -42,7 +42,7 @@ impl AudioEvents {
         }
         let mut loaded = [const { None }; MAX_GROUP_VOICES];
         for (slot, handle) in loaded.iter_mut().zip(&*pending) {
-            if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+            if matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
                 return Err(AudioError::InvalidEvent(
                     handle
                         .error()

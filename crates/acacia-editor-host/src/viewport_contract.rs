@@ -182,14 +182,6 @@ pub struct ImportedAssetRefresh {
     pub materials: usize,
 }
 
-/// The transform gizmo the Viewport shows for the active tool.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GizmoTool {
-    Move,
-    Rotate,
-    Scale,
-}
-
 /// A world-space game-UI canvas, as the World View places and picks it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WorldSpaceCanvas {

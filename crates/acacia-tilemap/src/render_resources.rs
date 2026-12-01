@@ -85,9 +85,9 @@ impl TilemapRenderResources {
         )?;
         let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
             label: Some("acacia.render2d.sampler"),
-            mag_filter: acacia_gpu::api::FilterMode::Nearest,
-            min_filter: acacia_gpu::api::FilterMode::Nearest,
-            mipmap_filter: acacia_gpu::api::MipmapFilterMode::Nearest,
+            mag_filter: acacia_core::FilterMode::Nearest,
+            min_filter: acacia_core::FilterMode::Nearest,
+            mipmap_filter: acacia_core::FilterMode::Nearest,
             ..Default::default()
         })?;
 

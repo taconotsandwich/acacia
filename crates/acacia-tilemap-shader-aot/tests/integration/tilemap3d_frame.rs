@@ -8,16 +8,17 @@ use std::{
 };
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_core::AssetState;
+use acacia_core::ShaderBackend;
 use acacia_core::{Asset, AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, RenderLayers};
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
+use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{Camera3D, MaterialId, Projection, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
-use acacia_shader_aot::ShaderBackend;
 use acacia_tilemap::tilemap3d::{
     CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
     TilemapPlugin3D, TilemapRenderPlugin3D, Tileset3D,
@@ -74,12 +75,12 @@ fn load_cube(server: &mut AssetServer, id: AssetId) {
     server.add_provider(provider);
     let handle = server.load::<Mesh>(id);
     let deadline = Instant::now() + Duration::from_secs(5);
-    while handle.state() == HandleState::Loading {
+    while handle.state() == AssetState::Loading {
         assert!(Instant::now() < deadline, "mesh load timed out");
         server.process_dependencies();
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_eq!(handle.state(), HandleState::Loaded, "{:?}", handle.error());
+    assert_eq!(handle.state(), AssetState::Loaded, "{:?}", handle.error());
 }
 
 fn tile(id: u32, mesh: AssetId, material: AssetId, transform: Affine3A) -> TileDef3D {

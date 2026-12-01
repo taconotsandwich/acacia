@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_app::App;
+use acacia_core::CompareFunction;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache,
     TextureDescriptor as StoredTextureDescriptor, TexturePool, TextureStore, api::*,

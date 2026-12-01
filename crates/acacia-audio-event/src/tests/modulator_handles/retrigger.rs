@@ -148,7 +148,7 @@ fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() 
     f.render(8192, 64);
     assert_eq!(
         f.audio.voice_monitor(f.voice).unwrap().read().state,
-        acacia_audio_voice::voice::monitor::PlaybackState::Finished
+        acacia_audio_core::AudioRenderState::Finished
     );
 }
 

@@ -1,11 +1,12 @@
 use super::*;
+use acacia_core::PhysicsEventPhase;
 
 #[test]
 fn collision_event_with_contacts() {
     let e = CollisionEvent3D {
         entity_a: Entity::new(1, 1),
         entity_b: Entity::new(2, 1),
-        kind: CollisionEventKind3D::Enter,
+        kind: PhysicsEventPhase::Enter,
         contact_points: SmallVec::from_vec(vec![ContactPoint3D {
             position: Vec3::new(0.0, 1.0, 0.0),
             normal: Vec3::Y,
@@ -19,8 +20,8 @@ fn collision_event_with_contacts() {
 }
 
 #[test]
-fn trigger_event_kinds() {
-    assert_ne!(TriggerEventKind3D::Enter, TriggerEventKind3D::Exit);
+fn trigger_event_phases() {
+    assert_ne!(PhysicsEventPhase::Enter, PhysicsEventPhase::Exit);
 }
 
 #[test]

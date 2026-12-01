@@ -11,11 +11,11 @@ use acacia_ecs::World;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
+use acacia_ui_api::{UiBlendMode, UiImageSampler};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::UiOverlayFeature;
-use acacia_ui_paint::instance::UiImageSampler;
-use acacia_ui_paint::{UiBlendMode, UiColorMatrix, UiEffect, UiLayerId};
+use acacia_ui_paint::{UiColorMatrix, UiEffect, UiLayerId};
 
 const TARGET: u32 = 128;
 

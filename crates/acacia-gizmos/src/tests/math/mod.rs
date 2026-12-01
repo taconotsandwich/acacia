@@ -43,11 +43,11 @@ fn test_view_projection() -> Mat4 {
 
 #[test]
 fn tool_and_axis_string_mappings_are_closed() {
-    assert_eq!(GizmoTool::from_str("rotate"), GizmoTool::Rotate);
-    assert_eq!(GizmoTool::from_str("scale"), GizmoTool::Scale);
-    assert_eq!(GizmoTool::from_str("move"), GizmoTool::Move);
-    assert_eq!(GizmoTool::from_str("ROTATE"), GizmoTool::Move);
-    assert_eq!(GizmoTool::from_str("unknown"), GizmoTool::Move);
+    assert_eq!(gizmo_tool_from_str("rotate"), GizmoTool::Rotate);
+    assert_eq!(gizmo_tool_from_str("scale"), GizmoTool::Scale);
+    assert_eq!(gizmo_tool_from_str("move"), GizmoTool::Move);
+    assert_eq!(gizmo_tool_from_str("ROTATE"), GizmoTool::Move);
+    assert_eq!(gizmo_tool_from_str("unknown"), GizmoTool::Move);
 
     for (input, expected) in [
         ("x", GizmoAxis::X),

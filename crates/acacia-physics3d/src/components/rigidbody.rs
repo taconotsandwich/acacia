@@ -1,19 +1,12 @@
+use acacia_core::BodyType;
 use acacia_ecs::Component;
 use glam::BVec3;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub enum BodyType3D {
-    #[default]
-    Dynamic,
-    Kinematic,
-    Static,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct Rigidbody3D {
-    pub body_type: BodyType3D,
+    pub body_type: BodyType,
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,
@@ -26,7 +19,7 @@ pub struct Rigidbody3D {
 impl Default for Rigidbody3D {
     fn default() -> Self {
         Self {
-            body_type: BodyType3D::Dynamic,
+            body_type: BodyType::Dynamic,
             gravity_scale: 1.0,
             linear_damping: 0.0,
             angular_damping: 0.05,

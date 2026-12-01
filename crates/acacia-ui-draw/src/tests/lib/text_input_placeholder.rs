@@ -96,12 +96,13 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
 
 #[test]
 fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
-    use acacia_loader::{AssetError, Handle, HandleState};
+    use acacia_core::AssetState;
+    use acacia_loader::{AssetError, Handle };
     use acacia_ui_text::Font;
     for terminal in [
-        HandleState::Loaded,
-        HandleState::Failed,
-        HandleState::Missing,
+        AssetState::Loaded,
+        AssetState::Failed,
+        AssetState::Missing,
     ] {
         let (mut world, entity) = input_canvas(PLACEHOLDER_DOC, 300, 100);
         let input = node_index(&world, entity, "#f");
@@ -119,17 +120,17 @@ fn settled_unsuccessful_fonts_invalidate_the_pending_placeholder_shape() {
         let faces = world.get_resource::<FontSystem>().unwrap().face_count();
 
         let settled = match terminal {
-            HandleState::Loaded => handle.set_loaded(Font {
+            AssetState::Loaded => handle.set_loaded(Font {
                 bytes: Vec::new(),
                 family: String::new(),
                 weight: 400,
-                style: acacia_ui_text::FontStyle::Normal,
+                style: acacia_ui_style::FontStyle::Normal,
                 stretch: Default::default(),
             }),
-            HandleState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
+            AssetState::Failed => handle.set_failed(std::sync::Arc::new(AssetError::Deserialize(
                 "invalid font".into(),
             ))),
-            HandleState::Missing => handle.set_missing(),
+            AssetState::Missing => handle.set_missing(),
             _ => unreachable!(),
         };
         assert!(settled);

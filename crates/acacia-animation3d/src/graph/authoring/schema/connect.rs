@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
-use acacia_graph::{ConnectionDecision, ConnectionEnd, GraphDocument, NodeId, PortDirection};
+use acacia_core::PortDirection;
+use acacia_graph::{ConnectionDecision, ConnectionEnd, GraphDocument, NodeId};
 
 /// Whether an author may draw a pose edge from `output` to `input`. Port
 /// capacity stays with graph transactions, which see the whole edit; this

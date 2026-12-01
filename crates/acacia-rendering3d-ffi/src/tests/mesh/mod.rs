@@ -1,6 +1,7 @@
 use super::*;
+use acacia_core::AssetState;
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_mesh::encode_mesh;
 use acacia_mesh::{Mesh, MeshLoader, VertexFormat};
 use acacia_scripting_core::StatusCode;
@@ -31,7 +32,7 @@ fn create_primitive_registers_renderable_mesh() {
         scope.with_mut(|world| {
             let server = world.get_resource::<AssetServer>().unwrap();
             let handle = server.get_handle::<Mesh>(asset_id).expect("handle exists");
-            assert_eq!(handle.state(), HandleState::Loaded);
+            assert_eq!(handle.state(), AssetState::Loaded);
             let mesh = handle.get().expect("mesh loaded");
             assert_eq!(mesh.vertex_count(), 24);
             assert_eq!(mesh.index_count(), 36);
@@ -55,7 +56,7 @@ fn create_primitive_sphere_uses_subdivisions() {
             let handle = server
                 .get_handle::<Mesh>(AssetId::from_uuid(id))
                 .expect("handle exists");
-            assert_eq!(handle.state(), HandleState::Loaded);
+            assert_eq!(handle.state(), AssetState::Loaded);
             assert_eq!(handle.get().unwrap().vertex_count(), (16 + 1) * (8 + 1));
         });
     })
@@ -145,7 +146,7 @@ fn create_from_data_round_trips_geometry_and_bounds() {
             let handle = server
                 .get_handle::<Mesh>(AssetId::from_uuid(id))
                 .expect("handle exists");
-            assert_eq!(handle.state(), HandleState::Loaded);
+            assert_eq!(handle.state(), AssetState::Loaded);
             let mesh = handle.get().expect("mesh loaded");
             assert_eq!(mesh.vertex_count(), 3);
             assert_eq!(mesh.index_count(), 3);

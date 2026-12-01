@@ -2,6 +2,7 @@ use crate::*;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
+use acacia_audio_core::AudioRenderState;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
@@ -20,7 +21,7 @@ use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
-    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::source::VoiceState,
+    voice::monitor::VoiceStatus, voice::source::VoiceState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
@@ -226,12 +227,12 @@ fn compensation_keeps_short_voice_alive_until_its_delay_drains() {
     let voice = h.play(&[0.25], 0, false);
     let monitor = h.audio.voice_monitor(voice).unwrap();
     assert_eq!(h.render::<8>(), [0.0; 8]);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(h.render::<3>(), [0.25, 0.0, 0.0]);
     assert_eq!(
         monitor.read(),
         VoiceStatus {
-            state: PlaybackState::Finished,
+            state: AudioRenderState::Finished,
             dsp_sample: 9
         }
     );

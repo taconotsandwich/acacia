@@ -5,7 +5,7 @@ fn default_values() {
     let config = PlayerConfig::default();
     assert_eq!(config.default_width, 1920);
     assert_eq!(config.default_height, 1080);
-    assert_eq!(config.fullscreen_mode, FullscreenMode::Windowed);
+    assert_eq!(config.fullscreen_mode, WindowMode::Windowed);
     assert!(config.resizable);
     assert!(!config.transparent);
     assert!(config.decorations);
@@ -60,7 +60,7 @@ fn settings_provider_from_value_table_full() {
     let config = PlayerConfig {
         default_width: 2560,
         default_height: 1440,
-        fullscreen_mode: FullscreenMode::Exclusive,
+        fullscreen_mode: WindowMode::Exclusive,
         resizable: false,
         transparent: true,
         decorations: false,
@@ -97,7 +97,7 @@ fn settings_provider_from_value_table_partial() {
     assert!(!config.vsync);
     // Default values preserved
     assert_eq!(config.default_height, 1080);
-    assert_eq!(config.fullscreen_mode, FullscreenMode::Windowed);
+    assert_eq!(config.fullscreen_mode, WindowMode::Windowed);
     assert!(config.resizable);
     assert_eq!(config.target_frame_rate, -1);
     assert_eq!(config.frame_update_mode, FrameUpdateMode::Continuous);
@@ -117,7 +117,7 @@ fn settings_provider_round_trip() {
     let config = PlayerConfig {
         default_width: 3840,
         default_height: 2160,
-        fullscreen_mode: FullscreenMode::Borderless,
+        fullscreen_mode: WindowMode::Borderless,
         resizable: false,
         transparent: true,
         decorations: false,
@@ -150,7 +150,7 @@ fn settings_provider_has_no_companion() {
 #[test]
 fn enum_serde_lowercase() {
     let config = PlayerConfig {
-        fullscreen_mode: FullscreenMode::Borderless,
+        fullscreen_mode: WindowMode::Borderless,
         color_space: ColorSpace::Gamma,
         default_cursor_lock_mode: CursorLockMode::Locked,
         web_canvas_resize_policy: WebCanvasResizePolicy::Project,

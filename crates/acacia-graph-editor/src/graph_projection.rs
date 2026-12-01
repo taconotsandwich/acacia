@@ -10,12 +10,11 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
-use acacia_core::Rect;
+use acacia_core::{PortDirection, Rect};
 #[cfg(test)]
 use acacia_graph::GraphValue;
 use acacia_graph::{
-    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphSchema, GroupId, NodeId, NoteId,
-    PortDirection, PortId,
+    DescriptorKey, EdgeId, GraphDocument, GraphElementId, GraphNode, GraphSchema, GroupId, NodeId, NoteId, PortId,
 };
 use uuid::Uuid;
 

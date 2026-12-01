@@ -330,7 +330,7 @@ fn integration_load_through_server() {
     let id = AssetId::new();
     let handle = server.load_from_bytes::<Mesh>(id, &bytes);
 
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     assert_eq!(handle.get().unwrap().vertex_count(), 3);
 }
 

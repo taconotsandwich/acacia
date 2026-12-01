@@ -69,7 +69,7 @@ fn frame_graph_compiles_with_skybox() {
 #[test]
 fn skybox_depth_test_keeps_geometry_in_front() {
     let state = skybox_depth_stencil(acacia_gpu::api::TextureFormat::Depth32Float);
-    assert_eq!(state.depth_compare, Some(acacia_gpu::api::CompareFunction::LessEqual));
+    assert_eq!(state.depth_compare, Some(acacia_core::CompareFunction::LessEqual));
     assert_eq!(state.depth_write_enabled, Some(false));
 }
 

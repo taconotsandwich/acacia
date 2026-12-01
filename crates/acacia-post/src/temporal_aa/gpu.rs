@@ -2,11 +2,12 @@
 //! resolves with: the scene colour, the history, the view's depth, its
 //! motion, a linear sampler, the parameters and its reactive pixels.
 
+use acacia_core::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FilterMode,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    Sampler, SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
+    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ColorTargetState, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
+    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
     TextureViewDescriptor, TextureViewDimension, VertexState,
 };
 use acacia_gpu::{

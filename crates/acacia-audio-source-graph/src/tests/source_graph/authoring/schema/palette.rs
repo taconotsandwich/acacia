@@ -2,10 +2,11 @@
 //! with the pins it declares.
 
 use acacia_core::AssetId;
+use acacia_core::PortDirection;
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphDiagnostics,
     GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphSchemaProvider, GraphSourceDocument,
-    GraphTargetProfile, GraphValue, PortDirection, descriptor,
+    GraphTargetProfile, GraphValue, descriptor,
 };
 
 use super::{AudioGraphSchema, Keys};

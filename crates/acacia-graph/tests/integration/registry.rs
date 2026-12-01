@@ -98,9 +98,10 @@ fn schema_registry_rejects_two_providers_for_one_domain() {
 
 #[test]
 fn instantiated_nodes_keep_schema_contracts_and_can_be_connected() {
+    use acacia_core::{PortCapacity, PortDirection};
     use acacia_graph::{
-        EdgeId, GraphEdge, GraphId, GraphValue, PortCapacity, PortDescriptor, PortDirection, PortFlags,
-        PortOrientation, PropertyDescriptor, validate_core,
+        EdgeId, GraphEdge, GraphId, GraphValue, PortDescriptor, PortFlags, PortOrientation, PropertyDescriptor,
+        validate_core,
     };
 
     let mut definition = node_descriptor("Blend");
@@ -248,7 +249,8 @@ fn instantiation_places_nodes_only_under_declared_semantic_parents() {
 
 #[test]
 fn instantiation_rejects_dynamic_ports_outside_the_dynamic_port_policy() {
-    use acacia_graph::{NodeInstantiateError, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation};
+    use acacia_core::{PortCapacity, PortDirection};
+    use acacia_graph::{NodeInstantiateError, PortDescriptor, PortFlags, PortOrientation};
 
     for (policy, input, output) in [
         (DynamicPortPolicy::None, false, false),

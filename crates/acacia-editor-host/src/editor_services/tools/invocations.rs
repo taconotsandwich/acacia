@@ -1,10 +1,8 @@
+use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerEvent, ToolPointerPhase, ToolResponse};
 use serde_json::{Value, json};
 
 use super::{EditorServices, ExtensionProvider, managed_editor};
-use crate::{
-    managed_editor::{ToolModifiers, ToolPointer, ToolPointerPhase, ToolResponse},
-    viewport_contract::{ToolShape, ToolView},
-};
+use crate::viewport_contract::{ToolShape, ToolView};
 
 fn modifiers(value: ToolModifiers) -> Value {
     json!({"shift": value.shift, "control": value.control, "alt": value.alt, "meta": value.meta})
@@ -19,7 +17,11 @@ fn response(value: Value) -> Result<ToolResponse, String> {
     }
 }
 
-fn invoke_tool_pointer(services: &EditorServices, id: &str, pointer: &ToolPointer) -> Result<ToolResponse, String> {
+fn invoke_tool_pointer(
+    services: &EditorServices,
+    id: &str,
+    pointer: &ToolPointerEvent,
+) -> Result<ToolResponse, String> {
     let provider = services.extension_invocations.borrow().tool(id)?;
     match provider {
         ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
@@ -57,12 +59,12 @@ impl EditorServices {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointer) -> Result<ToolResponse, String> {
+    pub fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointerEvent) -> Result<ToolResponse, String> {
         invoke_tool_pointer(self, id, pointer)
     }
 
     #[cfg(not(any(test, feature = "test-support")))]
-    pub(crate) fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointer) -> Result<ToolResponse, String> {
+    pub(crate) fn invoke_tool_pointer(&self, id: &str, pointer: &ToolPointerEvent) -> Result<ToolResponse, String> {
         invoke_tool_pointer(self, id, pointer)
     }
 

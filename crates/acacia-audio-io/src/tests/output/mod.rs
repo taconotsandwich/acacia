@@ -369,10 +369,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     assert!(weak.upgrade().is_some());
     mixer.drain_reclaims();
     assert!(weak.upgrade().is_none());
-    assert_eq!(
-        monitor.read().state,
-        acacia_audio_voice::voice::monitor::PlaybackState::Stopped
-    );
+    assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Stopped);
 }
 
 #[test]

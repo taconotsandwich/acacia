@@ -1,7 +1,8 @@
+use acacia_core::DiagnosticSeverity;
 use acacia_editor_rs::EditorPluginSession;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, DiagnosticSeverity, GraphDiagnostics, GraphDocument, GraphId, GraphNode,
-    GraphSchema, GraphSchemaProvider, descriptor,
+    ConnectionDecision, ConnectionEnd, GraphDiagnostics, GraphDocument, GraphId, GraphNode, GraphSchema,
+    GraphSchemaProvider, descriptor,
 };
 use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, EditorGraphSchema};
 use acacia_shader::{ShaderGraphDescriptorKeys as Keys, shader_graph_domain};

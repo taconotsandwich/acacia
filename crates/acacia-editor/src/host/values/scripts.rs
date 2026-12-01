@@ -3,6 +3,7 @@ use crate::{
     session::{ScriptChangePolicy, ScriptReloadState},
 };
 use acacia_editor_protocol::EditorHostValue;
+use acacia_scripting_core::ScriptReloadMode;
 
 use super::object;
 
@@ -11,8 +12,8 @@ pub(crate) fn script_reload_result_value(result: &ScriptReloadResult) -> EditorH
         (
             "mode",
             match result.mode {
-                crate::play::ScriptReloadMode::Patch => "Patch",
-                crate::play::ScriptReloadMode::Full => "Full",
+                ScriptReloadMode::Patch => "Patch",
+                ScriptReloadMode::Full => "Full",
             }
             .into(),
         ),

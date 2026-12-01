@@ -43,7 +43,7 @@ impl<'a> Builder<'a> {
         &mut self,
         override_id: Option<AssetId>,
         map: &MaterialMap,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         if let Some(bound) = self.doc.bind_override_slot(&mut self.texture_by_asset, override_id) {
             return bound;
@@ -54,7 +54,7 @@ impl<'a> Builder<'a> {
     fn resolve_index(
         &mut self,
         map: &MaterialMap,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> (Option<usize>, Option<TextureSampler>) {
         let (binding, sampler) = self.bind_map_texture(map, color_space);
         match binding {
@@ -66,7 +66,7 @@ impl<'a> Builder<'a> {
     fn bind_map_texture(
         &mut self,
         map: &MaterialMap,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         let settings = self.settings;
         let Some(tex_ref) = map.texture.as_ref() else {
@@ -150,7 +150,7 @@ impl<'a> Builder<'a> {
         element_id: u32,
         bytes: Vec<u8>,
         suggested_name: Option<String>,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> usize {
         if let Some(&index) = self.texture_by_embedded.get(&element_id) {
             return index;

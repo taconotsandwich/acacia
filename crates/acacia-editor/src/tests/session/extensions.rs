@@ -83,14 +83,9 @@ fn turret_behavior() -> crate::state::ScriptBehaviorEntry {
         field.default_value = Some(acacia_api_desc::DescriptorValue(default.into()));
         field
     };
-    let mut turret = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Turret",
-        "Turret",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut turret =
+        crate::state::ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
     turret.descriptor.fields = vec![field("Count", 1), field("Doubled", 2)];
     turret
 }

@@ -17,7 +17,7 @@ pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
-    let Some(role) = crate::replication::ReplicationBridgeRole::from_u8(role) else {
+    let Some(role) = crate::core::net::SessionRole::from_u8(role) else {
         return status_invalid("invalid ECS IR replication role");
     };
     match with_replication_bridge(|bridge| bridge.restart(role).map(|_| ()).map_err(map_replication_bridge_error)) {

@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
 use acacia_asset::{AssetRegistryError, ImporterSettingValue, ImporterSettings};
+use acacia_core::{MaterialPipelineKind, TextureColorSpace};
 
 use crate::{
-    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialPipeline, MaterialSettingsFile,
-    ModelImportCapabilities, ModelImportSettings, TextureColorSpacePolicy,
+    CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
+    ModelImportSettings,
 };
 
 const DEFAULT_ANIMATION_SAMPLE_RATE: f32 = 30.0;
@@ -224,8 +225,8 @@ fn validate_model_settings(
         ));
     }
     if !settings.import_materials
-        && (settings.material_pipeline != MaterialPipeline::Pbr
-            || settings.texture_color_space != TextureColorSpacePolicy::Auto
+        && (settings.material_pipeline != MaterialPipelineKind::Pbr
+            || settings.texture_color_space.is_some()
             || !settings.textures.is_empty()
             || !settings.materials.is_empty())
     {
@@ -321,11 +322,11 @@ fn validate_strictly_decreasing_unit_interval(path: &str, values: &[f32]) -> Res
     Ok(())
 }
 
-fn decode_material_pipeline(value: &str) -> Result<MaterialPipeline, AssetRegistryError> {
+fn decode_material_pipeline(value: &str) -> Result<MaterialPipelineKind, AssetRegistryError> {
     match value {
-        "pbr" => Ok(MaterialPipeline::Pbr),
-        "unlit" => Ok(MaterialPipeline::Unlit),
-        "stylized" => Ok(MaterialPipeline::Stylized),
+        "pbr" => Ok(MaterialPipelineKind::Pbr),
+        "unlit" => Ok(MaterialPipelineKind::Unlit),
+        "stylized" => Ok(MaterialPipelineKind::Stylized),
         value => Err(invalid_setting("$.material_pipeline", value)),
     }
 }
@@ -338,11 +339,11 @@ fn decode_cubic_spline(value: &str) -> Result<CubicSplineMode, AssetRegistryErro
     }
 }
 
-fn decode_texture_color_space(value: &str) -> Result<TextureColorSpacePolicy, AssetRegistryError> {
+fn decode_texture_color_space(value: &str) -> Result<Option<TextureColorSpace>, AssetRegistryError> {
     match value {
-        "auto" => Ok(TextureColorSpacePolicy::Auto),
-        "srgb" => Ok(TextureColorSpacePolicy::Srgb),
-        "linear" => Ok(TextureColorSpacePolicy::Linear),
+        "auto" => Ok(None),
+        "srgb" => Ok(Some(TextureColorSpace::Srgb)),
+        "linear" => Ok(Some(TextureColorSpace::Linear)),
         value => Err(invalid_setting("$.texture_color_space", value)),
     }
 }

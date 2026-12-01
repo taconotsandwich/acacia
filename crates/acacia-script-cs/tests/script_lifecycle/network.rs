@@ -1,14 +1,15 @@
 use super::*;
 #[path = "network/input.rs"]
 mod input;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
+use acacia_net::SessionRole;
 use acacia_net::core::net::ConnectionId;
 use acacia_net::replication::script::discover_world_script_replication_catalog;
 use acacia_net::replication::{
     EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication, EcsIrSnapshotBatch, NetworkEntityMappings,
-    NetworkEntityRegistry, ReplicationBridgeRole, ReplicationBridgeSession, ScriptReplicationCatalog,
-    decode_ecs_ir_message,
+    NetworkEntityRegistry, ReplicationBridgeSession, ScriptReplicationCatalog, decode_ecs_ir_message,
 };
 use acacia_node::{NodeAsset, NodeFile, NodeInstanceSource, NodeInstantiationOptions};
 use acacia_script_cs::ffi::world_ptr::enter_world;
@@ -99,7 +100,7 @@ fn fixture(
     loader.register_loader(acacia_node::NodeAssetLoader);
     let bytes = acacia_node::binary::write_binary(file).unwrap();
     let handle = loader.load_from_bytes::<NodeAsset>(asset, &bytes);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     world.insert_resource(loader);
     let type_id = managed_script_type_id(ACTOR);
     enter_world(&mut world, |scope| {
@@ -191,7 +192,7 @@ fn source_process(directory: &Path) {
     let entity = spawned.load.root_entities[0];
     let handle = attach(&mut source, entity, &probe);
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+    bridge.transition(SessionRole::Server, 1).unwrap();
     bridge.connect_peer(PEER).unwrap();
     source.insert_resource(bridge.clone());
     source.insert_resource(acacia_script_time::time::TimeResource {

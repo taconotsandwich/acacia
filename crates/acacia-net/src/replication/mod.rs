@@ -71,7 +71,7 @@ pub use bridge::{
     MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, MAX_REPLICATION_BRIDGE_BYTES,
     MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS, MAX_REPLICATION_BRIDGE_PEERS,
     ReplicationBridgeBatch, ReplicationBridgeDisconnectLease, ReplicationBridgeError, ReplicationBridgeLease,
-    ReplicationBridgeRole, ReplicationBridgeSession, ReplicationBridgeStatus,
+    ReplicationBridgeSession, ReplicationBridgeStatus,
 };
 #[cfg(feature = "script-replication")]
 pub use ecs_ir_client::{EcsIrClientApplyError, EcsIrClientReplication};

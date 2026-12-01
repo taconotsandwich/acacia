@@ -5,9 +5,8 @@ use acacia_ecs::World;
 use super::ScriptRpcInbox;
 use super::{RpcTarget, ScriptRpcDirection, ScriptRpcError};
 use crate::core::net::ConnectionId;
-use crate::replication::{
-    EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeRole, ReplicationBridgeSession, network_identity,
-};
+use crate::core::net::SessionRole;
+use crate::replication::{EcsIrReplicationStatus, NetworkIdentity, ReplicationBridgeSession, network_identity};
 
 pub(crate) struct SendState<'a> {
     pub bridge: &'a ReplicationBridgeSession,
@@ -138,13 +137,13 @@ pub(crate) fn preflight(
 }
 
 fn validate_direction(
-    role: ReplicationBridgeRole,
+    role: SessionRole,
     direction: ScriptRpcDirection,
     target: Option<RpcTarget>,
 ) -> Result<(), ScriptRpcError> {
     match (role, direction, target) {
-        (ReplicationBridgeRole::Client, ScriptRpcDirection::Server, None)
-        | (ReplicationBridgeRole::Server | ReplicationBridgeRole::Host, ScriptRpcDirection::Client, Some(_)) => Ok(()),
+        (SessionRole::Client, ScriptRpcDirection::Server, None)
+        | (SessionRole::Server | SessionRole::Host, ScriptRpcDirection::Client, Some(_)) => Ok(()),
         _ => Err(ScriptRpcError::WrongDirection),
     }
 }

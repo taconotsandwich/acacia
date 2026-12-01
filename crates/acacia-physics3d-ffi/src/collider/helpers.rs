@@ -1,4 +1,5 @@
-use acacia_physics3d::{ColliderProps3D, CombineMode3D, PhysicsMaterial3D};
+use acacia_core::CombineMode;
+use acacia_physics3d::{ColliderProps3D, PhysicsMaterial3D};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands;
@@ -13,13 +14,8 @@ pub(super) const COLLIDER_CAPSULE_KEY: &str = "acacia.collider3d.capsule";
 pub(super) const COLLIDER_CYLINDER_KEY: &str = "acacia.collider3d.cylinder";
 pub(super) const COLLIDER_CONE_KEY: &str = "acacia.collider3d.cone";
 
-fn combine_mode_to_u8(mode: CombineMode3D) -> u8 {
-    match mode {
-        CombineMode3D::Average => 0,
-        CombineMode3D::Minimum => 1,
-        CombineMode3D::Maximum => 2,
-        CombineMode3D::Multiply => 3,
-    }
+fn combine_mode_to_u8(mode: CombineMode) -> u8 {
+    mode as u8
 }
 
 fn invalid_collider<T>(message: &str) -> Result<T, StatusCode> {
@@ -48,14 +44,8 @@ fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-fn u8_to_combine_mode(v: u8) -> Result<CombineMode3D, StatusCode> {
-    match v {
-        0 => Ok(CombineMode3D::Average),
-        1 => Ok(CombineMode3D::Minimum),
-        2 => Ok(CombineMode3D::Maximum),
-        3 => Ok(CombineMode3D::Multiply),
-        _ => invalid_collider("invalid collider material combine mode"),
-    }
+fn u8_to_combine_mode(v: u8) -> Result<CombineMode, StatusCode> {
+    CombineMode::from_u8(v).map_or_else(|| invalid_collider("invalid collider material combine mode"), Ok)
 }
 
 impl From<ColliderProps3D> for FfiColliderProps {

@@ -3,6 +3,14 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Rendering;
 
+/// <summary>Wrap mode codes matching Rust TextureWrapMode.</summary>
+public enum TextureWrapMode : byte
+{
+    Repeat = 0,
+    Clamp = 1,
+    Mirror = 2,
+}
+
 /// <summary>
 /// A runtime texture whose pixels can be read and written from gameplay code.
 /// Wraps a native texture handle via FFI.
@@ -27,20 +35,12 @@ public sealed class Texture : IDisposable
         RGBA8Srgb = 7,
     }
 
-    /// <summary>Filter mode codes matching Rust FilterMode.</summary>
-    public enum FilterMode : byte
+    /// <summary>Filter mode codes matching Rust TextureFilterMode.</summary>
+    public enum TextureFilterMode : byte
     {
         Point = 0,
         Bilinear = 1,
         Trilinear = 2,
-    }
-
-    /// <summary>Wrap mode codes matching Rust TextureWrapMode.</summary>
-    public enum TextureWrapMode : byte
-    {
-        Repeat = 0,
-        Clamp = 1,
-        Mirror = 2,
     }
 
     /// <summary>
@@ -235,7 +235,7 @@ public sealed class Texture : IDisposable
     }
 
     /// <summary>Set the texture filtering mode.</summary>
-    public void SetFilterMode(FilterMode mode)
+    public void SetFilterMode(TextureFilterMode mode)
     {
         ThrowIfDisposed();
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));

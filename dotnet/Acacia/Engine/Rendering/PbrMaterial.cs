@@ -84,11 +84,11 @@ public sealed partial class PbrMaterial : Material
             int offset = index * 5;
             samplers[index] = new TextureSampler
             {
-                WrapU = (SamplerWrap)words[offset],
-                WrapV = (SamplerWrap)words[offset + 1],
-                Mag = (SamplerFilter)words[offset + 2],
-                Min = (SamplerFilter)words[offset + 3],
-                Mip = (SamplerFilter)words[offset + 4],
+                WrapU = (TextureWrapMode)words[offset],
+                WrapV = (TextureWrapMode)words[offset + 1],
+                Mag = (FilterMode)words[offset + 2],
+                Min = (FilterMode)words[offset + 3],
+                Mip = (FilterMode)words[offset + 4],
             };
         }
         return samplers;

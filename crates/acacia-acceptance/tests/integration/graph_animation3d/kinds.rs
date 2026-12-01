@@ -190,7 +190,7 @@ fn every_kind_shows_its_declared_fields_and_wires_into_the_output() {
         let pose = node
             .ports
             .iter()
-            .find(|port| port.direction == acacia_graph::PortDirection::Output)
+            .find(|port| port.direction == acacia_core::PortDirection::Output)
             .unwrap_or_else(|| panic!("{key} has no pose output"))
             .id;
         let dot = |app: &App, port: PortId| {

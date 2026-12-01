@@ -5,12 +5,13 @@
 // turns down.
 
 use super::*;
+use acacia_ui_api::{UiBlendMode, UiImageSampler};
 
 use crate::UiPixelGrid;
 use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
-use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
-use crate::layer::{UiBlendMode, UiColorMatrix, UiEffect, UiEffectPass, UiMaskMode};
+use crate::instance::{UiCompositeUniform, UiImageSource};
+use crate::layer::{UiColorMatrix, UiEffect, UiEffectPass, UiMaskMode};
 
 fn batch(view_slot: u32) -> UiBatch {
     UiBatch {

@@ -1,4 +1,5 @@
-use acacia_graph::{GraphValue, PortCapacity};
+use acacia_core::PortCapacity;
+use acacia_graph::GraphValue;
 
 use crate::graph::authoring::AnimationGraphDescriptorKeys as Keys;
 

@@ -1,12 +1,12 @@
 //! What the Audio Graph domain offers its authors. Defaults come from the
 //! runtime option types, so a new node starts as the runtime would.
 
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     DescriptorRef, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphCompileContext,
     GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphSchema,
     GraphSchemaProvider, GraphTargetProfile, GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities,
-    NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags, PortOrientation, PropertyChoice,
-    PropertyDescriptor, descriptor,
+    NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
 };
 
 use super::compiler::{AnyAsset, AudioGraphCompiler};

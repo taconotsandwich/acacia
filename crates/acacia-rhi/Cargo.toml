@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 bitflags.workspace = true
 raw-window-handle.workspace = true
 serde.workspace = true

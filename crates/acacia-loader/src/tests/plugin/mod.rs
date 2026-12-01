@@ -1,14 +1,14 @@
 use super::*;
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
-use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_asset::encode_asset_group_v1;
+use acacia_core::{Asset, AssetId, PackCompression, Resource};
 
 use crate::binary_catalog::{BinaryCatalog, generate_catalog};
-use crate::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use crate::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use crate::error::AssetError;
-use crate::handle::HandleState;
 use crate::loader::{AssetLoader, LoadContext, Text as RuntimeTextAsset};
 use crate::provider::PackedMemoryProvider;
+use acacia_core::AssetState;
 
 struct TextAsset {
     content: String,
@@ -91,7 +91,7 @@ fn player_plugin_registers_binary_loader() {
         .resource::<AssetServer>()
         .load_from_bytes::<crate::loader::Bytes>(AssetId::new(), b"packed bytes");
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().bytes, b"packed bytes");
 }
 
@@ -99,13 +99,13 @@ fn player_plugin_registers_binary_loader() {
 fn player_plugin_decodes_text_from_a_packed_group() {
     let asset_id = AssetId::new();
     let payload = b"packed text";
-    let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &[(asset_id, payload.as_slice())])
-        .expect("encode packed group");
+    let encoded =
+        encode_asset_group_v1(PackCompression::None, &[(asset_id, payload.as_slice())]).expect("encode packed group");
     let record = &encoded.records()[0];
     let group = GroupDescriptor {
         id: GroupId(0),
         file: "content.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let entry = CatalogEntry {
@@ -135,7 +135,7 @@ fn player_plugin_decodes_text_from_a_packed_group() {
     let bytes = server.fetch_raw_bytes(asset_id).expect("fetch packed text");
     let handle = server.load_from_bytes::<RuntimeTextAsset>(asset_id, &bytes);
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().text, "packed text");
 }
 
@@ -155,7 +155,7 @@ fn integration_plugin_load_and_tick() {
         server.load_from_bytes::<TextAsset>(id, b"integrated")
     };
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "integrated");
 
     // First update: tick system drains events via command, commands are flushed

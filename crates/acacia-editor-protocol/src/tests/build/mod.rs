@@ -26,7 +26,7 @@ fn build_route_accepts_both_managed_overloads_and_rejects_ambiguous_requests() {
     };
     assert_eq!(parsed.selection, BuildSelection::Id(BuildProfileId("linux-dev".into())));
     assert_eq!(parsed.options, BuildOptions::default());
-    let profile = BuildProfile::platform(BuildTarget::MacOs, BuildConfiguration::Release, "macOS".into());
+    let profile = BuildProfile::platform(BuildTarget::MacOS, BuildConfiguration::Release, "macOS".into());
     let value = serde_json::to_value(&profile).unwrap();
     assert_eq!(value["target"], "MacOS");
     assert_eq!(value["configuration"], "Release");

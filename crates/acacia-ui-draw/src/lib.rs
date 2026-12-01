@@ -3,12 +3,13 @@
 use std::collections::HashMap;
 
 use acacia_ecs::World;
+use acacia_ui_api::UiImageSampler;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect,
-    UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance, UiImagePlacement, UiImageSampler,
-    UiImageSource, UiLayerId, UiMaskMode, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance,
-    UiTextInstance, UiWorldSpaceDrawList,
+    UiGradientDrawInstance, UiGradientQuad, UiGradientRamps, UiImageInstance, UiImagePlacement, UiImageSource,
+    UiLayerId, UiMaskMode, UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
+    UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, Color,

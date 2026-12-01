@@ -12,13 +12,11 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, FilterMode, TextureColorSpace, TextureWrapMode};
 use acacia_render2d::sprite_asset::{
-    AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
-    StoredTextureAtlas,
+    SpriteAlphaEncoding, StoredAtlasEntry, StoredSprite, StoredSpriteMesh, StoredTextureAtlas,
 };
 
-use crate::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use crate::sprite_slicing::SpriteEmission;
 
 /// Why a `Stored*` cache record could not be encoded.
@@ -35,28 +33,6 @@ pub enum EncodeStoredError {
 /// files are byte-identical across importers.
 pub fn encode_stored<T: serde::Serialize>(stored: &T) -> Result<Vec<u8>, EncodeStoredError> {
     Ok(acacia_binary::binary_value::encode(&acacia_binary::to_value(stored)?)?)
-}
-
-pub fn map_filter(filter: TextureFilter) -> SpriteFilter {
-    match filter {
-        TextureFilter::Linear => SpriteFilter::Linear,
-        TextureFilter::Nearest => SpriteFilter::Nearest,
-    }
-}
-
-pub fn map_wrap(wrap: TextureWrap) -> SpriteWrap {
-    match wrap {
-        TextureWrap::Repeat => SpriteWrap::Repeat,
-        TextureWrap::Mirror => SpriteWrap::Mirror,
-        TextureWrap::Clamp => SpriteWrap::Clamp,
-    }
-}
-
-pub fn map_color_space(cs: TextureColorSpace) -> ColorSpace {
-    match cs {
-        TextureColorSpace::Linear => ColorSpace::Linear,
-        TextureColorSpace::Srgb => ColorSpace::Srgb,
-    }
 }
 
 /// Where to write a subasset cache file. The pipeline replaces `.bin` with
@@ -79,10 +55,10 @@ pub fn cache_path_for_subasset(ctx: &ImportExecuteRequest, id: AssetId, ext: &st
 #[derive(Debug, Clone)]
 pub struct StoredSpriteCommon {
     pub pixels_per_unit: f32,
-    pub color_space: ColorSpace,
+    pub color_space: TextureColorSpace,
     pub premultiplied: bool,
-    pub filter: SpriteFilter,
-    pub wrap: SpriteWrap,
+    pub filter: FilterMode,
+    pub wrap: TextureWrapMode,
     pub normal_map: Option<AssetId>,
 }
 
@@ -185,14 +161,11 @@ pub fn emit_sprite_outputs_with_prefix(
         });
     }
 
-    let filter_mode = match common.filter {
-        SpriteFilter::Linear => FilterMode::Linear,
-        SpriteFilter::Nearest => FilterMode::Nearest,
-    };
+    let filter_mode = common.filter;
     let alpha_mode = if common.premultiplied {
-        AlphaMode::Premultiplied
+        SpriteAlphaEncoding::Premultiplied
     } else {
-        AlphaMode::Straight
+        SpriteAlphaEncoding::Straight
     };
     let atlas = StoredTextureAtlas {
         texture: texture_id,

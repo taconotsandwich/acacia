@@ -4,13 +4,13 @@
 //! `LocalTransform2D` (so propagation renders consistently), plus the
 //! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).
 
-use acacia_core::{Entity, Resource};
+use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, Mut, World};
 use glam::Vec2;
 
-use crate::components::{BodyType2D, PrevGlobalTransform2D, Rigidbody2D};
+use crate::components::{PrevGlobalTransform2D, Rigidbody2D};
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
 
 /// One entity's writeback payload: its post-step global / local transforms plus
@@ -48,7 +48,7 @@ pub fn physics_writeback_2d(
     mut commands: Commands,
 ) {
     for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
-        if rb.body_type == BodyType2D::Static {
+        if rb.body_type == BodyType::Static {
             continue;
         }
         let Some(w) = worlds.get(rb.world) else {
@@ -165,7 +165,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
     let worlds = world.resource::<PhysicsWorlds2D>();
     out.clear();
     world.query_each::<(Entity, &Rigidbody2D), Active, ()>(|(entity, rb)| {
-        if rb.body_type == BodyType2D::Static {
+        if rb.body_type == BodyType::Static {
             return;
         }
         let Some(w) = worlds.get(rb.world) else {

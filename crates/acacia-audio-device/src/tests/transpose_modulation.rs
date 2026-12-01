@@ -126,7 +126,7 @@ fn transpose_modulation_is_callback_independent_with_playback_rate_and_pcm_strea
                 assert!(stream.status().voice_finished);
             }
             let monitor = f.audio.voice_monitor(f.voice).unwrap();
-            assert_eq!(monitor.read().state, PlaybackState::Finished);
+            assert_eq!(monitor.read().state, AudioRenderState::Finished);
             assert!((monitor.position_seconds() * f64::from(RATE) - 32_000.0).abs() < 1e-6);
             output
         };

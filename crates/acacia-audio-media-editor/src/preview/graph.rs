@@ -19,7 +19,8 @@ use acacia_audio::{
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
-use acacia_graph::{DiagnosticSeverity, GraphCompileFailure, GraphDocument};
+use acacia_core::DiagnosticSeverity;
+use acacia_graph::{GraphCompileFailure, GraphDocument};
 
 use acacia_audio_session_editor::output::{PreviewOutput, codec_of, preview_output};
 

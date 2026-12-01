@@ -62,13 +62,26 @@ pub const NET_EVENT_DETAIL_CAPACITY: usize = 1_024;
 pub struct ConnectionId(pub u64);
 
 /// Runtime role of the world-owned gameplay network session.
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SessionRole {
     #[default]
-    Offline,
-    Client,
-    Server,
-    Host,
+    Offline = 0,
+    Client = 1,
+    Server = 2,
+    Host = 3,
+}
+
+impl SessionRole {
+    pub const fn from_u8(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Offline),
+            1 => Some(Self::Client),
+            2 => Some(Self::Server),
+            3 => Some(Self::Host),
+            _ => None,
+        }
+    }
 }
 
 /// Observable lifecycle state of the gameplay network session.

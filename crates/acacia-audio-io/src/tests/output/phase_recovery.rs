@@ -5,9 +5,10 @@ use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::*;
 use crate::AudioSessionReason;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::{backend::AudioBackend, command::AudioCommand, command::VoiceStart};
-use acacia_audio_voice::{voice::monitor::PlaybackState, voice::source::VoiceSource};
+use acacia_audio_voice::voice::source::VoiceSource;
 
 fn wait(mut predicate: impl FnMut() -> bool) {
     crate::workloads::wait::wait_until("PHASE recovery acceptance timed out", None, || {
@@ -145,7 +146,7 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
 
     let played = monitor.played_seconds();
     wait(|| monitor.played_seconds() > played);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert_eq!(control.current_generation(), generation);
     assert_eq!(resources.clock.sample_rate(), sample_rate);
     assert!(resources.clock.output_latency_frames() > 0);

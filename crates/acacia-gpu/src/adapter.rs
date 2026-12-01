@@ -1,6 +1,7 @@
 use std::ffi::OsStr;
 
-use acacia_rhi::SoftwareAdapterPolicy;
+use acacia_core::SoftwareAdapterPolicy;
+use acacia_rhi::software_adapter_admits;
 
 use crate::{GpuDevice, GpuError, GraphicsConfig};
 
@@ -46,7 +47,7 @@ pub fn validate_gpu_adapter_with_env(device: GpuDevice) -> Result<GpuDevice, Gpu
 
 pub fn validate_gpu_adapter(device: GpuDevice, policy: SoftwareAdapterPolicy) -> Result<GpuDevice, GpuError> {
     let selected = device.adapter_info().device_class;
-    if policy.admits(selected) {
+    if software_adapter_admits(policy, selected) {
         return Ok(device);
     }
     let expected = expected_adapter(policy);

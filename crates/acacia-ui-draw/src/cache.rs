@@ -1,7 +1,6 @@
 use super::*;
 
-use acacia_ui_paint::UiBlendMode;
-use acacia_ui_style::BlendMode;
+use acacia_ui_api::UiBlendMode;
 
 use acacia_ui_mount::systems::controls::field_scroll;
 use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_text_rect};
@@ -70,27 +69,8 @@ fn subtree_effects(style: &ComputedStyle, border_box: [f32; 2]) -> (f32, Vec<UiE
 
 /// How the subtree is laid onto its backdrop, when that is anything but the
 /// plain OVER every box gets unasked: a normal blend isolates nothing.
-fn blend_effect(mode: BlendMode) -> Option<UiEffect> {
-    let mode = match mode {
-        BlendMode::Normal => return None,
-        BlendMode::Multiply => UiBlendMode::Multiply,
-        BlendMode::Screen => UiBlendMode::Screen,
-        BlendMode::Overlay => UiBlendMode::Overlay,
-        BlendMode::Darken => UiBlendMode::Darken,
-        BlendMode::Lighten => UiBlendMode::Lighten,
-        BlendMode::ColorDodge => UiBlendMode::ColorDodge,
-        BlendMode::ColorBurn => UiBlendMode::ColorBurn,
-        BlendMode::HardLight => UiBlendMode::HardLight,
-        BlendMode::SoftLight => UiBlendMode::SoftLight,
-        BlendMode::Difference => UiBlendMode::Difference,
-        BlendMode::Exclusion => UiBlendMode::Exclusion,
-        BlendMode::Hue => UiBlendMode::Hue,
-        BlendMode::Saturation => UiBlendMode::Saturation,
-        BlendMode::Color => UiBlendMode::Color,
-        BlendMode::Luminosity => UiBlendMode::Luminosity,
-        BlendMode::PlusLighter => UiBlendMode::PlusLighter,
-    };
-    Some(UiEffect::Blend(mode))
+fn blend_effect(mode: UiBlendMode) -> Option<UiEffect> {
+    (mode != UiBlendMode::Normal).then_some(UiEffect::Blend(mode))
 }
 
 /// The same operation in paint's own vocabulary, with `current` the colour the

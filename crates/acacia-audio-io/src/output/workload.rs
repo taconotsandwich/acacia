@@ -90,14 +90,11 @@ fn check_device_cycles(
 
         crate::workloads::wait::wait_until("output did not consume the play command", None, || {
             ((resources.clock.current_samples() != 0)
-                && (monitor.read().state == acacia_audio_voice::voice::monitor::PlaybackState::Playing))
+                && (monitor.read().state == acacia_audio_core::AudioRenderState::Playing))
                 .then_some(())
         });
         assert!(resources.clock.current_samples() > 0);
-        assert_eq!(
-            monitor.read().state,
-            acacia_audio_voice::voice::monitor::PlaybackState::Playing
-        );
+        assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Playing);
         let latency = monitor.read().dsp_sample.saturating_sub(submitted);
         drop(owner);
         let stopped = resources.clock.current_samples();

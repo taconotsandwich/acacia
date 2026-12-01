@@ -1,5 +1,6 @@
 use acacia_binary::{Value, binary_value};
-use acacia_loader::{AssetError, AssetLoader, AssetServer, HandleState, LoadContext};
+use acacia_core::AssetState;
+use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
 use acacia_node::{NodeComponent, NodeComponentRegistry};
 
 use super::*;
@@ -268,7 +269,7 @@ fn a_zone_without_a_profile_or_a_server_keeps_its_decoded_handle() {
     let entity = hydrate(&mut world, &Zone3D::default());
     assert_eq!(
         world.get_component::<Zone3D>(entity).unwrap().profile.state(),
-        HandleState::NotLoaded
+        AssetState::NotLoaded
     );
     assert!(
         world
@@ -288,5 +289,5 @@ fn a_zone_without_a_profile_or_a_server_keeps_its_decoded_handle() {
     );
     let zone = world.get_component::<Zone3D>(entity).unwrap();
     assert_eq!(zone.profile.id(), id);
-    assert_eq!(zone.profile.state(), HandleState::NotLoaded);
+    assert_eq!(zone.profile.state(), AssetState::NotLoaded);
 }

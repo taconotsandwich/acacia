@@ -48,11 +48,11 @@ fn apply_mass_override(
     }
 }
 
-pub fn body_type_to_rapier(bt: BodyType3D) -> RigidBodyType {
+pub fn body_type_to_rapier(bt: acacia_core::BodyType) -> RigidBodyType {
     match bt {
-        BodyType3D::Dynamic => RigidBodyType::Dynamic,
-        BodyType3D::Kinematic => RigidBodyType::KinematicPositionBased,
-        BodyType3D::Static => RigidBodyType::Fixed,
+        acacia_core::BodyType::Dynamic => RigidBodyType::Dynamic,
+        acacia_core::BodyType::Kinematic => RigidBodyType::KinematicPositionBased,
+        acacia_core::BodyType::Static => RigidBodyType::Fixed,
     }
 }
 
@@ -81,9 +81,9 @@ pub fn build_rapier_body(
     config: &PhysicsConfig3D,
 ) -> RigidBody {
     let builder = match rb.body_type {
-        BodyType3D::Dynamic => RigidBodyBuilder::dynamic(),
-        BodyType3D::Kinematic => RigidBodyBuilder::kinematic_position_based(),
-        BodyType3D::Static => RigidBodyBuilder::fixed(),
+        acacia_core::BodyType::Dynamic => RigidBodyBuilder::dynamic(),
+        acacia_core::BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
+        acacia_core::BodyType::Static => RigidBodyBuilder::fixed(),
     };
 
     let iso = isometry_to_rapier(transform.position, transform.rotation);

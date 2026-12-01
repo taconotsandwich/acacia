@@ -2,13 +2,10 @@ use crate::canvas_state::TextMeasureKey;
 use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_style::{
-    ComputedStyle, Direction as AuthoredDirection, FontSizeFit, FontStyle as AuthoredFontStyle, RangeClass,
-    TextOverflow,
-};
+use acacia_ui_style::{ComputedStyle, Direction, FontSizeFit, FontStyle, RangeClass, TextOverflow};
 use acacia_ui_text::{
-    BreakPolicy, ClassedRange, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
-    ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
+    BreakPolicy, ClassedRange, FontSystem, InlineFragment, InlinePreparation, LineOverflow, ShapedText, TextAttributes,
+    TextShaper, fitted_size, prepare_inline_fragments,
 };
 use std::collections::{HashMap, hash_map::Entry};
 
@@ -92,28 +89,13 @@ fn break_policy(style: &ComputedStyle) -> BreakPolicy {
 }
 
 /// The slant a computed style shapes under.
-///
-/// Every authored slant names a face to select, so the mapping is one to one;
-/// which face a family actually answers with is the font system's decision, not
-/// this one's.
 pub(in crate::systems) fn font_style(style: &ComputedStyle) -> FontStyle {
-    match style.font_style {
-        AuthoredFontStyle::Normal => FontStyle::Normal,
-        AuthoredFontStyle::Italic => FontStyle::Italic,
-        AuthoredFontStyle::Oblique => FontStyle::Oblique,
-    }
+    style.font_style
 }
 
 /// The base direction a computed style shapes under.
-///
-/// The authored `auto` is the shaper's own reading of the text, which is what
-/// the engine did before the property existed, so the mapping is one to one.
 pub fn text_direction(style: &ComputedStyle) -> Direction {
-    match style.direction {
-        AuthoredDirection::Auto => Direction::Auto,
-        AuthoredDirection::Ltr => Direction::Ltr,
-        AuthoredDirection::Rtl => Direction::Rtl,
-    }
+    style.direction
 }
 
 /// The width text actually shapes at. A `white-space` mode that does not wrap

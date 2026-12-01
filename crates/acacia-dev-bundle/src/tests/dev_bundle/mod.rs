@@ -80,16 +80,16 @@ fn macos_profile_transition_removes_the_alternate_stage_shape() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let app_dir = macos_app_dir(root);
-    let tree_dir = target_bundle_dir(root, TargetPlatform::MacOs);
+    let tree_dir = target_bundle_dir(root, TargetPlatform::MacOS);
     std::fs::create_dir_all(&app_dir).unwrap();
     std::fs::create_dir_all(&tree_dir).unwrap();
 
-    remove_alternate_macos_stage(root, &app_dir, TargetPlatform::MacOs, true).unwrap();
+    remove_alternate_macos_stage(root, &app_dir, TargetPlatform::MacOS, true).unwrap();
     assert!(app_dir.is_dir());
     assert!(!tree_dir.exists());
 
     std::fs::create_dir_all(&tree_dir).unwrap();
-    remove_alternate_macos_stage(root, &app_dir, TargetPlatform::MacOs, false).unwrap();
+    remove_alternate_macos_stage(root, &app_dir, TargetPlatform::MacOS, false).unwrap();
     assert!(!app_dir.exists());
     assert!(tree_dir.is_dir());
 }
@@ -103,11 +103,11 @@ fn target_bundle_dir_is_target_specific() {
         root.join("target/dev-bundle/acacia-fedora")
     );
     assert_eq!(
-        target_bundle_dir(root, TargetPlatform::MacOs),
+        target_bundle_dir(root, TargetPlatform::MacOS),
         root.join("target/dev-bundle/acacia-macos")
     );
     assert_eq!(
-        target_bundle_dir(root, TargetPlatform::SteamOs),
+        target_bundle_dir(root, TargetPlatform::SteamOS),
         root.join("target/dev-bundle/acacia-steamos")
     );
     assert_eq!(

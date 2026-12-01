@@ -1,5 +1,6 @@
 use super::*;
 use crate::instance::{UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiTextInstance};
+use acacia_ui_api::UiImageSampler;
 
 #[test]
 fn empty_paint_list_produces_no_batches() {

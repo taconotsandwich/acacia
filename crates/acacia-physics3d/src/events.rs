@@ -1,4 +1,4 @@
-use acacia_core::Entity;
+use acacia_core::{Entity, PhysicsEventPhase};
 use acacia_ecs::Event;
 use glam::Vec3;
 use smallvec::SmallVec;
@@ -11,18 +11,11 @@ pub struct ContactPoint3D {
     pub impulse: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CollisionEventKind3D {
-    Enter,
-    Stay,
-    Exit,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct CollisionEvent3D {
     pub entity_a: Entity,
     pub entity_b: Entity,
-    pub kind: CollisionEventKind3D,
+    pub kind: PhysicsEventPhase,
     pub contact_points: SmallVec<[ContactPoint3D; 4]>,
     pub total_normal_impulse: f32,
     pub total_tangent_impulse: Vec3,
@@ -30,18 +23,11 @@ pub struct CollisionEvent3D {
 
 impl Event for CollisionEvent3D {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TriggerEventKind3D {
-    Enter,
-    Stay,
-    Exit,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct TriggerEvent3D {
     pub entity_a: Entity,
     pub entity_b: Entity,
-    pub kind: TriggerEventKind3D,
+    pub kind: PhysicsEventPhase,
 }
 
 impl Event for TriggerEvent3D {}

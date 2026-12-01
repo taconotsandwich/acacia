@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Resource;
 
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
-use crate::core::net::ConnectionId;
+use crate::core::net::{ConnectionId, SessionRole};
 
 mod state;
 
@@ -19,28 +19,6 @@ pub const MAX_REPLICATION_BRIDGE_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER: usize = 64;
 pub const MAX_REPLICATION_BRIDGE_BYTES_PER_PEER: usize = MAX_APPLICATION_PAYLOAD_BYTES;
 pub const MAX_REPLICATION_BRIDGE_DISCONNECT_REQUESTS: usize = MAX_REPLICATION_BRIDGE_PEERS;
-
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-#[repr(u8)]
-pub enum ReplicationBridgeRole {
-    #[default]
-    Offline = 0,
-    Client = 1,
-    Server = 2,
-    Host = 3,
-}
-
-impl ReplicationBridgeRole {
-    pub const fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            0 => Some(Self::Offline),
-            1 => Some(Self::Client),
-            2 => Some(Self::Server),
-            3 => Some(Self::Host),
-            _ => None,
-        }
-    }
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReplicationBridgeBatch {
@@ -63,7 +41,7 @@ pub struct ReplicationBridgeDisconnectLease {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ReplicationBridgeStatus {
-    pub role: ReplicationBridgeRole,
+    pub role: SessionRole,
     pub generation: u64,
     pub peer_count: usize,
     pub local_client_id: Option<ConnectionId>,
@@ -137,7 +115,7 @@ struct PeerOutboundQueue {
 }
 
 struct BridgeState {
-    role: ReplicationBridgeRole,
+    role: SessionRole,
     generation: u64,
     peers: HashSet<ConnectionId>,
     local_client_id: Option<ConnectionId>,
@@ -160,7 +138,7 @@ struct BridgeState {
 impl Default for BridgeState {
     fn default() -> Self {
         Self {
-            role: ReplicationBridgeRole::Offline,
+            role: SessionRole::Offline,
             generation: 0,
             peers: HashSet::new(),
             local_client_id: None,
@@ -194,7 +172,7 @@ impl ReplicationBridgeSession {
         Self::default()
     }
 
-    pub fn transition(&self, role: ReplicationBridgeRole, generation: u64) -> Result<(), ReplicationBridgeError> {
+    pub fn transition(&self, role: SessionRole, generation: u64) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         if state.role == role && state.generation == generation {
             return Ok(());
@@ -208,7 +186,7 @@ impl ReplicationBridgeSession {
         Ok(())
     }
 
-    pub(crate) fn restart(&self, role: ReplicationBridgeRole) -> Result<u64, ReplicationBridgeError> {
+    pub(crate) fn restart(&self, role: SessionRole) -> Result<u64, ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         let generation = state
             .generation
@@ -223,7 +201,7 @@ impl ReplicationBridgeSession {
     pub fn bind_local_client(&self, client: Option<ConnectionId>) -> Result<(), ReplicationBridgeError> {
         let mut state = self.state.lock().expect("replication bridge poisoned");
         ensure_online(&state)?;
-        if state.role == ReplicationBridgeRole::Client {
+        if state.role == SessionRole::Client {
             let client = client
                 .filter(|id| id.0 != 0)
                 .ok_or(ReplicationBridgeError::InvalidClientIdentity)?;
@@ -246,7 +224,7 @@ impl ReplicationBridgeSession {
         if state.peers.contains(&peer) {
             return Ok(false);
         }
-        if peer.0 == 0 && state.role != ReplicationBridgeRole::Host {
+        if peer.0 == 0 && state.role != SessionRole::Host {
             return Err(ReplicationBridgeError::UnknownPeer);
         }
         if state.peers.len() >= MAX_REPLICATION_BRIDGE_PEERS {

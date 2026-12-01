@@ -41,7 +41,7 @@ impl AssetServer {
                 let failed = tracked.as_ref().is_some_and(|handle| {
                     matches!(
                         handle.state(),
-                        crate::HandleState::Failed | crate::HandleState::Missing
+                        acacia_core::AssetState::Failed | acacia_core::AssetState::Missing
                     )
                 });
                 if tracked.is_some()
@@ -148,7 +148,7 @@ impl AssetServer {
                 continue;
             };
             match handle.state() {
-                crate::HandleState::Failed | crate::HandleState::Missing => {
+                acacia_core::AssetState::Failed | acacia_core::AssetState::Missing => {
                     if let Some(starter) = self
                         .catalogs
                         .resolve_id(id)
@@ -157,8 +157,8 @@ impl AssetServer {
                         (starter.retry)(self, id);
                     }
                 }
-                crate::HandleState::Loaded => reload.push(id),
-                crate::HandleState::Loading | crate::HandleState::NotLoaded => {
+                acacia_core::AssetState::Loaded => reload.push(id),
+                acacia_core::AssetState::Loading | acacia_core::AssetState::NotLoaded => {
                     self.pending_import_refresh
                         .lock()
                         .expect("import refresh poisoned")

@@ -79,12 +79,12 @@ pub(crate) fn window_declaration(args: Args, name: &syn::Ident, call_site: &Toke
     };
     let opens = opens.unwrap_or_default();
     Ok(declaration(quote! {
-        Window(::acacia_script_rs::editor::EditorWindow {
+        Window(::acacia_script_rs::editor::EditorWindowDescriptor {
             id: #id,
             title: #title,
             category: #category,
             default_dock_area: #dock,
-            instances: ::acacia_script_rs::editor::EditorWindowInstances::#policy,
+            instances: ::acacia_script_rs::__private::EditorWindowInstances::#policy,
             opens: &[#(#opens),*],
         })
     }))
@@ -176,7 +176,7 @@ pub(crate) fn overlay_declaration(
     let default_display = default_display.unwrap_or(false);
     Ok(crate::editor::declaration_with(
         quote! {
-            Overlay(::acacia_script_rs::editor::EditorOverlay {
+            Overlay(::acacia_script_rs::editor::EditorOverlayDescriptor {
                 id: #value,
                 title: #title,
                 default_display: #default_display,

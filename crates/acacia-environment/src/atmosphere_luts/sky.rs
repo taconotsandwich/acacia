@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::{CompareFunction, FilterMode};
 use acacia_ecs::World;
 use acacia_gpu::api::*;
 use acacia_gpu::{GpuDevice, GpuError};

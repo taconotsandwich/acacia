@@ -4,24 +4,8 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as 
 use acacia_scripting_core::{StatusCode, report};
 use acacia_window::{PRIMARY_WINDOW_ID, PointerCapabilities, WindowCommands, WindowDescriptor, WindowId, Windows};
 
-use super::{FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, fullscreen_from_u8};
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiWindowDescriptor {
-    pub width: i32,
-    pub height: i32,
-    pub resizable: u8,
-    pub transparent: u8,
-    pub decorations: u8,
-    pub click_through: u8,
-    pub fit_primary_monitor: u8,
-    pub always_on_top: u8,
-    pub mode: u8,
-    pub vsync: u8,
-    pub cursor_visible: u8,
-    pub cursor_lock_mode: u8,
-}
+use super::{FFI_ERROR_BOOL, bool_from_u8, cursor_lock_from_u8, ensure_window_resources, window_mode_from_u8};
+use crate::ffi_types::FfiWindowDescriptor;
 
 fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowDescriptor, StatusCode> {
     if title.trim().is_empty() {
@@ -32,7 +16,7 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         set_last_error("window size must be greater than zero");
         return Err(StatusCode::InvalidArgument);
     }
-    let Some(fullscreen) = fullscreen_from_u8(ffi.mode) else {
+    let Some(fullscreen) = window_mode_from_u8(ffi.mode) else {
         set_last_error("invalid window mode");
         return Err(StatusCode::InvalidArgument);
     };

@@ -12,9 +12,10 @@
 //! cloth referencing it copies the result.
 
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Resource};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -34,7 +35,7 @@ pub fn resolve_cloth_geometry(server: &AssetServer, mesh_id: AssetId) -> Option<
     let handle = server
         .get_handle::<Mesh>(mesh_id)
         .or_else(|| server.has_catalog_entry(mesh_id).then(|| server.load::<Mesh>(mesh_id)))?;
-    if handle.state() != HandleState::Loaded {
+    if handle.state() != AssetState::Loaded {
         return None;
     }
     let mesh = handle.get()?;

@@ -40,7 +40,8 @@ pub fn assert_json_bytes_equal<T: DeserializeOwned + PartialEq + Debug>(bytes: &
 #[macro_export]
 macro_rules! assert_registries_bake {
     ($aot:path, $registries:expr) => {{
-        use shader_aot::{ShaderBackend, build_shader_library, validate_registries};
+        use acacia_core::ShaderBackend;
+        use shader_aot::{build_shader_library, validate_registries};
         use $aot as shader_aot;
         let registries = $registries;
         assert!(!registries.is_empty(), "a package must register shaders");

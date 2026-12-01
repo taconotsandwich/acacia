@@ -15,9 +15,7 @@ impl Fixture {
     fn new(gpu: acacia_gpu::GpuDevice) -> Self {
         let library = acacia_shader_aot::build_shader_library(
             &[("acacia-light2d", crate::shader_registry::VARIANT_SETS)],
-            &[acacia_shader_aot::ShaderBackend::native_for_target_os(
-                std::env::consts::OS,
-            )],
+            &[acacia_core::ShaderBackend::native_for_target_os(std::env::consts::OS)],
         )
         .unwrap();
         let light_layout = light_layout(&gpu, gpu::ShaderStages::FRAGMENT);

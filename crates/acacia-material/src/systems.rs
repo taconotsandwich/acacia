@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use acacia_core::Entity;
+use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, RenderLayers};
 use acacia_gpu::{
@@ -24,7 +24,7 @@ use crate::draw::{
     MaterialPassBindGroups, ModelBindGroupStore, ModelBindGroupUpdateResources,
 };
 use crate::instance_gpu_buffer::InstanceGpuBuffer;
-use crate::material::{AlphaMode, MaterialPassMask, MaterialPipelineKind, MaterialStore};
+use crate::material::{AlphaMode, MaterialPassMask, MaterialStore};
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
 use crate::sort_key::SortKey;
 use crate::unlit::UnlitPipelineRes;

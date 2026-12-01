@@ -8,7 +8,8 @@
 //! draws, so a particle lands on the same spot on either.
 
 use acacia_core::AssetId;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::AssetServer;
 use acacia_mesh::Mesh;
 use glam::Vec3;
 
@@ -196,7 +197,7 @@ pub fn resolve_mesh_sample_data(server: &AssetServer, mesh_id: AssetId) -> Optio
     let handle = server
         .get_handle::<Mesh>(mesh_id)
         .or_else(|| server.has_catalog_entry(mesh_id).then(|| server.load::<Mesh>(mesh_id)))?;
-    if handle.state() != HandleState::Loaded {
+    if handle.state() != AssetState::Loaded {
         return None;
     }
     let mesh = handle.get()?;

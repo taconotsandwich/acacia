@@ -67,10 +67,7 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
-        assert_eq!(
-            monitor.read().state,
-            acacia_audio_voice::voice::monitor::PlaybackState::Finished
-        );
+        assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Finished);
         assert!((monitor.position_seconds() - 0.25).abs() < 1e-8);
         assert!(output[expected + 1..].iter().all(|value| *value == 0.0));
         assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
@@ -349,10 +346,7 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
         .apply_command(AudioCommand::KeyOffVoice { voice_id: VoiceId(1) })
         .unwrap();
     render_mono(&mut engine, 10_000);
-    assert_eq!(
-        monitor.read().state,
-        acacia_audio_voice::voice::monitor::PlaybackState::Finished
-    );
+    assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Finished);
     assert!((monitor.position_seconds() * 48_000.0 - 3000.0).abs() < 1e-6);
     assert_eq!(public_tail.cursor().unwrap().consumed_frames, 1000);
     assert!(monitor.poll_marker().unwrap().dsp_sample >= 2000);
@@ -373,10 +367,7 @@ fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
     render_mono(&mut engine, 64);
     set_loop(&mut engine, true, Some(0..500));
     render_mono(&mut engine, 2000);
-    assert_eq!(
-        monitor.read().state,
-        acacia_audio_voice::voice::monitor::PlaybackState::Playing
-    );
+    assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Playing);
     assert!((monitor.position_seconds() * 48_000.0 - 32.0).abs() < 1e-6);
     let markers: Vec<_> = std::iter::from_fn(|| monitor.poll_marker())
         .map(|marker| (marker.index, marker.dsp_sample))

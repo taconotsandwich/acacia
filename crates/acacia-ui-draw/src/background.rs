@@ -11,7 +11,7 @@
 use super::*;
 
 use acacia_ui_paint::{NormalizedGradient, UiGradientImage, UiGradientQuad};
-use acacia_ui_style::{Gradient, GradientGeometry, LinearDirection, RadialGradientShape};
+use acacia_ui_style::{Gradient, GradientGeometry, LinearDirection};
 
 /// Emit the element's background image layer into `geo`.
 ///
@@ -117,10 +117,7 @@ fn paint_geometry(geometry: GradientGeometry, size: [f32; 2]) -> acacia_ui_paint
             angle: acacia_ui_api::UiAngle::radians(linear_angle(direction, size)),
         },
         GradientGeometry::Radial { shape, center } => acacia_ui_paint::GradientGeometry::Radial {
-            shape: match shape {
-                RadialGradientShape::Circle => acacia_ui_api::UiRadialGradientShape::Circle,
-                RadialGradientShape::Ellipse => acacia_ui_api::UiRadialGradientShape::Ellipse,
-            },
+            shape,
             center: [center_fraction(center.x, size[0]), center_fraction(center.y, size[1])],
         },
         GradientGeometry::Conic { from, center } => acacia_ui_paint::GradientGeometry::Conic {

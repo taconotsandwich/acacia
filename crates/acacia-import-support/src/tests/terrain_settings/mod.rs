@@ -1,11 +1,12 @@
 use super::*;
+use acacia_core::HeightmapFormat;
 
 fn settings(resolution: u32, split: u32) -> TerrainImageSettings {
     TerrainImageSettings {
         resolution,
         tile_world_size: 256.0,
         height_range: [0.0, 1.0],
-        format: TerrainImageFormat::R16Unorm,
+        format: HeightmapFormat::R16Unorm,
         r32_height_range: [0.0, 1.0],
         tile_coordinates: [0, 0],
         splatmaps: Vec::new(),

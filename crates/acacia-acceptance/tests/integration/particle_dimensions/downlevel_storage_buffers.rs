@@ -189,17 +189,17 @@ fn downlevel_device() -> Result<wgpu::Device, String> {
         .find(|adapter| {
             let software = adapter.get_info().device_type == wgpu::DeviceType::Cpu;
             let admitted = match policy {
-                acacia_gpu::SoftwareAdapterPolicy::Forbid => !software,
-                acacia_gpu::SoftwareAdapterPolicy::Require => software,
-                acacia_gpu::SoftwareAdapterPolicy::Allow => true,
+                acacia_core::SoftwareAdapterPolicy::Forbid => !software,
+                acacia_core::SoftwareAdapterPolicy::Require => software,
+                acacia_core::SoftwareAdapterPolicy::Allow => true,
             };
             admitted && adapter.limits().max_storage_buffers_per_shader_stage >= STORAGE_BUFFER_LIMIT
         })
         .ok_or_else(|| {
             let expected = match policy {
-                acacia_gpu::SoftwareAdapterPolicy::Forbid => "hardware",
-                acacia_gpu::SoftwareAdapterPolicy::Require => "software",
-                acacia_gpu::SoftwareAdapterPolicy::Allow => "any",
+                acacia_core::SoftwareAdapterPolicy::Forbid => "hardware",
+                acacia_core::SoftwareAdapterPolicy::Require => "software",
+                acacia_core::SoftwareAdapterPolicy::Allow => "any",
             };
             format!(
                 "required {expected} wgpu adapter with four storage buffers unavailable; \

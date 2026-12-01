@@ -46,7 +46,7 @@ fn dlc_reload_overridden_asset() {
         .perform_reload(asset_id, new_bytes)
         .expect("reload should succeed");
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     let reloaded = handle.get().expect("should still be loaded after reload");
     assert_eq!(reloaded.content, "hello dlc");
 
@@ -288,13 +288,13 @@ fn dlc_end_to_end_server_with_memory_provider() {
         .load_key::<TextAsset>("project://data/base.txt")
         .expect("base key should resolve");
     assert_eq!(base_by_key.id(), base_id);
-    assert_eq!(base_by_key.state(), HandleState::Loaded);
+    assert_eq!(base_by_key.state(), AssetState::Loaded);
 
     let dlc_by_key = server
         .load_key::<TextAsset>("project://data/dlc.txt")
         .expect("dlc key should resolve");
     assert_eq!(dlc_by_key.id(), dlc_id);
-    assert_eq!(dlc_by_key.state(), HandleState::Loaded);
+    assert_eq!(dlc_by_key.state(), AssetState::Loaded);
 
     let group = server.load_label("level_1");
     assert_eq!(

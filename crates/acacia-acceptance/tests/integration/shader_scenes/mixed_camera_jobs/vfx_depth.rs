@@ -39,7 +39,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                     .world
                     .resource_mut::<AssetServer>()
                     .load_from_bytes::<ParticleEffect>(id, &bytes);
-                assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+                assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
                 let emitter = app.world.spawn();
                 if on_gpu {
                     let mut system = GpuParticleSystem3D::from_ref(AssetRef::new(id));

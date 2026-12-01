@@ -16,9 +16,9 @@ impl ShadowPlaceholders {
             })?,
             comparison: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
                 label: Some("shadow_comparison_sampler"),
-                compare: Some(acacia_gpu::api::CompareFunction::LessEqual),
-                mag_filter: acacia_gpu::api::FilterMode::Linear,
-                min_filter: acacia_gpu::api::FilterMode::Linear,
+                compare: Some(acacia_core::CompareFunction::LessEqual),
+                mag_filter: acacia_core::FilterMode::Linear,
+                min_filter: acacia_core::FilterMode::Linear,
                 ..Default::default()
             })?,
         })
@@ -82,8 +82,8 @@ impl EnvironmentPlaceholders {
             _cube: cube,
             sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
                 label: Some("lighting_environment_placeholder_sampler"),
-                mag_filter: acacia_gpu::api::FilterMode::Linear,
-                min_filter: acacia_gpu::api::FilterMode::Linear,
+                mag_filter: acacia_core::FilterMode::Linear,
+                min_filter: acacia_core::FilterMode::Linear,
                 ..Default::default()
             })?,
         })

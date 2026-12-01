@@ -14,6 +14,7 @@ pub mod concurrency;
 pub mod error;
 pub mod memory;
 pub mod render_limits;
+pub mod render_state;
 pub mod resample;
 pub mod snapshot_cover;
 
@@ -35,6 +36,7 @@ pub use error::{AudioError, AudioInputPermission, GraphError};
 pub use memory::samples::AudioSampleMemory;
 pub use memory::{AudioMemory, AudioMemoryCategory, AudioMemoryUsage};
 pub use render_limits::RenderLimits;
+pub use render_state::AudioRenderState;
 pub use resample::PreparedResampleHistory;
 pub use snapshot_cover::SnapshotCover;
 pub use validation::{validate_clip, validate_render_format};

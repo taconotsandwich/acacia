@@ -32,8 +32,8 @@
 
 use glam::{UVec2, Vec3};
 
-use crate::data::HeightmapFormat;
 use crate::hole_mask::{HOLE_SENTINEL_HEIGHT, HoleMask};
+use acacia_core::HeightmapFormat;
 
 mod height;
 

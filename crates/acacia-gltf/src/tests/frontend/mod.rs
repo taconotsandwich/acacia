@@ -323,7 +323,7 @@ fn specular_sources_are_preserved_for_channel_packing() {
     let combined_model = build_document(&combined, &[], &[embedded_image()], &settings).unwrap();
     let ext = &combined_model.materials[0].ext;
     assert_eq!(ext.specular_texture, ext.specular_color_texture);
-    assert_eq!(combined_model.textures[0].color_space, ColorSpace::Srgb);
+    assert_eq!(combined_model.textures[0].color_space, TextureColorSpace::Srgb);
     assert!(!combined_model.diagnostics.iter().any(|line| {
         line.contains("Combined")
             && (line.contains("distinct source textures") || line.contains("both linear and sRGB"))
@@ -454,34 +454,34 @@ fn clearcoat_and_sheen_texture_samplers_are_preserved_per_slot() {
 
     let samplers = &model.materials[0].ext.samplers;
     let clearcoat = samplers.clearcoat.expect("clearcoat sampler");
-    assert_eq!(clearcoat.wrap_u, SamplerWrap::Clamp);
-    assert_eq!(clearcoat.wrap_v, SamplerWrap::Repeat);
-    assert_eq!(clearcoat.mag, SamplerFilter::Nearest);
-    assert_eq!(clearcoat.min, SamplerFilter::Nearest);
-    assert_eq!(clearcoat.mip, SamplerFilter::Nearest);
+    assert_eq!(clearcoat.wrap_u, TextureWrapMode::Clamp);
+    assert_eq!(clearcoat.wrap_v, TextureWrapMode::Repeat);
+    assert_eq!(clearcoat.mag, FilterMode::Nearest);
+    assert_eq!(clearcoat.min, FilterMode::Nearest);
+    assert_eq!(clearcoat.mip, FilterMode::Nearest);
 
     let clearcoat_roughness = samplers.clearcoat_roughness.expect("clearcoat roughness sampler");
-    assert_eq!(clearcoat_roughness.wrap_u, SamplerWrap::Mirror);
-    assert_eq!(clearcoat_roughness.wrap_v, SamplerWrap::Clamp);
-    assert_eq!(clearcoat_roughness.mag, SamplerFilter::Linear);
-    assert_eq!(clearcoat_roughness.mip, SamplerFilter::Linear);
+    assert_eq!(clearcoat_roughness.wrap_u, TextureWrapMode::Mirror);
+    assert_eq!(clearcoat_roughness.wrap_v, TextureWrapMode::Clamp);
+    assert_eq!(clearcoat_roughness.mag, FilterMode::Linear);
+    assert_eq!(clearcoat_roughness.mip, FilterMode::Linear);
 
     let clearcoat_normal = samplers.clearcoat_normal.expect("clearcoat normal sampler");
-    assert_eq!(clearcoat_normal.wrap_v, SamplerWrap::Mirror);
-    assert_eq!(clearcoat_normal.mag, SamplerFilter::Nearest);
-    assert_eq!(clearcoat_normal.min, SamplerFilter::Nearest);
-    assert_eq!(clearcoat_normal.mip, SamplerFilter::Linear);
+    assert_eq!(clearcoat_normal.wrap_v, TextureWrapMode::Mirror);
+    assert_eq!(clearcoat_normal.mag, FilterMode::Nearest);
+    assert_eq!(clearcoat_normal.min, FilterMode::Nearest);
+    assert_eq!(clearcoat_normal.mip, FilterMode::Linear);
 
     let sheen_color = samplers.sheen_color.expect("sheen color sampler");
-    assert_eq!(sheen_color.wrap_u, SamplerWrap::Clamp);
-    assert_eq!(sheen_color.wrap_v, SamplerWrap::Clamp);
-    assert_eq!(sheen_color.mip, SamplerFilter::Nearest);
+    assert_eq!(sheen_color.wrap_u, TextureWrapMode::Clamp);
+    assert_eq!(sheen_color.wrap_v, TextureWrapMode::Clamp);
+    assert_eq!(sheen_color.mip, FilterMode::Nearest);
 
     let sheen_roughness = samplers.sheen_roughness.expect("sheen roughness sampler");
-    assert_eq!(sheen_roughness.wrap_u, SamplerWrap::Mirror);
-    assert_eq!(sheen_roughness.wrap_v, SamplerWrap::Repeat);
-    assert_eq!(sheen_roughness.mag, SamplerFilter::Nearest);
-    assert_eq!(sheen_roughness.mip, SamplerFilter::Linear);
+    assert_eq!(sheen_roughness.wrap_u, TextureWrapMode::Mirror);
+    assert_eq!(sheen_roughness.wrap_v, TextureWrapMode::Repeat);
+    assert_eq!(sheen_roughness.mag, FilterMode::Nearest);
+    assert_eq!(sheen_roughness.mip, FilterMode::Linear);
 }
 
 #[test]
@@ -523,11 +523,11 @@ fn extension_samplers_and_zero_strength_anisotropy_are_preserved_for_packing() {
     assert!(ext.anisotropy_texture.is_some());
     assert_eq!(
         ext.samplers.transmission.expect("transmission sampler").wrap_u,
-        SamplerWrap::Clamp
+        TextureWrapMode::Clamp
     );
     assert_eq!(
         ext.samplers.anisotropy.expect("anisotropy sampler").wrap_u,
-        SamplerWrap::Mirror
+        TextureWrapMode::Mirror
     );
 }
 

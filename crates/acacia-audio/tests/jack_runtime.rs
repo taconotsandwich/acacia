@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::{AudioBackend, AudioClock, AudioInputSession, AudioState, PlaybackState, VoiceMonitor};
+use acacia_audio::{AudioBackend, AudioClock, AudioInputSession, AudioRenderState, AudioState, VoiceMonitor};
 use serde_json::json;
 
 #[path = "support/backend_control.rs"]
@@ -125,7 +125,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
         assert_eq!(format.capture_sample_rate, 48000);
         assert_eq!(format.sample_rate, 48000);
         assert!(monitor.played_seconds() >= position);
-        assert_eq!(monitor.read().state, PlaybackState::Playing);
+        assert_eq!(monitor.read().state, AudioRenderState::Playing);
     }
     drop(discovery);
     assert_cleanup(app, capture);

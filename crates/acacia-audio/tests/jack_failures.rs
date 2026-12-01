@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use acacia_audio::{AudioBackend, PlaybackState};
+use acacia_audio::{AudioBackend, AudioRenderState};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::json;
 
@@ -78,7 +78,7 @@ fn rejected_activations_release_callbacks_ports_and_allow_duplex_after_restart()
     control(json!({"action": "restart"}));
     let (mut app, mut capture, monitor) = backend_signal::duplex(AudioBackend::Jack, "jack:output", "jack:input");
     backend_signal::read_signal(&mut app, &mut capture);
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    assert_eq!(monitor.read().state, AudioRenderState::Playing);
     assert!(capture.error().is_none());
     drop(capture);
     drop(app);

@@ -1,8 +1,8 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::handle::{HandleState, UntypedHandle};
-use acacia_core::AssetId;
+use crate::handle::UntypedHandle;
+use acacia_core::{AssetId, AssetState};
 
 /// Tracks a group of asset handles for bulk loading operations.
 /// Provides progress tracking and completion status.
@@ -24,7 +24,7 @@ impl GroupHandle {
     pub fn loaded_count(&self) -> usize {
         self.handles
             .iter()
-            .filter(|(_, h)| h.state() == HandleState::Loaded)
+            .filter(|(_, h)| h.state() == AssetState::Loaded)
             .count()
     }
 
@@ -32,7 +32,7 @@ impl GroupHandle {
     pub fn failed_count(&self) -> usize {
         self.handles
             .iter()
-            .filter(|(_, h)| matches!(h.state(), HandleState::Failed | HandleState::Missing))
+            .filter(|(_, h)| matches!(h.state(), AssetState::Failed | AssetState::Missing))
             .count()
     }
 
@@ -48,14 +48,14 @@ impl GroupHandle {
 
     /// True when all assets are loaded (or group is empty).
     pub fn is_complete(&self) -> bool {
-        self.handles.iter().all(|(_, h)| h.state() == HandleState::Loaded)
+        self.handles.iter().all(|(_, h)| h.state() == AssetState::Loaded)
     }
 
     /// True if any asset in the group has failed.
     pub fn has_failed(&self) -> bool {
         self.handles
             .iter()
-            .any(|(_, h)| matches!(h.state(), HandleState::Failed | HandleState::Missing))
+            .any(|(_, h)| matches!(h.state(), AssetState::Failed | AssetState::Missing))
     }
 
     /// Failed assets and their current error messages.

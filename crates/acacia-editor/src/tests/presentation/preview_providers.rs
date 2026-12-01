@@ -1,10 +1,12 @@
 use std::collections::VecDeque;
 
+use acacia_editor_protocol::assets::{AssetPreviewAsset, AssetPreviewRequest};
+
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::preview::asset_preview_context;
 use crate::presentation::preview::provider::{
     AssetPreviewBackend, AssetPreviewOutcome, AssetPreviewOwner, AssetPreviewProvider, AssetPreviewReply,
-    AssetPreviewRequest, AssetPreviewStatus, AssetPreviewTarget, AssetPreviewToken, asset_preview_provider_for,
+    AssetPreviewStatus, AssetPreviewTarget, AssetPreviewToken, asset_preview_provider_for,
 };
 use crate::state::{AssetEntry, EditorState};
 
@@ -24,7 +26,7 @@ impl FakeBackend {
     fn opened_assets(&self) -> Vec<&str> {
         self.opened
             .iter()
-            .map(|(_, _, request)| request.asset_id.as_str())
+            .map(|(_, _, request)| request.asset.id.as_str())
             .collect()
     }
 
@@ -34,7 +36,8 @@ impl FakeBackend {
 }
 
 impl AssetPreviewBackend for FakeBackend {
-    fn open(&mut self, provider: &str, token: AssetPreviewToken, request: &AssetPreviewRequest) -> AssetPreviewReply {
+    fn open(&mut self, provider: &str, request: &AssetPreviewRequest) -> AssetPreviewReply {
+        let token = AssetPreviewToken(request.request);
         self.opened.push((provider.to_owned(), token, request.clone()));
         AssetPreviewReply {
             token,
@@ -167,12 +170,15 @@ fn an_open_request_carries_what_the_provider_needs() {
     assert_eq!(
         *request,
         AssetPreviewRequest {
+            request: request.request,
             project: "/p".to_owned(),
-            asset_id: "a".to_owned(),
-            path: "assets/a.acaciadata".to_owned(),
-            kind: "acacia.data".to_owned(),
-            data_type: Some(WAVE.to_owned()),
-            revision: "digest".to_owned(),
+            asset: AssetPreviewAsset {
+                id: "a".to_owned(),
+                path: "assets/a.acaciadata".to_owned(),
+                kind: "acacia.data".to_owned(),
+                data_type: Some(WAVE.to_owned()),
+                revision: "digest".to_owned(),
+            },
         }
     );
 }

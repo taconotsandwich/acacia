@@ -152,7 +152,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
         .expect("catalog clip should create an AssetServer handle");
     assert_ne!(
         handle.state(),
-        HandleState::Loaded,
+        AssetState::Loaded,
         "clip must not resolve before its bytes are reachable"
     );
 
@@ -162,8 +162,8 @@ keys = ["project://assets/clips/walk.acaciadata"]
     server.add_provider(provider);
     let handle = server.retry::<AnimationClip3D>(clip_id);
     let start = std::time::Instant::now();
-    while handle.state() != HandleState::Loaded {
-        if handle.state() == HandleState::Failed {
+    while handle.state() != AssetState::Loaded {
+        if handle.state() == AssetState::Failed {
             panic!("catalog clip load failed: {:?}", handle.error().as_deref());
         }
         assert!(
@@ -389,7 +389,7 @@ fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
         });
         add_test_graph_catalog(server, graph_id);
         let handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
-        assert_eq!(handle.state(), HandleState::Loaded);
+        assert_eq!(handle.state(), AssetState::Loaded);
     }
 
     let skeleton = make_test_skeleton(3);
@@ -444,7 +444,7 @@ fn animation_evaluate_adopts_asset_server_skeleton_handle() {
         .world
         .resource_mut::<AssetServer>()
         .load_from_bytes::<Skeleton>(skeleton_id, &bytes);
-    assert_eq!(loaded.state(), HandleState::Loaded);
+    assert_eq!(loaded.state(), AssetState::Loaded);
 
     let entity = app.world.spawn();
     app.world.insert(

@@ -15,7 +15,7 @@
 use acacia_core::Aabb2D;
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
 use acacia_gpu::TextureHandle;
 #[cfg(feature = "render")]
@@ -28,63 +28,13 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
 
 // ---------------------------------------------------------------------------
-// Per-sprite enums (importer-emitted)
-// ---------------------------------------------------------------------------
-
-/// Per-sprite GPU sampler filter mode emitted by the importer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SpriteFilter {
-    /// Nearest-neighbour sampling, the canonical pixel-art choice.
-    #[default]
-    Nearest,
-    /// Bilinear sampling for smoother content (UI, scaled artwork).
-    Linear,
-}
-
-/// Per-sprite GPU sampler wrap mode emitted by the importer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SpriteWrap {
-    /// Clamp UV outside `[0, 1]` to the edge texel.
-    #[default]
-    Clamp,
-    /// Tile.
-    Repeat,
-    /// Mirror at each unit boundary.
-    Mirror,
-}
-
-/// Colour space of the source pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ColorSpace {
-    /// 8-bit gamma-encoded sRGB; the default for diffuse content.
-    #[default]
-    Srgb,
-    /// Already-linear data (normal maps, single-channel masks, HDR).
-    Linear,
-}
-
-// ---------------------------------------------------------------------------
 // Per-atlas enums (renderer-consumed)
 // ---------------------------------------------------------------------------
-
-/// Sampling filter mode baked per-atlas. Selects the sampler the sprite
-/// render feature binds when drawing this atlas.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum FilterMode {
-    /// Bilinear filtering. Default for general 2D content.
-    #[default]
-    Linear,
-    /// Nearest-neighbor filtering. Default for pixel-art content.
-    Nearest,
-}
 
 /// Alpha encoding baked per-atlas. Selects the blend state used by the sprite
 /// render feature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum AlphaMode {
+pub enum SpriteAlphaEncoding {
     /// Premultiplied RGB. Blend = `(One, OneMinusSrcAlpha)`. Default.
     #[default]
     Premultiplied,
@@ -126,10 +76,10 @@ pub struct Sprite {
     /// Optional companion normal map for `acacia-light2d` lighting.
     #[cfg(feature = "render")]
     pub normal_map: Option<Handle<Texture>>,
-    pub color_space: ColorSpace,
+    pub color_space: TextureColorSpace,
     pub premultiplied: bool,
-    pub filter: SpriteFilter,
-    pub wrap: SpriteWrap,
+    pub filter: FilterMode,
+    pub wrap: TextureWrapMode,
 }
 
 impl Sprite {
@@ -149,10 +99,10 @@ impl Sprite {
             physics_shape: None,
             #[cfg(feature = "render")]
             normal_map: None,
-            color_space: ColorSpace::Srgb,
+            color_space: TextureColorSpace::Srgb,
             premultiplied: true,
-            filter: SpriteFilter::Nearest,
-            wrap: SpriteWrap::Clamp,
+            filter: FilterMode::Nearest,
+            wrap: TextureWrapMode::Clamp,
         }
     }
 }
@@ -177,7 +127,7 @@ pub struct SpriteMesh {
 /// `key` (stable across re-imports), and the `filter_mode` / `alpha_mode`
 /// values baked into the asset header. A separate GPU upload step populates
 /// `gpu_texture`; the renderer checks it each frame.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct TextureAtlas {
     /// Stable identity across re-imports. The importer guarantees the same
     /// `key` resolves to the same `AssetId(TextureAtlas)`.
@@ -206,7 +156,26 @@ pub struct TextureAtlas {
     /// Sampler filter mode baked at import time.
     pub filter_mode: FilterMode,
     /// Alpha encoding baked at import time.
-    pub alpha_mode: AlphaMode,
+    pub alpha_mode: SpriteAlphaEncoding,
+}
+
+impl Default for TextureAtlas {
+    fn default() -> Self {
+        Self {
+            key: String::new(),
+            #[cfg(feature = "render")]
+            texture: None,
+            #[cfg(feature = "render")]
+            gpu_texture: None,
+            source_texture: AssetId::default(),
+            sprites: Vec::new(),
+            sprites_by_name: HashMap::new(),
+            width: 0,
+            height: 0,
+            filter_mode: FilterMode::Linear,
+            alpha_mode: SpriteAlphaEncoding::default(),
+        }
+    }
 }
 
 impl TextureAtlas {
@@ -251,10 +220,10 @@ pub struct StoredSprite {
     pub mesh: Option<StoredSpriteMesh>,
     pub physics_shape: Option<Vec<Vec<[f32; 2]>>>,
     pub normal_map: Option<AssetId>,
-    pub color_space: ColorSpace,
+    pub color_space: TextureColorSpace,
     pub premultiplied: bool,
-    pub filter: SpriteFilter,
-    pub wrap: SpriteWrap,
+    pub filter: FilterMode,
+    pub wrap: TextureWrapMode,
 }
 
 /// On-disk representation of a [`TextureAtlas`].
@@ -267,7 +236,7 @@ pub struct StoredTextureAtlas {
     pub key: String,
     pub sprites: Vec<StoredAtlasEntry>,
     pub filter_mode: FilterMode,
-    pub alpha_mode: AlphaMode,
+    pub alpha_mode: SpriteAlphaEncoding,
 }
 
 /// On-disk per-sprite atlas entry.

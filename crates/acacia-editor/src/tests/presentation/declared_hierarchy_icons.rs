@@ -1,5 +1,5 @@
 use crate::presentation::hierarchy::world_hierarchy_rows;
-use crate::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry, ScriptDimension};
+use crate::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry};
 use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, EditorIcons,
 };
@@ -60,7 +60,7 @@ fn hierarchy_carries_script_icon_choices_and_defaults() {
     let mut state = EditorState::default();
     state.set_nodes(vec![node]);
     let mut snapshot = state.snapshot();
-    let mut script = ScriptBehaviorEntry::managed("Game.Manager", "Manager", 1, 0, ScriptDimension::General).unwrap();
+    let mut script = ScriptBehaviorEntry::managed("Game.Manager", "Manager", 1, 0, NodeDimension::General).unwrap();
     script.descriptor.icon = Some("assets/icons/manager.png".into());
     snapshot.script_behaviors = vec![script];
     assert_eq!(

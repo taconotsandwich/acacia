@@ -165,7 +165,7 @@ macro_rules! physics_backend_core {
                     pending_collisions.push(CollisionEvent2D {
                         entity_a: entity_from_u64(key[0]),
                         entity_b: entity_from_u64(key[1]),
-                        kind: CollisionEventKind2D::Exit,
+                        kind: PhysicsEventPhase::Exit,
                         contact_points: SmallVec::new(),
                         total_normal_impulse: 0.0,
                         total_tangent_impulse: 0.0,
@@ -181,7 +181,7 @@ macro_rules! physics_backend_core {
                     pending_triggers.push(TriggerEvent2D {
                         entity_a: entity_from_u64(key[0]),
                         entity_b: entity_from_u64(key[1]),
-                        kind: TriggerEventKind2D::Exit,
+                        kind: PhysicsEventPhase::Exit,
                     });
                     false
                 } else {

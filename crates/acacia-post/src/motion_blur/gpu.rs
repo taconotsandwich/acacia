@@ -1,6 +1,7 @@
+use acacia_core::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBindingType, BufferInitDescriptor, ColorTargetState, FilterMode, FragmentState,
+    BindingResource, BindingType, BufferBindingType, BufferInitDescriptor, ColorTargetState, FragmentState,
     PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, SamplerBindingType,
     SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension, VertexState,
 };

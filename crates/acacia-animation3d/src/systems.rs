@@ -3,6 +3,9 @@ use std::sync::Arc;
 
 use acacia_app::{FrameDemand, Time};
 use acacia_core::AssetId;
+use acacia_core::AssetState;
+#[cfg(feature = "physics")]
+use acacia_core::BodyType;
 use acacia_core::Entity;
 use acacia_core::playback::PlaybackResult;
 use acacia_ecs::hierarchy::Parent;
@@ -11,7 +14,7 @@ use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 #[cfg(feature = "runtime-render")]
 use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
-use acacia_loader::{AssetEvent, AssetServer, HandleState};
+use acacia_loader::{AssetEvent, AssetServer};
 #[cfg(feature = "runtime-render")]
 use acacia_mesh::Mesh;
 #[cfg(feature = "runtime-render")]

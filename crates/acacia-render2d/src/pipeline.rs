@@ -9,13 +9,14 @@
 
 use std::collections::BTreeSet;
 
+use acacia_core::CompareFunction;
 use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor,
-    BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites, CompareFunction, DepthStencilState,
-    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState,
-    PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule,
-    ShaderModuleDescriptor, ShaderStages, StencilState, TextureFormat, TextureSampleType, TextureViewDimension,
-    VertexAttribute, VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
+    BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthStencilState, FragmentState,
+    MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology,
+    RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule, ShaderModuleDescriptor, ShaderStages,
+    StencilState, TextureFormat, TextureSampleType, TextureViewDimension, VertexAttribute, VertexBufferLayout,
+    VertexFormat, VertexState, VertexStepMode,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 #[cfg(feature = "shader-authoring")]
@@ -24,7 +25,7 @@ use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 use bytemuck::{Pod, Zeroable};
 
 use crate::instance;
-use crate::sprite_asset::AlphaMode;
+use crate::sprite_asset::SpriteAlphaEncoding;
 
 include!("pipeline/shader_variants.rs");
 
@@ -118,7 +119,7 @@ pub fn compile_sprite_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
-    alpha_mode: AlphaMode,
+    alpha_mode: SpriteAlphaEncoding,
     space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
     let package = shaders
@@ -142,7 +143,7 @@ pub fn compile_sprite_lit_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
     color_format: TextureFormat,
-    alpha_mode: AlphaMode,
+    alpha_mode: SpriteAlphaEncoding,
     space: SpriteTargetSpace,
 ) -> Result<ShaderModule, ShaderError> {
     let mut defines = sprite_defines(color_format, alpha_mode, SpriteTargetSpace::Linear);
@@ -244,9 +245,9 @@ pub const SPRITE_NORMAL_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api
 /// Blend state for the chosen `AlphaMode`. Mirrors the contract documented in
 /// the plan: premultiplied → `(One, OneMinusSrcAlpha)`; straight → `(SrcAlpha,
 /// OneMinusSrcAlpha)`.
-pub fn blend_state_for(alpha_mode: AlphaMode) -> BlendState {
+pub fn blend_state_for(alpha_mode: SpriteAlphaEncoding) -> BlendState {
     match alpha_mode {
-        AlphaMode::Premultiplied => BlendState {
+        SpriteAlphaEncoding::Premultiplied => BlendState {
             color: BlendComponent {
                 src_factor: BlendFactor::One,
                 dst_factor: BlendFactor::OneMinusSrcAlpha,
@@ -258,7 +259,7 @@ pub fn blend_state_for(alpha_mode: AlphaMode) -> BlendState {
                 operation: BlendOperation::Add,
             },
         },
-        AlphaMode::Straight => BlendState {
+        SpriteAlphaEncoding::Straight => BlendState {
             color: BlendComponent {
                 src_factor: BlendFactor::SrcAlpha,
                 dst_factor: BlendFactor::OneMinusSrcAlpha,
@@ -287,7 +288,7 @@ pub struct SpritePipelineDescriptor<'a> {
     /// tested against without writing it. `None` draws without depth.
     pub depth_format: Option<TextureFormat>,
     /// Alpha mode → blend state choice.
-    pub alpha_mode: AlphaMode,
+    pub alpha_mode: SpriteAlphaEncoding,
     /// Lit sprites bind a normal map at group 2. Camera2D writes a second
     /// normal attachment; world lighting also binds group 3 and writes its
     /// lit scene colour directly. Selected when `LightPlugin2D` is installed.
@@ -486,12 +487,16 @@ fn sprite_depth_state(depth_format: Option<TextureFormat>) -> Option<DepthStenci
     })
 }
 
-fn sprite_defines(color_format: TextureFormat, alpha_mode: AlphaMode, space: SpriteTargetSpace) -> BTreeSet<String> {
+fn sprite_defines(
+    color_format: TextureFormat,
+    alpha_mode: SpriteAlphaEncoding,
+    space: SpriteTargetSpace,
+) -> BTreeSet<String> {
     let mut defines = BTreeSet::new();
     if space == SpriteTargetSpace::Display && !color_format.is_srgb() {
         defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
     }
-    if alpha_mode == AlphaMode::Premultiplied {
+    if alpha_mode == SpriteAlphaEncoding::Premultiplied {
         defines.insert("PREMULTIPLIED_ALPHA".to_string());
     }
     defines

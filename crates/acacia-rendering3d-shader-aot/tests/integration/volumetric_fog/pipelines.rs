@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use acacia_core::CompareFunction;
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType,
@@ -11,8 +12,8 @@ use acacia_gpu::api::{
     ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, CompareFunction, GpuDevice, MultisampleState, PrimitiveState, ShaderStages,
-    StencilState, TextureSampleType, TextureViewDimension,
+    BufferUsages, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, StencilState,
+    TextureSampleType, TextureViewDimension,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};

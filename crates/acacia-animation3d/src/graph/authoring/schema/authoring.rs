@@ -2,10 +2,10 @@
 //! document, the document settings, the variable types and the blend surfaces.
 
 use acacia_core::AssetId;
+use acacia_core::PortDirection;
 use acacia_graph::{
     EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPointSurface,
-    GraphTemplate, GraphValue, OpaqueTable, PortDirection, PropertyDescriptor, PropertyMap, VariableTypeDescriptor,
-    descriptor,
+    GraphTemplate, GraphValue, OpaqueTable, PropertyDescriptor, PropertyMap, VariableTypeDescriptor, descriptor,
 };
 
 use super::super::keys::{

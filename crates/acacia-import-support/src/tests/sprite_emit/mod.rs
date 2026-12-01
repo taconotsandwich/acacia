@@ -59,10 +59,10 @@ fn emitter_uses_the_explicit_atlas_fragment() {
     }];
     let common = StoredSpriteCommon {
         pixels_per_unit: 100.0,
-        color_space: ColorSpace::Srgb,
+        color_space: TextureColorSpace::Srgb,
         premultiplied: true,
-        filter: SpriteFilter::Nearest,
-        wrap: SpriteWrap::Clamp,
+        filter: FilterMode::Nearest,
+        wrap: TextureWrapMode::Clamp,
         normal_map: None,
     };
 
@@ -85,7 +85,7 @@ fn emitter_uses_the_explicit_atlas_fragment() {
         acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"))
             .expect("deserialize atlas");
     assert_eq!(stored.filter_mode, FilterMode::Nearest);
-    assert_eq!(stored.alpha_mode, AlphaMode::Premultiplied);
+    assert_eq!(stored.alpha_mode, SpriteAlphaEncoding::Premultiplied);
 }
 
 #[test]
@@ -146,10 +146,10 @@ fn emit_with_prefix_preserves_normal_map_dep_and_atlas_modes() {
     }];
     let common = StoredSpriteCommon {
         pixels_per_unit: 16.0,
-        color_space: ColorSpace::Linear,
+        color_space: TextureColorSpace::Linear,
         premultiplied: false,
-        filter: SpriteFilter::Linear,
-        wrap: SpriteWrap::Clamp,
+        filter: FilterMode::Linear,
+        wrap: TextureWrapMode::Clamp,
         normal_map: Some(normal_map_id),
     };
 
@@ -174,5 +174,5 @@ fn emit_with_prefix_preserves_normal_map_dep_and_atlas_modes() {
         acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"))
             .expect("deserialize atlas");
     assert_eq!(stored.filter_mode, FilterMode::Linear);
-    assert_eq!(stored.alpha_mode, AlphaMode::Straight);
+    assert_eq!(stored.alpha_mode, SpriteAlphaEncoding::Straight);
 }

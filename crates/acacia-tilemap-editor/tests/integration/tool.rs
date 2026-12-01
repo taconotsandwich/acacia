@@ -1,4 +1,6 @@
-use acacia_editor_protocol::viewport::ToolPointerButton;
+use acacia_editor_protocol::viewport::{
+    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -18,8 +20,7 @@ use serde_json::{Value, json};
 use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::managed_editor::fixture::{MANAGED_TEST_LOCK, managed_editor_dir};
 use acacia_editor_host::managed_editor::{
-    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ToolModifiers,
-    ToolPointer, ToolPointerPhase, ToolResponse,
+    CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
 };
 use acacia_editor_host::test_support::managed_editor::build_fixture_assembly;
 use acacia_editor_host::test_support::world_view::TestWorldView;
@@ -237,7 +238,7 @@ impl TileTools {
         direction: [f32; 3],
         button: ToolPointerButton,
     ) -> ToolResponse {
-        self.pointer_input(&ToolPointer {
+        self.pointer_input(&ToolPointerEvent {
             phase,
             button,
             modifiers: ToolModifiers::default(),
@@ -249,7 +250,7 @@ impl TileTools {
         })
     }
 
-    fn pointer_input(&self, pointer: &ToolPointer) -> ToolResponse {
+    fn pointer_input(&self, pointer: &ToolPointerEvent) -> ToolResponse {
         let _scope = self.services.extension_scope();
         self.services.invoke_tool_pointer(TOOL, pointer).unwrap()
     }

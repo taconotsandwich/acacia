@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::data::HeightmapFormat;
+use acacia_core::HeightmapFormat;
 
 /// Top-level `terrain.toml` document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

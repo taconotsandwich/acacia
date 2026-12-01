@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
@@ -17,9 +17,7 @@ use acacia_render3d::{
 use glam::{Mat4, Vec3};
 
 use crate::MaterialPassPhase;
-use crate::material::{
-    AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialPipelineKind, MaterialStore,
-};
+use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialStore};
 use crate::sort_key::SortKey;
 
 mod lists;
@@ -30,7 +28,7 @@ mod model_bind_groups;
 pub use lists::{BindlessDraw, DrawLists, GpuDrivenDraw, MultiBatchDraw};
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 pub(crate) use material_texture_upload::image_wgpu_format;
-pub use material_texture_upload::{UploadColorSpace, upload_image_texture};
+pub use material_texture_upload::upload_image_texture;
 pub use model_bind_groups::{
     ModelBindGroupStore, ModelBindGroupUpdateResources, create_model_bind_group, create_model_bind_group_layout,
 };

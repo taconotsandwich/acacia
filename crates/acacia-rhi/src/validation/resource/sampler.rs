@@ -1,6 +1,7 @@
+use acacia_core::FilterMode;
+
 use crate::{
-    AddressMode, FilterMode, GraphicsCapabilities, GraphicsFeatures, MipmapFilterMode, RhiError, RhiResult,
-    SamplerBorderColor, SamplerDescriptor,
+    AddressMode, GraphicsCapabilities, GraphicsFeatures, RhiError, RhiResult, SamplerBorderColor, SamplerDescriptor,
 };
 
 use super::super::common::invalid_descriptor;
@@ -20,7 +21,7 @@ pub fn validate_sampler_descriptor(
     if descriptor.max_anisotropy != 1
         && (descriptor.mag_filter != FilterMode::Linear
             || descriptor.min_filter != FilterMode::Linear
-            || descriptor.mipmap_filter != MipmapFilterMode::Linear)
+            || descriptor.mipmap_filter != FilterMode::Linear)
     {
         return Err(invalid_descriptor(
             "sampler",

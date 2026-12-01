@@ -11,11 +11,12 @@ use acacia_core::__private::collections::HashSet;
 use acacia_binary::binary_value::decode_table;
 use acacia_script_fields::authored_fields::AuthoredScriptFields;
 
+use acacia_script_manifest::{FieldContainer, FieldKind};
+
 use crate::access::AccessAxis;
 use crate::identity::ScriptName;
 use crate::registry::records::{
-    CLAIM_AXIS_COUNT, FieldAttribute, FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorValue,
-    ScriptRecord,
+    CLAIM_AXIS_COUNT, FieldAttribute, FieldMeta, InspectorArgument, InspectorValue, ScriptRecord,
 };
 use crate::registry::{DeclaredLayoutClaim, RegistryError, ScriptFieldInfo};
 

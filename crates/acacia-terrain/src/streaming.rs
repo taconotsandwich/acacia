@@ -23,9 +23,9 @@
 //! - Past `load_distance + hysteresis_margin` → `Unloaded`
 //!   (handle dropped). The asymmetric band prevents oscillation when
 //!   the nearest source sits on the boundary.
-//! - `Loading` whose handle reports `HandleState::Loaded` → `Loaded`.
-//! - `Loading` whose handle reports `HandleState::Failed` or
-//!   `HandleState::Missing` → `Unloaded` (the handle is dropped). The
+//! - `Loading` whose handle reports `AssetState::Loaded` → `Loaded`.
+//! - `Loading` whose handle reports `AssetState::Failed` or
+//!   `AssetState::Missing` → `Unloaded` (the handle is dropped). The
 //!   asset server has already logged the underlying error; the
 //!   streaming system simply takes the tile out of the load pipeline
 //!   so the next tick can re-attempt or surface a render-time
@@ -71,14 +71,16 @@
 
 use std::collections::HashMap;
 
+use acacia_core::AssetState;
 use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain3D, TerrainTile, TileState};
-use crate::data::{HeightmapFormat, TerrainData, TileData};
+use crate::data::{TerrainData, TileData};
+use acacia_core::HeightmapFormat;
 
 /// Deferred-release queue for GPU texture-array slots freed by tile
 /// eviction. See the module docs' "GPU slot release is deferred, not
@@ -134,7 +136,7 @@ pub enum TileTransition {
 pub fn evaluate_tile_transition(
     state: TileState,
     distance_to_camera: f32,
-    handle_state: HandleState,
+    handle_state: AssetState,
     config: &StreamingConfig,
 ) -> Option<TileTransition> {
     let load_radius = config.load_distance;
@@ -151,9 +153,9 @@ pub fn evaluate_tile_transition(
             if distance_to_camera > unload_radius {
                 // Spec: "Loading -> Unloaded (cancel)".
                 Some(TileTransition::Unload)
-            } else if handle_state == HandleState::Loaded {
+            } else if handle_state == AssetState::Loaded {
                 Some(TileTransition::Promote(TileState::Loaded))
-            } else if matches!(handle_state, HandleState::Failed | HandleState::Missing) {
+            } else if matches!(handle_state, AssetState::Failed | AssetState::Missing) {
                 // Asset I/O failed (corrupt blob, missing file, type
                 // mismatch). Drop the handle and demote so the
                 // streaming system isn't stuck waiting on a load that

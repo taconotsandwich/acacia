@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_core::AssetState;
 use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, ClockId, Entity};
 use acacia_derive::Component;
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 
 use crate::graph::eval::GraphInstance;
 use crate::graph::hot_reload::transfer_state;
@@ -256,8 +257,8 @@ impl Animator3D {
             return false;
         }
         match self.graph_instance.graph.state() {
-            HandleState::Missing | HandleState::Failed => false,
-            HandleState::NotLoaded => {
+            AssetState::Missing | AssetState::Failed => false,
+            AssetState::NotLoaded => {
                 server.has_catalog_entry(graph_id) || server.get_handle::<AnimationGraph>(graph_id).is_some()
             }
             _ => true,

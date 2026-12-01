@@ -5,13 +5,14 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
+use acacia_core::ShaderBackend;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureDescriptor, TextureFormat, TextureHandle, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_shader::ShaderLibrary;
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 
 pub mod corpus;

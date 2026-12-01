@@ -20,10 +20,10 @@ fn sprite_loader_resolves_handle_and_records_dependency() {
         mesh: None,
         physics_shape: None,
         normal_map: None,
-        color_space: crate::sprite_asset::ColorSpace::Srgb,
+        color_space: acacia_core::TextureColorSpace::Srgb,
         premultiplied: true,
-        filter: crate::sprite_asset::SpriteFilter::Nearest,
-        wrap: crate::sprite_asset::SpriteWrap::Clamp,
+        filter: acacia_core::FilterMode::Nearest,
+        wrap: acacia_core::TextureWrapMode::Clamp,
     };
     let bytes = load_stored(&stored);
 
@@ -51,10 +51,10 @@ fn sprite_loader_resolves_normal_map_dependency() {
         mesh: None,
         physics_shape: None,
         normal_map: Some(normal_id),
-        color_space: crate::sprite_asset::ColorSpace::Srgb,
+        color_space: acacia_core::TextureColorSpace::Srgb,
         premultiplied: true,
-        filter: crate::sprite_asset::SpriteFilter::Nearest,
-        wrap: crate::sprite_asset::SpriteWrap::Clamp,
+        filter: acacia_core::FilterMode::Nearest,
+        wrap: acacia_core::TextureWrapMode::Clamp,
     };
     let bytes = load_stored(&stored);
 

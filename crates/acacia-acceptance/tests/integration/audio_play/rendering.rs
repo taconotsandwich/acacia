@@ -18,10 +18,10 @@ fn presenting_project(root: &Path, packages: &[&str]) -> std::path::PathBuf {
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
     let software_adapter = match gpu_test_adapter_policy() {
-        acacia_gpu::SoftwareAdapterPolicy::Forbid => "forbid",
-        acacia_gpu::SoftwareAdapterPolicy::Require => "require",
+        acacia_core::SoftwareAdapterPolicy::Forbid => "forbid",
+        acacia_core::SoftwareAdapterPolicy::Require => "require",
         // No authored allow exists; a test build replaces forbid with the env policy.
-        acacia_gpu::SoftwareAdapterPolicy::Allow => "forbid",
+        acacia_core::SoftwareAdapterPolicy::Allow => "forbid",
     };
     write_manifest(
         &project,

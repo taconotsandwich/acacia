@@ -12,7 +12,7 @@
 //! 2. The asset server actually delivers tile bytes off disk (the
 //!    runtime tokio runtime drives the async load completion).
 //! 3. The state machine walks `Unloaded → Loading → Loaded →
-//!    Active` once the handle reports `HandleState::Loaded`.
+//!    Active` once the handle reports `AssetState::Loaded`.
 //!
 //! Closes the gap where the existing
 //! `streaming_collider_integration.rs` mocks the loader by calling
@@ -23,14 +23,15 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::AssetState;
+use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
-use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState};
+use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileDataLoader,
-    TileState, terrain_streaming_system,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileDataLoader, TileState,
+    terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 
@@ -80,8 +81,8 @@ fn wait_for_loaded<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServ
         server.process_dependencies();
         let _ = server.drain_events();
         match handle.state() {
-            HandleState::Loaded => return,
-            HandleState::Failed => panic!(
+            AssetState::Loaded => return,
+            AssetState::Failed => panic!(
                 "asset entered Failed state: {:?}",
                 handle.error().map(|e| e.to_string())
             ),
@@ -297,7 +298,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     let child = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
     let tile = world.get_component::<TerrainTile>(child).unwrap();
     assert_eq!(tile.state, TileState::Loading);
-    assert_eq!(tile.tile_data.as_ref().unwrap().state(), HandleState::Failed);
+    assert_eq!(tile.tile_data.as_ref().unwrap().state(), AssetState::Failed);
     drop(tile);
 
     terrain_streaming_system(&mut world, Vec3::ZERO);

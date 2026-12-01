@@ -9,6 +9,7 @@ autobenches = false
 test-support = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-rhi = { path = "../acacia-rhi" }

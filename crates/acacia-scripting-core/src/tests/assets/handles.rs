@@ -1,5 +1,6 @@
 use acacia_core::AssetId;
-use acacia_loader::handle::{Handle, HandleState, UntypedHandle};
+use acacia_core::AssetState;
+use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_loader::{Bytes, Text};
 
 use crate::assets::{
@@ -29,7 +30,7 @@ fn a_handle_lives_until_its_last_script_reference_goes() {
     add_asset_ref(handle).unwrap();
     release_asset_handle(handle).unwrap();
     assert!(asset_handles().contains_key(&handle));
-    assert_eq!(handle_state(handle).unwrap(), HandleState::Loaded);
+    assert_eq!(handle_state(handle).unwrap(), AssetState::Loaded);
 
     // The last release forgets it, and the handle stops resolving.
     release_asset_handle(handle).unwrap();
@@ -53,7 +54,7 @@ fn an_unknown_handle_answers_invalid_handle() {
 fn a_loaded_asset_reports_full_progress_and_no_error() {
     let handle = loaded_text_handle("done");
 
-    assert_eq!(handle_state(handle).unwrap(), HandleState::Loaded);
+    assert_eq!(handle_state(handle).unwrap(), AssetState::Loaded);
     assert_eq!(handle_progress(handle).unwrap(), 1.0);
     assert_eq!(handle_error_message(handle).unwrap(), None);
 
@@ -66,7 +67,7 @@ fn a_pending_asset_reports_no_progress() {
     pending.set_loading();
     let handle = alloc_asset_handle(UntypedHandle::from_typed(&pending));
 
-    assert_eq!(handle_state(handle).unwrap(), HandleState::Loading);
+    assert_eq!(handle_state(handle).unwrap(), AssetState::Loading);
     assert_eq!(handle_progress(handle).unwrap(), 0.0);
 
     release_asset_handle(handle).unwrap();

@@ -4,7 +4,8 @@ use acacia_asset::{
     AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
     ImporterSettingsSchema,
 };
-use acacia_import_support::sprite_settings::{SpriteMode, SpriteSettings, TextureColorSpace, TextureSettings};
+use acacia_core::TextureColorSpace;
+use acacia_import_support::sprite_settings::{SpriteMode, SpriteSettings, TextureSettings};
 use acacia_import_support::terrain_settings::{
     MAX_GRID_AXIS, MAX_RESOLUTION, TerrainImageSettings, validate_terrain_image_settings,
 };

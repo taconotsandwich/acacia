@@ -217,9 +217,10 @@ fn reloading_the_extension_code_closes_a_scope_left_open() {
 #[test]
 fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     crate::initialize_editor_registry();
-    use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport, PlayerBuildResult};
+    use crate::builds::{BuildUpdate, PlayerBuild, PlayerBuildReport};
     use crate::managed_editor::tests::declaration_differential::{MANAGED_TEST_LOCK, managed_editor_dir};
     use crate::test_support::editor_events::Recorder;
+    use acacia_editor_protocol::build::BuildResultKind;
 
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     managed_editor_dir();
@@ -246,7 +247,7 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
 
     services.postprocess_player_build(PlayerBuildReport {
         build,
-        result: PlayerBuildResult::Succeeded,
+        result: BuildResultKind::Succeeded,
         duration: std::time::Duration::ZERO,
         errors: Vec::new(),
     });

@@ -18,7 +18,7 @@ fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
         full_name.rsplit('.').next().unwrap_or(full_name).to_string(),
         1,
         0,
-        ScriptDimension::General,
+        NodeDimension::General,
     )
     .unwrap()
 }
@@ -133,21 +133,6 @@ fn component_attaches_to_enforces_general_accepts_only_any() {
 }
 
 #[test]
-fn script_attaches_to_covers_every_rule_direction() {
-    use NodeDimension::{D2, D3, General};
-    // general script: anywhere.
-    assert!(script_attaches_to(ScriptAttachRule::Anywhere, General));
-    assert!(script_attaches_to(ScriptAttachRule::Anywhere, D2));
-    assert!(script_attaches_to(ScriptAttachRule::Anywhere, D3));
-    // dimensional scripts: matching node only, never general.
-    assert!(script_attaches_to(ScriptAttachRule::Requires2D, D2));
-    assert!(!script_attaches_to(ScriptAttachRule::Requires2D, D3));
-    assert!(!script_attaches_to(ScriptAttachRule::Requires2D, General));
-    assert!(script_attaches_to(ScriptAttachRule::Requires3D, D3));
-    assert!(!script_attaches_to(ScriptAttachRule::Requires3D, General));
-}
-
-#[test]
 fn attach_requires3d_component_to_general_node_is_rejected_with_status() {
     let node_id = Uuid::new_v4().to_string();
     let mut state = general_world(&node_id);
@@ -198,7 +183,7 @@ fn attach_dimensional_script_to_general_node_is_rejected_with_status() {
         NodeDimension::General,
     )]);
     let mut behavior = script_behavior("Game.Mover3D");
-    behavior.descriptor.dimension = ScriptDimension::D3.component_dimension();
+    behavior.descriptor.dimension = ComponentDimension::Requires3D;
     state.set_script_behavior_manifest(vec![behavior], None);
 
     let result = state.attach_script_to_node(&node_id, "Game.Mover3D");
@@ -227,7 +212,7 @@ fn attach_general_script_to_general_node_succeeds() {
         NodeDimension::General,
     )]);
     let mut behavior = script_behavior("Game.Manager");
-    behavior.descriptor.dimension = ScriptDimension::General.component_dimension();
+    behavior.descriptor.dimension = ComponentDimension::Any;
     state.set_script_behavior_manifest(vec![behavior], None);
 
     state

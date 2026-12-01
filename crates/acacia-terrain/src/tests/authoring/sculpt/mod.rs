@@ -1,7 +1,7 @@
 use super::*;
 use crate::authoring::brush::{BrushFalloff, BrushShape};
-use crate::data::HeightmapFormat;
 use crate::hole_mask::HoleMask;
+use acacia_core::HeightmapFormat;
 
 fn flat_tile(resolution: u32, raw_value: u16) -> TileData {
     let count = (resolution * resolution) as usize;

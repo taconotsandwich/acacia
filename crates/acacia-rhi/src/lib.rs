@@ -30,10 +30,9 @@ pub use access::{
     TextureAccess, TextureSubresourceRange, TextureUse, collect_access_plan, take_direct_writes,
 };
 pub use adapter::{
-    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact, FactQuality,
-    GRAPHICS_FEATURE_NAMES, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryHeapInfo,
-    MemoryPropertyFlags, PhysicalDeviceId, PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
-    VideoDecodeProfile, first_graphics_feature_name,
+    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GRAPHICS_FEATURE_NAMES,
+    GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PhysicalDeviceId,
+    PowerClass, QueueCapabilities, QueueInfo, VideoDecodeProfile, first_graphics_feature_name, software_adapter_admits,
 };
 pub use backend::{
     AdapterRequest, BufferReadback, BufferVisit, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,
@@ -57,7 +56,7 @@ pub use handle::{
 };
 pub use pipeline::{
     BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState, ColorWrites, ComputePipelineDescriptor,
-    DepthBiasState, DepthStencilState, Face, FragmentState, FrontFace, IndexFormat, MultisampleState, PipelineConstant,
+    DepthBiasState, DepthStencilState, Face, FragmentState, IndexFormat, MultisampleState, PipelineConstant,
     PipelineConstantType, PipelineConstantValue, PrimitiveState, PrimitiveTopology, RenderPipelineDescriptor,
     StencilFaceState, StencilOperation, StencilState, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
     VertexStepMode,
@@ -65,11 +64,11 @@ pub use pipeline::{
 pub use requirements::{GraphicsLimitRequirements, GraphicsRequirements, TextureFormatRequirement};
 pub use resource::{
     AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, COPY_BUFFER_ALIGNMENT,
-    COPY_BYTES_PER_ROW_ALIGNMENT, Color, CompareFunction, Extent3d, FilterMode, IMMEDIATE_DATA_ALIGNMENT,
-    INDIRECT_BUFFER_OFFSET_ALIGNMENT, MemoryIntent, MipmapFilterMode, Origin3d, QUERY_RESOLVE_BUFFER_ALIGNMENT,
-    SamplerBorderColor, SamplerDescriptor, TextureAspect, TextureCopySide, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureFormatCapabilities, TextureFormatFamily, TextureFormatFeatures, TextureSampleClass,
-    TextureUsages, TextureViewDescriptor, TextureViewDimension, VERTEX_BUFFER_OFFSET_ALIGNMENT,
+    COPY_BYTES_PER_ROW_ALIGNMENT, Color, Extent3d, IMMEDIATE_DATA_ALIGNMENT, INDIRECT_BUFFER_OFFSET_ALIGNMENT,
+    MemoryIntent, Origin3d, QUERY_RESOLVE_BUFFER_ALIGNMENT, SamplerBorderColor, SamplerDescriptor, TextureAspect,
+    TextureCopySide, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFamily, TextureFormatFeatures, TextureSampleClass, TextureUsages, TextureViewDescriptor,
+    TextureViewDimension, VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 pub use shader::{
     ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError, ShaderArtifact,

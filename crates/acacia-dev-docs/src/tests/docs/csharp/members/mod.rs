@@ -63,12 +63,13 @@ fn interop_types_are_internal_and_the_public_ffi_type_is_not() {
         "StatusCode",
         "FfiCallMode",
         "FfiGeneric`1",
+        "FfiRenderMode",
         "NativeMethods.Inner",
         "Outer.NativeMethods",
     ] {
         assert!(is_internal(name), "{name} should be internal");
     }
-    for name in ["FfiRenderMode", "Transform", "NativeMethodsHelper", "Outer`1.Inner"] {
+    for name in ["Transform", "NativeMethodsHelper", "Outer`1.Inner"] {
         assert!(!is_internal(name), "{name} should be public");
     }
 }

@@ -11,11 +11,11 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, Entity};
+use acacia_core::{Aabb3D, AssetState, Entity};
 use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_render3d::{
     InstanceData, InstanceRange, MaterialId, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
 };
@@ -250,7 +250,7 @@ fn build_chunk(
         let part = &tile.parts[index];
         let mesh_handle = mesh_handle(server, part.mesh);
         let Some(mesh) = mesh_handle.get() else {
-            if matches!(mesh_handle.state(), HandleState::Failed | HandleState::Missing) {
+            if matches!(mesh_handle.state(), AssetState::Failed | AssetState::Missing) {
                 continue;
             }
             return None;

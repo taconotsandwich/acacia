@@ -21,10 +21,10 @@ public partial class ProjectSettingsTests
 
         var player = ProjectSettings.Get<PlayerSettings>();
 
-        Assert.Equal(FullscreenMode.Borderless, player.fullscreen_mode);
+        Assert.Equal(WindowMode.Borderless, player.fullscreen_mode);
         Assert.Equal(FrameUpdateMode.OnDemand, player.frame_update_mode);
         Assert.Equal(FrameRenderMode.OnDemand, player.frame_render_mode);
-        Assert.Equal(ColorSpaceMode.Gamma, player.color_space);
+        Assert.Equal(ColorSpace.Gamma, player.color_space);
         Assert.Equal(CursorLockMode.Confined, player.default_cursor_lock_mode);
     }
 
@@ -39,10 +39,10 @@ public partial class ProjectSettingsTests
             "settings://physics2d",
             "type = \"PhysicsSettings2D\"\nfriction_combine = \"minimum\"\nrestitution_combine = 2");
 
-        Assert.Equal(CombineMode3D.Maximum, ProjectSettings.Get<PhysicsSettings3D>().friction_combine);
-        Assert.Equal(CombineMode3D.Multiply, ProjectSettings.Get<PhysicsSettings3D>().restitution_combine);
-        Assert.Equal(CombineMode2D.Minimum, ProjectSettings.Get<PhysicsSettings2D>().friction_combine);
-        Assert.Equal(CombineMode2D.Maximum, ProjectSettings.Get<PhysicsSettings2D>().restitution_combine);
+        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings3D>().friction_combine);
+        Assert.Equal(CombineMode.Multiply, ProjectSettings.Get<PhysicsSettings3D>().restitution_combine);
+        Assert.Equal(CombineMode.Minimum, ProjectSettings.Get<PhysicsSettings2D>().friction_combine);
+        Assert.Equal(CombineMode.Maximum, ProjectSettings.Get<PhysicsSettings2D>().restitution_combine);
     }
 
     [Theory]
@@ -68,7 +68,7 @@ public partial class ProjectSettingsTests
             "type = \"PhysicsSettings3D\"\nfriction_combine = 300");
 
         Assert.Equal(
-            "friction_combine: 300 is not a declared CombineMode3D value.",
+            "friction_combine: 300 is not a declared CombineMode value.",
             Assert.Throws<TreeValueException>(() =>
                 DataBridge.CacheDataAsset(AssetId.FromStableName("settings://physics"), payload)).Message);
     }

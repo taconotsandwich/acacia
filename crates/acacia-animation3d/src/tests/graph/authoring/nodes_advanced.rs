@@ -1,5 +1,6 @@
 use acacia_core::AssetId;
-use acacia_graph::{GraphDocument, GraphValue, PortCapacity};
+use acacia_core::PortCapacity;
+use acacia_graph::{GraphDocument, GraphValue};
 use acacia_loader::{AssetLoader, LoadContext};
 use glam::Vec3;
 

@@ -5,7 +5,7 @@ use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
 use acacia_project::manifest::NativePluginSource;
 
 use crate::error::BuildError as CliError;
-use crate::platform::{BuildProfile, ManagedRuntimeRequest, TargetPlatform, validate_managed_mode_override};
+use crate::platform::{BuildProfile, ManagedHostMode, TargetPlatform, validate_managed_mode_override};
 
 #[path = "build/assets.rs"]
 mod assets;
@@ -182,7 +182,7 @@ pub struct BuildOptions {
     /// bundle bytes.
     pub size_report: Option<SizeReportOptions>,
     /// Optional managed-runtime override for supported release targets.
-    pub managed_mode: Option<ManagedRuntimeRequest>,
+    pub managed_mode: Option<ManagedHostMode>,
     /// Named `[build.host.<name>]` profile selected by `--host`.
     pub host: Option<String>,
     /// Import worker for the project's assets. A product bundler that builds

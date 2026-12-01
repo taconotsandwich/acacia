@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::Entity;
+use acacia_core::ShaderBackend;
 use acacia_gpu::api::*;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureHandle, TexturePool,
@@ -29,7 +30,7 @@ use acacia_gpu::{
 use acacia_render::RenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
 use acacia_shader::ShaderVariantCache;
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec3, Vec4};
 
@@ -237,7 +238,7 @@ pub(crate) fn portable_gpu() -> Option<GpuDevice> {
     static GPU: acacia_gpu_test_support::GpuTestHarness = acacia_gpu_test_support::GpuTestHarness::new();
     GPU.get_or_probe(|| {
         GpuDevice::new_with_config(&acacia_gpu::GraphicsConfig {
-            backend: acacia_gpu::GraphicsBackendPreference::Wgpu,
+            backend: acacia_core::GraphicsBackendPreference::Wgpu,
             ..acacia_gpu_test_support::gpu_test_graphics_config()
         })
     })

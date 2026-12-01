@@ -1,5 +1,6 @@
 use super::*;
 use acacia_asset::{ImportRole, ImportTarget, TextureFormatOverride};
+use acacia_core::ShaderBackend;
 
 #[test]
 fn parse_all_valid_platforms() {
@@ -136,7 +137,7 @@ fn bare_has_no_fixed_triple_or_host_identity() {
 
 #[test]
 fn player_backend_is_fixed_by_target_platform() {
-    assert_eq!(TargetPlatform::MacOS.graphics_backend(), GraphicsBackend::Metal);
+    assert_eq!(TargetPlatform::MacOS.graphics_backend(), ShaderBackend::Metal);
     for target in [
         TargetPlatform::Windows,
         TargetPlatform::Linux,
@@ -144,7 +145,7 @@ fn player_backend_is_fixed_by_target_platform() {
         TargetPlatform::Fedora,
         TargetPlatform::Ubuntu,
     ] {
-        assert_eq!(target.graphics_backend(), GraphicsBackend::Ash);
+        assert_eq!(target.graphics_backend(), ShaderBackend::Ash);
     }
     for target in [
         TargetPlatform::Android,
@@ -153,7 +154,7 @@ fn player_backend_is_fixed_by_target_platform() {
         TargetPlatform::Web,
         TargetPlatform::Bare,
     ] {
-        assert_eq!(target.graphics_backend(), GraphicsBackend::Wgpu);
+        assert_eq!(target.graphics_backend(), ShaderBackend::Wgpu);
     }
 }
 
@@ -161,7 +162,7 @@ fn player_backend_is_fixed_by_target_platform() {
 fn desktop_tools_link_wgpu_next_to_the_native_backend() {
     assert_eq!(
         TargetPlatform::MacOS.linked_graphics_backends(ProjectKind::Tool),
-        [GraphicsBackend::Metal, GraphicsBackend::Wgpu]
+        [ShaderBackend::Metal, ShaderBackend::Wgpu]
     );
     for target in [
         TargetPlatform::Windows,
@@ -172,7 +173,7 @@ fn desktop_tools_link_wgpu_next_to_the_native_backend() {
     ] {
         assert_eq!(
             target.linked_graphics_backends(ProjectKind::Tool),
-            [GraphicsBackend::Ash, GraphicsBackend::Wgpu]
+            [ShaderBackend::Ash, ShaderBackend::Wgpu]
         );
     }
     for target in [

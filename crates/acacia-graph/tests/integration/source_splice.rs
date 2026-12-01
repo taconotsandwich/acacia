@@ -1,6 +1,7 @@
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
-    GraphElementId, GraphNode, GraphPort, GraphSourceDocument, GraphSourceEditError, GraphValue, NodeId, PortCapacity,
-    PortDirection, PortId, descriptor,
+    GraphElementId, GraphNode, GraphPort, GraphSourceDocument, GraphSourceEditError, GraphValue, NodeId, PortId,
+    descriptor,
 };
 
 const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");

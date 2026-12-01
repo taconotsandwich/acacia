@@ -3,11 +3,11 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_clock::{Quantization, ScheduledTime};
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{AudioError, AudioMemoryCategory, VoiceId, clip::AudioClip};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -114,7 +114,7 @@ fn musical_stops_follow_tempo_and_can_cross_a_pending_absolute_start() {
     );
     for id in [playing, waiting] {
         let status = h.audio.voice_monitor(id).unwrap().read();
-        assert_eq!(status.state, PlaybackState::Stopped);
+        assert_eq!(status.state, AudioRenderState::Stopped);
         assert_eq!(status.dsp_sample, 10);
     }
 }
@@ -190,7 +190,7 @@ fn deadline_updates_stop_replacement_and_retirement_do_not_allocate_or_free() {
     assert_eq!(output[5], 1.0);
     assert_eq!(
         h.audio.voice_monitor(voice).unwrap().read().state,
-        PlaybackState::Stopped
+        AudioRenderState::Stopped
     );
     assert!(h.engine.drain_reclaims() >= 3);
 }
@@ -299,7 +299,7 @@ fn quantized_playback_follows_tempo_but_keeps_its_selected_tick() {
     assert_eq!(&output[90..], &[1.0; 10]);
     assert_eq!(
         h.audio.voice_monitor(voice).unwrap().read().state,
-        PlaybackState::Playing
+        AudioRenderState::Playing
     );
     h.clock.set_bpm(240.0).unwrap();
     h.drain();

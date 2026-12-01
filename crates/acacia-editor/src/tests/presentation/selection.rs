@@ -293,11 +293,11 @@ fn hierarchy_range_uses_filtered_rows_and_viewport_empty_click_policy() {
 fn session_with_a_selection_base() -> EditorSession {
     let mut state = crate::state::EditorState::default();
     let mut cart =
-        crate::state::ScriptBehaviorEntry::managed("Game.Cart", "Cart", 1, 0, crate::state::ScriptDimension::General)
+        crate::state::ScriptBehaviorEntry::managed("Game.Cart", "Cart", 1, 0, crate::state::NodeDimension::General)
             .unwrap();
     cart.descriptor.selection_base = true;
     let plain =
-        crate::state::ScriptBehaviorEntry::managed("Game.Plain", "Plain", 2, 0, crate::state::ScriptDimension::General)
+        crate::state::ScriptBehaviorEntry::managed("Game.Plain", "Plain", 2, 0, crate::state::NodeDimension::General)
             .unwrap();
     state.set_script_behavior_manifest(vec![cart, plain], None);
     let node = |id: &str, parent: Option<&str>, script: &str| {

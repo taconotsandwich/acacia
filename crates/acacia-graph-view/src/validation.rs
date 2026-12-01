@@ -1,12 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
+use acacia_core::PortDirection;
 use uuid::Uuid;
 
 use crate::{
     GraphView, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId, GraphViewElementId,
     GraphViewEndpoint, GraphViewGraphId, GraphViewGroup, GraphViewGroupId, GraphViewNode, GraphViewNodeId,
-    GraphViewNote, GraphViewNoteId, GraphViewPort, GraphViewPortDirection, GraphViewPortId, GraphViewVariable,
-    GraphViewVariableId,
+    GraphViewNote, GraphViewNoteId, GraphViewPort, GraphViewPortId, GraphViewVariable, GraphViewVariableId,
     payload::{
         RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup,
         RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
@@ -352,13 +352,13 @@ fn validate_topology(
         validate_endpoint(edge.to, "edge to", &node_ids, &port_owners)?;
         match (edge.from.port, edge.to.port) {
             (Some(from), Some(to)) => {
-                if port_directions.get(&from) != Some(&GraphViewPortDirection::Output) {
+                if port_directions.get(&from) != Some(&PortDirection::Output) {
                     return Err(GraphViewDecodeError::InvalidReference {
                         field: "edge output port",
                         id: from.uuid(),
                     });
                 }
-                if port_directions.get(&to) != Some(&GraphViewPortDirection::Input) {
+                if port_directions.get(&to) != Some(&PortDirection::Input) {
                     return Err(GraphViewDecodeError::InvalidReference {
                         field: "edge input port",
                         id: to.uuid(),

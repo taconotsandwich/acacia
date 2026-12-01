@@ -6,7 +6,7 @@ impl<T: Asset> Handle<T> {
         Handle {
             inner: Arc::new(HandleInner {
                 id,
-                state: AtomicU8::new(HandleState::NotLoaded as u8),
+                state: AtomicU8::new(AssetState::NotLoaded as u8),
                 data: PayloadSlot::empty(),
                 error: Mutex::new(None),
                 ref_count: AtomicU32::new(1),
@@ -30,7 +30,7 @@ impl<T: Asset> Handle<T> {
     pub fn from_loaded(id: AssetId, data: Arc<T>) -> Self {
         let handle = Self::new(id);
         handle.inner.data.store(Some(data));
-        handle.inner.state.store(HandleState::Loaded as u8, Ordering::Release);
+        handle.inner.state.store(AssetState::Loaded as u8, Ordering::Release);
         handle
     }
 }

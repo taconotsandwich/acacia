@@ -9,7 +9,7 @@ fn spawn_character(app: &mut App, pos: Vec2) -> Entity {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType2D::Kinematic,
+            body_type: BodyType::Kinematic,
             ..Rigidbody2D::default()
         },
     );

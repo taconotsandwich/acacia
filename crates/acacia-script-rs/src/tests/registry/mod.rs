@@ -12,6 +12,7 @@ use alloc::{format, vec};
 
 use acacia_binary::Value;
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
+use acacia_script_manifest::{FieldContainer, FieldKind};
 use acacia_scripting_core::{CallbackMask, ScriptTypeId};
 
 use super::*;
@@ -21,8 +22,8 @@ use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 use crate::registry::records::{
-    AccessList, AccessName, CLAIM_AXIS_RESOURCE_READ, CallbackStatus, DeserializeStatus, FieldAttribute,
-    FieldContainer, FieldKind, FieldMeta, InspectorArgument, InspectorValue, LayoutClaim, ScriptRecord,
+    AccessList, AccessName, CLAIM_AXIS_RESOURCE_READ, CallbackStatus, DeserializeStatus, FieldAttribute, FieldMeta,
+    InspectorArgument, InspectorValue, LayoutClaim, ScriptRecord,
 };
 
 // ---- A real test script and its hand-written ABI thunks --------------------

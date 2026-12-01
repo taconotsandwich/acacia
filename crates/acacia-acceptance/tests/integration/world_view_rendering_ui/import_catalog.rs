@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_editor_test_support::ui_fixtures::screen_space_canvas;
 use acacia_loader::AssetServer;
-use acacia_loader::HandleState;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
 
@@ -43,7 +43,7 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
         )
         .unwrap();
     assert_eq!(pixels.len(), 64 * 64 * 4);
-    assert_eq!(document.state(), HandleState::Loaded);
+    assert_eq!(document.state(), AssetState::Loaded);
     assert!(
         renderer
             .app

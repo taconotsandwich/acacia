@@ -65,7 +65,7 @@ internal struct FfiPlaybackStatus
     public byte Contribution;
 }
 
-public enum HandleState : byte
+internal enum HandleState : byte
 {
     NotLoaded = 0,
     Loading = 1,
@@ -2434,15 +2434,6 @@ internal struct FfiReflectionProbe
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-public enum BodyType3D : byte
-{
-    Dynamic = 0,
-    Kinematic = 1,
-    Static = 2,
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 public struct BVec3
 {
@@ -2462,18 +2453,9 @@ internal struct FfiRigidbody3D
     public float MassOverride;
     public BVec3 FreezeRotation;
     public BVec3 FreezePosition;
-    public BodyType3D BodyType;
+    public BodyType BodyType;
     public byte CcdEnabled;
     public byte HasMassOverride;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-public enum BodyType2D : byte
-{
-    Dynamic = 0,
-    Kinematic = 1,
-    Static = 2,
 }
 
 #endif
@@ -2496,7 +2478,7 @@ internal struct FfiRigidbody2D
     public float MassOverride;
     public uint WorldId;
     public BVec2 FreezePosition;
-    public BodyType2D BodyType;
+    public BodyType BodyType;
     public byte FreezeRotation;
     public byte CcdEnabled;
     public byte HasMassOverride;
@@ -2810,6 +2792,15 @@ internal struct FfiColor
     public float A;
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+public enum BodyType : byte
+{
+    Dynamic = 0,
+    Kinematic = 1,
+    Static = 2,
+}
+
+#endif
 public enum ValueShape : byte
 {
     Bool = 0,
@@ -2838,7 +2829,7 @@ internal struct FfiNodeSpawnOptions
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-public enum FfiRenderMode : byte
+internal enum FfiRenderMode : byte
 {
     ScreenSpaceOverlay = 0,
     ScreenSpaceCamera = 1,
@@ -2847,7 +2838,7 @@ public enum FfiRenderMode : byte
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-public enum FfiCanvasScaleMode : byte
+internal enum FfiCanvasScaleMode : byte
 {
     ConstantPixelSize = 0,
     ScaleWithScreenSize = 1,
@@ -2856,7 +2847,7 @@ public enum FfiCanvasScaleMode : byte
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-public enum FfiCanvasScreenMatchMode : byte
+internal enum FfiCanvasScreenMatchMode : byte
 {
     MatchWidthOrHeight = 0,
     Expand = 1,
@@ -3054,6 +3045,16 @@ internal struct FfiBuoyancy
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
+public enum WindowMode : byte
+{
+    Windowed = 0,
+    Borderless = 1,
+    Exclusive = 2,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiWindowDescriptor
 {
@@ -3071,6 +3072,7 @@ internal struct FfiWindowDescriptor
     public byte CursorLockMode;
 }
 
+#endif
 public enum ZoneShape2D : byte
 {
     Global = 0,

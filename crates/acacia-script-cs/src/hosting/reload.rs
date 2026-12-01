@@ -19,15 +19,6 @@ pub type GetReloadModeFn = extern "C" fn() -> i32;
 pub type PrepareForReloadFn = extern "C" fn() -> i32;
 pub type CompleteReloadFn = extern "C" fn() -> i32;
 
-/// Reload mode detected by the managed side.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReloadMode {
-    /// Method-body-only changes: apply via MetadataUpdater.
-    Patch = 0,
-    /// Structural changes: full serialize-unload-load-restore cycle.
-    Full = 1,
-}
-
 /// Holds the managed-side reload callback function pointers.
 pub struct ReloadCallbacks {
     pub serialize_all: SerializeAllFn,

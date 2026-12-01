@@ -2,24 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_core::AssetId;
 use acacia_editor::state::AssetEntry;
+use acacia_editor_protocol::assets::AssetChangeKind;
 use acacia_import::{ArtifactChangeKind, ImportOutcome};
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub enum AssetChangeKind {
-    Imported,
-    Moved,
-    Deleted,
-}
-
-impl AssetChangeKind {
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Imported => "imported",
-            Self::Moved => "moved",
-            Self::Deleted => "deleted",
-        }
-    }
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AssetChangeEvent {

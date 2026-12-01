@@ -1,4 +1,4 @@
-use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_core::{AudioRenderState, memory::AudioMemoryInternal};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
@@ -15,44 +15,8 @@ pub use timeline::RenderProgress;
 pub use timeline::VoiceMarker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[repr(u8)]
-pub enum PlaybackState {
-    Pending,
-    Scheduled,
-    Playing,
-    Paused,
-    Stopping,
-    Finished,
-    Stopped,
-    Rejected,
-    Evicted,
-    Virtualized,
-}
-
-impl PlaybackState {
-    pub(crate) fn from_code(code: u8) -> Self {
-        match code {
-            0 => Self::Pending,
-            1 => Self::Scheduled,
-            2 => Self::Playing,
-            3 => Self::Paused,
-            4 => Self::Stopping,
-            5 => Self::Finished,
-            6 => Self::Stopped,
-            7 => Self::Rejected,
-            9 => Self::Virtualized,
-            _ => Self::Evicted,
-        }
-    }
-
-    pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Finished | Self::Stopped | Self::Rejected | Self::Evicted)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VoiceStatus {
-    pub state: PlaybackState,
+    pub state: AudioRenderState,
     pub dsp_sample: u64,
 }
 
@@ -225,7 +189,7 @@ impl VoiceMonitor {
 
     pub fn read(&self) -> VoiceStatus {
         let packed = self.0.status.load(Ordering::Acquire);
-        let state = PlaybackState::from_code((packed & 15) as u8);
+        let state = AudioRenderState::from_code((packed & 15) as u8);
         VoiceStatus {
             state,
             dsp_sample: packed >> 4,
@@ -264,7 +228,7 @@ pub trait VoiceMonitorInternal: Sized {
 
     fn take_rewind(&self) -> bool;
 
-    fn update(&self, state: PlaybackState, sample: u64);
+    fn update(&self, state: AudioRenderState, sample: u64);
 
     fn set_preset_ready(&self, ready: bool);
 }
@@ -333,7 +297,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
         self.0.rewind_requested.load(Ordering::Relaxed) && self.0.rewind_requested.swap(false, Ordering::AcqRel)
     }
 
-    fn update(&self, state: PlaybackState, sample: u64) {
+    fn update(&self, state: AudioRenderState, sample: u64) {
         if self.defer_status(state, sample) {
             return;
         }
@@ -341,7 +305,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
         let mut current = self.0.status.load(Ordering::Acquire);
         loop {
             let old_state = current & 15;
-            if PlaybackState::from_code(old_state as u8).is_terminal() || old_state == state as u64 {
+            if AudioRenderState::from_code(old_state as u8).is_terminal() || old_state == state as u64 {
                 return;
             }
             match self

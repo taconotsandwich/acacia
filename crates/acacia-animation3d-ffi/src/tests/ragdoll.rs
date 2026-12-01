@@ -1,8 +1,8 @@
 use super::*;
 use acacia_animation3d::{ParameterLayout, Skeleton};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, BodyType};
 use acacia_loader::Handle;
-use acacia_physics3d::{BodyType3D, Rigidbody3D};
+use acacia_physics3d::Rigidbody3D;
 use acacia_scripting_core::FfiQuat;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
@@ -35,7 +35,7 @@ fn scene() -> (World, Entity, Entity, FfiRagdollBone) {
     world.insert(
         body,
         Rigidbody3D {
-            body_type: BodyType3D::Kinematic,
+            body_type: BodyType::Kinematic,
             ..Rigidbody3D::default()
         },
     );

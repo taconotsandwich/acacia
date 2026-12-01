@@ -1,7 +1,7 @@
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::{Active, GlobalTransform2D, Parent, With, World};
 use acacia_navigation::geometry::circle_footprint;
-use acacia_physics2d::{BodyType2D, Collider2D, ColliderProps2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
 use glam::{Affine2, Vec2};
 
 use crate::NavMeshBuilder2D;
@@ -72,7 +72,7 @@ fn is_static(world: &World, mut entity: Entity) -> bool {
         if world.get_component::<Rigidbody2D>(entity).is_some() {
             return world
                 .query_one::<&Rigidbody2D, Active, ()>(entity)
-                .is_some_and(|body| body.get().body_type == BodyType2D::Static);
+                .is_some_and(|body| body.get().body_type == BodyType::Static);
         }
         let Some(parent) = world.get_component::<Parent>(entity) else {
             return true;

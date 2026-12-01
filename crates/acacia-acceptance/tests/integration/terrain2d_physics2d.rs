@@ -1,10 +1,10 @@
 //! 2D shape terrain colliders in a live rapier world.
 
 use acacia_app::{App, ControlledClock};
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_node::NodePlugin;
-use acacia_physics2d::{BodyType2D, Collider2D, ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, ColliderProps2D, CollisionEvent2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode, Terrain2D, TerrainPlugin2D};
 use glam::Vec2;
@@ -80,7 +80,7 @@ fn check_curved_ground(child: bool) {
         app.world.add_component(
             parent,
             Rigidbody2D {
-                body_type: BodyType2D::Static,
+                body_type: BodyType::Static,
                 ..Rigidbody2D::default()
             },
         );
@@ -125,7 +125,7 @@ fn check_curved_ground(child: bool) {
         app.update();
         if let Some(events) = app.world.read_events::<CollisionEvent2D>() {
             touched_ground |= events.iter().any(|event| {
-                matches!(event.kind, CollisionEventKind2D::Enter)
+                matches!(event.kind, PhysicsEventPhase::Enter)
                     && ((event.entity_a == ball && event.entity_b == ground)
                         || (event.entity_a == ground && event.entity_b == ball))
             });

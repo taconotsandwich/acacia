@@ -1,5 +1,6 @@
 use super::*;
-use acacia_app::FullscreenMode;
+use crate::ffi_types::FfiWindowDescriptor;
+use acacia_app::WindowMode;
 use acacia_core::CursorLockMode;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
@@ -34,7 +35,7 @@ fn setup_world() -> World {
         presentation_wait_seconds: 0.75,
         close_requested: false,
         resized: true,
-        fullscreen: FullscreenMode::Windowed,
+        fullscreen: WindowMode::Windowed,
         resizable: true,
         transparent: false,
         decorations: true,
@@ -126,7 +127,7 @@ fn window_setters_update_state_and_queue_backend_commands() {
             assert_eq!(state.title, "Game");
             assert_eq!(state.width, 800);
             assert_eq!(state.height, 600);
-            assert_eq!(state.fullscreen, FullscreenMode::Borderless);
+            assert_eq!(state.fullscreen, WindowMode::Borderless);
             assert!(!state.resizable);
             assert!(!state.vsync);
             // Queue acceptance is not evidence that the OS applied the request.

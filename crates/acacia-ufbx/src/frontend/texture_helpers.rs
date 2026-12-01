@@ -115,10 +115,10 @@ fn texture_sampler_from_wrap(wrap_u: WrapMode, wrap_v: WrapMode) -> TextureSampl
     }
 }
 
-fn sampler_wrap(wrap: WrapMode) -> SamplerWrap {
+fn sampler_wrap(wrap: WrapMode) -> TextureWrapMode {
     match wrap {
-        WrapMode::Repeat => SamplerWrap::Repeat,
-        WrapMode::Clamp => SamplerWrap::Clamp,
+        WrapMode::Repeat => TextureWrapMode::Repeat,
+        WrapMode::Clamp => TextureWrapMode::Clamp,
     }
 }
 

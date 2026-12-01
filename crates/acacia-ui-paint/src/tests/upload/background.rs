@@ -1,8 +1,9 @@
 use super::*;
+use acacia_ui_api::UiBackgroundRepeatStyle;
 
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize,
-    UiBackgroundSizeValue, UiImageGpuInstance, UiImageLength, UiImagePlacement,
+    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance,
+    UiImageLength, UiImagePlacement,
 };
 
 fn resolve_background_for_test(

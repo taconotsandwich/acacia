@@ -3,9 +3,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
-use acacia_core::AssetId;
-use acacia_loader::{AssetError, AssetLoader, AssetServer, Handle, HandleState, LoadContext, Text, TomlCatalog};
+use acacia_asset::encode_asset_group_v1;
+use acacia_core::AssetState;
+use acacia_core::{AssetId, PackCompression};
+use acacia_loader::{AssetError, AssetLoader, AssetServer, Handle, LoadContext, Text, TomlCatalog};
 
 use crate::{AssetServerAdapter, ScenarioAdapterResources, fixture::ConstructedWorkspace};
 
@@ -23,7 +24,7 @@ const LEAF_ID: &str = "01000000-0000-4000-8000-000000000004";
 struct AssetNodeObservation {
     name: &'static str,
     declared_dependencies: Vec<&'static str>,
-    state: HandleState,
+    state: AssetState,
     payload: Option<String>,
     failure: Option<String>,
 }
@@ -93,7 +94,7 @@ impl DependencyGraph {
             (leaf, LEAF_NAME, leaf_bytes.as_slice(), Vec::new()),
         ];
         let encoded = encode_asset_group_v1(
-            AssetGroupCompressionV1::None,
+            PackCompression::None,
             &entries
                 .iter()
                 .map(|(id, _, bytes, _)| (*id, *bytes))
@@ -203,11 +204,11 @@ fn wait_for_graph(
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         server.process_dependencies();
-        let parent_terminal = !matches!(parent.state(), HandleState::NotLoaded | HandleState::Loading);
+        let parent_terminal = !matches!(parent.state(), AssetState::NotLoaded | AssetState::Loading);
         let graph_terminal = nodes.iter().all(|(_, id)| {
             server
                 .get_handle::<Text>(*id)
-                .is_some_and(|handle| !matches!(handle.state(), HandleState::NotLoaded | HandleState::Loading))
+                .is_some_and(|handle| !matches!(handle.state(), AssetState::NotLoaded | AssetState::Loading))
         });
         if parent_terminal && graph_terminal {
             return Ok(());
@@ -285,7 +286,7 @@ fn loaded_node(name: &'static str, declared_dependencies: Vec<&'static str>) -> 
     AssetNodeObservation {
         name,
         declared_dependencies,
-        state: HandleState::Loaded,
+        state: AssetState::Loaded,
         payload: Some(name.to_owned()),
         failure: None,
     }

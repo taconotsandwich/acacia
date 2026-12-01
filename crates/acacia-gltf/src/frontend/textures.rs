@@ -165,7 +165,7 @@ impl<'a> Builder<'a> {
         &mut self,
         override_id: Option<AssetId>,
         texture: Option<gltf::Texture<'a>>,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> (Option<TextureBinding>, Option<TextureSampler>) {
         if let Some(bound) = self.doc.bind_override_slot(&mut self.texture_by_asset, override_id) {
             return bound;
@@ -182,7 +182,7 @@ impl<'a> Builder<'a> {
     fn intern_info_with_sampler(
         &mut self,
         info: Option<gltf::texture::Info<'a>>,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> (Option<usize>, Option<TextureSampler>) {
         let Some(texture) = info.map(|info| info.texture()) else {
             return (None, None);
@@ -198,7 +198,7 @@ impl<'a> Builder<'a> {
     fn intern_texture_at_with_sampler(
         &mut self,
         index: Option<usize>,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> (Option<usize>, Option<TextureSampler>) {
         let Some(index) = index else {
             return (None, None);
@@ -218,7 +218,7 @@ impl<'a> Builder<'a> {
     fn intern_texture(
         &mut self,
         texture: &gltf::Texture<'a>,
-        color_space: ColorSpace,
+        color_space: TextureColorSpace,
     ) -> Option<TextureBinding> {
         let image_index = texture.source().index();
         let resolved = self.images.get(image_index);

@@ -6,10 +6,11 @@
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, MinimalPlugins, Time};
+use acacia_core::AssetState;
 use acacia_core::playback::PlaybackHistoryEntry;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::{Entity, FrameExecution};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use uuid::Uuid;
 
 use super::{AnimationInspectionRecorder, AnimatorInspection, install_animation_inspection};
@@ -148,14 +149,14 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
     loop {
         server.process_dependencies();
         match handle.state() {
-            HandleState::Loaded => return Ok(handle),
-            HandleState::Failed | HandleState::Missing => {
+            AssetState::Loaded => return Ok(handle),
+            AssetState::Failed | AssetState::Missing => {
                 let detail = handle
                     .error()
                     .map_or_else(|| "it is missing".to_owned(), |error| error.to_string());
                 return Err(AnimationPreviewError::Failed { asset, detail });
             }
-            HandleState::NotLoaded | HandleState::Loading => {
+            AssetState::NotLoaded | AssetState::Loading => {
                 if Instant::now() >= deadline {
                     return Err(AnimationPreviewError::Failed {
                         asset,

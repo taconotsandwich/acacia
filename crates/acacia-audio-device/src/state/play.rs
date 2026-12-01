@@ -205,7 +205,7 @@ impl AudioState {
             if state.is_terminal() {
                 return VoiceState::Inactive;
             }
-            if state == acacia_audio_voice::voice::monitor::PlaybackState::Virtualized
+            if state == acacia_audio_core::AudioRenderState::Virtualized
                 && self
                     .find_voice(voice_id)
                     .is_some_and(|voice| voice.state == VoiceState::Playing)

@@ -134,7 +134,7 @@ fn seek_to_the_end_finishes_a_one_shot_voice() {
 
     assert!(output[96..].iter().all(|sample| *sample == 0.0));
     assert!(mixer.active_voices.is_empty());
-    assert_eq!(monitor.read().state, acacia_audio_voice::voice::monitor::PlaybackState::Finished);
+    assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Finished);
 }
 
 #[test]

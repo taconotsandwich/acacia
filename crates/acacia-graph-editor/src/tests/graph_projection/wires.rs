@@ -1,7 +1,8 @@
 use super::*;
+use acacia_core::PortCapacity;
 use acacia_graph::{
     EdgeKindDescriptor, GraphCapabilities, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSchema,
-    GraphValue, NodeId, PortCapacity, PropertyDescriptor, descriptor,
+    GraphValue, NodeId, PropertyDescriptor, descriptor,
 };
 
 fn node(position: [f32; 2]) -> GraphNode {

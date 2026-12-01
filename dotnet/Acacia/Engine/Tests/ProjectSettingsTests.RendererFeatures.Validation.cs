@@ -29,7 +29,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Deferred,
+            rendering_path = RenderingPath.Deferred,
             feature_assets = new[] { gbufferId.ToString(), lightingId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -106,7 +106,7 @@ public partial class ProjectSettingsTests
 
         var valid = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.Deferred,
+            RenderingPath = RenderingPath.Deferred,
             feature_assets = new[]
             {
                 gbufferId.ToString(), depthCopyId.ToString(), decalId.ToString(),
@@ -118,7 +118,7 @@ public partial class ProjectSettingsTests
 
         var invalid = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.Deferred,
+            RenderingPath = RenderingPath.Deferred,
             feature_assets = new[]
             {
                 gbufferId.ToString(), depthCopyId.ToString(), deferredId.ToString(),
@@ -384,7 +384,7 @@ public partial class ProjectSettingsTests
 
         var valid = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[]
             {
                 opaqueId.ToString(), transparentId.ToString(), depthOfFieldId.ToString(),
@@ -400,7 +400,7 @@ public partial class ProjectSettingsTests
 
         var blurredAfterTonemap = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[]
             {
                 opaqueId.ToString(), transparentId.ToString(), tonemapId.ToString(),
@@ -439,7 +439,7 @@ public partial class ProjectSettingsTests
 
         var valid = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[]
             {
                 opaqueId.ToString(), transparentId.ToString(), temporalId.ToString(),
@@ -458,7 +458,7 @@ public partial class ProjectSettingsTests
 
         var resolvedAfterBloom = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[]
             {
                 opaqueId.ToString(), transparentId.ToString(), bloomId.ToString(),
@@ -471,7 +471,7 @@ public partial class ProjectSettingsTests
 
         var resolvedBeforeTransparent = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[]
             {
                 opaqueId.ToString(), temporalId.ToString(), transparentId.ToString(),
@@ -488,14 +488,14 @@ public partial class ProjectSettingsTests
             CurrentFrameWeight = 0.0f,
             AntiFlicker = float.NaN,
         };
-        outOfRange.quality = (AcaciaTemporalAntiAliasingQuality)3;
+        outOfRange.quality = (TemporalAntiAliasingQuality)3;
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
         outOfRange.ValidateSettings(temporalId.ToString(), diagnostics);
         foreach (var field in new[] { "quality", "sharpness", "current_frame_weight", "anti_flicker" })
             Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains(field, StringComparison.Ordinal));
 
         var defaults = new AcaciaTemporalAntiAliasingFeature();
-        Assert.Equal(AcaciaTemporalAntiAliasingQuality.Medium, defaults.Quality);
+        Assert.Equal(TemporalAntiAliasingQuality.Medium, defaults.Quality);
         Assert.Equal(0.0f, defaults.Sharpness);
         Assert.Equal(0.1f, defaults.CurrentFrameWeight);
         Assert.Equal(0.5f, defaults.AntiFlicker);
@@ -567,7 +567,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeature\"");
         var renderer = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath.Forward,
+            rendering_path = RenderingPath.Forward,
             feature_assets = new[] { opaqueId.ToString(), blurId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
         Assert.Empty(renderer.Validate());

@@ -1,9 +1,10 @@
+use acacia_core::AssetState;
 use acacia_core::Entity;
 use acacia_ecs::Active;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::RenderLayers;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::Camera3D;
@@ -33,7 +34,7 @@ pub fn sync_referenced_mesh_assets(
 
 fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<acacia_mesh::Mesh>) {
     let id = handle.id();
-    if id == acacia_core::AssetId::NIL || handle.state() == HandleState::Loaded {
+    if id == acacia_core::AssetId::NIL || handle.state() == AssetState::Loaded {
         return;
     }
 

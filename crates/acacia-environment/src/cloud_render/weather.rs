@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, TextureColorSpace};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureView};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::{AssetServer, Handle};
-use acacia_material::{UploadColorSpace, upload_image_texture};
+use acacia_material::upload_image_texture;
 
 #[derive(Default)]
 pub(super) struct CloudWeather {
@@ -58,7 +58,7 @@ impl CloudWeather {
         if let Some(texture) = self.texture.take() {
             let _ = textures.release(texture);
         }
-        self.texture = upload_image_texture(gpu, textures, &image, UploadColorSpace::Linear);
+        self.texture = upload_image_texture(gpu, textures, &image, TextureColorSpace::Linear);
         if self.texture.is_none() {
             tracing::warn!("Cloud weather map is incomplete or unsupported");
         }

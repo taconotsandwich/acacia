@@ -1,9 +1,8 @@
-use acacia_core::{Asset, AssetId, ComponentTypeId};
+use acacia_core::{Asset, AssetId, ComponentTypeId, DiagnosticSeverity, PortCapacity, PortDirection, VariableScope};
 use acacia_ecs::World;
 use acacia_graph_view::{
-    GraphView, GraphViewDiagnosticSeverity, GraphViewElementId, GraphViewExecutionStatus, GraphViewNodeId,
-    GraphViewPortCapacity, GraphViewPortDirection, GraphViewRuntimeDiagnostic, GraphViewSelectionMode,
-    GraphViewTelemetry, GraphViewVariableScope, GraphViewer, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge,
+    GraphView, GraphViewElementId, GraphViewExecutionStatus, GraphViewNodeId, GraphViewRuntimeDiagnostic,
+    GraphViewSelectionMode, GraphViewTelemetry, GraphViewer, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge,
     RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
     RawGraphViewVariable, decode_graph_view_asset,
 };
@@ -44,7 +43,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     state.set_pan([12.0, 18.0]).unwrap();
     state.set_zoom(1.5).unwrap();
     let diagnostic = GraphViewRuntimeDiagnostic::new(
-        GraphViewDiagnosticSeverity::Warning,
+        DiagnosticSeverity::Warning,
         "Warn <strong id=\"injected-diagnostic\">unsafe</strong>",
     )
     .unwrap();
@@ -342,8 +341,8 @@ fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView
                         label: "Float".to_owned(),
                         color: None,
                     },
-                    direction: GraphViewPortDirection::Output,
-                    capacity: GraphViewPortCapacity::Multi,
+                    direction: PortDirection::Output,
+                    capacity: PortCapacity::Multi,
                     order: 0,
                     value_preview: Some("0.0".to_owned()),
                 }],
@@ -373,8 +372,8 @@ fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView
                         label: "Float".to_owned(),
                         color: None,
                     },
-                    direction: GraphViewPortDirection::Input,
-                    capacity: GraphViewPortCapacity::Multi,
+                    direction: PortDirection::Input,
+                    capacity: PortCapacity::Multi,
                     order: 0,
                     value_preview: Some("0.0".to_owned()),
                 }],
@@ -405,7 +404,7 @@ fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView
                 label: "Float".to_owned(),
                 color: None,
             },
-            scope: GraphViewVariableScope::Input,
+            scope: VariableScope::Input,
             order: 0,
             value_preview: Some("1.0".to_owned()),
         }],

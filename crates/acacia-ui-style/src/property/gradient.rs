@@ -14,26 +14,12 @@
 //! to a number until layout has run. Paint resolves them once it knows the box
 //! and hands the result to `acacia-ui-paint`'s normalizer.
 
+use acacia_ui_api::UiRadialGradientShape;
 use serde::{Deserialize, Serialize};
 
 use crate::dimension::Angle;
 
 use super::{BackgroundPosition, Color, LengthPercentage};
-
-/// The shape a radial gradient's colour line sweeps.
-///
-/// A circle's colour line is the same length in every direction; an ellipse's
-/// is the box's own proportions, so the same stops meet the corners of a wide
-/// box at the same fractions they meet a tall one's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum RadialGradientShape {
-    /// One radius in every direction. The CSS default when a length was given
-    /// for the size, and what `circle` spells.
-    Circle,
-    /// A radius per axis. CSS's default shape, and what `ellipse` spells.
-    #[default]
-    Ellipse,
-}
 
 /// Which way a linear gradient's colour line points, as CSS lets an author
 /// say it.
@@ -65,7 +51,7 @@ pub enum GradientGeometry {
     Linear { direction: LinearDirection },
     /// A line from `center` outwards to the farthest corner.
     Radial {
-        shape: RadialGradientShape,
+        shape: UiRadialGradientShape,
         center: BackgroundPosition,
     },
     /// A line that sweeps once around `center`, starting at `from`.

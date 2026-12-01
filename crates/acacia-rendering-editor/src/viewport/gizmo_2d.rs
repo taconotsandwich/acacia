@@ -1,7 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::Aabb2D;
-use acacia_gizmos::GizmoTool;
+use acacia_core::{Aabb2D, GizmoTool};
 
 use super::ViewportRenderer;
 use super::drawing::{OverlayMarks, world_point_to_screen_2d};

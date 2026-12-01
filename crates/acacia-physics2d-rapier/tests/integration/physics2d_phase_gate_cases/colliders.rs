@@ -130,10 +130,10 @@ fn physics_material_2d_restitution_affects_bounce_height() {
                 material: PhysicsMaterial2D {
                     friction: 0.5,
                     restitution,
-                    friction_combine: CombineMode2D::Average,
+                    friction_combine: CombineMode::Average,
                     // Use `Maximum` so the higher restitution value wins
                     // regardless of the (zero) default on the ball.
-                    restitution_combine: CombineMode2D::Maximum,
+                    restitution_combine: CombineMode::Maximum,
                 },
                 ..ColliderProps2D::default()
             },
@@ -207,8 +207,8 @@ fn physics_material_2d_friction_affects_deceleration() {
                     restitution: 0.0,
                     // `Maximum` so the floor's friction value wins over the
                     // ball's (default 0.5).
-                    friction_combine: CombineMode2D::Maximum,
-                    restitution_combine: CombineMode2D::Average,
+                    friction_combine: CombineMode::Maximum,
+                    restitution_combine: CombineMode::Average,
                 },
                 ..ColliderProps2D::default()
             },
@@ -269,7 +269,7 @@ fn physics_material_2d_friction_affects_deceleration() {
 
 #[test]
 fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
-    fn run_scenario(ccd_enabled: bool, wall_type: BodyType2D) -> (f32, bool) {
+    fn run_scenario(ccd_enabled: bool, wall_type: BodyType) -> (f32, bool) {
         let mut app = new_app();
 
         // Thin wall: rect of half-extents (0.05, 1.0) centered at x = 1.0.
@@ -323,9 +323,9 @@ fn ccd_prevents_tunneling_through_thin_kinematic_collider() {
         (pos_x, collided)
     }
 
-    let (pos_no_ccd, _) = run_scenario(false, BodyType2D::Kinematic);
-    let (pos_with_ccd, ccd_collided) = run_scenario(true, BodyType2D::Kinematic);
-    let (pos_static_wall, _) = run_scenario(false, BodyType2D::Static);
+    let (pos_no_ccd, _) = run_scenario(false, BodyType::Kinematic);
+    let (pos_with_ccd, ccd_collided) = run_scenario(true, BodyType::Kinematic);
+    let (pos_static_wall, _) = run_scenario(false, BodyType::Static);
 
     let wall_far_side = 1.0 + 0.05; // wall_x + wall_half_x
 
@@ -427,7 +427,7 @@ fn compound_collider_two_children_form_one_body() {
         let evs = app.world.read_events::<CollisionEvent2D>();
         if let Some(evs) = evs {
             for ev in evs.iter() {
-                if matches!(ev.kind, CollisionEventKind2D::Enter) {
+                if matches!(ev.kind, PhysicsEventPhase::Enter) {
                     let ids = [ev.entity_a, ev.entity_b];
                     let touches_child = ids.contains(&child_a) || ids.contains(&child_b);
                     if ids.contains(&floor) && touches_child {

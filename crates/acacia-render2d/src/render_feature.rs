@@ -77,7 +77,7 @@ pub struct CollectedSprite {
     pub atlas_texture: Option<acacia_gpu::TextureHandle>,
     /// Alpha mode baked into the atlas at import time. Selects the matching
     /// blend pipeline.
-    pub atlas_alpha_mode: crate::sprite_asset::AlphaMode,
+    pub atlas_alpha_mode: crate::sprite_asset::SpriteAlphaEncoding,
     /// Asset-layer handle to this sprite's optional companion normal map.
     /// The frame-prep step resolves the handle's GPU texture into
     /// `normal_texture`. The resolver lives in `frame_prep` so the collect

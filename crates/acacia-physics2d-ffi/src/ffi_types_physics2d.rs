@@ -87,16 +87,6 @@ pub struct FfiRaycastHit2DFfi {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiBodyType2D(pub u8);
-
-impl FfiBodyType2D {
-    pub const DYNAMIC: Self = Self(0);
-    pub const KINEMATIC: Self = Self(1);
-    pub const STATIC: Self = Self(2);
-}
-
-#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiBVec2 {
     pub x: u8,
@@ -112,7 +102,7 @@ pub struct FfiRigidbody2D {
     pub mass_override: f32,
     pub world_id: u32,
     pub freeze_position: FfiBVec2,
-    pub body_type: FfiBodyType2D,
+    pub body_type: FfiBodyType,
     pub freeze_rotation: u8,
     pub ccd_enabled: u8,
     pub has_mass_override: u8,

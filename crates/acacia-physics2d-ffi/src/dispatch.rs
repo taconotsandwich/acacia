@@ -1,26 +1,10 @@
 use acacia_ecs::world::World;
-use acacia_physics2d::{CollisionEvent2D, CollisionEventKind2D, PhysicsWorlds2D, TriggerEvent2D, TriggerEventKind2D};
+use acacia_physics2d::{CollisionEvent2D, PhysicsWorlds2D, TriggerEvent2D};
 use acacia_scripting_core::managed_dispatch::{DispatchCollisionBatchEntry, DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_packet::{DispatchContactPoint2D, DispatchTriggerEntry};
 use acacia_scripting_ffi::ffi::collision_events::dispatch::{
     enabled_script_handles, entity_bits, has_managed_dispatch,
 };
-
-fn collision_event_kind_2d_to_u8(kind: CollisionEventKind2D) -> u8 {
-    match kind {
-        CollisionEventKind2D::Enter => 0,
-        CollisionEventKind2D::Stay => 1,
-        CollisionEventKind2D::Exit => 2,
-    }
-}
-
-fn trigger_event_kind_2d_to_u8(kind: TriggerEventKind2D) -> u8 {
-    match kind {
-        TriggerEventKind2D::Enter => 0,
-        TriggerEventKind2D::Stay => 1,
-        TriggerEventKind2D::Exit => 2,
-    }
-}
 
 pub(crate) fn dispatch_collision_events_2d(world: &mut World) {
     if !has_managed_dispatch(world) {
@@ -49,7 +33,7 @@ pub(crate) fn dispatch_collision_events_2d(world: &mut World) {
             })
             .collect::<Vec<_>>();
         let contacts_count = u32::try_from(event_contacts.len()).expect("2D contact count exceeds u32");
-        let kind = collision_event_kind_2d_to_u8(event.kind);
+        let kind = event.kind as u8;
         let entity_a_bits = entity_bits(event.entity_a);
         let entity_b_bits = entity_bits(event.entity_b);
         for (entity, self_bits, other_bits) in [
@@ -89,7 +73,7 @@ pub(crate) fn dispatch_trigger_events_2d(world: &mut World) {
     };
     let mut entries = Vec::new();
     for event in &events {
-        let kind = trigger_event_kind_2d_to_u8(event.kind);
+        let kind = event.kind as u8;
         let entity_a_bits = entity_bits(event.entity_a);
         let entity_b_bits = entity_bits(event.entity_b);
         for (entity, self_bits, other_bits) in [

@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use acacia_editor::presentation::preview::provider::{
     AssetPreviewBackend, AssetPreviewOutcome, AssetPreviewOwner, AssetPreviewProvider, AssetPreviewReply,
-    AssetPreviewRequest, AssetPreviewTarget, AssetPreviewToken,
+    AssetPreviewTarget, AssetPreviewToken,
 };
 use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor_protocol::assets::{AssetPreviewAnswer, AssetPreviewRequest, AssetPreviewState};
 use serde_json::{Value, json};
 
 use super::EditorServices;
@@ -43,20 +44,17 @@ fn call_managed(operation: &str, arguments: Value) -> Result<Value, String> {
 }
 
 impl AssetPreviewBackend for ExtensionPreviews<'_> {
-    fn open(&mut self, provider: &str, token: AssetPreviewToken, request: &AssetPreviewRequest) -> AssetPreviewReply {
+    fn open(&mut self, provider: &str, request: &AssetPreviewRequest) -> AssetPreviewReply {
         let arguments = json!({
             "provider": provider,
-            "request": token.0,
+            "request": request.request,
             "project": request.project,
-            "asset": {
-                "id": request.asset_id,
-                "path": request.path,
-                "kind": request.kind,
-                "dataType": request.data_type,
-                "revision": request.revision,
-            },
+            "asset": request.asset,
         });
-        reply_of(token, self.call(provider, "assetPreviewOpen", arguments))
+        reply_of(
+            AssetPreviewToken(request.request),
+            self.call(provider, "assetPreviewOpen", arguments),
+        )
     }
 
     fn poll(&mut self, provider: &str, token: AssetPreviewToken) -> AssetPreviewReply {
@@ -83,20 +81,16 @@ fn reply_of(asked: AssetPreviewToken, answer: Result<Value, String>) -> AssetPre
         Ok(answer) => answer,
         Err(error) => return failed(error),
     };
-    let Some(token) = answer["request"].as_u64() else {
-        return failed(format!("Its answer names no request: {answer}"));
+    let parsed: AssetPreviewAnswer = match serde_json::from_value(answer) {
+        Ok(parsed) => parsed,
+        Err(error) => return failed(format!("Invalid asset preview answer: {error}")),
     };
-    let text = |key: &str| answer[key].as_str().unwrap_or_default().to_owned();
-    let outcome = match answer["status"].as_str() {
-        Some("pending") => AssetPreviewOutcome::Pending,
-        Some("ready") => AssetPreviewOutcome::Ready {
-            detail: text("detail"),
-            message: text("message"),
-        },
-        _ => return failed(format!("Its answer has no known status: {answer}")),
+    let outcome = match parsed.state {
+        AssetPreviewState::Pending => AssetPreviewOutcome::Pending,
+        AssetPreviewState::Ready { detail, message } => AssetPreviewOutcome::Ready { detail, message },
     };
     AssetPreviewReply {
-        token: AssetPreviewToken(token),
+        token: AssetPreviewToken(parsed.request),
         outcome,
     }
 }

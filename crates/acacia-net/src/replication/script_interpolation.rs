@@ -2,10 +2,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::script_state::ScriptState;
 use super::{
-    EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeRole,
-    ReplicationBridgeSession, network_identity, network_time,
+    EcsIrReplicationStatus, EcsIrSnapshotBatch, NetworkEntityId, NetworkEntityMappings, ReplicationBridgeSession,
+    network_identity, network_time,
 };
-use crate::core::net::ConnectionId;
+use crate::core::net::{ConnectionId, SessionRole};
 use crate::interpolation::InterpolationConfig;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
@@ -123,7 +123,7 @@ pub(crate) fn applied_snapshot(world: &mut World, peer: ConnectionId, batch: &Ec
     else {
         return;
     };
-    if session.role != ReplicationBridgeRole::Client {
+    if session.role != SessionRole::Client {
         return;
     }
     let Some(mut interpolation) = world.remove_resource::<ScriptInterpolation>() else {
@@ -238,7 +238,7 @@ pub(crate) fn run(world: &mut World) {
     let Some(mut interpolation) = world.remove_resource::<ScriptInterpolation>() else {
         return;
     };
-    if session.role != ReplicationBridgeRole::Client {
+    if session.role != SessionRole::Client {
         interpolation.clear();
         world.insert_resource(interpolation);
         return;

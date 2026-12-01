@@ -10,13 +10,13 @@
 //! transitions. The harness mirrors the per-test fixtures used in
 //! `streaming.rs::tests`.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, HeightmapFormat};
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    HeightmapFormat, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
+    StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
     sync_terrain_colliders_system, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};

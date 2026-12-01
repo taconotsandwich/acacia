@@ -3,8 +3,7 @@ use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 
 use super::{
-    ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeError, ReplicationBridgeRole,
-    ReplicationBridgeSession,
+    ECS_IR_APPLY_SET, ECS_IR_EMIT_SET, MAX_REPLICATION_BRIDGE_BATCHES, ReplicationBridgeError, ReplicationBridgeSession,
 };
 use crate::core::channel::ChannelKind;
 use crate::core::error::NetError;
@@ -100,15 +99,12 @@ impl NativeReplicationTransport {
                 "world replication transport changed during a native session".into(),
             ));
         }
-        let role = match (status.role, status.state) {
-            (_, SessionState::Stopped | SessionState::Stopping) | (SessionRole::Offline, _) => {
-                ReplicationBridgeRole::Offline
-            }
-            (SessionRole::Client, _) => ReplicationBridgeRole::Client,
-            (SessionRole::Server, _) => ReplicationBridgeRole::Server,
-            (SessionRole::Host, _) => ReplicationBridgeRole::Host,
+        let role = if matches!(status.state, SessionState::Stopped | SessionState::Stopping) {
+            SessionRole::Offline
+        } else {
+            status.role
         };
-        if role == ReplicationBridgeRole::Offline {
+        if role == SessionRole::Offline {
             if self.owned.take().is_some() {
                 bridge.restart(role).map_err(bridge_error)?;
                 self.pending = None;
@@ -119,7 +115,7 @@ impl NativeReplicationTransport {
             }
             return Ok(false);
         }
-        if self.owned.is_none() && current.role != ReplicationBridgeRole::Offline {
+        if self.owned.is_none() && current.role != SessionRole::Offline {
             net.stop()?;
             return Err(NetError::Transport(
                 "world replication already has an active transport".into(),
@@ -139,7 +135,7 @@ impl NativeReplicationTransport {
         if !connected.is_empty() {
             bridge
                 .bind_local_client(
-                    (role == ReplicationBridgeRole::Client)
+                    (role == SessionRole::Client)
                         .then(|| net.authoritative_client_id())
                         .flatten(),
                 )

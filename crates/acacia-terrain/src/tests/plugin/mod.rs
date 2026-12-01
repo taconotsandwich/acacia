@@ -100,7 +100,7 @@ fn plugin_registers_tile_loader() {
     // `AssetError::Deserialize` proves the loader was invoked
     // (vs. `AssetError::NoLoader`).
     let bad = server.load_from_bytes::<crate::data::TileData>(AssetId::new(), &[]);
-    assert!(matches!(bad.state(), acacia_loader::HandleState::Failed));
+    assert!(matches!(bad.state(), acacia_core::AssetState::Failed));
     let err = bad.error().expect("loader returned an error");
     assert!(
         matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),

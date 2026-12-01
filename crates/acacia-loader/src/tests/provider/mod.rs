@@ -1,13 +1,14 @@
 use super::*;
 use acacia_asset::encode_asset_group_v1;
+use acacia_core::PackCompression;
 
-use crate::catalog::{Compression, GroupId};
+use crate::catalog::GroupId;
 
 fn test_group() -> GroupDescriptor {
     GroupDescriptor {
         id: GroupId(1),
         file: "test.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     }
 }
@@ -37,12 +38,15 @@ fn unique_temp_dir(name: &str) -> PathBuf {
     ))
 }
 
-fn packed_group_for(id: AssetId, payload: &[u8], compression: Compression) -> (Vec<u8>, GroupDescriptor, CatalogEntry) {
+fn packed_group_for(
+    id: AssetId,
+    payload: &[u8],
+    compression: PackCompression,
+) -> (Vec<u8>, GroupDescriptor, CatalogEntry) {
     let compressed = crate::compress::compress(payload, compression).expect("compress");
     let mut group = test_group();
     group.compression = compression;
-    let encoded =
-        encode_asset_group_v1(group_compression_v1(compression), &[(id, compressed.as_slice())]).expect("encode group");
+    let encoded = encode_asset_group_v1(compression, &[(id, compressed.as_slice())]).expect("encode group");
     let record = &encoded.records()[0];
 
     let mut entry = test_entry(id);
@@ -104,7 +108,7 @@ fn local_provider_fetch_returns_group_payload() {
     let root = unique_temp_dir("local-fetch");
     std::fs::create_dir_all(&root).unwrap();
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let (body, group, entry) = packed_group_for(id, b"payload", PackCompression::None);
     std::fs::write(root.join("test.bin"), body).unwrap();
 
     let provider = LocalProvider::new(&root);
@@ -119,7 +123,7 @@ fn local_provider_claims_only_the_group_files_under_its_root() {
     let root = unique_temp_dir("local-claims");
     std::fs::create_dir_all(&root).unwrap();
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let (body, group, entry) = packed_group_for(id, b"payload", PackCompression::None);
     let provider = LocalProvider::new(&root);
     assert!(
         !AssetProvider::can_serve(&provider, &group, &entry),
@@ -137,7 +141,7 @@ async fn local_provider_async_fetch_returns_group_payload() {
     let root = unique_temp_dir("local-async-fetch");
     std::fs::create_dir_all(&root).unwrap();
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let (body, group, entry) = packed_group_for(id, b"payload", PackCompression::None);
     std::fs::write(root.join("test.bin"), body).unwrap();
 
     let provider = LocalProvider::new(&root);
@@ -153,7 +157,7 @@ fn local_provider_async_methods_use_sync_io_without_runtime() {
     let root = unique_temp_dir("local-sync-async-fetch");
     std::fs::create_dir_all(&root).unwrap();
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let (body, group, entry) = packed_group_for(id, b"payload", PackCompression::None);
     std::fs::write(root.join("test.bin"), &body).unwrap();
 
     let provider = LocalProvider::new(&root);
@@ -254,7 +258,7 @@ fn http_provider_sync_fetch_returns_correct_slice() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let mock_server = rt.block_on(wiremock::MockServer::start());
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let (body, group, entry) = packed_group_for(id, b"payload", PackCompression::None);
     rt.block_on(async {
         wiremock::Mock::given(wiremock::matchers::method("GET"))
             .and(wiremock::matchers::path("/test.bin"))
@@ -282,7 +286,7 @@ fn http_provider_sync_fetch_network_error() {
 async fn http_provider_async_fetch_returns_correct_slice() {
     let mock_server = wiremock::MockServer::start().await;
     let id = AssetId::new();
-    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    let (body, group, entry) = packed_group_for(id, b"payload", PackCompression::None);
     wiremock::Mock::given(wiremock::matchers::method("GET"))
         .and(wiremock::matchers::path("/test.bin"))
         .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(body))

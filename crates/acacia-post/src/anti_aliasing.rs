@@ -4,8 +4,8 @@
 //! canonical `ldr` slot and produces `anti_aliased_ldr` for downstream
 //! compositing.
 
+use acacia_core::FilterMode;
 use acacia_ecs::World;
-use acacia_gpu::api::FilterMode;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FragmentState,
@@ -14,8 +14,8 @@ use acacia_gpu::api::{
     TextureViewDimension, VertexState,
 };
 use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState,
-    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureFormat,
+    BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology,
+    ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureFormat,
 };
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
@@ -207,7 +207,7 @@ fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuEr
         label: Some(label),
         mag_filter: FilterMode::Linear,
         min_filter: FilterMode::Linear,
-        mipmap_filter: MipmapFilterMode::Linear,
+        mipmap_filter: FilterMode::Linear,
         ..Default::default()
     })
 }

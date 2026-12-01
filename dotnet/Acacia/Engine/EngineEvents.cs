@@ -2,9 +2,18 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-/// <summary>The phase of a 3D physics contact event.</summary>
-public enum PhysicsEventPhase3D : byte
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+/// <summary>Rule used to combine friction or restitution between two colliding physics materials.</summary>
+public enum CombineMode : byte
+{
+    Average = 0,
+    Minimum = 1,
+    Maximum = 2,
+    Multiply = 3,
+}
+
+/// <summary>The phase of a physics contact or trigger event.</summary>
+public enum PhysicsEventPhase : byte
 {
     /// <summary>The collision/trigger just started this frame.</summary>
     Enter = 0,
@@ -13,7 +22,9 @@ public enum PhysicsEventPhase3D : byte
     /// <summary>The collision/trigger ended this frame.</summary>
     Exit = 2,
 }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 /// <summary>A single contact point from a collision.</summary>
 public readonly struct ContactPoint3D
 {
@@ -57,14 +68,14 @@ public readonly struct CollisionEvent3D
     public float TotalNormalImpulse { get; }
 
     /// <summary>The phase of the collision event.</summary>
-    public PhysicsEventPhase3D Phase { get; }
+    public PhysicsEventPhase Phase { get; }
 
     public CollisionEvent3D(
         Node self,
         Node? other,
         ReadOnlyMemory<ContactPoint3D> contacts,
         float totalNormalImpulse,
-        PhysicsEventPhase3D phase,
+        PhysicsEventPhase phase,
         Vector3 relativeVelocity = default)
     {
         Self = self;
@@ -91,9 +102,9 @@ public readonly struct TriggerEvent3D
     public Collider3D? OtherCollider { get; }
 
     /// <summary>The phase of the trigger event.</summary>
-    public PhysicsEventPhase3D Phase { get; }
+    public PhysicsEventPhase Phase { get; }
 
-    public TriggerEvent3D(Node self, Node? other, PhysicsEventPhase3D phase)
+    public TriggerEvent3D(Node self, Node? other, PhysicsEventPhase phase)
     {
         Self = self;
         Other = other;
@@ -105,17 +116,6 @@ public readonly struct TriggerEvent3D
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-/// <summary>The phase of a 2D physics contact event.</summary>
-public enum PhysicsEventPhase2D : byte
-{
-    /// <summary>The collision/trigger just started this frame.</summary>
-    Enter = 0,
-    /// <summary>The collision/trigger is ongoing from a previous frame.</summary>
-    Stay = 1,
-    /// <summary>The collision/trigger ended this frame.</summary>
-    Exit = 2,
-}
-
 /// <summary>A single 2D contact point from a collision.</summary>
 public readonly struct ContactPoint2D
 {
@@ -160,7 +160,7 @@ public readonly struct CollisionEvent2D
     public float TotalTangentImpulse { get; }
 
     /// <summary>The phase of the collision event.</summary>
-    public PhysicsEventPhase2D Phase { get; }
+    public PhysicsEventPhase Phase { get; }
 
     public CollisionEvent2D(
         Node self,
@@ -168,7 +168,7 @@ public readonly struct CollisionEvent2D
         ReadOnlyMemory<ContactPoint2D> contacts,
         float totalNormalImpulse,
         float totalTangentImpulse,
-        PhysicsEventPhase2D phase)
+        PhysicsEventPhase phase)
     {
         Self = self;
         Other = other;
@@ -194,9 +194,9 @@ public readonly struct TriggerEvent2D
     public Collider2D? OtherCollider { get; }
 
     /// <summary>The phase of the trigger event.</summary>
-    public PhysicsEventPhase2D Phase { get; }
+    public PhysicsEventPhase Phase { get; }
 
-    public TriggerEvent2D(Node self, Node? other, PhysicsEventPhase2D phase)
+    public TriggerEvent2D(Node self, Node? other, PhysicsEventPhase phase)
     {
         Self = self;
         Other = other;

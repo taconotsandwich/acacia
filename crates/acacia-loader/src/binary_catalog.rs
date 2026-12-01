@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use acacia_asset::AssetKey;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, PackCompression};
 use uuid::Uuid;
 
-use crate::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, build_by_key};
+use crate::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId, build_by_key};
 use crate::error::AssetError;
 use acacia_binary::binary_io::{read_str, read_u16, read_u32, read_u64};
 #[cfg(any(feature = "authoring", test))]
@@ -37,23 +37,13 @@ fn read_asset_id(bytes: &[u8], pos: &mut usize) -> Result<AssetId, AssetError> {
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn compression_to_u8(c: Compression) -> u8 {
-    match c {
-        Compression::None => 0,
-        Compression::Lz4 => 1,
-        Compression::Zstd => 2,
-    }
+fn compression_to_u8(c: PackCompression) -> u8 {
+    c.to_tag()
 }
 
-fn compression_from_u8(v: u8) -> Result<Compression, AssetError> {
-    match v {
-        0 => Ok(Compression::None),
-        1 => Ok(Compression::Lz4),
-        2 => Ok(Compression::Zstd),
-        _ => Err(AssetError::Deserialize(format!(
-            "binary catalog: unknown compression byte: {v}"
-        ))),
-    }
+fn compression_from_u8(v: u8) -> Result<PackCompression, AssetError> {
+    PackCompression::from_tag(v)
+        .ok_or_else(|| AssetError::Deserialize(format!("binary catalog: unknown compression byte: {v}")))
 }
 
 // ---------------------------------------------------------------------------

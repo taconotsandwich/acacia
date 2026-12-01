@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_ecs::{Active, Query, ResMut};
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
@@ -105,7 +106,7 @@ impl SurfaceMaterials {
             let reason = match resolved {
                 Err(reason) => reason.as_str(),
                 Ok(handle) => match handle.state() {
-                    HandleState::Failed | HandleState::Missing => "it could not be loaded",
+                    AssetState::Failed | AssetState::Missing => "it could not be loaded",
                     _ => return None,
                 },
             };

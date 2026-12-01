@@ -5,9 +5,10 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
+use acacia_core::PortDirection;
 use acacia_graph::{
     EdgeId, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphValue, OpaqueTable,
-    PortDirection, PropertyMap, VariableId, descriptor,
+    PropertyMap, VariableId, descriptor,
 };
 
 use super::super::compiler::check;

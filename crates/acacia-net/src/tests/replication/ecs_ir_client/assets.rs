@@ -186,7 +186,7 @@ fn failed_asset_transaction_releases_entities_and_can_retry_the_same_sequence() 
 #[test]
 fn loading_asset_defers_the_snapshot_without_consuming_its_sequence() {
     let (mut fixture, batch, handle) = fixture(true);
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loading);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loading);
     assert!(matches!(
         fixture
             .client
@@ -199,7 +199,7 @@ fn loading_asset_defers_the_snapshot_without_consuming_its_sequence() {
         .world
         .resource::<acacia_loader::AssetServer>()
         .process_dependencies();
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     fixture
         .client
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &batch)

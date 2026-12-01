@@ -2,11 +2,12 @@ use acacia_ecs::World;
 
 use crate::core::net::ConnectionId;
 
-use super::super::bridge::{ReplicationBridgeError, ReplicationBridgeRole};
+use super::super::bridge::ReplicationBridgeError;
 use super::super::script::ScriptReplicationCatalog;
 use super::peers::forget_peer;
 use super::state::RuntimeResources;
 use super::status::record_terminal_error;
+use crate::core::net::SessionRole;
 
 pub(super) fn terminal_disconnect(
     world: &mut World,
@@ -53,7 +54,7 @@ pub(super) fn terminal_disconnect_without_world(resources: &mut RuntimeResources
         handshake.remove_peer(peer);
     }
     resources.server.remove_peer(peer);
-    debug_assert_ne!(resources.runtime.role(), ReplicationBridgeRole::Client);
+    debug_assert_ne!(resources.runtime.role(), SessionRole::Client);
     let message = match disconnect_error {
         Some(error) => format!("{message}; failed to request terminal disconnect: {error}"),
         None => message,
@@ -69,7 +70,7 @@ pub(super) fn disconnect_all(world: &mut World, resources: &mut RuntimeResources
             .bridge
             .peers()
             .into_iter()
-            .filter(|peer| !(role == ReplicationBridgeRole::Host && peer.0 == 0)),
+            .filter(|peer| !(role == SessionRole::Host && peer.0 == 0)),
     );
     peers.extend(resources.runtime.cleanup_pending_peers.iter().copied());
     peers.sort_unstable_by_key(|peer| peer.0);

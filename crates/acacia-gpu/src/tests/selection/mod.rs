@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
+use acacia_core::SoftwareAdapterPolicy;
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, GraphicsFeatures,
     GraphicsLimitRequirements, GraphicsLimits, OpenedDevice, PowerClass, RhiBackendFactory, RhiError, RhiFuture,
-    RhiResult, SharedSurfaceTarget, SoftwareAdapterPolicy,
+    RhiResult, SharedSurfaceTarget,
 };
 
 use super::*;

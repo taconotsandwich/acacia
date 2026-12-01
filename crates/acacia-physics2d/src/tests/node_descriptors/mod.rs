@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::material::CombineMode2D;
+use acacia_core::CombineMode;
 use acacia_ecs::World;
 
 /// Smoke test for the Stage 4 `material` sub-table on `ColliderProps2D`.
@@ -41,8 +41,8 @@ restitution_combine = "Multiply"
         .expect("ColliderProps2D must be inserted");
     assert!((props.material.friction - 0.75).abs() < f32::EPSILON);
     assert!((props.material.restitution - 0.4).abs() < f32::EPSILON);
-    assert_eq!(props.material.friction_combine, CombineMode2D::Maximum);
-    assert_eq!(props.material.restitution_combine, CombineMode2D::Multiply);
+    assert_eq!(props.material.friction_combine, CombineMode::Maximum);
+    assert_eq!(props.material.restitution_combine, CombineMode::Multiply);
 }
 
 #[test]

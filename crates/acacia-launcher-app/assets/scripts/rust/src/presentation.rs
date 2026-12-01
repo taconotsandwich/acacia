@@ -1,5 +1,6 @@
 use crate::state::LauncherState;
-use acacia_launcher::GraphicsBackend;
+use acacia_core::GraphicsBackendPreference;
+use acacia_launcher::graphics_backend_label;
 use acacia_launcher::presentation::{empty_projects_message, project_details};
 use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
@@ -35,7 +36,10 @@ impl View {
             ("create-caption", if !state.create_error.is_empty() { state.create_error.clone() } else if state.project_name.is_empty() { "Enter a project name to continue".into() } else { controller.preview_project_path(&state.project_name) }),
             ("caption-tone", if !state.create_error.is_empty() || state.project_name.is_empty() { "warn".into() } else { "".into() }),
             ("name-box", if state.project_name.is_empty() { "invalid".into() } else { "".into() }),
-            ("graphics-native", GraphicsBackend::Native.label().into()),
+            (
+                "graphics-native",
+                graphics_backend_label(GraphicsBackendPreference::Native).into(),
+            ),
         ];
         let flags = vec![
             ("create-mode", create),

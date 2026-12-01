@@ -3,6 +3,7 @@ use acacia_audio_core::{BusId, clip::AudioClip};
 
 use acacia_audio_bank::AudioBankAssetKind;
 use acacia_audio_clock::BeatClock;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
@@ -13,7 +14,6 @@ use acacia_audio_mixer::{
     event::parameter::ParameterKind, state::options::PlayOptions,
 };
 use acacia_audio_source_graph::{GraphPin, GraphSignal, GraphValue, SourceGraphOptions};
-use acacia_audio_voice::voice::monitor::PlaybackState;
 use std::sync::Arc;
 
 use crate::*;
@@ -72,7 +72,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     export_fixture("audio-inspection-core.json", &snapshot);
     assert_eq!(rx.len(), count);
     assert_eq!(snapshot.voices[0].id, voice);
-    assert_eq!(snapshot.voices[0].status.state, PlaybackState::Pending);
+    assert_eq!(snapshot.voices[0].status.state, AudioRenderState::Pending);
     assert_eq!(
         snapshot.buses[0]
             .effects

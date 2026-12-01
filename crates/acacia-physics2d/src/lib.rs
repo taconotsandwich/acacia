@@ -23,13 +23,11 @@ pub mod systems;
 pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 pub use backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 pub use components::{
-    BodyType2D, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionFlags2D, CombineMode2D,
-    ForceMode2D, Interpolation2D, Joint2D, JointMotor2D, JointType2D, PhysicsMaterial2D, PrevGlobalTransform2D,
-    Rigidbody2D, WorldId2D,
+    CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionFlags2D, ForceMode2D,
+    Interpolation2D, Joint2D, JointMotor2D, JointType2D, PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D,
+    WorldId2D,
 };
-pub use events::{
-    CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D, TriggerEventKind2D,
-};
+pub use events::{CollisionEvent2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D};
 pub use node_descriptors::{
     register_character_controller_descriptor_2d, register_collider_descriptor_2d,
     register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,

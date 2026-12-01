@@ -3,14 +3,6 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public enum CombineMode3D : byte
-{
-    Average = 0,
-    Minimum = 1,
-    Maximum = 2,
-    Multiply = 3,
-}
-
 /// <summary>Project-wide 3D physics configuration such as gravity, solver iterations, and material defaults.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("physics")]
@@ -50,8 +42,8 @@ public class PhysicsSettings3D : AcaciaData
     public float default_restitution = 0.0f;
 
     /// <summary>Combine rule for friction when two materials collide.</summary>
-    public CombineMode3D friction_combine = CombineMode3D.Average;
+    public CombineMode friction_combine = CombineMode.Average;
 
     /// <summary>Combine rule for restitution when two materials collide.</summary>
-    public CombineMode3D restitution_combine = CombineMode3D.Average;
+    public CombineMode restitution_combine = CombineMode.Average;
 }

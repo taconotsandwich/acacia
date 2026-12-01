@@ -55,11 +55,11 @@ labels = ["test_label"]
     loop {
         let h1_loaded = server
             .get_handle::<TextAsset>(id1)
-            .map(|h| h.state() == HandleState::Loaded)
+            .map(|h| h.state() == AssetState::Loaded)
             .unwrap_or(false);
         let h2_loaded = server
             .get_handle::<TextAsset>(id2)
-            .map(|h| h.state() == HandleState::Loaded)
+            .map(|h| h.state() == AssetState::Loaded)
             .unwrap_or(false);
         if h1_loaded && h2_loaded {
             break;
@@ -119,7 +119,7 @@ labels = ["test_label"]
     loop {
         if server
             .get_handle::<TextAsset>(id)
-            .map(|h| h.state() == HandleState::Loaded)
+            .map(|h| h.state() == AssetState::Loaded)
             .unwrap_or(false)
         {
             break;
@@ -194,11 +194,11 @@ labels = ["label_b"]
     loop {
         let h1_loaded = server
             .get_handle::<TextAsset>(id1)
-            .map(|h| h.state() == HandleState::Loaded)
+            .map(|h| h.state() == AssetState::Loaded)
             .unwrap_or(false);
         let h2_loaded = server
             .get_handle::<TextAsset>(id2)
-            .map(|h| h.state() == HandleState::Loaded)
+            .map(|h| h.state() == AssetState::Loaded)
             .unwrap_or(false);
         if h1_loaded && h2_loaded {
             break;
@@ -342,15 +342,15 @@ labels = ["other"]
     // All three should be loaded.
     assert_eq!(
         server.get_handle::<TextAsset>(id1).unwrap().state(),
-        HandleState::Loaded
+        AssetState::Loaded
     );
     assert_eq!(
         server.get_handle::<TextAsset>(id2).unwrap().state(),
-        HandleState::Loaded
+        AssetState::Loaded
     );
     assert_eq!(
         server.get_handle::<TextAsset>(id3).unwrap().state(),
-        HandleState::Loaded
+        AssetState::Loaded
     );
 
     // Unload "batch" label.
@@ -373,10 +373,10 @@ fn mark_missing_transitions_loaded_handle() {
 
     let id = AssetId::new();
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
 
     server.mark_missing(id);
-    assert_eq!(handle.state(), HandleState::Missing);
+    assert_eq!(handle.state(), AssetState::Missing);
     assert!(
         handle.get().is_none(),
         "data should be cleared after mark_missing"
@@ -414,7 +414,7 @@ fn load_uri_resolves_and_loads() {
         .load_uri::<TextAsset>(id, &project_dir, "project://assets/test.txt")
         .expect("load_uri should succeed");
 
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().content, "uri content");
 
     let _ = std::fs::remove_dir_all(&project_dir);

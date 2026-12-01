@@ -8,9 +8,10 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use std::sync::Arc;
 
 use acacia_app::App;
+use acacia_core::AssetState;
 use acacia_ecs::Phase;
 use acacia_ecs::system::param::{EventReader, Res, ResMut};
-use acacia_loader::{AssetEvent, AssetServer, Handle, HandleState};
+use acacia_loader::{AssetEvent, AssetServer, Handle};
 
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::schema::AudioReflectSettings;
@@ -66,12 +67,12 @@ fn read_reflect_document(
         }
     }
     match handle.state() {
-        HandleState::Failed => {
+        AssetState::Failed => {
             if let Some(error) = handle.error() {
                 say(&mut audio, Some(error.to_string()));
             }
         }
-        HandleState::Missing => say(&mut audio, Some("the document is gone".to_owned())),
+        AssetState::Missing => say(&mut audio, Some("the document is gone".to_owned())),
         _ => {}
     }
     let Some(value) = handle.get() else {

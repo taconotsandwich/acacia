@@ -3,7 +3,7 @@ use acacia_audio_voice::stream::diagnostics::AudioDiagnosticsInternal;
 use super::*;
 use crate::command::{AudioCommand, VoiceStart};
 use acacia_audio_clock::FadeInternal;
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_core::AudioRenderState;
 
 use crate::mixer::reclaim::Reclaim;
 
@@ -85,7 +85,7 @@ impl MixerEngine {
                 }
             }
             self.diagnostics.reject_voice();
-            command.report_retired(PlaybackState::Rejected, self.clock.current_samples());
+            command.report_retired(AudioRenderState::Rejected, self.clock.current_samples());
             self.reclaimer.defer(Reclaim::Command(command));
             return Ok(());
         }

@@ -1,6 +1,5 @@
 use super::*;
-use acacia_core::Aabb2D;
-use acacia_core::AssetId;
+use acacia_core::{Aabb2D, AssetId, FilterMode};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{RenderLayers, World};
 use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
@@ -10,7 +9,7 @@ use crate::camera_selection::{Render2DView, RenderCamera2D};
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, YSort};
-use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
+use crate::sprite_asset::{AtlasSpriteEntry, Sprite, SpriteAlphaEncoding, TextureAtlas};
 
 mod affine;
 mod culling;
@@ -33,7 +32,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
         width: 64,
         height: 64,
         filter_mode: FilterMode::Linear,
-        alpha_mode: AlphaMode::Premultiplied,
+        alpha_mode: SpriteAlphaEncoding::Premultiplied,
         // texture / gpu_texture unused by the CPU collect path.
         ..Default::default()
     };
@@ -113,7 +112,7 @@ fn lit_batching_splits_same_atlas_by_normal_texture() {
         },
         atlas_asset: atlas,
         atlas_texture: None,
-        atlas_alpha_mode: AlphaMode::Premultiplied,
+        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: Some(normal_b),
     };

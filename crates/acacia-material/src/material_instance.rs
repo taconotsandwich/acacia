@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use acacia_core::{Asset, AssetRef, Resource};
+use acacia_core::{Asset, AssetRef, Resource, TextureColorSpace};
 use acacia_image::Texture;
 use serde::{Deserialize, Serialize};
 
-use crate::{MaterialShader, MaterialTextureColorSpace};
+use crate::MaterialShader;
 
 pub const MATERIAL_INSTANCE_SCHEMA: u32 = 1;
 
@@ -62,7 +62,7 @@ pub struct MaterialInstanceTexture {
     pub name: String,
     pub binding: u32,
     pub sampler_binding: u32,
-    pub color_space: MaterialTextureColorSpace,
+    pub color_space: TextureColorSpace,
     pub texture: AssetRef<Texture>,
 }
 

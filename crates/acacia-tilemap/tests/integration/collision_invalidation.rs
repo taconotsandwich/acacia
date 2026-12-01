@@ -2,12 +2,12 @@ use acacia_core::Aabb2D;
 use acacia_core::RectInt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, BodyType, Entity};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
     Projection, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
@@ -74,7 +74,7 @@ fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset>, size: UVec2, tiles
     world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Default::default()
         },
     );

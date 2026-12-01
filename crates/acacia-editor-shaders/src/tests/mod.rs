@@ -6,7 +6,7 @@ use super::*;
 /// bakes must carry both.
 #[test]
 fn the_baked_editor_library_holds_every_backend_the_editor_can_open() {
-    let native = acacia_gpu::linked_backend(acacia_gpu::GraphicsBackendPreference::Native)
+    let native = acacia_gpu::linked_backend(acacia_core::GraphicsBackendPreference::Native)
         .expect("the target links its native backend");
     let library = editor_shader_library();
 

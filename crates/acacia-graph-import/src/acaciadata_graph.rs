@@ -20,9 +20,10 @@ use acacia_asset::{
     ImportTarget,
 };
 use acacia_core::AssetId;
+use acacia_core::DiagnosticSeverity;
 use acacia_graph::{
-    DiagnosticSeverity, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
-    GraphCompileOutput, GraphCompilerRegistry, GraphDiagnostics, GraphSourceDocument, GraphTargetProfile,
+    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure, GraphCompileOutput,
+    GraphCompilerRegistry, GraphDiagnostics, GraphSourceDocument, GraphTargetProfile,
 };
 use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
 

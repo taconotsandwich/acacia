@@ -213,7 +213,7 @@ impl PlayModeBackend for PlayChild {
             self.enter(&world, project_root)?;
             self.set_run_mode(run_mode)?;
             Ok(ScriptReloadResult {
-                mode: crate::ScriptReloadMode::Full,
+                mode: acacia_scripting_core::ScriptReloadMode::Full,
                 message: "Restarted Play with the project's compiled Rust scripts".to_owned(),
             })
         } else {

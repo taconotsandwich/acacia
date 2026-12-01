@@ -2,8 +2,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _, ser::Error as _};
 
+pub mod assets;
 pub mod build;
 pub mod callback;
+pub mod events;
 pub mod routes;
 pub mod startup;
 pub mod viewport;

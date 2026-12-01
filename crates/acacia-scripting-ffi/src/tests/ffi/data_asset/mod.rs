@@ -102,7 +102,7 @@ fn build_server_with(entries: &[(acacia_core::AssetId, &str, Vec<u8>, Vec<&str>)
     let group = GroupDescriptor {
         id: GroupId(1),
         file: "test.bin".to_string(),
-        compression: acacia_loader::Compression::None,
+        compression: acacia_core::PackCompression::None,
         always_loaded: false,
     };
 

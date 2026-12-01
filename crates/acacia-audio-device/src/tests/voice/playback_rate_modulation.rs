@@ -1,4 +1,5 @@
 use crate::AudioState;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
@@ -10,9 +11,9 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_voice::{
     voice::granular::GranularOptions, voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
-    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
-    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::preset::AudioPreset,
-    voice::source::VoiceSource, voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource, voice::monitor::VoiceMonitor,
+    voice::oscillator::OscillatorOptions, voice::preset::AudioPreset, voice::source::VoiceSource,
+    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };
 use std::sync::Arc;
 
@@ -278,7 +279,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
         mixer.apply_command(rx.recv().unwrap()).unwrap();
         let mut output = [0.0; 128];
         mixer.render(&mut output, 128, 1, 48_000);
-        assert_eq!(monitor.read().state, PlaybackState::Finished);
+        assert_eq!(monitor.read().state, AudioRenderState::Finished);
         (output, monitor.read().dsp_sample)
     };
     let (expected, expected_end) = render(false);

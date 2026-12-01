@@ -53,18 +53,17 @@ pub use property::registry::{
 };
 pub use property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis,
-    BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize, BackgroundSizeValue, BlendMode, BorderImage,
-    BorderImageSliceValue, BorderImageWidthValue, BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType,
-    Corners, CssProperty, Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FillRule, FilterList,
-    FilterOp, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, Gradient, GradientGeometry,
-    GradientStop, GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
-    LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
-    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
-    RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle,
-    ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, TextAlign, TextDecorationLine,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    BackgroundRepeat, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
+    BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, Cursor, CursorImage,
+    Direction, Display, DropShadow, FillMode, FilterList, FilterOp, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
+    GeneratedContent, Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine, IterationCount, JustifyContent,
+    LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, OutlineStyle, Overflow,
+    OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
+    ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress,
+    ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect, Visibility, WhiteSpace,
+    WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

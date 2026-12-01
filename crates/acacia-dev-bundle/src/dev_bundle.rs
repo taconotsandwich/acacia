@@ -184,8 +184,8 @@ fn build_bundle_with_options(
         remove_dir_if_exists(&root.join("target/dev-app/acacia-launcher-app.app"))?;
         for target in [
             TargetPlatform::Fedora,
-            TargetPlatform::MacOs,
-            TargetPlatform::SteamOs,
+            TargetPlatform::MacOS,
+            TargetPlatform::SteamOS,
             TargetPlatform::Ubuntu,
         ] {
             remove_dir_if_exists(&target_bundle_dir(&root, target))?;
@@ -267,7 +267,7 @@ fn build_bundle_with_options(
             artifacts: &plan.artifacts,
         };
         match target {
-            TargetPlatform::MacOs => {
+            TargetPlatform::MacOS => {
                 stage_macos_acacia_bundle(&app_dir, stage)?;
                 // TCC keys an app's grant on (CFBundleIdentifier, designated
                 // requirement). The launcher remains `dev.acacia`, while the
@@ -312,7 +312,7 @@ fn build_bundle_with_options(
             &plan.artifacts,
             &engine_identity,
         )?;
-        if target == TargetPlatform::MacOs {
+        if target == TargetPlatform::MacOS {
             // Same stable-identity signing for the headless macOS CLI bundle so
             // its TCC grants survive rebuilds.
             sign_dev_binaries(
@@ -371,7 +371,7 @@ fn remove_alternate_macos_stage(
     target: TargetPlatform,
     headed: bool,
 ) -> Result<(), String> {
-    if target != TargetPlatform::MacOs {
+    if target != TargetPlatform::MacOS {
         return Ok(());
     }
     if headed {

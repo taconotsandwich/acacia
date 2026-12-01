@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::MaterialPipeline;
+use acacia_core::{MaterialPipelineKind, TextureColorSpace};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelImportCapabilities {
@@ -80,13 +80,14 @@ pub struct ModelImportSettings {
     pub animation_streaming: acacia_animation3d::clip::streaming::ClipStreamingSettings,
     pub scale: f32,
     pub flip_uv_v: bool,
-    pub material_pipeline: MaterialPipeline,
+    pub material_pipeline: MaterialPipelineKind,
     /// How to handle cubic-spline animation sampling from formats that support
     /// it (glTF). Frontends resample to linear keyframes or keep native cubic
     /// keyframes accordingly.
     pub cubic_spline: CubicSplineMode,
-    /// Default color-space assignment policy for imported textures.
-    pub texture_color_space: TextureColorSpacePolicy,
+    /// Default color-space assignment policy for imported textures (`None` for
+    /// per-slot auto detection).
+    pub texture_color_space: Option<TextureColorSpace>,
     pub textures: BTreeMap<String, String>,
     pub materials: BTreeMap<String, MaterialSettingsFile>,
     /// Per-node class-name overrides for generated morph bindings, keyed by the
@@ -239,18 +240,6 @@ pub enum CubicSplineMode {
     Resample,
     /// Preserve native cubic-spline keyframes.
     Keyframes,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TextureColorSpacePolicy {
-    /// Assign color space per slot (base color / emissive as sRGB, data maps
-    /// as linear).
-    #[default]
-    Auto,
-    /// Force every texture to sRGB.
-    Srgb,
-    /// Force every texture to linear.
-    Linear,
 }
 
 fn default_lod_enabled() -> bool {

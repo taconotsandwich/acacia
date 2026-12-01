@@ -86,7 +86,7 @@ pub use ssr_config::SsrConfig;
 #[cfg(feature = "post3d")]
 pub use ssr_temporal::SsrTemporalState;
 #[cfg(feature = "post3d")]
-pub use temporal_aa::{TEMPORAL_AA, TEMPORAL_HDR, TemporalAaConfig, TemporalAaFeature, TemporalAaQuality};
+pub use temporal_aa::{TEMPORAL_AA, TEMPORAL_HDR, TemporalAaConfig, TemporalAaFeature, TemporalAntiAliasingQuality};
 pub use tonemap::{TonemapConfig, TonemapFeature};
 #[cfg(feature = "post3d")]
 pub use volumetric::VolumetricFeature;

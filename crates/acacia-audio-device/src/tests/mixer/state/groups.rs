@@ -100,10 +100,7 @@ fn mixed_group_waits_for_stream_priming_without_advancing_buffered_layers_or_mar
     assert!(render(&mut engine, 300).iter().all(|value| *value == 0.0));
     assert_eq!(gate.sample(), None);
     for monitor in &monitors {
-        assert_eq!(
-            monitor.read().state,
-            acacia_audio_voice::voice::monitor::PlaybackState::Scheduled
-        );
+        assert_eq!(monitor.read().state, acacia_audio_core::AudioRenderState::Scheduled);
         assert_eq!(monitor.position_seconds(), 0.0);
         assert!(monitor.poll_marker().is_none());
     }
@@ -145,7 +142,7 @@ fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
     assert!(
         monitors
             .iter()
-            .all(|monitor| monitor.read().state == acacia_audio_voice::voice::monitor::PlaybackState::Stopped)
+            .all(|monitor| monitor.read().state == acacia_audio_core::AudioRenderState::Stopped)
     );
     engine.drain_reclaims();
 }

@@ -53,7 +53,7 @@ impl UiStencilPipelines {
         let test = test_state();
         let ignore = state(
             face(
-                acacia_gpu::api::CompareFunction::Always,
+                acacia_core::CompareFunction::Always,
                 acacia_gpu::api::StencilOperation::Keep,
             ),
             0x00,
@@ -114,7 +114,7 @@ impl UiStencilPipelines {
                 format,
                 state(
                     face(
-                        acacia_gpu::api::CompareFunction::Always,
+                        acacia_core::CompareFunction::Always,
                         acacia_gpu::api::StencilOperation::Replace,
                     ),
                     0xff,
@@ -129,7 +129,7 @@ impl UiStencilPipelines {
                 format,
                 state(
                     face(
-                        acacia_gpu::api::CompareFunction::Always,
+                        acacia_core::CompareFunction::Always,
                         acacia_gpu::api::StencilOperation::Replace,
                     ),
                     0xff,
@@ -143,7 +143,7 @@ impl UiStencilPipelines {
 /// no back to speak of, and the clip it is under does not depend on which way
 /// its triangles happen to wind.
 fn face(
-    compare: acacia_gpu::api::CompareFunction,
+    compare: acacia_core::CompareFunction,
     pass_op: acacia_gpu::api::StencilOperation,
 ) -> acacia_gpu::api::StencilFaceState {
     acacia_gpu::api::StencilFaceState {
@@ -161,7 +161,7 @@ fn state(front: acacia_gpu::api::StencilFaceState, write_mask: u32) -> acacia_gp
     acacia_gpu::api::DepthStencilState {
         format: UI_STENCIL_FORMAT,
         depth_write_enabled: Some(false),
-        depth_compare: Some(acacia_gpu::api::CompareFunction::Always),
+        depth_compare: Some(acacia_core::CompareFunction::Always),
         stencil: acacia_gpu::api::StencilState {
             front,
             back: front,
@@ -216,7 +216,7 @@ fn create_mask_pipeline(
 pub(super) fn test_state() -> acacia_gpu::api::DepthStencilState {
     state(
         face(
-            acacia_gpu::api::CompareFunction::Equal,
+            acacia_core::CompareFunction::Equal,
             acacia_gpu::api::StencilOperation::Keep,
         ),
         0x00,

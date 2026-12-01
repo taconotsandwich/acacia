@@ -1,3 +1,4 @@
+use acacia_gpu::TextureFormat;
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
@@ -54,6 +55,126 @@ pub struct PipelineConfig {
     pub features: Vec<FeatureConfig>,
 }
 
+/// Supported HDR scene color target formats for project render target settings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum HdrRenderTargetFormat {
+    #[default]
+    Rgba16Float = 0,
+    Rgba32Float = 1,
+    #[serde(rename = "rg11b10_ufloat")]
+    Rg11B10Ufloat = 2,
+}
+
+impl HdrRenderTargetFormat {
+    /// Every format variant in project settings ordinal order.
+    pub const ALL: [Self; 3] = [Self::Rgba16Float, Self::Rgba32Float, Self::Rg11B10Ufloat];
+
+    /// Authored enum variant name shown in project settings schemas.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Rgba16Float => "Rgba16Float",
+            Self::Rgba32Float => "Rgba32Float",
+            Self::Rg11B10Ufloat => "Rg11B10Ufloat",
+        }
+    }
+
+    /// Corresponding GPU texture format.
+    #[must_use]
+    pub const fn texture_format(self) -> TextureFormat {
+        match self {
+            Self::Rgba16Float => TextureFormat::Rgba16Float,
+            Self::Rgba32Float => TextureFormat::Rgba32Float,
+            Self::Rg11B10Ufloat => TextureFormat::Rg11b10Ufloat,
+        }
+    }
+}
+
+/// Supported LDR output target formats for project render target settings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum LdrRenderTargetFormat {
+    #[default]
+    Rgba8UnormSrgb = 0,
+    Bgra8UnormSrgb = 1,
+    Rgba8Unorm = 2,
+    Bgra8Unorm = 3,
+}
+
+impl LdrRenderTargetFormat {
+    /// Every format variant in project settings ordinal order.
+    pub const ALL: [Self; 4] = [
+        Self::Rgba8UnormSrgb,
+        Self::Bgra8UnormSrgb,
+        Self::Rgba8Unorm,
+        Self::Bgra8Unorm,
+    ];
+
+    /// Authored enum variant name shown in project settings schemas.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Rgba8UnormSrgb => "Rgba8UnormSrgb",
+            Self::Bgra8UnormSrgb => "Bgra8UnormSrgb",
+            Self::Rgba8Unorm => "Rgba8Unorm",
+            Self::Bgra8Unorm => "Bgra8Unorm",
+        }
+    }
+
+    /// Corresponding GPU texture format.
+    #[must_use]
+    pub const fn texture_format(self) -> TextureFormat {
+        match self {
+            Self::Rgba8UnormSrgb => TextureFormat::Rgba8UnormSrgb,
+            Self::Bgra8UnormSrgb => TextureFormat::Bgra8UnormSrgb,
+            Self::Rgba8Unorm => TextureFormat::Rgba8Unorm,
+            Self::Bgra8Unorm => TextureFormat::Bgra8Unorm,
+        }
+    }
+}
+
+/// Supported depth-stencil target formats for project render target settings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum DepthRenderTargetFormat {
+    #[default]
+    Depth32Float = 0,
+    Depth24Plus = 1,
+    Depth24PlusStencil8 = 2,
+}
+
+impl DepthRenderTargetFormat {
+    /// Every format variant in project settings ordinal order.
+    pub const ALL: [Self; 3] = [Self::Depth32Float, Self::Depth24Plus, Self::Depth24PlusStencil8];
+
+    /// Authored enum variant name shown in project settings schemas.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Depth32Float => "Depth32Float",
+            Self::Depth24Plus => "Depth24Plus",
+            Self::Depth24PlusStencil8 => "Depth24PlusStencil8",
+        }
+    }
+
+    /// Corresponding GPU texture format.
+    #[must_use]
+    pub const fn texture_format(self) -> TextureFormat {
+        match self {
+            Self::Depth32Float => TextureFormat::Depth32Float,
+            Self::Depth24Plus => TextureFormat::Depth24Plus,
+            Self::Depth24PlusStencil8 => TextureFormat::Depth24PlusStencil8,
+        }
+    }
+}
+
 /// Compiled render target settings owned by the project render pipeline.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
@@ -61,11 +182,11 @@ pub struct RenderTargetConfig {
     #[serde(default)]
     pub render_scale: Option<f32>,
     #[serde(default)]
-    pub hdr_format: Option<String>,
+    pub hdr_format: Option<HdrRenderTargetFormat>,
     #[serde(default)]
-    pub ldr_format: Option<String>,
+    pub ldr_format: Option<LdrRenderTargetFormat>,
     #[serde(default)]
-    pub depth_format: Option<String>,
+    pub depth_format: Option<DepthRenderTargetFormat>,
     #[serde(default)]
     pub sample_count: Option<u32>,
 }

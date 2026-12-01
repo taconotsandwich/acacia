@@ -12,11 +12,9 @@ use super::runtime::{
 };
 use super::runtime_toolchain::windows_gnu_cross_toolchain_required;
 use super::*;
-use acacia_core::AssetId;
+use acacia_core::{AssetId, DevicePreference, PackCompression, SoftwareAdapterPolicy};
 use acacia_file_lock::{FileLock, TryLockError};
-use acacia_loader::{
-    BinaryCatalog, Catalog, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy, catalog::Compression,
-};
+use acacia_loader::{BinaryCatalog, Catalog, RuntimeManifest};
 use acacia_project::{
     manifest::{BuildFeaturesSection, ProjectKind},
     native_plugins::configure_native_plugin_build,

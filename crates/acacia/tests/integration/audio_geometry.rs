@@ -1,11 +1,11 @@
 use acacia::app::App;
 use acacia::audio::*;
-use acacia::core::Entity;
+use acacia::core::{BodyType, Entity};
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
 use acacia::mathematics::{Vec2, Vec3};
 use acacia::node::{NodeDimension, NodePlugin, create_node};
-use acacia::physics2d::{BodyType2D, Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
-use acacia::physics3d::{BodyType3D, Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
+use acacia::physics2d::{Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
+use acacia::physics3d::{Collider3D, ColliderProps3D, PhysicsPlugin3D, Rigidbody3D};
 
 fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, trigger: bool) -> Entity {
     let entity = create_node(
@@ -29,7 +29,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
             app.world.add_component(
                 entity,
                 Rigidbody2D {
-                    body_type: BodyType2D::Static,
+                    body_type: BodyType::Static,
                     ..Default::default()
                 },
             );
@@ -58,7 +58,7 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
             app.world.add_component(
                 entity,
                 Rigidbody3D {
-                    body_type: BodyType3D::Static,
+                    body_type: BodyType::Static,
                     ..Default::default()
                 },
             );

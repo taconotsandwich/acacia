@@ -38,11 +38,9 @@ use glam::Vec2;
 use image::GenericImageView;
 use serde::Deserialize;
 
-use acacia_import_support::compression::{AtexBakeOptions, InputColorSpace, bake_atex_texture};
-use acacia_import_support::sprite_emit::{
-    StoredSpriteCommon, emit_sprite_outputs, map_color_space, map_filter, map_wrap,
-};
-use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
+use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
+use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
+use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
 pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "atex-binary-value-acaciadata";
@@ -209,7 +207,7 @@ impl Importer for SpriteSheetImporter {
                 generate_mips: false,
                 format: ctx.target().texture_format(),
                 premultiply: true,
-                input_space: InputColorSpace::Srgb,
+                input_space: TextureColorSpace::Srgb,
             },
         )
         .map_err(AssetRegistryError::Import)?;
@@ -225,10 +223,10 @@ impl Importer for SpriteSheetImporter {
 
         let common = StoredSpriteCommon {
             pixels_per_unit: descriptor.sheet.pixels_per_unit.unwrap_or(100.0),
-            color_space: map_color_space(TextureColorSpace::Srgb),
+            color_space: TextureColorSpace::Srgb,
             premultiplied: true,
-            filter: map_filter(TextureFilter::Nearest),
-            wrap: map_wrap(TextureWrap::Clamp),
+            filter: FilterMode::Nearest,
+            wrap: TextureWrapMode::Clamp,
             normal_map: None,
         };
         let mut sprite_and_atlas = emit_sprite_outputs(

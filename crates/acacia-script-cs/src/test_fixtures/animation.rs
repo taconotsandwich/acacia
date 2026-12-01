@@ -14,12 +14,13 @@ use acacia_animation3d::skinning::SkinningData;
 use acacia_animation3d::{AnimationRuntimePlugin, AnimationTag, BoneTransform, ParameterLayout, Skeleton, TagPayload};
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::typed_payload;
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
 use acacia_ecs::World;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_loader::{AssetServer, Handle, HandleState, TomlCatalog};
+use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_render2d::sprite_asset::Sprite;
 use acacia_scripting_core::abi::{IdIn, IdOut, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -174,7 +175,7 @@ fn load_asset<T: Asset>(extension: &str, bytes: &[u8], out_id: IdOut<'_>) -> boo
         if let Some(error) = handle.error() {
             set_last_error(&error.to_string());
         }
-        Some(handle.state() == HandleState::Loaded)
+        Some(handle.state() == AssetState::Loaded)
     });
     if loaded.flatten() != Some(true) {
         return false;

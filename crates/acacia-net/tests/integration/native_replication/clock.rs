@@ -27,6 +27,6 @@ fn rust_scripts_read_the_authority_clock_through_registered_resources() {
     assert_eq!(time.server_elapsed, 300.0);
     assert_eq!(time.estimated_server_elapsed(), 300.0);
     assert!(ctx.network_time(ConnectionId(99)).is_none());
-    bridge.transition(ReplicationBridgeRole::Offline, 2).unwrap();
+    bridge.transition(SessionRole::Offline, 2).unwrap();
     assert!(ctx.network_time(ConnectionId(0)).is_none());
 }

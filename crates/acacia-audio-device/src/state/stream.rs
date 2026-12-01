@@ -9,17 +9,14 @@ use glam::Vec3;
 use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
 use acacia_audio_clock::Fade;
-use acacia_audio_core::validate_render_format;
-use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_core::{AudioError, AudioRenderState, VoiceId, validate_render_format};
 use acacia_audio_io::input::{MonitorHost, StreamPlay};
 use acacia_audio_io::output::AudioOutputFormat;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_pcm::AudioPcmFormat;
-use acacia_audio_pcm::push::{
-    AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState, AudioPcmStreamPlaybackState,
-};
-use acacia_audio_voice::voice::monitor::{PlaybackState, VoiceMonitor};
+use acacia_audio_pcm::push::{AudioPcmStreamBackend, AudioPcmStreamCompletion, AudioPcmStreamCompletionState};
+use acacia_audio_voice::voice::monitor::VoiceMonitor;
 use acacia_audio_voice::voice::scoring::VirtualVoice;
 use acacia_audio_voice::voice::source::VoiceState;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumer;
@@ -40,22 +37,11 @@ impl AudioPcmStreamCompletionState for VoicePcmStreamCompletion {
     }
 
     fn stopped(&self) -> bool {
-        self.0.read().state == PlaybackState::Stopped
+        self.0.read().state == AudioRenderState::Stopped
     }
 
-    fn playback_state(&self) -> AudioPcmStreamPlaybackState {
-        match self.0.read().state {
-            PlaybackState::Pending => AudioPcmStreamPlaybackState::Pending,
-            PlaybackState::Scheduled => AudioPcmStreamPlaybackState::Scheduled,
-            PlaybackState::Playing => AudioPcmStreamPlaybackState::Playing,
-            PlaybackState::Paused => AudioPcmStreamPlaybackState::Paused,
-            PlaybackState::Stopping => AudioPcmStreamPlaybackState::Stopping,
-            PlaybackState::Finished => AudioPcmStreamPlaybackState::Finished,
-            PlaybackState::Stopped => AudioPcmStreamPlaybackState::Stopped,
-            PlaybackState::Rejected => AudioPcmStreamPlaybackState::Rejected,
-            PlaybackState::Evicted => AudioPcmStreamPlaybackState::Evicted,
-            PlaybackState::Virtualized => AudioPcmStreamPlaybackState::Virtualized,
-        }
+    fn playback_state(&self) -> AudioRenderState {
+        self.0.read().state
     }
 
     fn position_seconds(&self) -> f64 {

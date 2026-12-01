@@ -205,7 +205,7 @@ fn web_build() -> PlayerBuild {
 fn failed_web_build() -> PlayerBuildReport {
     PlayerBuildReport {
         build: web_build(),
-        result: crate::builds::PlayerBuildResult::Failed,
+        result: acacia_editor_protocol::build::BuildResultKind::Failed,
         duration: std::time::Duration::from_millis(1500),
         errors: vec!["link failed".into()],
     }

@@ -90,7 +90,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
         None => quote!(::core::option::Option::None),
     };
     let data = declaration(quote! {
-        Tool(::acacia_script_rs::editor::EditorTool {
+        Tool(::acacia_script_rs::editor::EditorToolDescriptor {
             id: #id, display_name: #name, dimensions: &[#(#dimensions),*],
             icon: #icon, order: #order, component_target: #component,
         })

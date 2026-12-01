@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
 use glam::{BVec3, Quat, Vec3};
 use uuid::Uuid;
@@ -8,7 +8,7 @@ use super::PhysicsPlugin3D;
 use crate::backend::RapierBackend3D;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_physics3d::{
-    BodyType3D, CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D, ForceBuffer3D,
+    CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D, ForceBuffer3D,
     PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
 };
 
@@ -129,7 +129,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         Rigidbody3D {
-            body_type: BodyType3D::Kinematic,
+            body_type: BodyType::Kinematic,
             gravity_scale: 0.5,
             linear_damping: 0.1,
             angular_damping: 0.2,
@@ -174,7 +174,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<Rigidbody3D>(loaded)
         .expect("rigidbody should load");
-    assert_eq!(body.body_type, BodyType3D::Kinematic);
+    assert_eq!(body.body_type, BodyType::Kinematic);
     assert_eq!(body.freeze_rotation, BVec3::new(true, false, true));
     assert_eq!(body.mass_override, Some(12.0));
     let controller = loaded_app
@@ -269,14 +269,13 @@ fn writeback_under_transform_only_parent_keeps_global_world_space() {
 
 #[test]
 fn static_body_does_not_move() {
-    use acacia_physics3d::BodyType3D;
     let mut app = make_app();
 
     let entity = app.world.spawn();
     app.world.insert(
         entity,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );
@@ -299,14 +298,13 @@ fn static_body_does_not_move() {
 
 #[test]
 fn kinematic_body_not_affected_by_gravity() {
-    use acacia_physics3d::BodyType3D;
     let mut app = make_app();
 
     let entity = app.world.spawn();
     app.world.insert(
         entity,
         Rigidbody3D {
-            body_type: BodyType3D::Kinematic,
+            body_type: BodyType::Kinematic,
             ..Rigidbody3D::default()
         },
     );

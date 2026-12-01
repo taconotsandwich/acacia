@@ -4,7 +4,8 @@ use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_app::App;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::AssetId;
-use acacia_loader::{AssetLoaderPlugin, AssetServer, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::{AssetLoaderPlugin, AssetServer};
 
 use crate::AudioPlugin;
 
@@ -51,8 +52,8 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
     let event_handle = server.load_from_bytes::<AudioEventDefinition>(AssetId::new(), &event_bytes);
     let snapshot_handle = server.load_from_bytes::<SnapshotData>(AssetId::new(), &snapshot_bytes);
 
-    assert_eq!(event_handle.state(), HandleState::Loaded);
-    assert_eq!(snapshot_handle.state(), HandleState::Loaded);
+    assert_eq!(event_handle.state(), AssetState::Loaded);
+    assert_eq!(snapshot_handle.state(), AssetState::Loaded);
 
     let loaded_event = event_handle.get().expect("registered event loader decodes the blob");
     let loaded_snapshot = snapshot_handle

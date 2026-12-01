@@ -187,11 +187,11 @@ impl AcaciaApp {
                 WindowCommand::SetFullscreen { id, mode } => {
                     if let Some(window) = self.windows.get(&id) {
                         let fullscreen = match mode {
-                            FullscreenMode::Windowed => None,
-                            FullscreenMode::Borderless => {
+                            WindowMode::Windowed => None,
+                            WindowMode::Borderless => {
                                 Some(Fullscreen::Borderless(window.current_monitor()))
                             }
-                            FullscreenMode::Exclusive => None,
+                            WindowMode::Exclusive => None,
                         };
                         window.set_fullscreen(fullscreen);
                     }

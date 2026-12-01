@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use acacia_core::SoftwareAdapterPolicy;
 use acacia_rhi::*;
 
 use super::gpu;

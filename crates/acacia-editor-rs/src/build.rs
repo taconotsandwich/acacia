@@ -105,12 +105,8 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
         errors: Vec<String>,
     }
     let request: Request = serde_json::from_str(arguments).map_err(|error| error.to_string())?;
-    let result = match request.result.as_str() {
-        "succeeded" => BuildResultKind::Succeeded,
-        "failed" => BuildResultKind::Failed,
-        "cancelled" => BuildResultKind::Cancelled,
-        _ => return Err(format!("Unknown build result '{}'", request.result)),
-    };
+    let result = BuildResultKind::from_wire(&request.result)
+        .ok_or_else(|| format!("Unknown build result '{}'", request.result))?;
     let profile = request.build.profile()?;
     let report = BuildReport {
         profile: profile.id,

@@ -1,6 +1,6 @@
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
-    DynamicPortPolicy, NodeCapabilities, NodeKindDescriptor, PortCapacity, PortDescriptor, PortDirection, PortFlags,
-    PortOrientation, descriptor,
+    DynamicPortPolicy, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation, descriptor,
 };
 
 use super::super::keys::AnimationGraphDescriptorKeys as Keys;

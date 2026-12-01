@@ -1,6 +1,7 @@
 use acacia_animation3d::{MorphTargetData, MorphTargetRef, ScriptedMorphWeights};
+use acacia_core::AssetState;
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, HandleState};
+use acacia_loader::AssetServer;
 use acacia_render3d::SkinnedMeshRenderer3D;
 use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -38,11 +39,11 @@ fn morph_target_payload(world: &World, entity: acacia_core::Entity) -> Option<st
         .and_then(|morph_ref| morph_ref.morphs.get())
 }
 
-fn morph_target_state(world: &World, entity: acacia_core::Entity) -> HandleState {
+fn morph_target_state(world: &World, entity: acacia_core::Entity) -> AssetState {
     world
         .get_component::<MorphTargetRef>(entity)
         .map(|morph_ref| morph_ref.morphs.state())
-        .unwrap_or(HandleState::Missing)
+        .unwrap_or(AssetState::Missing)
 }
 
 /// Adopt the asset server's handle for `morph_id`, starting the catalog load
@@ -93,11 +94,11 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
         return StatusCode::ComponentNotFound;
     }
     match morph_target_state(world, entity) {
-        HandleState::NotLoaded | HandleState::Loading => {
+        AssetState::NotLoaded | AssetState::Loading => {
             set_last_error("blend shape target asset is still loading; retry on a later frame");
             StatusCode::NotReady
         }
-        HandleState::Failed => {
+        AssetState::Failed => {
             let detail = world
                 .get_component::<MorphTargetRef>(entity)
                 .and_then(|morph_ref| morph_ref.morphs.error())
@@ -108,11 +109,11 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
             }
             StatusCode::InternalError
         }
-        HandleState::Missing => {
+        AssetState::Missing => {
             set_last_error("blend shape target asset is not in the asset catalog");
             StatusCode::ComponentNotFound
         }
-        HandleState::Loaded => {
+        AssetState::Loaded => {
             set_last_error("blend shape target asset reports loaded but carries no data");
             StatusCode::InternalError
         }
@@ -122,10 +123,10 @@ fn morph_unready_status(world: &World, entity: acacia_core::Entity) -> StatusCod
 /// Report how far the entity's blend shape asset has got, kicking the load the
 /// same way the payload queries do. An unassigned asset reads as `Missing`.
 /// Records no error: this is the poll managed code uses to wait out a load.
-fn blend_shape_load_state(world: &mut World, entity: acacia_core::Entity) -> Result<HandleState, StatusCode> {
+fn blend_shape_load_state(world: &mut World, entity: acacia_core::Entity) -> Result<AssetState, StatusCode> {
     require_blend_shape_entity(world, entity)?;
     if morph_target_id(world, entity) == acacia_core::AssetId::NIL {
-        return Ok(HandleState::Missing);
+        return Ok(AssetState::Missing);
     }
     let _ = resolve_morph_payload(world, entity);
     Ok(morph_target_state(world, entity))

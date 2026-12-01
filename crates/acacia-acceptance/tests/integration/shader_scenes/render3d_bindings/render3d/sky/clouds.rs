@@ -1,7 +1,8 @@
+use acacia_core::MaterialPipelineKind;
 use acacia_environment::VolumetricClouds;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{CloudQuality, MaterialPipelineKind, SkyFeature};
+use acacia_material::{CloudQuality, SkyFeature};
 use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
 use acacia_render3d::Camera3D;
 

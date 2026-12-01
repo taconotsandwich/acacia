@@ -1,9 +1,9 @@
 use acacia_core::AssetId;
+use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
     GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode,
-    GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId, PortCapacity, PortDirection, PortId, VariableId,
-    VariableScope, descriptor,
+    GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId, PortId, VariableId, descriptor,
 };
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,

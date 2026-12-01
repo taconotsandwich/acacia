@@ -13,7 +13,8 @@ use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::transition::TransitionDestinationInternal as _;
 use acacia_audio_event_model::{EventTransition, Instrument};
 use acacia_audio_mixer::event::TransitionLatePolicy;
-use acacia_loader::{Handle, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::Handle;
 use std::sync::Arc;
 
 pub(super) struct PendingTransition {
@@ -319,7 +320,7 @@ impl AudioEvents {
                 request.pending_instrument = Some(resolve(&instrument.clip)?);
             }
             let handle = request.pending_instrument.as_ref().expect("requested instrument");
-            if matches!(handle.state(), HandleState::Missing | HandleState::Failed) {
+            if matches!(handle.state(), AssetState::Missing | AssetState::Failed) {
                 return Err(invalid("transition instrument clip is unavailable"));
             }
             let Some(clip) = handle.get() else {

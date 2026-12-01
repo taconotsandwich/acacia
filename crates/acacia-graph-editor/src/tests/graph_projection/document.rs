@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
+use acacia_core::VariableScope;
 use acacia_graph::{
     GraphAssetValue, GraphCapabilities, GraphId, GraphListValue, GraphMapValue, GraphPointSurface, GraphVariable,
-    NodeCapabilities, NodeKindDescriptor, OpaqueTable, PropertyDescriptor, VariableId, VariableScope,
-    VariableTypeDescriptor, descriptor,
+    NodeCapabilities, NodeKindDescriptor, OpaqueTable, PropertyDescriptor, VariableId, VariableTypeDescriptor,
+    descriptor,
 };
 
 use super::*;

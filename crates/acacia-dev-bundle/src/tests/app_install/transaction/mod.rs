@@ -4,7 +4,7 @@ use crate::target_platform::TargetPlatform;
 #[test]
 fn commit_failure_restores_every_previous_file() {
     let root = tempfile::tempdir().unwrap();
-    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOs).unwrap();
+    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOS).unwrap();
     let _lock = layout.lock().unwrap();
     fs::create_dir(&layout.payload).unwrap();
     fs::write(layout.payload.join("old-binary"), "old release").unwrap();
@@ -27,7 +27,7 @@ fn commit_failure_restores_every_previous_file() {
 #[test]
 fn commit_failure_leaves_the_previous_application_owned() {
     let root = tempfile::tempdir().unwrap();
-    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOs).unwrap();
+    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOS).unwrap();
     let _lock = layout.lock().unwrap();
     fs::create_dir(&layout.payload).unwrap();
     let receipt = Receipt::for_directory(&layout.payload, None, None).unwrap();
@@ -44,7 +44,7 @@ fn commit_failure_leaves_the_previous_application_owned() {
 #[test]
 fn commit_failure_undoes_command_links() {
     let root = tempfile::tempdir().unwrap();
-    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOs).unwrap();
+    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOS).unwrap();
     let _lock = layout.lock().unwrap();
     let created = root.path().join("created");
     let removed = root.path().join("removed");
@@ -61,7 +61,7 @@ fn commit_failure_undoes_command_links() {
 #[test]
 fn a_link_never_replaces_what_is_already_there() {
     let root = tempfile::tempdir().unwrap();
-    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOs).unwrap();
+    let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOS).unwrap();
     let _lock = layout.lock().unwrap();
     let command = root.path().join("acacia");
     fs::write(&command, "appeared during the operation").unwrap();

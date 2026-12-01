@@ -66,9 +66,9 @@ impl ReflectionAtlas {
         });
         let sampler = gpu.create_sampler(&api::SamplerDescriptor {
             label: Some("reflection_probe_sampler"),
-            mag_filter: api::FilterMode::Linear,
-            min_filter: api::FilterMode::Linear,
-            mipmap_filter: api::MipmapFilterMode::Linear,
+            mag_filter: acacia_core::FilterMode::Linear,
+            min_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
         Ok(Self {

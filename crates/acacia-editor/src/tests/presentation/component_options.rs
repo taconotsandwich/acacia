@@ -43,7 +43,7 @@ fn component_options_use_native_components_and_compiled_scripts_not_script_asset
                 "RealBehavior".to_string(),
                 1,
                 0,
-                crate::state::ScriptDimension::General,
+                crate::state::NodeDimension::General,
             )
             .unwrap(),
         ],
@@ -204,7 +204,7 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
                 "RealBehavior".to_string(),
                 1,
                 0,
-                crate::state::ScriptDimension::General,
+                crate::state::NodeDimension::General,
             )
             .unwrap(),
         ],
@@ -221,7 +221,7 @@ fn component_picker_needs_build_is_false_once_scripts_are_compiled() {
 /// `AcaciaScript3D`, which have no transform to bind on a general node.
 #[test]
 fn component_options_for_general_node_offer_only_any_and_general() {
-    use crate::state::{NodeDimension, ScriptDimension};
+    use crate::state::NodeDimension;
     use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey};
     use acacia_api_manifest::DescriptorManifest;
 
@@ -253,7 +253,7 @@ fn component_options_for_general_node_offer_only_any_and_general() {
         "Manager".to_string(),
         1,
         0,
-        ScriptDimension::General,
+        NodeDimension::General,
     )
     .unwrap();
     let script_3d = ScriptBehaviorEntry::managed(
@@ -261,7 +261,7 @@ fn component_options_for_general_node_offer_only_any_and_general() {
         "Mover3D".to_string(),
         2,
         0,
-        ScriptDimension::D3,
+        NodeDimension::D3,
     )
     .unwrap();
     state.set_script_behavior_manifest(vec![general_script, script_3d], None);
@@ -400,7 +400,7 @@ fn placed_script(full_name: &str, display: &str, category: ComponentCategory, or
         simple.to_string(),
         acacia_scripting_core::ScriptTypeId::from_name(full_name).0,
         0,
-        crate::state::ScriptDimension::General,
+        crate::state::NodeDimension::General,
     )
     .unwrap();
     entry.descriptor.display_name = display.to_string();

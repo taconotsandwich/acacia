@@ -1,6 +1,7 @@
 use std::any::Any;
 use std::collections::HashMap;
 
+use acacia_core::MaterialPipelineKind;
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice, Handle as GpuHandle,
@@ -19,8 +20,8 @@ mod textures;
 pub use store::{MaterialIdentity, MaterialStore};
 pub use textures::{
     AssetTextureSource, BaseTextureSource, LitTextureBindings, LitTextureSources, MaterialTextureBindings,
-    MaterialTextureSources, PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, SamplerFilter, SamplerWrap,
-    StylizedTextureBindings, StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
+    MaterialTextureSources, PbrTextureBindings, PbrTextureSources, ResolvedTextureBinding, StylizedTextureBindings,
+    StylizedTextureSources, TextureSampler, UnlitTextureBindings, UnlitTextureSources,
 };
 
 /// The bind-group layout handles every lit pipeline binds: camera (group
@@ -41,15 +42,6 @@ pub enum AlphaMode {
     Opaque,
     Cutoff(f32),
     Blend,
-}
-
-/// Built-in GPU pipeline family used by a material.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MaterialPipelineKind {
-    Unlit,
-    Lit,
-    Pbr,
-    Stylized,
 }
 
 pub const PBR_TEXTURE_BASE_COLOR: u32 = 1 << 0;

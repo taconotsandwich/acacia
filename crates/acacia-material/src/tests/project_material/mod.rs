@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use acacia_core::AssetRef;
+use acacia_core::{AssetRef, TextureColorSpace};
 use acacia_gpu::ShaderStages;
 use acacia_shader::VariantKey;
 
 use super::*;
-use crate::{MaterialInstanceTexture, MaterialProperty, MaterialTextureColorSpace};
+use crate::{MaterialInstanceTexture, MaterialProperty};
 
 fn asset() -> AuthoredMaterialAsset {
     let shader_id = AssetId::new();
@@ -48,7 +48,7 @@ fn override_asset() -> (AuthoredMaterialAsset, AssetRef<Texture>, AssetRef<Textu
             binding: 2,
             sampler_binding: 3,
             visibility: ShaderStages::FRAGMENT,
-            color_space: MaterialTextureColorSpace::Srgb,
+            color_space: TextureColorSpace::Srgb,
             default: original_texture,
         },
     ];
@@ -62,7 +62,7 @@ fn override_asset() -> (AuthoredMaterialAsset, AssetRef<Texture>, AssetRef<Textu
                 name: "surface_texture".to_string(),
                 binding: 2,
                 sampler_binding: 3,
-                color_space: MaterialTextureColorSpace::Srgb,
+                color_space: TextureColorSpace::Srgb,
                 texture: original_texture,
             }],
         }),

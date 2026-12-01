@@ -547,10 +547,9 @@ fn non_block_aligned_tileset_falls_back_to_rgba8_under_bc7() {
 
 #[test]
 fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
-    use acacia_import_support::compression::{FORMAT_RGBA8, InputColorSpace};
-    use acacia_render2d::sprite_asset::{
-        AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredTextureAtlas,
-    };
+    use acacia_core::{FilterMode, TextureColorSpace, TextureWrapMode};
+    use acacia_import_support::compression::FORMAT_RGBA8;
+    use acacia_render2d::sprite_asset::{SpriteAlphaEncoding, StoredTextureAtlas};
 
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
@@ -590,12 +589,11 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         &scope,
         crate::tiled_tileset_emit::TiledTilesetTextureSettings {
             format: acacia_asset::TextureFormatOverride::Bc,
-            input_color_space: InputColorSpace::Linear,
-            stored_color_space: ColorSpace::Linear,
+            color_space: TextureColorSpace::Linear,
             premultiplied: true,
             pixels_per_unit: 16.0,
-            filter: SpriteFilter::Linear,
-            wrap: SpriteWrap::Clamp,
+            filter: FilterMode::Linear,
+            wrap: TextureWrapMode::Clamp,
         },
     )
     .expect("emit tiled tileset assets");
@@ -618,7 +616,7 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         acacia_binary::from_value(acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas"))
             .expect("deserialize atlas");
     assert_eq!(stored.filter_mode, FilterMode::Linear);
-    assert_eq!(stored.alpha_mode, AlphaMode::Premultiplied);
+    assert_eq!(stored.alpha_mode, SpriteAlphaEncoding::Premultiplied);
 
     let straight = crate::tiled_tileset_emit::emit_tiled_tileset_assets(
         &ctx,
@@ -627,12 +625,11 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         &crate::tiled_tileset_emit::TiledTilesetAssetScope::map(1),
         crate::tiled_tileset_emit::TiledTilesetTextureSettings {
             format: acacia_asset::TextureFormatOverride::Original,
-            input_color_space: InputColorSpace::Srgb,
-            stored_color_space: ColorSpace::Srgb,
+            color_space: TextureColorSpace::Srgb,
             premultiplied: false,
             pixels_per_unit: 16.0,
-            filter: SpriteFilter::Nearest,
-            wrap: SpriteWrap::Clamp,
+            filter: FilterMode::Nearest,
+            wrap: TextureWrapMode::Clamp,
         },
     )
     .expect("emit straight tiled tileset");
@@ -646,7 +643,7 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         acacia_binary::from_value(acacia_binary::binary_value::decode(&straight_bytes).expect("decode"))
             .expect("deserialize");
     assert_eq!(stored_straight.filter_mode, FilterMode::Nearest);
-    assert_eq!(stored_straight.alpha_mode, AlphaMode::Straight);
+    assert_eq!(stored_straight.alpha_mode, SpriteAlphaEncoding::Straight);
 
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();

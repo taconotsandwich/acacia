@@ -9,7 +9,8 @@ use std::{
 use acacia_app::App;
 use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState};
 use acacia_core::Asset;
-use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, Compression, LocalProvider};
+use acacia_core::PackCompression;
+use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, LocalProvider};
 use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 use acacia_ui_mount::{RenderMode, UiDocumentStore};
 use crossbeam_channel::Receiver;
@@ -244,7 +245,7 @@ fn packed_catalog(data_dir: &Path) -> BinaryCatalog {
         .expect("built catalog video entry references a missing content group");
     assert_eq!(
         group.compression,
-        Compression::None,
+        PackCompression::None,
         "packed video group must be stored without recompressing the container"
     );
     assert!(

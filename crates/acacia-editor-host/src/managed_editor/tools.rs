@@ -3,59 +3,13 @@
 
 use std::path::PathBuf;
 
-use acacia_editor_protocol::viewport::ToolPointerButton;
+use acacia_editor_protocol::viewport::{
+    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+};
 
 use super::bootstrap::BOOTSTRAP_TYPE;
 use super::{ManagedEditorInvokeError, required_file_for_invoke, shared_managed_editor_host};
 use crate::viewport_contract::{ToolShape, ToolView};
-
-/// What a tool did with an event. A captured pointer goes to the tool alone
-/// until it is released.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToolResponse {
-    Ignored,
-    Handled,
-    Captured,
-}
-
-/// The pointer phase of the button offered to the tool. `Drag` is a move while the tool has
-/// the pointer captured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToolPointerPhase {
-    Down,
-    Move,
-    Drag,
-    Up,
-}
-
-/// The modifier keys held during a tool event.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ToolModifiers {
-    pub shift: bool,
-    pub control: bool,
-    pub alt: bool,
-    pub meta: bool,
-}
-
-impl ToolModifiers {
-    fn bits(self) -> i32 {
-        i32::from(self.shift) | i32::from(self.control) << 1 | i32::from(self.alt) << 2 | i32::from(self.meta) << 3
-    }
-}
-
-/// A pointer event in the world viewport: the panel position and the world
-/// ray under it.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ToolPointer {
-    pub phase: ToolPointerPhase,
-    pub button: ToolPointerButton,
-    pub modifiers: ToolModifiers,
-    pub position: [f32; 2],
-    pub ray_origin: [f32; 3],
-    pub ray_direction: [f32; 3],
-    pub view_projection: [f32; 16],
-    pub view_size: [f32; 2],
-}
 
 /// Called with the view and no output to draw and return the drawing's
 /// size, then with no view and a buffer to copy it.
@@ -127,7 +81,7 @@ fn tool_bool(method: &str, id: &str) -> Result<bool, ManagedEditorInvokeError> {
     }
 }
 
-pub fn tool_pointer(pointer: &ToolPointer) -> Result<ToolResponse, ManagedEditorInvokeError> {
+pub fn tool_pointer(pointer: &ToolPointerEvent) -> Result<ToolResponse, ManagedEditorInvokeError> {
     let editor = Editor::bind()?;
     // SAFETY: `EditorPluginBootstrap.PointerStartupTool` takes the phase,
     // button and modifiers and a pointer to 26 floats, and returns `int`.

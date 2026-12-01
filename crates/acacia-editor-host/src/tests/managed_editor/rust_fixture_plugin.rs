@@ -30,12 +30,12 @@ static FIXTURE_FIELD_DRAWER: EditorDeclaration = EditorDeclaration {
 #[linkme(crate = ::acacia_script_rs::editor::linkme)]
 static FIXTURE_WINDOW: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
-    kind: EditorDeclarationKind::Window(EditorWindow {
+    kind: EditorDeclarationKind::Window(EditorWindowDescriptor {
         id: "fixture.window.notes",
         title: "Fixture Notes",
         category: "Fixture",
         default_dock_area: "Right",
-        instances: acacia_script_rs::editor::EditorWindowInstances::Single,
+        instances: acacia_script_manifest::editor::EditorWindowInstances::Single,
         opens: &[],
     }),
 };
@@ -98,7 +98,7 @@ static FIXTURE_NODE_CREATION: EditorDeclaration = EditorDeclaration {
 #[linkme(crate = ::acacia_script_rs::editor::linkme)]
 static FIXTURE_TOOL: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
-    kind: EditorDeclarationKind::Tool(EditorTool {
+    kind: EditorDeclarationKind::Tool(EditorToolDescriptor {
         id: "fixture.tool.move",
         display_name: "Fixture Move",
         dimensions: &["2d"],
@@ -140,7 +140,7 @@ static FIXTURE_ASSET_PREVIEW_PROVIDER: EditorDeclaration = EditorDeclaration {
 #[linkme(crate = ::acacia_script_rs::editor::linkme)]
 static FIXTURE_OVERLAY: EditorDeclaration = EditorDeclaration {
     plugin: FIXTURE_PLUGIN,
-    kind: EditorDeclarationKind::Overlay(EditorOverlay {
+    kind: EditorDeclarationKind::Overlay(EditorOverlayDescriptor {
         id: "fixture.overlay.stats",
         title: "Fixture Stats",
         default_display: true,

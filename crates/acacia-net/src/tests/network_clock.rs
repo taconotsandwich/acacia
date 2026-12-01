@@ -86,7 +86,7 @@ fn clock_wire_rejects_truncation_zero_nonce_and_zero_step() {
 fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
     let mut world = World::new();
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+    bridge.transition(SessionRole::Server, 1).unwrap();
     world.insert_resource(bridge.clone());
     let mut time = TimeResource {
         fixed_tick_count: 12,
@@ -106,6 +106,6 @@ fn authority_clock_uses_fixed_simulation_time_and_rejects_invalid_steps() {
         time.fixed_delta_time = invalid;
         assert!(authority_sample(&time, NonZeroU64::MIN).is_none());
     }
-    bridge.transition(ReplicationBridgeRole::Offline, 2).unwrap();
+    bridge.transition(SessionRole::Offline, 2).unwrap();
     assert!(network_time(&world, ConnectionId(0)).is_none());
 }

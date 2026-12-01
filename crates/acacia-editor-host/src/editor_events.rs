@@ -26,6 +26,7 @@ use std::rc::Rc;
 use acacia_editor::EditorTransactionId;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
+use acacia_editor_protocol::events::EditorEventKind;
 
 use crate::builds::{BuildStage, PlayerBuild, PlayerBuildReport};
 use crate::import_watcher::ImportedAssetChanges;
@@ -79,34 +80,24 @@ pub enum EditorEvent {
     AssetsChanged(ImportedAssetChanges),
 }
 
-/// Every [`EditorEvent::kind`].
-pub const EDITOR_EVENT_KINDS: [&str; 10] = [
-    "playModeChanged",
-    "worldChanged",
-    "hierarchyChanged",
-    "selectionChanged",
-    "undoChanged",
-    "terrain2dPointSelectionChanged",
-    "tilemap3dBrushChanged",
-    "buildStarted",
-    "buildFinished",
-    "assetsChanged",
-];
-
 impl EditorEvent {
-    pub fn kind(&self) -> &'static str {
+    pub fn event_kind(&self) -> EditorEventKind {
         match self {
-            Self::PlayModeChanged(_) => "playModeChanged",
-            Self::WorldChanged(_) => "worldChanged",
-            Self::HierarchyChanged => "hierarchyChanged",
-            Self::SelectionChanged { .. } => "selectionChanged",
-            Self::UndoChanged => "undoChanged",
-            Self::Terrain2DPointSelectionChanged => "terrain2dPointSelectionChanged",
-            Self::Tilemap3DBrushChanged => "tilemap3dBrushChanged",
-            Self::BuildStarted(_) => "buildStarted",
-            Self::BuildFinished(_) => "buildFinished",
-            Self::AssetsChanged(_) => "assetsChanged",
+            Self::PlayModeChanged(_) => EditorEventKind::PlayModeChanged,
+            Self::WorldChanged(_) => EditorEventKind::WorldChanged,
+            Self::HierarchyChanged => EditorEventKind::HierarchyChanged,
+            Self::SelectionChanged { .. } => EditorEventKind::SelectionChanged,
+            Self::UndoChanged => EditorEventKind::UndoChanged,
+            Self::Terrain2DPointSelectionChanged => EditorEventKind::Terrain2DPointSelectionChanged,
+            Self::Tilemap3DBrushChanged => EditorEventKind::Tilemap3DBrushChanged,
+            Self::BuildStarted(_) => EditorEventKind::BuildStarted,
+            Self::BuildFinished(_) => EditorEventKind::BuildFinished,
+            Self::AssetsChanged(_) => EditorEventKind::AssetsChanged,
         }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        self.event_kind().as_str()
     }
 
     pub fn to_json(&self) -> String {
@@ -145,7 +136,7 @@ pub fn asset_changes_json(changes: &ImportedAssetChanges) -> serde_json::Value {
         .iter()
         .map(|event| {
             serde_json::json!({
-                "kind": event.kind.name(),
+                "kind": event.kind.as_str(),
                 "asset": event.asset.to_string(),
                 "path": event.path,
                 "oldPath": event.old_path,

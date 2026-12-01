@@ -1,12 +1,14 @@
+use acacia_core::FilterMode;
+
 use super::{
     validate_buffer_descriptor, validate_query_set_descriptor, validate_sampler_descriptor,
     validate_texture_descriptor, validate_texture_view,
 };
 use crate::{
-    AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, FilterMode, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, MemoryIntent, MipmapFilterMode, QuerySetDescriptor, QueryType, RhiError, SamplerBorderColor,
-    SamplerDescriptor, TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities,
-    TextureFormatFeatures, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimits, MemoryIntent, QuerySetDescriptor, QueryType, RhiError, SamplerBorderColor, SamplerDescriptor,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
+    TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 
 fn capabilities_with(formats: &[TextureFormat], features: GraphicsFeatures) -> GraphicsCapabilities {
@@ -414,7 +416,7 @@ fn anisotropic_sampler_regression_requires_linear_filters() {
 
     descriptor.mag_filter = FilterMode::Linear;
     descriptor.min_filter = FilterMode::Linear;
-    descriptor.mipmap_filter = MipmapFilterMode::Linear;
+    descriptor.mipmap_filter = FilterMode::Linear;
     assert!(validate_sampler_descriptor(&descriptor, &capabilities).is_ok());
 }
 

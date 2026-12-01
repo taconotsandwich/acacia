@@ -10,12 +10,13 @@ use std::time::Duration;
 
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_benchmark_support::{record_measurement, set_case};
+use acacia_core::BodyType;
 use acacia_ecs::{
     Active, Component, Entity, GlobalTransform3D, LocalTransform3D, Phase, Query, World, enable_profiling,
     take_frame_timings,
 };
 use acacia_node::NodePlugin;
-use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
+use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use glam::{Quat, Vec3};
 
@@ -206,9 +207,9 @@ fn build(tier: &Tier) -> App {
     for index in 0..tier.bodies {
         let entity = app.world.spawn();
         let body_type = if index.is_multiple_of(DYNAMIC_EVERY) {
-            BodyType3D::Dynamic
+            BodyType::Dynamic
         } else {
-            BodyType3D::Static
+            BodyType::Static
         };
         let position = body_position(index);
         app.world.insert(

@@ -1,4 +1,5 @@
 //! Camera bindings used only by the transparent vertex stage.
+use acacia_core::FilterMode;
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, GpuDevice, GpuError, api::*};
 use acacia_render::{PassBuilder, RenderResources};
 

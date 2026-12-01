@@ -93,7 +93,7 @@ fn a_disabled_character_controller_reports_no_motion_or_contact() {
     app.world.add_component(
         floor,
         Rigidbody3D {
-            body_type: BodyType3D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody3D::default()
         },
     );

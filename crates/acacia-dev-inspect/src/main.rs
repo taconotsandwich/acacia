@@ -1,6 +1,6 @@
 use std::{env, process::ExitCode};
 
-use acacia_project::manifest::GraphicsSoftwareAdapterPolicy;
+use acacia_core::SoftwareAdapterPolicy;
 
 mod inspect;
 
@@ -17,12 +17,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     match args.first().map(String::as_str) {
         Some("_inspect-software-adapter") => {
             args.remove(0);
-            inspect::inspect(args, GraphicsSoftwareAdapterPolicy::Require)
+            inspect::inspect(args, SoftwareAdapterPolicy::Require)
         }
         Some("_inspect-one") => {
             args.remove(0);
             inspect::inspect_one(args)
         }
-        _ => inspect::inspect(args, GraphicsSoftwareAdapterPolicy::Forbid),
+        _ => inspect::inspect(args, SoftwareAdapterPolicy::Forbid),
     }
 }

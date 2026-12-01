@@ -1,11 +1,11 @@
-use acacia_loader::handle::HandleState;
+use acacia_core::AssetState;
 
 use super::error::AssetOpError;
 use super::group::group_handles;
 use super::registry::asset_handles;
 
 /// The loading state of an asset handle.
-pub fn handle_state(handle: u64) -> Result<HandleState, AssetOpError> {
+pub fn handle_state(handle: u64) -> Result<AssetState, AssetOpError> {
     asset_handles()
         .get(&handle)
         .map(|entry| entry.handle().state())
@@ -18,7 +18,7 @@ pub fn handle_state(handle: u64) -> Result<HandleState, AssetOpError> {
 /// have arrived.
 pub fn handle_progress(handle: u64) -> Result<f32, AssetOpError> {
     if let Some(asset) = asset_handles().get(&handle) {
-        return Ok(if asset.handle().state() == HandleState::Loaded {
+        return Ok(if asset.handle().state() == AssetState::Loaded {
             1.0
         } else {
             0.0

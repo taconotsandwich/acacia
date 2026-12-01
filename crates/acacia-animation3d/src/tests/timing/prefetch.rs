@@ -28,7 +28,7 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
             continue;
         }
         assert!(referenced(&app, second.id), "frame {frame}");
-        assert_eq!(segment_handle(&app, second.id).unwrap().state(), HandleState::Loaded);
+        assert_eq!(segment_handle(&app, second.id).unwrap().state(), AssetState::Loaded);
         let expected = ClipStreamingStats {
             referenced_segments: 2,
             referenced_bytes: (first.bytes.len() + second.bytes.len()) as u64,
@@ -81,7 +81,7 @@ fn a_prefetch_waiting_on_its_load_is_ready_on_the_crossing_frame() {
         close(cursor(&app, entity), 0.4);
         assert_eq!(
             segment_handle(&app, second).map(|handle| handle.state()),
-            Some(HandleState::Loaded)
+            Some(AssetState::Loaded)
         );
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         finish_loads(&app);

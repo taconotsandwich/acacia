@@ -2,7 +2,7 @@ use super::*;
 
 fn active_bridge() -> ReplicationBridgeSession {
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Server, 1).unwrap();
+    bridge.transition(SessionRole::Server, 1).unwrap();
     bridge.connect_peer(ConnectionId(7)).unwrap();
     bridge
 }
@@ -13,10 +13,10 @@ fn role_transition_clears_every_protocol_queue() {
     bridge.push_inbound(ConnectionId(7), b"in").unwrap();
     bridge.enqueue_outbound(ConnectionId(7), b"out".to_vec()).unwrap();
 
-    bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
+    bridge.transition(SessionRole::Client, 2).unwrap();
 
     let status = bridge.status();
-    assert_eq!(status.role, ReplicationBridgeRole::Client);
+    assert_eq!(status.role, SessionRole::Client);
     assert_eq!(status.generation, 2);
     assert_eq!(status.peer_count, 0);
     assert_eq!(status.inbound_batches, 0);
@@ -28,10 +28,10 @@ fn role_transition_clears_every_protocol_queue() {
 fn stale_transition_cannot_restore_old_protocol_state() {
     let bridge = active_bridge();
     assert_eq!(
-        bridge.transition(ReplicationBridgeRole::Client, 1),
+        bridge.transition(SessionRole::Client, 1),
         Err(ReplicationBridgeError::StaleGeneration)
     );
-    assert_eq!(bridge.status().role, ReplicationBridgeRole::Server);
+    assert_eq!(bridge.status().role, SessionRole::Server);
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn role_transition_clears_disconnect_requests_and_active_lease() {
     bridge.request_disconnect(ConnectionId(7)).unwrap();
     let stale = bridge.lease_disconnect_request().unwrap().unwrap();
 
-    bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
+    bridge.transition(SessionRole::Client, 2).unwrap();
 
     assert_eq!(bridge.lease_disconnect_request().unwrap(), None);
     assert_eq!(
@@ -296,7 +296,7 @@ fn observed_disconnect_cancels_queued_and_active_disconnect_requests() {
 #[test]
 fn authenticated_client_identity_is_bound_until_disconnect_or_restart() {
     let bridge = ReplicationBridgeSession::new();
-    bridge.transition(ReplicationBridgeRole::Client, 1).unwrap();
+    bridge.transition(SessionRole::Client, 1).unwrap();
     assert_eq!(
         bridge.bind_local_client(None),
         Err(ReplicationBridgeError::InvalidClientIdentity)
@@ -315,12 +315,12 @@ fn authenticated_client_identity_is_bound_until_disconnect_or_restart() {
     assert_eq!(bridge.status().local_client_id, Some(ConnectionId(41)));
     bridge.request_disconnect(ConnectionId(1)).unwrap();
     assert_eq!(bridge.status().local_client_id, None);
-    bridge.transition(ReplicationBridgeRole::Client, 2).unwrap();
+    bridge.transition(SessionRole::Client, 2).unwrap();
     bridge.bind_local_client(Some(ConnectionId(42))).unwrap();
     bridge.connect_peer(ConnectionId(2)).unwrap();
     bridge.disconnect_peer(ConnectionId(2));
     assert_eq!(bridge.status().local_client_id, None);
-    bridge.transition(ReplicationBridgeRole::Server, 3).unwrap();
+    bridge.transition(SessionRole::Server, 3).unwrap();
     assert_eq!(
         bridge.bind_local_client(Some(ConnectionId(42))),
         Err(ReplicationBridgeError::InvalidClientIdentity)

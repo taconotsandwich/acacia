@@ -13,9 +13,10 @@ use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog, PlayModeBackend,
     PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
-    ScriptReloadMode, ScriptReloadResult,
+    ScriptReloadResult,
 };
 use acacia_node::{NodeData, NodeFile};
+use acacia_scripting_core::ScriptReloadMode;
 
 #[derive(Debug, Default)]
 pub struct RecordingBackend {

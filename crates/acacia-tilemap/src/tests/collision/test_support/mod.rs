@@ -1,9 +1,9 @@
-use acacia_core::{Aabb2D, AssetId, Entity, RectInt};
+use acacia_core::{Aabb2D, AssetId, BodyType, Entity, RectInt};
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
+use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
 use glam::{IVec2, UVec2, Vec2};
 
@@ -77,7 +77,7 @@ pub(super) fn def_no_collision() -> TileDef {
 
 pub(super) fn make_static_body() -> Rigidbody2D {
     Rigidbody2D {
-        body_type: BodyType2D::Static,
+        body_type: BodyType::Static,
         ..Default::default()
     }
 }

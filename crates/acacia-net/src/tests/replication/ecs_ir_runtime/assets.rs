@@ -4,7 +4,8 @@ use crate::core::clock::Instant;
 use crate::replication::bridge::{MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, ReplicationBridgeBatch};
 use crate::replication::ecs_ir_wire::{EcsIrNode, EcsIrNodeSource, EcsIrSnapshotBatch};
 use crate::replication::{EcsIrClientReplication, NetworkEntityId};
-use acacia_loader::{AssetServer, HandleState};
+use acacia_core::AssetState;
+use acacia_loader::AssetServer;
 use acacia_node::NodeDimension;
 use std::num::NonZeroU64;
 use std::time::Duration;
@@ -22,8 +23,8 @@ fn push(app: &App, peer: ConnectionId, message: EcsIrMessage) {
 fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_peers() {
     let peer = ConnectionId(7);
     let other = ConnectionId(8);
-    let mut server = empty_metadata_app(ReplicationBridgeRole::Server);
-    let mut client = empty_metadata_app(ReplicationBridgeRole::Client);
+    let mut server = empty_metadata_app(SessionRole::Server);
+    let mut client = empty_metadata_app(SessionRole::Client);
     for app in [&server, &client] {
         app.world
             .resource::<ReplicationBridgeSession>()
@@ -75,7 +76,7 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
     push(&client, other, EcsIrMessage::InitialStateComplete(None));
     ecs_ir_apply(&mut client.world);
     ecs_ir_emit(&mut client.world);
-    assert_eq!(handle.state(), HandleState::Loading);
+    assert_eq!(handle.state(), AssetState::Loading);
     let status = client.world.resource::<EcsIrReplicationStatus>();
     assert!(!status.peer_ready(peer));
     assert!(status.peer_ready(other));
@@ -89,7 +90,7 @@ fn asset_loading_holds_completion_and_later_snapshots_without_blocking_other_pee
     client.world.resource::<AssetServer>().process_dependencies();
     ecs_ir_apply(&mut client.world);
     ecs_ir_emit(&mut client.world);
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(client.world.alive_count(), 2);
     assert_eq!(
         client.world.resource::<EcsIrClientReplication>().last_applied(peer),

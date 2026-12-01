@@ -27,7 +27,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use acacia_terrain::HeightmapFormat;
+use acacia_core::HeightmapFormat;
 use acacia_terrain_import::{ImportError, TileImportInput, import_tile, load_image, split_master_image};
 use clap::{Parser, ValueEnum};
 use glam::UVec2;

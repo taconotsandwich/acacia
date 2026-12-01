@@ -4,10 +4,11 @@ use acacia_api_desc::DescriptorRef;
 use uuid::Uuid;
 
 use crate::descriptor::validate_descriptor_ref;
+use acacia_core::{DiagnosticSeverity, PortCapacity, PortDirection};
+
 use crate::value::opaque_value_is_finite;
 use crate::{
-    DiagnosticSeverity, GRAPH_FORMAT_VERSION, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId,
-    GraphValue, PortCapacity, PortDirection, PortId,
+    GRAPH_FORMAT_VERSION, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphElementId, GraphValue, PortId,
 };
 
 #[derive(Debug, thiserror::Error)]

@@ -257,7 +257,7 @@ crates/acacia-bindgen/src/emit_timeline.rs	-	8
 crates/acacia-bindgen/src/emit_ui_contract.rs	-	4
 crates/acacia-bindgen/src/emit_web_bridge/audio_processors.rs	-	2
 crates/acacia-bindgen/src/emit_web_bridge/runtime.rs	-	5
-crates/acacia-bindgen/src/tests/emit_csharp/package_tests.rs	-	30
+crates/acacia-bindgen/src/tests/emit_csharp/package_tests.rs	-	29
 crates/acacia-bindgen/src/tests/emit_rust/mod.rs	-	6
 crates/acacia-bindgen/src/tests/emit_web_bridge/audio_options.rs	-	13
 crates/acacia-bindgen/src/tests/emit_web_bridge/audio_presets.rs	-	16
@@ -460,7 +460,6 @@ crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/wind
 crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/window_serialization.cs	-	1
 crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/window_serialization.rs	-	1
 crates/acacia-editor-host/src/tests/managed_editor/declaration_differential/windows.rs	-	2
-crates/acacia-editor-host/src/tests/managed_editor/project_reload.rs	-	1
 crates/acacia-editor-host/src/tests/managed_editor/window_state_store.rs	-	2
 crates/acacia-editor-host/src/tests/play_builds.rs	-	2
 crates/acacia-editor-host/src/tests/play_runtime.rs	-	1

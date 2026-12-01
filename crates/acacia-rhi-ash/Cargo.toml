@@ -10,6 +10,7 @@ authoring = ["dep:naga"]
 submit-validation = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-vulkan-host = { path = "../acacia-vulkan-host" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-paths = { path = "../acacia-paths" }

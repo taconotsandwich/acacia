@@ -147,10 +147,10 @@ mod source_dependency;
 mod texture;
 
 pub use document::{
-    CameraProjection, ColorSpace, MaterialCore, MaterialExt, MaterialPipeline, MaterialSamplers, MaterialTextures,
-    ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh,
-    ModelMorph, ModelMorphTrack, ModelNode, ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, SamplerFilter,
-    SamplerWrap, TextureBinding, TextureSampler, TextureSource,
+    CameraProjection, MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelAnimation, ModelBoneTrack,
+    ModelCamera, ModelDocument, ModelInfluence, ModelLight, ModelMaterial, ModelMesh, ModelMorph, ModelMorphTrack,
+    ModelNode, ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, TextureBinding, TextureSampler, TextureSource,
+    material_pipeline_type_name,
 };
 pub use emit::emit_model;
 pub use frontend_helpers::{
@@ -164,7 +164,7 @@ pub use morph_schema::{
 };
 pub use settings::{
     CubicSplineMode, LightmapUvImportSettings, LodSettings, MaterialSettingsFile, ModelImportCapabilities,
-    ModelImportSettings, TextureColorSpacePolicy,
+    ModelImportSettings,
 };
 pub use settings_decode::{canonical_model_texture_reference, decode_model_import_settings};
 pub use settings_resolve::{ResolvedMaterialOverride, ResolvedModelImportSettings};

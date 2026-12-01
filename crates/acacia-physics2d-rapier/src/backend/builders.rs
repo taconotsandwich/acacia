@@ -2,31 +2,31 @@
 // Helpers (private to the crate)
 // -------------------------------------------------------------------------
 
-/// Map a `CombineMode2D` to the rapier-native `CoefficientCombineRule`. Free
+/// Map a [`CombineMode`] to the rapier-native `CoefficientCombineRule`. Free
 /// function rather than a `From` impl because the orphan rule forbids
 /// implementing a foreign trait for a foreign type from this crate.
-pub(crate) fn combine_rule_2d(mode: CombineMode2D) -> CoefficientCombineRule {
+pub(crate) fn combine_rule_2d(mode: CombineMode) -> CoefficientCombineRule {
     match mode {
-        CombineMode2D::Average => CoefficientCombineRule::Average,
-        CombineMode2D::Minimum => CoefficientCombineRule::Min,
-        CombineMode2D::Maximum => CoefficientCombineRule::Max,
-        CombineMode2D::Multiply => CoefficientCombineRule::Multiply,
+        CombineMode::Average => CoefficientCombineRule::Average,
+        CombineMode::Minimum => CoefficientCombineRule::Min,
+        CombineMode::Maximum => CoefficientCombineRule::Max,
+        CombineMode::Multiply => CoefficientCombineRule::Multiply,
     }
 }
 
-fn body_type_to_rapier(bt: BodyType2D) -> RigidBodyType {
+fn body_type_to_rapier(bt: BodyType) -> RigidBodyType {
     match bt {
-        BodyType2D::Dynamic => RigidBodyType::Dynamic,
-        BodyType2D::Kinematic => RigidBodyType::KinematicPositionBased,
-        BodyType2D::Static => RigidBodyType::Fixed,
+        BodyType::Dynamic => RigidBodyType::Dynamic,
+        BodyType::Kinematic => RigidBodyType::KinematicPositionBased,
+        BodyType::Static => RigidBodyType::Fixed,
     }
 }
 
 fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody {
     let mut builder = match rb.body_type {
-        BodyType2D::Dynamic => RigidBodyBuilder::dynamic(),
-        BodyType2D::Kinematic => RigidBodyBuilder::kinematic_position_based(),
-        BodyType2D::Static => RigidBodyBuilder::fixed(),
+        BodyType::Dynamic => RigidBodyBuilder::dynamic(),
+        BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
+        BodyType::Static => RigidBodyBuilder::fixed(),
     };
 
     builder = builder

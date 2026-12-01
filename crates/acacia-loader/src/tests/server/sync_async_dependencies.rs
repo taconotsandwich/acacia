@@ -2,7 +2,7 @@
 struct DependencyNodeObservation {
     name: &'static str,
     declared_dependencies: Vec<String>,
-    state: HandleState,
+    state: AssetState,
     payload: Option<String>,
     failure: Option<String>,
 }
@@ -17,7 +17,7 @@ enum DependencyGraphMismatch {
     NodeCount,
     NodeName { node: &'static str },
     DependencyTopology { node: &'static str },
-    HandleState { node: &'static str },
+        HandleState { node: &'static str },
     Payload { node: &'static str },
     FailureReason { node: &'static str },
 }
@@ -42,7 +42,7 @@ fn wait_for_dependency_graph(server: &AssetServer, parent: &Handle<TextAsset>) {
     let deadline = std::time::Instant::now() + core::time::Duration::from_secs(5);
     while matches!(
         parent.state(),
-        HandleState::NotLoaded | HandleState::Loading
+        AssetState::NotLoaded | AssetState::Loading
     ) {
         assert!(
             std::time::Instant::now() < deadline,
@@ -181,28 +181,28 @@ fn sync_and_async_dependency_success_have_identical_exact_completion() {
             DependencyNodeObservation {
                 name: "parent",
                 declared_dependencies: vec!["left".to_string(), "right".to_string()],
-                state: HandleState::Loaded,
+                state: AssetState::Loaded,
                 payload: Some("parent".to_string()),
                 failure: None,
             },
             DependencyNodeObservation {
                 name: "left",
                 declared_dependencies: vec!["leaf".to_string()],
-                state: HandleState::Loaded,
+                state: AssetState::Loaded,
                 payload: Some("left".to_string()),
                 failure: None,
             },
             DependencyNodeObservation {
                 name: "right",
                 declared_dependencies: vec!["leaf".to_string()],
-                state: HandleState::Loaded,
+                state: AssetState::Loaded,
                 payload: Some("right".to_string()),
                 failure: None,
             },
             DependencyNodeObservation {
                 name: "leaf",
                 declared_dependencies: Vec::new(),
-                state: HandleState::Loaded,
+                state: AssetState::Loaded,
                 payload: Some("leaf".to_string()),
                 failure: None,
             },
@@ -254,7 +254,7 @@ fn sync_and_async_dependency_failure_have_identical_exact_reason() {
             DependencyNodeObservation {
                 name: "parent",
                 declared_dependencies: vec!["missing-child".to_string()],
-                state: HandleState::Failed,
+                state: AssetState::Failed,
                 payload: None,
                 failure: Some(format!(
                     "provider error: asset not found: no provider holds asset {missing_child} in group group.bin"
@@ -263,7 +263,7 @@ fn sync_and_async_dependency_failure_have_identical_exact_reason() {
             DependencyNodeObservation {
                 name: "missing-child",
                 declared_dependencies: Vec::new(),
-                state: HandleState::Failed,
+                state: AssetState::Failed,
                 payload: None,
                 failure: Some(format!(
                     "asset not found: no provider holds asset {missing_child} in group group.bin"

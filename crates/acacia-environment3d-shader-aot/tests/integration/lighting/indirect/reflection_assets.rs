@@ -1,10 +1,10 @@
 use crate::lighting::direct::scene::LitScene;
-use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
-use acacia_core::{Asset, AssetId};
+use acacia_asset::encode_asset_group_v1;
+use acacia_core::{Asset, AssetId, PackCompression};
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeData};
 use acacia_loader::binary_catalog::{BinaryCatalog, generate_catalog};
-use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 use acacia_loader::provider::PackedMemoryProvider;
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeInstanceSource;
@@ -97,11 +97,11 @@ pub(super) fn install_packed_assets<T: Asset>(
     let scene_id = AssetId::new();
     let ids: Vec<_> = payloads.iter().map(|_| AssetId::new()).collect();
     let inputs: Vec<_> = ids.iter().copied().zip(payloads.iter().map(Vec::as_slice)).collect();
-    let encoded = encode_asset_group_v1(AssetGroupCompressionV1::None, &inputs).unwrap();
+    let encoded = encode_asset_group_v1(PackCompression::None, &inputs).unwrap();
     let group = GroupDescriptor {
         id: GroupId(group_id),
         file: format!("lighting-{group_id}.bin"),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     };
     let mut entries: Vec<_> = ids

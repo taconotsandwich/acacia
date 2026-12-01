@@ -10,13 +10,13 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering;
 
-public enum AcaciaRenderSourceKind
+public enum CameraSourceKind
 {
     Camera3D = 0,
     Camera2D = 1,
 }
 
-public enum AcaciaMsaaSampleCount
+public enum MsaaSampleCount
 {
     One = 1,
     Two = 2,
@@ -24,14 +24,14 @@ public enum AcaciaMsaaSampleCount
     Eight = 8,
 }
 
-public enum AcaciaHdrRenderTargetFormat
+public enum HdrRenderTargetFormat
 {
     Rgba16Float,
     Rgba32Float,
     Rg11B10Ufloat,
 }
 
-public enum AcaciaLdrRenderTargetFormat
+public enum LdrRenderTargetFormat
 {
     Rgba8UnormSrgb,
     Bgra8UnormSrgb,
@@ -39,14 +39,14 @@ public enum AcaciaLdrRenderTargetFormat
     Bgra8Unorm,
 }
 
-public enum AcaciaDepthRenderTargetFormat
+public enum DepthRenderTargetFormat
 {
     Depth32Float,
     Depth24Plus,
     Depth24PlusStencil8,
 }
 
-public enum AcaciaShadowQuality
+public enum ShadowQuality
 {
     Low,
     Medium,
@@ -54,13 +54,13 @@ public enum AcaciaShadowQuality
     Ultra,
 }
 
-public enum AcaciaAntiAliasingMode
+public enum AntiAliasingMode
 {
     None,
     Fxaa,
 }
 
-public enum AcaciaColorGradingMode
+public enum ColorGradingMode
 {
     Off,
     Simple,
@@ -176,14 +176,14 @@ internal sealed record AcaciaRenderFeatureDescriptor(
     bool Enabled,
     IReadOnlyList<AcaciaRenderFeatureSetting> Settings);
 
-public enum AcaciaRenderPipelineDiagnosticSeverity
+public enum RenderPipelineDiagnosticSeverity
 {
     Error,
     Warning,
 }
 
 public sealed record AcaciaRenderPipelineDiagnostic(
-    AcaciaRenderPipelineDiagnosticSeverity Severity,
+    RenderPipelineDiagnosticSeverity Severity,
     string Code,
     string Message);
 
@@ -229,15 +229,15 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     [SerializeField]
     [InspectorName("HDR Format")]
     [InspectorOrder(11)]
-    internal AcaciaHdrRenderTargetFormat hdr_format = AcaciaHdrRenderTargetFormat.Rgba16Float;
+    internal HdrRenderTargetFormat hdr_format = HdrRenderTargetFormat.Rgba16Float;
     [SerializeField]
     [InspectorName("LDR Format")]
     [InspectorOrder(12)]
-    internal AcaciaLdrRenderTargetFormat ldr_format = AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb;
+    internal LdrRenderTargetFormat ldr_format = LdrRenderTargetFormat.Rgba8UnormSrgb;
     [SerializeField]
     [InspectorName("Depth Format")]
     [InspectorOrder(13)]
-    internal AcaciaDepthRenderTargetFormat depth_format = AcaciaDepthRenderTargetFormat.Depth32Float;
+    internal DepthRenderTargetFormat depth_format = DepthRenderTargetFormat.Depth32Float;
     [SerializeField]
     [InspectorName("MSAA Samples")]
     [InspectorOrder(14)]
@@ -249,7 +249,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         set => render_scale = value;
     }
 
-    public AcaciaHdrRenderTargetFormat HdrFormat
+    public HdrRenderTargetFormat HdrFormat
     {
         get => hdr_format;
         set
@@ -259,7 +259,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         }
     }
 
-    public AcaciaLdrRenderTargetFormat LdrFormat
+    public LdrRenderTargetFormat LdrFormat
     {
         get => ldr_format;
         set
@@ -269,7 +269,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         }
     }
 
-    public AcaciaDepthRenderTargetFormat DepthFormat
+    public DepthRenderTargetFormat DepthFormat
     {
         get => depth_format;
         set
@@ -290,9 +290,9 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         }
     }
 
-    public AcaciaMsaaSampleCount MsaaSampleCount
+    public MsaaSampleCount MsaaSampleCount
     {
-        get => (AcaciaMsaaSampleCount)sample_count;
+        get => (MsaaSampleCount)sample_count;
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
@@ -334,14 +334,14 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     }
 #endif
 
-    public AssetRef<AcaciaRendererAsset> DefaultRendererFor(AcaciaRenderSourceKind sourceKind)
+    public AssetRef<AcaciaRendererAsset> DefaultRendererFor(CameraSourceKind sourceKind)
     {
         return sourceKind switch
         {
-            AcaciaRenderSourceKind.Camera3D => string.IsNullOrWhiteSpace(default_camera3d_renderer)
+            CameraSourceKind.Camera3D => string.IsNullOrWhiteSpace(default_camera3d_renderer)
                 ? AssetRef<AcaciaRendererAsset>.Empty
                 : AssetRef<AcaciaRendererAsset>.Parse(default_camera3d_renderer),
-            AcaciaRenderSourceKind.Camera2D => string.IsNullOrWhiteSpace(default_camera2d_renderer)
+            CameraSourceKind.Camera2D => string.IsNullOrWhiteSpace(default_camera2d_renderer)
                 ? AssetRef<AcaciaRendererAsset>.Empty
                 : AssetRef<AcaciaRendererAsset>.Parse(default_camera2d_renderer),
             _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),
@@ -354,14 +354,14 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         if (!float.IsFinite(render_scale) || render_scale <= 0.0f)
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                RenderPipelineDiagnosticSeverity.Error,
                 "ACRP100",
                 "Render pipeline render_scale must be finite and greater than zero."));
         }
         if (sample_count is not (1 or 2 or 4 or 8))
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                RenderPipelineDiagnosticSeverity.Error,
                 "ACRP100",
                 "Render pipeline sample_count must be 1, 2, 4, or 8."));
         }
@@ -370,7 +370,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
             && string.IsNullOrWhiteSpace(default_camera2d_renderer))
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                RenderPipelineDiagnosticSeverity.Error,
                 "ACRP001",
                 "Render pipeline asset must assign at least one default camera renderer asset."));
             return diagnostics;
@@ -400,7 +400,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         {
             var error = handle.Error ?? "Unknown asset load failure.";
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                RenderPipelineDiagnosticSeverity.Error,
                 "ACRP002",
                 $"Default {label} renderer asset '{serializedValue}' failed to load: {error}"));
             return;

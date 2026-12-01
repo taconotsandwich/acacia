@@ -1,5 +1,7 @@
+use acacia_ui_api::UiImageSampler;
+
 use crate::batch::{BatchKind, UiBatch, UiDrawList};
-use crate::instance::{UiImageSampler, UiImageSource};
+use crate::instance::UiImageSource;
 use crate::paint_list::PaintList;
 use crate::painter::UiPainter;
 

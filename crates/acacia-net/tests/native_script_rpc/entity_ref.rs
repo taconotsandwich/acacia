@@ -62,7 +62,7 @@ fn an_id_the_receiver_does_not_map_arrives_as_none() {
 
 #[test]
 fn a_receiver_that_cannot_reach_its_mappings_rejects_an_entity_ref() {
-    let mut server = Fixture::new(ReplicationBridgeRole::Server);
+    let mut server = Fixture::new(SessionRole::Server);
     let entity = server.spawn();
     server.app.world.remove_resource::<NetworkEntityRegistry>();
     server.app.world.remove_resource::<NetworkEntityMappings>();

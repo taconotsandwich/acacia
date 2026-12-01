@@ -60,7 +60,7 @@ impl ScriptCtx<'_> {
     /// The returned [`AssetHandle`] holds the asset resident until the last
     /// clone of it drops. Loading is asynchronous unless the asset is already
     /// resident, so a fresh handle is usually still
-    /// [`AssetState::Loading`](super::AssetState::Loading); poll it with
+    /// [`AssetState::Loading`](acacia_core::AssetState::Loading); poll it with
     /// [`is_loaded`](AssetHandle::is_loaded) and read the payload once it
     /// arrives.
     ///

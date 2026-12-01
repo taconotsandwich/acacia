@@ -1,12 +1,10 @@
-use acacia_core::Entity;
+use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::Without;
 use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
-use crate::components::{
-    BodyType2D, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
-};
+use crate::components::{Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
@@ -30,7 +28,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         }
 
         let static_rigidbody = Rigidbody2D {
-            body_type: BodyType2D::Static,
+            body_type: BodyType::Static,
             ..Rigidbody2D::default()
         };
         for (entity, collider, props, immediate_parent, lt, gt) in &scratch.child_colliders {

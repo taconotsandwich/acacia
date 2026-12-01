@@ -8,13 +8,12 @@
 use std::path::Path;
 
 use acacia_asset::AssetRegistryError;
-
-use crate::document::ColorSpace;
+use acacia_core::TextureColorSpace;
 
 /// A request to encode one embedded texture.
 pub struct TextureEncodeRequest<'a> {
     pub bytes: &'a [u8],
-    pub color_space: ColorSpace,
+    pub color_space: TextureColorSpace,
     /// Packed material masks keep RGB independent of their alpha channel.
     pub preserve_channels: bool,
     /// Original file name (with extension when known).

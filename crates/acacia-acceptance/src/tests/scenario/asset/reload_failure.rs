@@ -1,4 +1,5 @@
-use acacia_loader::{AssetError, AssetEvent, HandleState, Text};
+use acacia_core::AssetState;
+use acacia_loader::{AssetError, AssetEvent, Text};
 
 use super::reload_support::{
     INCOMPATIBLE_ASSET_TYPE, IncompatibleLoader, PrefixLoader, REVIEWED_REJECTION, asset_scope, reload_catalog,
@@ -30,7 +31,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
             && requested == "acacia.loader.text"
             && actual == INCOMPATIBLE_ASSET_TYPE
     ));
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().text, "b:old");
     let events = server.drain_events();
     assert_eq!(events.len(), 1, "the rejected replacement emits one terminal event");
@@ -78,7 +79,7 @@ fn same_type_deserialize_failure_is_a_direct_reload_failure_control() {
         error,
         AssetError::Deserialize(ref message) if message == REVIEWED_REJECTION
     ));
-    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.state(), AssetState::Loaded);
     assert_eq!(handle.get().unwrap().text, "b:old");
     let events = server.drain_events();
     assert_eq!(events.len(), 1);

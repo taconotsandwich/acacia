@@ -37,7 +37,7 @@ public static class AcaciaRenderPipeline
     {
         ArgumentNullException.ThrowIfNull(renderer);
         var errors = renderer.Validate()
-            .Where(diagnostic => diagnostic.Severity == AcaciaRenderPipelineDiagnosticSeverity.Error)
+            .Where(diagnostic => diagnostic.Severity == RenderPipelineDiagnosticSeverity.Error)
             .ToArray();
         if (errors.Length > 0)
         {
@@ -66,7 +66,7 @@ public static class AcaciaRenderPipeline
         ApplyConfigPayload(AcaciaRendererAsset2D.CreateDefaultConfigPayload(includeUi));
 #endif
 
-    public static AcaciaRendererAsset LoadProjectCameraRenderer(AcaciaRenderSourceKind sourceKind)
+    public static AcaciaRendererAsset LoadProjectCameraRenderer(CameraSourceKind sourceKind)
     {
         var renderer = TryLoadProjectCameraRenderer(sourceKind);
         if (renderer is null)
@@ -81,18 +81,18 @@ public static class AcaciaRenderPipeline
     /// configured but cannot be loaded -- the startup merge surfaces that as a
     /// hard failure rather than a silent skip.
     /// </summary>
-    public static AcaciaRendererAsset? TryLoadProjectCameraRenderer(AcaciaRenderSourceKind sourceKind)
+    public static AcaciaRendererAsset? TryLoadProjectCameraRenderer(CameraSourceKind sourceKind)
     {
         var settings = ProjectSettings.Get<AcaciaRenderPipelineAsset>();
         return sourceKind switch
         {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            AcaciaRenderSourceKind.Camera3D => LoadProjectCameraRenderer(
+            CameraSourceKind.Camera3D => LoadProjectCameraRenderer(
                 settings.DefaultCameraRenderer3D,
                 sourceKind),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-            AcaciaRenderSourceKind.Camera2D => LoadProjectCameraRenderer(
+            CameraSourceKind.Camera2D => LoadProjectCameraRenderer(
                 settings.DefaultCameraRenderer2D,
                 sourceKind),
 #endif
@@ -102,7 +102,7 @@ public static class AcaciaRenderPipeline
 
     private static AcaciaRendererAsset? LoadProjectCameraRenderer<T>(
         AssetRef<T> rendererRef,
-        AcaciaRenderSourceKind sourceKind) where T : AcaciaRendererAsset
+        CameraSourceKind sourceKind) where T : AcaciaRendererAsset
     {
         if (rendererRef.IsEmpty)
             return null;

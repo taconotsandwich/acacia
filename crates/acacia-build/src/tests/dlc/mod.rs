@@ -1,6 +1,6 @@
 use super::*;
-use acacia_core::AssetId;
-use acacia_loader::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use acacia_core::{AssetId, PackCompression};
+use acacia_loader::{CatalogEntry, GroupDescriptor, GroupId};
 
 fn write_toml_catalog(dir: &Path, name: &str, entries: &[CatalogEntry]) -> std::path::PathBuf {
     let path = dir.join(name);
@@ -34,7 +34,7 @@ fn write_bin_catalog(dir: &Path, name: &str, entries: &[CatalogEntry]) -> std::p
     let groups = vec![GroupDescriptor {
         id: GroupId(1),
         file: "group.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     }];
     let bytes = acacia_loader::BinaryCatalog::encode(entries, &groups).unwrap();

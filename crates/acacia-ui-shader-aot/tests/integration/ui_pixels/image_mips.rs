@@ -7,6 +7,7 @@
 
 use super::{CanvasMode, SIZE, gallery, pixel, render_configured};
 use acacia_ecs::World;
+use acacia_ui_api::UiObjectFit;
 use acacia_ui_mount::{
     UiDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},

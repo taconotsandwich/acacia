@@ -30,14 +30,12 @@ use alloc::vec::Vec;
 use acacia_binary::Value;
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{
-    DataJson, FieldAttributeJson, FieldContainer as DocumentContainer, FieldJson, FieldKind as DocumentFieldKind,
-    LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
+    DataJson, FieldAttributeJson, FieldJson, FieldKind, LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
+    ScriptManifestJson,
 };
 
 use crate::access::AccessAxis;
-use crate::registry::records::{
-    FieldAttribute, FieldContainer, FieldKind, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION,
-};
+use crate::registry::records::{FieldAttribute, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION};
 use crate::registry::{
     DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo, ScriptTypeEntry,
     node_ref_field,
@@ -92,7 +90,7 @@ pub fn render_manifest_from_registry() -> Result<ScriptManifestJson, crate::regi
 /// The scripts are already sorted by name, so the registration order - and with
 /// it the message of a duplicate-name error - is the canonical one.
 pub fn document_script_reference_fields(document: &ScriptManifestJson) -> Result<ScriptReferenceFieldRegistry, String> {
-    let node_ref = DocumentFieldKind::NodeRef.as_str();
+    let node_ref = FieldKind::NodeRef.as_str();
     let mut references = ScriptReferenceFieldRegistry::new();
     for script in &document.scripts {
         let fields = script
@@ -102,7 +100,7 @@ pub fn document_script_reference_fields(document: &ScriptManifestJson) -> Result
                 let map_value = field.fields.get(1).map(|value| value.kind.as_str());
                 node_ref_field(
                     &field.name,
-                    record_container(field.container),
+                    field.container,
                     field.kind == node_ref,
                     map_value == Some(node_ref),
                 )
@@ -121,38 +119,9 @@ pub fn document_script_reference_fields(document: &ScriptManifestJson) -> Result
     Ok(references)
 }
 
-/// The document kind an ABI [`FieldKind`] renders as. The two vocabularies are
-/// separate on purpose: the document's travels with the document, so a reader
-/// maps a kind name back without the records it was rendered from.
-pub fn field_kind_json(kind: FieldKind) -> DocumentFieldKind {
-    match kind {
-        FieldKind::Bool => DocumentFieldKind::Bool,
-        FieldKind::I8 => DocumentFieldKind::I8,
-        FieldKind::I16 => DocumentFieldKind::I16,
-        FieldKind::I32 => DocumentFieldKind::I32,
-        FieldKind::I64 => DocumentFieldKind::I64,
-        FieldKind::U8 => DocumentFieldKind::U8,
-        FieldKind::U16 => DocumentFieldKind::U16,
-        FieldKind::U32 => DocumentFieldKind::U32,
-        FieldKind::U64 => DocumentFieldKind::U64,
-        FieldKind::F32 => DocumentFieldKind::F32,
-        FieldKind::F64 => DocumentFieldKind::F64,
-        FieldKind::Char => DocumentFieldKind::Char,
-        FieldKind::String => DocumentFieldKind::String,
-        FieldKind::Vec2 => DocumentFieldKind::Vec2,
-        FieldKind::Vec3 => DocumentFieldKind::Vec3,
-        FieldKind::Vec4 => DocumentFieldKind::Vec4,
-        FieldKind::Quat => DocumentFieldKind::Quat,
-        FieldKind::NodeRef => DocumentFieldKind::NodeRef,
-        FieldKind::AssetRef => DocumentFieldKind::AssetRef,
-        FieldKind::Table => DocumentFieldKind::Table,
-        FieldKind::Enum => DocumentFieldKind::Enum,
-    }
-}
-
 /// The stable document name of a [`FieldKind`].
 pub fn field_kind_name(kind: FieldKind) -> &'static str {
-    field_kind_json(kind).as_str()
+    kind.as_str()
 }
 
 /// The stable document name of an [`AccessAxis`]. Spelled in full rather than
@@ -206,29 +175,11 @@ fn data_json(entry: &DataTypeEntry) -> DataJson {
     }
 }
 
-fn document_container(container: FieldContainer) -> DocumentContainer {
-    match container {
-        FieldContainer::Single => DocumentContainer::Single,
-        FieldContainer::List => DocumentContainer::List,
-        FieldContainer::Set => DocumentContainer::Set,
-        FieldContainer::Dictionary => DocumentContainer::Dictionary,
-    }
-}
-
-fn record_container(container: DocumentContainer) -> FieldContainer {
-    match container {
-        DocumentContainer::Single => FieldContainer::Single,
-        DocumentContainer::List => FieldContainer::List,
-        DocumentContainer::Set => FieldContainer::Set,
-        DocumentContainer::Dictionary => FieldContainer::Dictionary,
-    }
-}
-
 fn field_json(field: &ScriptFieldInfo) -> FieldJson {
     FieldJson {
         name: field.name.clone(),
         kind: field_kind_name(field.kind).to_owned(),
-        container: document_container(field.container),
+        container: field.container,
         asset_type: field.asset_type.clone(),
         default: field.default.as_ref().map(authored_json),
         attributes: field.attributes.iter().map(attribute_json).collect(),

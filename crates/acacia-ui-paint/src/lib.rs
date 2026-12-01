@@ -49,14 +49,14 @@ pub use gradient::{
 };
 pub use instance::{
     UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout, UiBackgroundPositionAxis,
-    UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform,
-    UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance,
-    UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout,
-    UiRectInstance, UiShadowInstance, UiTextGpuInstance, UiTextInstance,
+    UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance,
+    UiGradientGpuInstance, UiGradientQuad, UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength,
+    UiImagePlacement, UiImageSource, UiObjectImageLayout, UiRectInstance, UiShadowInstance, UiTextGpuInstance,
+    UiTextInstance,
 };
 pub use layer::{
-    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,
-    UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, padded_surface_size, ui_canvas_steps, ui_layer_plan,
+    COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite, UiLayerId,
+    UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, padded_surface_size, ui_canvas_steps, ui_layer_plan,
     ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
 pub use paint_list::PaintList;

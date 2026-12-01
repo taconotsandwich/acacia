@@ -6,7 +6,7 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_voice::{voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency};
 
 use acacia_audio_core::AudioEventId;
-use acacia_audio_voice::voice::monitor::PlaybackState;
+use acacia_audio_core::AudioRenderState;
 
 use super::layer_seek::{begin, layered, level};
 use super::*;
@@ -121,7 +121,7 @@ fn a_scheduled_stop_cancels_unprimed_replacements_on_its_exact_sample() {
         assert!(output[0] > 0.0);
         assert!(output[(at as usize - 48) * 2..].iter().all(|value| *value == 0.0));
         for voice in &h.events.instance(id).unwrap().voices {
-            assert_eq!(voice.monitor.read().state, PlaybackState::Stopped);
+            assert_eq!(voice.monitor.read().state, AudioRenderState::Stopped);
             assert_eq!(voice.monitor.read().dsp_sample, at);
         }
         producer.write_interleaved(&[0.5; 1200]);

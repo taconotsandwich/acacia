@@ -92,7 +92,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.ForwardPlus,
+            RenderingPath = RenderingPath.ForwardPlus,
             feature_assets = new[] { forwardPlusId.ToString(), opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -122,12 +122,12 @@ public partial class ProjectSettingsTests
 
         var missing = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.ForwardPlus,
+            RenderingPath = RenderingPath.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
         var wrongOrder = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.ForwardPlus,
+            RenderingPath = RenderingPath.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString(), forwardPlusId.ToString() },
         };
 
@@ -150,7 +150,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeature\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.Deferred,
+            RenderingPath = RenderingPath.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -170,7 +170,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeature\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath.Deferred,
+            RenderingPath = RenderingPath.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -229,12 +229,12 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
         // An undeclared mode stops at the enum rule when the asset loads.
         Assert.Equal(
-            "mode: 2 is not a declared AcaciaColorGradingMode value.",
+            "mode: 2 is not a declared ColorGradingMode value.",
             Assert.Throws<TreeValueException>(() => LoadDataAsset(
                 AssetId.New().ToString(),
                 "type = \"AcaciaColorGradingFeature\"\nmode = 2")).Message);
         Assert.Equal(
-            "mode: 3 is not a declared AcaciaAntiAliasingMode value.",
+            "mode: 3 is not a declared AntiAliasingMode value.",
             Assert.Throws<TreeValueException>(() => LoadDataAsset(
                 AssetId.New().ToString(),
                 "type = \"AcaciaAntiAliasingFeature\"\nmode = 3")).Message);
@@ -251,8 +251,8 @@ public partial class ProjectSettingsTests
 
         // Validation still guards a mode set from code.
         var modeDiagnostics = new List<AcaciaRenderPipelineDiagnostic>();
-        new AcaciaColorGradingFeature { mode = (AcaciaColorGradingMode)2 }.ValidateSettings("color", modeDiagnostics);
-        new AcaciaAntiAliasingFeature { mode = (AcaciaAntiAliasingMode)3 }.ValidateSettings("taa", modeDiagnostics);
+        new AcaciaColorGradingFeature { mode = (ColorGradingMode)2 }.ValidateSettings("color", modeDiagnostics);
+        new AcaciaAntiAliasingFeature { mode = (AntiAliasingMode)3 }.ValidateSettings("taa", modeDiagnostics);
         Assert.Contains(modeDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("Off or Simple", StringComparison.Ordinal));
         Assert.Contains(modeDiagnostics, d => d.Code == "ACRP120" && d.Message.Contains("mode", StringComparison.Ordinal) && d.Message.Contains("None or Fxaa", StringComparison.Ordinal));
     }
@@ -308,7 +308,7 @@ public partial class ProjectSettingsTests
             ("AcaciaTonemapFeature", true),
             ("AcaciaCompositeFeature", true));
 
-        s.RenderingPath = AcaciaRendererPath.Forward;
+        s.RenderingPath = RenderingPath.Forward;
 
         Assert.Empty(s.Validate());
         var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());

@@ -94,7 +94,7 @@ impl crate::play::PlayModeBackend for Backend {
     fn reload_scripts(&mut self, _root: &std::path::Path) -> Result<crate::play::ScriptReloadResult, PlayError> {
         self.reloads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(crate::play::ScriptReloadResult {
-            mode: crate::play::ScriptReloadMode::Patch,
+            mode: acacia_scripting_core::ScriptReloadMode::Patch,
             message: "Reloaded scripts".into(),
         })
     }

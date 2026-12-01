@@ -50,14 +50,14 @@ fn a_radial_gradient_defaults_to_an_ellipse_at_the_centre() {
     assert_eq!(
         gradient("radial-gradient(red, blue)").geometry,
         GradientGeometry::Radial {
-            shape: RadialGradientShape::Ellipse,
+            shape: UiRadialGradientShape::Ellipse,
             center: BackgroundPosition::CENTER,
         }
     );
     assert_eq!(
         gradient("radial-gradient(circle at 25% 75%, red, blue)").geometry,
         GradientGeometry::Radial {
-            shape: RadialGradientShape::Circle,
+            shape: UiRadialGradientShape::Circle,
             center: BackgroundPosition {
                 x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
                 y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(75.0)),
@@ -67,7 +67,7 @@ fn a_radial_gradient_defaults_to_an_ellipse_at_the_centre() {
     assert_eq!(
         gradient("radial-gradient(at left 10px, red, blue)").geometry,
         GradientGeometry::Radial {
-            shape: RadialGradientShape::Ellipse,
+            shape: UiRadialGradientShape::Ellipse,
             center: BackgroundPosition {
                 x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
                 y: BackgroundPositionAxis::Offset(LengthPercentage::Px(10.0)),

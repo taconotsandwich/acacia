@@ -265,7 +265,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => body.GravityScale = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearDamping = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.MassOverride = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType3D)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(new Vector3(float.NaN, 0f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearVelocity = new Vector3(0f, float.PositiveInfinity, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.MoveRotation(default));
@@ -283,7 +283,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => body.GravityScale = float.NegativeInfinity);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AngularDamping = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.MassOverride = float.NaN);
-        Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType2D)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.Interpolation = (Interpolation2D)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearVelocity = new Vector2(float.NaN, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(Vector2.One, (ForceMode2D)255));
@@ -304,7 +304,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => box.Offset = new Vector3(float.NaN, 0f, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => box.Friction = 2f);
         Assert.Throws<ArgumentOutOfRangeException>(() => box.Density = 0f);
-        Assert.Throws<ArgumentOutOfRangeException>(() => box.FrictionCombine = (CombineMode3D)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.FrictionCombine = (CombineMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => box.HalfExtents = new Vector3(1f, -1f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => sphere.Radius = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => capsule.Radius = float.PositiveInfinity);

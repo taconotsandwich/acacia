@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Mutex;
 
+use acacia_core::CompareFunction;
 use acacia_ecs::World;
 use acacia_gpu::api::*;
 use acacia_gpu::{BindGroupLayoutHandle, GpuDevice, ShaderArtifactPackage};

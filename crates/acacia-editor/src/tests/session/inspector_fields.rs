@@ -236,14 +236,9 @@ fn node_action_rejects_stale_selection_and_project_without_creating_history() {
 fn session_with_script_icon(project: &std::path::Path, icon: &str) -> EditorSession {
     let mut state = EditorState::default();
     state.set_project("Inspector", project.to_str().unwrap(), "Loaded");
-    let mut health = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Health",
-        "Health",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut health =
+        crate::state::ScriptBehaviorEntry::managed("Game.Health", "Health", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
     health.descriptor.icon = Some(icon.to_string());
     health.descriptor.help_url = Some("https://docs.example.com/health".to_string());
     state.set_script_behavior_manifest(vec![health], None);
@@ -326,14 +321,9 @@ fn session_with_slider_field() -> EditorSession {
         name: SLIDER.to_string(),
         arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
     });
-    let mut health = crate::state::ScriptBehaviorEntry::managed(
-        "Game.Health",
-        "Health",
-        1,
-        0,
-        crate::state::ScriptDimension::General,
-    )
-    .unwrap();
+    let mut health =
+        crate::state::ScriptBehaviorEntry::managed("Game.Health", "Health", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
     health.descriptor.fields = vec![range, field("Speed")];
     let mut state = EditorState::default();
     state.set_project("Inspector", "/tmp/inspector-field-drawer", "Loaded");

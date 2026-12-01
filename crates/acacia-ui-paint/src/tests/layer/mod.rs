@@ -4,6 +4,7 @@
 // of which slots -- is pinned next to the planner.
 
 use super::*;
+use acacia_ui_api::UiBlendMode;
 
 /// Every walk over the tree counts on a layer's id sitting above its parent's,
 /// because that is what makes counting down an order in which a child is

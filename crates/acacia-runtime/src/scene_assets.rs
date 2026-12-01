@@ -30,7 +30,7 @@ pub(crate) fn collect(
                 for field in entry
                     .fields()
                     .iter()
-                    .filter(|field| field.kind == acacia_script_rs::FieldKind::AssetRef)
+                    .filter(|field| field.kind == acacia_script_manifest::FieldKind::AssetRef)
                 {
                     let stored = std::iter::once(field.name.as_str())
                         .chain(field.former_names.iter().copied())

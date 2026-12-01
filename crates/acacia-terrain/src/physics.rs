@@ -47,9 +47,10 @@ use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Terrain3D, TerrainTile, TileState};
-use crate::data::{HeightmapFormat, TerrainData, TileData};
+use crate::data::{TerrainData, TileData};
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::sample_height_nearest;
+use acacia_core::HeightmapFormat;
 
 /// Resolve the per-terrain `collision_resolution` setting against the
 /// tile's source heightmap resolution. Per spec §7 ("Physics

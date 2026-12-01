@@ -189,7 +189,7 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
 
     match read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
-        if handle.state() == acacia_loader::HandleState::Failed {
+        if handle.state() == acacia_core::AssetState::Failed {
             set_last_error("failed to register mesh with AssetServer");
             return StatusCode::InternalError;
         }

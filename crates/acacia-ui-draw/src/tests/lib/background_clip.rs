@@ -28,7 +28,7 @@ fn background_fill(world: &World, color: [f32; 4]) -> ([f32; 4], [f32; 4]) {
 }
 
 /// The quad every image batch drew, with the sampler its batch is bound to.
-fn painted_image_quads(world: &World) -> Vec<([f32; 4], acacia_ui_paint::UiImageSampler)> {
+fn painted_image_quads(world: &World) -> Vec<([f32; 4], acacia_ui_api::UiImageSampler)> {
     let list = world.resource::<UiDrawList>();
     let mut painted = Vec::new();
     for batch in &list.batches {
@@ -180,7 +180,7 @@ fn image_rendering_pixelated_binds_the_nearest_sampler() {
 
     let painted = painted_image_quads(&world);
     assert_eq!(painted.len(), 1, "one backdrop: {painted:?}");
-    assert_eq!(painted[0].1, acacia_ui_paint::UiImageSampler::Pixelated);
+    assert_eq!(painted[0].1, acacia_ui_api::UiImageSampler::Pixelated);
 }
 
 /// The initial value is the linear filtering every image had before the
@@ -199,7 +199,7 @@ fn an_undeclared_image_rendering_keeps_smooth_filtering() {
         assert_eq!(painted.len(), 1, "one backdrop: {painted:?}");
         assert_eq!(
             painted[0].1,
-            acacia_ui_paint::UiImageSampler::Smooth,
+            acacia_ui_api::UiImageSampler::Smooth,
             "`{declared}` filters smoothly"
         );
     }
@@ -227,8 +227,8 @@ div {
     assert_eq!(
         painted.iter().map(|(_, s)| *s).collect::<Vec<_>>(),
         vec![
-            acacia_ui_paint::UiImageSampler::Smooth,
-            acacia_ui_paint::UiImageSampler::Pixelated,
+            acacia_ui_api::UiImageSampler::Smooth,
+            acacia_ui_api::UiImageSampler::Pixelated,
         ],
     );
     let batches = world

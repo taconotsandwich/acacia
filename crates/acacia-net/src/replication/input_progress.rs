@@ -1,6 +1,7 @@
 use super::ecs_ir_wire::{EcsIrInputAck, EcsIrScriptKey, EcsIrSnapshotBatch};
-use super::{EcsIrReplicationStatus, ReplicationBridgeRole, ReplicationBridgeSession, network_identity};
+use super::{EcsIrReplicationStatus, ReplicationBridgeSession, network_identity};
 use crate::core::net::ConnectionId;
+use crate::core::net::SessionRole;
 use crate::prediction::InputSeq;
 use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
@@ -110,7 +111,7 @@ impl ScriptInputProgress {
         script_type: u64,
         attachment: Option<(Entity, u64)>,
     ) -> Option<NetworkInputAck> {
-        if bridge.status().role != ReplicationBridgeRole::Client {
+        if bridge.status().role != SessionRole::Client {
             return None;
         }
         let key = EcsIrScriptKey::new(identity.network_id, script_type).ok()?;
@@ -147,10 +148,7 @@ pub(crate) fn synchronize_server(world: &mut World, bridge: &ReplicationBridgeSe
     let peers = bridge.peers();
     progress.server.retain(|key, input| {
         input.generation == session.generation
-            && matches!(
-                session.role,
-                ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-            )
+            && matches!(session.role, SessionRole::Server | SessionRole::Host)
             && peers.contains(&input.owner)
             && network_identity(world, input.entity)
                 .is_some_and(|identity| identity.network_id == key.entity() && identity.owner == Some(input.owner))

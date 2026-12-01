@@ -7,7 +7,7 @@ fn prepacked_asset_supplies_both_channel_sources() {
             asset_id: acacia_core::AssetId::new(),
         },
         sampler: None,
-        color_space: ColorSpace::Linear,
+        color_space: TextureColorSpace::Linear,
     }];
     for packing in [
         Packing::Orm,

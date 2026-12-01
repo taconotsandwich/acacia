@@ -1,3 +1,4 @@
+use acacia_core::HeightmapFormat;
 use serde::Deserialize;
 use thiserror::Error;
 
@@ -11,21 +12,13 @@ pub const MAX_RESOLUTION: u32 = 8192;
 /// `acacia_terrain::MAX_GRID_AXIS` like [`MAX_RESOLUTION`].
 pub const MAX_GRID_AXIS: u32 = 1024;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TerrainImageFormat {
-    #[serde(rename = "r16unorm")]
-    R16Unorm,
-    R32Float,
-}
-
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TerrainImageSettings {
     pub resolution: u32,
     pub tile_world_size: f32,
     pub height_range: [f32; 2],
-    pub format: TerrainImageFormat,
+    pub format: HeightmapFormat,
     pub r32_height_range: [f32; 2],
     pub tile_coordinates: [u32; 2],
     pub splatmaps: Vec<String>,

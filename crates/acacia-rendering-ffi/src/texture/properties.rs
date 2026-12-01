@@ -1,5 +1,6 @@
+use acacia_core::TextureWrapMode;
 use acacia_gpu::handle::Handle;
-use acacia_gpu::runtime_texture::{FilterMode, RuntimeTexture, Tex2DRegistry, TextureWrapMode};
+use acacia_gpu::runtime_texture::{RuntimeTexture, Tex2DRegistry, TextureFilterMode};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -68,7 +69,7 @@ pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> StatusCode {
-    let filter = match FilterMode::from_u8(mode) {
+    let filter = match TextureFilterMode::from_u8(mode) {
         Some(f) => f,
         None => {
             set_last_error("invalid filter mode");

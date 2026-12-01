@@ -20,7 +20,7 @@
 //! samples normals without sRGB gamma conversion.
 
 use acacia_app::{App, Plugin};
-use acacia_core::{AssetId, Resource, TypedComponentTypeId};
+use acacia_core::{AssetId, Resource, TextureColorSpace, TypedComponentTypeId};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{ImageFormat, Texture};
@@ -105,28 +105,22 @@ fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> aca
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum UploadColorSpace {
-    Srgb,
-    Linear,
-}
-
-fn image_wgpu_format(format: ImageFormat, color_space: UploadColorSpace) -> acacia_gpu::api::TextureFormat {
+fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> acacia_gpu::api::TextureFormat {
     match (format, color_space) {
-        (ImageFormat::Rgba8, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        (ImageFormat::Rgba8, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Rgba8Unorm,
-        (ImageFormat::Bc7, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
-        (ImageFormat::Bc7, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
-        (ImageFormat::Astc4x4, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
+        (ImageFormat::Rgba8, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+        (ImageFormat::Rgba8, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Rgba8Unorm,
+        (ImageFormat::Bc7, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+        (ImageFormat::Bc7, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
+        (ImageFormat::Astc4x4, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
             block: acacia_gpu::api::AstcBlock::B4x4,
             channel: acacia_gpu::api::AstcChannel::UnormSrgb,
         },
-        (ImageFormat::Astc4x4, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Astc {
+        (ImageFormat::Astc4x4, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Astc {
             block: acacia_gpu::api::AstcBlock::B4x4,
             channel: acacia_gpu::api::AstcChannel::Unorm,
         },
-        (ImageFormat::Etc2, UploadColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
-        (ImageFormat::Etc2, UploadColorSpace::Linear) => acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
+        (ImageFormat::Etc2, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Etc2, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
     }
 }
 
@@ -137,18 +131,18 @@ fn image_wgpu_format(format: ImageFormat, color_space: UploadColorSpace) -> acac
 /// `acacia_tilemap`'s tileset-atlas upload) that share the same
 /// [`SpriteAtlasTextures`] cache.
 pub fn upload_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<TextureHandle> {
-    upload_image_inner(gpu, textures, image, UploadColorSpace::Srgb, "sprite_atlas")
+    upload_image_inner(gpu, textures, image, TextureColorSpace::Srgb, "sprite_atlas")
 }
 
 pub fn upload_normal_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<TextureHandle> {
-    upload_image_inner(gpu, textures, image, UploadColorSpace::Linear, "sprite_normal")
+    upload_image_inner(gpu, textures, image, TextureColorSpace::Linear, "sprite_normal")
 }
 
 fn upload_image_inner(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     image: &Texture,
-    color_space: UploadColorSpace,
+    color_space: TextureColorSpace,
     label_prefix: &str,
 ) -> Option<TextureHandle> {
     if !image.is_data_complete() {

@@ -23,7 +23,7 @@ impl MixerEngine {
                     && voice.state != VoiceState::Stopping
                 {
                     voice.state = VoiceState::Paused;
-                    voice.report(PlaybackState::Paused, sample);
+                    voice.report(AudioRenderState::Paused, sample);
                 }
             }
             AudioCommand::ResumeVoice { voice_id } => {
@@ -37,9 +37,9 @@ impl MixerEngine {
                     voice.state = VoiceState::Playing;
                     voice.report(
                         if scheduled {
-                            PlaybackState::Scheduled
+                            AudioRenderState::Scheduled
                         } else {
-                            PlaybackState::Playing
+                            AudioRenderState::Playing
                         },
                         sample,
                     );

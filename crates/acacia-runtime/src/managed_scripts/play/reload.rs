@@ -16,15 +16,11 @@ use super::{
     teardown_managed_play,
 };
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ManagedPlayScriptReloadMode {
-    Patch,
-    Full,
-}
+use acacia_scripting_core::ScriptReloadMode;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManagedPlayScriptReloadReport {
-    pub mode: ManagedPlayScriptReloadMode,
+    pub mode: ScriptReloadMode,
     pub patch_requested_without_deltas: bool,
     pub detached_scripts: usize,
     pub reattached_scripts: usize,
@@ -51,7 +47,7 @@ impl ManagedReloadIntent {
 }
 
 pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadReport, String> {
-    use acacia_script_cs::hosting::reload::{ReloadCallbacks, ReloadMode};
+    use acacia_script_cs::hosting::reload::ReloadCallbacks;
 
     let world = &mut app.world;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
@@ -65,20 +61,14 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         let callbacks = ReloadCallbacks::resolve(runtime.host.runtime(), &runtime.engine_dll)
             .map_err(|error| format!("failed to resolve script reload callbacks: {error}"))?;
         let raw_mode = (callbacks.get_reload_mode)();
-        let reload_mode = match raw_mode {
-            0 => ReloadMode::Patch,
-            1 => ReloadMode::Full,
-            other => {
-                return Err(format!("managed reload mode returned invalid value {other}"));
-            }
+        let Some(reload_mode) = ScriptReloadMode::from_i32(raw_mode) else {
+            return Err(format!("managed reload mode returned invalid value {raw_mode}"));
         };
-        let mode = match reload_mode {
-            ReloadMode::Patch | ReloadMode::Full => ManagedPlayScriptReloadMode::Full,
-        };
+        let mode = ScriptReloadMode::Full;
         (
             callbacks,
             mode,
-            reload_mode == ReloadMode::Patch,
+            reload_mode == ScriptReloadMode::Patch,
             runtime.engine_dll.clone(),
         )
     };

@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, Handle, HandleState};
+use acacia_loader::{AssetServer, Handle};
 use acacia_node::{NodeAsset, NodeComponentRegistry, NodeFile, NodeInstantiationOptions};
 use uuid::Uuid;
 
@@ -57,13 +58,13 @@ impl AssetLoads {
                 .entry((peer, *asset))
                 .or_insert_with(|| server.load::<NodeAsset>(*asset));
             match handle.state() {
-                HandleState::Loaded => {
+                AssetState::Loaded => {
                     let data = handle
                         .get()
                         .ok_or_else(|| EcsIrClientApplyError::NodeAsset("loaded asset has no data".into()))?;
                     files.insert(*asset, data.0.clone());
                 }
-                HandleState::Failed => {
+                AssetState::Failed => {
                     return Err(EcsIrClientApplyError::NodeAsset(
                         handle
                             .error()

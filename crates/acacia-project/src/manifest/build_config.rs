@@ -24,6 +24,7 @@
 
 use std::collections::BTreeMap;
 
+use acacia_core::PackCompression;
 use serde::Deserialize;
 use serde::de::{self, Deserializer, MapAccess, Visitor};
 
@@ -329,26 +330,6 @@ impl Default for BuildFeaturesSection {
             audio_web_worklet: true,
             node_references: None,
             tracing_level: TracingLevel::default(),
-        }
-    }
-}
-
-/// Default compression for content groups packed by a release build.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PackCompression {
-    None,
-    Lz4,
-    #[default]
-    Zstd,
-}
-
-impl PackCompression {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::Lz4 => "lz4",
-            Self::Zstd => "zstd",
         }
     }
 }

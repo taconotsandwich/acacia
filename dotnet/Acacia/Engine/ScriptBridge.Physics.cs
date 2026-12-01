@@ -26,7 +26,7 @@ public static partial class ScriptBridge
                     Node.TryFromEntity(otherEntity),
                     call.contacts,
                     call.totalImpulse,
-                    (PhysicsEventPhase3D)call.kind);
+                    (PhysicsEventPhase)call.kind);
                 Events.SendTo(call.behaviour, evt);
             });
     }
@@ -50,7 +50,7 @@ public static partial class ScriptBridge
                 var evt = new TriggerEvent3D(
                     Node.TryFromEntity(selfEntity) ?? call.behaviour.Node,
                     Node.TryFromEntity(otherEntity),
-                    (PhysicsEventPhase3D)call.kind);
+                    (PhysicsEventPhase)call.kind);
                 Events.SendTo(call.behaviour, evt);
             });
     }
@@ -82,7 +82,7 @@ public static partial class ScriptBridge
                     call.contacts,
                     call.totalNormalImpulse,
                     call.totalTangentImpulse,
-                    (PhysicsEventPhase2D)call.kind);
+                    (PhysicsEventPhase)call.kind);
                 Events.SendTo(call.behaviour, evt);
             });
     }
@@ -106,7 +106,7 @@ public static partial class ScriptBridge
                 var evt = new TriggerEvent2D(
                     Node.TryFromEntity(selfEntity) ?? call.behaviour.Node,
                     Node.TryFromEntity(otherEntity),
-                    (PhysicsEventPhase2D)call.kind);
+                    (PhysicsEventPhase)call.kind);
                 Events.SendTo(call.behaviour, evt);
             });
     }

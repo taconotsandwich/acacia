@@ -1,4 +1,15 @@
 [[types]]
+name = "WindowMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+rust_module = "window"
+namespace = "Acacia.Engine"
+doc = "Runtime display mode for the main application window."
+variants = ["Windowed", "Borderless", "Exclusive"]
+
+[[types]]
 name = "WindowDescriptor"
 kind = "struct"
 csharp_name = "FfiWindowDescriptor"

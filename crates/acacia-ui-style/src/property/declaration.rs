@@ -11,6 +11,7 @@
 //! sits in this list.
 
 use acacia_curve::Ease;
+use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 
 use super::*;
 use crate::dimension::Angle;
@@ -211,12 +212,12 @@ pub enum CssProperty {
     BackgroundClip(BackgroundBox),
     /// `object-fit`: how a replaced element's image is sized inside the box
     /// layout gave it.
-    ObjectFit(ObjectFit),
+    ObjectFit(UiObjectFit),
     /// `object-position`: where that sized image sits in the box, in the same
     /// two-axis syntax `background-position` uses.
     ObjectPosition(BackgroundPosition),
     /// `image-rendering`: how every image this element paints is filtered.
-    ImageRendering(ImageRendering),
+    ImageRendering(UiImageSampler),
     BoxShadow(Vec<BoxShadow>),
 
     /// `content`: what a derived box holds, and so whether there is one at
@@ -278,7 +279,7 @@ pub enum CssProperty {
     /// `fill`: the colour that paints the inside of a drawn path.
     Fill(Color),
     /// `fill-rule`: how a drawn path decides which points it encloses.
-    FillRule(FillRule),
+    FillRule(UiFillRule),
 
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.
@@ -287,7 +288,7 @@ pub enum CssProperty {
 
     /// `mix-blend-mode`: how the box's drawn subtree is laid onto what lies
     /// beneath it.
-    MixBlendMode(BlendMode),
+    MixBlendMode(UiBlendMode),
 
     /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
     /// outline, in pixels. Zero draws none.

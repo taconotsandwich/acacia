@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
+use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
     GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId,
     GraphEndpoint, GraphId, GraphMapValue, GraphPort, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
-    GraphValue as Authored, NodeKindDescriptor, PortCapacity, PortDirection, PortId, descriptor,
+    GraphValue as Authored, NodeKindDescriptor, PortId, descriptor,
 };
 
 use crate::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind};

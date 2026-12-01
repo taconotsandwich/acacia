@@ -172,11 +172,11 @@ fn parse_radial_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry,
     })
 }
 
-fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<RadialGradientShape, ()> {
+fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<UiRadialGradientShape, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
-        "circle" => Ok(RadialGradientShape::Circle),
-        "ellipse" => Ok(RadialGradientShape::Ellipse),
+        "circle" => Ok(UiRadialGradientShape::Circle),
+        "ellipse" => Ok(UiRadialGradientShape::Ellipse),
         _ => Err(()),
     }
 }

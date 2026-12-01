@@ -1,4 +1,4 @@
-use acacia_core::{Asset, AssetRef, Resource};
+use acacia_core::{Asset, AssetRef, CompareFunction, FrontFace, Resource, TextureColorSpace};
 use acacia_gpu::ShaderStages;
 use acacia_image::Texture;
 use acacia_shader::Shader;
@@ -82,11 +82,19 @@ pub enum MaterialPropertyDescriptor {
     Texture2d {
         name: String,
         sampler: String,
-        #[serde(default)]
-        color_space: MaterialTextureColorSpace,
+        #[serde(default = "default_linear_color_space")]
+        color_space: TextureColorSpace,
         #[serde(default)]
         default: AssetRef<Texture>,
     },
+}
+
+fn default_linear_color_space() -> TextureColorSpace {
+    TextureColorSpace::Linear
+}
+
+fn default_depth_compare() -> CompareFunction {
+    CompareFunction::LessEqual
 }
 
 impl MaterialPropertyDescriptor {
@@ -103,14 +111,6 @@ impl MaterialPropertyDescriptor {
             | Self::Texture2d { name, .. } => name,
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MaterialTextureColorSpace {
-    Srgb,
-    #[default]
-    Linear,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -131,9 +131,9 @@ pub struct MaterialPassDescriptor {
     #[serde(default)]
     pub cull: MaterialCullMode,
     #[serde(default)]
-    pub front_face: MaterialFrontFace,
-    #[serde(default)]
-    pub depth_compare: MaterialDepthCompare,
+    pub front_face: FrontFace,
+    #[serde(default = "default_depth_compare")]
+    pub depth_compare: CompareFunction,
     #[serde(default)]
     pub depth_write: Option<bool>,
     #[serde(default)]
@@ -163,28 +163,6 @@ pub enum MaterialCullMode {
     Front,
     #[default]
     Back,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MaterialFrontFace {
-    #[default]
-    CounterClockwise,
-    Clockwise,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MaterialDepthCompare {
-    Never,
-    Less,
-    #[default]
-    LessEqual,
-    Equal,
-    GreaterEqual,
-    Greater,
-    NotEqual,
-    Always,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -264,7 +242,7 @@ pub enum MaterialProperty {
         binding: u32,
         sampler_binding: u32,
         visibility: ShaderStages,
-        color_space: MaterialTextureColorSpace,
+        color_space: TextureColorSpace,
         default: AssetRef<Texture>,
     },
 }
@@ -314,8 +292,8 @@ pub struct MaterialPass {
     pub vertex_entry: String,
     pub fragment_entry: Option<String>,
     pub cull: MaterialCullMode,
-    pub front_face: MaterialFrontFace,
-    pub depth_compare: MaterialDepthCompare,
+    pub front_face: FrontFace,
+    pub depth_compare: CompareFunction,
     pub depth_write: bool,
     pub blend: MaterialBlendMode,
 }

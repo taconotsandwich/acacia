@@ -12,7 +12,7 @@ use acacia_binary::{
     BinaryError,
     binary_io::{checked_u16_len, checked_u32_len, write_opt_str, write_str, write_str_vec, write_u16, write_u32},
 };
-use acacia_core::AssetId;
+use acacia_core::{AssetId, DevicePreference, SoftwareAdapterPolicy};
 use acacia_engine_identity::EngineBuildIdentity;
 use alloc::borrow::ToOwned;
 use alloc::format;
@@ -27,63 +27,47 @@ const MAGIC: [u8; 4] = *b"ARUN";
 const RUNTIME_MANIFEST_VERSION: u32 = 1;
 
 // ---------------------------------------------------------------------------
-// Enums
+// Binary enum tags
 // ---------------------------------------------------------------------------
 
-/// Adapter power preference requested during device selection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GraphicsPreference {
-    Auto,
-    Performance,
-    Efficiency,
-}
-
-impl GraphicsPreference {
-    #[cfg(any(feature = "authoring", test))]
-    fn as_u8(self) -> u8 {
-        match self {
-            GraphicsPreference::Auto => 0,
-            GraphicsPreference::Performance => 1,
-            GraphicsPreference::Efficiency => 2,
-        }
-    }
-
-    fn from_u8(value: u8) -> Result<Self, AssetError> {
-        match value {
-            0 => Ok(GraphicsPreference::Auto),
-            1 => Ok(GraphicsPreference::Performance),
-            2 => Ok(GraphicsPreference::Efficiency),
-            _ => Err(AssetError::Deserialize(format!(
-                "binary manifest: unknown graphics preference tag: {value}"
-            ))),
-        }
+#[cfg(any(feature = "authoring", test))]
+fn device_preference_to_u8(value: DevicePreference) -> u8 {
+    match value {
+        DevicePreference::Auto => 0,
+        DevicePreference::Performance => 1,
+        DevicePreference::Efficiency => 2,
     }
 }
 
-/// Policy for accepting a software (CPU) rendering adapter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SoftwareAdapterPolicy {
-    Forbid,
-    Require,
+fn device_preference_from_u8(value: u8) -> Result<DevicePreference, AssetError> {
+    match value {
+        0 => Ok(DevicePreference::Auto),
+        1 => Ok(DevicePreference::Performance),
+        2 => Ok(DevicePreference::Efficiency),
+        _ => Err(AssetError::Deserialize(format!(
+            "binary manifest: unknown graphics preference tag: {value}"
+        ))),
+    }
 }
 
-impl SoftwareAdapterPolicy {
-    #[cfg(any(feature = "authoring", test))]
-    fn as_u8(self) -> u8 {
-        match self {
-            SoftwareAdapterPolicy::Forbid => 0,
-            SoftwareAdapterPolicy::Require => 1,
-        }
+#[cfg(any(feature = "authoring", test))]
+fn software_adapter_to_u8(value: SoftwareAdapterPolicy) -> Result<u8, BinaryError> {
+    match value {
+        SoftwareAdapterPolicy::Forbid => Ok(0),
+        SoftwareAdapterPolicy::Require => Ok(1),
+        SoftwareAdapterPolicy::Allow => Err(BinaryError::Serialize(
+            "binary manifest: software_adapter policy 'allow' is invalid in runtime manifests".to_string(),
+        )),
     }
+}
 
-    fn from_u8(value: u8) -> Result<Self, AssetError> {
-        match value {
-            0 => Ok(SoftwareAdapterPolicy::Forbid),
-            1 => Ok(SoftwareAdapterPolicy::Require),
-            _ => Err(AssetError::Deserialize(format!(
-                "binary manifest: unknown software adapter policy tag: {value}"
-            ))),
-        }
+fn software_adapter_from_u8(value: u8) -> Result<SoftwareAdapterPolicy, AssetError> {
+    match value {
+        0 => Ok(SoftwareAdapterPolicy::Forbid),
+        1 => Ok(SoftwareAdapterPolicy::Require),
+        _ => Err(AssetError::Deserialize(format!(
+            "binary manifest: unknown software adapter policy tag: {value}"
+        ))),
     }
 }
 
@@ -94,7 +78,7 @@ impl SoftwareAdapterPolicy {
 /// Graphics section of the runtime manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraphicsManifest {
-    pub device_preference: GraphicsPreference,
+    pub device_preference: DevicePreference,
     pub software_adapter: SoftwareAdapterPolicy,
 }
 
@@ -171,7 +155,7 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
     write_opt_str(&mut buf, manifest.startup_node_bin.as_deref())?;
     write_str_vec(&mut buf, &manifest.engine_packages)?;
     write_str_vec(&mut buf, &manifest.project_settings)?;
-    encode_graphics(&mut buf, &manifest.graphics);
+    encode_graphics(&mut buf, &manifest.graphics)?;
     write_u32(&mut buf, manifest.max_save_slots);
     write_str(&mut buf, &manifest.persistence_encryption)?;
     write_str(&mut buf, &manifest.persistence_integrity)?;
@@ -282,9 +266,10 @@ fn take<'a>(bytes: &'a [u8], pos: &mut usize, len: usize) -> Option<&'a [u8]> {
 }
 
 #[cfg(any(feature = "authoring", test))]
-fn encode_graphics(buf: &mut Vec<u8>, graphics: &GraphicsManifest) {
-    buf.push(graphics.device_preference.as_u8());
-    buf.push(graphics.software_adapter.as_u8());
+fn encode_graphics(buf: &mut Vec<u8>, graphics: &GraphicsManifest) -> Result<(), BinaryError> {
+    buf.push(device_preference_to_u8(graphics.device_preference));
+    buf.push(software_adapter_to_u8(graphics.software_adapter)?);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -375,8 +360,8 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
 }
 
 fn decode_graphics(bytes: &[u8], pos: &mut usize) -> Result<GraphicsManifest, AssetError> {
-    let device_preference = GraphicsPreference::from_u8(read_tag(bytes, pos)?)?;
-    let software_adapter = SoftwareAdapterPolicy::from_u8(read_tag(bytes, pos)?)?;
+    let device_preference = device_preference_from_u8(read_tag(bytes, pos)?)?;
+    let software_adapter = software_adapter_from_u8(read_tag(bytes, pos)?)?;
 
     Ok(GraphicsManifest {
         device_preference,

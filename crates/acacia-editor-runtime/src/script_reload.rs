@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_editor_play::{PlayError, ScriptReloadMode, ScriptReloadResult};
+use acacia_editor_play::{PlayError, ScriptReloadResult};
 use acacia_node::{NodeFile, component_fields_without_metadata, component_table_enabled, save_world_node};
 use {acacia_script_fields::PendingScriptFields, acacia_scripting_core::ManagedScriptStore};
 
@@ -62,10 +62,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
     };
 
     Ok(ScriptReloadResult {
-        mode: match report.mode {
-            acacia_runtime::ManagedPlayScriptReloadMode::Patch => ScriptReloadMode::Patch,
-            acacia_runtime::ManagedPlayScriptReloadMode::Full => ScriptReloadMode::Full,
-        },
+        mode: report.mode,
         message,
     })
 }

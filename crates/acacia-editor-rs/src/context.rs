@@ -3,21 +3,8 @@ use std::{
     rc::Rc,
 };
 
+use acacia_editor_protocol::events::EditorEventKind;
 use serde_json::Value;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EditorEventKind {
-    PlayModeChanged,
-    SelectionChanged,
-    HierarchyChanged,
-    WorldChanged,
-    UndoChanged,
-    Terrain2DPointSelectionChanged,
-    Tilemap3DBrushChanged,
-    BuildStarted,
-    BuildFinished,
-    AssetsChanged,
-}
 
 pub struct EditorEvent {
     pub kind: EditorEventKind,

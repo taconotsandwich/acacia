@@ -9,7 +9,6 @@ use acacia_editor::{
 use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::{
-        ToolModifiers,
         fixture::{build_fixture_assembly, managed_editor_dir},
         presentation::EditorDeclarationSnapshot,
     },
@@ -17,6 +16,8 @@ use acacia_editor_host::{
     viewport_contract::ViewportViewMode,
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
+use acacia_editor_protocol::viewport::ToolModifiers;
+use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;

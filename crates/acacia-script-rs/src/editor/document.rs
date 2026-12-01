@@ -1,8 +1,8 @@
 use super::{
     EDITOR_DECLARATIONS, EditorAssetAction, EditorAssetPreviewProvider, EditorCommand, EditorComponentEditor,
     EditorComponentType, EditorDeclaration, EditorDeclarationKind, EditorGizmoDrawer, EditorHook, EditorMenuItem,
-    EditorNodeCreation, EditorOverlay, EditorSettingsPage, EditorShortcut, EditorTool, EditorWindow,
-    EditorWindowInstances,
+    EditorNodeCreation, EditorOverlayDescriptor, EditorSettingsPage, EditorShortcut, EditorToolDescriptor,
+    EditorWindowDescriptor,
 };
 
 use acacia_script_manifest::editor::{
@@ -147,16 +147,13 @@ fn ordering_key(entry: &EditorDeclaration) -> (u8, Cow<'static, str>, &'static s
     (kind, primary, secondary, entry.plugin)
 }
 
-fn window_of(window: &EditorWindow) -> EditorWindowDeclaration {
+fn window_of(window: &EditorWindowDescriptor) -> EditorWindowDeclaration {
     EditorWindowDeclaration {
         id: window.id.to_string(),
         title: window.title.to_string(),
         category: window.category.to_string(),
         default_dock_area: window.default_dock_area.to_string(),
-        instances: match window.instances {
-            EditorWindowInstances::Single => acacia_script_manifest::editor::EditorWindowInstances::Single,
-            EditorWindowInstances::Multiple => acacia_script_manifest::editor::EditorWindowInstances::Multiple,
-        },
+        instances: window.instances,
         opens: window
             .opens
             .iter()
@@ -208,7 +205,7 @@ fn node_creation_of(creation: &EditorNodeCreation) -> NodeCreationDeclaration {
     }
 }
 
-fn tool_of(tool: &EditorTool) -> EditorToolDeclaration {
+fn tool_of(tool: &EditorToolDescriptor) -> EditorToolDeclaration {
     EditorToolDeclaration {
         engine: false,
         id: tool.id.to_string(),
@@ -242,7 +239,7 @@ fn asset_preview_provider_of(provider: &EditorAssetPreviewProvider) -> AssetPrev
     }
 }
 
-fn overlay_of(overlay: &EditorOverlay) -> EditorOverlayDeclaration {
+fn overlay_of(overlay: &EditorOverlayDescriptor) -> EditorOverlayDeclaration {
     EditorOverlayDeclaration {
         id: overlay.id.to_string(),
         title: overlay.title.to_string(),

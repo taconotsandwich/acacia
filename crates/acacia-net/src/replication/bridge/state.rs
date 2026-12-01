@@ -1,13 +1,13 @@
 use crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
-use crate::core::net::ConnectionId;
+use crate::core::net::{ConnectionId, SessionRole};
 
 use super::{
     BridgeState, MAX_REPLICATION_BRIDGE_BATCHES, MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER, MAX_REPLICATION_BRIDGE_BYTES,
-    MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, ReplicationBridgeError, ReplicationBridgeRole,
+    MAX_REPLICATION_BRIDGE_BYTES_PER_PEER, ReplicationBridgeError,
 };
 
 pub(super) fn ensure_online(state: &BridgeState) -> Result<(), ReplicationBridgeError> {
-    if state.role == ReplicationBridgeRole::Offline {
+    if state.role == SessionRole::Offline {
         Err(ReplicationBridgeError::Offline)
     } else {
         Ok(())

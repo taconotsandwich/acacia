@@ -1,8 +1,9 @@
 use super::{ScriptRpcContext, ScriptRpcDirection, ScriptRpcError, ScriptRpcInvocation, ScriptRpcMethod};
+use crate::core::net::SessionRole;
 use crate::prediction::InputSeq;
 use crate::replication::ecs_ir_wire::EcsIrScriptKey;
 use crate::replication::input_progress::{AcceptedInput, ScriptInputProgress};
-use crate::replication::{ReplicationBridgeRole, ReplicationBridgeSession, network_identity};
+use crate::replication::{ReplicationBridgeSession, network_identity};
 use acacia_core::Resource;
 use acacia_ecs::World;
 
@@ -99,10 +100,7 @@ impl ScriptRpcExecution {
             .ok_or(ScriptRpcError::PeerNotReady)?;
         let session = bridge.status();
         if session.generation != self.generation
-            || !matches!(
-                session.role,
-                ReplicationBridgeRole::Server | ReplicationBridgeRole::Host
-            )
+            || !matches!(session.role, SessionRole::Server | SessionRole::Host)
             || !bridge.peers().contains(&self.context.sender)
         {
             return Err(ScriptRpcError::PeerNotReady);

@@ -8,25 +8,24 @@ fn unset_default_is_profile_and_knob_driven() {
     let default_knobs = BuildReleaseSection::default();
     assert_eq!(
         default_compression_for(BuildProfile::Dev, &default_knobs),
-        Compression::Lz4
+        PackCompression::Lz4
     );
     assert_eq!(
         default_compression_for(BuildProfile::Release, &default_knobs),
-        Compression::Zstd
+        PackCompression::Zstd
     );
 
-    for (knob, expected) in [
-        (PackCompression::None, Compression::None),
-        (PackCompression::Lz4, Compression::Lz4),
-        (PackCompression::Zstd, Compression::Zstd),
-    ] {
+    for knob in [PackCompression::None, PackCompression::Lz4, PackCompression::Zstd] {
         let release = BuildReleaseSection {
             pack_compression: knob,
             ..BuildReleaseSection::default()
         };
-        assert_eq!(default_compression_for(BuildProfile::Release, &release), expected);
+        assert_eq!(default_compression_for(BuildProfile::Release, &release), knob);
         // Dev packing ignores the release knob entirely.
-        assert_eq!(default_compression_for(BuildProfile::Dev, &release), Compression::Lz4);
+        assert_eq!(
+            default_compression_for(BuildProfile::Dev, &release),
+            PackCompression::Lz4
+        );
     }
 }
 
@@ -48,9 +47,9 @@ fn parse_compression_matrix() {
         assert_eq!(parse_compression("g", "  ", default).unwrap(), default);
 
         // Explicit settings ignore the profile default entirely.
-        assert_eq!(parse_compression("g", "lz4", default).unwrap(), Compression::Lz4);
-        assert_eq!(parse_compression("g", "ZSTD", default).unwrap(), Compression::Zstd);
-        assert_eq!(parse_compression("g", "none", default).unwrap(), Compression::None);
+        assert_eq!(parse_compression("g", "lz4", default).unwrap(), PackCompression::Lz4);
+        assert_eq!(parse_compression("g", "ZSTD", default).unwrap(), PackCompression::Zstd);
+        assert_eq!(parse_compression("g", "none", default).unwrap(), PackCompression::None);
 
         // Unknown values still error.
         assert!(parse_compression("g", "brotli", default).is_err());

@@ -17,7 +17,7 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
     }
     if server.has_catalog_entry(id) {
         let handle = server.load::<ParticleEffect>(id);
-        if handle.state() == HandleState::Loaded {
+        if handle.state() == AssetState::Loaded {
             return handle.get();
         }
     }

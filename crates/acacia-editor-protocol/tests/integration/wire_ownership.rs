@@ -150,9 +150,13 @@ fn consumers_import_wire_types_from_the_protocol_crate() {
                 || (compact.starts_with("pub(") && compact.contains(")useacacia_editor_protocol"));
             // Public authoring values are shared with the SDK; wire envelopes
             // remain available only through their canonical protocol owner.
-            let public_data = (compact.starts_with("pubuseacacia_editor_protocol::build::{")
-                || compact == "pubuseacacia_editor_protocol::viewport::SnapSettings;"
-                || compact == "pubuseacacia_editor_protocol::viewport::ToolPointerButton;")
+            let is_sdk = path.starts_with(crates_root.join("acacia-editor-rs/src"));
+            let public_data = is_sdk
+                && (compact.starts_with("pubuseacacia_editor_protocol::assets::{")
+                    || compact.starts_with("pubuseacacia_editor_protocol::build::{")
+                    || compact.starts_with("pubuseacacia_editor_protocol::viewport::{")
+                    || compact == "pubuseacacia_editor_protocol::viewport::SnapSettings;"
+                    || compact == "pubuseacacia_editor_protocol::events::EditorEventKind;")
                 && !compact.contains('*')
                 && !contains_wire_type(&statement);
             assert!(

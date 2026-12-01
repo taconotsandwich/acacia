@@ -1,3 +1,5 @@
+use acacia_core::PackCompression;
+
 use super::*;
 use crate::catalog::TomlCatalog;
 
@@ -33,7 +35,7 @@ fn make_entries_and_groups() -> (Vec<CatalogEntry>, Vec<GroupDescriptor>) {
     let groups = vec![GroupDescriptor {
         id: GroupId(1),
         file: "group_0.bin".to_string(),
-        compression: Compression::Lz4,
+        compression: PackCompression::Lz4,
         always_loaded: false,
     }];
 
@@ -59,7 +61,7 @@ fn write_read_round_trip() {
     }
     let desc = catalog.group_descriptor(GroupId(1)).expect("group not found");
     assert_eq!(desc.file, "group_0.bin");
-    assert_eq!(desc.compression, Compression::Lz4);
+    assert_eq!(desc.compression, PackCompression::Lz4);
 }
 
 #[test]
@@ -105,11 +107,7 @@ fn binary_and_toml_catalog_agree() {
     let toml_str = {
         let mut s = String::from("schema = 1\n\n");
         for g in &groups {
-            let comp = match g.compression {
-                Compression::None => "none",
-                Compression::Lz4 => "lz4",
-                Compression::Zstd => "zstd",
-            };
+            let comp = g.compression.as_str();
             s.push_str(&format!(
                 "[[groups]]\nid = {}\nfile = {:?}\ncompression = {:?}\n\n",
                 g.id.0, g.file, comp
@@ -193,7 +191,7 @@ fn from_bytes_rejects_duplicate_group_ids() {
     groups.push(GroupDescriptor {
         id: groups[0].id,
         file: "other.bin".to_string(),
-        compression: Compression::None,
+        compression: PackCompression::None,
         always_loaded: false,
     });
 

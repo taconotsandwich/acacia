@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
+use acacia_core::AssetState;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_graph_view::{GraphView, GraphViewer};
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::GraphViewUi;
@@ -55,7 +56,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         let handle = world
             .get_resource::<acacia_loader::AssetServer>()
             .map(|server| server.load::<GraphView>(asset))
-            .filter(|handle| handle.state() != HandleState::Missing)
+            .filter(|handle| handle.state() != AssetState::Missing)
             .unwrap_or_else(|| Handle::new(asset));
         let mut surface = GraphViewUi::new();
         surface.set_interactive(interactive);

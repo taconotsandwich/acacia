@@ -1,6 +1,7 @@
 use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
+use acacia_audio_core::AudioRenderState;
 use acacia_audio_mixer::config::AudioConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -9,7 +10,6 @@ use acacia_audio_source_graph::GraphReplacementState;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_source_graph::SourceGraph;
-use acacia_audio_voice::voice::monitor::PlaybackState;
 
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -145,7 +145,7 @@ fn paused_graph_holds_replacement_until_resume_and_rejection_restores_old_contro
     );
     audio.replace_graph(voice, &old, 0, Fade::NONE).unwrap();
     let rejected = rx.recv().unwrap();
-    rejected.report_retired(PlaybackState::Rejected, 8);
+    rejected.report_retired(AudioRenderState::Rejected, 8);
     drop(rejected);
     assert_eq!(
         audio.graph_replacement_state(voice).unwrap(),

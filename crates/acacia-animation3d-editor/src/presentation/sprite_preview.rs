@@ -16,8 +16,9 @@ use acacia_animation2d::clip::{PlaybackDirection, SpriteAnimationClip};
 use acacia_animation2d::inspection::SpriteAnimationPreview;
 use acacia_animation2d::{SpritePlayOptions, SpriteReplacement};
 use acacia_core::AssetId;
+use acacia_core::AssetState;
 use acacia_core::playback::{PlaybackHistoryEntry, PlaybackOwner, PlaybackRow};
-use acacia_loader::{Handle, HandleState};
+use acacia_loader::Handle;
 use uuid::Uuid;
 
 use acacia_editor::presentation::animation::animation_keys;
@@ -165,7 +166,7 @@ impl Player {
         }
         let held = self.run.animator().animation().clone();
         match timing.clip() {
-            Ok(clip) if held.state() == HandleState::Loaded => {
+            Ok(clip) if held.state() == AssetState::Loaded => {
                 held.reload_with(clip);
                 self.problem = None;
             }

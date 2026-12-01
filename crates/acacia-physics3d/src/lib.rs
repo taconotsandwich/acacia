@@ -8,12 +8,10 @@ pub mod systems;
 
 pub use backend::PhysicsBackend3D;
 pub use components::{
-    BodyType3D, CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D, CollisionFlags3D, CombineMode3D,
-    Joint3D, JointAxesMask3D, JointMotor3D, JointType3D, PhysicsMaterial3D, Rigidbody3D,
+    CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D, CollisionFlags3D, Joint3D, JointAxesMask3D,
+    JointMotor3D, JointType3D, PhysicsMaterial3D, Rigidbody3D,
 };
-pub use events::{
-    CollisionEvent3D, CollisionEventKind3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D, TriggerEventKind3D,
-};
+pub use events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 pub use node_descriptors::{
     register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
     register_rigidbody_descriptor,

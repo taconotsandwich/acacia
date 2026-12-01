@@ -149,11 +149,11 @@ impl MixerEngine {
         }
         voice.report(
             if voice.state == VoiceState::Paused {
-                PlaybackState::Paused
+                AudioRenderState::Paused
             } else if voice.preset_pending {
-                PlaybackState::Scheduled
+                AudioRenderState::Scheduled
             } else {
-                PlaybackState::Playing
+                AudioRenderState::Playing
             },
             sample,
         );
@@ -165,11 +165,11 @@ impl MixerEngine {
         match self.active_voices.insert(voice) {
             TableInsert::Inserted => {}
             TableInsert::Replaced(voice) | TableInsert::Evicted(voice) => {
-                voice.report(PlaybackState::Evicted, sample);
+                voice.report(AudioRenderState::Evicted, sample);
                 self.reclaimer.defer(Reclaim::Voice(voice));
             }
             TableInsert::Rejected(voice) => {
-                voice.report(PlaybackState::Rejected, sample);
+                voice.report(AudioRenderState::Rejected, sample);
                 self.diagnostics.reject_voice();
                 self.reclaimer.defer(Reclaim::Voice(voice));
             }
@@ -178,15 +178,15 @@ impl MixerEngine {
 
     fn insert_scheduled(&mut self, scheduled: ScheduledVoice) {
         let sample = self.clock.current_samples();
-        scheduled.voice.report(PlaybackState::Scheduled, sample);
+        scheduled.voice.report(AudioRenderState::Scheduled, sample);
         match self.scheduled_voices.insert(scheduled) {
             TableInsert::Inserted => {}
             TableInsert::Replaced(scheduled) | TableInsert::Evicted(scheduled) => {
-                scheduled.voice.report(PlaybackState::Evicted, sample);
+                scheduled.voice.report(AudioRenderState::Evicted, sample);
                 self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
             }
             TableInsert::Rejected(scheduled) => {
-                scheduled.voice.report(PlaybackState::Rejected, sample);
+                scheduled.voice.report(AudioRenderState::Rejected, sample);
                 self.diagnostics.reject_scheduled();
                 self.reclaimer.defer(Reclaim::Voice(scheduled.voice));
             }
@@ -213,7 +213,7 @@ impl MixerEngine {
                     let sample = self.clock.current_samples();
                     if let Some(voice) = self.voice_mut(&id) {
                         voice.group_start = Some(Arc::clone(&group.start));
-                        voice.report(PlaybackState::Scheduled, sample);
+                        voice.report(AudioRenderState::Scheduled, sample);
                     } else {
                         group.start.cancel();
                     }

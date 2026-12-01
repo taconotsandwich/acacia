@@ -153,6 +153,14 @@ fields = [
 
 
 [[types]]
+name = "BodyType"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Dynamic", "Kinematic", "Static"]
+
+[[types]]
 name = "ValueShape"
 kind = "enum"
 repr = "u8"

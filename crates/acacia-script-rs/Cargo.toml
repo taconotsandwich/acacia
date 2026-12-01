@@ -29,8 +29,8 @@ std = [
     "acacia-tree/std",
     "dep:acacia-input-core",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
-    # document crate and the two constructors over it live behind this gate.
-    "dep:acacia-script-manifest",
+    # document constructors over it live behind this gate.
+    "acacia-script-manifest/json",
     "dep:serde_json",
     "uuid/std",
     "uuid/v4",
@@ -85,14 +85,14 @@ acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-input-core = { path = "../acacia-input-core", optional = true }
-# Only the asset seam's local arm reaches the loader, for the `HandleState` the
-# seam mirrors; it arrives with the `assets` feature and never otherwise.
+# Only the asset seam's local arm reaches the loader; `AssetState` lives in `acacia-core`,
+# so `acacia-loader` arrives only with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false, optional = true }
 acacia-script-time = { path = "../acacia-script-time", default-features = false }
-acacia-script-manifest = { path = "../acacia-script-manifest", optional = true }
+acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tree = { path = "../acacia-tree", default-features = false }
@@ -103,9 +103,6 @@ uuid = { version = "=1.29.0", default-features = false }
 [dev-dependencies]
 trybuild = "=1.0.122"
 acacia-binary = { path = "../acacia-binary" }
-# The `AssetState` mirror is pinned against the real `acacia_loader::HandleState`
-# it stands for. As a dev-dependency the loader is nameable in every
-# configuration, so that pin runs whether or not `assets` is on.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 # Scheduler tests use dedicated one-worker and two-worker pools.

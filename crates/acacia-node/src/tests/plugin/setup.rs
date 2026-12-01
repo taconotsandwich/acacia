@@ -154,7 +154,7 @@ dimension = "{dimension}"
         .resource::<AssetServer>()
         .load_from_bytes::<crate::NodeAsset>(id, &payload);
 
-    assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
     assert_eq!(handle.get().unwrap().0.header.name, "Plugin Asset");
 }
 

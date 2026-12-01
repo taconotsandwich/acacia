@@ -6,7 +6,7 @@ mod views;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
 use acacia_app::{App, FrameExecution};
-use acacia_core::AssetId;
+use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::hierarchy::Parent;
 use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore};
@@ -18,7 +18,7 @@ use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
+    HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
     TerrainRenderPlugin3D, TerrainTile, TileData, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};

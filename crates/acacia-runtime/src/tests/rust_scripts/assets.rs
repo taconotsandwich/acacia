@@ -1,8 +1,9 @@
 use acacia_app::MinimalPlugins;
+use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::{Component, WorldAccess};
 use acacia_loader::catalog::TomlCatalog;
-use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
+use acacia_loader::{AssetServer, Text, TextLoader};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{AssetHandle, ScriptCtx, ScriptSeams, Start, Update, script};
 
@@ -58,7 +59,7 @@ keys = ["{KEY}"]
     server.register_loader(TextLoader);
     server.add_catalog(catalog);
     let resident = server.load_from_bytes::<Text>(id, b"server asset payload");
-    assert_eq!(resident.state(), HandleState::Loaded);
+    assert_eq!(resident.state(), AssetState::Loaded);
     app.world.insert_resource(server);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);

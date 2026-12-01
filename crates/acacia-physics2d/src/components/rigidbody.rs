@@ -1,18 +1,9 @@
 //! `Rigidbody2D` and supporting component / value types.
 
+use acacia_core::BodyType;
 use acacia_ecs::Component;
 use glam::{BVec2, Vec2};
 use serde::{Deserialize, Serialize};
-
-/// Body type for a 2D rigid body. Matches spec section 3 line 105-111.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BodyType2D {
-    #[default]
-    Dynamic,
-    Kinematic,
-    Static,
-}
 
 /// Multi-world physics registry key. Default `WorldId2D(0)` is the engine's
 /// implicit world. See spec deviation §5 in the plan.
@@ -48,7 +39,7 @@ pub enum ForceMode2D {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 #[component(enableable)]
 pub struct Rigidbody2D {
-    pub body_type: BodyType2D,
+    pub body_type: BodyType,
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,
@@ -69,7 +60,7 @@ pub struct Rigidbody2D {
 impl Default for Rigidbody2D {
     fn default() -> Self {
         Self {
-            body_type: BodyType2D::Dynamic,
+            body_type: BodyType::Dynamic,
             gravity_scale: 1.0,
             linear_damping: 0.0,
             angular_damping: 0.05,

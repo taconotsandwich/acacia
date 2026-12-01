@@ -54,7 +54,7 @@ fn player_shader_preparation_observes_control_before_composition() {
             &[],
             &[],
             &[],
-            &[super::super::ShaderBackend::Metal],
+            &[acacia_core::ShaderBackend::Metal],
             Some(Instant::now()),
             &|| canceled,
         );

@@ -1,6 +1,8 @@
+use acacia_ui_api::UiImageSampler;
+
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiImageInstance, UiImagePlacement, UiImageSampler, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
 };
 use crate::paint_list::PaintList;
 

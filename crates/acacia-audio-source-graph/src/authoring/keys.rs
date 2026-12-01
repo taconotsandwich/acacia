@@ -1,4 +1,5 @@
-use acacia_graph::{DescriptorRef, PortDirection, descriptor};
+use acacia_core::PortDirection;
+use acacia_graph::{DescriptorRef, descriptor};
 
 pub const AUDIO_GRAPH_DOMAIN_KEY: &str = "acacia.audio";
 pub const AUDIO_GRAPH_DOMAIN_VERSION: u32 = 1;

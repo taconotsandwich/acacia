@@ -8,7 +8,7 @@ use acacia_api_desc::{ComponentDescriptor, DescriptorKey};
 
 use super::component_tables::{component_default_table, seed_script_table};
 use super::console::ConsoleEntry;
-use super::script_model::{ScriptBehaviorEntry, script_attaches_to};
+use super::script_model::ScriptBehaviorEntry;
 use super::{EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, dimension_label};
 
 /// What one requirement names: a script, a native component, or a group that
@@ -145,7 +145,7 @@ impl EditorState {
         let node_dim = node.dimension();
         match self.resolve_requirement(key) {
             Some(Requirement::Script(behavior)) => {
-                if !script_attaches_to(behavior.attach_rule(), node_dim) {
+                if !component_attaches_to(behavior.descriptor.dimension, node_dim) {
                     return Err(cannot_attach(node_dim));
                 }
                 node.scripts.insert(

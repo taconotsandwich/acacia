@@ -38,12 +38,13 @@ mod choices {
         MontageSource,
     };
     use acacia_core::AssetId;
+    use acacia_core::VariableScope;
     use acacia_core::playback::PlaybackStop;
     use acacia_curve::Ease;
     use acacia_editor_rs::EditorPluginSession;
     use acacia_graph::{
         GraphDocument, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable, OpaqueTable,
-        VariableId, VariableScope, descriptor,
+        VariableId, descriptor,
     };
     use serde_json::{Value, json};
 
