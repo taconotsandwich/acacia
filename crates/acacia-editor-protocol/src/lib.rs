@@ -6,6 +6,7 @@ pub mod assets;
 pub mod build;
 pub mod callback;
 pub mod events;
+pub mod field_path;
 pub mod routes;
 pub mod startup;
 pub mod viewport;

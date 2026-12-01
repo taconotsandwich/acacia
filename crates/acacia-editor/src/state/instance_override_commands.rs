@@ -3,7 +3,6 @@ use acacia_node::NodeFile;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::field_hints::clamp_to_range;
-use super::field_path::FieldPathSeg;
 use super::field_values::parse_component_field_value;
 use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, remove_override_field, remove_override_field_canonical,
@@ -11,6 +10,7 @@ use super::node_instance_overrides::{
 };
 use super::node_instances::ExpansionMeta;
 use super::{EditorState, EditorStateError};
+use acacia_editor_protocol::field_path::FieldPathSeg;
 
 /// How an override delta for one `component.field` is stored on the authored
 /// instance node, mirroring the component's storage form in its source file.

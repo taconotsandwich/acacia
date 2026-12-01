@@ -2,11 +2,10 @@ use std::collections::HashSet;
 
 use acacia_api_desc::ComponentDimension;
 
-use super::command_state::{EditorCommand, SelectionState};
 use super::component_tables::seed_script_table;
 use super::console::ConsoleEntry;
-use super::field_values::invalid_script_field;
 use super::node_validation::{attached_script_key, normalize_script_name};
+use super::reference_field_commands::ReferenceFieldOwner;
 use super::requirements::with_requirements;
 use super::{EditorState, EditorStateError, component_attaches_to, dimension_label};
 
@@ -31,15 +30,7 @@ impl EditorState {
         let script_name = self.resolve_script_behavior_name(&script_name)?;
         // A node instance's root and members are expanded from its source, so
         // what they hold is the source's node with the instance's overrides.
-        let instance = self.expansion.contains_key(node_id);
-        let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
-        let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let (instance, node) = self.resolve_owner_attach_target(node_id)?;
 
         // Enforce the script attach rule even off the picker path. A `general`
         // script attaches anywhere; an `AcaciaScript2D`/`AcaciaScript3D` needs a
@@ -109,44 +100,19 @@ impl EditorState {
             Some(behavior) => self.add_missing_requirements(&mut next_node, &behavior.descriptor)?,
             None => Vec::new(),
         };
-        self.sweep_unreachable_references(&mut next_node)
-            .map_err(|message| invalid_script_field(&script_name, "", "", message))?;
-        next_node.refresh_inspector_fields();
-
         let label_name = node.label_for_status();
-        let mut after = self.current_world_state();
-        if instance {
-            let (root, overrides) = Self::instance_overrides_holding(
-                &self.nodes,
-                &self.expansion,
-                node_id,
-                &node,
-                &next_node,
-                &script_name,
-            )?;
-            after.nodes[root].overrides = overrides;
-            after.nodes[root].refresh_inspector_fields();
-        } else {
-            let index = self
-                .nodes
-                .iter()
-                .position(|node| node.id == node_id)
-                .expect("the node was found among the world's nodes");
-            after.nodes[index] = next_node;
-        }
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!(
-            "Attached script {script_name} to {label_name}{}.",
-            with_requirements(&added)
-        );
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Attach script {script_name} to {label_name}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_owner_attach(
+            node_id,
+            instance,
+            &node,
+            next_node,
+            ReferenceFieldOwner::Script(&script_name),
+            format!("Attach script {script_name} to {label_name}"),
+            format!(
+                "Attached script {script_name} to {label_name}{}.",
+                with_requirements(&added)
+            ),
+        )
     }
 
     /// Detach a previously attached C# script from a node by exact script key.
@@ -156,13 +122,7 @@ impl EditorState {
         if self.try_detach_instance_script_with_reference_graph(node_id, &script_name)? {
             return Ok(());
         }
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let index = self.resolve_world_node_index(node_id)?;
 
         let Some(attached_key) = attached_script_key(&self.nodes[index], &script_name) else {
             return Err(EditorStateError::UnknownScript { script: script_name });
@@ -170,23 +130,15 @@ impl EditorState {
 
         let mut next_node = self.nodes[index].clone();
         next_node.scripts.remove(&attached_key);
-        self.sweep_unreachable_references(&mut next_node)
-            .map_err(|message| invalid_script_field(&attached_key, "", "", message))?;
-        next_node.refresh_inspector_fields();
-
         let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Detached script {attached_key} from {label_name}.");
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Detach script {attached_key} from {label_name}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_world_owner_edit(
+            node_id,
+            index,
+            next_node,
+            ReferenceFieldOwner::Script(&attached_key),
+            format!("Detach script {attached_key} from {label_name}"),
+            format!("Detached script {attached_key} from {label_name}."),
+        )
     }
 
     /// List compiled script types that can still be attached to the given

@@ -270,16 +270,18 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
     })
 }
 
-/// Rebuild the Acacia source generator from source so the prebuilt analyzer DLL
-/// the script build consumes is up to date. Installed app bundles skip this and
-/// consume their bundled DLLs as authoritative build inputs.
-pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
+fn ensure_managed_tool_dll(
+    cancel: &BuildCancelHandle,
+    project_rel_path: &str,
+    configuration: &str,
+    on_failed: fn(String) -> EditorProjectError,
+) -> Result<(), EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
     }
     let workspace = workspace_root();
-    let generator_project = workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj");
-    if !generator_project.exists() {
+    let project_path = workspace.join(project_rel_path);
+    if !project_path.exists() {
         return Ok(());
     }
 
@@ -287,9 +289,9 @@ pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle
     let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
-        .arg(&generator_project)
+        .arg(&project_path)
         .arg("-c")
-        .arg("Debug")
+        .arg(configuration)
         .arg("--nologo")
         .arg("-v")
         .arg("quiet")
@@ -304,11 +306,23 @@ pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(EditorProjectError::SourceGeneratorBuildFailed(format!(
+    Err(on_failed(format!(
         "stdout: {}; stderr: {}",
         stdout.trim(),
         stderr.trim()
     )))
+}
+
+/// Rebuild the Acacia source generator from source so the prebuilt analyzer DLL
+/// the script build consumes is up to date. Installed app bundles skip this and
+/// consume their bundled DLLs as authoritative build inputs.
+pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
+    ensure_managed_tool_dll(
+        cancel,
+        "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj",
+        "Debug",
+        EditorProjectError::SourceGeneratorBuildFailed,
+    )
 }
 
 /// Build the Acacia IL weaver from source so the weave target injected into the
@@ -317,41 +331,12 @@ pub(in crate::project) fn ensure_source_generator_dll(cancel: &BuildCancelHandle
 /// `Acacia.Weaver.dll` instead of rebuilding. Built in `Release` to match the
 /// path [`resolve_editor_dotnet_tools_from_candidates`] probes first.
 pub(in crate::project) fn ensure_weaver_dll(cancel: &BuildCancelHandle) -> Result<(), EditorProjectError> {
-    if cancel.is_cancelled() {
-        return Err(EditorProjectError::BuildCancelled);
-    }
-    let workspace = workspace_root();
-    let weaver_project = workspace.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
-    if !weaver_project.exists() {
-        return Ok(());
-    }
-
-    let dotnet = super::dotnet_sdk()?;
-    let mut command = dotnet.command_in(&workspace);
-    command
-        .arg("build")
-        .arg(&weaver_project)
-        .arg("-c")
-        .arg("Release")
-        .arg("--nologo")
-        .arg("-v")
-        .arg("quiet")
-        .env("PWD", &workspace);
-    let output = run_cancellable_command(command, cancel, |err| {
-        EditorProjectError::DotnetUnavailable(err.to_string())
-    })?;
-
-    if output.status.success() {
-        return Ok(());
-    }
-
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    Err(EditorProjectError::WeaverBuildFailed(format!(
-        "stdout: {}; stderr: {}",
-        stdout.trim(),
-        stderr.trim()
-    )))
+    ensure_managed_tool_dll(
+        cancel,
+        "dotnet/Acacia/Weaver/Acacia.Weaver.csproj",
+        "Release",
+        EditorProjectError::WeaverBuildFailed,
+    )
 }
 
 pub(super) fn ensure_editor_engine_dll(

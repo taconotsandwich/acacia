@@ -1,5 +1,6 @@
 use crate::project::UiAuthoringError;
-use acacia_editor::project::EditorProjectError;
+use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
+use acacia_editor::session::edit_context::ASSET_EDIT_REFRESH_HINTS;
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
 use acacia_editor::state::DropPosition;
 mod css_assets;
@@ -84,6 +85,45 @@ fn report_ui_error(
     let message = format!("{prefix}: {error}");
     session.edit_context().report_error(&message, source);
     EditorCommandResult::failed(message, source, kind, vec![EditorRefreshHint::Console])
+}
+
+pub(super) fn commit_ui_edit_with<T>(
+    session: &mut EditorSession,
+    outcome: Result<(AssetFilesystemOperation, T), UiAuthoringError>,
+    source: &'static str,
+    error_prefix: &'static str,
+    messages: impl FnOnce(&T) -> (String, String),
+    on_effect: impl FnOnce(&mut EditorSession, &T),
+) -> (EditorCommandResult, Option<T>) {
+    session.edit_context().commit_with(
+        outcome,
+        source,
+        &ASSET_EDIT_REFRESH_HINTS,
+        |_, value| messages(value),
+        on_effect,
+        |session, err| report_ui_error(session, error_prefix, source, err),
+    )
+}
+
+pub(super) fn commit_ui_edit(
+    session: &mut EditorSession,
+    outcome: Result<AssetFilesystemOperation, UiAuthoringError>,
+    source: &'static str,
+    error_prefix: &'static str,
+    succeeded: impl Into<String>,
+    noop: impl Into<String>,
+) -> EditorCommandResult {
+    let succeeded = succeeded.into();
+    let noop = noop.into();
+    commit_ui_edit_with(
+        session,
+        outcome.map(|operation| (operation, ())),
+        source,
+        error_prefix,
+        |()| (succeeded, noop),
+        |_, ()| {},
+    )
+    .0
 }
 
 #[cfg(test)]

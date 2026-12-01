@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use crate::asset_tree::{join_asset_folder, normalize_folder_arg};
 
+use super::edit_context::{ASSET_EDIT_REFRESH_HINTS, ASSET_META_REFRESH_HINTS};
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
@@ -11,65 +12,35 @@ impl EditorSession {
     }
 
     pub fn rename_asset(&mut self, asset_id: &str, new_name: &str) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset rename failed", "assets", error);
-            }
-        };
-        match project::rename_project_asset_journaled(&service, &mut self.workspace.state, asset_id, new_name) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.record_asset_operation(operation);
-                    self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
-                    EditorCommandResult::succeeded(format!("Renamed asset {asset_id}."), "assets", refresh_hints)
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("Asset {asset_id} already has that name."),
-                        "assets",
-                        refresh_hints,
-                    )
-                }
-            }
-            Err(err) => self.report_project_error("Asset rename failed", "assets", err),
-        }
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::rename_project_asset_journaled(service, state, asset_id, new_name));
+        self.commit_asset_operation(
+            outcome,
+            &ASSET_META_REFRESH_HINTS,
+            format!("Renamed asset {asset_id}."),
+            format!("Asset {asset_id} already has that name."),
+            "Asset rename failed",
+            |session| {
+                session.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
+            },
+        )
     }
 
     pub fn move_asset(&mut self, asset_id: &str, target_path: &str) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset move failed", "assets", error);
-            }
-        };
-        match project::move_project_asset_journaled(&service, &mut self.workspace.state, asset_id, target_path) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.record_asset_operation(operation);
-                    self.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
-                    EditorCommandResult::succeeded(format!("Moved asset {asset_id}."), "assets", refresh_hints)
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("Asset {asset_id} already at {target_path}."),
-                        "assets",
-                        refresh_hints,
-                    )
-                }
-            }
-            Err(err) => self.report_project_error("Asset move failed", "assets", err),
-        }
+        let outcome = self
+            .edit_context()
+            .project(|service, state| project::move_project_asset_journaled(service, state, asset_id, target_path));
+        self.commit_asset_operation(
+            outcome,
+            &ASSET_META_REFRESH_HINTS,
+            format!("Moved asset {asset_id}."),
+            format!("Asset {asset_id} already at {target_path}."),
+            "Asset move failed",
+            |session| {
+                session.notify_session_lifecycle(crate::package::SessionEvent::AssetsChanged);
+            },
+        )
     }
 
     pub fn delete_asset(&mut self, asset_id: &str) -> EditorCommandResult {
@@ -132,19 +103,16 @@ impl EditorSession {
         if let Some(fields) = crate::package::session_field(field_key) {
             return (fields.set)(self, asset_id, field_key, value);
         }
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset field edit failed", "assets", error);
-            }
-        };
-        let edit =
-            project::set_project_asset_field_journaled(&service, &mut self.workspace.state, asset_id, field_key, value);
-        self.record_asset_edit(
+        let edit = self.edit_context().project(|service, state| {
+            project::set_project_asset_field_journaled(service, state, asset_id, field_key, value)
+        });
+        self.commit_asset_operation(
             edit,
+            &ASSET_EDIT_REFRESH_HINTS,
             format!("Edited {asset_id}.{field_key}."),
             format!("Asset {asset_id}.{field_key} already has that value."),
             "Asset field edit failed",
+            |_| {},
         )
     }
 
@@ -175,53 +143,39 @@ impl EditorSession {
         label: &str,
         edits: &[project::DataFieldEdit<'_>],
     ) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Asset field edit failed", "assets", error);
-            }
-        };
-        let edit = project::edit_project_data_fields_journaled(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            expected,
-            label,
-            edits,
-        );
-        self.record_asset_edit(
+        let edit = self.edit_context().project(|service, state| {
+            project::edit_project_data_fields_journaled(service, state, asset_id, expected, label, edits)
+        });
+        self.commit_asset_operation(
             edit,
+            &ASSET_EDIT_REFRESH_HINTS,
             format!("{label}."),
             format!("{label} changed nothing."),
             "Asset field edit failed",
+            |_| {},
         )
     }
 
     /// Journal an asset source edit for undo/redo, or report why it failed.
-    fn record_asset_edit(
+    fn commit_asset_operation(
         &mut self,
         edit: Result<project::AssetFilesystemOperation, project::EditorProjectError>,
+        refresh_hints: &[EditorRefreshHint],
         succeeded: String,
         unchanged: String,
         failed: &str,
+        on_effect: impl FnOnce(&mut EditorSession),
     ) -> EditorCommandResult {
-        let operation = match edit {
-            Ok(operation) => operation,
-            Err(err) => return self.report_project_error(failed, "assets", err),
-        };
-        let refresh_hints = vec![
-            EditorRefreshHint::World,
-            EditorRefreshHint::Assets,
-            EditorRefreshHint::Inspector,
-            EditorRefreshHint::Console,
-            EditorRefreshHint::History,
-        ];
-        if operation.has_effect() {
-            self.record_asset_operation(operation);
-            EditorCommandResult::succeeded(succeeded, "assets", refresh_hints)
-        } else {
-            EditorCommandResult::no_op(unchanged, "assets", refresh_hints)
-        }
+        self.edit_context()
+            .commit_with(
+                edit.map(|operation| (operation, ())),
+                "assets",
+                refresh_hints,
+                |_, ()| (succeeded, unchanged),
+                |session, ()| on_effect(session),
+                |session, err| session.report_project_error(failed, "assets", err),
+            )
+            .0
     }
 
     pub fn open_selected_asset(&mut self) -> EditorCommandResult {

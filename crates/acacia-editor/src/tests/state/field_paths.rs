@@ -1,29 +1,6 @@
-use super::{
-    FieldPathSeg::{Index, Key},
-    array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type, set_field_path_value,
-};
+use super::{array_at_path, default_value_for_type, resolve_leaf_type, set_field_path_value};
 use acacia_api_desc::FieldType;
-
-#[test]
-fn parse_field_path_handles_keys_indices_and_nesting() {
-    assert_eq!(parse_field_path("mesh"), Some(vec![Key("mesh".into())]));
-    assert_eq!(
-        parse_field_path("waypoints[2]"),
-        Some(vec![Key("waypoints".into()), Index(2)])
-    );
-    assert_eq!(
-        parse_field_path("waypoints[2].speed"),
-        Some(vec![Key("waypoints".into()), Index(2), Key("speed".into())])
-    );
-    assert_eq!(
-        parse_field_path("a.b.c"),
-        Some(vec![Key("a".into()), Key("b".into()), Key("c".into())])
-    );
-    // Malformed inputs are rejected rather than silently mis-parsed.
-    for bad in ["", "[0]", ".x", "a.", "a[x]", "a[1"] {
-        assert_eq!(parse_field_path(bad), None, "{bad:?} should not parse");
-    }
-}
+use acacia_editor_protocol::field_path::parse_field_path;
 
 #[test]
 fn set_field_path_value_traverses_existing_tables_and_arrays() {

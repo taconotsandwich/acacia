@@ -4,7 +4,8 @@ use acacia_node::{NodeData, NodeError, ScriptLayerNormalizer, normalize_node_scr
 
 use super::ScriptBehaviorEntry;
 use super::component_tables::script_descriptor_value_to_toml;
-use super::field_path::{FieldPathSeg, default_value_for_type, format_field_path, parse_field_path};
+use super::field_path::default_value_for_type;
+use acacia_editor_protocol::field_path::{FieldPathSeg, format_field_path, parse_field_path};
 
 pub(super) fn script_field_default(field: &FieldDescriptor) -> Value {
     field

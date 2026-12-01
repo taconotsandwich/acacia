@@ -154,7 +154,7 @@ pub(crate) use package_manifest_refresh::{
 #[cfg(test)]
 use paths::apply_asset_file_moves;
 use paths::existing_project_relative_file;
-pub(crate) use paths::registered_asset_source_file;
+pub(crate) use paths::{normalize_asset_labels, registered_asset_source_file};
 pub use paths::{
     normalize_asset_stem, open_project_dir_from_state, registry_source_file, resolve_asset_source_file,
     source_path_from_registry_path, writable_project_relative_file, write_project_file_atomically,

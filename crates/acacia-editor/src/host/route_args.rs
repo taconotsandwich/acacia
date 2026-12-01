@@ -21,6 +21,29 @@ pub fn string_arg(request: &EditorHostRequest, name: &str) -> Result<String, Edi
         })
 }
 
+pub fn string_args<const N: usize>(
+    request: &EditorHostRequest,
+    names: [&str; N],
+) -> Result<[String; N], EditorHostResponse> {
+    let mut values = Vec::with_capacity(N);
+    for name in names {
+        values.push(string_arg(request, name)?);
+    }
+    Ok(values.try_into().expect("string_args preserves length N"))
+}
+
+pub(crate) fn object_arg<'a>(
+    request: &'a EditorHostRequest,
+    name: &str,
+) -> Result<&'a BTreeMap<String, EditorHostValue>, EditorHostResponse> {
+    request.arguments.get(name).and_then(object_field).ok_or_else(|| {
+        EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires object argument '{name}'.", request.api),
+        )
+    })
+}
+
 pub(crate) fn no_world_document_response() -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::State, "No world document is loaded.")
 }

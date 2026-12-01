@@ -6,9 +6,9 @@ use acacia_import::ProjectImportService;
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::material_fields::{MaterialFieldDescriptor, material_fields};
 use crate::state::{
-    ComponentArrayOp, EditorState, default_value_for_type, parse_component_field_value, parse_field_path,
-    resolve_leaf_type,
+    ComponentArrayOp, EditorState, default_value_for_type, parse_component_field_value, resolve_leaf_type,
 };
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 use super::asset_document::AssetDocument;
 use super::data_inspector::{implementer_named, short_type_name};
@@ -226,7 +226,7 @@ fn data_field_type<'a>(schema: &'a DataTypeSchema, field_path: &str) -> Result<&
         field: field_path.to_string(),
     };
     let segments = parse_field_path(field_path).ok_or_else(unknown)?;
-    let (crate::state::FieldPathSeg::Key(root), rest) = segments.split_first().ok_or_else(unknown)? else {
+    let (FieldPathSeg::Key(root), rest) = segments.split_first().ok_or_else(unknown)? else {
         return Err(unknown());
     };
     let descriptor = schema

@@ -1,9 +1,10 @@
 use super::component_tables::seed_script_table;
-use super::field_path::{FieldPathSeg, field_path_value, parse_field_path, set_field_path_value};
+use super::field_path::{field_path_value, set_field_path_value};
 use super::field_values::invalid_script_field;
 use super::reference_field_commands::{restore_missing_baseline_refs, role_path_belongs_to_root};
 use super::script_field_defaults::{rename_former_script_keys, script_field_value};
 use super::{EditorState, EditorStateError};
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 impl EditorState {
     pub(super) fn try_revert_instance_script_field(

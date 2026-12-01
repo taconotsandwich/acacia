@@ -66,12 +66,12 @@ const WAVES: &str = "type = \"WaveData\"\n\
 fn wave_value(source: &Path, path: &str) -> acacia_binary::Value {
     let text = std::fs::read_to_string(source).unwrap();
     let table: acacia_binary::Table = toml::from_str(&text).unwrap();
-    let segments = crate::state::parse_field_path(path).unwrap();
+    let segments = acacia_editor_protocol::field_path::parse_field_path(path).unwrap();
     let mut value = acacia_binary::Value::Table(table);
     for segment in segments {
         value = match segment {
-            crate::state::FieldPathSeg::Key(key) => value.as_table().unwrap()[&key].clone(),
-            crate::state::FieldPathSeg::Index(index) => value.as_array().unwrap()[index].clone(),
+            acacia_editor_protocol::field_path::FieldPathSeg::Key(key) => value.as_table().unwrap()[&key].clone(),
+            acacia_editor_protocol::field_path::FieldPathSeg::Index(index) => value.as_array().unwrap()[index].clone(),
         };
     }
     value

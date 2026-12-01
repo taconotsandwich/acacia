@@ -72,7 +72,7 @@ impl AssetEntry {
     }
 
     pub fn with_labels(mut self, labels: Vec<String>) -> Self {
-        self.labels = normalized_labels(labels);
+        self.labels = crate::project::normalize_asset_labels(labels);
         self
     }
 
@@ -85,15 +85,4 @@ impl AssetEntry {
         self.inspector_fields = fields;
         self
     }
-}
-
-fn normalized_labels(labels: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut labels = labels
-        .into_iter()
-        .map(|label| label.trim().to_string())
-        .filter(|label| !label.is_empty())
-        .collect::<Vec<_>>();
-    labels.sort();
-    labels.dedup();
-    labels
 }

@@ -1,3 +1,4 @@
+use super::edit_context::ASSET_EDIT_REFRESH_HINTS;
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, project};
 
 impl EditorSession {
@@ -56,44 +57,23 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
-        let service = match self.project_import_service() {
-            Ok(service) => service,
-            Err(error) => {
-                return self.report_project_error("Node asset edit failed", "assets", error);
-            }
-        };
-        match project::edit_node_asset_node_field_journaled(
-            &service,
-            &mut self.workspace.state,
-            asset_id,
-            node_id,
-            field,
-            value,
-        ) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.record_asset_operation(operation);
-                    EditorCommandResult::succeeded(
+        let outcome = self.edit_context().project(|service, state| {
+            project::edit_node_asset_node_field_journaled(service, state, asset_id, node_id, field, value)
+        });
+        self.edit_context()
+            .commit_with(
+                outcome.map(|operation| (operation, ())),
+                "assets",
+                &ASSET_EDIT_REFRESH_HINTS,
+                |_, ()| {
+                    (
                         format!("Edited Node asset node {node_id}.{field}."),
-                        "assets",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
                         format!("Node asset node {node_id}.{field} already has that value."),
-                        "assets",
-                        refresh_hints,
                     )
-                }
-            }
-            Err(err) => self.report_project_error("Node asset edit failed", "assets", err),
-        }
+                },
+                |_, ()| {},
+                |session, err| session.report_project_error("Node asset edit failed", "assets", err),
+            )
+            .0
     }
 }

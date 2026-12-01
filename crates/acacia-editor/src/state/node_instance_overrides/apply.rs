@@ -1,3 +1,4 @@
+use crate::state::reference_field_commands::DescriptorOwnerKind;
 use acacia_node::node_instance::OverrideDelta;
 use acacia_node::{NodeFile, TransformData2D, TransformData3D};
 use std::collections::HashSet;
@@ -69,22 +70,27 @@ pub(in crate::state) fn apply_node_asset_overrides_to_node_file(
     }
 
     if let Some(structural) = overrides.get("structural").and_then(acacia_binary::Value::as_table) {
-        apply_removed_components(node_asset, *root_id, structural);
-        apply_removed_scripts(node_asset, *root_id, structural);
+        apply_removed_owners(node_asset, *root_id, structural, DescriptorOwnerKind::Component);
+        apply_removed_owners(node_asset, *root_id, structural, DescriptorOwnerKind::Script);
         apply_removed_nodes(node_asset, structural);
     }
 
     Ok(())
 }
 
-fn apply_removed_scripts(node_asset: &mut NodeFile, root_id: Uuid, structural: &acacia_binary::Table) {
+fn apply_removed_owners(
+    node_asset: &mut NodeFile,
+    root_id: Uuid,
+    structural: &acacia_binary::Table,
+    kind: DescriptorOwnerKind,
+) {
     let Some(removed) = structural
-        .get("removed_scripts")
+        .get(kind.removed_section())
         .and_then(acacia_binary::Value::as_table)
     else {
         return;
     };
-    for (node_key, scripts) in removed {
+    for (node_key, owners) in removed {
         let node_id = if node_key == "self" {
             Some(root_id)
         } else {
@@ -96,11 +102,15 @@ fn apply_removed_scripts(node_asset: &mut NodeFile, root_id: Uuid, structural: &
         let Some(node) = node_asset.nodes.iter_mut().find(|node| node.id == node_id) else {
             continue;
         };
-        let Some(scripts) = scripts.as_array() else {
+        let Some(owners) = owners.as_array() else {
             continue;
         };
-        for script in scripts.iter().filter_map(acacia_binary::Value::as_str) {
-            node.scripts.remove(script);
+        let target = match kind {
+            DescriptorOwnerKind::Component => &mut node.components,
+            DescriptorOwnerKind::Script => &mut node.scripts,
+        };
+        for owner in owners.iter().filter_map(acacia_binary::Value::as_str) {
+            target.remove(owner);
         }
     }
 }
@@ -114,34 +124,6 @@ fn merge_value_table(target: &mut acacia_binary::Table, delta: &acacia_binary::T
             _ => {
                 target.insert(key.clone(), value.clone());
             }
-        }
-    }
-}
-
-fn apply_removed_components(node_asset: &mut NodeFile, root_id: Uuid, structural: &acacia_binary::Table) {
-    let Some(removed) = structural
-        .get("removed_components")
-        .and_then(acacia_binary::Value::as_table)
-    else {
-        return;
-    };
-    for (node_key, components) in removed {
-        let node_id = if node_key == "self" {
-            Some(root_id)
-        } else {
-            node_key.parse::<Uuid>().ok()
-        };
-        let Some(node_id) = node_id else {
-            continue;
-        };
-        let Some(node) = node_asset.nodes.iter_mut().find(|node| node.id == node_id) else {
-            continue;
-        };
-        let Some(components) = components.as_array() else {
-            continue;
-        };
-        for component in components.iter().filter_map(acacia_binary::Value::as_str) {
-            node.components.remove(component);
         }
     }
 }

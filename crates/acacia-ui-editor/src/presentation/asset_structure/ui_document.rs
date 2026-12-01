@@ -1,3 +1,4 @@
+use acacia_editor::presentation::asset_structure::selected_structure_row;
 use acacia_editor::presentation::hierarchy::HierarchyRow;
 use std::collections::HashSet;
 
@@ -7,10 +8,9 @@ pub fn selected_ui_structure_row(
     asset_id: &str,
     requested_element_id: &str,
 ) -> String {
-    if requested_asset_id == asset_id && outline.iter().any(|row| row.id == requested_element_id) {
-        return requested_element_id.to_string();
-    }
-    String::new()
+    selected_structure_row(outline, requested_asset_id, asset_id, requested_element_id, |row| {
+        &row.id
+    })
 }
 
 pub fn flatten_ui_structure(

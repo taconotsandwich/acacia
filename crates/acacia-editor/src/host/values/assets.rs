@@ -17,7 +17,7 @@ pub(crate) fn asset_preview_dimensions(
     snapshot: &EditorPanelSnapshot,
     asset: &AssetEntry,
 ) -> Result<Option<(u32, u32)>, EditorHostResponse> {
-    if !is_preview_image_path(&asset.path) {
+    if !crate::authoring_source::is_image_path(&asset.path) {
         return Ok(None);
     }
     if snapshot.project_path.is_empty() {
@@ -37,14 +37,6 @@ pub(crate) fn asset_preview_dimensions(
             ),
         )
     })
-}
-
-pub(crate) fn is_preview_image_path(path: &str) -> bool {
-    let path = path.split('#').next().unwrap_or(path);
-    matches!(
-        path.rsplit('.').next().map(str::to_ascii_lowercase).as_deref(),
-        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr")
-    )
 }
 
 pub(crate) fn asset_source_file(snapshot: &EditorPanelSnapshot, asset_path: &str) -> PathBuf {

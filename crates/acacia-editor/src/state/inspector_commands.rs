@@ -10,6 +10,7 @@ use super::node_instance_overrides::{
     set_override_refs, v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
+use super::reference_field_commands::ReferenceFieldOwner;
 use super::requirements::with_requirements;
 use super::{
     EditorState, EditorStateError, Node, NodeDimension, component_attaches_to, component_dimension_label,
@@ -24,15 +25,7 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
         // A node instance's root and members are expanded from its source, so
         // what they hold is the source's node with the instance's overrides.
-        let instance = self.expansion.contains_key(node_id);
-        let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
-        let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let (instance, node) = self.resolve_owner_attach_target(node_id)?;
         // Enforce the dimension rule even when the picker filter is bypassed (a
         // direct session call, an automation, a stale UI): a `Requires2D`/
         // `Requires3D` component lands only on a matching node, and a general node
@@ -71,45 +64,20 @@ impl EditorState {
             acacia_binary::Value::Table(component_default_table(&descriptor)),
         );
         let added = self.add_missing_requirements(&mut next_node, &descriptor)?;
-        self.sweep_unreachable_references(&mut next_node)
-            .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;
-        next_node.refresh_inspector_fields();
-
         let label_name = node.label_for_status();
-        let mut after = self.current_world_state();
-        if instance {
-            let (root, overrides) = Self::instance_overrides_holding(
-                &self.nodes,
-                &self.expansion,
-                node_id,
-                &node,
-                &next_node,
-                &descriptor.name,
-            )?;
-            after.nodes[root].overrides = overrides;
-            after.nodes[root].refresh_inspector_fields();
-        } else {
-            let index = self
-                .nodes
-                .iter()
-                .position(|node| node.id == node_id)
-                .expect("the node was found among the world's nodes");
-            after.nodes[index] = next_node;
-        }
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!(
-            "Attached {} to {label_name}{}.",
-            descriptor.display_name,
-            with_requirements(&added)
-        );
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Attach {} to {label_name}", descriptor.display_name),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_owner_attach(
+            node_id,
+            instance,
+            &node,
+            next_node,
+            ReferenceFieldOwner::Component(&descriptor.name),
+            format!("Attach {} to {label_name}", descriptor.display_name),
+            format!(
+                "Attached {} to {label_name}{}.",
+                descriptor.display_name,
+                with_requirements(&added)
+            ),
+        )
     }
 
     /// The overrides of the node instance holding `node_id` in the world of
@@ -188,36 +156,22 @@ impl EditorState {
         if self.try_remove_instance_component_with_reference_graph(node_id, &descriptor.name)? {
             return Ok(());
         }
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let index = self.resolve_world_node_index(node_id)?;
         if !self.nodes[index].components.contains_key(&descriptor.name) {
             return Err(EditorStateError::ComponentNotAttached(descriptor.name));
         }
 
         let mut next_node = self.nodes[index].clone();
         next_node.components.remove(&descriptor.name);
-        self.sweep_unreachable_references(&mut next_node)
-            .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;
-        next_node.refresh_inspector_fields();
-
         let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Removed {} from {label_name}.", descriptor.display_name);
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Remove {} from {label_name}", descriptor.display_name),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_world_owner_edit(
+            node_id,
+            index,
+            next_node,
+            ReferenceFieldOwner::Component(&descriptor.name),
+            format!("Remove {} from {label_name}", descriptor.display_name),
+            format!("Removed {} from {label_name}.", descriptor.display_name),
+        )
     }
 
     pub fn reset_component_on_node(&mut self, node_id: &str, component: &str) -> Result<(), EditorStateError> {
@@ -234,13 +188,7 @@ impl EditorState {
         if self.try_reset_instance_component_with_reference_graph(node_id, &descriptor.name, instance_reset)? {
             return Ok(());
         }
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let index = self.resolve_world_node_index(node_id)?;
         if !self.nodes[index].components.contains_key(&descriptor.name) {
             return Err(EditorStateError::ComponentNotAttached(descriptor.name.clone()));
         }
@@ -250,19 +198,109 @@ impl EditorState {
             descriptor.name.clone(),
             acacia_binary::Value::Table(component_default_table(&descriptor)),
         );
+        let label_name = self.nodes[index].label_for_status();
+        self.commit_world_owner_edit(
+            node_id,
+            index,
+            next_node,
+            ReferenceFieldOwner::Component(&descriptor.name),
+            format!("Reset {} on {label_name}", descriptor.display_name),
+            format!("Reset {} on {label_name}.", descriptor.display_name),
+        )
+    }
+
+    pub(super) fn resolve_owner_attach_target(&mut self, node_id: &str) -> Result<(bool, Node), EditorStateError> {
+        let instance = self.expansion.contains_key(node_id);
+        let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
+        let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        Ok((instance, node))
+    }
+
+    pub(super) fn resolve_world_node_index(&mut self, node_id: &str) -> Result<usize, EditorStateError> {
+        if let Some(index) = self.nodes.iter().position(|node| node.id == node_id) {
+            return Ok(index);
+        }
+        self.console_entries.push(ConsoleEntry::warn(
+            format!("Node '{node_id}' no longer exists."),
+            "inspector",
+        ));
+        Err(EditorStateError::InvalidNodeId(node_id.to_string()))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn commit_owner_attach(
+        &mut self,
+        node_id: &str,
+        instance: bool,
+        before_node: &Node,
+        mut next_node: Node,
+        owner: ReferenceFieldOwner<'_>,
+        label: String,
+        viewport_status: String,
+    ) -> Result<(), EditorStateError> {
         self.sweep_unreachable_references(&mut next_node)
-            .map_err(|message| invalid_component_input(&descriptor.name, "", "", message))?;
+            .map_err(|message| owner.invalid("", "", message))?;
         next_node.refresh_inspector_fields();
 
-        let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
+        if instance {
+            let (root, overrides) = Self::instance_overrides_holding(
+                &self.nodes,
+                &self.expansion,
+                node_id,
+                before_node,
+                &next_node,
+                owner.name(),
+            )?;
+            after.nodes[root].overrides = overrides;
+            after.nodes[root].refresh_inspector_fields();
+        } else {
+            let index = self
+                .nodes
+                .iter()
+                .position(|node| node.id == node_id)
+                .expect("the node was found among the world's nodes");
+            after.nodes[index] = next_node;
+        }
         after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Reset {} on {label_name}.", descriptor.display_name);
+        after.viewport_status = viewport_status;
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Reset {} on {label_name}", descriptor.display_name),
+            label,
+            before: self.current_world_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    pub(super) fn commit_world_owner_edit(
+        &mut self,
+        node_id: &str,
+        index: usize,
+        mut next_node: Node,
+        owner: ReferenceFieldOwner<'_>,
+        label: String,
+        viewport_status: String,
+    ) -> Result<(), EditorStateError> {
+        self.sweep_unreachable_references(&mut next_node)
+            .map_err(|message| owner.invalid("", "", message))?;
+        next_node.refresh_inspector_fields();
+
+        let mut after = self.current_world_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = viewport_status;
+
+        self.execute_command(EditorCommand::World {
+            transaction_id: crate::EditorTransactionId::new(),
+            label,
             before: self.current_world_state(),
             after,
         });

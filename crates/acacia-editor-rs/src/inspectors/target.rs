@@ -1,3 +1,4 @@
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
@@ -27,13 +28,13 @@ impl InspectorTarget {
         Ok(Self { values, edits: vec![] })
     }
     pub fn path(&self, field: &str) -> Result<String, String> {
-        segments(field)?;
+        parse_target_path(field)?;
         Ok(field.into())
     }
     pub fn get<T: DeserializeOwned>(&self, field: &str) -> Result<T, String> {
         let mut value = &self.values;
-        for segment in segments(field)? {
-            value = segment.get(value).ok_or_else(|| missing(field))?;
+        for segment in parse_target_path(field)? {
+            value = segment_get(&segment, value).ok_or_else(|| missing(field))?;
         }
         serde_json::from_value(value.clone()).map_err(|error| error.to_string())
     }
@@ -48,8 +49,8 @@ impl InspectorTarget {
             _ => return Err("Inspector targets set scalar, enum and vector values".into()),
         };
         let mut target = &mut self.values;
-        for segment in segments(field)? {
-            target = segment.get_mut(target).ok_or_else(|| missing(field))?;
+        for segment in parse_target_path(field)? {
+            target = segment_get_mut(&segment, target).ok_or_else(|| missing(field))?;
         }
         *target = value;
         self.edits.retain(|edit| edit["path"] != field);
@@ -58,50 +59,26 @@ impl InspectorTarget {
     }
 }
 
-enum Segment {
-    Name(String),
-    Index(usize),
-}
-impl Segment {
-    fn get<'a>(&self, value: &'a Value) -> Option<&'a Value> {
-        match self {
-            Self::Name(name) => value.get(name),
-            Self::Index(index) => value.get(*index),
-        }
-    }
-    fn get_mut<'a>(&self, value: &'a mut Value) -> Option<&'a mut Value> {
-        match self {
-            Self::Name(name) => value.get_mut(name),
-            Self::Index(index) => value.get_mut(*index),
-        }
+fn segment_get<'a>(segment: &FieldPathSeg, value: &'a Value) -> Option<&'a Value> {
+    match segment {
+        FieldPathSeg::Key(name) => value.get(name),
+        FieldPathSeg::Index(index) => value.get(*index),
     }
 }
+
+fn segment_get_mut<'a>(segment: &FieldPathSeg, value: &'a mut Value) -> Option<&'a mut Value> {
+    match segment {
+        FieldPathSeg::Key(name) => value.get_mut(name),
+        FieldPathSeg::Index(index) => value.get_mut(*index),
+    }
+}
+
 fn missing(field: &str) -> String {
     format!("The component has no serialized field '{field}'")
 }
-fn segments(field: &str) -> Result<Vec<Segment>, String> {
-    let invalid = || format!("Invalid property path '{field}'");
-    let mut rest = field;
-    let mut result = vec![];
-    loop {
-        let end = rest.find(['.', '[']).unwrap_or(rest.len());
-        let name = &rest[..end];
-        if name.is_empty() || name.trim() != name || name.contains(']') {
-            return Err(invalid());
-        }
-        result.push(Segment::Name(name.into()));
-        rest = &rest[end..];
-        while let Some(indexed) = rest.strip_prefix('[') {
-            let end = indexed.find(']').ok_or_else(invalid)?;
-            let index = indexed[..end].parse::<usize>().map_err(|_| invalid())?;
-            result.push(Segment::Index(index));
-            rest = &indexed[end + 1..];
-        }
-        if rest.is_empty() {
-            return Ok(result);
-        }
-        rest = rest.strip_prefix('.').ok_or_else(invalid)?;
-    }
+
+fn parse_target_path(field: &str) -> Result<Vec<FieldPathSeg>, String> {
+    parse_field_path(field).ok_or_else(|| format!("Invalid property path '{field}'"))
 }
 
 #[cfg(test)]

@@ -1,18 +1,18 @@
 use acacia_api_desc::FieldType;
 
 use super::command_state::EditorCommand;
+use super::component_field_commands::apply_owner_array_op;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_to_range;
-use super::field_path::{
-    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value,
-};
+use super::field_path::{ComponentArrayOp, array_at_path, resolve_leaf_type, set_field_path_value};
 use super::field_values::{invalid_script_field, parse_component_field_value, parse_script_field_value};
+use super::reference_field_commands::ReferenceFieldOwner;
 use super::script_field_defaults::{
     canonicalize_script_path, canonicalize_script_segments, find_script_field, materialize_script_path,
     normalize_script_table,
 };
 use super::{EditorState, EditorStateError, Node};
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 /// One parsed edit of a script field.
 pub(super) struct ScriptFieldEdit {
@@ -34,12 +34,7 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        if self.selected_node_id.is_empty() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Select a node before editing scripts.", "inspector"));
-            return Err(EditorStateError::NoSelectedNode);
-        }
-        let node_id = self.selected_node_id.clone();
+        let node_id = self.selected_node_id_or_warn("Select a node before editing scripts.")?;
         self.set_node_script_field(&node_id, script, field, value)
     }
 
@@ -289,12 +284,7 @@ impl EditorState {
         path: &str,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
-        if self.selected_node_id.is_empty() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Select a node before editing scripts.", "inspector"));
-            return Err(EditorStateError::NoSelectedNode);
-        }
-        let node_id = self.selected_node_id.clone();
+        let node_id = self.selected_node_id_or_warn("Select a node before editing scripts.")?;
         self.mutate_node_script_array(&node_id, script, path, op)
     }
 
@@ -376,22 +366,7 @@ impl EditorState {
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             let array =
                 array_at_path(table, &segments).map_err(|message| invalid_script_field(script, path, "", message))?;
-            match op {
-                ComponentArrayOp::Insert => array.push(default_value_for_type(&element_ty)),
-                ComponentArrayOp::Remove(i) => {
-                    if i >= array.len() {
-                        return Err(invalid_script_field(script, path, "", "array index out of bounds"));
-                    }
-                    array.remove(i);
-                }
-                ComponentArrayOp::Move { from, to } => {
-                    if from >= array.len() || to >= array.len() {
-                        return Err(invalid_script_field(script, path, "", "array index out of bounds"));
-                    }
-                    let value = array.remove(from);
-                    array.insert(to, value);
-                }
-            }
+            apply_owner_array_op(array, &element_ty, ReferenceFieldOwner::Script(script), path, op)?;
         }
         self.commit_script_field_edit(&node, next_node, script, path, "Edit")
     }

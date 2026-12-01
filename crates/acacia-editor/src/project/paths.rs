@@ -224,7 +224,7 @@ pub(super) fn normalize_asset_path(path: &str) -> Result<String, EditorProjectEr
     Ok(normalized)
 }
 
-pub(super) fn normalize_asset_labels(labels: Vec<String>) -> Vec<String> {
+pub(crate) fn normalize_asset_labels(labels: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut labels = labels
         .into_iter()
         .map(|label| label.trim().to_string())

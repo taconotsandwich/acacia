@@ -15,8 +15,7 @@ use acacia_script_fields::{
 
 use super::command_state::EditorCommand;
 use super::field_path::{
-    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value,
+    ComponentArrayOp, array_at_path, default_value_for_type, resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{invalid_component_input, invalid_script_field};
 use super::node_instance_overrides::{
@@ -27,6 +26,7 @@ use super::node_instance_overrides::{
 use super::node_instances::ExpansionMeta;
 use super::script_field_defaults::{canonical_script_field_path, materialize_script_path, rename_former_script_keys};
 use super::{DISABLED_COMPONENT_KEY, EditorState, EditorStateError};
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 #[path = "reference_field_commands/graph.rs"]
 mod graph;
@@ -96,27 +96,64 @@ impl SerializedReferenceEditorMetadata {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::state) enum DescriptorOwnerKind {
+    Component,
+    Script,
+}
+
+impl DescriptorOwnerKind {
+    pub(in crate::state) fn is_script(self) -> bool {
+        matches!(self, Self::Script)
+    }
+
+    pub(in crate::state) fn section(self) -> &'static str {
+        match self {
+            Self::Component => "components",
+            Self::Script => "scripts",
+        }
+    }
+
+    pub(in crate::state) fn removed_section(self) -> &'static str {
+        match self {
+            Self::Component => "removed_components",
+            Self::Script => "removed_scripts",
+        }
+    }
+
+    pub(in crate::state) fn owner_map(self, node: &super::Node) -> &acacia_binary::Table {
+        match self {
+            Self::Component => &node.components,
+            Self::Script => &node.scripts,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
-enum ReferenceFieldOwner<'a> {
+pub(in crate::state) enum ReferenceFieldOwner<'a> {
     Component(&'a str),
     Script(&'a str),
 }
 
 impl ReferenceFieldOwner<'_> {
-    fn name(&self) -> &str {
+    pub(in crate::state) fn kind(&self) -> DescriptorOwnerKind {
+        match self {
+            Self::Component(_) => DescriptorOwnerKind::Component,
+            Self::Script(_) => DescriptorOwnerKind::Script,
+        }
+    }
+
+    pub(in crate::state) fn name(&self) -> &str {
         match self {
             Self::Component(name) | Self::Script(name) => name,
         }
     }
 
-    fn section(&self) -> &'static str {
-        match self {
-            Self::Component(_) => "components",
-            Self::Script(_) => "scripts",
-        }
+    pub(in crate::state) fn section(&self) -> &'static str {
+        self.kind().section()
     }
 
-    fn invalid(&self, field: &str, value: &str, message: impl Into<String>) -> EditorStateError {
+    pub(in crate::state) fn invalid(&self, field: &str, value: &str, message: impl Into<String>) -> EditorStateError {
         match self {
             Self::Component(component) => invalid_component_input(component, field, value, message),
             Self::Script(script) => invalid_script_field(script, field, value, message),

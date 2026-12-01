@@ -31,7 +31,7 @@ mod component_editor_guis;
 #[path = "session/component_editors.rs"]
 mod component_editors;
 mod domains;
-mod edit_context;
+pub mod edit_context;
 #[path = "session/extensions.rs"]
 mod extensions;
 #[path = "session/file_facts.rs"]

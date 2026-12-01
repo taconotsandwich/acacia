@@ -5,7 +5,7 @@
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use crate::settings_fields::absent_settings_value;
-use crate::state::{FieldPathSeg, parse_field_path};
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 /// One edit of the value or the array at a field path.
 #[derive(Clone, Debug, PartialEq)]

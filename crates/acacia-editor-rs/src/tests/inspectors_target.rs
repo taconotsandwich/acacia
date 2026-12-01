@@ -9,5 +9,10 @@ fn target_paths_read_and_replace_nested_members_and_list_elements_without_partia
     assert!(target.set("settings.points[4]", [7, 8, 9]).is_err());
     assert!(target.set("Count", f32::NAN).is_err());
     assert_eq!(target.get::<[i32; 3]>("settings.points[0]").unwrap(), [4, 5, 6]);
+    assert_eq!(target.get::<i32>("settings.points[0][2]").unwrap(), 6);
+    assert_eq!(
+        target.path("settings..points").unwrap_err(),
+        "Invalid property path 'settings..points'"
+    );
     assert_eq!(target.edits.len(), 1);
 }
