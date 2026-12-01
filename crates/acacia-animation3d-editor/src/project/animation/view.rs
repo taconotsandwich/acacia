@@ -9,7 +9,9 @@ mod sprite_view;
 use sprite_view::{selected_sprite_animation_clip_view, sprite_animation_clip_inspector_fields};
 
 use super::super::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
-use acacia_editor::project::{key_value_text, open_project_dir_from_state, read_data_document, trim_float};
+use acacia_editor::project::{
+    key_value_text, open_project_dir_from_state, read_data_document, timeline_number, timeline_number_f64, trim_float,
+};
 
 pub(in crate::project) fn animation_clip_inspector_fields(
     project_dir: &Path,
@@ -75,20 +77,6 @@ fn toml_scalar_string(value: Option<&acacia_binary::Value>) -> String {
 
 fn format_seconds(value: f64) -> String {
     format!("{} s", trim_float(value))
-}
-
-fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
-    value
-        .and_then(acacia_binary::Value::as_float)
-        .or_else(|| value.and_then(acacia_binary::Value::as_integer).map(|v| v as f64))
-        .unwrap_or(0.0)
-}
-
-/// `f32` view of [`timeline_number_f64`], for the panel's lane layout (Slint
-/// `float` is 32-bit). The inspector formats from the `f64` so the displayed
-/// duration always matches the value authored on disk.
-pub(super) fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
-    timeline_number_f64(value) as f32
 }
 
 fn animation_clip3d_curve_keys(

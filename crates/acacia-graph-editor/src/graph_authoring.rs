@@ -112,8 +112,10 @@ impl GraphViewState {
     }
 
     pub fn set_viewport(&mut self, pan: [f32; 2], zoom: f32) {
-        self.pan = pan;
-        self.zoom = zoom.clamp(0.2, 4.0);
+        let mut viewport = acacia_graph_view::geometry::GraphViewport::new(self.pan, self.zoom);
+        viewport.set_clamped(pan, zoom, 0.2, 4.0);
+        self.pan = viewport.pan;
+        self.zoom = viewport.zoom;
     }
 
     /// Stand in `region`, restoring how the view stood there when it left.

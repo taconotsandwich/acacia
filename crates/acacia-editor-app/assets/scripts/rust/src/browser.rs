@@ -119,20 +119,40 @@ pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
         .join("\n")
 }
 
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+pub(crate) fn handle_tree_panel_action(
+    event: &UiActionEvent,
+    session: &SessionHandle,
+    filter_id: &str,
+    disclosure_id: &str,
+    set_filter: fn(&mut acacia_editor::session::EditorSession, String),
+    toggle_disclosure: fn(&mut acacia_editor::session::EditorSession, &str),
+) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        ("hierarchy-filter", UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
+        (id, UiActionPayloadData::Value(_)) if id == filter_id && event.changed() == Some(UiPropertyId::TEXT) => {
             let text = event.text()?.to_owned();
-            session.with_session(move |session| session.presentation_mut().hierarchy.filter = text)?;
+            session.with_session(move |session| set_filter(session, text))?;
         }
         // The chevron folds its row, as Slint's DisclosureChevron does.
-        ("hierarchy-disclosure", UiActionPayloadData::Pointer(pointer))
-            if event.what() == (UiEventId::Click, UiEventPhase::End) && pointer.button == UiPointerButton::Primary =>
+        (id, UiActionPayloadData::Pointer(pointer))
+            if id == disclosure_id
+                && event.what() == (UiEventId::Click, UiEventPhase::End)
+                && pointer.button == UiPointerButton::Primary =>
         {
             let key = event.item_text_key()?.to_owned();
-            session.with_session(move |session| session.presentation_mut().hierarchy.toggle(&key))?;
+            session.with_session(move |session| toggle_disclosure(session, &key))?;
         }
         _ => return None,
     }
     Some(Ok(()))
+}
+
+pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
+    handle_tree_panel_action(
+        event,
+        session,
+        "hierarchy-filter",
+        "hierarchy-disclosure",
+        |session, text| session.presentation_mut().hierarchy.filter = text,
+        |session, key| session.presentation_mut().hierarchy.toggle(key),
+    )
 }

@@ -4,11 +4,10 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_ui::{
-    collection_elements::SetStyle,
     elements::Elements,
     presentation::{flag, text},
 };
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 use std::collections::BTreeMap;
 
@@ -343,13 +342,7 @@ impl Timeline {
     }
 }
 
-fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id(name).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
-    );
-}
+use acacia_editor_ui::presentation::set_px as style;
 
 fn bounded_pixels(seconds: f64, scale: f32) -> f32 {
     (seconds * f64::from(scale)).clamp(-f64::from(f32::MAX) / 4., f64::from(f32::MAX) / 4.) as f32

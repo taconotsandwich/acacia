@@ -3,14 +3,13 @@ use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, arena_str};
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationSnapshot};
 use std::collections::BTreeMap;
 
-use crate::collection_elements::{CollectionElements, SetStyle};
+use crate::collection_elements::CollectionElements;
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
 
@@ -280,13 +279,7 @@ impl Activity {
             let Some(share) = progress.get(key) else {
                 return false;
             };
-            commands.set(
-                fill,
-                acacia_ui_style::longhand_id("width").unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
-                    *share,
-                ))),
-            );
+            crate::presentation::set_percent(commands, fill, "width", *share);
             true
         });
         use acacia_editor::presentation::activity::{input_debugger_rows, input_debugger_status, input_trace_rows};

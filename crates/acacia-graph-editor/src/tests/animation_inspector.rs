@@ -536,8 +536,7 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
     let assets = Assets::new();
     let editor = Editor::answering(reading("preview:4", true, &assets));
     let window = AnimationInspector {
-        inspection: read(&editor),
-        ..AnimationInspector::default()
+        core: crate::inspector_lines::InspectorWindowCore::new(read(&editor)),
     };
     let embedded = EDITOR_PACKAGE_ASSETS
         .iter()
@@ -555,7 +554,7 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
         .map(|id| document.string(id))
         .collect::<Vec<_>>();
 
-    let lines = window.lines();
+    let lines = AnimationInspector::lines(&window.core.inspection);
     for (element, _) in &lines {
         assert!(ids.contains(&element.as_str()), "{element} is not in the document");
     }
@@ -568,8 +567,8 @@ fn the_document_holds_a_line_for_every_line_the_window_draws() {
     };
     assert_eq!(shown("status"), "Previewing, frame 12");
     assert_eq!(shown("state-1"), "Play Jump");
-    assert_eq!(shown("playback-0"), window.inspection.playback()[0].text);
-    assert_eq!(shown("blending-3"), window.inspection.blending()[3].text);
-    assert_eq!(shown("pose-1"), window.inspection.pose_graph()[1].text);
-    assert_eq!(shown("history-0"), window.inspection.history()[0].text);
+    assert_eq!(shown("playback-0"), window.core.inspection.playback()[0].text);
+    assert_eq!(shown("blending-3"), window.core.inspection.blending()[3].text);
+    assert_eq!(shown("pose-1"), window.core.inspection.pose_graph()[1].text);
+    assert_eq!(shown("history-0"), window.core.inspection.history()[0].text);
 }

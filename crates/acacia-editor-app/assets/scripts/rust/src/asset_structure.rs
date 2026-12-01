@@ -3,9 +3,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
-};
+use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
@@ -156,21 +154,14 @@ pub fn publish(
 }
 
 pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
-    match (event.authored_id(), event.payload()?) {
-        ("structure-filter", UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
-            let text = event.text()?.to_owned();
-            session.with_session(move |session| session.presentation_mut().asset_structure.filter = text)?;
-        }
-        // The chevron folds its row, as Slint's DisclosureChevron does.
-        ("structure-disclosure", UiActionPayloadData::Pointer(pointer))
-            if event.what() == (UiEventId::Click, UiEventPhase::End) && pointer.button == UiPointerButton::Primary =>
-        {
-            let key = event.item_text_key()?.to_owned();
-            session.with_session(move |session| session.presentation_mut().asset_structure.toggle(&key))?;
-        }
-        _ => return None,
-    }
-    Some(Ok(()))
+    crate::browser::handle_tree_panel_action(
+        event,
+        session,
+        "structure-filter",
+        "structure-disclosure",
+        |session, text| session.presentation_mut().asset_structure.filter = text,
+        |session, key| session.presentation_mut().asset_structure.toggle(key),
+    )
 }
 
 /// Escape in the filter lets go of the keyboard and keeps the filter, as

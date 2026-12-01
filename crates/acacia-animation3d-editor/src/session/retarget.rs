@@ -1,103 +1,142 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
+use acacia_import::ProjectImportService;
 
 use crate::project;
 use crate::retarget_authoring::{
     RetargetAuthoringError, RetargetEditorSession, RetargetEditorSnapshot, RetargetMapDocument, RetargetMapEdit,
     RetargetMotionPreview,
 };
-use acacia_editor::project::EditorProjectError;
+use acacia_editor::project::AssetFilesystemOperation;
 use acacia_editor::session::{
-    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
-    PreviewHooks, PreviewPrompt, PreviewSubject, project_error_kind,
+    EditorCommandErrorKind, EditorCommandResult, EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks,
+    PreviewPrompt,
 };
-use acacia_editor::state::{EditorPanelSnapshot, SkeletonPoseView};
+use acacia_editor::state::{EditorPanelSnapshot, EditorState, SkeletonPoseView};
 
-const REFRESH: &[EditorRefreshHint] = &[
-    EditorRefreshHint::Assets,
-    EditorRefreshHint::Inspector,
-    EditorRefreshHint::Console,
-    EditorRefreshHint::History,
-];
+use super::draft::{
+    DraftPreviewSpec, apply_draft, base_project_error_kind, check_draft as check_session_draft, close_draft,
+    create_draft_with, draft_apply, draft_on_event, draft_project, draft_ref, draft_snapshot, draft_success,
+    draft_unsaved, edit_draft, edit_draft_with_message, has_unsaved_draft, open_draft, redo_draft, reload_draft,
+    report_draft_error, undo_draft, with_draft_action,
+};
 
 #[cfg(test)]
 #[path = "../tests/session/retarget.rs"]
 mod tests;
 
+impl DraftPreviewSpec for RetargetEditorSession {
+    type Document = RetargetMapDocument;
+    type Snapshot = RetargetEditorSnapshot;
+    type CheckOutput = DraftCheck;
+    type Error = RetargetAuthoringError;
+
+    const PREVIEW_KIND: &'static str = "retarget";
+    const TOPIC: &'static str = "retarget";
+    const UNSAVED_TITLE: &'static str = "Unapplied Retarget Map";
+    const UNSAVED_DESCRIPTION: &'static str = "Apply the retarget draft? No discards it; Cancel keeps editing.";
+    const UNSAVED_SOURCE_WARN: &'static str =
+        "The retarget source changed. The unsaved draft was retained; reload it before applying.";
+    const ALREADY_OPEN_MESSAGE: &'static str = "Retarget map is already open.";
+    const OPENED_MESSAGE: &'static str = "Opened retarget map.";
+    const UPDATED_MESSAGE: &'static str = "Updated retarget draft.";
+    const UNDONE_MESSAGE: &'static str = "Undid retarget draft edit.";
+    const REDONE_MESSAGE: &'static str = "Redid retarget draft edit.";
+    const RELOADED_MESSAGE: &'static str = "Reloaded retarget map.";
+    const CLOSED_MESSAGE: &'static str = "Closed retarget map.";
+    const APPLIED_MESSAGE: &'static str = "Applied retarget map.";
+    const CHECK_SOURCE_BEFORE_DIRTY_WARN: bool = true;
+
+    fn new_session(asset_id: AssetId, path: PathBuf, document: Self::Document) -> Self {
+        Self::new(asset_id, path, document)
+    }
+    fn asset_id(&self) -> AssetId {
+        Self::asset_id(self)
+    }
+    fn source_path(&self) -> &Path {
+        Self::source_path(self)
+    }
+    fn saved_bytes(&self) -> &[u8] {
+        Self::saved_bytes(self)
+    }
+    fn document(&self) -> &Self::Document {
+        Self::document(self)
+    }
+    fn is_dirty(&self) -> bool {
+        Self::is_dirty(self)
+    }
+    fn replace_draft(&mut self, document: Self::Document) -> bool {
+        Self::replace_draft(self, document)
+    }
+    fn undo_draft(&mut self) -> bool {
+        Self::undo(self)
+    }
+    fn redo_draft(&mut self) -> bool {
+        Self::redo(self)
+    }
+    fn mark_applied(&mut self) {
+        Self::mark_applied(self)
+    }
+    fn reload_draft(&mut self, path: PathBuf, document: Self::Document) {
+        *self = Self::new(self.asset_id(), path, document);
+    }
+    fn snapshot(&self) -> Self::Snapshot {
+        Self::snapshot(self)
+    }
+    fn read_check(session: &EditorSession, draft: &Self) -> Self::CheckOutput {
+        check_draft(session, draft)
+    }
+    fn store_check(&mut self, check: Self::CheckOutput) {
+        check.store(self);
+    }
+    fn unsaved_error() -> Self::Error {
+        RetargetAuthoringError::UnsavedDraft
+    }
+    fn no_open_error() -> Self::Error {
+        RetargetAuthoringError::NoOpenMap
+    }
+    fn error_kind(error: &Self::Error) -> EditorCommandErrorKind {
+        match error {
+            RetargetAuthoringError::Project(error) => base_project_error_kind(error),
+            RetargetAuthoringError::Io(_) => EditorCommandErrorKind::Io,
+            RetargetAuthoringError::NoOpenMap | RetargetAuthoringError::UnsavedDraft => EditorCommandErrorKind::State,
+            RetargetAuthoringError::ExternalSourceChange => EditorCommandErrorKind::Asset,
+            _ => EditorCommandErrorKind::Validation,
+        }
+    }
+    fn open_source(state: &EditorState, asset_id: AssetId) -> Result<(PathBuf, Self::Document), Self::Error> {
+        project::open_retarget_map_source(state, asset_id)
+    }
+    fn commit_source(
+        service: &ProjectImportService,
+        state: &mut EditorState,
+        asset_id: AssetId,
+        expected_path: &Path,
+        saved_bytes: &[u8],
+        candidate: &Self::Document,
+    ) -> Result<AssetFilesystemOperation, Self::Error> {
+        project::commit_retarget_map_edit(service, state, asset_id, expected_path, saved_bytes, candidate)
+    }
+}
+
 /// The open draft is a preview of its map asset. It outlives what the session
 /// does around it, and answers for itself when its source changes.
 impl PreviewHooks for RetargetEditorSession {
     fn on_event(&mut self, event: PreviewEvent, session: &mut EditorSession) -> PreviewDisposition {
-        if event != PreviewEvent::AssetReplaced {
-            return PreviewDisposition::Keep;
-        }
-        if self.is_dirty() {
-            // A skeleton's reimport leaves the saved revision standing. Otherwise keep
-            // the draft: apply rejects its old saved revision until an explicit reload.
-            let saved = std::fs::read(self.source_path()).is_ok_and(|bytes| bytes == self.saved_bytes());
-            if !saved {
-                session.edit_context().report_warn(
-                    "The retarget source changed. The unsaved draft was retained; reload it before applying.",
-                    "retarget",
-                );
-            }
-        } else {
-            match project::open_retarget_map_source(session.editor_state(), self.asset_id()) {
-                Ok((path, document)) => {
-                    // A reimport leaves the source alone, and with it the motion preview.
-                    if path != self.source_path() || document.source_bytes() != self.saved_bytes() {
-                        *self = RetargetEditorSession::new(self.asset_id(), path, document);
-                    }
-                }
-                // Undoing creation removed this clean document. Its draft has no
-                // unsaved work to retain; a later redo restores the authored asset.
-                Err(_) if !self.source_path().is_file() => return PreviewDisposition::TearDown,
-                Err(error) => {
-                    report_retarget_error(session, error);
-                }
-            }
-        }
-        check_draft(session, self).store(self);
-        PreviewDisposition::Keep
+        draft_on_event(self, event, session)
     }
 
     fn unsaved(&self) -> Option<PreviewPrompt> {
-        self.is_dirty().then_some(PreviewPrompt {
-            title: "Unapplied Retarget Map",
-            description: "Apply the retarget draft? No discards it; Cancel keeps editing.",
-        })
+        draft_unsaved(self)
     }
 
     fn apply(&mut self, session: &mut EditorSession) -> EditorCommandResult {
-        let outcome = session.edit_context().project(|service, state| {
-            project::commit_retarget_map_edit(
-                service,
-                state,
-                self.asset_id(),
-                self.source_path(),
-                self.saved_bytes(),
-                self.document(),
-            )
-        });
-        match outcome {
-            Ok(operation) => {
-                let changed = operation.has_effect();
-                if changed {
-                    // This preview is out of the registry while its hook runs, so
-                    // its own write does not come back to it as a replacement.
-                    session.edit_context().record(operation);
-                }
-                self.mark_applied();
-                check_draft(session, self).store(self);
-                retarget_success("Applied retarget map.", changed)
-            }
-            Err(error) => report_retarget_error(session, error),
-        }
+        draft_apply(self, session)
     }
 
     fn project(&self, snapshot: &mut EditorPanelSnapshot) {
-        snapshot.extensions.insert(self.snapshot());
+        draft_project(self, snapshot)
     }
 
     fn watched_assets(&self) -> Vec<AssetId> {
@@ -107,7 +146,7 @@ impl PreviewHooks for RetargetEditorSession {
 
 /// What the project says about a draft, read while the draft is only borrowed
 /// and stored once it can be changed.
-struct DraftCheck {
+pub(crate) struct DraftCheck {
     validation: Result<(), String>,
     source: Option<SkeletonPoseView>,
     target: Option<SkeletonPoseView>,
@@ -214,231 +253,105 @@ pub trait RetargetEditing {
 
 impl RetargetEditing for EditorSession {
     fn retarget_snapshot(&self) -> Option<RetargetEditorSnapshot> {
-        retarget_draft(self).map(RetargetEditorSession::snapshot)
+        draft_snapshot::<RetargetEditorSession>(self)
     }
 
     fn has_unsaved_retarget(&self) -> bool {
-        retarget_draft(self).is_some_and(RetargetEditorSession::is_dirty)
+        has_unsaved_draft::<RetargetEditorSession>(self)
     }
 
     fn open_retarget_map(&mut self, asset_id: AssetId) -> EditorCommandResult {
-        if retarget_draft(self).is_some_and(|draft| draft.asset_id() == asset_id) {
-            return retarget_success("Retarget map is already open.", false);
-        }
-        if self.has_unsaved_retarget() {
-            return report_retarget_error(self, RetargetAuthoringError::UnsavedDraft);
-        }
-        match project::open_retarget_map_source(self.editor_state(), asset_id) {
-            Ok((path, document)) => {
-                if let Some((owner, _)) = self.preview::<RetargetEditorSession>() {
-                    self.close_preview(owner);
-                }
-                open_retarget_preview(self, RetargetEditorSession::new(asset_id, path, document));
-                validate_retarget_draft(self);
-                retarget_success("Opened retarget map.", true)
-            }
-            Err(error) => report_retarget_error(self, error),
-        }
+        open_draft::<RetargetEditorSession>(self, asset_id)
     }
 
     fn create_retarget_map(&mut self, name: &str, source: AssetId, target: AssetId) -> EditorCommandResult {
-        if self.has_unsaved_retarget() {
-            return report_retarget_error(self, RetargetAuthoringError::UnsavedDraft);
-        }
-        let outcome = self
-            .edit_context()
-            .project(|service, state| project::create_retarget_map(service, state, name, source, target));
-        match outcome {
-            Ok((operation, asset_id)) => {
-                // Journaled before the new map opens: a preview of another map
-                // is not what this operation touched.
-                self.edit_context().record(operation);
-                self.set_asset_browser_folder("animations");
-                self.select_asset(&asset_id.to_string());
-                self.open_retarget_map(asset_id)
-            }
-            Err(error) => report_retarget_error(self, error),
-        }
+        create_draft_with::<RetargetEditorSession>(self, |service, state| {
+            let (operation, asset_id) = project::create_retarget_map(service, state, name, source, target)?;
+            Ok((Some(operation), asset_id))
+        })
     }
 
     fn edit_retarget_map(&mut self, edit: RetargetMapEdit) -> EditorCommandResult {
-        let Some(draft) = retarget_draft_mut(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
-        };
-        match draft.document().edited(edit) {
-            Ok(document) => {
-                let changed = draft.replace_draft(document);
-                validate_retarget_draft(self);
-                retarget_success("Updated retarget draft.", changed)
-            }
-            Err(error) => report_retarget_error(self, error),
-        }
+        edit_draft::<RetargetEditorSession>(self, |draft| draft.document().edited(edit))
     }
 
     fn retarget_match_exact_paths(&mut self) -> EditorCommandResult {
-        validate_retarget_draft(self);
-        let Some(draft) = retarget_draft_mut(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
+        check_session_draft::<RetargetEditorSession>(self);
+        let Some(draft) = draft_ref::<RetargetEditorSession>(self) else {
+            return report_draft_error::<RetargetEditorSession>(self, RetargetAuthoringError::NoOpenMap);
         };
         let snapshot = draft.snapshot();
         let (Some(source), Some(target)) = (snapshot.source_skeleton, snapshot.target_skeleton) else {
-            return report_retarget_error(
+            return report_draft_error::<RetargetEditorSession>(
                 self,
                 RetargetAuthoringError::Source(
                     "both imported skeletons must be available before matching paths".into(),
                 ),
             );
         };
-        match draft.document().match_exact_paths(&source, &target) {
-            Ok(document) => {
-                let changed = draft.replace_draft(document);
-                validate_retarget_draft(self);
-                retarget_success("Matched unambiguous full bone paths.", changed)
-            }
-            Err(error) => report_retarget_error(self, error),
-        }
+        edit_draft_with_message::<RetargetEditorSession>(
+            self,
+            |draft| draft.document().match_exact_paths(&source, &target),
+            "Matched unambiguous full bone paths.",
+        )
     }
 
     fn undo_retarget_draft(&mut self) -> EditorCommandResult {
-        let changed = retarget_draft_mut(self).is_some_and(RetargetEditorSession::undo);
-        validate_retarget_draft(self);
-        retarget_success("Undid retarget draft edit.", changed)
+        undo_draft::<RetargetEditorSession>(self)
     }
 
     fn redo_retarget_draft(&mut self) -> EditorCommandResult {
-        let changed = retarget_draft_mut(self).is_some_and(RetargetEditorSession::redo);
-        validate_retarget_draft(self);
-        retarget_success("Redid retarget draft edit.", changed)
+        redo_draft::<RetargetEditorSession>(self)
     }
 
     fn reload_retarget_map(&mut self, discard_unsaved: bool) -> EditorCommandResult {
-        if self.has_unsaved_retarget() && !discard_unsaved {
-            return report_retarget_error(self, RetargetAuthoringError::UnsavedDraft);
-        }
-        let Some(draft) = retarget_draft(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
-        };
-        let asset_id = draft.asset_id();
-        match project::open_retarget_map_source(self.editor_state(), asset_id) {
-            Ok((path, document)) => {
-                *retarget_draft_mut(self).expect("draft exists") = RetargetEditorSession::new(asset_id, path, document);
-                validate_retarget_draft(self);
-                retarget_success("Reloaded retarget map.", true)
-            }
-            Err(error) => report_retarget_error(self, error),
-        }
+        reload_draft::<RetargetEditorSession>(self, discard_unsaved)
     }
 
     fn close_retarget_map(&mut self, discard_unsaved: bool) -> EditorCommandResult {
-        if self.has_unsaved_retarget() && !discard_unsaved {
-            return report_retarget_error(self, RetargetAuthoringError::UnsavedDraft);
-        }
-        let Some((owner, _)) = self.preview::<RetargetEditorSession>() else {
-            return retarget_success("Closed retarget map.", false);
-        };
-        self.close_preview(owner);
-        retarget_success("Closed retarget map.", true)
+        close_draft::<RetargetEditorSession>(self, discard_unsaved)
     }
 
     fn apply_retarget_map(&mut self) -> EditorCommandResult {
-        let Some((owner, _)) = self.preview::<RetargetEditorSession>() else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
-        };
-        self.apply_preview(owner)
+        apply_draft::<RetargetEditorSession>(self)
     }
 
     fn validate_retarget_map(&mut self) -> EditorCommandResult {
-        validate_retarget_draft(self);
-        let Some(draft) = retarget_draft(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
+        check_session_draft::<RetargetEditorSession>(self);
+        let Some(draft) = draft_ref::<RetargetEditorSession>(self) else {
+            return report_draft_error::<RetargetEditorSession>(self, RetargetAuthoringError::NoOpenMap);
         };
         match draft.snapshot().validation {
-            Ok(()) => retarget_success("Retarget map is valid.", true),
-            Err(error) => report_retarget_error(self, RetargetAuthoringError::Source(error)),
+            Ok(()) => draft_success("retarget", "Retarget map validated.", false),
+            Err(error) => report_draft_error::<RetargetEditorSession>(self, RetargetAuthoringError::Source(error)),
         }
     }
 
     fn set_retarget_preview_clip(&mut self, clip_id: AssetId) -> EditorCommandResult {
-        let Some(draft) = retarget_draft(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
+        let Some(draft) = draft_ref::<RetargetEditorSession>(self) else {
+            return report_draft_error::<RetargetEditorSession>(self, RetargetAuthoringError::NoOpenMap);
         };
         let preview = read_draft_preview(self, draft, clip_id);
-        let draft = retarget_draft_mut(self).expect("draft exists");
-        match draft.set_preview(clip_id, preview) {
-            Ok(()) => retarget_success("Updated retarget motion preview.", true),
-            Err(error) => report_retarget_error(self, error),
-        }
+        with_draft_action::<RetargetEditorSession>(self, "Updated retarget preview.", |draft| {
+            draft.set_preview(clip_id, preview)?;
+            Ok(true)
+        })
     }
 
     fn clear_retarget_preview(&mut self) -> EditorCommandResult {
-        let Some(draft) = retarget_draft_mut(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
-        };
-        let changed = draft.clear_preview();
-        retarget_success("Cleared retarget motion preview.", changed)
+        with_draft_action::<RetargetEditorSession>(self, "Cleared retarget preview.", |draft| Ok(draft.clear_preview()))
     }
 
     fn scrub_retarget_preview(&mut self, time: f32) -> EditorCommandResult {
-        let Some(draft) = retarget_draft_mut(self) else {
-            return report_retarget_error(self, RetargetAuthoringError::NoOpenMap);
-        };
-        match draft.scrub_preview(time) {
-            Ok(()) => retarget_success("Scrubbed retarget motion preview.", true),
-            Err(error) => report_retarget_error(self, error),
-        }
+        with_draft_action::<RetargetEditorSession>(self, "Scrubbed retarget preview.", |draft| {
+            draft.scrub_preview(time)?;
+            Ok(true)
+        })
     }
 }
 
-fn retarget_draft(session: &EditorSession) -> Option<&RetargetEditorSession> {
-    let (_, draft) = session.preview::<RetargetEditorSession>()?;
-    Some(draft)
-}
-
-fn retarget_draft_mut(session: &mut EditorSession) -> Option<&mut RetargetEditorSession> {
-    let (_, draft) = session.preview_mut::<RetargetEditorSession>()?;
-    Some(draft)
-}
-
+#[cfg(test)]
 fn open_retarget_preview(session: &mut EditorSession, draft: RetargetEditorSession) {
-    let subject = PreviewSubject::Asset(draft.asset_id());
+    let subject = acacia_editor::session::PreviewSubject::Asset(draft.asset_id());
     session.open_preview("retarget", subject, Box::new(draft));
-}
-
-fn validate_retarget_draft(session: &mut EditorSession) {
-    let Some(draft) = retarget_draft(session) else {
-        return;
-    };
-    let check = check_draft(session, draft);
-    check.store(retarget_draft_mut(session).expect("draft exists"));
-}
-
-fn retarget_success(message: &str, changed: bool) -> EditorCommandResult {
-    if changed {
-        EditorCommandResult::succeeded(message, "retarget", REFRESH.to_vec())
-    } else {
-        EditorCommandResult::no_op(message, "retarget", REFRESH.to_vec())
-    }
-}
-
-fn report_retarget_error(session: &mut EditorSession, error: RetargetAuthoringError) -> EditorCommandResult {
-    let kind = match &error {
-        RetargetAuthoringError::Project(error) => project_error_kind(error),
-        RetargetAuthoringError::Io(_) => EditorCommandErrorKind::Io,
-        RetargetAuthoringError::NoOpenMap | RetargetAuthoringError::UnsavedDraft => EditorCommandErrorKind::State,
-        RetargetAuthoringError::ExternalSourceChange => EditorCommandErrorKind::Asset,
-        _ => EditorCommandErrorKind::Validation,
-    };
-    let message = error.to_string();
-    // An apply that stops in its import belongs to what stopped it, as a
-    // reimport's failure does, and the panel names it from there.
-    let scoped = match &error {
-        RetargetAuthoringError::Project(EditorProjectError::Import(failure)) => {
-            session.edit_context().record_import_failure(failure)
-        }
-        _ => false,
-    };
-    if !scoped {
-        session.edit_context().report_error(&message, "retarget");
-    }
-    EditorCommandResult::failed(message, "retarget", kind, REFRESH.to_vec())
 }

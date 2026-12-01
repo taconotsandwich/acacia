@@ -1,4 +1,4 @@
-use super::{NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT, ProjectedRecord, screen_point, style};
+use super::{PORT_METRICS, ProjectedRecord, TOP_BAR_HEIGHT, style};
 use acacia_core::PortDirection;
 use acacia_graph_view::{GraphView, GraphViewEdge, GraphViewElementId, GraphViewEndpoint, GraphViewState};
 
@@ -54,10 +54,6 @@ fn endpoint_anchor(
     let row = endpoint
         .port()
         .and_then(|id| node.ports().iter().position(|port| port.id() == id));
-    let x = node.position()[0] + if on_right { node.size()[0] } else { 0.0 };
-    let y = node.position()[1]
-        + row
-            .map(|row| NODE_HEADER_HEIGHT + (row as f32 + 0.5) * PORT_ROW_HEIGHT)
-            .unwrap_or(node.size()[1] * 0.5);
-    Some(screen_point([x, y], state))
+    let anchor = PORT_METRICS.port_anchor(node.position(), node.size(), on_right, row);
+    Some(state.canvas_transform(TOP_BAR_HEIGHT).screen_point(anchor))
 }

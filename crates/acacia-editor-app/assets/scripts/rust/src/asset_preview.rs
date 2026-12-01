@@ -7,10 +7,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiLengthPercentage, UiPointerButton,
-    UiPropertyValue, UiPropertyValueData,
-};
+use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_controls::preview::{Context, Event, Preview};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
@@ -237,13 +234,7 @@ impl AssetPreview {
         ];
         for name in ["asset-preview-surface", "asset-preview-overlay"] {
             if let Some(element) = elements.get(name) {
-                for (property, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
-                    commands.set(
-                        element,
-                        acacia_ui_style::longhand_id(property).unwrap(),
-                        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
-                    );
-                }
+                crate::presentation::set_px_rect(commands, element, rect);
             }
         }
     }

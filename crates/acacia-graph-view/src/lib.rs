@@ -11,6 +11,7 @@
 
 mod component;
 mod decode;
+pub mod geometry;
 mod ids;
 mod loader;
 mod model;

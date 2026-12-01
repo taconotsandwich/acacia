@@ -11,6 +11,7 @@ use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, Editor
 use crate::project;
 
 mod clip_preview;
+mod draft;
 #[cfg(feature = "graph")]
 mod ik;
 #[cfg(any(feature = "graph", feature = "animation2d"))]

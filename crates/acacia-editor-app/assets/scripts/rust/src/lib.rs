@@ -53,6 +53,7 @@ pub mod reference_field;
 mod rename;
 mod shell_commands;
 mod shell_dock;
+pub mod shell_field;
 mod shell_keys;
 mod shell_lifecycle;
 mod shell_packages;

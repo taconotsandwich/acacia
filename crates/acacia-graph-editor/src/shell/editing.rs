@@ -5,8 +5,9 @@ use crate::snapshot::GraphSnapshot;
 use acacia_core::AssetId;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
+use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
+use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_ui_controls::field::FieldEvent;
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 #[derive(Clone)]
@@ -31,50 +32,18 @@ impl Target {
     }
 }
 
-#[derive(Clone)]
-struct Draft {
-    source: UiElementId,
-    target: Target,
-    bound: String,
-    value: String,
-    state: FieldEdit,
-}
-
-impl Draft {
-    fn transition(&mut self, event: FieldEvent) -> acacia_ui_controls::field::FieldEffect {
-        self.state.transition(
-            event,
-            &FieldContext {
-                text: &self.value,
-                bound: &self.bound,
-                target: &self.target.stamp(),
-                focused: event != FieldEvent::Blur,
-                commit_on_blur: true,
-                clear_on_accept: false,
-                rejected: false,
-            },
-        )
-    }
-}
-
 #[derive(Clone, Default)]
 pub(super) struct Editing {
-    draft: Option<Draft>,
-    replacements: Vec<(UiElementId, String)>,
-    clear_focus: Option<u64>,
+    fields: ShellFieldSession<Target>,
 }
 
 impl Editing {
     pub fn cancel(&mut self) -> bool {
-        let Some(draft) = self.draft.take() else {
-            return false;
-        };
-        self.replacements.push((draft.source, draft.bound));
-        true
+        self.fields.cancel_to_bound()
     }
 
     pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, session: &SessionHandle, hidden: bool) -> bool {
-        let Some(draft) = &self.draft else {
+        let Some(draft) = &self.fields.draft else {
             return false;
         };
         let state = session.read();
@@ -85,22 +54,19 @@ impl Editing {
                 .element(draft.source)
                 .is_some_and(|element| !element.visible.get())
         {
-            // A replacement document supplies its own value; never restore the old one over it.
-            // The field keeps what was typed while it holds focus, so the
-            // discarded draft gives way to the value the document has now.
             let target = &draft.target;
             if let Some(value) = graph.and_then(|graph| shown(graph, &target.owner, &target.property, target.component))
             {
-                self.replacements.push((draft.source, value));
+                self.fields.replacements.push((draft.source, value));
             }
-            self.draft = None;
+            self.fields.draft = None;
             return true;
         }
         hidden && self.cancel()
     }
 
     pub fn preserve(&self, properties: &mut [GraphPropertyProjection]) {
-        let Some(draft) = &self.draft else { return };
+        let Some(draft) = &self.fields.draft else { return };
         let Some(property) = properties
             .iter_mut()
             .find(|property| property.owner_id() == draft.target.owner && property.property == draft.target.property)
@@ -118,14 +84,7 @@ impl Editing {
     }
 
     pub fn publish(&mut self, commands: &mut UiPresentationCommands) {
-        for (element, value) in self.replacements.drain(..) {
-            commands.declare_access(element);
-            commands.set_text(element, &value);
-            commands.release_access(element);
-        }
-        if let Some(window) = self.clear_focus.take() {
-            commands.clear_focus(window);
-        }
+        self.fields.publish(commands);
     }
 
     pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
@@ -144,34 +103,41 @@ impl Editing {
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
         ) || event.changed() == Some(UiPropertyId::TEXT)
         {
-            if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
+            if !self
+                .fields
+                .draft
+                .as_ref()
+                .is_some_and(|draft| draft.source == event.source())
+            {
                 let state = session.read();
                 let snapshot = state.snapshot.graph_panel().graph_editor.as_ref()?;
                 let bound = shown(snapshot, owner, property, component)?;
-                let mut draft = Draft {
-                    source: event.source(),
-                    target: Target {
-                        asset: snapshot.asset_id,
-                        revision: snapshot.revision,
-                        owner: owner.into(),
-                        property: property.into(),
-                        component,
-                    },
-                    value: bound.clone(),
-                    bound,
-                    state: FieldEdit::default(),
+                let target = Target {
+                    asset: snapshot.asset_id,
+                    revision: snapshot.revision,
+                    owner: owner.into(),
+                    property: property.into(),
+                    component,
                 };
-                draft.transition(FieldEvent::Focus);
-                self.draft = Some(draft);
+                let stamp = target.stamp();
+                let mut draft = ShellFieldDraft::new(event.source(), target, bound.clone(), bound);
+                draft.transition(&stamp, true, FieldEvent::Focus);
+                self.fields.draft = Some(draft);
             }
             if event.changed() == Some(UiPropertyId::TEXT) {
-                let draft = self.draft.as_mut()?;
+                let draft = self.fields.draft.as_mut()?;
+                let stamp = draft.target.stamp();
                 draft.value = event.text()?.into();
-                draft.transition(FieldEvent::Edit);
+                draft.transition(&stamp, true, FieldEvent::Edit);
             }
             return Some(Ok(()));
         }
-        if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
+        if !self
+            .fields
+            .draft
+            .as_ref()
+            .is_some_and(|draft| draft.source == event.source())
+        {
             return None;
         }
         if event.changed() == Some(UiPropertyId::VALUE) && event.authored_id() == "graph-property-toggle" {
@@ -181,37 +147,19 @@ impl Editing {
             let UiValueData::Boolean(value) = value.data().ok()? else {
                 return None;
             };
-            let mut draft = self.draft.take()?;
+            let mut draft = self.fields.draft.take()?;
             draft.value = value.get().to_string();
-            return Some(commit(draft, session));
+            return Some(commit(draft.target, draft.value, session));
         }
-        let transition = match event.what() {
-            (UiEventId::Submit, UiEventPhase::End) => FieldEvent::Accept,
-            (UiEventId::Focus, UiEventPhase::End) => FieldEvent::Blur,
-            (UiEventId::Submit, UiEventPhase::Cancel) => FieldEvent::Cancel,
-            (UiEventId::Mount, UiEventPhase::End) => {
-                self.draft = None;
-                return Some(Ok(()));
-            }
-            _ => return None,
+        let draft = match self.fields.finish_event(event, Target::stamp)? {
+            ShellFieldOutcome::Handled => return Some(Ok(())),
+            ShellFieldOutcome::Commit(draft) => draft,
         };
-        let mut draft = self.draft.take()?;
-        let dirty = draft.state.dirty;
-        let effect = draft.transition(transition);
-        if let Some(value) = effect.replacement {
-            self.replacements.push((draft.source, value));
-        }
-        if transition == FieldEvent::Cancel {
-            self.clear_focus = Some(event.window());
-        }
-        if !effect.commit || !dirty {
-            return Some(Ok(()));
-        }
         let source = draft.source;
-        let bound = draft.bound.clone();
-        let result = commit(draft, session);
+        let bound = draft.bound;
+        let result = commit(draft.target, draft.value, session);
         if result.is_err() {
-            self.replacements.push((source, bound));
+            self.fields.replacements.push((source, bound));
         }
         Some(result)
     }
@@ -233,8 +181,8 @@ fn shown(snapshot: &GraphEditorSnapshot, owner: &str, property: &str, component:
     })
 }
 
-fn commit(draft: Draft, session: &SessionHandle) -> Result<(), String> {
-    commit_value(draft.target, draft.value, session)
+fn commit(target: Target, value: String, session: &SessionHandle) -> Result<(), String> {
+    commit_value(target, value, session)
 }
 
 pub(super) fn commit_value(target: Target, value: String, session: &SessionHandle) -> Result<(), String> {

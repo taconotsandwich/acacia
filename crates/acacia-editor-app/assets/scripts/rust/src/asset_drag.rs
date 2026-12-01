@@ -9,7 +9,7 @@ use acacia_editor::{
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use crate::{actions, elements::Elements};
 
@@ -89,17 +89,10 @@ impl AssetDrag {
         };
         // The drag outlives its window's focus, as Slint's press does: the
         // platform still reports the release to this window.
-        let cancelled = frames.get(WindowId(capture.window)).is_none_or(|frame| {
-            frame
-                .key_transitions()
-                .iter()
-                .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
-        });
+        let cancelled = crate::presentation::escape_pressed(frames, capture.window, true);
         if cancelled
             || !capture.matches(&session.read().snapshot)
-            || snapshot
-                .element(capture.source)
-                .is_none_or(|element| !element.visible.get())
+            || crate::presentation::element_hidden(snapshot, capture.source)
         {
             return self.cancel();
         }

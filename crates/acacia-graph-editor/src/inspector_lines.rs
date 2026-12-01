@@ -1,8 +1,10 @@
 //! What this package's inspector windows have in common: a document of lines that exist in advance,
 //! filled from a model that reads through editor routes.
 
+use std::time::Duration;
+
 use acacia_editor_rs::{
-    EditorGui, EditorWindow, Value,
+    EditorContext, EditorGui, EditorWindow, Value, WindowHandle,
     ui::{UiEventId, UiEventPhase},
 };
 
@@ -58,4 +60,69 @@ pub(crate) fn on_click<T: EditorWindow>(
         }
         Ok(())
     })
+}
+
+pub(crate) trait InspectorModel {
+    fn report_error(&mut self, error: String);
+}
+
+pub(crate) struct InspectorWindowCore<W: EditorWindow, M> {
+    pub(crate) inspection: M,
+    gui: Option<EditorGui<W>>,
+    /// The text every element shows, so an unchanged answer draws nothing.
+    painted: Vec<(String, String)>,
+}
+
+impl<W: EditorWindow, M: Default> Default for InspectorWindowCore<W, M> {
+    fn default() -> Self {
+        Self {
+            inspection: M::default(),
+            gui: None,
+            painted: Vec::new(),
+        }
+    }
+}
+
+impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
+    #[cfg(test)]
+    pub(crate) fn new(inspection: M) -> Self {
+        Self {
+            inspection,
+            gui: None,
+            painted: Vec::new(),
+        }
+    }
+
+    pub(crate) fn on_enable(window: &WindowHandle, interval: Duration) -> Result<(), String> {
+        window.properties_mut()?.set_update_interval(interval)?;
+        Ok(())
+    }
+
+    pub(crate) fn set_gui(&mut self, gui: &EditorGui<W>) {
+        self.gui = Some(gui.clone());
+        self.painted.clear();
+    }
+
+    pub(crate) fn with_routes(
+        &mut self,
+        act: impl FnOnce(&mut M, InspectorRoutes<'_>) -> Result<(), String>,
+        render_lines: impl FnOnce(&M) -> Vec<(String, String)>,
+    ) -> Result<(), String> {
+        let context = EditorContext::current()?;
+        let routes = |route: &str, arguments: Value| context.invoke(route, arguments);
+        if let Err(error) = act(&mut self.inspection, &routes) {
+            self.inspection.report_error(error);
+        }
+        match &self.gui {
+            Some(gui) => paint(gui, render_lines(&self.inspection), &mut self.painted),
+            None => Ok(()),
+        }
+    }
+}
+
+pub(crate) fn header_lines(status: &str, notice: &str) -> Vec<(String, String)> {
+    vec![
+        ("status".to_owned(), status.to_owned()),
+        ("notice".to_owned(), notice.to_owned()),
+    ]
 }

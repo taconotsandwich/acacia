@@ -1,6 +1,6 @@
 use acacia_ui_api::{
-    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
-    UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
+    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
+    UiPropertyId, UiValue, UiValueData,
 };
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
@@ -279,13 +279,7 @@ pub fn paint_value(
     let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
     for (suffix, property) in [("fill", "width"), ("knob", "left")] {
         if let Some(element) = element(&format!("{id}-{suffix}")) {
-            commands.set(
-                element,
-                acacia_ui_style::longhand_id(property).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
-                    fraction * 100.0,
-                ))),
-            );
+            crate::presentation::set_percent(commands, element, property, fraction * 100.0);
         }
     }
 }

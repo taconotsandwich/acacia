@@ -9,7 +9,7 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor::presentation::inspector::{component_gui_row_key, shown_component_editor_guis};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::UiElementId;
 use acacia_ui_mount::{UICanvasMount, UiDocumentStore, UiSelectionKey};
 
 use crate::managed_windows::Mounted;
@@ -70,7 +70,7 @@ fn sync(world: &mut World) {
             host,
             target.element,
             acacia_ui_style::longhand_id("height").unwrap(),
-            &UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(height))),
+            &crate::presentation::px_value(height),
             &[],
         );
         if written.is_ok() {

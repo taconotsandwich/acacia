@@ -4,14 +4,14 @@
 
 use std::path::Path;
 
+use acacia_editor::project::timeline_number_f64;
 use acacia_editor::state::{
     AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, AssetLifecycleState, InspectorField,
 };
 
 use super::super::SPRITE_CLIP_DIRECTIONS;
 use super::{
-    SPRITE_ANIMATION_CLIP_DATA_TYPE, format_seconds, read_data_document, timeline_number_f64, toml_scalar_string,
-    toml_string_or_empty,
+    SPRITE_ANIMATION_CLIP_DATA_TYPE, format_seconds, read_data_document, toml_scalar_string, toml_string_or_empty,
 };
 
 const SPRITE_ASSET_KIND: &str = "acacia.render2d.sprite";

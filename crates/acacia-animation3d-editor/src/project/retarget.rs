@@ -5,14 +5,17 @@ use acacia_animation3d::{AnimationClip3D, ClipTrackStorage, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::{Asset, AssetId};
 use acacia_import::{ImportOptions, ProjectImportService};
-use acacia_loader::{AssetServer, DevelopmentCatalog};
 
 use crate::retarget_authoring::{RetargetAuthoringError, RetargetMapDocument, RetargetMotionPreview};
 use acacia_editor::state::EditorState;
 
+use super::draft::{
+    editable_source_path as draft_editable_source_path, open_draft_source, read_imported as read_imported_asset,
+    read_imported_bytes,
+};
 use acacia_editor::project::{
     AssetFilesystemOperation, EditorProjectError, SourceRewrite, open_project_dir_from_state,
-    resolve_asset_source_file, write_project_file_atomically,
+    write_project_file_atomically,
 };
 
 #[path = "retarget/create.rs"]
@@ -23,26 +26,23 @@ pub(crate) fn open_retarget_map_source(
     state: &EditorState,
     asset_id: AssetId,
 ) -> Result<(PathBuf, RetargetMapDocument), RetargetAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
-    let entry = store
-        .registry()
-        .lookup(asset_id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let path = editable_source_path(&project_dir, entry.path())?;
-    let document = RetargetMapDocument::parse(&std::fs::read(&path)?)?;
-    Ok((path, document))
+    open_draft_source(
+        state,
+        asset_id,
+        "only authored .acaciadata retarget maps are editable",
+        RetargetAuthoringError::Source,
+        RetargetMapDocument::parse,
+    )
 }
 
 fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, RetargetAuthoringError> {
     // A generated fragment is not independently authored; never rewrite its containing model.
-    if source.contains('#') || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata") {
-        return Err(RetargetAuthoringError::Source(
-            "only authored .acaciadata retarget maps are editable".into(),
-        ));
-    }
-    resolve_asset_source_file(project, source)?
-        .ok_or_else(|| EditorProjectError::InvalidAssetPath(source.into()).into())
+    draft_editable_source_path(
+        project,
+        source,
+        "only authored .acaciadata retarget maps are editable",
+        RetargetAuthoringError::Source,
+    )
 }
 
 pub(crate) fn read_retarget_skeletons(
@@ -87,58 +87,12 @@ pub(crate) fn read_retarget_preview(
 }
 
 /// The bytes of an imported asset, checked to be of the type it is asked for.
-pub(super) fn read_imported_bytes<T: Asset, E: From<EditorProjectError>>(
-    store: &ProjectImportStore,
-    target: &ImportTarget,
-    id: AssetId,
-    unreadable: fn(String) -> E,
-) -> Result<Vec<u8>, E> {
-    let output = store
-        .manifest(target)
-        .and_then(|manifest| manifest.output(id))
-        .ok_or_else(|| unreadable(format!("asset {id} has no imported output for {}", target.cache_key())))?;
-    if output.type_name != T::TYPE_NAME {
-        return Err(unreadable(format!(
-            "asset {id} is {}, expected {}",
-            output.type_name,
-            T::TYPE_NAME
-        )));
-    }
-    store
-        .read_output(target, id)
-        .map_err(EditorProjectError::from)?
-        .ok_or_else(|| unreadable(format!("asset {id} is unavailable")))
-}
-
-/// Puts an imported asset on a preview's server. The server finds what an asset
-/// depends on through its catalogs, so each asset gets an entry here even though
-/// its bytes come straight from the store.
-pub(super) fn load_imported<T: Asset, E: From<EditorProjectError>>(
-    server: &mut AssetServer,
-    store: &ProjectImportStore,
-    target: &ImportTarget,
-    id: AssetId,
-    unreadable: fn(String) -> E,
-) -> Result<(), E> {
-    if server.get_handle::<T>(id).is_none() {
-        let bytes = read_imported_bytes::<T, E>(store, target, id, unreadable)?;
-        let mut catalog = DevelopmentCatalog::new();
-        catalog.register(id, T::TYPE_NAME, "project-import", None);
-        server.add_catalog(catalog);
-        server.load_from_bytes::<T>(id, &bytes);
-        server.process_dependencies();
-    }
-    Ok(())
-}
-
 fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, RetargetAuthoringError> {
-    let bytes = read_imported_bytes::<T, _>(store, target, id, RetargetAuthoringError::Source)?;
-    acacia_animation3d::asset_codec::decode(&bytes)
-        .map_err(|error| RetargetAuthoringError::Source(format!("cannot decode asset {id}: {error}")))
+    read_imported_asset(store, target, id, RetargetAuthoringError::Source)
 }
 
 pub(crate) fn commit_retarget_map_edit(

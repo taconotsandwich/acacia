@@ -4,7 +4,7 @@ use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::{
     collection_elements::CollectionElements,
@@ -98,17 +98,8 @@ impl Animation {
         }
         let cancelled = self.capture.as_ref().is_some_and(|capture| {
             changed
-                || snapshot
-                    .element(capture.source)
-                    .is_none_or(|element| !element.visible.get())
-                // The drag outlives its window's focus, as Slint's press does:
-                // the platform still reports the release to this window.
-                || frames.get(WindowId(capture.window)).is_none_or(|frame| {
-                    frame
-                        .key_transitions()
-                        .iter()
-                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
-                })
+                || acacia_editor_ui::presentation::element_hidden(snapshot, capture.source)
+                || acacia_editor_ui::presentation::escape_pressed(frames, capture.window, true)
         });
         if cancelled {
             self.capture = None;
@@ -376,5 +367,160 @@ impl ShellPanel for Animation {
         elements: &Elements,
     ) -> Vec<ThumbnailTarget> {
         Animation::thumbnails(self, canvas, snapshot, &session.read().snapshot, elements)
+    }
+}
+
+/// Parses a finite `f32` entered in an Animation sub-panel field.
+pub(super) fn parse_finite_f32(value: &str) -> Result<f32, String> {
+    value
+        .trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .ok_or_else(|| "Enter a finite number.".into())
+}
+
+/// Display label for `id` resolved from `snapshot.assets`.
+pub(super) fn asset_path_label(snapshot: &EditorPanelSnapshot, id: acacia_core::AssetId) -> String {
+    let id = id.to_string();
+    snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == id)
+        .map_or(id, |asset| asset.path.clone())
+}
+
+/// Whether the browser selection is a standalone `.acaciadata` asset of type `A`.
+pub(super) fn is_editable_acaciadata_selected<A: acacia_core::Asset>(snapshot: &EditorPanelSnapshot) -> bool {
+    snapshot.assets.iter().any(|asset| {
+        asset.id == snapshot.selected_asset_id
+            && asset.kind == A::TYPE_NAME
+            && !asset.path.contains('#')
+            && asset.path.ends_with(".acaciadata")
+    })
+}
+
+/// Runs a preview panel command and requests an Asset Preview redraw.
+pub(super) fn run_preview_action(
+    session: &SessionHandle,
+    topic: &'static str,
+    ignore_noop: bool,
+    action: impl FnOnce(&mut EditorSession) -> Result<EditorCommandResult, String> + Send + 'static,
+) -> Option<Result<(), String>> {
+    let result = session.command(move |session| match action(session) {
+        Ok(result) => result,
+        Err(message) => acacia_editor::session::EditorCommandResult::failed(
+            message,
+            topic,
+            acacia_editor::session::EditorCommandErrorKind::Validation,
+            vec![acacia_editor::session::EditorRefreshHint::Inspector],
+        ),
+    })?;
+    session.with_services(|services| services.render().request_asset_preview(3));
+    if ignore_noop && result.status == acacia_editor::session::EditorCommandStatus::NoOp {
+        return Some(Ok(()));
+    }
+    Some(acacia_editor_ui::actions::result(result))
+}
+
+pub(super) enum DraftFieldAction {
+    Pending,
+    Commit { value: String, expected: String },
+}
+
+/// Tracks unsaved inline text field drafts and create-name input for the
+/// montage, motion-database, and retarget panels.
+#[derive(Clone, Default)]
+pub(super) struct DraftFieldTracker {
+    stamp: String,
+    drafts: std::collections::BTreeMap<String, (String, String)>,
+    name: String,
+}
+
+impl DraftFieldTracker {
+    pub(super) fn cancel(&mut self) {
+        self.drafts.clear();
+    }
+
+    pub(super) fn set_stamp(&mut self, stamp: String) {
+        self.stamp = stamp;
+    }
+
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub(super) fn drafts(&self) -> &std::collections::BTreeMap<String, (String, String)> {
+        &self.drafts
+    }
+
+    pub(super) fn shown(&self, key: &str, value: String) -> String {
+        self.drafts.get(key).map_or(value, |draft| draft.0.clone())
+    }
+
+    pub(super) fn shown_row(&self, id: &str, row: &str, value: String) -> String {
+        self.shown(&format!("{id}#{row}"), value)
+    }
+
+    pub(super) fn handle_create_name(&mut self, event: &UiActionEvent) -> Option<Result<(), String>> {
+        if event.what() == (UiEventId::Change, UiEventPhase::End) {
+            self.name = event.text()?.to_owned();
+        }
+        Some(Ok(()))
+    }
+
+    pub(super) fn handle_field_event(
+        &mut self,
+        event: &UiActionEvent,
+        field_key: &str,
+        seed_on_focus: bool,
+    ) -> Option<DraftFieldAction> {
+        if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
+            if seed_on_focus && let Some(value) = event.text() {
+                self.drafts
+                    .entry(field_key.to_owned())
+                    .or_insert_with(|| (value.to_owned(), self.stamp.clone()));
+            }
+            return Some(DraftFieldAction::Pending);
+        }
+        if event.what() == (UiEventId::Change, UiEventPhase::End) {
+            if let Some(value) = event.text() {
+                if seed_on_focus {
+                    let draft = self
+                        .drafts
+                        .entry(field_key.to_owned())
+                        .or_insert_with(|| (value.to_owned(), self.stamp.clone()));
+                    draft.0 = value.to_owned();
+                } else {
+                    let draft = self
+                        .drafts
+                        .entry(field_key.to_owned())
+                        .or_insert_with(|| (String::new(), self.stamp.clone()));
+                    draft.0 = value.to_owned();
+                }
+            }
+            return Some(DraftFieldAction::Pending);
+        }
+        if matches!(
+            event.what(),
+            (UiEventId::Submit, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+        ) {
+            self.drafts.remove(field_key);
+            return Some(DraftFieldAction::Pending);
+        }
+        if matches!(
+            event.what(),
+            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End)
+        ) {
+            let (value, expected) = self.drafts.remove(field_key)?;
+            return Some(DraftFieldAction::Commit { value, expected });
+        }
+        if event.what() == (UiEventId::Command, UiEventPhase::End) {
+            return Some(DraftFieldAction::Commit {
+                value: String::new(),
+                expected: self.stamp.clone(),
+            });
+        }
+        None
     }
 }

@@ -7,12 +7,12 @@ use acacia_editor_host::{
 };
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiValueData,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 use crate::{
-    collection_elements::{CollectionElements, SetStyle},
+    collection_elements::CollectionElements,
     elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
     presentation::{flag, text},
@@ -243,11 +243,7 @@ impl Profiler {
             let Some((property, value)) = geometry.get(key) else {
                 return false;
             };
-            commands.set(
-                element,
-                acacia_ui_style::longhand_id(property).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(*value)),
-            );
+            crate::presentation::set_length(commands, element, property, *value);
             true
         });
         self.revision = data.revision;

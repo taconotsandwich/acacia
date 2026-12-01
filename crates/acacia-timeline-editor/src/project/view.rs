@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document};
+use acacia_editor::project::{
+    is_timeline_type, open_project_dir_from_state, read_data_document, timeline_number, timeline_number_f64,
+};
 use acacia_editor::state::{
     AssetEntry, EditorState, InspectorField, TimelineClipView, TimelinePanelView, TimelineTrackView,
 };
@@ -14,7 +16,6 @@ use super::fields::{
     TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views, slot_views, track_field_views,
 };
 use super::schema::track_schema;
-use super::{timeline_number, timeline_number_f64};
 
 /// The rows a clip's descriptor shows, placed under the clip and keyed so that an
 /// edit finds its way back to this clip. A locked track's rows only read.

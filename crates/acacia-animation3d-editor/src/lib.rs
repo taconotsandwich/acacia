@@ -7,6 +7,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "host")]
+pub mod authoring_draft;
+#[cfg(feature = "host")]
 pub mod clip_preview;
 #[cfg(all(feature = "host", feature = "graph"))]
 mod host;

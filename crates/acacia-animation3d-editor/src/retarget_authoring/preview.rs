@@ -61,7 +61,7 @@ impl RetargetPreviewState {
         let mut state = Self {
             snapshot: RetargetPreviewSnapshot {
                 clip_id,
-                time: if time.is_finite() { time.max(0.0) } else { 0.0 },
+                time: crate::authoring_draft::finite_non_negative_time(time),
                 duration: 0.0,
                 revision: 0,
                 pose: Err("Select an imported source clip.".into()),

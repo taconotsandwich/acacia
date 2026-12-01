@@ -9,42 +9,19 @@ use acacia_ui_api::{
 use acacia_ui_script::UiPresentationCommands;
 
 pub(super) fn length(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id(name).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
-    );
+    acacia_editor_ui::presentation::set_px(commands, element, name, value);
 }
 
 pub(super) fn percent(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, value: f32) {
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id(name).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
-            value,
-        ))),
-    );
+    acacia_editor_ui::presentation::set_percent(commands, element, name, value);
 }
 
 pub(super) fn rect(commands: &mut UiPresentationCommands, element: UiElementId, rect: Rect) {
-    for (name, value) in [
-        ("left", rect.x),
-        ("top", rect.y),
-        ("width", rect.width),
-        ("height", rect.height),
-    ] {
-        length(commands, element, name, value);
-    }
+    acacia_editor_ui::presentation::set_px_rect(commands, element, [rect.x, rect.y, rect.width, rect.height]);
 }
 
 pub(super) fn color(commands: &mut UiPresentationCommands, element: UiElementId, name: &str, color: [u8; 4]) {
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id(name).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::Color(
-            color.map(|channel| f32::from(channel) / 255.0),
-        )),
-    );
+    acacia_editor_ui::presentation::set_rgba8(commands, element, name, color);
 }
 
 pub(super) fn transform(commands: &mut UiPresentationCommands, element: UiElementId, pan: [f32; 2], zoom: f32) {

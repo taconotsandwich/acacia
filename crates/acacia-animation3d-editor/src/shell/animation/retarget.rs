@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use crate::{
     presentation::retarget::{bone_label, diagnostics, stamp},
     retarget_authoring::{
@@ -10,14 +8,19 @@ use crate::{
 };
 use acacia_core::{Asset, AssetId};
 use acacia_editor::{
-    session::{EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession},
+    session::{EditorCommandResult, EditorSession},
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
+
+use super::{
+    DraftFieldAction, DraftFieldTracker, asset_path_label, is_editable_acaciadata_selected, parse_finite_f32 as number,
+    run_preview_action,
+};
 
 mod chains;
 mod references;
@@ -25,14 +28,12 @@ pub(super) use references::reference_field;
 
 #[derive(Clone, Default)]
 pub(super) struct Retarget {
-    stamp: String,
-    drafts: BTreeMap<String, (String, String)>,
-    name: String,
+    fields: DraftFieldTracker,
 }
 
 impl Retarget {
     pub(super) fn cancel(&mut self) {
-        self.drafts.clear();
+        self.fields.cancel();
     }
 
     pub(super) fn publish(
@@ -43,13 +44,8 @@ impl Retarget {
         collections: &mut UiCollectionRows,
     ) {
         let view = snapshot.extensions.get::<RetargetEditorSnapshot>();
-        self.stamp = view.map(stamp).unwrap_or_default();
-        let selected = snapshot.assets.iter().any(|asset| {
-            asset.id == snapshot.selected_asset_id
-                && asset.kind == RetargetMap::TYPE_NAME
-                && !asset.path.contains('#')
-                && asset.path.ends_with(".acaciadata")
-        });
+        self.fields.set_stamp(view.map(stamp).unwrap_or_default());
+        let selected = is_editable_acaciadata_selected::<RetargetMap>(snapshot);
         for (key, value) in [
             ("retarget-open", view.is_some()),
             ("retarget-closed", view.is_none()),
@@ -63,7 +59,7 @@ impl Retarget {
         ] {
             flag(commands, document, key, value);
         }
-        text(commands, document, "retarget-create-name", &self.name);
+        text(commands, document, "retarget-create-name", self.fields.name());
         let Some(view) = view else {
             for key in ["retarget-mappings", "retarget-chains", "retarget-diagnostics"] {
                 collections.publish(commands, document, key, Vec::new());
@@ -90,13 +86,7 @@ impl Retarget {
             ("retarget-source", view.descriptor.source_skeleton),
             ("retarget-target", view.descriptor.target_skeleton),
         ] {
-            let id = id.to_string();
-            let label = snapshot
-                .assets
-                .iter()
-                .find(|asset| asset.id == id)
-                .map_or(id.as_str(), |asset| asset.path.as_str());
-            text(commands, document, key, label);
+            text(commands, document, key, &asset_path_label(snapshot, id));
         }
         text(
             commands,
@@ -120,11 +110,7 @@ impl Retarget {
             ),
         ];
         for (key, value) in values {
-            let value = self
-                .drafts
-                .get(key)
-                .map(|draft| draft.0.clone())
-                .unwrap_or_else(|| value.to_string());
+            let value = self.fields.shown(key, value.to_string());
             text(commands, document, key, &value);
         }
         text(
@@ -133,13 +119,7 @@ impl Retarget {
             "retarget-clip",
             &view.preview.as_ref().map_or_else(
                 || "Choose source clip".to_owned(),
-                |preview| {
-                    snapshot
-                        .assets
-                        .iter()
-                        .find(|asset| asset.id == preview.clip_id.to_string())
-                        .map_or_else(|| preview.clip_id.to_string(), |asset| asset.path.clone())
-                },
+                |preview| asset_path_label(snapshot, preview.clip_id),
             ),
         );
         text(commands, document, "retarget-preview-status", &view.preview.as_ref().map_or_else(
@@ -196,7 +176,7 @@ impl Retarget {
                 })
                 .collect(),
         );
-        let rows = chains::rows(view, &self.drafts);
+        let rows = chains::rows(view, self.fields.drafts());
         collections.publish(commands, document, "retarget-chains", rows);
         collections.publish(
             commands,
@@ -215,84 +195,20 @@ impl Retarget {
             return None;
         }
         if id == "retarget-create-name" {
-            if event.what() == (UiEventId::Change, UiEventPhase::End) {
-                self.name = event.text()?.to_owned();
-            }
-            return Some(Ok(()));
+            return self.fields.handle_create_name(event);
         }
         let index = event.item_text_key().and_then(|key| key.parse::<usize>().ok());
         let draft_key = index.map_or_else(|| id.to_owned(), |index| format!("{id}\n{index}"));
-        if matches!(
-            event.what(),
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Change, UiEventPhase::End)
-        ) {
-            if let Some(value) = event.text() {
-                let draft = self
-                    .drafts
-                    .entry(draft_key)
-                    .or_insert_with(|| (value.to_owned(), self.stamp.clone()));
-                if event.what() == (UiEventId::Change, UiEventPhase::End) {
-                    draft.0 = value.to_owned();
-                }
-            }
-            return Some(Ok(()));
-        }
-        if matches!(
-            event.what(),
-            (UiEventId::Submit, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
-        ) {
-            self.drafts.remove(&draft_key);
-            return Some(Ok(()));
-        }
-        let (value, expected) = if matches!(
-            event.what(),
-            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End)
-        ) {
-            self.drafts.remove(&draft_key)?
-        } else if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            (String::new(), self.stamp.clone())
-        } else {
-            return None;
+        let (value, expected) = match self.fields.handle_field_event(event, &draft_key, true)? {
+            DraftFieldAction::Pending => return Some(Ok(())),
+            DraftFieldAction::Commit { value, expected } => (value, expected),
         };
         let id = id.to_owned();
-        let name = self.name.clone();
-        let result = run(session, move |session| {
+        let name = self.fields.name().to_owned();
+        run_preview_action(session, "retarget", true, move |session| {
             command(session, &expected, &id, index, &value, &name)
-        })?;
-        Some(result)
+        })
     }
-}
-
-/// Runs a panel action and redraws the preview it may have changed.
-fn run(
-    session: &SessionHandle,
-    action: impl FnOnce(&mut EditorSession) -> Result<EditorCommandResult, String> + Send + 'static,
-) -> Option<Result<(), String>> {
-    let result = session.command(move |session| match action(session) {
-        Ok(result) => result,
-        Err(message) => EditorCommandResult::failed(
-            message,
-            "retarget",
-            EditorCommandErrorKind::Validation,
-            vec![EditorRefreshHint::Inspector],
-        ),
-    })?;
-    session.with_services(|services| services.render().request_asset_preview(3));
-    // An edit that changes nothing, as a field committing its value again does,
-    // is not a failure to report.
-    if result.status == EditorCommandStatus::NoOp {
-        return Some(Ok(()));
-    }
-    Some(acacia_editor_ui::actions::result(result))
-}
-
-fn number(value: &str) -> Result<f32, String> {
-    value
-        .trim()
-        .parse::<f32>()
-        .ok()
-        .filter(|value| value.is_finite())
-        .ok_or_else(|| "Enter a finite number.".into())
 }
 
 fn next_asset(snapshot: &EditorPanelSnapshot, kind: &str, current: Option<AssetId>) -> Result<AssetId, String> {

@@ -2,10 +2,7 @@ use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
 use std::collections::BTreeMap;
 
 use acacia_editor::dock::controller::{DockTab, DockWindow};
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
-    UiPropertyValue, UiPropertyValueData,
-};
+use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
@@ -472,11 +469,5 @@ fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) 
     let [x, y, w, h] = rect;
     let (left, top) = (x.round(), y.round());
     let rect = [left, top, (x + w).round() - left, (y + h).round() - top];
-    for (property, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
-        commands.set(
-            element,
-            acacia_ui_style::longhand_id(property).unwrap(),
-            UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
-        );
-    }
+    crate::presentation::set_px_rect(commands, element, rect);
 }

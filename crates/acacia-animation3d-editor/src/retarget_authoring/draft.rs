@@ -3,9 +3,17 @@ use std::path::{Path, PathBuf};
 use acacia_animation3d::retarget::RetargetMapDescriptor;
 use acacia_core::AssetId;
 
+use crate::authoring_draft::{AssetDraft, DraftDocument};
+
 use super::preview::RetargetPreviewState;
 use super::{RetargetAuthoringError, RetargetMapDocument, RetargetMotionPreview, RetargetPreviewSnapshot};
 use acacia_editor::state::SkeletonPoseView;
+
+impl DraftDocument for RetargetMapDocument {
+    fn source_bytes(&self) -> &[u8] {
+        Self::source_bytes(self)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RetargetEditorSnapshot {
@@ -18,7 +26,6 @@ pub struct RetargetEditorSnapshot {
     pub can_undo: bool,
     pub can_redo: bool,
     pub validation: Result<(), String>,
-    /// Whether the map's last import still binds the skeletons it was built from.
     pub source_skeleton: Option<SkeletonPoseView>,
     pub target_skeleton: Option<SkeletonPoseView>,
     pub preview: Option<RetargetPreviewSnapshot>,
@@ -38,16 +45,10 @@ impl RetargetEditorSnapshot {
     }
 }
 
-/// Owns an unapplied draft independently of asset-browser selection.
+/// Owns an unapplied draft and its preview independently of asset-browser selection.
 #[derive(Debug)]
 pub struct RetargetEditorSession {
-    asset_id: AssetId,
-    source_path: PathBuf,
-    saved: RetargetMapDocument,
-    document: RetargetMapDocument,
-    undo: Vec<RetargetMapDocument>,
-    redo: Vec<RetargetMapDocument>,
-    revision: u64,
+    draft: AssetDraft<RetargetMapDocument>,
     validation: Result<(), String>,
     source_skeleton: Option<SkeletonPoseView>,
     target_skeleton: Option<SkeletonPoseView>,
@@ -57,13 +58,7 @@ pub struct RetargetEditorSession {
 impl RetargetEditorSession {
     pub fn new(asset_id: AssetId, path: PathBuf, document: RetargetMapDocument) -> Self {
         Self {
-            asset_id,
-            source_path: path,
-            saved: document.clone(),
-            document,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            revision: 0,
+            draft: AssetDraft::new(asset_id, path, document),
             validation: Err("The skeleton dependencies have not been validated.".into()),
             source_skeleton: None,
             target_skeleton: None,
@@ -72,26 +67,26 @@ impl RetargetEditorSession {
     }
 
     pub fn asset_id(&self) -> AssetId {
-        self.asset_id
+        self.draft.asset_id()
     }
     pub fn source_path(&self) -> &Path {
-        &self.source_path
+        self.draft.source_path()
     }
     pub fn saved_bytes(&self) -> &[u8] {
-        self.saved.source_bytes()
+        self.draft.saved_bytes()
     }
     pub fn document(&self) -> &RetargetMapDocument {
-        &self.document
+        self.draft.document()
     }
     pub fn is_dirty(&self) -> bool {
-        self.saved_bytes() != self.document.source_bytes()
+        self.draft.is_dirty()
     }
 
     /// What this draft reads from the project: the skeletons of its saved map
     /// and of its edits, and the clip it previews.
     pub fn dependencies(&self) -> Vec<AssetId> {
         let mut assets = Vec::new();
-        for document in [&self.saved, &self.document] {
+        for document in [self.draft.saved(), self.draft.document()] {
             let descriptor = document.descriptor();
             assets.push(descriptor.source_skeleton);
             assets.push(descriptor.target_skeleton);
@@ -102,14 +97,14 @@ impl RetargetEditorSession {
 
     pub fn snapshot(&self) -> RetargetEditorSnapshot {
         RetargetEditorSnapshot {
-            asset_id: self.asset_id,
-            source_path: self.source_path.clone(),
-            source_sha256: acacia_asset::hash_bytes(self.document.source_bytes()).to_string(),
-            revision: self.revision,
-            descriptor: self.document.descriptor().clone(),
-            dirty: self.is_dirty(),
-            can_undo: !self.undo.is_empty(),
-            can_redo: !self.redo.is_empty(),
+            asset_id: self.draft.asset_id(),
+            source_path: self.draft.source_path().to_path_buf(),
+            source_sha256: self.draft.source_sha256(),
+            revision: self.draft.revision(),
+            descriptor: self.draft.document().descriptor().clone(),
+            dirty: self.draft.is_dirty(),
+            can_undo: self.draft.can_undo(),
+            can_redo: self.draft.can_redo(),
             validation: self.validation.clone(),
             source_skeleton: self.source_skeleton.clone(),
             target_skeleton: self.target_skeleton.clone(),
@@ -118,38 +113,32 @@ impl RetargetEditorSession {
     }
 
     pub fn replace_draft(&mut self, document: RetargetMapDocument) -> bool {
-        if document.source_bytes() == self.document.source_bytes() {
+        if !self.draft.replace_draft(document) {
             return false;
         }
-        self.undo.push(std::mem::replace(&mut self.document, document));
-        self.redo.clear();
         self.invalidate();
         true
     }
 
     pub fn undo(&mut self) -> bool {
-        let Some(previous) = self.undo.pop() else {
+        if !self.draft.undo() {
             return false;
-        };
-        self.redo.push(std::mem::replace(&mut self.document, previous));
+        }
         self.invalidate();
         true
     }
 
     pub fn redo(&mut self) -> bool {
-        let Some(next) = self.redo.pop() else {
+        if !self.draft.redo() {
             return false;
-        };
-        self.undo.push(std::mem::replace(&mut self.document, next));
+        }
         self.invalidate();
         true
     }
 
     /// Called only after source and import publication both succeeded.
     pub fn mark_applied(&mut self) {
-        self.saved = self.document.clone();
-        self.undo.clear();
-        self.redo.clear();
+        self.draft.mark_applied();
     }
 
     pub fn set_validation(
@@ -158,7 +147,7 @@ impl RetargetEditorSession {
         source: Option<SkeletonPoseView>,
         target: Option<SkeletonPoseView>,
     ) {
-        self.revision = self.revision.saturating_add(1);
+        self.draft.bump_revision();
         self.validation = validation;
         self.source_skeleton = source;
         self.target_skeleton = target;
@@ -166,7 +155,7 @@ impl RetargetEditorSession {
 
     pub fn clear_preview(&mut self) -> bool {
         let cleared = self.preview.take().is_some();
-        self.revision = self.revision.saturating_add(1);
+        self.draft.bump_revision();
         cleared
     }
 
@@ -192,7 +181,7 @@ impl RetargetEditorSession {
             .map(|_| ())
             .map_err(|error| RetargetAuthoringError::Source(error.clone()));
         self.preview = Some(preview);
-        self.revision = self.revision.saturating_add(1);
+        self.draft.bump_revision();
         status
     }
 
@@ -204,7 +193,7 @@ impl RetargetEditorSession {
     }
 
     fn invalidate(&mut self) {
-        self.revision = self.revision.saturating_add(1);
+        self.draft.bump_revision();
         self.validation = Err("The draft changed; validate it against the current skeletons.".into());
         self.source_skeleton = None;
         self.target_skeleton = None;

@@ -7,7 +7,7 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
 use acacia_ui_api::{
     UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
-    UiPointerButton, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UiPointerButton, UiPropertyId,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_ui_script::{
@@ -15,11 +15,7 @@ use acacia_ui_script::{
 };
 use acacia_window::WindowInputFrames;
 
-use crate::{
-    collection_elements::{CollectionElements, SetStyle},
-    elements::Elements,
-    presentation,
-};
+use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
 
 /// The folder pane's width bounds, as Slint's splitter clamps them.
 const FOLDER_PANE: (f32, f32) = (120.0, 400.0);
@@ -227,7 +223,7 @@ impl AssetBrowser {
             ),
         ] {
             if let Some(element) = elements.get(name) {
-                style(commands, element, property, UiLengthPercentage::px(value));
+                crate::presentation::set_px(commands, element, property, value);
             }
         }
         if let Some(window) = self.clear_focus.take() {
@@ -328,8 +324,8 @@ impl AssetBrowser {
                 }
                 (_, false) => (UiLengthPercentage::percent(100.0), preview),
             };
-            style(commands, element, "width", width);
-            style(commands, element, "height", UiLengthPercentage::px(height));
+            crate::presentation::set_length(commands, element, "width", width);
+            crate::presentation::set_px(commands, element, "height", height);
             true
         });
     }
@@ -378,12 +374,4 @@ fn apply_zoom(effect: ValueEffect, session: &SessionHandle) {
     if let Some(value) = effect.commit.or(effect.moved) {
         session.with_session(move |session| session.presentation_mut().assets.set_zoom(value));
     }
-}
-
-fn style(commands: &mut impl SetStyle, element: UiElementId, property: &str, value: UiLengthPercentage) {
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id(property).unwrap(),
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(value)),
-    );
 }

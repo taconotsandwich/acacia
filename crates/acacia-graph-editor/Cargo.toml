@@ -30,6 +30,7 @@ host = [
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-editor-host",
+    "dep:acacia-graph-view",
     "dep:acacia-shader",
     "dep:serde_json",
     "dep:uuid",
@@ -89,6 +90,7 @@ acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optiona
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-graph = { path = "../acacia-graph" }
+acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-shader = { path = "../acacia-shader", features = ["graph-authoring"], optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }

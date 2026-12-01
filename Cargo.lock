@@ -2830,6 +2830,7 @@ dependencies = [
  "acacia-editor-rs",
  "acacia-editor-ui",
  "acacia-graph",
+ "acacia-graph-view",
  "acacia-import",
  "acacia-input",
  "acacia-loader",
