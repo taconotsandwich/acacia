@@ -155,6 +155,7 @@ fn damage_classes_match_documented_css_behavior() {
         ("text-stroke-color", UiDamage::PAINT),
         ("text-shadow", UiDamage::PAINT),
         ("font-size-fit", UiDamage::LAYOUT | UiDamage::PAINT),
+        ("text-rendering", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
@@ -345,6 +346,7 @@ fn inheritance_matches_documented_css_behavior() {
             "text-stroke-color",
             "text-shadow",
             "font-size-fit",
+            "text-rendering",
         ]
     );
 }

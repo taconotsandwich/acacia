@@ -5,6 +5,9 @@ use swash::scale::{Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Angle, Format, Mask, Origin, Stroke, Transform, Vector};
 
 mod embolden;
+mod sdf;
+
+pub use sdf::{SDF_CANONICAL_RASTER_SIZE, SDF_PX_RANGE, SDF_SPREAD};
 
 use crate::error::TextError;
 use crate::font_system::FontSystem;
@@ -41,6 +44,9 @@ pub struct GlyphKey {
     pub flags: cosmic_text::CacheKeyFlags,
     /// Physical stroke width in tenths of a pixel; zero is the filled glyph.
     pub stroke_tenths: u16,
+    /// Whether this entry holds a single-channel signed distance field rather
+    /// than a pixel-grid alpha coverage bitmap.
+    pub sdf: bool,
 }
 
 impl GlyphKey {
@@ -62,6 +68,18 @@ impl GlyphKey {
             font_weight,
             flags,
             stroke_tenths: 0,
+            sdf: false,
+        }
+    }
+
+    /// Key the same glyph as a resolution-independent SDF at the canonical
+    /// SDF raster height without pixel-grid hinting.
+    pub fn sdf(self) -> Self {
+        Self {
+            raster_size_tenths: (SDF_CANONICAL_RASTER_SIZE * 10.0) as u16,
+            flags: self.flags | CacheKeyFlags::DISABLE_HINTING,
+            sdf: true,
+            ..self
         }
     }
 
@@ -96,6 +114,8 @@ pub struct AtlasRegion {
     pub height: u16,
     pub left: i32,
     pub top: i32,
+    pub raster_size: f32,
+    pub sdf_px_range: f32,
     pub fallback: Option<GlyphFallback>,
 }
 
@@ -111,10 +131,12 @@ struct RasterizedGlyph {
     height: u32,
     left: i32,
     top: i32,
+    raster_size: f32,
+    sdf_px_range: f32,
     fallback: Option<GlyphFallback>,
 }
 
-fn normalize_image(image: SwashImage, fallback: Option<GlyphFallback>) -> Option<RasterizedGlyph> {
+fn normalize_image(image: SwashImage, raster_size: f32, fallback: Option<GlyphFallback>) -> Option<RasterizedGlyph> {
     let width = image.placement.width;
     let height = image.placement.height;
     let pixels = (width as usize).checked_mul(height as usize)?;
@@ -143,6 +165,8 @@ fn normalize_image(image: SwashImage, fallback: Option<GlyphFallback>) -> Option
         height,
         left: image.placement.left,
         top: image.placement.top,
+        raster_size,
+        sdf_px_range: 0.0,
         fallback,
     })
 }
@@ -170,6 +194,8 @@ fn synthetic_missing_glyph(cache_key: cosmic_text::CacheKey) -> RasterizedGlyph 
         height,
         left: 0,
         top: (height * 4 / 5) as i32,
+        raster_size: requested_size.max(1.0),
+        sdf_px_range: 0.0,
         fallback: Some(GlyphFallback::Synthetic),
     }
 }
@@ -189,64 +215,100 @@ fn render_glyph(
     context: &mut ScaleContext,
     cache_key: CacheKey,
     stroke: f32,
-) -> Option<SwashImage> {
+    sdf: bool,
+    fallback: Option<GlyphFallback>,
+) -> Option<RasterizedGlyph> {
     let face_weight = font_system.db().face(cache_key.font_id)?.weight;
     let font = font_system.get_font(cache_key.font_id, cache_key.font_weight)?;
     let face = font.as_swash();
     let wght = swash::Tag::from_be_bytes(*b"wght");
     let axis = face.variations().find_by_tag(wght);
-    let size = f32::from_bits(cache_key.font_size_bits);
+    let base_size = if sdf {
+        SDF_CANONICAL_RASTER_SIZE
+    } else {
+        f32::from_bits(cache_key.font_size_bits)
+    };
+    let raster_size = if sdf {
+        base_size * sdf::SDF_SUPERSAMPLE as f32
+    } else {
+        base_size
+    };
     let mut builder = context
         .builder(face)
-        .size(size)
-        .hint(!cache_key.flags.contains(CacheKeyFlags::DISABLE_HINTING));
+        .size(raster_size)
+        .hint(!sdf && !cache_key.flags.contains(CacheKeyFlags::DISABLE_HINTING));
     if let Some(axis) = axis {
         let weight = f32::from(cache_key.font_weight.0).clamp(axis.min_value(), axis.max_value());
         builder = builder.normalized_coords(face.variations().normalized_coords([(wght, weight)]));
     }
     let mut scaler = builder.build();
-    let offset = if cache_key.flags.contains(CacheKeyFlags::PIXEL_FONT) {
+    let offset = if sdf {
+        Vector::ZERO
+    } else if cache_key.flags.contains(CacheKeyFlags::PIXEL_FONT) {
         Vector::new(cache_key.x_bin.as_float().round(), cache_key.y_bin.as_float().round())
     } else {
         Vector::new(cache_key.x_bin.as_float(), cache_key.y_bin.as_float())
     };
-    let strength = crate::synthesis::bold_strength(face, face_weight.0, cache_key.font_weight.0, size);
+    let strength = crate::synthesis::bold_strength(face, face_weight.0, cache_key.font_weight.0, raster_size);
     let slant = cache_key
         .flags
         .contains(CacheKeyFlags::FAKE_ITALIC)
         .then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0)));
-    if stroke == 0.0
-        && let Some(image) = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit)])
+    let effective_stroke = if sdf {
+        stroke * sdf::SDF_SUPERSAMPLE as f32
+    } else {
+        stroke
+    };
+    if let Some(mut outline) = scaler.scale_outline(cache_key.glyph_id) {
+        embolden::embolden(&mut outline, strength);
+        if let Some(slant) = slant {
+            outline.transform(&slant);
+        }
+        let mut data = Vec::new();
+        let mut mask = Mask::new(outline.path());
+        if effective_stroke > 0.0 {
+            mask.style(Stroke::new(effective_stroke));
+        }
+        let placement = mask
+            .format(Format::Alpha)
+            .origin(Origin::BottomLeft)
+            .offset(offset)
+            .render_offset(offset)
+            .inspect(|format, width, height| data.resize(format.buffer_size(width, height), 0))
+            .render_into(&mut data, None);
+        if sdf {
+            return Some(sdf::mask_to_sdf(
+                &data,
+                placement.width,
+                placement.height,
+                placement.left,
+                placement.top,
+                fallback,
+            ));
+        }
+        return Some(RasterizedGlyph {
+            data,
+            width: placement.width,
+            height: placement.height,
+            left: placement.left,
+            top: placement.top,
+            raster_size: base_size,
+            sdf_px_range: 0.0,
+            fallback,
+        });
+    }
+    if stroke == 0.0 {
+        let mut fallback_scaler = context.builder(face).size(base_size).build();
+        if let Some(image) = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit)])
             .format(Format::Alpha)
             .offset(offset)
             .transform(slant)
-            .render(&mut scaler, cache_key.glyph_id)
-    {
-        return Some(image);
+            .render(&mut fallback_scaler, cache_key.glyph_id)
+        {
+            return normalize_image(image, base_size, fallback);
+        }
     }
-    let mut outline = scaler.scale_outline(cache_key.glyph_id)?;
-    embolden::embolden(&mut outline, strength);
-    if let Some(slant) = slant {
-        outline.transform(&slant);
-    }
-    let mut data = Vec::new();
-    let mut mask = Mask::new(outline.path());
-    if stroke > 0.0 {
-        mask.style(Stroke::new(stroke));
-    }
-    let placement = mask
-        .format(Format::Alpha)
-        .origin(Origin::BottomLeft)
-        .offset(offset)
-        .render_offset(offset)
-        .inspect(|format, width, height| data.resize(format.buffer_size(width, height), 0))
-        .render_into(&mut data, None);
-    Some(SwashImage {
-        source: Source::Outline,
-        content: SwashContent::Mask,
-        placement,
-        data,
-    })
+    None
 }
 
 pub struct GlyphAtlas {
@@ -320,6 +382,8 @@ impl GlyphAtlas {
                 height: 0,
                 left: 0,
                 top: 0,
+                raster_size: image.raster_size,
+                sdf_px_range: image.sdf_px_range,
                 fallback: image.fallback,
             };
             self.cache.insert(key, region);
@@ -354,6 +418,8 @@ impl GlyphAtlas {
             height: glyph_h as u16,
             left: image.left,
             top: image.top,
+            raster_size: image.raster_size,
+            sdf_px_range: image.sdf_px_range,
             fallback: image.fallback,
         };
         self.cache.insert(key, region);
@@ -369,9 +435,14 @@ impl GlyphAtlas {
         cache_key: cosmic_text::CacheKey,
     ) -> RasterizedGlyph {
         let stroke = key.stroke_width();
-        if let Some(image) = render_glyph(font_system.inner_mut(), &mut self.scale_context, cache_key, stroke)
-            .and_then(|image| normalize_image(image, None))
-        {
+        if let Some(image) = render_glyph(
+            font_system.inner_mut(),
+            &mut self.scale_context,
+            cache_key,
+            stroke,
+            key.sdf,
+            None,
+        ) {
             return image;
         }
 
@@ -382,9 +453,15 @@ impl GlyphAtlas {
         if cache_key.glyph_id != 0 {
             let mut notdef_key = cache_key;
             notdef_key.glyph_id = 0;
-            if let Some(image) = render_glyph(font_system.inner_mut(), &mut self.scale_context, notdef_key, stroke)
-                .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
-                .filter(|image| image.width > 0 && image.height > 0)
+            if let Some(image) = render_glyph(
+                font_system.inner_mut(),
+                &mut self.scale_context,
+                notdef_key,
+                stroke,
+                key.sdf,
+                Some(GlyphFallback::FontNotdef),
+            )
+            .filter(|image| image.width > 0 && image.height > 0)
             {
                 tracing::warn!(
                     %failure,
@@ -466,6 +543,8 @@ impl GlyphAtlas {
                     height: region.height,
                     left: region.left,
                     top: region.top,
+                    raster_size: region.raster_size,
+                    sdf_px_range: region.sdf_px_range,
                     fallback: region.fallback,
                 },
             );

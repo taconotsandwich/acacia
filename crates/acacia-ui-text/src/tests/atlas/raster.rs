@@ -30,17 +30,18 @@ fn regular_masks_match_the_upstream_rasterizer_at_sizes_slants_and_subpixel_offs
                         flags,
                     );
                     let expected = upstream.get_image_uncached(fonts.inner_mut(), key).unwrap();
-                    let actual = render_glyph(fonts.inner_mut(), &mut context, key, 0.0).unwrap();
-                    let placement = |image: &SwashImage| {
+                    let actual = render_glyph(fonts.inner_mut(), &mut context, key, 0.0, false, None).unwrap();
+                    assert_eq!(
+                        (actual.left, actual.top, actual.width, actual.height),
                         (
-                            image.placement.left,
-                            image.placement.top,
-                            image.placement.width,
-                            image.placement.height,
+                            expected.placement.left,
+                            expected.placement.top,
+                            expected.placement.width,
+                            expected.placement.height,
                         )
-                    };
-                    assert_eq!(placement(&actual), placement(&expected));
-                    assert_eq!(actual.content, expected.content);
+                    );
+                    assert_eq!(actual.sdf_px_range, 0.0);
+                    assert_eq!(expected.content, cosmic_text::SwashContent::Mask);
                     assert_eq!(
                         actual.data, expected.data,
                         "size={size}, flags={flags:?}, offset={offset}, glyph={}",

@@ -95,6 +95,7 @@ pub struct NodeGeometry {
     pub text: Vec<UiTextInstance>,
     pub text_effects: Vec<TextEffect>,
     pub text_baselines: HashMap<usize, f32>,
+    pub text_sdf_ranges: HashMap<usize, f32>,
     pub rect_baselines: HashMap<usize, f32>,
     pub control_rect_baselines: HashMap<usize, f32>,
     pub over_text_rect_baselines: HashMap<usize, f32>,
@@ -113,6 +114,7 @@ impl NodeGeometry {
         let first_text = self.text.len();
         for (target, source, offset) in [
             (&mut self.text_baselines, &other.text_baselines, self.text.len()),
+            (&mut self.text_sdf_ranges, &other.text_sdf_ranges, self.text.len()),
             (&mut self.rect_baselines, &other.rect_baselines, self.rects.len()),
             (
                 &mut self.control_rect_baselines,
@@ -240,6 +242,7 @@ impl NodeGeometry {
             .collect();
         NodeGeometry {
             text_baselines: self.text_baselines.clone(),
+            text_sdf_ranges: self.text_sdf_ranges.clone(),
             rect_baselines: self.rect_baselines.clone(),
             control_rect_baselines: self.control_rect_baselines.clone(),
             over_text_rect_baselines: self.over_text_rect_baselines.clone(),

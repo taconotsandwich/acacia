@@ -7,7 +7,10 @@ pub(super) fn resolve_text_instances_into(world: &World, draw_list: &UiDrawList,
     scratch.resolved_text_instances.clear();
     scratch
         .resolved_text_instances
-        .extend_from_slice(&draw_list.text_instances);
+        .extend(draw_list.text_instances.iter().enumerate().map(|(index, &inst)| {
+            let sdf_px_range = draw_list.text_sdf_ranges.get(&index).copied().unwrap_or(0.0);
+            UiTextGpuInstance::from_text(inst, sdf_px_range)
+        }));
     scratch.resolved_rect_instances.clear();
     scratch
         .resolved_rect_instances
@@ -48,6 +51,9 @@ pub(super) fn resolve_text_instances_into(world: &World, draw_list: &UiDrawList,
                     .take(end)
                     .skip(start.min(end))
                 {
+                    if instance.sdf_params[0] > 0.0 {
+                        continue;
+                    }
                     if let Some(&baseline) = draw_list.text_baselines.get(&index) {
                         instance.position[1] += baseline_offset(baseline);
                     }

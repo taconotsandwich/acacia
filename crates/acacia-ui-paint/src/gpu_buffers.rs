@@ -8,7 +8,7 @@ use crate::clip::{ClipTree, UiClipMaskUniform};
 use crate::dynamic_source::UiDynamicSourceId;
 use crate::instance::{
     UiCompositeUniform, UiGradientGpuInstance, UiImageGpuInstance, UiImageSampler, UiImageSource, UiRectInstance,
-    UiShadowInstance, UiTextInstance,
+    UiShadowInstance, UiTextGpuInstance,
 };
 use crate::pipeline::UiPipelineRes;
 
@@ -24,6 +24,7 @@ mod uploads;
 pub use frame::UiFrameBuffers;
 
 const INSTANCE_SIZE: usize = 48;
+const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UiTextGpuInstance>();
 const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
 /// A gradient instance carries a colour line and a ramp row on top of the
 /// rounded box every background shares, so it has a stride of its own.

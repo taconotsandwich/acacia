@@ -62,9 +62,9 @@ pub use property::{
     OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
     RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle,
     ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides, StepPosition, Steps, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextShadow, TextSpacing,
-    TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat,
-    TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TimingFunction, TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent,
+    TrackRepeat, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

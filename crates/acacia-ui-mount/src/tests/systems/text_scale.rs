@@ -82,3 +82,8 @@ fn retina_window_rasterizes_glyphs_at_the_physical_size_and_paints_logical_quads
         "at least one glyph must have a bitmap in both atlases"
     );
 }
+
+#[test]
+fn text_rendering_selects_sdf_for_geometric_precision_and_world_space() {
+    crate::test_support::systems::text_rendering_selects_sdf_for_geometric_precision_and_world_space();
+}

@@ -13,6 +13,17 @@ fn text_instance_size() {
 }
 
 #[test]
+fn text_gpu_instance_matches_shader_storage_layout() {
+    assert_eq!(std::mem::size_of::<UiTextGpuInstance>(), 64);
+    assert_eq!(std::mem::offset_of!(UiTextGpuInstance, position), 0);
+    assert_eq!(std::mem::offset_of!(UiTextGpuInstance, size), 8);
+    assert_eq!(std::mem::offset_of!(UiTextGpuInstance, uv_min), 16);
+    assert_eq!(std::mem::offset_of!(UiTextGpuInstance, uv_max), 24);
+    assert_eq!(std::mem::offset_of!(UiTextGpuInstance, color), 32);
+    assert_eq!(std::mem::offset_of!(UiTextGpuInstance, sdf_params), 48);
+}
+
+#[test]
 fn image_gpu_instance_matches_shader_storage_layout() {
     assert_eq!(std::mem::size_of::<UiImageGpuInstance>(), 80);
     assert_eq!(std::mem::offset_of!(UiImageGpuInstance, position), 0);

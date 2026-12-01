@@ -314,6 +314,10 @@ schema_version 1
 361 text-stroke-color e90200 currentcolor
 362 text-shadow ea0200 none
 363 font-size-fit eb0200 none
+364 text-rendering ec0200 auto
+364 text-rendering ec0201 optimizeSpeed
+364 text-rendering ec0202 optimizeLegibility
+364 text-rendering ec0203 geometricPrecision
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

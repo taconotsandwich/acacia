@@ -314,6 +314,68 @@ fn a_text_range_paints_its_run_in_its_class_colour() {
     assert_only_the_middle_letter_is_red(&plain, &ranged);
 }
 
+#[test]
+fn geometric_precision_scales_crisp_sdf_while_small_screen_text_stays_bitmap() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let draw_small = |css_extra: &str| {
+        let css = format!(
+            "#image {{ display: none; }} \
+             #label {{ position: absolute; left: 2px; top: 2px; font-size: 10px; line-height: 12px; \
+             color: white; {css_extra} }}"
+        );
+        let mut fixture = gallery::authored(&css, r#"<span id="label">O</span>"#, false, SIZE);
+        ui_style_resolution_system(&mut fixture);
+        ui_layout_system(&mut fixture);
+        ui_text_shaping_system(&mut fixture);
+        ui_paint_system(&mut fixture);
+        let has_sdf = !fixture.resource::<UiDrawList>().text_sdf_ranges.is_empty();
+        (draw(&gpu, fixture), has_sdf)
+    };
+
+    let (small_auto, small_auto_sdf) = draw_small("text-rendering: auto;");
+    let (small_speed, small_speed_sdf) = draw_small("text-rendering: optimizeSpeed;");
+    assert!(!small_auto_sdf && !small_speed_sdf, "small screen text stays bitmap");
+    assert_eq!(
+        small_auto, small_speed,
+        "unscaled auto screen text uses bitmap identically"
+    );
+
+    let zoom = "transform-origin: top left; transform: scale(6);";
+    let (zoomed_bitmap, bitmap_sdf) = draw_small(&format!("text-rendering: optimizeSpeed; {zoom}"));
+    let (zoomed_sdf, geo_sdf) = draw_small(&format!("text-rendering: geometricPrecision; {zoom}"));
+    assert!(!bitmap_sdf && geo_sdf, "geometricPrecision emits SDF ranges");
+
+    let mid_grey = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] >= 20 && px[0] <= 235)
+            .count()
+    };
+    let solid_white = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] >= 250 && px[1] >= 250 && px[2] >= 250)
+            .count()
+    };
+    let sdf_grey = mid_grey(&zoomed_sdf);
+    let bmp_grey = mid_grey(&zoomed_bitmap);
+    let sdf_solid = solid_white(&zoomed_sdf);
+    assert!(
+        sdf_solid > 100,
+        "zoomed geometricPrecision must fill crisp solid strokes: {sdf_solid}"
+    );
+    assert!(
+        sdf_grey * 2 < bmp_grey,
+        "zoomed SDF edge band ({sdf_grey} mid-grey pixels) must stay much sharper than upscaled bitmap ({bmp_grey})"
+    );
+}
+
 /// A selection a script makes in a focused field is drawn in the colour its
 /// `::selection` rule declares, over the run it names and nothing else.
 #[test]

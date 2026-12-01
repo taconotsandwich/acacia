@@ -431,6 +431,7 @@ fn empty_shape() -> ShapedText {
         width: 0.0,
         height: 0.0,
         stroke_width: 0.0,
+        sdf: false,
         ranges: Vec::new(),
     }
 }
@@ -494,6 +495,7 @@ fn collect_shape(
                     height: 0.0,
                     uv_min: [0.0, 0.0],
                     uv_max: [0.0, 0.0],
+                    sdf_px_range: 0.0,
                     stroke: GlyphQuad::default(),
                 };
                 glyphs.push(shaped);
@@ -529,6 +531,7 @@ fn collect_shape(
         width: total_width,
         height: total_height,
         stroke_width: 0.0,
+        sdf: false,
         ranges: Vec::new(),
     }
 }

@@ -32,6 +32,7 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     super::super::an_element_that_names_a_rule_runs_what_the_rule_says();
     super::super::an_authored_direction_reaches_the_shaper();
     super::super::an_authored_transform_decides_the_text_that_is_shaped();
+    super::super::text_rendering_selects_sdf_for_geometric_precision_and_world_space();
     super::super::a_transformed_box_is_pointed_at_where_it_is_drawn();
     super::super::a_tilted_box_is_pointed_at_where_its_near_edge_is_drawn();
     super::super::perspective_origin_shifts_the_projected_near_edge();

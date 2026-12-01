@@ -2,6 +2,7 @@ use acacia_core::Asset;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{AssetServer, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::TextRendering;
 use acacia_ui_text::{AtlasRegion, Font, FontSystem, GlyphAtlas, GlyphQuad, ShapedText};
 
 use crate::canvas_state::UiFontAssets;
@@ -144,6 +145,16 @@ fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
     }
 }
 
+/// Whether text rendered in `render_mode` under CSS `text_rendering` uses the
+/// single-channel SDF atlas path rather than pixel-grid bitmap glyphs.
+pub fn use_sdf_text(render_mode: crate::canvas::RenderMode, text_rendering: TextRendering) -> bool {
+    match text_rendering {
+        TextRendering::GeometricPrecision => true,
+        TextRendering::Auto => render_mode == crate::canvas::RenderMode::WorldSpace,
+        TextRendering::OptimizeSpeed | TextRendering::OptimizeLegibility => false,
+    }
+}
+
 /// Glyph atlas population. Text wrapping/shaping is decided during layout (see
 /// [`ui_layout_system`]); this system only guarantees that every glyph of every
 /// currently-shaped text node has a region in the [`GlyphAtlas`] and up-to-date
@@ -162,6 +173,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
     };
 
     for (_entity, state) in store.iter_mut() {
+        let render_mode = state.render_mode;
         let target_scale = frame_context.window_scale(state.target_window);
         if state.atlas_scale != target_scale {
             // The target window changed display scale, so every glyph needs a
@@ -184,9 +196,10 @@ pub fn ui_text_shaping_system(world: &mut World) {
             {
                 continue;
             }
-            // A stroke is placed from the shape and the style together, so a
-            // shape already placed is placed again when the stroke changed.
+            // A stroke or rendering mode change places glyphs again from the
+            // shape without reshaping.
             let stroke_width = state.nodes[i].computed_style.text_stroke_width;
+            let use_sdf = use_sdf_text(render_mode, state.nodes[i].computed_style.text_rendering);
             let placed = state
                 .shaped_text_keys
                 .get(&idx)
@@ -194,10 +207,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
             let Some(shaped) = state.shaped_text.get_mut(&idx) else {
                 continue;
             };
-            if placed && shaped.stroke_width == stroke_width {
+            if placed && shaped.stroke_width == stroke_width && shaped.sdf == use_sdf {
                 continue;
             }
             shaped.stroke_width = stroke_width;
+            shaped.sdf = use_sdf;
             populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
             if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
                 state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
@@ -207,15 +221,19 @@ pub fn ui_text_shaping_system(world: &mut World) {
         // shape key is what says whether its glyphs are already placed.
         for (_slot, derived) in state.generated.iter_mut() {
             let stroke_width = derived.computed_style.text_stroke_width;
+            let use_sdf = use_sdf_text(render_mode, derived.computed_style.text_rendering);
             let Some(shaped) = derived.shaped.as_mut() else {
                 continue;
             };
             if derived.shape_key.is_none()
-                || (derived.atlas_key == derived.shape_key && shaped.stroke_width == stroke_width)
+                || (derived.atlas_key == derived.shape_key
+                    && shaped.stroke_width == stroke_width
+                    && shaped.sdf == use_sdf)
             {
                 continue;
             }
             shaped.stroke_width = stroke_width;
+            shaped.sdf = use_sdf;
             populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
             derived.atlas_key.clone_from(&derived.shape_key);
         }
@@ -266,21 +284,29 @@ pub(super) fn populate_glyph_uvs(
     refresh_glyph_uvs(shaped, atlas, target_scale);
 }
 
+fn stroke_key_width(shaped: &ShapedText, font_size: f32, target_scale: f32) -> f32 {
+    if shaped.sdf {
+        (shaped.stroke_width / font_size.max(0.001)) * acacia_ui_text::atlas::SDF_CANONICAL_RASTER_SIZE
+    } else {
+        shaped.stroke_width * target_scale
+    }
+}
+
 pub fn populate_glyph_atlas(
     shaped: &ShapedText,
     font_system: &mut FontSystem,
     atlas: &mut GlyphAtlas,
     target_scale: f32,
 ) {
-    let stroke = shaped.stroke_width * target_scale;
     for line in &shaped.lines {
         for glyph in &line.glyphs {
-            let (key, cache_key) = glyph.raster_keys(target_scale);
+            let (key, cache_key) = glyph.raster_keys_with_mode(target_scale, shaped.sdf);
             if atlas.get_or_insert(font_system, key, cache_key).is_err() {
                 continue;
             }
-            if stroke > 0.0 {
+            if shaped.stroke_width > 0.0 {
                 // A refused stroke paints nothing, like a refused fill.
+                let stroke = stroke_key_width(shaped, glyph.font_size, target_scale);
                 let _ = atlas.get_or_insert(font_system, key.stroked(stroke), cache_key);
             }
         }
@@ -291,41 +317,49 @@ pub fn refresh_glyph_uvs(shaped: &mut ShapedText, atlas: &GlyphAtlas, target_sca
     let atlas_width = atlas.width().max(1) as f32;
     let atlas_height = atlas.height().max(1) as f32;
     let logical_per_physical = 1.0 / target_scale.max(MIN_TARGET_SCALE);
-    let quad = |region: Option<&AtlasRegion>| {
+    let quad = |region: Option<&AtlasRegion>, font_size: f32| {
         // A glyph with no bitmap -- a space, or one the atlas refused -- paints
         // nothing rather than an empty quad.
         let Some(region) = region.filter(|region| region.width > 0 && region.height > 0) else {
             return GlyphQuad::default();
         };
+        let unit = if region.sdf_px_range > 0.0 && region.raster_size > 0.0 {
+            font_size / region.raster_size
+        } else {
+            logical_per_physical
+        };
         GlyphQuad {
-            offset: [
-                region.left as f32 * logical_per_physical,
-                -(region.top as f32) * logical_per_physical,
-            ],
-            size: [
-                region.width as f32 * logical_per_physical,
-                region.height as f32 * logical_per_physical,
-            ],
+            offset: [region.left as f32 * unit, -(region.top as f32) * unit],
+            size: [region.width as f32 * unit, region.height as f32 * unit],
             uv_min: [region.x as f32 / atlas_width, region.y as f32 / atlas_height],
             uv_max: [
                 (region.x as f32 + region.width as f32) / atlas_width,
                 (region.y as f32 + region.height as f32) / atlas_height,
             ],
+            sdf_px_range: region.sdf_px_range,
         }
     };
-    let stroke = shaped.stroke_width * target_scale;
+    let sdf = shaped.sdf;
+    let stroke_width = shaped.stroke_width;
+    let canonical = acacia_ui_text::atlas::SDF_CANONICAL_RASTER_SIZE;
     for line in &mut shaped.lines {
         for glyph in &mut line.glyphs {
-            let (key, _) = glyph.raster_keys(target_scale);
-            let fill = quad(atlas.lookup(&key));
+            let (key, _) = glyph.raster_keys_with_mode(target_scale, sdf);
+            let fill = quad(atlas.lookup(&key), glyph.font_size);
             glyph.raster_offset = fill.offset;
             [glyph.width, glyph.height] = fill.size;
+            glyph.sdf_px_range = fill.sdf_px_range;
             if !fill.is_empty() {
                 glyph.uv_min = fill.uv_min;
                 glyph.uv_max = fill.uv_max;
             }
-            glyph.stroke = if stroke > 0.0 {
-                quad(atlas.lookup(&key.stroked(stroke)))
+            glyph.stroke = if stroke_width > 0.0 {
+                let stroke = if sdf {
+                    (stroke_width / glyph.font_size.max(0.001)) * canonical
+                } else {
+                    stroke_width * target_scale
+                };
+                quad(atlas.lookup(&key.stroked(stroke)), glyph.font_size)
             } else {
                 GlyphQuad::default()
             };

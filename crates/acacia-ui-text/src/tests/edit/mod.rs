@@ -23,6 +23,7 @@ fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> Shaped
         height: 20.0,
         uv_min: [0.0, 0.0],
         uv_max: [0.0, 0.0],
+        sdf_px_range: 0.0,
         stroke: GlyphQuad::default(),
     }
 }
@@ -58,6 +59,7 @@ fn shape(lines: Vec<ShapedLine>) -> ShapedText {
         width,
         height,
         stroke_width: 0.0,
+        sdf: false,
         ranges: Vec::new(),
     }
 }

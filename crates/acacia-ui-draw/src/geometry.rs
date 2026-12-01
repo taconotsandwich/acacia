@@ -503,7 +503,11 @@ pub(super) fn replay_geometry_with_opacity(geo: &NodeGeometry, builder: &mut Dra
         if apply && !active_effect.is_some_and(|cast| cast.shadow_only) {
             t.color[3] *= opacity;
         }
-        builder.push_line_text(t, geo.text_baselines.get(&index).copied());
+        builder.push_line_text_with_sdf(
+            t,
+            geo.text_baselines.get(&index).copied(),
+            geo.text_sdf_ranges.get(&index).copied().unwrap_or(0.0),
+        );
         if active_effect.is_some_and(|cast| cast.glyphs.end == index + 1) {
             builder.pop_layer();
             active_effect = None;

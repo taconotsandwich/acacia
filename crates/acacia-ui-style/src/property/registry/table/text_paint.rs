@@ -47,6 +47,17 @@ macro_rules! rows_text_paint {
             inherit yes,
             kinds [], editor control::TEXT, damage LAYOUT | PAINT;
 
+        364, "text-rendering", TextRendering -> text_rendering,
+            grammar keywords!(CssProperty::TextRendering {
+                "auto" => TextRendering::Auto,
+                "optimizeSpeed" => TextRendering::OptimizeSpeed,
+                "optimizeLegibility" => TextRendering::OptimizeLegibility,
+                "geometricPrecision" => TextRendering::GeometricPrecision,
+            }),
+            initial "auto",
+            inherit yes,
+            kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
         }
     };
 }

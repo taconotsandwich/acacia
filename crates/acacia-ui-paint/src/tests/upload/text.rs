@@ -226,3 +226,16 @@ fn text_uses_final_target_rows_when_a_layer_rasterizes_at_reduced_density() {
     let baseline = (scratch.resolved_text_instances[0].position[1] + 10.0) * 1.25 + 4.0;
     assert!((baseline - baseline.round()).abs() < 0.00001);
 }
+
+#[test]
+fn sdf_text_passes_px_range_to_gpu_and_skips_baseline_pixel_snapping() {
+    let (mut list, mut scratch) = label(1.25, None);
+    list.text_sdf_ranges.insert(0, 12.0);
+    resolve_text_instances_into(&World::new(), &list, &mut scratch);
+    let gpu = scratch.resolved_text_instances[0];
+    assert_eq!(gpu.sdf_params, [12.0, 0.0, 0.0, 0.0]);
+    assert_eq!(
+        gpu.position, list.text_instances[0].position,
+        "SDF glyphs preserve geometric placement without physical baseline snapping"
+    );
+}

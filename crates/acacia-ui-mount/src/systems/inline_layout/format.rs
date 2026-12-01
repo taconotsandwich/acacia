@@ -429,6 +429,7 @@ impl Formatter<'_> {
                         width,
                         height,
                         stroke_width: 0.0,
+                        sdf: false,
                         ranges: Vec::new(),
                     },
                 )

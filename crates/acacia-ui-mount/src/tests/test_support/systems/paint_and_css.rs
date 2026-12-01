@@ -89,6 +89,23 @@ pub fn input_canvas_scaled(
     height: u32,
     scale_factor: f64,
 ) -> (World, acacia_core::Entity) {
+    input_canvas_with_mode(
+        html,
+        width,
+        height,
+        scale_factor,
+        crate::canvas::RenderMode::ScreenSpaceOverlay,
+    )
+}
+
+/// [`input_canvas_scaled`] with an explicit canvas [`crate::canvas::RenderMode`].
+pub fn input_canvas_with_mode(
+    html: &str,
+    width: u32,
+    height: u32,
+    scale_factor: f64,
+    mode: crate::canvas::RenderMode,
+) -> (World, acacia_core::Entity) {
     let logical_width = width as f32 / scale_factor as f32;
     let logical_height = height as f32 / scale_factor as f32;
     let doc = crate::test_support::document(html);
@@ -96,7 +113,7 @@ pub fn input_canvas_scaled(
         &doc,
         None,
         UICanvasBuildConfig {
-            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            mode,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 0,
