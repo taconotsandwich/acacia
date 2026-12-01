@@ -16,9 +16,10 @@ use crate::decode::budget::DecodeThreads;
 use crate::decode::container::obu::next_obu;
 use crate::decode::limits;
 use crate::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload,
-    FrameTimeline, InterruptFlag, Packet, SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError,
-    VideoFrame, Yuv420Planes,
+    Av1Feeding, ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor,
+    FramePayload, FrameTimeline, InterruptFlag, OpenedAv1Track, Packet, SeekLanding, TransferFunction,
+    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, Yuv420Planes, cicp_matrix_or_bt709, cicp_primaries,
+    cicp_transfer,
 };
 use crate::format::{VideoCodec, VideoContainer};
 use crate::source::VideoSource;
@@ -26,16 +27,7 @@ use rav1d::include::dav1d::headers;
 
 use super::native::NativeDecoder;
 
-/// Where the decoder is in the source.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Feeding {
-    /// Packets remain.
-    Packets,
-    /// The source ended; pictures already inside the decoder still have to come
-    /// out, which is what distinguishes this from `Finished`.
-    Draining,
-    Finished,
-}
+use Av1Feeding as Feeding;
 
 pub(crate) struct Av1Decoder {
     demuxer: Demuxer,
@@ -61,39 +53,13 @@ pub(crate) struct Av1Decoder {
 
 impl Av1Decoder {
     pub(crate) fn open(source: Arc<dyn VideoSource>, threads: DecodeThreads) -> Result<Self, VideoError> {
-        let interrupt = Arc::new(InterruptFlag::default());
-        let mut demuxer = Demuxer::open(Arc::clone(&source), Arc::clone(&interrupt))?;
-        let track = demuxer.video().clone();
-
-        // rav1d decodes AV1 and nothing else, so a container that names some
-        // other codec is rejected here rather than fed in and mis-decoded. An
-        // unnamed codec is not a rejection: Symphonia's MP4 reader does not
-        // identify AV1, so "unknown" means the demuxer could not tell, and
-        // decoding is what finds out.
-        if !matches!(track.codec, VideoCodec::Av1 | VideoCodec::Other(_)) {
-            return Err(VideoError::Unsupported(format!(
-                "rav1d decodes AV1, not {}",
-                track.codec
-            )));
-        }
-
-        // Neither container states a frame count for video, and neither states
-        // a video track duration in every case, so timing is assembled from
-        // whatever is present: the track, then the container, then the first
-        // packet. The first packet is peeked rather than decoded because
-        // `frame_rate` and the track's origin both have to answer before
-        // playback starts -- the origin especially, since a decoder that
-        // seeks before it decodes anything would otherwise take its landing
-        // point for the start of the clip.
-        let first = demuxer.peek_video_packet()?;
-        let frame_duration = first
-            .and_then(|packet| packet.duration)
-            .filter(|duration| duration.is_finite() && *duration > 0.0);
-        let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
-        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| (1.0 / duration) as f32);
-        let timeline = FrameTimeline::new(frame_rate, origin);
-        let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
-        limits::validate_timing(track.width, track.height, frame_rate, duration)?;
+        let opened = OpenedAv1Track::open(source, "rav1d")?;
+        limits::validate_timing(
+            opened.track.width,
+            opened.track.height,
+            opened.frame_rate,
+            opened.duration,
+        )?;
 
         // Left alone this is zero, which rav1d reads as one thread per logical
         // processor -- and it does that per decoder, so a document with four
@@ -103,24 +69,22 @@ impl Av1Decoder {
         let decoder = NativeDecoder::open(threads.get(), limits::MAX_PIXELS_PER_FRAME, APPLY_FILM_GRAIN)
             .map_err(|error| decode_error("open AV1 decoder", error))?;
 
-        let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
-
         Ok(Self {
-            demuxer,
+            demuxer: opened.demuxer,
             decoder,
             feeding: Feeding::Packets,
             has_pending: false,
             packet: None,
             packet_offset: 0,
-            width: track.width,
-            height: track.height,
-            geometry: track.geometry,
-            frame_rate,
-            duration,
-            timeline,
+            width: opened.track.width,
+            height: opened.track.height,
+            geometry: opened.track.geometry,
+            frame_rate: opened.frame_rate,
+            duration: opened.duration,
+            timeline: opened.timeline,
             seek_landing: None,
-            audio_metadata,
-            interrupt,
+            audio_metadata: opened.audio_metadata,
+            interrupt: opened.interrupt,
         })
     }
 
@@ -382,8 +346,7 @@ pub(super) fn color_matrix(
     match matrix {
         headers::DAV1D_MC_BT470BG | headers::DAV1D_MC_BT601 => Ok(ColorMatrix::Bt601),
         headers::DAV1D_MC_BT709 => Ok(ColorMatrix::Bt709),
-        headers::DAV1D_MC_UNKNOWN if width < 1280 && height <= 576 => Ok(ColorMatrix::Bt601),
-        headers::DAV1D_MC_UNKNOWN => Ok(ColorMatrix::Bt709),
+        headers::DAV1D_MC_UNKNOWN => Ok(cicp_matrix_or_bt709(headers::DAV1D_MC_UNKNOWN, width, height)),
         explicit => Err(VideoError::Unsupported(format!(
             "AV1 matrix coefficients {explicit:?} are not supported; expected BT.601 or BT.709"
         ))),
@@ -409,15 +372,7 @@ fn color_range(range: u8) -> ColorRange {
 /// Both standard-definition primary sets map to the engine's `Bt601` variant.
 /// See [`crate::decode::FrameColor::gamut_conversion_matrix`] for its policy.
 pub(super) fn color_primaries(primaries: headers::Dav1dColorPrimaries) -> ColorPrimaries {
-    match primaries {
-        headers::DAV1D_COLOR_PRI_BT470M
-        | headers::DAV1D_COLOR_PRI_BT470BG
-        | headers::DAV1D_COLOR_PRI_BT601
-        | headers::DAV1D_COLOR_PRI_SMPTE240
-        | headers::DAV1D_COLOR_PRI_EBU3213 => ColorPrimaries::Bt601,
-        headers::DAV1D_COLOR_PRI_BT2020 => ColorPrimaries::Bt2020,
-        _ => ColorPrimaries::Bt709,
-    }
+    cicp_primaries(primaries)
 }
 
 /// Pick the transfer curve, or refuse the source.
@@ -435,20 +390,7 @@ pub(super) fn color_primaries(primaries: headers::Dav1dColorPrimaries) -> ColorP
 pub(super) fn transfer_function(
     transfer: headers::Dav1dTransferCharacteristics,
 ) -> Result<TransferFunction, VideoError> {
-    match transfer {
-        headers::DAV1D_TRC_SMPTE2084 | headers::DAV1D_TRC_HLG => Err(VideoError::Unsupported(format!(
-            "high dynamic range video is not supported: this source signals the {} transfer \
-             function, which carries absolute luminance an SDR surface cannot show",
-            match transfer {
-                headers::DAV1D_TRC_SMPTE2084 => "SMPTE ST 2084 (PQ)",
-                _ => "ARIB STD-B67 (HLG)",
-            }
-        ))),
-        headers::DAV1D_TRC_BT470M => Ok(TransferFunction::Gamma22),
-        headers::DAV1D_TRC_BT470BG => Ok(TransferFunction::Gamma28),
-        headers::DAV1D_TRC_LINEAR => Ok(TransferFunction::Linear),
-        _ => Ok(TransferFunction::Srgb),
-    }
+    cicp_transfer(transfer)
 }
 
 #[cfg(test)]

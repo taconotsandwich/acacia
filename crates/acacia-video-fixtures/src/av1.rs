@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+use acacia_video::decode::container::obu::{Av1ObuError, parse_obu};
+
 #[cfg(test)]
 const OBU_SEQUENCE_HEADER: u8 = 1;
 #[cfg(test)]
@@ -35,40 +37,26 @@ pub(super) fn parse(packet: &[u8]) -> Result<Vec<Obu>, String> {
     let mut cursor = 0usize;
     let mut parsed = Vec::new();
     while cursor < packet.len() {
-        let header = *packet
-            .get(cursor)
-            .ok_or_else(|| "AV1 packet ends before its OBU header".to_owned())?;
-        if header & 0x80 != 0 || header & 0x01 != 0 {
-            return Err("AV1 OBU has a set forbidden or reserved bit".to_owned());
-        }
-        let kind = (header >> 3) & 0x0f;
-        let extension = header & 0x04 != 0;
-        let has_size = header & 0x02 != 0;
-        if !has_size {
+        let (obu, next) = parse_obu(packet, cursor).map_err(|err| match err {
+            Av1ObuError::ForbiddenBit { .. } | Av1ObuError::ReservedBit { .. } => {
+                "AV1 OBU has a set forbidden or reserved bit".to_owned()
+            }
+            Av1ObuError::TruncatedExtension { .. } | Av1ObuError::ExtensionReservedBits { .. } => {
+                "AV1 packet ends inside its OBU extension".to_owned()
+            }
+            Av1ObuError::TruncatedSize { .. } => "AV1 packet ends inside an OBU size".to_owned(),
+            Av1ObuError::Leb128Overflow { .. } => "AV1 OBU size exceeds eight LEB128 bytes".to_owned(),
+            Av1ObuError::SizeExceedsHost { .. } => "AV1 OBU payload is too large for this host".to_owned(),
+            Av1ObuError::PayloadExceedsPacket { .. } => "AV1 packet ends inside an OBU payload".to_owned(),
+        })?;
+        if !obu.has_size_field {
             return Err("AV1 WebM packet contains an OBU without a size field".to_owned());
         }
-        cursor += 1;
-        if extension {
-            cursor = cursor
-                .checked_add(1)
-                .filter(|end| *end <= packet.len())
-                .ok_or_else(|| "AV1 packet ends inside its OBU extension".to_owned())?;
-        }
-        let (payload_len, length_bytes) = read_leb128(packet, cursor)?;
-        let payload_start = cursor
-            .checked_add(length_bytes)
-            .ok_or_else(|| "AV1 OBU payload offset overflows usize".to_owned())?;
-        let payload_len =
-            usize::try_from(payload_len).map_err(|_| "AV1 OBU payload is too large for this host".to_owned())?;
-        let payload_end = payload_start
-            .checked_add(payload_len)
-            .filter(|end| *end <= packet.len())
-            .ok_or_else(|| "AV1 packet ends inside an OBU payload".to_owned())?;
         parsed.push(Obu {
-            kind,
-            payload: payload_start..payload_end,
+            kind: obu.kind,
+            payload: obu.payload_offset..next,
         });
-        cursor = payload_end;
+        cursor = next;
     }
     Ok(parsed)
 }
@@ -84,18 +72,4 @@ pub(super) fn sequence_profile(packet: &[u8]) -> Result<Option<u8>, String> {
         .get(sequence.payload.start)
         .ok_or_else(|| "AV1 sequence header has no profile bits".to_owned())?;
     Ok(Some(first >> 5))
-}
-
-fn read_leb128(bytes: &[u8], offset: usize) -> Result<(u64, usize), String> {
-    let mut value = 0u64;
-    for index in 0..8usize {
-        let byte = *bytes
-            .get(offset + index)
-            .ok_or_else(|| "AV1 packet ends inside an OBU size".to_owned())?;
-        value |= u64::from(byte & 0x7f) << (index * 7);
-        if byte & 0x80 == 0 {
-            return Ok((value, index + 1));
-        }
-    }
-    Err("AV1 OBU size exceeds eight LEB128 bytes".to_owned())
 }

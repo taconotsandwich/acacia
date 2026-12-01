@@ -14,7 +14,7 @@ use std::sync::Arc;
 mod geometry;
 mod header;
 mod isomp4;
-pub(crate) mod obu;
+pub mod obu;
 mod reader;
 mod track;
 

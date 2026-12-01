@@ -5,9 +5,8 @@ use std::sync::Arc;
 
 use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::{
-    ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload,
-    FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame,
-    Yuv420Planes,
+    DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, OpenedAv1Track,
+    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, Yuv420Planes, cicp_frame_color,
 };
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 use ash::vk;
@@ -43,27 +42,10 @@ impl VulkanDecoder {
         support: ProbeSupport,
         source: Arc<dyn VideoSource>,
     ) -> Result<Self, VideoError> {
-        let interrupt = Arc::new(InterruptFlag::default());
-        let mut demuxer = Demuxer::open(source, Arc::clone(&interrupt))?;
-        let track = demuxer.video().clone();
-        if !matches!(track.codec, VideoCodec::Av1 | VideoCodec::Other(_)) {
-            return Err(VideoError::Unsupported(format!(
-                "Vulkan Video decodes AV1, not {}",
-                track.codec
-            )));
-        }
-
-        let first = demuxer.peek_video_packet()?;
-        let frame_duration = first
-            .and_then(|packet| packet.duration)
-            .filter(|duration| duration.is_finite() && *duration > 0.0);
-        let origin = first.and_then(|packet| packet.pts).unwrap_or(0.0);
-        let frame_rate = frame_duration.map_or(FrameTimeline::FALLBACK_FRAME_RATE, |duration| (1.0 / duration) as f32);
-        let timeline = FrameTimeline::new(frame_rate, origin);
-        let duration = timeline.track_duration(demuxer.duration().unwrap_or(0.0));
+        let opened = OpenedAv1Track::open(source, "Vulkan Video")?;
 
         let mut parser = Parser::new();
-        for configuration in &track.codec_configurations {
+        for configuration in &opened.track.codec_configurations {
             parser.parse_configuration(configuration).map_err(parser_error)?;
         }
         let active_sequence = parser.sequence().cloned();
@@ -72,20 +54,18 @@ impl VulkanDecoder {
             .map(|sequence| create_session(&interop, &support, sequence))
             .transpose()?;
         let width = nonzero_or(
-            track.width,
+            opened.track.width,
             active_sequence.as_ref().map_or(0, |sequence| sequence.max_frame_width),
         );
         let height = nonzero_or(
-            track.height,
+            opened.track.height,
             active_sequence.as_ref().map_or(0, |sequence| sequence.max_frame_height),
         );
-
-        let audio_metadata = demuxer.audio().map(|track| track.metadata.clone());
 
         Ok(Self {
             interop,
             support,
-            demuxer,
+            demuxer: opened.demuxer,
             parser,
             session,
             active_sequence,
@@ -93,13 +73,13 @@ impl VulkanDecoder {
             finished: false,
             width,
             height,
-            frame_rate,
-            duration,
-            timeline,
+            frame_rate: opened.frame_rate,
+            duration: opened.duration,
+            timeline: opened.timeline,
             discard_before: None,
-            audio_metadata,
-            geometry: track.geometry,
-            interrupt,
+            audio_metadata: opened.audio_metadata,
+            geometry: opened.track.geometry,
+            interrupt: opened.interrupt,
         })
     }
 
@@ -356,37 +336,14 @@ fn decode_submission<'a>(
 
 fn frame_color(sequence: &SequenceHeader, extent: vk::Extent2D) -> Result<FrameColor, VideoError> {
     let config = &sequence.color_config;
-    Ok(FrameColor {
-        matrix: match config.matrix_coefficients {
-            4..=7 => ColorMatrix::Bt601,
-            2 if extent.width < 1280 && extent.height <= 576 => ColorMatrix::Bt601,
-            _ => ColorMatrix::Bt709,
-        },
-        range: if config.color_range {
-            ColorRange::Full
-        } else {
-            ColorRange::Limited
-        },
-        primaries: match config.color_primaries {
-            4..=7 | 22 => ColorPrimaries::Bt601,
-            9 => ColorPrimaries::Bt2020,
-            _ => ColorPrimaries::Bt709,
-        },
-        transfer: match config.transfer_characteristics {
-            16 => return Err(hdr_error("SMPTE ST 2084 (PQ)")),
-            18 => return Err(hdr_error("ARIB STD-B67 (HLG)")),
-            4 => TransferFunction::Gamma22,
-            5 => TransferFunction::Gamma28,
-            8 => TransferFunction::Linear,
-            _ => TransferFunction::Srgb,
-        },
-    })
-}
-
-fn hdr_error(name: &str) -> VideoError {
-    VideoError::Unsupported(format!(
-        "high dynamic range video is not supported: this source signals the {name} transfer function, which carries absolute luminance an SDR surface cannot show"
-    ))
+    cicp_frame_color(
+        u32::from(config.matrix_coefficients),
+        config.color_range,
+        u32::from(config.color_primaries),
+        u32::from(config.transfer_characteristics),
+        extent.width,
+        extent.height,
+    )
 }
 
 fn parser_error(error: ParseError) -> VideoError {
