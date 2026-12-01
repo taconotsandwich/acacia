@@ -118,6 +118,10 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
             #[cfg(feature = "project-tests")]
             options,
         );
+        #[cfg(feature = "remote-inspection")]
+        if app.world.get_resource::<StartupFailure>().is_none() {
+            crate::inspect_remote::install_from_boot(&mut app, &boot.overrides);
+        }
     }
     app
 }

@@ -332,3 +332,6 @@ fn unsupported_default_transport_and_history_record_behave_as_specified() {
         typed_payload::decode(PLAYBACK_HISTORY_PAYLOAD, &record.payload).expect("history decodes");
     assert!(decoded.is_empty());
 }
+
+#[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+mod remote;

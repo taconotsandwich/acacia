@@ -228,6 +228,8 @@ async fn build_web_app(
             acacia_script_cs::reconcile_managed_lifecycle_graph(app);
             install_pending_script_attach_pass(app);
         }
+        #[cfg(feature = "remote-inspection")]
+        crate::inspect_remote::install_from_web_location(app).map_err(RuntimeError::Web)?;
         Ok(())
     })?;
     Ok((app, primary_surface))

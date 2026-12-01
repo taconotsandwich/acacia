@@ -288,6 +288,9 @@ pub(super) fn build_features_cargo_features(
         // matcher stack (regex-automata + regex-syntax) from release
         // binaries; those boot with a plain info-level subscriber.
         list.push("env-filter".to_string());
+        // Authenticated TCP/WebSocket remote inspection hook. Dev-only;
+        // inert unless --inspect or ACACIA_INSPECT_LISTEN is configured.
+        list.push("remote-inspection".to_string());
     }
     if release {
         // Static release log ceiling: tracing keeps the least verbose

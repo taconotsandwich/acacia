@@ -75,7 +75,9 @@ default = [
     "audio-qoa",
     "audio-convolution",
     "audio-analysis",
+    "remote-inspection",
 ]
+remote-inspection = ["dep:acacia-inspection", "acacia-inspection/remote"]
 scripting = [
     "acacia-core",
     "dep:acacia-script-cs",
@@ -597,6 +599,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", features = ["ecs"] }
+acacia-inspection = { path = "../acacia-inspection", optional = true }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 thiserror.workspace = true
@@ -701,14 +704,20 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
+    "BinaryType",
+    "CloseEvent",
     "console",
     "Document",
     "Element",
+    "ErrorEvent",
     "HtmlCanvasElement",
+    "Location",
+    "MessageEvent",
     "Request",
     "RequestInit",
     "RequestMode",
     "Response",
+    "WebSocket",
     "Window",
 ] }
 

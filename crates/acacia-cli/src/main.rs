@@ -144,6 +144,10 @@ enum Commands {
         /// Build and launch again whenever the project changes, until Ctrl-C.
         #[arg(long, conflicts_with = "smoke_seconds")]
         watch: bool,
+
+        /// Expose the remote inspection endpoint (defaults to 127.0.0.1:0).
+        #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = "127.0.0.1:0")]
+        inspect: Option<String>,
     },
 
     /// Create a new Acacia project.
@@ -480,6 +484,7 @@ fn main() {
             smoke_seconds,
             web_port,
             no_open,
+            inspect,
         } => {
             let profile = match profile.parse() {
                 Ok(p) => p,
@@ -511,10 +516,19 @@ fn main() {
                     ))
                 } else {
                     let overrides = acacia_build::EnvOverrides::read(|name| std::env::var_os(name));
-                    cmd_run_server(&project, profile, target, overrides).map_err(Into::into)
+                    cmd_run_server(&project, profile, target, overrides, inspect.as_deref()).map_err(Into::into)
                 }
             } else {
-                cmd_run(&project, profile, target, smoke_seconds, web_port, !no_open).map_err(Into::into)
+                cmd_run(
+                    &project,
+                    profile,
+                    target,
+                    smoke_seconds,
+                    web_port,
+                    !no_open,
+                    inspect.as_deref(),
+                )
+                .map_err(Into::into)
             }
         }
 

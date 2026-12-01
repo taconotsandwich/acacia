@@ -1,0 +1,299 @@
+use std::net::TcpListener;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use acacia_app::{App, FrameDemand, Time};
+use acacia_ecs::World;
+use uuid::Uuid;
+
+use crate::remote::wire::{FrameReader, encode_frame, read_frame, write_frame};
+use crate::{
+    ConnectionStatus, InspectToken, InspectionProvider, InspectionRecord, InspectionRegistry, InspectionRequest,
+    InspectionTransport, InspectionUnavailable, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION,
+    PlaySessionId, RemoteClientOptions, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionClient,
+    RemoteInspectionServer, RemoteWireError, WireMessage, identity, parse_inspect_arg,
+};
+
+struct RemoteFixtureProvider {
+    state: Arc<Mutex<usize>>,
+}
+
+impl InspectionProvider for RemoteFixtureProvider {
+    fn domain(&self) -> &str {
+        "fixture.remote"
+    }
+
+    fn capture(&self, _world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let count = *self.state.lock().unwrap();
+        let mut payload = query.to_vec();
+        payload.extend_from_slice(&count.to_le_bytes());
+        Ok(vec![InspectionRecord {
+            identity: identity(Uuid::nil(), None),
+            payload,
+        }])
+    }
+
+    fn command(&self, _world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let mut count = self.state.lock().unwrap();
+        *count += 1;
+        Ok(vec![InspectionRecord {
+            identity: identity(Uuid::nil(), None),
+            payload: command.to_vec(),
+        }])
+    }
+}
+
+fn registry_with_fixture() -> (InspectionRegistry, Arc<Mutex<usize>>) {
+    let state = Arc::new(Mutex::new(0));
+    let mut registry = InspectionRegistry::new();
+    registry.register(RemoteFixtureProvider {
+        state: Arc::clone(&state),
+    });
+    (registry, state)
+}
+
+fn wait_for_status(client: &RemoteInspectionClient, expected: ConnectionStatus, timeout: Duration) {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if client.status() == expected {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    panic!(
+        "timed out waiting for status {:?}; current status is {:?} (error: {:?})",
+        expected,
+        client.status(),
+        client.last_error()
+    );
+}
+
+#[test]
+fn token_hex_constant_time_verify_and_config_env_parsing() {
+    let token = InspectToken::generate();
+    let hex = token.to_hex();
+    assert_eq!(hex.len(), 64);
+    let parsed = InspectToken::from_hex(&hex).expect("hex token parses");
+    assert_eq!(parsed, token);
+    assert!(token.verify(parsed.as_bytes()));
+    assert!(!token.verify(&[0u8; 32]));
+    assert!(!token.verify(&[0u8; 31]));
+    assert!(format!("{token:?}").contains("REDACTED"));
+    assert!(!format!("{token:?}").contains(&hex));
+    assert!(InspectToken::from_hex("too-short").is_err());
+
+    assert!(RemoteInspectConfig::from_env(None, None).unwrap().is_none());
+    assert!(RemoteInspectConfig::from_env(Some(""), None).unwrap().is_none());
+    assert!(
+        RemoteInspectConfig::from_env(Some("   "), Some(&hex))
+            .unwrap()
+            .is_none()
+    );
+
+    let cfg = RemoteInspectConfig::from_env(Some("1"), Some(&hex))
+        .unwrap()
+        .expect("config enabled");
+    assert_eq!(cfg.listen_addr, "127.0.0.1:0".parse().unwrap());
+    assert_eq!(cfg.token, token);
+
+    assert_eq!(parse_inspect_arg(None).unwrap(), "127.0.0.1:0".parse().unwrap());
+    assert_eq!(
+        parse_inspect_arg(Some(":9123")).unwrap(),
+        "127.0.0.1:9123".parse().unwrap()
+    );
+    assert_eq!(
+        RemoteEndpoint::parse("tcp://127.0.0.1:8888").unwrap(),
+        RemoteEndpoint::Tcp("127.0.0.1:8888".parse().unwrap())
+    );
+    assert_eq!(
+        RemoteEndpoint::parse("ws://127.0.0.1:8888/__acacia/inspect/client").unwrap(),
+        RemoteEndpoint::WebSocket("ws://127.0.0.1:8888/__acacia/inspect/client".to_owned())
+    );
+}
+
+#[test]
+fn frame_reader_reassembles_split_chunks_and_enforces_limit() {
+    let msg = WireMessage::Ping { seq: 42 };
+    let encoded = encode_frame(&msg).expect("encodes frame");
+    let mut reader = FrameReader::new();
+    for chunk in encoded.chunks(3) {
+        reader.push_bytes(chunk);
+    }
+    assert_eq!(reader.next_frame(MAX_FRAME_BYTES).unwrap(), Some(msg));
+    assert_eq!(reader.next_frame(MAX_FRAME_BYTES).unwrap(), None);
+
+    let oversize = [0xff, 0xff, 0xff, 0x7f];
+    reader.push_bytes(&oversize);
+    assert!(matches!(
+        reader.next_frame(MAX_HANDSHAKE_FRAME_BYTES),
+        Err(RemoteWireError::FrameTooLarge { .. })
+    ));
+}
+
+#[test]
+fn tcp_and_websocket_roundtrip_paused_capture_and_commands() {
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let (registry, state) = registry_with_fixture();
+    let server = RemoteInspectionServer::bind(
+        RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), token.clone()),
+        session,
+        registry,
+    )
+    .expect("server binds");
+
+    let mut app = App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    app.world.resource_mut::<Time>().set_paused(true);
+
+    let demand = app.world.resource::<FrameDemand>().clone();
+    demand.set_update_mode(acacia_app::FrameUpdateMode::OnDemand);
+    demand.take_work();
+    server.attach_frame_demand(demand.clone());
+
+    let endpoints = [
+        server.endpoint(),
+        RemoteEndpoint::WebSocket(format!("ws://{}/", server.local_addr())),
+    ];
+    for (idx, endpoint) in endpoints.into_iter().enumerate() {
+        let client = RemoteInspectionClient::connect(endpoint, token.clone());
+        assert_eq!(client.wait_connected(Duration::from_secs(3)), Ok(session));
+        assert_eq!(client.status(), ConnectionStatus::Connected);
+
+        let cap_pending = client
+            .try_capture(InspectionRequest {
+                session,
+                domain: "fixture.remote".to_owned(),
+                query: b"paused-read".to_vec(),
+            })
+            .expect("enqueues capture");
+
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while server.drain_captures(&app.world, 7 + idx as u64) == 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(demand.has_update_work());
+        let cap_reply = cap_pending
+            .recv_timeout(Duration::from_secs(2))
+            .expect("paused capture succeeds");
+        assert_eq!(cap_reply.session, session);
+        assert_eq!(cap_reply.frame, 7 + idx as u64);
+        assert!(cap_reply.records[0].payload.starts_with(b"paused-read"));
+
+        let cmd_pending = client
+            .try_command(InspectionRequest {
+                session,
+                domain: "fixture.remote".to_owned(),
+                query: b"bump".to_vec(),
+            })
+            .expect("enqueues command");
+
+        // Command is NOT drained by shared capture-only helper while paused.
+        std::thread::sleep(Duration::from_millis(25));
+        assert_eq!(server.drain_captures(&app.world, 7), 0);
+
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while server.drain(&mut app.world, 8 + idx as u64) == 0 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let cmd_reply = cmd_pending
+            .recv_timeout(Duration::from_secs(2))
+            .expect("command succeeds");
+        assert_eq!(cmd_reply.records[0].payload, b"bump");
+        assert_eq!(*state.lock().unwrap(), idx + 1);
+    }
+}
+
+#[test]
+fn server_rejects_wrong_token_and_stale_session() {
+    let session = PlaySessionId::fresh();
+    let server_token = InspectToken::generate();
+    let wrong_token = InspectToken::generate();
+    let (registry, _) = registry_with_fixture();
+    let server = RemoteInspectionServer::bind(
+        RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), server_token.clone()),
+        session,
+        registry,
+    )
+    .expect("server binds");
+
+    let bad_client = RemoteInspectionClient::connect(server.endpoint(), wrong_token);
+    wait_for_status(&bad_client, ConnectionStatus::Refused, Duration::from_secs(3));
+    assert_eq!(bad_client.session(), None);
+
+    let mut good_client = RemoteInspectionClient::connect(server.endpoint(), server_token);
+    assert_eq!(good_client.wait_connected(Duration::from_secs(3)), Ok(session));
+    let mut world = World::new();
+    let server_clone = server.clone();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_pump = Arc::clone(&stop);
+    let pump = std::thread::spawn(move || {
+        while !stop_pump.load(Ordering::Relaxed) {
+            server_clone.drain(&mut world, 1);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+
+    let stale = good_client.capture(InspectionRequest {
+        session: PlaySessionId::fresh(),
+        domain: "fixture.remote".to_owned(),
+        query: Vec::new(),
+    });
+    assert_eq!(
+        stale,
+        Err(InspectionUnavailable::StaleSession {
+            requested: match stale {
+                Err(InspectionUnavailable::StaleSession { requested, .. }) => requested,
+                _ => unreachable!(),
+            },
+            answered_by: session,
+        })
+    );
+    stop.store(true, Ordering::Relaxed);
+    let _ = pump.join();
+}
+
+#[test]
+fn client_reports_stalled_then_disconnected_from_misbehaving_peer() {
+    let session = PlaySessionId::fresh();
+    let token = InspectToken::generate();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let release = Arc::new(AtomicBool::new(false));
+    let release_peer = Arc::clone(&release);
+
+    let peer = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let WireMessage::ClientHello { protocol_version, .. } =
+            read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES).unwrap()
+        else {
+            panic!("expected hello");
+        };
+        assert_eq!(protocol_version, PROTOCOL_VERSION);
+        write_frame(
+            &mut stream,
+            &WireMessage::ServerHello {
+                protocol_version: PROTOCOL_VERSION,
+                session,
+            },
+        )
+        .unwrap();
+        while !release_peer.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        drop(stream);
+    });
+
+    let options = RemoteClientOptions::default()
+        .with_stall_timeout(Duration::from_millis(80))
+        .with_keepalive_interval(Duration::from_millis(20))
+        .with_request_timeout(Duration::from_secs(2));
+    let client = RemoteInspectionClient::connect_with_options(RemoteEndpoint::Tcp(addr), token, options);
+    assert_eq!(client.wait_connected(Duration::from_secs(2)), Ok(session));
+    wait_for_status(&client, ConnectionStatus::Stalled, Duration::from_secs(2));
+
+    release.store(true, Ordering::Relaxed);
+    let _ = peer.join();
+    wait_for_status(&client, ConnectionStatus::Disconnected, Duration::from_secs(2));
+}

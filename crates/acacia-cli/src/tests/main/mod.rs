@@ -133,6 +133,38 @@ fn run_watches_on_request_and_never_during_a_smoke_run() {
     assert!(Cli::try_parse_from(["acacia", "run", "--watch", "--smoke-seconds", "1"]).is_err());
 }
 
+#[cfg(feature = "run")]
+#[test]
+fn run_parses_optional_inspect_address() {
+    let default_inspect = Cli::try_parse_from(["acacia", "run", "--inspect", "--target", "web"])
+        .expect("run --inspect --target web should parse");
+    assert!(matches!(
+        default_inspect.command,
+        Commands::Run {
+            inspect: Some(ref addr),
+            target: Some(ref target),
+            ..
+        } if addr == "127.0.0.1:0" && target == "web"
+    ));
+
+    let explicit = Cli::try_parse_from(["acacia", "run", "--inspect", "127.0.0.1:9100"])
+        .expect("run --inspect <addr:port> should parse");
+    assert!(matches!(
+        explicit.command,
+        Commands::Run { inspect: Some(ref addr), .. } if addr == "127.0.0.1:9100"
+    ));
+
+    let equals = Cli::try_parse_from(["acacia", "run", "--inspect=127.0.0.1:9200"])
+        .expect("run --inspect=<addr:port> should parse");
+    assert!(matches!(
+        equals.command,
+        Commands::Run { inspect: Some(ref addr), .. } if addr == "127.0.0.1:9200"
+    ));
+
+    let none = Cli::try_parse_from(["acacia", "run"]).expect("run without --inspect should parse");
+    assert!(matches!(none.command, Commands::Run { inspect: None, .. }));
+}
+
 #[cfg(feature = "import")]
 #[test]
 fn import_model_subcommand_parses() {

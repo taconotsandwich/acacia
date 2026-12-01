@@ -95,3 +95,31 @@ pub fn prepare_temp_dir(android_app: &AndroidApp) {
     // calls this before build_app starts any engine thread.
     unsafe { std::env::set_var("TMPDIR", &dir) };
 }
+
+/// Populate `inspect_listen` / `inspect_token` overrides from an optional
+/// dev-pushed `acacia_inspect.env` file in app internal storage.
+pub fn prepare_inspect_overrides(android_app: &AndroidApp, overrides: &mut crate::EnvOverrides) {
+    if overrides.inspect_listen.is_some() {
+        return;
+    }
+    let Some(base) = android_app.internal_data_path() else {
+        return;
+    };
+    let Ok(contents) = std::fs::read_to_string(base.join("acacia_inspect.env")) else {
+        return;
+    };
+    for line in contents.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+        match key.trim() {
+            crate::EnvOverrides::INSPECT_LISTEN => overrides.inspect_listen = Some(value.to_owned()),
+            crate::EnvOverrides::INSPECT_TOKEN => overrides.inspect_token = Some(value.to_owned()),
+            _ => {}
+        }
+    }
+}

@@ -12,6 +12,8 @@
 mod protocol;
 mod provider;
 mod registry;
+#[cfg(feature = "wire")]
+pub mod remote;
 mod transport;
 
 pub use linkme;
@@ -20,7 +22,19 @@ pub use protocol::{
     InspectionUnavailable, PlaySessionId,
 };
 pub use provider::{InspectionProvider, history_record, identity};
-pub use registry::{InspectionProviderFactory, InspectionRegistry, LINKED_INSPECTION_PROVIDERS};
+pub use registry::{
+    InspectionProviderFactory, InspectionRegistry, LINKED_INSPECTION_PROVIDERS, register_linked_provider,
+};
+#[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
+pub use remote::{
+    ConnectionStatus, PendingReply, RemoteClientOptions, RemoteInspectConfig, RemoteInspectionClient,
+    RemoteInspectionServer, RemoteServerError, parse_inspect_arg,
+};
+#[cfg(feature = "wire")]
+pub use remote::{
+    ENDPOINT_LOG_PREFIX, ENV_INSPECT_LISTEN, ENV_INSPECT_TOKEN, InspectToken, MAX_FRAME_BYTES,
+    MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION, RemoteEndpoint, RemoteWireError, WireMessage,
+};
 pub use transport::{InspectionTransport, capture_scoped, command_scoped};
 
 #[cfg(test)]
