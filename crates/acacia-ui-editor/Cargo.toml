@@ -6,7 +6,18 @@ publish = false
 
 [features]
 host = ["dep:acacia-editor", "dep:acacia-import", "dep:acacia-project"]
-shell = ["host", "dep:acacia-editor-ui", "dep:acacia-editor-host", "dep:acacia-ui-script", "dep:acacia-ui-mount", "dep:acacia-ui-core", "dep:acacia-window"]
+shell = [
+    "host",
+    "dep:acacia-editor-ui",
+    "dep:acacia-editor-host",
+    "dep:acacia-app",
+    "dep:acacia-ecs",
+    "dep:acacia-loader",
+    "dep:acacia-ui-script",
+    "dep:acacia-ui-mount",
+    "dep:acacia-ui-core",
+    "dep:acacia-window",
+]
 # What the package adds to the World View: its plugin and paint features,
 # canvas guides, element picking and highlight, and the UI document preview.
 world-view = [

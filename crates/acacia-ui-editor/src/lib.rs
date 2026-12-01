@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #[cfg(feature = "host")]
 pub mod authoring_source;
+pub mod designer;
 #[cfg(feature = "host")]
 mod host;
 #[cfg(feature = "runtime")]

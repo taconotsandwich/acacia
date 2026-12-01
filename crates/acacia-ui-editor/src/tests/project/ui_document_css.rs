@@ -227,3 +227,71 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
 
     assert!(matches!(error, UiAuthoringError::InvalidUiStylesheetHref { .. }));
 }
+
+#[test]
+fn set_ui_document_style_properties_journaled_batches_embedded_and_inline_with_undo_redo() {
+    let temp = tempfile::tempdir().unwrap();
+    write_ui_test_project_manifest(temp.path());
+    let mut state = EditorState::default();
+    state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
+    let service = project_import_service_for_project(temp.path()).unwrap();
+
+    let path = create_ui_document_asset(&service, &mut state, "hud").unwrap();
+    let file = temp.path().join(&path);
+    let initial_markup = std::fs::read_to_string(&file).unwrap().replace(
+        "</panel>",
+        "  <label data-acacia-id=\"hint\">Hint</label>\n    </panel>",
+    );
+    std::fs::write(&file, &initial_markup).unwrap();
+    refresh_project_assets(&service, &mut state).unwrap();
+    let asset_id = state
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == path)
+        .unwrap()
+        .id
+        .clone();
+
+    // Update multiple CSS declarations on an element with an `id` (`#button`) in one operation.
+    let op_button = set_ui_document_style_properties_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "button",
+        &[("position", "relative"), ("left", "40px"), ("top", "24px")],
+        "Move UI element",
+    )
+    .unwrap();
+    assert!(op_button.has_effect());
+    let after_button = std::fs::read_to_string(&file).unwrap();
+    assert!(after_button.contains("#button {"));
+    assert!(after_button.contains("position: relative;"));
+    assert!(after_button.contains("left: 40px;"));
+    assert!(after_button.contains("top: 24px;"));
+
+    op_button.undo(&service).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), initial_markup);
+    op_button.redo(&service).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), after_button);
+    op_button.undo(&service).unwrap();
+
+    // Element lacking HTML `id` falls back cleanly to inline `style="..."` in one journaled op.
+    let op_hint = set_ui_document_style_properties_journaled(
+        &service,
+        &mut state,
+        &asset_id,
+        "hint",
+        &[("width", "180px"), ("height", "48px")],
+        "Resize UI element",
+    )
+    .unwrap();
+    assert!(op_hint.has_effect());
+    let after_hint = std::fs::read_to_string(&file).unwrap();
+    assert!(after_hint.contains("data-acacia-id=\"hint\""));
+    assert!(after_hint.contains("width: 180px"));
+    assert!(after_hint.contains("height: 48px"));
+
+    op_hint.undo(&service).unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), initial_markup);
+}

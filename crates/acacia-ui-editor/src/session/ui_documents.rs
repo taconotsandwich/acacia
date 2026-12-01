@@ -84,34 +84,40 @@ impl UiEditing for EditorSession {
         property: &str,
         value: &str,
     ) -> EditorCommandResult {
-        match self.edit_context().project(|service, state| {
+        let outcome = self.edit_context().project(|service, state| {
             project::set_ui_document_style_property_journaled(service, state, asset_id, element_id, property, value)
-        }) {
-            Ok(operation) => {
-                let refresh_hints = vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Assets,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ];
-                if operation.has_effect() {
-                    self.edit_context().record(operation);
-                    EditorCommandResult::succeeded(
-                        format!("Set UI style {element_id}.{property}."),
-                        "ui",
-                        refresh_hints,
-                    )
-                } else {
-                    EditorCommandResult::no_op(
-                        format!("UI style {element_id}.{property} already has that value."),
-                        "ui",
-                        refresh_hints,
-                    )
-                }
-            }
-            Err(err) => report_ui_error(self, "UI style edit failed", "ui", err),
-        }
+        });
+        record_style_edit_outcome(
+            self,
+            outcome,
+            &format!("Set UI style {element_id}.{property}."),
+            &format!("UI style {element_id}.{property} already has that value."),
+        )
+    }
+
+    fn set_ui_document_style_properties(
+        &mut self,
+        asset_id: &str,
+        element_id: &str,
+        properties: &[(&str, &str)],
+        action_label: &str,
+    ) -> EditorCommandResult {
+        let outcome = self.edit_context().project(|service, state| {
+            project::set_ui_document_style_properties_journaled(
+                service,
+                state,
+                asset_id,
+                element_id,
+                properties,
+                action_label,
+            )
+        });
+        record_style_edit_outcome(
+            self,
+            outcome,
+            &format!("{action_label} on {element_id}."),
+            &format!("UI style on {element_id} is already up to date."),
+        )
     }
 
     /// Insert an authored HTML/CSS element into a UIDocument. Known descriptor
@@ -363,6 +369,32 @@ impl UiEditing for EditorSession {
             ),
             Err(err) => (report_ui_error(self, "Create UI document failed", "assets", err), None),
         }
+    }
+}
+
+fn record_style_edit_outcome(
+    session: &mut EditorSession,
+    outcome: Result<acacia_editor::project::AssetFilesystemOperation, crate::project::UiAuthoringError>,
+    succeeded_msg: &str,
+    noop_msg: &str,
+) -> EditorCommandResult {
+    match outcome {
+        Ok(operation) => {
+            let refresh_hints = vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Assets,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ];
+            if operation.has_effect() {
+                session.edit_context().record(operation);
+                EditorCommandResult::succeeded(succeeded_msg.to_string(), "ui", refresh_hints)
+            } else {
+                EditorCommandResult::no_op(noop_msg.to_string(), "ui", refresh_hints)
+            }
+        }
+        Err(err) => report_ui_error(session, "UI style edit failed", "ui", err),
     }
 }
 
