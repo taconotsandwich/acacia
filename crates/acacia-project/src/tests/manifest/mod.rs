@@ -425,3 +425,32 @@ mod build;
 mod bundle;
 mod graphics;
 mod native_plugins;
+
+#[test]
+fn validate_project_directory_reports_manifest_status() {
+    let temp = tempfile::tempdir().unwrap();
+    let valid_project = temp.path().join("valid");
+    crate::scaffold::create_project(&valid_project, "valid", crate::scaffold::ScaffoldOptions::default()).unwrap();
+    let manifest_missing = temp.path().join("manifest-missing");
+    std::fs::create_dir(&manifest_missing).unwrap();
+    let invalid_manifest = temp.path().join("invalid");
+    std::fs::create_dir(&invalid_manifest).unwrap();
+    std::fs::write(invalid_manifest.join("acacia.toml"), "bad = [").unwrap();
+
+    assert_eq!(
+        validate_project_directory(&valid_project),
+        ProjectDirectoryStatus::Valid
+    );
+    assert_eq!(
+        validate_project_directory(&manifest_missing),
+        ProjectDirectoryStatus::ManifestMissing
+    );
+    assert_eq!(
+        validate_project_directory(&invalid_manifest),
+        ProjectDirectoryStatus::ManifestInvalid
+    );
+    assert_eq!(
+        validate_project_directory(&temp.path().join("missing")),
+        ProjectDirectoryStatus::DirectoryMissing
+    );
+}

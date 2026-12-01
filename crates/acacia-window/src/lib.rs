@@ -21,6 +21,8 @@ mod text_claims;
 
 #[cfg(feature = "input-injection")]
 pub mod injection;
+#[cfg(feature = "editor-native-dialogs")]
+pub mod native_dialogs;
 
 pub use accessibility::{
     WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions, WindowAccessibilityNode,

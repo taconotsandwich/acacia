@@ -90,40 +90,6 @@ fn clear_recent_projects_persists_empty_file() {
 }
 
 #[test]
-fn validate_recent_project_reports_manifest_status() {
-    let temp = tempfile::tempdir().unwrap();
-    let valid_project = temp.path().join("valid");
-    acacia_project::scaffold::create_project(
-        &valid_project,
-        "valid",
-        acacia_project::scaffold::ScaffoldOptions::default(),
-    )
-    .unwrap();
-    let manifest_missing = temp.path().join("manifest-missing");
-    std::fs::create_dir(&manifest_missing).unwrap();
-    let invalid_manifest = temp.path().join("invalid");
-    std::fs::create_dir(&invalid_manifest).unwrap();
-    std::fs::write(invalid_manifest.join("acacia.toml"), "bad = [").unwrap();
-
-    assert_eq!(
-        validate_recent_project_at_path(&valid_project),
-        RecentProjectStatus::Valid
-    );
-    assert_eq!(
-        validate_recent_project_at_path(&manifest_missing),
-        RecentProjectStatus::ManifestMissing
-    );
-    assert_eq!(
-        validate_recent_project_at_path(&invalid_manifest),
-        RecentProjectStatus::ManifestInvalid
-    );
-    assert_eq!(
-        validate_recent_project_at_path(&temp.path().join("missing")),
-        RecentProjectStatus::DirectoryMissing
-    );
-}
-
-#[test]
 fn prune_unavailable_recent_projects_removes_broken_entries() {
     let temp = tempfile::tempdir().unwrap();
     let valid_project = temp.path().join("valid");

@@ -5,7 +5,7 @@ use acacia_import::ProjectImportService;
 
 use crate::{
     project::{self, EditorProjectError},
-    recent::{LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry, RecentProjectStatus},
+    recent::{LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry},
     state::SnapshotHandle,
 };
 
@@ -281,7 +281,7 @@ impl EditorSession {
         self.recent_projects.clone()
     }
 
-    pub fn validate_recent_project(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
+    pub fn validate_recent_project(&self, path: impl AsRef<Path>) -> acacia_project::manifest::ProjectDirectoryStatus {
         self.launcher.validate_project_path(path)
     }
 

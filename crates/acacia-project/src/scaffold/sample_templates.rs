@@ -54,6 +54,13 @@ struct TemplateCatalog {
     templates: Vec<SampleTemplate>,
 }
 
+pub fn bundled_template_preset_pairs() -> Result<Vec<(String, String)>, ProjectError> {
+    Ok(bundled_template_presets()?
+        .into_iter()
+        .map(|preset| (preset.id, preset.label))
+        .collect())
+}
+
 pub fn bundled_template_presets() -> Result<Vec<TemplatePreset>, ProjectError> {
     Ok(load_catalog()?
         .templates

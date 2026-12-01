@@ -1,6 +1,28 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+pub const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 1] = ["ACACIA_EDITOR_WORLD_FILE"];
+
+/// Build the canonical child `Command` for launching the Acacia editor against
+/// `project_path`: strips process-local startup environment variables so a
+/// child window does not collide on live sockets or test startup flags, and
+/// ensures Rustup's `cargo` is on `PATH` when launched from a desktop bundle.
+pub fn editor_process_command(executable: &Path, project_path: &Path) -> Command {
+    let mut command = Command::new(executable);
+    command.env("ACACIA_EDITOR_PROJECT", project_path);
+    for key in PROCESS_LOCAL_STARTUP_ENVIRONMENT {
+        command.env_remove(key);
+    }
+    if let Some(path) = acacia_engine_identity::toolchain::path_with_cargo(
+        std::env::var_os("PATH").as_deref(),
+        std::env::var_os("CARGO_HOME").as_deref(),
+        std::env::home_dir().as_deref(),
+    ) {
+        command.env("PATH", path);
+    }
+    command
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ToolchainError {
     #[error(transparent)]

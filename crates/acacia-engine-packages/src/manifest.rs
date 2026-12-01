@@ -56,10 +56,13 @@ impl EditorPackageBuildManifest {
     }
 
     pub fn missing_packages(&self, packages: &ResolvedEnginePackages) -> Vec<String> {
-        packages
-            .enabled()
+        self.missing_packages_for_ids(packages.enabled())
+    }
+
+    pub fn missing_packages_for_ids(&self, enabled: &[String]) -> Vec<String> {
+        enabled
             .iter()
-            .filter(|package| !self.enabled.iter().any(|enabled| enabled == *package))
+            .filter(|package| !self.enabled.iter().any(|supported| supported == *package))
             .cloned()
             .collect()
     }

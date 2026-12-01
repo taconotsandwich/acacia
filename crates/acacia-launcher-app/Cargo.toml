@@ -10,7 +10,7 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-window = { path = "../acacia-window" }
+acacia-window = { path = "../acacia-window", features = ["editor-native-dialogs"] }
 acacia-launcher = { path = "../acacia-launcher" }
 rfd = "=0.17.2"
 tracing = { workspace = true }

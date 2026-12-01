@@ -3228,7 +3228,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-editor-protocol",
- "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-paths",
  "acacia-process-supervisor",
@@ -6491,6 +6490,7 @@ dependencies = [
  "acacia-input-core",
  "acacia-node",
  "raw-window-handle",
+ "rfd",
  "serde",
 ]
 

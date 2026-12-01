@@ -3,22 +3,11 @@ use super::lifecycle::now_unix;
 use super::*;
 
 pub fn default_project_root() -> PathBuf {
-    dirs::home_dir()
-        .map(|home| home.join("Documents").join("Acacia"))
-        .unwrap_or_else(|| PathBuf::from("Documents/Acacia"))
+    acacia_project::manifest::default_projects_root(dirs::home_dir().as_deref())
 }
 
 pub fn expand_user_path(path: &Path) -> Result<PathBuf, LauncherError> {
-    let text = path.to_string_lossy();
-    if text == "~" {
-        return dirs::home_dir().ok_or(LauncherError::MissingUserHome);
-    }
-    if let Some(rest) = text.strip_prefix("~/") {
-        return dirs::home_dir()
-            .map(|home| home.join(rest))
-            .ok_or(LauncherError::MissingUserHome);
-    }
-    Ok(path.to_path_buf())
+    acacia_project::manifest::expand_user_path(path, dirs::home_dir().as_deref()).ok_or(LauncherError::MissingUserHome)
 }
 
 pub fn set_project_root(
@@ -277,11 +266,8 @@ pub fn package_options_for_selection_with_editor_manifest(
 
 /// Launcher-facing named templates from the canonical sample catalog.
 pub fn template_presets() -> Result<Vec<(String, String)>, LauncherError> {
-    Ok(acacia_project::scaffold::bundled_template_presets()
-        .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?
-        .into_iter()
-        .map(|preset| (preset.id, preset.label))
-        .collect())
+    acacia_project::scaffold::bundled_template_preset_pairs()
+        .map_err(|err| LauncherError::ProjectCreate(err.to_string()))
 }
 
 /// The explicit default in the canonical sample catalog.
@@ -317,15 +303,15 @@ fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {
 pub(super) fn mark_recent(config: &mut LauncherConfig, path: PathBuf) {
     let now = now_unix();
     upsert_record(&mut config.known_projects, path.clone(), Some(now));
-    config.recent_projects.retain(|record| record.path != path);
-    config.recent_projects.insert(
-        0,
+    acacia_project::manifest::prepend_recent_unique(
+        &mut config.recent_projects,
         ProjectRecord {
             path,
             last_opened_unix: Some(now),
         },
+        20,
+        |existing, inserted| existing.path == inserted.path,
     );
-    config.recent_projects.truncate(20);
 }
 
 fn upsert_record(records: &mut Vec<ProjectRecord>, path: PathBuf, last_opened_unix: Option<u64>) {

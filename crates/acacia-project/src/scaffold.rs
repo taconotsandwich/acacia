@@ -15,7 +15,8 @@ pub use dotnet_project::{
     ensure_csproj, ensure_sln, generate_directory_build_props, resolve_entry_csproj, write_dotnet_global_json,
 };
 pub use sample_templates::{
-    TemplatePreset, bundled_template_presets, default_template_id, sample_project_path, template_project_packages,
+    TemplatePreset, bundled_template_preset_pairs, bundled_template_presets, default_template_id, sample_project_path,
+    template_project_packages,
 };
 use templates::*;
 

@@ -1,10 +1,8 @@
 use std::path::Path;
 
 use super::{ProjectWindowCoordinator, ProjectWindowError};
-use acacia_editor::{
-    project_paths::project_path_matches_current, recent::RecentProjectStatus, session::EditorSession,
-    state::ConsoleEntry,
-};
+use acacia_editor::{project_paths::project_path_matches_current, session::EditorSession, state::ConsoleEntry};
+use acacia_project::manifest::ProjectDirectoryStatus;
 
 #[derive(Default)]
 pub struct ProjectUpdate {
@@ -40,7 +38,7 @@ impl ProjectWindowCoordinator {
     }
 
     pub fn open_recent(&self, session: &mut EditorSession, path: &Path, current: Option<&Path>) -> ProjectUpdate {
-        if session.validate_recent_project(path) != RecentProjectStatus::Valid {
+        if session.validate_recent_project(path) != ProjectDirectoryStatus::Valid {
             if let Err(error) = session.prune_recent_projects() {
                 session.push_console_entry(ConsoleEntry::error(
                     format!("Pruning recents failed: {error}"),
