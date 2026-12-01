@@ -28,7 +28,13 @@ fixture_result() {
     mkdir -p "$directory/results/$attempt"
     contract=$(jq -r .input_sha256 "$directory/contract.json")
     atomic "$directory/results/$attempt/started.json" jq -n --arg run "$name" --arg attempt "$attempt" --arg contract "$contract" '{schema:1,run:$run,attempt:$attempt,input_sha256:$contract,started:1}'
-    atomic "$directory/results/$attempt/result.json" jq --arg attempt "$attempt" --arg contract "$contract" --arg outcome "$outcome" '
-      {schema:1,run:.id,attempt:$attempt,source:.source,image:.image,input_sha256:$contract,outcome:$outcome,started:1,finished:2,artifacts:null,
-       metrics:[{command:.command,command_outcome:"passed",exit_code:0,cleanup_forced:false}],supervision:{timed_out:false,exit_code:0,deadline_seconds:.deadline,elapsed_seconds:1}}' "$directory/input/spec.json"
+    atomic "$directory/results/$attempt/result.json" jq \
+      --arg attempt "$attempt" --arg contract "$contract" --arg outcome "$outcome" '
+      {schema:1,run:.id,attempt:$attempt,source:.source,image:.image,
+       input_sha256:$contract,outcome:$outcome,started:1,finished:2,artifacts:null,
+       cpu_accounting:null,io_accounting:null,pressure_accounting:null,
+       phases:{unpack_seconds:0,plan_seconds:0,workload_seconds:1,artifacts_seconds:0},
+       metrics:[{command:.command,command_outcome:"passed",exit_code:0,cleanup_forced:false}],
+       supervision:{timed_out:false,exit_code:0,deadline_seconds:.deadline,elapsed_seconds:1}
+      }' "$directory/input/spec.json"
 }
