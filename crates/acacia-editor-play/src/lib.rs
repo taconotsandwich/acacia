@@ -64,10 +64,6 @@ mod text_input;
 // last heard, and only while one of its panels shows it.
 mod world_diff;
 
-// A panel asks a session what it holds through the backend, wherever the
-// session runs, and only the domain that captured the answer can read it.
-mod inspection;
-
 // A navmesh bake's parameters and report, free of any navigation dependency.
 mod nav_bake;
 
@@ -79,10 +75,6 @@ pub use input::{
     PlayInputDevice, PlayInputHandler, PlayInputScheme, PlayInputState, PlayInputTraceEntry, PlayInputUser,
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
-pub use inspection::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
-    InspectionUnavailable, PlaySessionId,
-};
 pub use nav_bake::{NavBakeParams, NavBakeReport};
 pub use play_child::{PlayChild, bake_navmesh_in_new_child};
 pub use text_input::PlayTextInput;

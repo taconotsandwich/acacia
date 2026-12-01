@@ -39,6 +39,8 @@ behavior = [
     "dep:acacia-behavior",
     "acacia-behavior/graph-authoring",
     "acacia-behavior/inspection",
+    "dep:acacia-binary",
+    "acacia-binary/typed-payload-encoding",
     "dep:base64",
     "dep:serde_json",
 ]
@@ -76,6 +78,7 @@ acacia-editor = { path = "../acacia-editor", default-features = false, optional 
 linkme.workspace = true
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
+acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }

@@ -17,14 +17,15 @@ use std::process::Command;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use acacia_inspection::{InspectionSnapshot, PlaySessionId};
+
 use crate::backend_contract::{WORLD_NAME, minimal_node, minimal_world};
 use crate::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use crate::ipc_backend::{IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    FrameDescriptor, InspectionSnapshot, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
-    PlayInputState, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult, PlayViewport,
-    PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
-    SharedFrameSlots,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayLog,
+    PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayViewport, PlayWorldDiff, PlayWorldQuery,
+    PresentTarget, RenderedFrame, ScriptReloadMode, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// A play viewport of the given size, otherwise as a fresh window opens.

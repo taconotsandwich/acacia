@@ -134,6 +134,7 @@ _lint-runtime *args:
         -p acacia-import-protocol \
         -p acacia-import-support \
         -p acacia-import-test-support \
+        -p acacia-inspection \
         -p acacia-input \
         -p acacia-input-ffi \
         -p acacia-input-core \

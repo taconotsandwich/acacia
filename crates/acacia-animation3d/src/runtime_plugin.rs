@@ -131,6 +131,7 @@ impl Plugin for AnimationRuntimePlugin {
         );
         app.schedule
             .configure_set_order(Phase::FixedUpdate, "AnimationTransformPropagate", "PhysicsSync3D");
+        let _ = std::hint::black_box(&crate::inspection::LINKED_ANIMATOR_INSPECTION);
     }
 }
 

@@ -29,7 +29,6 @@ mod clock;
 pub mod editor_capture;
 mod enter;
 pub mod imported_assets;
-pub mod inspection;
 mod live_world;
 mod logs;
 // In-process plugin loading: the only path that needs the script ABI.
@@ -55,7 +54,6 @@ mod world_node;
 
 pub use acacia_script_cs::hosting::bridge::enable_modifiable_assemblies;
 pub use clock::ControlledClock;
-pub use inspection::{InspectionProvider, InspectionProviderFactory};
 pub use play_start::PlayStart;
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
@@ -92,7 +90,7 @@ pub struct RuntimePlayBackend {
     /// them.
     frame_slots: Option<SharedFrameSlots>,
     /// The domains a session can be inspected for.
-    inspection_providers: Vec<Box<dyn InspectionProvider>>,
+    inspection: acacia_inspection::InspectionRegistry,
 }
 
 impl std::fmt::Debug for RuntimePlayBackend {
@@ -128,8 +126,20 @@ impl RuntimePlayBackend {
             viewport: PlayViewport::default(),
             present: None,
             frame_slots: None,
-            inspection_providers: Vec::new(),
+            inspection: acacia_inspection::InspectionRegistry::new(),
         }
+    }
+
+    /// Let sessions of this backend be inspected for `provider`'s domain.
+    pub fn with_inspection_provider(mut self, provider: impl acacia_inspection::InspectionProvider + 'static) -> Self {
+        self.inspection.register(provider);
+        self
+    }
+
+    /// Serve every provider registered by the packages this process links.
+    pub fn with_linked_inspection_providers(mut self) -> Self {
+        self.inspection.extend_linked();
+        self
     }
 
     pub fn with_user_paths(mut self, paths: AcaciaPaths) -> Self {

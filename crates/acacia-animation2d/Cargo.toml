@@ -17,10 +17,12 @@ authoring = [
 ]
 render = [
     "asset-data",
+    "acacia-binary/typed-payload-encoding",
     "acacia-render2d/render",
     "acacia-node/dimension-2d",
     "dep:acacia-ecs",
     "dep:acacia-app",
+    "dep:acacia-inspection",
 ]
 
 [dependencies]
@@ -28,6 +30,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
+acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }

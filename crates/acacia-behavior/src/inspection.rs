@@ -1,12 +1,121 @@
-//! What a running brain tells the editor: the records the provider in the play session writes and
-//! the panel in the editor reads, and the commands that travel the other way. Both sides link this
-//! crate, so neither holds a copy of the format.
+//! What a running brain tells an inspector: the records the provider in the
+//! running session writes and the panel reads, and the commands that travel the
+//! other way. Both sides link this crate, so neither holds a copy of the format.
 
+use acacia_binary::typed_payload;
+use acacia_ecs::World;
+use acacia_inspection::{
+    GraphRevision, InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord,
+    LINKED_INSPECTION_PROVIDERS,
+};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
-use crate::{BehaviorHistoryEvent, BehaviorInspection, SourceRevision};
+use crate::{
+    BehaviorHistoryEvent, BehaviorInspection, BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, GraphSource,
+    SourceRevision,
+};
 
 pub const BEHAVIOR_INSPECTION_DOMAIN: &str = "acacia.behavior";
+/// The type name of an encoded [`BehaviorRecord`].
+pub const BEHAVIOR_RECORD_PAYLOAD: &str = "acacia.behavior.inspection.record";
+/// The type name of an encoded [`BehaviorCommand`].
+pub const BEHAVIOR_COMMAND_PAYLOAD: &str = "acacia.behavior.inspection.command";
+
+/// Runtime inspection provider for [`BehaviorRuntimeSet`] brains.
+pub struct BehaviorInspectionProvider;
+
+/// Build a [`BehaviorInspectionProvider`].
+pub fn behavior_inspection_provider() -> Box<dyn InspectionProvider> {
+    Box::new(BehaviorInspectionProvider)
+}
+
+#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
+#[linkme(crate = acacia_inspection::linkme)]
+pub(crate) static LINKED_BEHAVIOR_INSPECTION: InspectionProviderFactory =
+    InspectionProviderFactory(behavior_inspection_provider);
+
+impl InspectionProvider for BehaviorInspectionProvider {
+    fn domain(&self) -> &str {
+        BEHAVIOR_INSPECTION_DOMAIN
+    }
+
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let mut records = Vec::new();
+        for entity in world.entities() {
+            let Some(brains) = world.get_component::<BehaviorRuntimeSet>(entity) else {
+                continue;
+            };
+            let Some(id) = world.get_entity_id(entity) else {
+                continue;
+            };
+            for (instance, brain) in brains.iter() {
+                records.extend(brain_records(id, instance, brain)?);
+            }
+        }
+        Ok(records)
+    }
+
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let BehaviorCommand::ForceCondition {
+            entity,
+            instance,
+            revision,
+            leaf,
+            value,
+        } = typed_payload::decode(BEHAVIOR_COMMAND_PAYLOAD, command)
+            .map_err(|error| format!("not a behavior command: {error}"))?;
+        let id: Uuid = entity
+            .parse()
+            .map_err(|error| format!("entity '{entity}' is not an id: {error}"))?;
+        let target = world
+            .lookup_by_id(id)
+            .ok_or_else(|| format!("no entity {id} in this session"))?;
+        let brains = world
+            .get_component_mut::<BehaviorRuntimeSet>(target)
+            .ok_or_else(|| format!("entity {id} has no brain"))?;
+        let instance = BehaviorInstanceId::from_bits(instance);
+        let brain = brains
+            .get_mut(instance)
+            .ok_or_else(|| format!("entity {id} no longer has that brain"))?;
+        let running = brain.vm().graph().source().map(GraphSource::revision);
+        if running != revision {
+            return Err(format!(
+                "the brain runs revision {running:?} of its graph, not {revision:?}"
+            ));
+        }
+        brain
+            .vm_mut()
+            .force_condition(leaf, value)
+            .map_err(|error| error.to_string())?;
+        brain_records(id, instance, brain)
+    }
+}
+
+fn brain_records(
+    entity: Uuid,
+    instance: BehaviorInstanceId,
+    brain: &BehaviorInstance,
+) -> Result<Vec<InspectionRecord>, String> {
+    identified_records(instance.to_bits(), &brain.vm().inspect())
+        .into_iter()
+        .map(|identified| {
+            Ok(InspectionRecord {
+                identity: InspectionIdentity {
+                    entity,
+                    graph_revision: identified.graph.map(|graph| GraphRevision {
+                        graph: Uuid::from_u128(graph.graph),
+                        revision: graph.revision,
+                    }),
+                    execution: identified.execution,
+                    source_node: identified.source.map(Uuid::from_u128),
+                },
+                payload: typed_payload::encode(BEHAVIOR_RECORD_PAYLOAD, &identified.record)
+                    .map_err(|error| error.to_string())?,
+            })
+        })
+        .collect()
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ConditionRecord {
@@ -16,7 +125,6 @@ pub struct ConditionRecord {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BehaviorRecord {
     Brain {
         instance: u64,
@@ -54,7 +162,6 @@ pub enum BehaviorRecord {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BehaviorCommand {
     /// Answer a condition from here, or hand it back with `value: null`. Refused unless the brain
     /// still runs `revision` of the graph, since a leaf index means nothing in any other.
@@ -185,3 +292,7 @@ fn describe(event: &BehaviorHistoryEvent) -> (&'static str, String, Option<Strin
         BehaviorHistoryEvent::Replaced => ("replaced", String::new(), None, None),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/inspection.rs"]
+mod tests;

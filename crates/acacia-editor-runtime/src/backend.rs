@@ -1,9 +1,12 @@
 use std::path::Path;
 
 use acacia_editor_play::{
-    InspectionReply, InspectionRequest, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput,
-    PlayInputState, PlayModeBackend, PlaySessionId, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
-    PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayStepResult,
+    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    ScriptReloadResult, SharedFrameSlots,
+};
+use acacia_inspection::{
+    InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
 };
 use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
@@ -272,15 +275,15 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn inspection_session(&self) -> Option<PlaySessionId> {
-        self.session.as_ref().map(|session| session.id)
+        InspectionTransport::session(self)
     }
 
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.answer_inspection(request)
+        InspectionTransport::capture(self, request)
     }
 
     fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.answer_inspection_command(request)
+        InspectionTransport::command(self, request)
     }
 
     fn is_active(&self) -> bool {
@@ -293,5 +296,27 @@ impl PlayModeBackend for RuntimePlayBackend {
                 .cleanup_pending
                 .as_ref()
                 .is_some_and(|pending| pending.scripts_loaded)
+    }
+}
+
+impl InspectionTransport for RuntimePlayBackend {
+    fn session(&self) -> Option<PlaySessionId> {
+        self.session.as_ref().map(|session| session.id)
+    }
+
+    fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
+        let Some(session) = self.session.as_ref() else {
+            return Err(InspectionUnavailable::NoSession);
+        };
+        self.inspection
+            .answer_capture(Some(session.id), session.frame, request, &session.app.world)
+    }
+
+    fn command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let Some(session) = self.session.as_mut() else {
+            return Err(InspectionUnavailable::NoSession);
+        };
+        self.inspection
+            .answer_command(Some(session.id), session.frame, request, &mut session.app.world)
     }
 }

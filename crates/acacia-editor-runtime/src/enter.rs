@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use acacia_editor_play::{PlayError, PlayLog, PlaySessionId, PlayStepResult};
+use acacia_editor_play::{PlayError, PlayLog, PlayStepResult};
+use acacia_inspection::PlaySessionId;
 use acacia_node::{NodeComponentRegistry, NodeFile, load_node_file_into_world};
 use acacia_paths::AcaciaPaths;
 use acacia_runtime::PlayerComposition;
@@ -255,9 +256,7 @@ impl RuntimePlayBackend {
                 .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
             play_ui::hydrate_documents(&mut app.world, project_root)?;
             install(&mut app)?;
-            for provider in &self.inspection_providers {
-                provider.prepare(&mut app);
-            }
+            self.inspection.prepare(&mut app);
 
             // The game sees the Game View as its window. The player's own
             // assembly already reports the screen it was built for.

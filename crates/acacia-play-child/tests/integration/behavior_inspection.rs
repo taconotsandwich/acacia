@@ -4,9 +4,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
-use acacia_editor_play::{InspectionRequest, InspectionUnavailable, PlayModeBackend};
+use acacia_inspection::{InspectionRequest, InspectionUnavailable};
 
 /// Long enough to start a process and enter a world on a loaded machine.
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);

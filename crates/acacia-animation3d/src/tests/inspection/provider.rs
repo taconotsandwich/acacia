@@ -1,45 +1,22 @@
-use super::provider;
-use acacia_animation3d::AnimationRuntimePlugin;
-use acacia_animation3d::components::Animator3D;
-use acacia_animation3d::graph::descriptor::{
-    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
-};
-use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::inspection::{ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection};
 use acacia_app::{App, MinimalPlugins};
 use acacia_binary::typed_payload;
 use acacia_core::AssetId;
 use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PlaybackHistoryEntry};
-use acacia_ecs::{Entity, FrameExecution, World};
-use acacia_editor_play::GraphRevision;
-use acacia_editor_play::InspectionRecord;
-use acacia_editor_runtime::InspectionProvider;
+use acacia_ecs::{FrameExecution, World};
+use acacia_inspection::{GraphRevision, InspectionProvider, InspectionRecord, InspectionRegistry};
 use acacia_loader::Handle;
 use uuid::Uuid;
-fn session(provider: &dyn InspectionProvider) -> App {
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationRuntimePlugin);
-    provider.prepare(&mut app);
-    app
-}
-/// The record answered for `entity`, under the id the recorder gave it.
-fn record_of<'a>(app: &App, records: &'a [InspectionRecord], entity: Entity) -> &'a InspectionRecord {
-    let id = app.world.get_entity_id(entity).expect("the recorder named it");
-    records
-        .iter()
-        .find(|record| record.identity.entity == id)
-        .unwrap_or_else(|| panic!("no record for {id}"))
-}
 
-fn history(records: &[InspectionRecord]) -> Vec<PlaybackHistoryEntry> {
-    let last = records.last().expect("every answer ends with the history");
-    assert_eq!(last.identity.entity, Uuid::nil());
-    assert_eq!(last.identity.graph_revision, None);
-    typed_payload::decode(PLAYBACK_HISTORY_PAYLOAD, &last.payload).unwrap()
-}
+use crate::components::Animator3D;
+use crate::graph::descriptor::{
+    AnimationGraphDescriptor, AnimationNodeDescriptor, AnimationNodeId, compile_descriptor,
+};
+use crate::graph::node::AnimationGraph;
+use crate::inspection::{
+    ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimatorInspection, AnimatorInspectionProvider,
+};
+use crate::runtime_plugin::AnimationRuntimePlugin;
 
-/// A graph that holds the rest pose, loaded under a fresh id.
 fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
     let graph = compile_descriptor(&AnimationGraphDescriptor {
         skeleton_id: AssetId::new(),
@@ -57,18 +34,38 @@ fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
     (handle, revision)
 }
 
+fn record_of<'a>(app: &App, records: &'a [InspectionRecord], entity: acacia_ecs::Entity) -> &'a InspectionRecord {
+    let id = app.world.get_entity_id(entity).expect("the recorder named it");
+    records
+        .iter()
+        .find(|record| record.identity.entity == id)
+        .unwrap_or_else(|| panic!("no record for {id}"))
+}
+
+fn history(records: &[InspectionRecord]) -> Vec<PlaybackHistoryEntry> {
+    let last = records.last().expect("every answer ends with the history");
+    assert_eq!(last.identity.entity, Uuid::nil());
+    assert_eq!(last.identity.graph_revision, None);
+    typed_payload::decode(PLAYBACK_HISTORY_PAYLOAD, &last.payload).unwrap()
+}
+
 #[test]
 fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
     let world = World::new();
-    assert_eq!(
-        provider(ANIMATION3D_INSPECTION_DOMAIN).capture(&world, &[]),
-        Ok(Vec::new())
-    );
+    assert_eq!(AnimatorInspectionProvider.capture(&world, &[]), Ok(Vec::new()));
 }
+
 #[test]
 fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
-    let animators = provider(ANIMATION3D_INSPECTION_DOMAIN);
-    let mut app = session(&*animators);
+    let registry = InspectionRegistry::from_linked();
+    let animators = registry
+        .provider(ANIMATION3D_INSPECTION_DOMAIN)
+        .expect("animator inspection provider must register into linked providers");
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationRuntimePlugin);
+    animators.prepare(&mut app);
+
     let (graph, revision) = loaded_graph();
     let graph_id = graph.id();
     let pending = Handle::<AnimationGraph>::new(AssetId::new());

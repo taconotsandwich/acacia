@@ -136,6 +136,7 @@ dependencies = [
  "acacia-import-test-support",
  "acacia-input",
  "acacia-input-editor",
+ "acacia-inspection",
  "acacia-light2d",
  "acacia-light3d",
  "acacia-lighting2d-shader-aot",
@@ -278,6 +279,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-render2d",
@@ -300,7 +302,9 @@ dependencies = [
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
+ "acacia-inspection",
  "acacia-loader",
+ "acacia-node",
  "uuid",
 ]
 
@@ -351,6 +355,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-graph",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
@@ -391,6 +396,7 @@ dependencies = [
  "acacia-graph-editor",
  "acacia-import",
  "acacia-input",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-runtime",
@@ -1351,28 +1357,27 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-graph",
+ "acacia-inspection",
  "acacia-scripting-core",
  "base64 0.23.1",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
 name = "acacia-behavior-editor"
 version = "0.1.0"
 dependencies = [
- "acacia-app",
  "acacia-behavior",
  "acacia-binary",
- "acacia-core",
  "acacia-ecs",
  "acacia-editor-play",
  "acacia-editor-protocol",
  "acacia-editor-runtime",
- "serde_json",
- "uuid",
+ "acacia-inspection",
 ]
 
 [[package]]
@@ -1995,6 +2000,7 @@ dependencies = [
  "acacia-import",
  "acacia-import-protocol",
  "acacia-input",
+ "acacia-inspection",
  "acacia-node",
  "acacia-paths",
  "acacia-pkg",
@@ -2302,6 +2308,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
+ "acacia-inspection",
  "acacia-node",
  "acacia-paths",
  "acacia-process-supervisor",
@@ -2371,6 +2378,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-paths",
@@ -3136,6 +3144,21 @@ dependencies = [
  "syn 3.0.9",
  "toml",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-inspection"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "linkme",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
@@ -3969,11 +3992,9 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d-editor",
  "acacia-animation3d-editor",
  "acacia-asset",
  "acacia-audio-session-editor",
- "acacia-behavior-editor",
  "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
@@ -3984,6 +4005,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-shaders",
  "acacia-input-editor",
+ "acacia-inspection",
  "acacia-navigation-core-editor",
  "acacia-node",
  "acacia-persistence-editor",

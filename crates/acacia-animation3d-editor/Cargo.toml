@@ -70,6 +70,7 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
@@ -92,6 +93,8 @@ uuid.workspace = true
 
 [dev-dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["test-support"] }
 acacia-console = { path = "../acacia-console" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }

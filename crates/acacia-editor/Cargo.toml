@@ -30,6 +30,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-fs = { path = "../acacia-fs" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-rendering", "acacia-ui"] }

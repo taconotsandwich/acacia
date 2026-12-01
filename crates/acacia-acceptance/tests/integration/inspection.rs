@@ -1,22 +1,15 @@
-#[cfg(feature = "acacia-animation2d")]
-extern crate acacia_animation2d_editor;
-#[cfg(feature = "acacia-animation3d")]
-extern crate acacia_animation3d_editor;
-#[cfg(feature = "acacia-behavior")]
-extern crate acacia_behavior_editor;
-
-use acacia_editor_runtime::InspectionProviderFactory;
+use acacia_inspection::{InspectionProvider, InspectionRegistry, LINKED_INSPECTION_PROVIDERS};
 
 #[cfg(all(feature = "acacia-behavior", feature = "acacia-graph"))]
 mod behavior;
 
 #[cfg(all(feature = "acacia-behavior", feature = "acacia-graph"))]
-fn provider(domain: &str) -> Box<dyn acacia_editor_runtime::InspectionProvider> {
+fn provider(domain: &str) -> Box<dyn InspectionProvider> {
+    let _ = acacia_behavior::inspection::behavior_inspection_provider();
     crate::initialize_editor_registry();
-    acacia_editor_protocol::editor_registry()
-        .entries::<InspectionProviderFactory>()
+    LINKED_INSPECTION_PROVIDERS
         .iter()
-        .map(|provider| (provider.0)())
+        .map(|factory| (factory.0)())
         .find(|provider| provider.domain() == domain)
         .unwrap_or_else(|| panic!("no provider is linked for {domain}"))
 }
@@ -31,11 +24,17 @@ mod animation_sessions;
 
 #[test]
 fn the_image_links_a_provider_for_each_domain_its_packages_inspect() {
+    #[cfg(feature = "acacia-animation2d")]
+    let _ = acacia_animation2d::inspection::sprite_inspection_provider();
+    #[cfg(feature = "acacia-animation3d")]
+    let _ = acacia_animation3d::inspection::animator_inspection_provider();
+    #[cfg(feature = "acacia-behavior")]
+    let _ = acacia_behavior::inspection::behavior_inspection_provider();
     crate::initialize_editor_registry();
-    let mut domains = acacia_editor_protocol::editor_registry()
-        .entries::<InspectionProviderFactory>()
-        .iter()
-        .map(|provider| (provider.0)().domain().to_owned())
+    let mut domains = InspectionRegistry::from_linked()
+        .domains()
+        .into_iter()
+        .map(str::to_owned)
         .collect::<Vec<_>>();
     domains.sort();
     let mut expected: Vec<&str> = [

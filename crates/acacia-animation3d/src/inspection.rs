@@ -2,8 +2,15 @@
 //! what its pose graph runs. A reading is rebuilt from the animator after each
 //! frame and only reads it, so inspecting never changes what the animator does.
 
+use acacia_app::App;
+use acacia_binary::typed_payload;
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackRow};
+use acacia_ecs::World;
+use acacia_inspection::{
+    GraphRevision, InspectionProvider, InspectionProviderFactory, InspectionRecord, LINKED_INSPECTION_PROVIDERS,
+    history_record, identity,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::graph::node::AnimationGraph;
@@ -19,6 +26,52 @@ pub use recorder::{AnimationInspectionRecorder, install_animation_inspection};
 pub const ANIMATION3D_INSPECTION_DOMAIN: &str = "acacia.animation3d";
 /// The type name of an encoded [`AnimatorInspection`].
 pub const ANIMATOR_INSPECTION_PAYLOAD: &str = "acacia.animation3d.inspection.animator";
+
+/// Runtime inspection provider for [`Animator3D`](crate::components::Animator3D)
+/// graphs, blend state, and playback history.
+pub struct AnimatorInspectionProvider;
+
+/// Build an [`AnimatorInspectionProvider`].
+pub fn animator_inspection_provider() -> Box<dyn InspectionProvider> {
+    Box::new(AnimatorInspectionProvider)
+}
+
+#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
+#[linkme(crate = acacia_inspection::linkme)]
+pub(crate) static LINKED_ANIMATOR_INSPECTION: InspectionProviderFactory =
+    InspectionProviderFactory(animator_inspection_provider);
+
+impl InspectionProvider for AnimatorInspectionProvider {
+    fn domain(&self) -> &str {
+        ANIMATION3D_INSPECTION_DOMAIN
+    }
+
+    fn prepare(&self, app: &mut App) {
+        install_animation_inspection(app);
+    }
+
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let Some(recorder) = world.get_resource::<AnimationInspectionRecorder>() else {
+            return Ok(Vec::new());
+        };
+        let mut records: Vec<InspectionRecord> = recorder
+            .animators()
+            .map(|(entity, inspection)| {
+                let revision = inspection.graph_revision.map(|revision| GraphRevision {
+                    graph: inspection.graph.uuid(),
+                    revision,
+                });
+                Ok(InspectionRecord {
+                    identity: identity(entity, revision),
+                    payload: typed_payload::encode(ANIMATOR_INSPECTION_PAYLOAD, inspection)
+                        .map_err(|error| error.to_string())?,
+                })
+            })
+            .collect::<Result<_, String>>()?;
+        records.push(history_record(recorder.history())?);
+        Ok(records)
+    }
+}
 
 impl AnimationGraph {
     /// A fingerprint of everything evaluation reads from this graph, so two

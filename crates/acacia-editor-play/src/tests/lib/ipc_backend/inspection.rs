@@ -2,8 +2,9 @@
 //! comes back, and a child that goes away with the request open is itself the
 //! answer.
 
+use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
+
 use super::*;
-use crate::{InspectionRequest, InspectionUnavailable, PlaySessionId};
 
 fn request(session: PlaySessionId) -> InspectionRequest {
     InspectionRequest {
