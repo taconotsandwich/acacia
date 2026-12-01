@@ -212,8 +212,6 @@ pub(super) fn clean_f32_floats_in_toml(input: &str) -> String {
 /// Write a node file atomically (temp file + rename).
 pub fn write_node_file(path: &Path, tree: &NodeFile) -> Result<(), NodeError> {
     let content = to_toml_string(tree)?;
-    let temp_path = path.with_extension("acacia.tmp");
-    fs::write(&temp_path, &content)?;
-    fs::rename(&temp_path, path)?;
+    acacia_paths::durable_fs::atomic_write(path, content.as_bytes())?;
     Ok(())
 }

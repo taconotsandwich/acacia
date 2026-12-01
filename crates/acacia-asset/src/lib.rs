@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![warn(
     clippy::std_instead_of_core,
@@ -12,8 +13,6 @@ extern crate std;
 
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod acaciadata;
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub mod durable_fs;
 pub mod error;
 pub mod group;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

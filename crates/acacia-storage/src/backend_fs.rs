@@ -1,8 +1,7 @@
-use std::fs::{self, File};
-use std::io::Write;
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use super::{PersistenceBackend, PersistenceError};
+use super::{PersistenceBackend, PersistenceError, sanitize_app_name, validate_key};
 
 pub struct FilesystemBackend {
     root: PathBuf,
@@ -28,22 +27,8 @@ impl FilesystemBackend {
     }
 
     fn path_for_key(&self, key: &str) -> Result<PathBuf, PersistenceError> {
-        if key.is_empty() {
-            return Err(PersistenceError::InvalidKey(key.to_string()));
-        }
-
-        let rel = Path::new(key);
-        if rel.is_absolute() {
-            return Err(PersistenceError::InvalidKey(key.to_string()));
-        }
-
-        for component in rel.components() {
-            if !matches!(component, Component::Normal(_)) {
-                return Err(PersistenceError::InvalidKey(key.to_string()));
-            }
-        }
-
-        Ok(self.root.join(rel))
+        validate_key(key)?;
+        Ok(self.root.join(key))
     }
 
     fn relative_key(&self, path: &Path) -> Option<String> {
@@ -71,30 +56,8 @@ impl PersistenceBackend for FilesystemBackend {
 
     fn write(&self, key: &str, data: &[u8]) -> Result<(), PersistenceError> {
         let path = self.path_for_key(key)?;
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
-
-        let file_name = path
-            .file_name()
-            .ok_or_else(|| PersistenceError::InvalidKey(key.to_string()))?
-            .to_string_lossy();
-        let tmp_path = path.with_file_name(format!("{file_name}.tmp"));
-
-        let result = (|| -> Result<(), PersistenceError> {
-            let mut file = File::create(&tmp_path)?;
-            file.write_all(data)?;
-            file.sync_all()?;
-            drop(file);
-            fs::rename(&tmp_path, &path)?;
-            Ok(())
-        })();
-
-        if result.is_err() {
-            let _ = fs::remove_file(&tmp_path);
-        }
-
-        result
+        acacia_paths::durable_fs::atomic_write(&path, data)?;
+        Ok(())
     }
 
     fn delete(&self, key: &str) -> Result<(), PersistenceError> {
@@ -133,18 +96,6 @@ fn visit_files(current: &Path, keys: &mut Vec<String>, backend: &FilesystemBacke
         }
     }
     Ok(())
-}
-
-fn sanitize_app_name(app_name: &str) -> String {
-    let mut out = String::with_capacity(app_name.len().max(1));
-    for ch in app_name.chars() {
-        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
-            out.push(ch);
-        } else {
-            out.push('_');
-        }
-    }
-    if out.is_empty() { "acacia".to_string() } else { out }
 }
 
 #[cfg(test)]

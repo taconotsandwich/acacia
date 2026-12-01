@@ -48,6 +48,7 @@
 //!     midpoint         [f32; 3]  (12)
 //! ```
 
+use acacia_binary::{BinaryError, binary_io::ByteReader};
 use glam::Vec3;
 use thiserror::Error;
 
@@ -291,65 +292,46 @@ fn write_vec3(buf: &mut Vec<u8>, v: Vec3) {
 
 // ----- readers ----------------------------------------------------------
 
-struct Cursor<'a> {
-    bytes: &'a [u8],
-    pos: usize,
-}
+struct Cursor<'a>(ByteReader<'a>);
 
 impl<'a> Cursor<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, pos: 0 }
+    const fn new(bytes: &'a [u8]) -> Self {
+        Self(ByteReader::new(bytes))
+    }
+
+    fn map_err(error: BinaryError) -> NavMeshDeserializeError {
+        NavMeshDeserializeError::MalformedBody(error.to_string())
     }
 
     fn read_bytes(&mut self, n: usize) -> Result<&'a [u8], NavMeshDeserializeError> {
-        if self.pos + n > self.bytes.len() {
-            return Err(NavMeshDeserializeError::MalformedBody(format!(
-                "expected {} bytes at offset {}, only {} remain",
-                n,
-                self.pos,
-                self.bytes.len() - self.pos
-            )));
-        }
-        let slice = &self.bytes[self.pos..self.pos + n];
-        self.pos += n;
-        Ok(slice)
+        self.0.read_bytes(n).map_err(Self::map_err)
     }
 
-    fn finish(&self) -> Result<(), NavMeshDeserializeError> {
-        if self.pos != self.bytes.len() {
-            return Err(NavMeshDeserializeError::MalformedBody(format!(
-                "{} trailing bytes after navmesh body",
-                self.bytes.len() - self.pos
-            )));
-        }
-        Ok(())
+    fn finish(self) -> Result<(), NavMeshDeserializeError> {
+        let remaining = self.0.remaining();
+        self.0.finish().map_err(|_| {
+            NavMeshDeserializeError::MalformedBody(format!("{remaining} trailing bytes after navmesh body"))
+        })
     }
 
     fn read_u32(&mut self) -> Result<u32, NavMeshDeserializeError> {
-        let bytes = self.read_bytes(4)?;
-        Ok(u32::from_le_bytes(bytes.try_into().unwrap()))
+        self.0.read_u32().map_err(Self::map_err)
     }
 
     fn read_u16(&mut self) -> Result<u16, NavMeshDeserializeError> {
-        let bytes = self.read_bytes(2)?;
-        Ok(u16::from_le_bytes(bytes.try_into().unwrap()))
+        self.0.read_u16().map_err(Self::map_err)
     }
 
     fn read_i32(&mut self) -> Result<i32, NavMeshDeserializeError> {
-        let bytes = self.read_bytes(4)?;
-        Ok(i32::from_le_bytes(bytes.try_into().unwrap()))
+        self.0.read_i32().map_err(Self::map_err)
     }
 
     fn read_f32(&mut self) -> Result<f32, NavMeshDeserializeError> {
-        let bytes = self.read_bytes(4)?;
-        Ok(f32::from_le_bytes(bytes.try_into().unwrap()))
+        self.0.read_f32().map_err(Self::map_err)
     }
 
     fn read_vec3(&mut self) -> Result<Vec3, NavMeshDeserializeError> {
-        let x = self.read_f32()?;
-        let y = self.read_f32()?;
-        let z = self.read_f32()?;
-        Ok(Vec3::new(x, y, z))
+        Ok(Vec3::new(self.read_f32()?, self.read_f32()?, self.read_f32()?))
     }
 }
 

@@ -168,7 +168,7 @@ pub(super) fn retire_directory(path: &Path) -> Result<(), String> {
         .ok_or_else(|| format!("{} has no parent directory", path.display()))?;
     require_directory(parent)?;
     let retired = parent.join(format!("{RETIRED_PREFIX}{}", acacia_core::AssetId::new()));
-    acacia_asset::durable_fs::rename(path, &retired)
+    acacia_paths::durable_fs::rename(path, &retired)
         .map_err(|error| format!("failed to retire package refresh journal {}: {error}", path.display()))?;
     if std::fs::remove_dir_all(&retired).is_ok() {
         let _ = sync_directory(parent);
@@ -220,7 +220,7 @@ pub(super) fn cleanup_retired_directories(project_root: &Path) -> Result<(), Str
 }
 
 pub(super) fn sync_directory(path: &Path) -> Result<(), String> {
-    acacia_asset::durable_fs::sync_directory(path)
+    acacia_paths::durable_fs::sync_directory(path)
         .map_err(|error| format!("failed to sync directory {}: {error}", path.display()))
 }
 

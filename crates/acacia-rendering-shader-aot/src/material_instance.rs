@@ -116,32 +116,27 @@ fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), Str
 
 fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[MaterialInstanceTexture]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hash_field(&mut hasher, b"acacia-material-instance-values-v1");
-    hash_field(&mut hasher, &shader.descriptor_digest);
+    acacia_shader_aot::sha256_hash_field(&mut hasher, b"acacia-material-instance-values-v1");
+    acacia_shader_aot::sha256_hash_field(&mut hasher, &shader.descriptor_digest);
     for word in uniform_words {
-        hash_field(&mut hasher, &word.to_le_bytes());
+        acacia_shader_aot::sha256_hash_field(&mut hasher, &word.to_le_bytes());
     }
     for texture in textures {
-        hash_field(&mut hasher, texture.name.as_bytes());
-        hash_field(&mut hasher, &texture.binding.to_le_bytes());
-        hash_field(&mut hasher, &texture.sampler_binding.to_le_bytes());
+        acacia_shader_aot::sha256_hash_field(&mut hasher, texture.name.as_bytes());
+        acacia_shader_aot::sha256_hash_field(&mut hasher, &texture.binding.to_le_bytes());
+        acacia_shader_aot::sha256_hash_field(&mut hasher, &texture.sampler_binding.to_le_bytes());
         let color_space = match texture.color_space {
             TextureColorSpace::Srgb => 0,
             TextureColorSpace::Linear => 1,
         };
-        hash_field(&mut hasher, &[color_space]);
-        hash_field(&mut hasher, &texture.texture.to_bytes());
+        acacia_shader_aot::sha256_hash_field(&mut hasher, &[color_space]);
+        acacia_shader_aot::sha256_hash_field(&mut hasher, &texture.texture.to_bytes());
     }
     let mut digest: [u8; 32] = hasher.finalize().into();
     if digest == [0; 32] {
         digest[0] = 1;
     }
     digest
-}
-
-fn hash_field(hasher: &mut Sha256, value: &[u8]) {
-    hasher.update((value.len() as u64).to_le_bytes());
-    hasher.update(value);
 }
 
 #[cfg(test)]

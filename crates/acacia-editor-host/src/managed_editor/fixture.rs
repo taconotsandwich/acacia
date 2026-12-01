@@ -195,11 +195,7 @@ pub fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str
 }
 
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("the crate directory sits two levels under the workspace root")
-        .to_path_buf()
+    acacia_paths::engine_workspace_root()
 }
 
 /// Write a fixture file, failing with its path.

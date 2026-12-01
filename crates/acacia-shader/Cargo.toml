@@ -11,6 +11,7 @@ compute = ["acacia-gpu/compute"]
 graph-authoring = ["authoring", "dep:acacia-graph"]
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }

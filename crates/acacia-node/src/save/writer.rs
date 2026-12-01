@@ -1,6 +1,5 @@
 pub(super) use acacia_core::__private::collections::HashSet;
 pub(super) use alloc::sync::Arc;
-pub(super) use std::fs;
 pub(super) use std::path::Path;
 
 pub(super) use acacia_core::Entity;

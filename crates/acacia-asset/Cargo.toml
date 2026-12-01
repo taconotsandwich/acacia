@@ -12,6 +12,7 @@ authoring = [
     "dep:acacia-binary",
     "acacia-binary/authoring",
     "dep:acacia-file-lock",
+    "dep:acacia-paths",
     "dep:libc",
     "dep:same-file",
     "dep:serde_json",
@@ -24,6 +25,7 @@ authoring = [
 acacia-binary = { path = "../acacia-binary", optional = true, default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-file-lock = { path = "../acacia-file-lock", optional = true }
+acacia-paths = { path = "../acacia-paths", optional = true }
 libc = { version = "=0.2.191", optional = true }
 sha2 = { workspace = true, optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
@@ -39,6 +41,7 @@ same-file = { version = "=1.0.6", optional = true }
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-file-lock = { path = "../acacia-file-lock" }
+acacia-paths = { path = "../acacia-paths" }
 insta = { workspace = true }
 libc = "=0.2.191"
 serde_json.workspace = true

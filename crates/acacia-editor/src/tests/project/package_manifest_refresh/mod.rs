@@ -550,7 +550,7 @@ fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
         None
     );
     let retired = acacia_paths::project_cache_dir(project.path()).join("package-refresh.retired.test");
-    acacia_asset::durable_fs::rename(&refresh.journal_root, &retired).expect("atomically retire journal");
+    acacia_paths::durable_fs::rename(&refresh.journal_root, &retired).expect("atomically retire journal");
     drop(import_lease);
     drop(refresh);
 

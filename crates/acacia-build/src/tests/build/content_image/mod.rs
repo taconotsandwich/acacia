@@ -1,4 +1,5 @@
 use acacia_loader::ContentImage;
+use std::ffi::OsString;
 
 use super::*;
 

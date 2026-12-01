@@ -523,5 +523,5 @@ fn validate_savepoint_directory_chain(savepoint: &ProjectImportSavepoint) -> Res
 }
 
 fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
-    crate::durable_fs::replace(source, destination)
+    acacia_paths::durable_fs::replace(source, destination)
 }

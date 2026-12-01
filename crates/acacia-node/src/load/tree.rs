@@ -5,55 +5,26 @@ fn load_parsed(
     explicit_3d: &HashSet<Uuid>,
     instance_meta: Option<Vec<crate::node_instance::InstanceRootMeta>>,
 ) -> Result<NodeLoadResult, NodeError> {
-    let mut node_file = node_file;
-    #[cfg(feature = "scripting")]
-    crate::node_instance::normalize_loaded_script_layers(world, &mut node_file)?;
-
-    crate::policy::apply_node_load_policy(world, &mut node_file);
-
-    #[cfg(feature = "managed-scripting")]
-    let mut reference_tables = prepare_reference_tables(world, registry, &mut node_file.nodes)?;
-    #[cfg(not(feature = "managed-scripting"))]
-    reject_reference_tables_without_scripting(&node_file.nodes)?;
-    validate_script_tables(&node_file.nodes)?;
-    // Validate UUID uniqueness within the file before spawning anything.
-    validate_unique_node_ids(&node_file.nodes)?;
-
-    // Check for UUID collisions with entities already in the world.
-    for node in &node_file.nodes {
-        if world.lookup_by_id(node.id).is_some() {
-            return Err(NodeError::DuplicateUuid(node.id));
-        }
-    }
-    validate_parent_refs(&node_file.nodes)?;
-
-    // Resolve the authoritative per-node dimension from the required
-    // `dimension` key and reject strict-hierarchy edge violations. Runs after
-    // `validate_parent_refs` so all parent UUIDs are known to resolve in the
-    // dimension map.
-    let dims = resolve_node_dimensions(&node_file, explicit_3d)?;
-    validate_dimensional_hierarchy(&node_file.nodes, &dims)?;
+    let PreparedNodeFile {
+        node_file,
+        dims,
+        mut reference_tables,
+    } = prepare_and_validate_node_file(world, registry, node_file, explicit_3d, true)?;
 
     let sorted_nodes = topological_sort(&node_file.nodes);
     validate_sorted_node_count(sorted_nodes.len(), node_file.nodes.len())?;
 
     let mut uuid_to_entity: HashMap<Uuid, Entity> = HashMap::new();
     let mut all_entities = Vec::with_capacity(sorted_nodes.len());
-    let mut root_entities = Vec::new();
     #[cfg(feature = "scripting")]
     let mut warnings: Vec<String> = missing_managed_script_warnings(world, &node_file.nodes);
     #[cfg(not(feature = "scripting"))]
     let mut warnings: Vec<String> = Vec::new();
 
     if instance_meta.is_none()
-        && let Some(instance_path) = node_file
-            .nodes
-            .iter()
-            .find_map(|node| node.instance.as_ref())
+        && let Some(instance_path) = node_file.nodes.iter().find_map(|node| node.instance.as_ref())
     {
-        return Err(NodeError::InstanceResolverRequired(
-            instance_path.to_string(),
-        ));
+        return Err(NodeError::InstanceResolverRequired(instance_path.to_string()));
     }
 
     // First pass: spawn entities and assign UUIDs.
@@ -65,89 +36,8 @@ fn load_parsed(
     }
 
     // Second pass: set transforms and hierarchy.
-    for node in &sorted_nodes {
-        let entity = match spawned_entity(&uuid_to_entity, node.id) {
-            Ok(entity) => entity,
-            Err(err) => {
-                despawn_entities(world, &all_entities);
-                return Err(err);
-            }
-        };
-
-        // Stamp the authoritative dimension marker from the resolved map and
-        // attach the matching transform component(s): 3D gets LocalTransform3D,
-        // 2D gets LocalTransform2D, general gets none (a general node carries no
-        // transform of any kind, forever).
-        let dimension = dims[&node.id];
-        world.register_clonable_component::<NodeDimension>("NodeDimension");
-        world.add_component(entity, dimension);
-        match dimension {
-            NodeDimension::General => {}
-            NodeDimension::D2 => {
-                #[cfg(feature = "dimension-2d")]
-                {
-                    let t2 = node.transform_2d.clone().unwrap_or_default();
-                    let local_2d = match local_transform_2d_from_data(node.id, &t2) {
-                        Ok(local) => local,
-                        Err(err) => {
-                            despawn_entities(world, &all_entities);
-                            return Err(err);
-                        }
-                    };
-                    world.register_clonable_component::<LocalTransform2D>("LocalTransform2D");
-                    world.add_component(entity, local_2d);
-                }
-                #[cfg(not(feature = "dimension-2d"))]
-                {
-                    unreachable!("dimension support is validated before entities are spawned");
-                }
-            }
-            NodeDimension::D3 => {
-                #[cfg(feature = "dimension-3d")]
-                {
-                    let t3 = node.transform_3d.clone().unwrap_or_default();
-                    let local_transform = match local_transform_from_data(node.id, &t3) {
-                        Ok(local_transform) => local_transform,
-                        Err(err) => {
-                            despawn_entities(world, &all_entities);
-                            return Err(err);
-                        }
-                    };
-                    world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
-                    world.add_component(entity, local_transform);
-                }
-                #[cfg(not(feature = "dimension-3d"))]
-                {
-                    unreachable!("dimension support is validated before entities are spawned");
-                }
-            }
-        }
-
-        Name::register(world);
-        if let Err(err) = validate_node_name(node.id, &node.name) {
-            despawn_entities(world, &all_entities);
-            return Err(err);
-        }
-        if !node.name.is_empty() {
-            world.add_component(entity, Name::new(node.name.to_string()));
-        }
-
-        match node.parent {
-            Some(parent_uuid) => {
-                let parent_entity = match spawned_entity(&uuid_to_entity, parent_uuid) {
-                    Ok(parent_entity) => parent_entity,
-                    Err(err) => {
-                        despawn_entities(world, &all_entities);
-                        return Err(err);
-                    }
-                };
-                world.set_parent(entity, parent_entity);
-            }
-            None => {
-                root_entities.push(entity);
-            }
-        }
-    }
+    let root_entities =
+        populate_sorted_node_hierarchy(world, &sorted_nodes, &dims, &uuid_to_entity, &all_entities, None)?;
 
     // A world document must have at least one root node. Reusable node assets
     // keep their stricter single-root gate in `instantiate_node_file_internal`.
@@ -157,70 +47,20 @@ fn load_parsed(
     }
 
     // Third pass: deserialize components.
-    for node in &sorted_nodes {
-        let entity = match spawned_entity(&uuid_to_entity, node.id) {
-            Ok(entity) => entity,
-            Err(err) => {
-                despawn_entities(world, &all_entities);
-                return Err(err);
-            }
-        };
-
-        if let Err(err) = deserialize_node_components(world, registry, entity, node) {
-            despawn_entities(world, &all_entities);
-            return Err(err);
-        }
-    }
+    deserialize_sorted_node_components(world, registry, &sorted_nodes, &uuid_to_entity, &all_entities)?;
 
     // Fourth pass: attach PendingScriptFields for nodes with script data.
-    #[cfg(feature = "managed-scripting")]
-    if let Err(err) =
-        attach_reference_tables(world, &sorted_nodes, &uuid_to_entity, &mut reference_tables)
-    {
-        despawn_entities(world, &all_entities);
-        return Err(err);
-    }
+    attach_sorted_script_fields(
+        world,
+        &sorted_nodes,
+        &uuid_to_entity,
+        &all_entities,
+        &mut reference_tables,
+        false,
+    )?;
 
-    // Fourth pass: attach PendingScriptFields for nodes with script data.
-    #[cfg(feature = "scripting")]
-    for node in &sorted_nodes {
-        if !node.scripts.is_empty() {
-            let entity = match spawned_entity(&uuid_to_entity, node.id) {
-                Ok(entity) => entity,
-                Err(err) => {
-                    despawn_entities(world, &all_entities);
-                    return Err(err);
-                }
-            };
-            let mut pending = PendingScriptFields::default();
-            for (script_name, value) in &node.scripts {
-                let script_table = value
-                    .as_table()
-                    .expect("script tables were validated before spawning");
-                let enabled = component_table_enabled(script_table);
-                let fields = component_fields_without_metadata(script_table);
-                let payload = match acacia_binary::binary_value::encode_table(&fields) {
-                    Ok(payload) => payload,
-                    Err(error) => {
-                        despawn_entities(world, &all_entities);
-                        return Err(NodeError::ScriptFieldNormalization {
-                            script: script_name.clone(),
-                            message: format!("fields cannot be encoded: {error}"),
-                        });
-                    }
-                };
-                pending.insert_authored_fields_with_enabled(script_name.clone(), payload, enabled);
-            }
-            if !pending.scripts.is_empty() {
-                PendingScriptFields::register(world);
-                world.add_component(entity, pending);
-            }
-        }
-    }
     // Fifth pass: restore node instance metadata.
     if let Some(metas) = &instance_meta {
-        // Attach NodeInstance on each instance root and NodeInstanceSource on
-        // every expanded member.
         if !metas.is_empty() {
             NodeInstance::register(world);
             NodeInstanceSource::register(world);
@@ -261,23 +101,11 @@ fn load_parsed(
         }
     }
 
-    // Propagate transforms. 2D and 3D operate on disjoint archetypes; running
-    // both is safe and required when a single file mixes 2D and 3D root nodes.
-    world.propagate_active_hierarchy();
-    #[cfg(feature = "dimension-3d")]
-    world.propagate_transforms_3d();
-    #[cfg(feature = "dimension-2d")]
-    world.propagate_transforms_2d();
-
-    for warning in &warnings {
-        tracing::warn!("{warning}");
-    }
-
-    Ok(NodeLoadResult {
-        node_id: node_file.header.id,
-        node_name: node_file.header.name,
+    Ok(finalize_loaded_node_tree(
+        world,
+        node_file,
         root_entities,
         all_entities,
         warnings,
-    })
+    ))
 }

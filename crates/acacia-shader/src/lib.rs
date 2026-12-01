@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod asset;
+mod byte_codec;
 pub mod error;
 #[cfg(feature = "graph-authoring")]
 pub mod graph;

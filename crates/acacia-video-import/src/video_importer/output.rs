@@ -55,7 +55,7 @@ impl PendingVideoOutput {
             .temporary_path
             .take()
             .expect("a pending video output is published once");
-        if let Err(error) = fs::rename(&temporary_path, &self.output_path) {
+        if let Err(error) = acacia_paths::durable_fs::rename(&temporary_path, &self.output_path) {
             self.temporary_path = Some(temporary_path);
             return Err(error);
         }

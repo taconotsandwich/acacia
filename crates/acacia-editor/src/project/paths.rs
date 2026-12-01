@@ -1,5 +1,4 @@
 use std::path::{Component, Path, PathBuf};
-use std::{fs::OpenOptions, io::Write};
 
 use acacia_asset::{AssetKey, registry::RegistryEntry};
 use acacia_core::AssetId;
@@ -74,30 +73,7 @@ fn rollback_asset_file_moves(completed: &[AssetFileMove]) {
 }
 
 pub fn write_project_file_atomically(path: &Path, contents: &[u8]) -> Result<(), EditorProjectError> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-
-    let file_name = path.file_name().and_then(|value| value.to_str()).unwrap_or("file");
-    let tmp_path = path.with_file_name(format!(".{file_name}.{}.tmp", AssetId::new()));
-    let write = (|| {
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&tmp_path)?;
-        file.write_all(contents)?;
-        file.sync_all()?;
-        acacia_asset::durable_fs::replace(&tmp_path, path)?;
-        if let Some(parent) = path.parent() {
-            acacia_asset::durable_fs::sync_directory(parent)?;
-        }
-        Ok::<(), std::io::Error>(())
-    })();
-
-    match write {
-        Ok(()) => Ok(()),
-        Err(err) => {
-            let _ = std::fs::remove_file(tmp_path);
-            Err(EditorProjectError::Io(err))
-        }
-    }
+    acacia_paths::durable_fs::atomic_write(path, contents).map_err(EditorProjectError::Io)
 }
 
 pub(super) fn editor_asset_trash_file(project_dir: &Path, entry: &RegistryEntry) -> PathBuf {

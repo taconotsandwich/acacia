@@ -543,9 +543,5 @@ fn managed_assembly_name(csproj: &Path) -> String {
 }
 
 pub(in crate::project) fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf()
+    acacia_paths::engine_workspace_root()
 }

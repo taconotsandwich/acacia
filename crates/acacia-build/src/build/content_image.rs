@@ -1,7 +1,4 @@
-use std::ffi::OsString;
-use std::io::Write;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_app::SettingsScope;
 use acacia_fs::{WalkOptions, walk_files};
@@ -110,36 +107,7 @@ fn image_path(path: &Path) -> Result<String, BuildError> {
 }
 
 fn atomic_write(out: &Path, bytes: &[u8]) -> Result<(), BuildError> {
-    static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
-
-    let parent = out
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    std::fs::create_dir_all(parent)?;
-    let file_name = out
-        .file_name()
-        .ok_or_else(|| BuildError::Other(format!("content image output has no file name: {}", out.display())))?;
-    let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
-    let mut temp_name = OsString::from(".");
-    temp_name.push(file_name);
-    temp_name.push(format!(".tmp-{}-{id}", std::process::id()));
-    let temp_path = parent.join(temp_name);
-
-    let result = (|| -> Result<(), std::io::Error> {
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp_path)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&temp_path, out)
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temp_path);
-    }
-    result.map_err(BuildError::from)
+    acacia_paths::durable_fs::atomic_write(out, bytes).map_err(BuildError::from)
 }
 
 #[cfg(test)]

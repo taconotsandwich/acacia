@@ -188,21 +188,9 @@ fn legacy_index(path: &Path, name: &str) -> Option<usize> {
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let files = acacia_dev_support::git_source_files::enumerate(
-        root,
-        [],
-        "list workspace files",
-        "git returned a non-UTF-8 workspace path",
-        |command| command.output(),
-        |relative| {
-            let relative = PathBuf::from(relative);
-            (root.join(&relative).is_file()
-                && relative.extension().is_some_and(|extension| extension == "rs")
-                && !is_exempt(&relative))
-            .then_some(relative)
-        },
-    )?;
-    Ok(files.into_iter().collect())
+    acacia_dev_support::git_source_files::collect_workspace_files(root, |relative| {
+        relative.extension().is_some_and(|extension| extension == "rs") && !is_exempt(relative)
+    })
 }
 
 fn is_exempt(path: &Path) -> bool {

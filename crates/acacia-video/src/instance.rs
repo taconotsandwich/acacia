@@ -69,19 +69,20 @@ impl VideoSurfaceId {
 
     /// The fixed-width value that names this surface outside the engine.
     pub fn token(&self) -> VideoSurfaceToken {
-        let mut hash = FNV_OFFSET;
-        hash = fnv1a(hash, &self.entity.index().to_le_bytes());
-        hash = fnv1a(hash, &self.entity.generation().to_le_bytes());
+        let mut hasher = acacia_core::Fnv1a64::new();
+        hasher.update_u32_le(self.entity.index());
+        hasher.update_u32_le(self.entity.generation());
         match &self.element {
             ElementIdentity::Authored(id) => {
-                hash = fnv1a(hash, &[AUTHORED_TAG]);
-                hash = fnv1a(hash, id.as_bytes());
+                hasher.update(&[AUTHORED_TAG]);
+                hasher.update(id.as_bytes());
             }
             ElementIdentity::Position(index) => {
-                hash = fnv1a(hash, &[POSITION_TAG]);
-                hash = fnv1a(hash, &index.to_le_bytes());
+                hasher.update(&[POSITION_TAG]);
+                hasher.update_u32_le(*index);
             }
         }
+        let hash = hasher.finish();
         VideoSurfaceToken(if hash == 0 { 1 } else { hash })
     }
 }
@@ -118,24 +119,10 @@ impl VideoSurfaceToken {
     }
 }
 
-/// FNV-1a 64, the workspace's stable-identity digest -- see `ui_action_id`.
-/// A digest rather than a counter because it has to agree across processes
-/// and across runs without anything being written down.
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-const FNV_PRIME: u64 = 0x100_0000_01b3;
-
 /// Tags keep an authored `id` from colliding with the decimal spelling of a
 /// position that happens to hash the same way.
 const AUTHORED_TAG: u8 = 1;
 const POSITION_TAG: u8 = 2;
-
-fn fnv1a(mut hash: u64, bytes: &[u8]) -> u64 {
-    for byte in bytes {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(FNV_PRIME);
-    }
-    hash
-}
 
 /// All live playback sessions and their drainable lifecycle events.
 ///

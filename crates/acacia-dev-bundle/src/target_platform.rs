@@ -1,38 +1,31 @@
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum TargetPlatform {
-    Fedora,
-    MacOS,
-    SteamOS,
-    Ubuntu,
+pub(crate) use acacia_build::platform::TargetPlatform;
+
+pub(crate) trait BundleTargetPlatform: Sized {
+    fn parse(value: &str) -> Result<Self, String>;
+    fn id(self) -> &'static str;
+    fn is_linux(&self) -> bool;
+    fn is_macos(&self) -> bool;
 }
 
-impl TargetPlatform {
-    pub(crate) fn parse(value: &str) -> Result<Self, String> {
-        match value {
-            "fedora" => Ok(Self::Fedora),
-            "macos" => Ok(Self::MacOS),
-            "steamos" => Ok(Self::SteamOS),
-            "ubuntu" => Ok(Self::Ubuntu),
-            other => Err(format!(
-                "unknown target platform '{other}'; expected fedora, steamos, ubuntu, or macos"
+impl BundleTargetPlatform for TargetPlatform {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value.parse::<Self>() {
+            Ok(target @ (Self::Fedora | Self::MacOS | Self::SteamOS | Self::Ubuntu)) => Ok(target),
+            _ => Err(format!(
+                "unknown target platform '{value}'; expected fedora, steamos, ubuntu, or macos"
             )),
         }
     }
 
-    pub(crate) fn id(self) -> &'static str {
-        match self {
-            Self::Fedora => "fedora",
-            Self::MacOS => "macos",
-            Self::SteamOS => "steamos",
-            Self::Ubuntu => "ubuntu",
-        }
+    fn id(self) -> &'static str {
+        self.package_token()
     }
 
-    pub(crate) fn is_linux(self) -> bool {
+    fn is_linux(&self) -> bool {
         matches!(self, Self::Fedora | Self::SteamOS | Self::Ubuntu)
     }
 
-    pub(crate) fn is_macos(self) -> bool {
-        self == Self::MacOS
+    fn is_macos(&self) -> bool {
+        *self == Self::MacOS
     }
 }

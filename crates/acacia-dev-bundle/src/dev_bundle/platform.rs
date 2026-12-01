@@ -1,6 +1,6 @@
 use std::env;
 
-use crate::target_platform::TargetPlatform;
+use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum HostPlatform {

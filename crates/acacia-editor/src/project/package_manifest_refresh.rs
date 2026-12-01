@@ -127,7 +127,7 @@ impl PackageManifestRefresh {
                 head_bytes(original_head.as_ref()).as_bytes(),
             )?;
             sync_directory(&staging_root)?;
-            acacia_asset::durable_fs::rename(&staging_root, &journal_root).map_err(|error| {
+            acacia_paths::durable_fs::rename(&staging_root, &journal_root).map_err(|error| {
                 format!(
                     "failed to publish package refresh journal {}: {error}",
                     journal_root.display()
@@ -432,7 +432,7 @@ impl PackageManifestRefresh {
         let staging = self.journal_root.join(COMMITTED_STAGING_FILE);
         let committed = self.journal_root.join(COMMITTED_FILE);
         write_new_synced(&staging, COMMITTED_BYTES)?;
-        acacia_asset::durable_fs::replace(&staging, &committed).map_err(|error| {
+        acacia_paths::durable_fs::replace(&staging, &committed).map_err(|error| {
             format!(
                 "failed to publish package refresh commit marker {}: {error}",
                 committed.display()

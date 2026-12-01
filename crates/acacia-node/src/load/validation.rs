@@ -7,8 +7,8 @@ use std::path::Path;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_api_desc::DescriptorKey;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::tags::Name;
 use acacia_ecs::World;
+use acacia_ecs::tags::Name;
 #[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 use glam::{Quat, Vec3};
 use uuid::Uuid;
@@ -19,13 +19,10 @@ use acacia_script_fields::PendingScriptFields;
 use acacia_script_fields::ScriptReferenceTable;
 
 use crate::error::NodeError;
-use crate::file::validate_component_table_metadata;
 #[cfg(all(test, feature = "std", feature = "dimension-3d"))]
 use crate::file::TransformData3D;
-use crate::file::{
-    decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
-    NodeFile,
-};
+use crate::file::validate_component_table_metadata;
+use crate::file::{DecodedComponentPayload, NodeData, NodeFile, decode_component_fields, try_decode_component_payload};
 #[cfg(feature = "scripting")]
 use crate::file::{component_fields_without_metadata, component_table_enabled};
 use crate::instance::{NodeInstance, NodeInstanceSource};
@@ -87,10 +84,7 @@ fn validate_instantiation_targets(
     Ok(())
 }
 
-fn spawned_entity(
-    uuid_to_entity: &HashMap<Uuid, Entity>,
-    node_id: Uuid,
-) -> Result<Entity, NodeError> {
+fn spawned_entity(uuid_to_entity: &HashMap<Uuid, Entity>, node_id: Uuid) -> Result<Entity, NodeError> {
     uuid_to_entity
         .get(&node_id)
         .copied()
@@ -119,13 +113,8 @@ pub fn materialize_node_reference_table(
             node: node.id,
             message: error.to_string(),
         })?;
-    let table = crate::reference_persistence::sweep_unreachable_node_references(
-        node, field_map, registry, table,
-    )
-    .map_err(|message| NodeError::ReferenceTable {
-        node: node.id,
-        message,
-    })?;
+    let table = crate::reference_persistence::sweep_unreachable_node_references(node, field_map, registry, table)
+        .map_err(|message| NodeError::ReferenceTable { node: node.id, message })?;
     Ok((!table.is_empty()).then_some(table))
 }
 
@@ -135,8 +124,7 @@ fn prepare_reference_tables(
     registry: &NodeComponentRegistry,
     nodes: &mut [NodeData],
 ) -> Result<HashMap<Uuid, ScriptReferenceTable>, NodeError> {
-    let field_map = match world.get_resource::<acacia_script_fields::field_map::FieldMapResource>()
-    {
+    let field_map = match world.get_resource::<acacia_script_fields::field_map::FieldMapResource>() {
         Some(field_map) => field_map,
         None => {
             let Some(node) = nodes.iter().find(|node| !node.refs.is_empty()) else {
@@ -151,20 +139,15 @@ fn prepare_reference_tables(
         if node.refs.is_empty() {
             continue;
         }
-        let table =
-            node.refs
-                .materialize(schema.clone())
-                .map_err(|error| NodeError::ReferenceTable {
-                    node: node.id,
-                    message: error.to_string(),
-                })?;
-        let table = crate::reference_persistence::sweep_unreachable_node_references(
-            node, &field_map, registry, table,
-        )
-        .map_err(|message| NodeError::ReferenceTable {
-            node: node.id,
-            message,
-        })?;
+        let table = node
+            .refs
+            .materialize(schema.clone())
+            .map_err(|error| NodeError::ReferenceTable {
+                node: node.id,
+                message: error.to_string(),
+            })?;
+        let table = crate::reference_persistence::sweep_unreachable_node_references(node, &field_map, registry, table)
+            .map_err(|message| NodeError::ReferenceTable { node: node.id, message })?;
         if !table.is_empty() {
             tables.insert(node.id, table);
         }
@@ -199,12 +182,10 @@ fn attach_reference_tables(
             continue;
         };
         let entity = spawned_entity(uuid_to_entity, node.id)?;
-        table
-            .bind_entity(entity)
-            .map_err(|error| NodeError::ReferenceTable {
-                node: node.id,
-                message: error.to_string(),
-            })?;
+        table.bind_entity(entity).map_err(|error| NodeError::ReferenceTable {
+            node: node.id,
+            message: error.to_string(),
+        })?;
         world.add_component(entity, table);
     }
     Ok(())
@@ -253,12 +234,10 @@ fn validate_script_tables(nodes: &[NodeData]) -> Result<(), NodeError> {
                     script: script.clone(),
                 });
             };
-            validate_component_table_metadata(table).map_err(|message| {
-                NodeError::InvalidScriptMetadata {
-                    node: node.id,
-                    script: script.clone(),
-                    message: message.to_string(),
-                }
+            validate_component_table_metadata(table).map_err(|message| NodeError::InvalidScriptMetadata {
+                node: node.id,
+                script: script.clone(),
+                message: message.to_string(),
             })?;
             reject_unclaimed_script_fields(node.id, script)?;
         }
@@ -290,17 +269,13 @@ fn reject_unclaimed_script_fields(_node: Uuid, _script: &str) -> Result<(), Node
 /// registry in the world there is no oracle to check against.
 #[cfg(feature = "scripting")]
 fn missing_managed_script_warnings(world: &World, nodes: &[NodeData]) -> Vec<String> {
-    let Some(references) =
-        world.get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>()
-    else {
+    let Some(references) = world.get_resource::<acacia_script_fields::ScriptReferenceFieldRegistry>() else {
         return Vec::new();
     };
     let mut warnings = Vec::new();
     for node in nodes {
         for script in node.scripts.keys() {
-            if crate::node_instance::is_native_script_name(script)
-                || references.contains_script(script)
-            {
+            if crate::node_instance::is_native_script_name(script) || references.contains_script(script) {
                 continue;
             }
             warnings.push(format!(
@@ -408,9 +383,7 @@ fn resolve_node_dimensions(
 /// `[node.transform_3d]` table, so `Some` is exactly the explicit-present case.
 /// Used by node_asset instance expansion to learn each node_asset node's kind for
 /// override validation. Applies the same validation as [`resolve_node_dimensions`].
-pub fn resolve_typed_node_dimensions(
-    node_file: &NodeFile,
-) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
+pub fn resolve_typed_node_dimensions(node_file: &NodeFile) -> Result<HashMap<Uuid, NodeDimension>, NodeError> {
     #[cfg(feature = "dimension-3d")]
     let explicit_3d: HashSet<Uuid> = node_file
         .nodes
@@ -434,11 +407,7 @@ pub fn node_file_root_dimension(node_file: &NodeFile) -> Result<NodeDimension, N
     let dims = resolve_typed_node_dimensions(node_file)?;
     validate_dimensional_hierarchy(&node_file.nodes, &dims)?;
 
-    let roots: Vec<&NodeData> = node_file
-        .nodes
-        .iter()
-        .filter(|node| node.parent.is_none())
-        .collect();
+    let roots: Vec<&NodeData> = node_file.nodes.iter().filter(|node| node.parent.is_none()).collect();
     if roots.len() != 1 {
         return Err(NodeError::InvalidRootCount(roots.len()));
     }
@@ -533,10 +502,7 @@ fn resolve_dimension(node: &NodeData, has_explicit_3d: bool) -> Result<NodeDimen
 ///
 /// All checks are direct parent/child edges; no ancestor walks. Runs after
 /// `validate_parent_refs`, so every parent UUID resolves in `dims`.
-fn validate_dimensional_hierarchy(
-    nodes: &[NodeData],
-    dims: &HashMap<Uuid, NodeDimension>,
-) -> Result<(), NodeError> {
+fn validate_dimensional_hierarchy(nodes: &[NodeData], dims: &HashMap<Uuid, NodeDimension>) -> Result<(), NodeError> {
     for node in nodes {
         let Some(parent_uuid) = node.parent else {
             continue;

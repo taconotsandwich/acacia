@@ -1,5 +1,5 @@
 use super::*;
-use crate::column::{BoxedSource, ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn};
+use crate::column::{ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn};
 use crate::component::Component;
 use crate::query::ActivityPolicyKind;
 
@@ -197,31 +197,7 @@ impl World {
             return;
         }
 
-        let required = self.resolve_requirements(entity, type_id);
-        let mut defaults: SmallVec<[BoxedSource; 8]> = required
-            .iter()
-            .map(|req| BoxedSource::new(req.type_id, (req.default_fn)()))
-            .collect();
-        let mut all_new_types = Vec::with_capacity(1 + defaults.len());
-        all_new_types.push(type_id);
-        all_new_types.extend(defaults.iter().map(ComponentSource::type_id));
-        let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
-        let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
-        sources.push(source);
-        sources.extend(defaults.iter_mut().map(|source| source as &mut dyn ComponentSource));
-        self.move_entity_to_archetype(
-            entity,
-            archetype_id,
-            row as u32,
-            target_id,
-            &mut sources,
-            Some(self.change_clock.next()),
-        );
-
-        // Fire on_add hooks: primary first, then requirements.
-        let mut hook_types = vec![type_id];
-        hook_types.extend(required.iter().map(|req| req.type_id));
-        self.fire_on_add_hooks(entity, &hook_types);
+        self.add_missing_component_from_source(entity, archetype_id, row, type_id, source);
     }
 
     /// Add or overwrite a type-erased component batch with at most one

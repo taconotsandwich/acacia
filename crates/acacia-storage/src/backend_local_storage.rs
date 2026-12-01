@@ -1,8 +1,6 @@
-use std::path::{Component, Path};
-
 use base64::Engine;
 
-use super::{PersistenceBackend, PersistenceError};
+use super::{PersistenceBackend, PersistenceError, sanitize_app_name, validate_key};
 
 pub struct LocalStorageBackend {
     namespace: String,
@@ -91,35 +89,4 @@ impl PersistenceBackend for LocalStorageBackend {
         keys.sort();
         Ok(keys)
     }
-}
-
-fn validate_key(key: &str) -> Result<(), PersistenceError> {
-    if key.is_empty() {
-        return Err(PersistenceError::InvalidKey(key.to_string()));
-    }
-
-    let rel = Path::new(key);
-    if rel.is_absolute() {
-        return Err(PersistenceError::InvalidKey(key.to_string()));
-    }
-
-    for component in rel.components() {
-        if !matches!(component, Component::Normal(_)) {
-            return Err(PersistenceError::InvalidKey(key.to_string()));
-        }
-    }
-
-    Ok(())
-}
-
-fn sanitize_app_name(app_name: &str) -> String {
-    let mut out = String::with_capacity(app_name.len().max(1));
-    for ch in app_name.chars() {
-        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
-            out.push(ch);
-        } else {
-            out.push('_');
-        }
-    }
-    if out.is_empty() { "acacia".to_string() } else { out }
 }

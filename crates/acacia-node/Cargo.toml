@@ -35,6 +35,7 @@ authoring = [
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-ecs/authoring",
+    "dep:acacia-paths",
     "dep:serde_json",
     "dep:toml",
     "managed-scripting",
@@ -73,6 +74,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, optional = true }
 # `rc` carries the `Arc<str>` impls that let a node share one allocation per
 # distinct packed string instead of owning a copy per node.
@@ -86,6 +88,7 @@ tracing = { version = "=0.1.44", default-features = false, features = ["release_
 xxhash-rust.workspace = true
 
 [dev-dependencies]
+acacia-paths = { path = "../acacia-paths" }
 tracing-subscriber.workspace = true
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring", "async-loading"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }

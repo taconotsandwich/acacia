@@ -76,35 +76,10 @@ fn write_document(path: &Path, text: &str) -> Result<(), EmitError> {
             source,
         })?;
     }
-    let scratch = scratch_path(path)?;
-    fs::write(&scratch, text).map_err(|source| EmitError::Write {
-        path: scratch.clone(),
+    acacia_paths::durable_fs::atomic_write(path, text.as_bytes()).map_err(|source| EmitError::Write {
+        path: path.to_path_buf(),
         source,
-    })?;
-    fs::rename(&scratch, path).map_err(|source| {
-        let _ = fs::remove_file(&scratch);
-        EmitError::Write {
-            path: path.to_path_buf(),
-            source,
-        }
     })
-}
-
-/// The file the document is written to before it is renamed onto `path`.
-///
-/// It sits beside the destination, so the rename stays inside one file system
-/// and is therefore atomic, and it carries the process id, so two children
-/// emitting into one directory never share a scratch file.
-fn scratch_path(path: &Path) -> Result<PathBuf, EmitError> {
-    let Some(name) = path.file_name() else {
-        return Err(EmitError::Write {
-            path: path.to_path_buf(),
-            source: io::Error::new(io::ErrorKind::InvalidInput, "the manifest path names no file"),
-        });
-    };
-    let mut scratch = name.to_os_string();
-    scratch.push(format!(".{}.tmp", std::process::id()));
-    Ok(path.with_file_name(scratch))
 }
 
 impl fmt::Display for EmitError {

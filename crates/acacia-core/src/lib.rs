@@ -27,6 +27,7 @@ pub mod entity;
 mod frustum;
 pub mod graph;
 pub mod graphics;
+pub mod hash;
 mod node_pose;
 pub mod persistence;
 pub mod physics;
@@ -35,6 +36,7 @@ pub mod random;
 mod rect;
 mod rect_int;
 mod skin;
+pub mod slot_map;
 
 pub use aabb2d::Aabb2D;
 pub use aabb3d::Aabb3D;
@@ -59,12 +61,14 @@ pub use graphics::{
     CompareFunction, DevicePreference, FilterMode, FrontFace, GizmoTool, GraphicsBackendPreference, HeightmapFormat,
     MaterialPipelineKind, ShaderBackend, SoftwareAdapterPolicy, TextureColorSpace, TextureWrapMode,
 };
+pub use hash::{Fnv1a64, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
 pub use persistence::{SaveDocument, SaveSlotInfo};
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use rect::Rect;
 pub use rect_int::RectInt;
 pub use skin::SkinInfluence;
+pub use slot_map::SlotTable;
 
 pub use __private::set_fresh_id_seed;
 

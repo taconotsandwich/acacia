@@ -36,10 +36,7 @@ fn resolve_component_for_payload<'a>(
     {
         return Err(error);
     }
-    Err(NodeError::UnknownComponent(component_identity(
-        component_name,
-        payload,
-    )))
+    Err(NodeError::UnknownComponent(component_identity(component_name, payload)))
 }
 
 fn deserialize_node_components(
@@ -55,10 +52,7 @@ fn deserialize_node_components(
             continue;
         }
 
-        if component_name
-            .parse::<acacia_api_desc::DescriptorId>()
-            .is_err()
-        {
+        if component_name.parse::<acacia_api_desc::DescriptorId>().is_err() {
             #[cfg(any(feature = "authoring", all(test, feature = "std")))]
             if component_name.contains('.')
                 && let Ok(descriptor_key) = DescriptorKey::new(component_name.clone())
@@ -84,19 +78,19 @@ fn deserialize_node_components(
         // Stable descriptor-id path: the key must parse as a `DescriptorId`
         // UUID and the value must follow the `fields = { <field-id> = ... }`
         // schema. Used by the editor's serialize-out path.
-        let payload = try_decode_component_payload(component_name, value).map_err(|message| {
-            NodeError::ComponentDeserialize {
+        let payload =
+            try_decode_component_payload(component_name, value).map_err(|message| NodeError::ComponentDeserialize {
                 component: component_name.clone(),
+                message,
+            })?;
+        let descriptor = resolve_component_for_payload(registry, component_name, &payload)?;
+        validate_component_enablement(world, descriptor, value)?;
+        let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|message| {
+            NodeError::ComponentDeserialize {
+                component: descriptor.name.to_string(),
                 message,
             }
         })?;
-        let descriptor = resolve_component_for_payload(registry, component_name, &payload)?;
-        validate_component_enablement(world, descriptor, value)?;
-        let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields)
-            .map_err(|message| NodeError::ComponentDeserialize {
-                component: descriptor.name.to_string(),
-                message,
-            })?;
         (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;
         if world.component_is_enableable(descriptor.type_id) {
             world.set_instance_enabled_by_id(entity, descriptor.type_id, 0, payload.enabled);
@@ -185,12 +179,11 @@ pub fn load_node_with_resolver(
     #[cfg(not(feature = "scripting"))]
     let (expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
     #[cfg(not(feature = "scripting"))]
-    if let Some((node, script)) = expanded.nodes.iter().find_map(|node| {
-        node.scripts
-            .keys()
-            .next()
-            .map(|script| (node.id, script.clone()))
-    }) {
+    if let Some((node, script)) = expanded
+        .nodes
+        .iter()
+        .find_map(|node| node.scripts.keys().next().map(|script| (node.id, script.clone())))
+    {
         return Err(NodeError::UnclaimedScriptFields { node, script });
     }
     load_parsed(world, registry, expanded, &explicit_3d, Some(metas))

@@ -102,6 +102,10 @@ where
         .map_err(|_| crate::BinaryError::Deserialize(format!("binary io: unexpected end of buffer reading {kind}")))
 }
 
+pub fn write_u8(buf: &mut Vec<u8>, v: u8) {
+    buf.push(v);
+}
+
 pub fn write_u16(buf: &mut Vec<u8>, v: u16) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -110,7 +114,6 @@ pub fn write_u32(buf: &mut Vec<u8>, v: u32) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
 
-#[cfg(any(feature = "authoring", test))]
 pub fn write_u64(buf: &mut Vec<u8>, v: u64) {
     buf.extend_from_slice(&v.to_le_bytes());
 }
@@ -125,6 +128,10 @@ pub fn read_u16(bytes: &[u8], pos: &mut usize) -> Result<u16, crate::BinaryError
 
 pub fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, crate::BinaryError> {
     read_le(bytes, pos, "u32")
+}
+
+pub fn read_i32(bytes: &[u8], pos: &mut usize) -> Result<i32, crate::BinaryError> {
+    read_le(bytes, pos, "i32")
 }
 
 pub fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, crate::BinaryError> {
@@ -299,6 +306,240 @@ pub fn read_str_vec(bytes: &[u8], pos: &mut usize) -> Result<Vec<String>, crate:
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Cursor wrappers (owned byte writers and bounds-checked slice readers)
+// ---------------------------------------------------------------------------
+
+/// Owned byte buffer cursor for building binary formats without manual
+/// little-endian or checked-prefix boilerplate.
+#[derive(Clone, Debug, Default)]
+pub struct ByteWriter {
+    output: Vec<u8>,
+}
+
+impl ByteWriter {
+    /// Construct an empty writer.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { output: Vec::new() }
+    }
+
+    /// Consume the writer and return the encoded bytes.
+    #[must_use]
+    pub fn into_vec(self) -> Vec<u8> {
+        self.output
+    }
+
+    /// Borrow the bytes written so far.
+    #[must_use]
+    pub fn as_slice(&self) -> &[u8] {
+        &self.output
+    }
+
+    pub fn write_bytes(&mut self, value: &[u8]) {
+        self.output.extend_from_slice(value);
+    }
+
+    pub fn write_u8(&mut self, value: u8) {
+        write_u8(&mut self.output, value);
+    }
+
+    pub fn write_u16(&mut self, value: u16) {
+        write_u16(&mut self.output, value);
+    }
+
+    pub fn write_u32(&mut self, value: u32) {
+        write_u32(&mut self.output, value);
+    }
+
+    pub fn write_u64(&mut self, value: u64) {
+        write_u64(&mut self.output, value);
+    }
+
+    pub fn write_bool(&mut self, value: bool) {
+        write_bool(&mut self.output, value);
+    }
+
+    pub fn write_count(&mut self, value: usize, what: &'static str) -> Result<(), crate::BinaryError> {
+        let count = checked_u32_len(value, what)?;
+        self.write_u32(count);
+        Ok(())
+    }
+
+    pub fn write_usize_u64(&mut self, value: usize, what: &'static str) -> Result<(), crate::BinaryError> {
+        let wide = u64::try_from(value).map_err(|_| crate::BinaryError::Length {
+            what,
+            len: value,
+            max: u32::MAX,
+        })?;
+        self.write_u64(wide);
+        Ok(())
+    }
+
+    pub fn write_sized_bytes_u64(&mut self, value: &[u8], what: &'static str) -> Result<(), crate::BinaryError> {
+        self.write_usize_u64(value.len(), what)?;
+        self.write_bytes(value);
+        Ok(())
+    }
+
+    pub fn write_str(&mut self, value: &str) -> Result<(), crate::BinaryError> {
+        write_str(&mut self.output, value)
+    }
+
+    pub fn write_str32(&mut self, value: &str) -> Result<(), crate::BinaryError> {
+        write_str32(&mut self.output, value)
+    }
+}
+
+/// Bounds-checked cursor over a borrowed byte slice.
+#[derive(Clone, Debug)]
+pub struct ByteReader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> ByteReader<'a> {
+    /// Construct a cursor positioned at the start of `bytes`.
+    #[must_use]
+    pub const fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, pos: 0 }
+    }
+
+    /// Byte offset read so far.
+    #[must_use]
+    pub const fn position(&self) -> usize {
+        self.pos
+    }
+
+    /// Number of unread bytes remaining.
+    #[must_use]
+    pub const fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.pos)
+    }
+
+    /// Return `true` when every byte has been consumed.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.pos >= self.bytes.len()
+    }
+
+    pub fn read_bytes(&mut self, len: usize) -> Result<&'a [u8], crate::BinaryError> {
+        let Some(end) = self.pos.checked_add(len) else {
+            return Err(crate::BinaryError::Length {
+                what: "byte slice",
+                len,
+                max: u32::MAX,
+            });
+        };
+        let slice = self.bytes.get(self.pos..end).ok_or_else(|| {
+            crate::BinaryError::Deserialize(format!("binary io: {len} byte(s) extend past end of buffer"))
+        })?;
+        self.pos = end;
+        Ok(slice)
+    }
+
+    pub fn read_array<const N: usize>(&mut self) -> Result<[u8; N], crate::BinaryError> {
+        let bytes = self.read_bytes(N)?;
+        Ok(bytes
+            .try_into()
+            .expect("read_bytes returns a slice of the requested length"))
+    }
+
+    pub fn read_u8(&mut self) -> Result<u8, crate::BinaryError> {
+        read_u8(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_u16(&mut self) -> Result<u16, crate::BinaryError> {
+        read_u16(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_u32(&mut self) -> Result<u32, crate::BinaryError> {
+        read_u32(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_i32(&mut self) -> Result<i32, crate::BinaryError> {
+        read_i32(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_u64(&mut self) -> Result<u64, crate::BinaryError> {
+        read_u64(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_i64(&mut self) -> Result<i64, crate::BinaryError> {
+        read_i64(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_f32(&mut self) -> Result<f32, crate::BinaryError> {
+        read_f32(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_f64(&mut self) -> Result<f64, crate::BinaryError> {
+        read_f64(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_bool(&mut self) -> Result<bool, crate::BinaryError> {
+        read_bool(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_usize_u64(&mut self, what: &'static str) -> Result<usize, crate::BinaryError> {
+        let raw = self.read_u64()?;
+        usize::try_from(raw).map_err(|_| crate::BinaryError::Deserialize(format!("binary io: {what} exceeds usize")))
+    }
+
+    pub fn read_count(
+        &mut self,
+        minimum_element_bytes: usize,
+        what: &'static str,
+    ) -> Result<usize, crate::BinaryError> {
+        let count = self.read_u32()? as usize;
+        if minimum_element_bytes > 0 && count > self.remaining() / minimum_element_bytes {
+            return Err(crate::BinaryError::Deserialize(format!(
+                "binary io: {what} exceeds remaining input"
+            )));
+        }
+        Ok(count)
+    }
+
+    pub fn read_sized_bytes_u64(&mut self, what: &'static str) -> Result<&'a [u8], crate::BinaryError> {
+        let len = self.read_usize_u64(what)?;
+        self.read_bytes(len)
+    }
+
+    pub fn read_str(&mut self) -> Result<&'a str, crate::BinaryError> {
+        read_str(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_str32(&mut self) -> Result<&'a str, crate::BinaryError> {
+        read_str32(self.bytes, &mut self.pos)
+    }
+
+    pub fn read_zero(&mut self, len: usize, what: &'static str) -> Result<(), crate::BinaryError> {
+        if self.read_bytes(len)?.iter().any(|byte| *byte != 0) {
+            return Err(crate::BinaryError::Deserialize(format!(
+                "binary io: {what} is not zero"
+            )));
+        }
+        Ok(())
+    }
+
+    pub fn take_rest(&mut self) -> &'a [u8] {
+        let rest = &self.bytes[self.pos..];
+        self.pos = self.bytes.len();
+        rest
+    }
+
+    pub fn finish(self) -> Result<(), crate::BinaryError> {
+        if self.is_empty() {
+            Ok(())
+        } else {
+            Err(crate::BinaryError::Deserialize(format!(
+                "binary io: {} trailing byte(s)",
+                self.remaining()
+            )))
+        }
+    }
+}
 
 #[cfg(test)]
 #[path = "tests/binary_io/mod.rs"]

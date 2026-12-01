@@ -172,19 +172,12 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
 }
 
 fn workload_seed<'a>(id: &str, texts: impl IntoIterator<Item = &'a String>) -> u64 {
-    const FNV_OFFSET: u64 = 0xcbf29ce484222325;
-    const FNV_PRIME: u64 = 0x100000001b3;
-    let mut seed = FNV_OFFSET;
-    for byte in id
-        .as_bytes()
-        .iter()
-        .copied()
-        .chain(texts.into_iter().flat_map(|text| text.bytes()))
-    {
-        seed ^= u64::from(byte);
-        seed = seed.wrapping_mul(FNV_PRIME);
+    let mut hasher = acacia_core::Fnv1a64::new();
+    hasher.update(id.as_bytes());
+    for text in texts {
+        hasher.update(text.as_bytes());
     }
-    seed
+    hasher.finish()
 }
 
 fn safe_project_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
