@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -24,7 +25,7 @@ namespace Acacia.SourceGenerator
             var name = attribute.ConstructorArguments.FirstOrDefault().Value as string;
             var result = AgenticResult(method.ReturnType, out var awaitResult);
             string? error = null;
-            if (string.IsNullOrEmpty(name) || name!.Length > 160 || name.Any(c => !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9') && c != '.' && c != '_' && c != '-'))
+            if (!EditorDeclarationValidation.IsValidAgenticToolName(name))
                 error = "AgenticTool requires a name of 1–160 ASCII letters, digits, dots, underscores or hyphens.";
             else if (scan.AgenticTools.Any(tool => tool.Name == name))
                 error = $"An AgenticTool already declares '{name}'.";

@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -95,7 +96,7 @@ namespace Acacia.SourceGenerator
             string? path = attribute.ConstructorArguments.Length == 1
                 ? attribute.ConstructorArguments[0].Value as string
                 : null;
-            string? pathError = EditorMenuPathError(path);
+            string? pathError = EditorDeclarationValidation.EditorMenuPathError(path);
             if (pathError is not null)
             {
                 ReportEditorDeclaration(scan, method, $"{label} on '{method.ToDisplayString()}': {pathError}");
@@ -267,20 +268,6 @@ namespace Acacia.SourceGenerator
 
             return "global::Acacia.Editor.EditorDeclarationTable." + (predicate ? "StaticPredicate" : "StaticAction") +
                 "(typeof(" + type + "), " + SymbolDisplay.FormatLiteral(method.Name, true) + ")";
-        }
-
-        private static string? EditorMenuPathError(string? path)
-        {
-            if (path is null || string.IsNullOrWhiteSpace(path))
-                return "the menu path must not be empty.";
-            if (path.Trim() != path)
-                return $"menu path '{path}' must not have leading or trailing whitespace.";
-            string[] segments = path.Split('/');
-            if (segments.Any(segment => string.IsNullOrWhiteSpace(segment)))
-                return $"menu path '{path}' must not contain empty segments.";
-            if (segments.Length < 2)
-                return $"menu path '{path}' must name a menu and an item, as in 'Tools/Bake'.";
-            return null;
         }
 
         // Each item as a command, then as an asset action under Assets/, a

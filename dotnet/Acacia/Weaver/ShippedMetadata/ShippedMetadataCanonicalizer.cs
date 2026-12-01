@@ -1,15 +1,13 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
 internal static partial class ShippedMetadataCanonicalizer
 {
     private const int EcsManifestSchemaV1 = 1;
-    private const byte ReferenceRidTag = 20;
-    private const byte AggregateTag = 19;
-    private const string ReservedScriptMetadataPath = "__acacia";
 
     internal static ulong FieldlessScriptLayoutId { get; } = ComputeScriptFingerprint(
         "<fieldless>",
@@ -265,7 +263,7 @@ internal static partial class ShippedMetadataCanonicalizer
             _ => throw new WeaverException(
                 $"fixed field '{owner}.{name}' has unsupported type tag {tag}."),
         };
-        if ((enforceShippedContracts || tag == ReferenceRidTag) &&
+        if ((enforceShippedContracts || tag == ScriptFieldTagContract.ReferenceRid) &&
             (!string.Equals(rustType, expectedRustType, StringComparison.Ordinal) ||
              source.Size != expectedSize || source.Align != expectedAlign))
         {
@@ -276,12 +274,12 @@ internal static partial class ShippedMetadataCanonicalizer
         IReadOnlyList<string> memberPath = ValidateMemberPath(source.MemberPath, name, owner);
         ValidateReferenceDefault(
             source.DefaultValue,
-            tag == ReferenceRidTag,
+            tag == ScriptFieldTagContract.ReferenceRid,
             $"fixed field '{owner}.{name}'",
             requireNull: false);
         CanonicalReferenceContract? contract = CanonicalizeContract(
             source.ReferenceContract,
-            tag == ReferenceRidTag,
+            tag == ScriptFieldTagContract.ReferenceRid,
             $"fixed field '{owner}.{name}'",
             contracts);
         ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict, source.Interpolate, tag);
@@ -347,9 +345,9 @@ internal static partial class ShippedMetadataCanonicalizer
             valueLayout);
         bool hasDirectReference = kind switch
         {
-            0 => valueTag == ReferenceRidTag,
-            1 or 2 or 4 => elementTag == ReferenceRidTag,
-            3 => valueTag == ReferenceRidTag,
+            0 => valueTag == ScriptFieldTagContract.ReferenceRid,
+            1 or 2 or 4 => elementTag == ScriptFieldTagContract.ReferenceRid,
+            3 => valueTag == ScriptFieldTagContract.ReferenceRid,
             _ => false,
         };
         ValidateReferenceDefault(

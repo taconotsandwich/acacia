@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -270,7 +272,7 @@ public sealed partial class Tier1FieldWeavePass
     {
         switch (manifest.Kind)
         {
-            case DynamicArrayKind when compiledType is ArrayType { Rank: 1 } array:
+            case ScriptFieldTagContract.DynamicArrayKind when compiledType is ArrayType { Rank: 1 } array:
                 ValidateAggregateReferenceCollectionRole(
                     module,
                     site,
@@ -280,7 +282,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.ElementLayout,
                     manifest.ReferenceContract);
                 return;
-            case DynamicListKind when compiledType is GenericInstanceType list &&
+            case ScriptFieldTagContract.DynamicListKind when compiledType is GenericInstanceType list &&
                                       list.ElementType.FullName == ListOpenTypeFullName &&
                                       list.GenericArguments.Count == 1:
                 ValidateAggregateReferenceCollectionRole(
@@ -292,7 +294,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.ElementLayout,
                     manifest.ReferenceContract);
                 return;
-            case DynamicSetKind when compiledType is GenericInstanceType set &&
+            case ScriptFieldTagContract.DynamicSetKind when compiledType is GenericInstanceType set &&
                                      set.ElementType.FullName == HashSetOpenTypeFullName &&
                                      set.GenericArguments.Count == 1:
                 ValidateAggregateReferenceCollectionRole(
@@ -304,9 +306,10 @@ public sealed partial class Tier1FieldWeavePass
                     manifest.ElementLayout,
                     manifest.ReferenceContract);
                 return;
-            case DynamicDictionaryKind when compiledType is GenericInstanceType dictionary &&
-                                            dictionary.ElementType.FullName == DictionaryOpenTypeFullName &&
-                                            dictionary.GenericArguments.Count == 2:
+            case ScriptFieldTagContract.DynamicDictionaryKind
+                when compiledType is GenericInstanceType dictionary &&
+                     dictionary.ElementType.FullName == DictionaryOpenTypeFullName &&
+                     dictionary.GenericArguments.Count == 2:
                 ValidateAggregateReferenceCollectionRole(
                     module,
                     site,
@@ -410,23 +413,24 @@ public sealed partial class Tier1FieldWeavePass
             CanonicalDynamicField dynamic = leaf.DynamicField!;
             switch (dynamic.Kind)
             {
-                case DynamicScalarKind when dynamic.ValueTag == DynamicStringTypeTag:
+                case ScriptFieldTagContract.DynamicScalarKind
+                    when dynamic.ValueTag == ScriptFieldTagContract.String:
                     CreateAggregateStringLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf);
                     break;
-                case DynamicArrayKind:
+                case ScriptFieldTagContract.DynamicArrayKind:
                     CreateAggregateArrayLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
-                case DynamicListKind:
+                case ScriptFieldTagContract.DynamicListKind:
                     CreateAggregateListLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
-                case DynamicDictionaryKind:
+                case ScriptFieldTagContract.DynamicDictionaryKind:
                     CreateAggregateDictionaryLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
-                case DynamicSetKind:
+                case ScriptFieldTagContract.DynamicSetKind:
                     CreateAggregateSetLeafForwarders(
                         module, api, root.DeclaringType, synthetic, leaf, dynamic);
                     break;
@@ -474,8 +478,7 @@ public sealed partial class Tier1FieldWeavePass
             TypeReference valueType,
             FieldDefinition site)
     {
-        if (manifest.TypeTag <= MaxCoreValueTypeTag ||
-            manifest.TypeTag is >= FirstExtendedValueTypeTag and <= LastExtendedValueTypeTag)
+        if (ScriptFieldTagContract.IsValueTag(manifest.TypeTag))
         {
             byte? compiledTag = ScalarTagForType(valueType);
             if (compiledTag != manifest.TypeTag)
@@ -488,24 +491,24 @@ public sealed partial class Tier1FieldWeavePass
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.Value, null);
         }
-        if (manifest.TypeTag == AssetRefTypeTag && valueType is GenericInstanceType asset &&
+        if (manifest.TypeTag == ScriptFieldTagContract.AssetRef && valueType is GenericInstanceType asset &&
             IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) &&
             asset.GenericArguments.Count == 1)
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.AssetRef, asset.GenericArguments[0]);
         }
-        if (manifest.TypeTag == WorldRefTypeTag && InheritsFrom(valueType, NodeFullName))
+        if (manifest.TypeTag == ScriptFieldTagContract.WorldRef && InheritsFrom(valueType, NodeFullName))
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.NodeRef, valueType);
         }
-        if (manifest.TypeTag == WorldRefTypeTag && InheritsFrom(valueType, ComponentFullName))
+        if (manifest.TypeTag == ScriptFieldTagContract.WorldRef && InheritsFrom(valueType, ComponentFullName))
         {
             ValidateFixedStorageShape(manifest, site.FullName);
             return (FieldWeaveKind.ComponentRef, valueType);
         }
-        if (manifest.TypeTag == SerializedReferenceRidTypeTag)
+        if (manifest.TypeTag == ScriptFieldTagContract.ReferenceRid)
         {
             ValidateCompiledReferenceContract(
                 valueType,
@@ -537,7 +540,7 @@ public sealed partial class Tier1FieldWeavePass
             synthetic,
             0,
             0,
-            DynamicStringTypeTag,
+            ScriptFieldTagContract.String,
             FieldWeaveKind.StringDynamic,
             null,
             leaf.DynamicField!.HasInitializer)

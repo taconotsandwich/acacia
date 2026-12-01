@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Engine;
 
@@ -242,8 +243,8 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>The dynamic tag for a string element (<c>DynamicTagForCategory("string")</c>).</summary>
-    private const byte ArrayElementStringTag = 13;
-    private const byte ArrayElementAggregateTag = 19;
+    private const byte ArrayElementStringTag = ScriptFieldTagContract.String;
+    private const byte ArrayElementAggregateTag = ScriptFieldTagContract.Aggregate;
 
     /// <summary>
     /// Copy one element into <paramref name="destination"/> (sized to the element's

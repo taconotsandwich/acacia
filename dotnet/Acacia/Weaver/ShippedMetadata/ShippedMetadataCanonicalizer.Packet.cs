@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
@@ -35,11 +36,12 @@ internal static partial class ShippedMetadataCanonicalizer
         {
             byte tag = field.Kind switch
             {
-                0 => field.ValueTag,
-                1 => 240,
-                2 => 241,
-                3 => 242,
-                4 => 243,
+                ScriptFieldTagContract.DynamicScalarKind => field.ValueTag,
+                ScriptFieldTagContract.DynamicArrayKind or
+                ScriptFieldTagContract.DynamicListKind or
+                ScriptFieldTagContract.DynamicDictionaryKind or
+                ScriptFieldTagContract.DynamicSetKind =>
+                    ScriptFieldTagContract.WovenTableTagForDynamicKind(field.Kind),
                 _ => throw new WeaverException($"unsupported dynamic kind {field.Kind}."),
             };
             if (!fieldIds.TryAdd(field.Name, fieldId))
@@ -102,15 +104,15 @@ internal static partial class ShippedMetadataCanonicalizer
         byte tag,
         IReadOnlyList<CanonicalAggregateLeaf> layout)
     {
-        if (tag == ReferenceRidTag)
+        if (tag == ScriptFieldTagContract.ReferenceRid)
         {
             PushPacketRole(bytes, role, string.Empty);
             return;
         }
-        if (tag != AggregateTag)
+        if (tag != ScriptFieldTagContract.Aggregate)
             return;
         foreach (CanonicalAggregateLeaf leaf in layout
-                     .Where(leaf => leaf.Tag == ReferenceRidTag)
+                     .Where(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid)
                      .OrderBy(leaf => leaf.Path, StringComparer.Ordinal))
         {
             PushPacketRole(bytes, role, leaf.Path);
@@ -185,14 +187,15 @@ internal static partial class ShippedMetadataCanonicalizer
         CanonicalReferenceContract? directContract,
         string fieldName)
     {
-        if (tag == ReferenceRidTag)
+        if (tag == ScriptFieldTagContract.ReferenceRid)
         {
             PushString(bytes, RequireContract(directContract, fieldName));
             return;
         }
-        if (tag != AggregateTag)
+        if (tag != ScriptFieldTagContract.Aggregate)
             return;
-        foreach (CanonicalAggregateLeaf leaf in layout.Where(leaf => leaf.Tag == ReferenceRidTag))
+        foreach (CanonicalAggregateLeaf leaf in layout
+            .Where(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid))
         {
             PushString(bytes, RequireContract(leaf.ReferenceContract, $"{fieldName}:{leaf.Path}"));
         }
@@ -243,12 +246,12 @@ internal static partial class ShippedMetadataCanonicalizer
         for (int index = 0; index < paths.Length; index++)
         {
             string path = paths[index];
-            if (string.Equals(path, ReservedScriptMetadataPath, StringComparison.Ordinal) ||
-                path.StartsWith(ReservedScriptMetadataPath + ".", StringComparison.Ordinal))
+            if (string.Equals(path, GeneratedTypeNaming.ReservedScriptMetadataPath, StringComparison.Ordinal) ||
+                path.StartsWith(GeneratedTypeNaming.ReservedScriptMetadataPath + ".", StringComparison.Ordinal))
             {
                 throw new WeaverException(
                     $"ECS stored fields in {owner} contain path '{path}' in the reserved " +
-                    $"script metadata namespace '{ReservedScriptMetadataPath}'.");
+                    $"script metadata namespace '{GeneratedTypeNaming.ReservedScriptMetadataPath}'.");
             }
             if (index > 0)
             {
@@ -337,19 +340,4 @@ internal static partial class ShippedMetadataCanonicalizer
     }
 
     private static bool IsPowerOfTwo(int value) => (value & (value - 1)) == 0;
-
-    private sealed class Utf8OrdinalComparer : IComparer<string>
-    {
-        internal static Utf8OrdinalComparer Instance { get; } = new();
-
-        public int Compare(string? left, string? right)
-        {
-            if (ReferenceEquals(left, right)) return 0;
-            if (left is null) return -1;
-            if (right is null) return 1;
-            byte[] leftBytes = Encoding.UTF8.GetBytes(left);
-            byte[] rightBytes = Encoding.UTF8.GetBytes(right);
-            return leftBytes.AsSpan().SequenceCompareTo(rightBytes);
-        }
-    }
 }

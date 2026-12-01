@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -26,8 +27,8 @@ public sealed class InputLocalUserTests : IDisposable
 
     private InputAction<bool> Jump(InputUser user)
     {
-        _ = user.PushContext(new InputActionMap(InputKeyHash.Of("Gameplay"), "Gameplay"));
-        return new(user, InputKeyHash.Of("Gameplay/Jump"), "Gameplay/Jump", InputTypes.Button);
+        _ = user.PushContext(new InputActionMap(XxHash64.HashUtf8("Gameplay"), "Gameplay"));
+        return new(user, XxHash64.HashUtf8("Gameplay/Jump"), "Gameplay/Jump", InputTypes.Button);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -447,20 +448,5 @@ public sealed partial class Tier1FieldWeavePass
         {
             GetMethod = getter,
         });
-    }
-
-    private sealed class Utf8OrdinalComparer : IComparer<string>
-    {
-        internal static Utf8OrdinalComparer Instance { get; } = new();
-
-        public int Compare(string? left, string? right)
-        {
-            if (ReferenceEquals(left, right)) return 0;
-            if (left is null) return -1;
-            if (right is null) return 1;
-            byte[] leftBytes = Encoding.UTF8.GetBytes(left);
-            byte[] rightBytes = Encoding.UTF8.GetBytes(right);
-            return leftBytes.AsSpan().SequenceCompareTo(rightBytes);
-        }
     }
 }

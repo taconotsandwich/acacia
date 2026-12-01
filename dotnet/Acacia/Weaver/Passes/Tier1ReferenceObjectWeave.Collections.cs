@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -194,7 +196,7 @@ public sealed partial class Tier1FieldWeavePass
             manifest.ValueTag,
             valueType,
             manifest.ValueLayout);
-        if (manifest.KeyTag != AggregateCollectionTypeTag &&
+        if (manifest.KeyTag != ScriptFieldTagContract.Aggregate &&
             ScalarTagForType(keyType) != manifest.KeyTag)
         {
             throw new WeaverException(

@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -83,8 +84,8 @@ public sealed partial class Tier1FieldWeavePass
     private static bool IsForeignReferenceStorage(
         ResolvedManifestType woven,
         CanonicalTypeMetadata manifestType) =>
-        woven.Definition.Namespace == ManagedTypeNames.ForeignReferenceStorageNamespace &&
-        woven.Definition.Name == ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId);
+        woven.Definition.Namespace == GeneratedTypeNaming.ForeignReferenceStorageNamespace &&
+        woven.Definition.Name == GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId);
 
     /// <summary>
     /// The type in <paramref name="module"/> that the Weaver weaves for <paramref name="manifestType"/>:
@@ -100,15 +101,15 @@ public sealed partial class Tier1FieldWeavePass
         if (resolved.Definition.Module == module)
             return resolved;
         TypeDefinition? storage = module.GetType(
-            ManagedTypeNames.ForeignReferenceStorageNamespace,
-            ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId));
+            GeneratedTypeNaming.ForeignReferenceStorageNamespace,
+            GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId));
         if (storage is null)
         {
             throw new WeaverException(
                 $"ECS type '{manifestType.FullName}' is not local to assembly " +
                 $"'{module.Assembly.Name.Name}', which has no generated storage type " +
-                $"'{ManagedTypeNames.ForeignReferenceStorageNamespace}." +
-                $"{ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId)}' for it.");
+                $"'{GeneratedTypeNaming.ForeignReferenceStorageNamespace}." +
+                $"{GeneratedTypeNaming.ForeignReferenceStorageName(manifestType.TypeId)}' for it.");
         }
         return new ResolvedManifestType(storage, storage);
     }

@@ -5,9 +5,36 @@ using System.Text;
 
 namespace Acacia.SourceGenerator
 {
-    internal static partial class GeneratorToml
+    internal static class GeneratorToml
     {
         internal static TomlTable Parse(string source) => new TableReader(source).Read();
+
+        internal static TomlTable? TryParseTypedDocument(
+            string? source,
+            string expectedType,
+            out string? error)
+        {
+            error = null;
+            if (source == null)
+            {
+                return null;
+            }
+            try
+            {
+                TomlTable parsed = Parse(source);
+                return string.Equals(parsed.OptionalString("type"), expectedType, StringComparison.Ordinal)
+                    ? parsed
+                    : null;
+            }
+            catch (FormatException failure)
+            {
+                if (source.IndexOf(expectedType, StringComparison.Ordinal) >= 0)
+                {
+                    error = failure.Message;
+                }
+                return null;
+            }
+        }
 
         private sealed class TableReader
         {
@@ -71,6 +98,8 @@ namespace Acacia.SourceGenerator
                 if (parent.ContainsKey(key))
                     throw Error($"duplicate key '{key}'");
                 parent.Add(key, value);
+                if (value is List<object>)
+                    parent.MarkInlineArray(key);
             }
 
             private List<string> ReadKey()
@@ -270,7 +299,19 @@ namespace Acacia.SourceGenerator
 
     internal sealed class TomlTable : Dictionary<string, object>
     {
+        private readonly HashSet<string> _inlineArrays = new HashSet<string>(StringComparer.Ordinal);
+
         internal TomlTable() : base(StringComparer.Ordinal) { }
+
+        internal void MarkInlineArray(string key) => _inlineArrays.Add(key);
+
+        internal bool IsInlineArray(string key) => _inlineArrays.Contains(key);
+
+        internal string? OptionalString(string key) =>
+            TryGetValue(key, out object? value) ? value as string : null;
+
+        internal long? OptionalInt64(string key) =>
+            TryGetValue(key, out object? value) && value is long number ? number : null;
 
         internal string? String(string key)
         {

@@ -152,6 +152,8 @@
     <Compile Include="ReloadBridge.Testing.cs" />
     <Compile Include="RequireComponentAttribute.cs" />
     <Compile Include="RuntimeReferenceGuards.cs" />
+    <Compile Include="../Shared/AcaciaNaming.cs" Link="Shared/AcaciaNaming.cs" />
+    <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="Shared/ScriptFieldTagContract.cs" />
     <Compile Include="ScriptBlobNativeMethods.cs" />
     <Compile Include="ScriptBridge.Lifecycle.cs" />
     <Compile Include="ScriptBridge.Methods.cs" />
@@ -536,7 +538,7 @@
     <Compile Include="InputHandlerInfo.cs" />
     <Compile Include="InputIntentReads.cs" />
     <Compile Include="InputHandlerTable.cs" />
-    <Compile Include="InputKeyHash.cs" />
+    <Compile Include="../Shared/XxHash64.cs" Link="Shared/XxHash64.cs" />
     <Compile Include="InputSession.cs" />
     <Compile Include="InputDeviceProvider.cs" />
     <Compile Include="InputProviderRuntime.cs" />

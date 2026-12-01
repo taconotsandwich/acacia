@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;

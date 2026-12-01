@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Serialization;
 
@@ -202,17 +203,8 @@ public static partial class DataValueReader
         /// <c>PingPong</c> is <c>ping_pong</c>: an underscore before every upper-case letter
         /// after the first, then lower case; the Rust importer spells it the same way.
         /// </summary>
-        internal static string SnakeCase(string name)
-        {
-            var snake = new StringBuilder(name.Length + 4);
-            for (int i = 0; i < name.Length; i++)
-            {
-                if (i > 0 && char.IsUpper(name[i]))
-                    snake.Append('_');
-                snake.Append(char.ToLowerInvariant(name[i]));
-            }
-            return snake.ToString();
-        }
+        internal static string SnakeCase(string name) =>
+            AcaciaNaming.ToSnakeCase(name, splitAcronyms: true);
     }
 
     private static long IntegerInRange(object value, long least, long most, string type)

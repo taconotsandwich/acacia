@@ -1,4 +1,6 @@
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver;
 
 internal static partial class ShippedMetadataCanonicalizer
@@ -34,7 +36,7 @@ internal static partial class ShippedMetadataCanonicalizer
                 bytes.Add(0);
                 bytes.Add(ReplicationPolicyByte(field.Field.Replicated, field.Field.Predict, field.Field.Interpolate));
                 bytes.Add(field.Field.TypeTag);
-                if (field.Field.TypeTag == ReferenceRidTag)
+                if (field.Field.TypeTag == ScriptFieldTagContract.ReferenceRid)
                 {
                     PushNetworkContract(
                         bytes,
@@ -61,15 +63,15 @@ internal static partial class ShippedMetadataCanonicalizer
                 PushNetworkAggregateLayout(bytes, field.ValueLayout, mergedContracts);
                 switch (field.Kind)
                 {
-                    case 0 when field.ValueTag == ReferenceRidTag:
-                    case 3 when field.ValueTag == ReferenceRidTag:
+                    case 0 when field.ValueTag == ScriptFieldTagContract.ReferenceRid:
+                    case 3 when field.ValueTag == ScriptFieldTagContract.ReferenceRid:
                         PushNetworkContract(
                             bytes,
                             field.ReferenceContract,
                             field.Name,
                             mergedContracts);
                         break;
-                    case 1 or 2 or 4 when field.ElementTag == ReferenceRidTag:
+                    case 1 or 2 or 4 when field.ElementTag == ScriptFieldTagContract.ReferenceRid:
                         PushNetworkContract(
                             bytes,
                             field.ReferenceContract,
@@ -101,7 +103,7 @@ internal static partial class ShippedMetadataCanonicalizer
         {
             PushString(bytes, leaf.Path);
             bytes.Add(leaf.Tag);
-            if (leaf.Tag == ReferenceRidTag)
+            if (leaf.Tag == ScriptFieldTagContract.ReferenceRid)
                 PushNetworkContract(bytes, leaf.ReferenceContract, leaf.Path, mergedContracts);
         }
     }

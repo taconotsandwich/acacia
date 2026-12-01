@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -368,7 +369,9 @@ namespace Acacia.SourceGenerator
                 return ScriptDescriptorKey(componentType.CanonicalName());
             }
 
-            return DefaultDescriptorKeyForComponent(componentType.Name);
+            return ComponentDescriptorKeys.DescriptorKeyForComponent(
+                componentType.Name,
+                componentType.ContainingAssembly?.Name == "Acacia.Engine");
         }
 
         /// <summary>

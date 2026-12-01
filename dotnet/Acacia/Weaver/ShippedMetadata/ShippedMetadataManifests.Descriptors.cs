@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Acacia.Shared;
 
 namespace Acacia.Weaver;
 
@@ -109,7 +110,7 @@ public static partial class ShippedMetadataCompiler
                 ? idElement.GetString() ?? string.Empty
                 : string.Empty;
             if (key.Length == 0 || !keys.Add(key) ||
-                !string.Equals(id, DescriptorIdForKey(key), StringComparison.Ordinal))
+                !string.Equals(id, DescriptorIdContract.DescriptorId(key), StringComparison.Ordinal))
             {
                 throw new WeaverException($"descriptor script owner '{ownerName}' has noncanonical required ref.");
             }
@@ -339,7 +340,7 @@ public static partial class ShippedMetadataCompiler
             ? keyElement.GetString() ?? string.Empty
             : string.Empty;
         if (string.IsNullOrWhiteSpace(key) ||
-            !string.Equals(id, DescriptorIdForKey(key), StringComparison.Ordinal))
+            !string.Equals(id, DescriptorIdContract.DescriptorId(key), StringComparison.Ordinal))
         {
             throw new WeaverException(
                 $"descriptor script owner '{ownerName}' has noncanonical descriptor ref.");

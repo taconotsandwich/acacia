@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -83,7 +85,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicArrayKind)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicArrayKind)
                 {
                     continue;
                 }
@@ -110,9 +112,10 @@ public sealed partial class Tier1FieldWeavePass
                 if (definition.FieldType is not ArrayType arrayType || arrayType.Rank != 1)
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic array (kind {DynamicArrayKind}) " +
-                        $"but its type is '{definition.FieldType.FullName}', not a single-dimension array. The " +
-                        "generated manifest and the compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic array (kind " +
+                        $"{ScriptFieldTagContract.DynamicArrayKind}) but its type is " +
+                        $"'{definition.FieldType.FullName}', not a single-dimension array. The generated " +
+                        "manifest and the compiled assembly are out of step; rebuild.");
                 }
 
                 if (declaring.Module != module)
@@ -190,7 +193,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicListKind)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicListKind)
                 {
                     continue;
                 }
@@ -219,9 +222,10 @@ public sealed partial class Tier1FieldWeavePass
                     listType.GenericArguments.Count != 1)
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic list (kind {DynamicListKind}) " +
-                        $"but its type is '{definition.FieldType.FullName}', not a List<T>. The generated " +
-                        "manifest and the compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic list (kind " +
+                        $"{ScriptFieldTagContract.DynamicListKind}) but its type is " +
+                        $"'{definition.FieldType.FullName}', not a List<T>. The generated manifest and " +
+                        "the compiled assembly are out of step; rebuild.");
                 }
 
                 if (declaring.Module != module)
@@ -292,7 +296,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicDictionaryKind)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicDictionaryKind)
                 {
                     continue;
                 }
@@ -330,7 +334,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     throw new WeaverException(
                         $"field '{definition.FullName}' is tagged as a dynamic dictionary (kind " +
-                        $"{DynamicDictionaryKind}) but its type is '{definition.FieldType.FullName}', not a " +
+                        $"{ScriptFieldTagContract.DynamicDictionaryKind}) but its type is '{definition.FieldType.FullName}', not a " +
                         "Dictionary<TKey,TValue>. The generated manifest and compiled assembly are out of step; rebuild.");
                 }
 
@@ -359,7 +363,7 @@ public sealed partial class Tier1FieldWeavePass
                 }
 
                 byte? compiledKeyTag = ScalarTagForType(keyType);
-                if (dynamicField.KeyTag != AggregateCollectionTypeTag &&
+                if (dynamicField.KeyTag != ScriptFieldTagContract.Aggregate &&
                     (compiledKeyTag is null || compiledKeyTag.Value != dynamicField.KeyTag))
                 {
                     throw new WeaverException(
@@ -368,7 +372,7 @@ public sealed partial class Tier1FieldWeavePass
                         $"{(compiledKeyTag is null ? "no supported scalar key tag" : $"tag {compiledKeyTag.Value}")}. " +
                         "The source generator and the compiled assembly are out of step; rebuild.");
                 }
-                if (dynamicField.ValueTag <= MaxDynamicScalarTag)
+                if (dynamicField.ValueTag <= ScriptFieldTagContract.MaxDynamicScalarTag)
                 {
                     byte? compiledValueTag = ScalarTagForType(valueType);
                     if (compiledValueTag is null || compiledValueTag.Value != dynamicField.ValueTag)

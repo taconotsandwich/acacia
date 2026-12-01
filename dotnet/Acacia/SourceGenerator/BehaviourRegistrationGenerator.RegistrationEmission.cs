@@ -4,34 +4,13 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
 {
     public partial class BehaviourRegistrationGenerator
     {
-        private static string ModuleFacadeNamespace(string? assemblyName)
-        {
-            string name = string.IsNullOrEmpty(assemblyName) ? "GameAssembly" : assemblyName!;
-            ulong hash = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
-            string suffix = ((uint)hash).ToString("x8", CultureInfo.InvariantCulture);
-            return $"{ModuleFacadeRootNamespace}.{SanitizeNamespaceSegment(name)}_{suffix}";
-        }
-
-        private static string SanitizeNamespaceSegment(string value)
-        {
-            StringBuilder sb = new StringBuilder(value.Length);
-            foreach (char c in value)
-            {
-                sb.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
-            }
-            if (sb.Length == 0 || char.IsDigit(sb[0]))
-            {
-                sb.Insert(0, '_');
-            }
-            return sb.ToString();
-        }
-
         // Walks the referenced assemblies of the entry compilation once, returning
         // the fully-qualified facade calls to drive plus the names of assemblies
         // that ship scripts but were never woven (for ACACIA006).
@@ -112,7 +91,7 @@ namespace Acacia.SourceGenerator
 
             foreach (INamespaceSymbol child in modulesNs.GetNamespaceMembers())
             {
-                foreach (INamedTypeSymbol type in child.GetTypeMembers(ModuleFacadeTypeName))
+                foreach (INamedTypeSymbol type in child.GetTypeMembers(GeneratedTypeNaming.ModuleFacadeTypeName))
                 {
                     if (type.DeclaredAccessibility == Accessibility.Public)
                         return type;

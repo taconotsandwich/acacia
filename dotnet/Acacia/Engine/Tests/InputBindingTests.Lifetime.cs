@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -32,7 +33,7 @@ public sealed partial class InputBindingTests
         Assert.Equal(new[] { InputRebindStatus.Canceled, InputRebindStatus.TimedOut, InputRebindStatus.Canceled }, changes);
         var user = Input.AddUser();
         user.RebindFinished += Finished;
-        var other = new InputAction<bool>(user, InputKeyHash.Of("Gameplay/Jump"), "Gameplay/Jump", InputTypes.Button)
+        var other = new InputAction<bool>(user, XxHash64.HashUtf8("Gameplay/Jump"), "Gameplay/Jump", InputTypes.Button)
             .Binding(ControlScheme.None).StartRebind();
         Input.RemoveUser(user);
         InputRebindDispatcher.DrainAndDispatch();

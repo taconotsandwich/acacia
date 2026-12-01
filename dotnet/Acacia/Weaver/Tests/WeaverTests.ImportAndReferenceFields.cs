@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -63,7 +64,7 @@ public sealed partial class WeaverTests
         Assert.NotNull(Weaver.Inspect(wovens[0]));
         using (var asm = AssemblyDefinition.ReadAssembly(wovens[0]))
         {
-            Assert.Contains(asm.MainModule.Types, t => t.Name == ImportFacadeNaming.TypeName);
+            Assert.Contains(asm.MainModule.Types, t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
         }
 
         // The original is never mutated.
@@ -127,8 +128,8 @@ public sealed partial class WeaverTests
                    new ReaderParameters { InMemory = true }))
         {
             assembly.MainModule.Types.Add(new TypeDefinition(
-                ImportFacadeNaming.Namespace(assembly.Name.Name),
-                ImportFacadeNaming.TypeName,
+                GeneratedTypeNaming.ModuleFacadeNamespace(assembly.Name.Name),
+                GeneratedTypeNaming.ModuleFacadeTypeName,
                 TypeAttributes.Class | TypeAttributes.Public | TypeAttributes.Abstract |
                     TypeAttributes.Sealed,
                 assembly.MainModule.TypeSystem.Object));

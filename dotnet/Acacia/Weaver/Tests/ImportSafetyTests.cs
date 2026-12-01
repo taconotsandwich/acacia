@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -221,7 +222,7 @@ public sealed partial class ImportSafetyTests
         Assert.Contains(shipped.Canonical.ScriptTypes, type => type.FullName == scriptName);
         using var woven = AssemblyDefinition.ReadAssembly(dll);
         TypeDefinition facade = woven.MainModule.GetTypes().Single(type =>
-            type.Name == ImportFacadeNaming.TypeName);
+            type.Name == GeneratedTypeNaming.ModuleFacadeTypeName);
         MethodDefinition registration = facade.Methods.Single(method =>
             method.Name == "RegisterScriptsForNativeHost");
         Assert.Equal(1, CountCalls(registration, "SetScriptExecutionOrder"));

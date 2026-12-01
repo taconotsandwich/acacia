@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 
@@ -253,8 +254,8 @@ public static partial class ShippedMetadataCompiler
         CanonicalTypeMetadata owner) =>
         owner.IsReferenceType
             ? module.GetType(
-                ManagedTypeNames.ForeignReferenceStorageNamespace,
-                ManagedTypeNames.ForeignReferenceStorageName(owner.TypeId))
+                GeneratedTypeNaming.ForeignReferenceStorageNamespace,
+                GeneratedTypeNaming.ForeignReferenceStorageName(owner.TypeId))
             : null;
 
     private static (string DefinitionName, int Arity) ManifestDefinitionIdentity(string fullName)

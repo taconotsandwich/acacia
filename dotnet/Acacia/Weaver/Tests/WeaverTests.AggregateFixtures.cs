@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
@@ -90,7 +91,7 @@ public sealed partial class WeaverTests
                     string name = type.FullName[(type.FullName.LastIndexOf('.') + 1)..];
                     return new
                     {
-                        id = ShippedMetadataCompiler.DescriptorIdForKey(key),
+                        id = DescriptorIdContract.DescriptorId(key),
                         key,
                         name,
                         displayName = name,

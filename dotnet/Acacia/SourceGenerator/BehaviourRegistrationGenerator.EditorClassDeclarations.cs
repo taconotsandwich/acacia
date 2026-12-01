@@ -5,6 +5,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -71,7 +72,7 @@ namespace Acacia.SourceGenerator
                 "[Overlay] class",
                 EditorViewportsNamespace + ".EditorOverlay");
 
-            if (error is null && EditorIdError(id, "overlay id") is string idError)
+            if (error is null && EditorDeclarationValidation.EditorIdError(id, "overlay id") is string idError)
                 error = $"[Overlay] class '{name}': {idError}";
             if (error is null && !overlayIds.Add(id!))
                 error = $"[Overlay] class '{name}': overlay id '{id}' is already declared in this assembly.";
@@ -139,7 +140,7 @@ namespace Acacia.SourceGenerator
                 }
             }
 
-            if (error is null && EditorSettingsPathError(path) is string pathError)
+            if (error is null && EditorDeclarationValidation.EditorSettingsPathError(path) is string pathError)
                 error = $"[SettingsPage] class '{name}': {pathError}";
             if (error is null && scope is null)
                 error = $"[SettingsPage] class '{name}': the scope must be SettingsScope.Project or SettingsScope.User.";
@@ -181,17 +182,6 @@ namespace Acacia.SourceGenerator
             return EditorClassError(compilation, type, label);
         }
 
-        private static string? EditorSettingsPathError(string? path)
-        {
-            if (path is null || string.IsNullOrWhiteSpace(path))
-                return "the settings path must not be empty.";
-            if (path.Trim() != path)
-                return $"settings path '{path}' must not have leading or trailing whitespace.";
-            if (path.Split('/').Any(segment => string.IsNullOrWhiteSpace(segment)))
-                return $"settings path '{path}' must not contain empty segments.";
-            return null;
-        }
-
         // Why the generated table cannot create `type` with `new T()`, or null.
         private static string? EditorClassError(Compilation compilation, INamedTypeSymbol type, string label)
         {
@@ -202,15 +192,6 @@ namespace Acacia.SourceGenerator
                 return $"{label} '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
             if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 return $"{label} '{name}' must have a public or internal parameterless constructor.";
-            return null;
-        }
-
-        private static string? EditorIdError(string? id, string label)
-        {
-            if (id is null || string.IsNullOrWhiteSpace(id))
-                return $"the {label} must not be empty.";
-            if (id.Trim() != id)
-                return $"{label} '{id}' must not have leading or trailing whitespace.";
             return null;
         }
 

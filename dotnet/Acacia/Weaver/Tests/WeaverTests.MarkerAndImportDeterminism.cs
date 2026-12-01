@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Acacia.Shared;
 using Acacia.Weaver.Passes;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -264,7 +265,7 @@ public sealed partial class WeaverTests
         string suffix = ((uint)hash).ToString("x8", System.Globalization.CultureInfo.InvariantCulture);
         string expected = $"Acacia.Generated.Modules.{sanitized}_{suffix}";
 
-        Assert.Equal(expected, ImportFacadeNaming.Namespace(name));
+        Assert.Equal(expected, GeneratedTypeNaming.ModuleFacadeNamespace(name));
     }
 
     [Fact]
@@ -285,9 +286,9 @@ public sealed partial class WeaverTests
         Assert.Equal(2, artifacts.TypeFingerprints.Count);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
-        var expectedNs = ImportFacadeNaming.Namespace("TestFixtures");
+        var expectedNs = GeneratedTypeNaming.ModuleFacadeNamespace("TestFixtures");
         var facade = assembly.MainModule.Types.SingleOrDefault(
-            t => t.Name == ImportFacadeNaming.TypeName && t.Namespace == expectedNs);
+            t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs);
         Assert.NotNull(facade);
         Assert.True(facade!.IsPublic, "facade must be public for the entry generator to see it");
         Assert.True(facade.IsAbstract && facade.IsSealed, "facade must be a static class");
@@ -471,9 +472,9 @@ public sealed partial class WeaverTests
         Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
-        var expectedNs = ImportFacadeNaming.Namespace("TestFixtures");
+        var expectedNs = GeneratedTypeNaming.ModuleFacadeNamespace("TestFixtures");
         var facade = assembly.MainModule.Types.Single(
-            t => t.Name == ImportFacadeNaming.TypeName && t.Namespace == expectedNs);
+            t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs);
 
         var nativeHost = facade.Methods.Single(m => m.Name == "RegisterScriptsForNativeHost").Body.Instructions;
         var managedOnly = facade.Methods.Single(m => m.Name == "RegisterScriptFactoriesManagedOnly").Body.Instructions;
@@ -514,9 +515,9 @@ public sealed partial class WeaverTests
         Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
-        var expectedNs = ImportFacadeNaming.Namespace("TestFixtures");
+        var expectedNs = GeneratedTypeNaming.ModuleFacadeNamespace("TestFixtures");
         var facade = assembly.MainModule.Types.Single(
-            t => t.Name == ImportFacadeNaming.TypeName && t.Namespace == expectedNs);
+            t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName && t.Namespace == expectedNs);
 
         foreach (var name in new[] { "RegisterData", "RegisterSerializers" })
         {
@@ -538,7 +539,9 @@ public sealed partial class WeaverTests
         Assert.Equal(WeaveOutcome.AlreadyWoven, second.Outcome);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
-        Assert.Equal(1, assembly.MainModule.Types.Count(t => t.Name == ImportFacadeNaming.TypeName));
+        Assert.Equal(
+            1,
+            assembly.MainModule.Types.Count(t => t.Name == GeneratedTypeNaming.ModuleFacadeTypeName));
     }
 
     [Fact]

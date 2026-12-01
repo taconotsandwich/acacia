@@ -1,3 +1,5 @@
+using Acacia.Shared;
+
 namespace Acacia.Engine;
 
 /// <summary>
@@ -27,7 +29,7 @@ public readonly struct ControlScheme : IEquatable<ControlScheme>
     internal static ControlScheme FromName(string name) =>
         string.IsNullOrEmpty(name)
             ? None
-            : new ControlScheme(InputKeyHash.Of(name), name);
+            : new ControlScheme(XxHash64.HashUtf8(name), name);
 
     public bool Equals(ControlScheme other) => Id == other.Id;
 

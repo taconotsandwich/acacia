@@ -11,9 +11,17 @@
 // algorithm in pure C# keeps the generator self-contained.
 
 
+#if ACACIA_SOURCE_GENERATOR
 namespace Acacia.SourceGenerator
+#else
+namespace Acacia.Shared
+#endif
 {
+#if ACACIA_SOURCE_GENERATOR
     public static class XxHash3
+#else
+    internal static class XxHash3
+#endif
     {
         private const ulong Prime32_1 = 0x9E3779B1UL;
         private const ulong Prime32_2 = 0x85EBCA77UL;

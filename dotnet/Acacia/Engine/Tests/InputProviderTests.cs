@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -7,7 +8,7 @@ public sealed class InputProviderTests : IDisposable
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private readonly TestProvider _provider = new();
     private const string Actions = """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
-    private static InputAction<bool> Fire => new(Input.PrimaryUser, InputKeyHash.Of("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
+    private static InputAction<bool> Fire => new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
 
     public InputProviderTests()
     {

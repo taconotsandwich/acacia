@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Acacia.Shared;
 using Microsoft.CodeAnalysis;
 
 namespace Acacia.SourceGenerator
@@ -360,7 +361,7 @@ namespace Acacia.SourceGenerator
                 BehaviourInfo behaviour = behaviours[i];
                 string key = ScriptDescriptorKey(behaviour.FullyQualifiedName);
                 sb.Append('{');
-                AppendJsonProperty(sb, "id", DescriptorKeys.DescriptorId(key));
+                AppendJsonProperty(sb, "id", DescriptorIdContract.DescriptorId(key));
                 sb.Append(',');
                 AppendJsonProperty(sb, "key", key);
                 sb.Append(',');

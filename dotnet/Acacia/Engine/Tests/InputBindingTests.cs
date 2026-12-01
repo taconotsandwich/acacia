@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -22,7 +23,7 @@ public sealed partial class InputBindingTests : IDisposable
     }
 
     private static InputAction<bool> Action(string name) =>
-        new(Input.PrimaryUser, InputKeyHash.Of("Gameplay/" + name), "Gameplay/" + name, InputTypes.Button);
+        new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/" + name), "Gameplay/" + name, InputTypes.Button);
 
     private void Keys(string events = "[]") =>
         _world.DeviceFrame("{\"devices\":" + Keyboard + ",\"events\":" + events + "}");

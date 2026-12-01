@@ -16,7 +16,15 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Engine/EditorIcons.cs" Link="EditorIcons.cs" />
+    <Compile Include="../Shared/AcaciaNaming.cs" Link="AcaciaNaming.cs" />
+    <Compile Include="../Shared/ComponentDescriptorKeys.g.cs" Link="ComponentDescriptorKeys.g.cs" />
+    <Compile Include="../Shared/DescriptorIdContract.cs" Link="DescriptorIdContract.cs" />
+    <Compile Include="../Shared/GeneratedTypeNaming.cs" Link="GeneratedTypeNaming.cs" />
+    <Compile Include="../Shared/LifecycleCallbackContract.cs" Link="LifecycleCallbackContract.cs" />
     <Compile Include="../Shared/ScriptDimensionContract.cs" Link="ScriptDimensionContract.cs" />
+    <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="ScriptFieldTagContract.cs" />
+    <Compile Include="../Shared/Utf8OrdinalComparer.cs" Link="Utf8OrdinalComparer.cs" />
+    <Compile Include="../Shared/XxHash64.cs" Link="XxHash64.cs" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
   <ItemGroup>

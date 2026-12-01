@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -142,7 +144,7 @@ public sealed partial class Tier1FieldWeavePass
         IReadOnlyList<string> path,
         CanonicalReferenceContract? referenceContract)
     {
-        if (tag <= MaxDynamicScalarTag)
+        if (tag <= ScriptFieldTagContract.MaxDynamicScalarTag)
         {
             byte? compiledTag = ScalarTagForType(type);
             if (compiledTag != tag)
@@ -155,22 +157,22 @@ public sealed partial class Tier1FieldWeavePass
             return (AggregateLeafKind.Scalar, type);
         }
 
-        if (tag == AssetRefTypeTag && type is GenericInstanceType assetRef &&
+        if (tag == ScriptFieldTagContract.AssetRef && type is GenericInstanceType assetRef &&
             IsExactEngineType(assetRef.ElementType, AssetRefOpenTypeName) &&
             assetRef.GenericArguments.Count == 1)
         {
             return (AggregateLeafKind.AssetRef, assetRef.GenericArguments[0]);
         }
 
-        if (tag == WorldRefTypeTag && InheritsFrom(type, NodeFullName))
+        if (tag == ScriptFieldTagContract.WorldRef && InheritsFrom(type, NodeFullName))
         {
             return (AggregateLeafKind.NodeRef, type);
         }
-        if (tag == WorldRefTypeTag && InheritsFrom(type, ComponentFullName))
+        if (tag == ScriptFieldTagContract.WorldRef && InheritsFrom(type, ComponentFullName))
         {
             return (AggregateLeafKind.ComponentRef, type);
         }
-        if (tag == SerializedReferenceRidTypeTag)
+        if (tag == ScriptFieldTagContract.ReferenceRid)
         {
             ValidateCompiledReferenceContract(
                 type,
@@ -191,7 +193,7 @@ public sealed partial class Tier1FieldWeavePass
         string site)
     {
         foreach (CanonicalAggregateLeaf leaf in layout.Where(candidate =>
-                     candidate.Tag == SerializedReferenceRidTypeTag))
+                     candidate.Tag == ScriptFieldTagContract.ReferenceRid))
         {
             TypeReference currentType = module.ImportReference(rootType);
             foreach (string memberName in leaf.PathSegments)

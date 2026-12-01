@@ -30,6 +30,15 @@ pub fn emit_csharp_component_descriptor_keys() -> String {
     out.push_str("#nullable enable\n\n");
     out.push_str("namespace Acacia.Shared\n{\n");
     out.push_str("    internal static class ComponentDescriptorKeys\n    {\n");
+    out.push_str("        internal static string DescriptorKeyForComponent(string name, bool isEngineComponent) =>\n");
+    out.push_str(
+        "            isEngineComponent ? DefaultDescriptorKeyForComponent(name) : FallbackDescriptorKeyForComponent(name);\n\n",
+    );
+    out.push_str("        internal static string FallbackDescriptorKeyForComponent(string name) =>\n");
+    out.push_str("            name.Contains(\"://\") ||\n");
+    out.push_str("                name.StartsWith(\"acacia.\", global::System.StringComparison.Ordinal)\n");
+    out.push_str("                ? name\n");
+    out.push_str("                : \"acacia.component.\" + name;\n\n");
     out.push_str("        internal static string DefaultDescriptorKeyForComponent(string name) => name switch\n");
     out.push_str("        {\n");
     for (key, components) in grouped {
@@ -46,9 +55,7 @@ pub fn emit_csharp_component_descriptor_keys() -> String {
             writeln!(out, "                \"{key}\",").unwrap();
         }
     }
-    out.push_str("            _ when name.Contains(\"://\") ||\n");
-    out.push_str("                   name.StartsWith(\"acacia.\", global::System.StringComparison.Ordinal) => name,\n");
-    out.push_str("            _ => \"acacia.component.\" + name,\n");
+    out.push_str("            _ => FallbackDescriptorKeyForComponent(name),\n");
     out.push_str("        };\n");
     out.push_str("    }\n");
     out.push_str("}\n");

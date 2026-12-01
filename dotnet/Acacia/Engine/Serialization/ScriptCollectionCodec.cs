@@ -2,15 +2,16 @@ using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Serialization;
 
 internal sealed partial class ScriptCollectionCodec<T>
 {
-    private const byte StringTag = 13;
-    private const byte AssetRefTag = 17;
-    private const byte NodeRefTag = 18;
-    private const byte AggregateTag = 19;
+    private const byte StringTag = ScriptFieldTagContract.String;
+    private const byte AssetRefTag = ScriptFieldTagContract.AssetRef;
+    private const byte NodeRefTag = ScriptFieldTagContract.WorldRef;
+    private const byte AggregateTag = ScriptFieldTagContract.Aggregate;
 
     private readonly Func<Guid, T>? _resolveReference;
     private readonly Func<T, Guid>? _extractReference;

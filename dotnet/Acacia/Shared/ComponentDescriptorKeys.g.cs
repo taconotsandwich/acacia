@@ -6,6 +6,15 @@ namespace Acacia.Shared
 {
     internal static class ComponentDescriptorKeys
     {
+        internal static string DescriptorKeyForComponent(string name, bool isEngineComponent) =>
+            isEngineComponent ? DefaultDescriptorKeyForComponent(name) : FallbackDescriptorKeyForComponent(name);
+
+        internal static string FallbackDescriptorKeyForComponent(string name) =>
+            name.Contains("://") ||
+                name.StartsWith("acacia.", global::System.StringComparison.Ordinal)
+                ? name
+                : "acacia.component." + name;
+
         internal static string DefaultDescriptorKeyForComponent(string name) => name switch
         {
             "LocalTransform3D" or "Transform3D" => "acacia.core.Transform3D",
@@ -78,9 +87,7 @@ namespace Acacia.Shared
             "NavMeshAgent2D" => "acacia.navigation2d.NavMeshAgent2D",
             "NavMeshSurface2D" => "acacia.navigation2d.NavMeshSurface2D",
             "NavMeshObstacle2D" => "acacia.navigation2d.NavMeshObstacle2D",
-            _ when name.Contains("://") ||
-                   name.StartsWith("acacia.", global::System.StringComparison.Ordinal) => name,
-            _ => "acacia.component." + name,
+            _ => FallbackDescriptorKeyForComponent(name),
         };
     }
 }

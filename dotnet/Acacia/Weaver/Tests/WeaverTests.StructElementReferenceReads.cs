@@ -1,5 +1,6 @@
 using System.Runtime.Loader;
 using System.Text.Json.Nodes;
+using Acacia.Shared;
 using Mono.Cecil;
 using Xunit;
 

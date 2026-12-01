@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -222,7 +224,7 @@ public sealed partial class Tier1FieldWeavePass
         public TypeReference ValueType { get; }
         public IReadOnlyList<CanonicalAggregateLeaf> Layout { get; }
         public bool ContainsSerializedReferences =>
-            Layout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag);
+            Layout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid);
         public MethodDefinition Encode { get; set; } = null!;
         public MethodDefinition Decode { get; set; } = null!;
     }

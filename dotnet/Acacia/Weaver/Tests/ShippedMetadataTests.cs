@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Weaver.Tests;

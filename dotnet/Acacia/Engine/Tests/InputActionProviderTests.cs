@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -7,7 +8,7 @@ public sealed class InputActionProviderTests : IDisposable
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private readonly ActionProvider _provider = new();
     private const string Actions = """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}},"Menu":{"actions":{"Select":{"type":"Button"}}}}}""";
-    private static InputAction<bool> Fire(InputUser user) => new(user, InputKeyHash.Of("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
+    private static InputAction<bool> Fire(InputUser user) => new(user, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
 
     public InputActionProviderTests()
     {
@@ -56,7 +57,7 @@ public sealed class InputActionProviderTests : IDisposable
         _provider.Context.AddDevice(new(InputLayouts.Gamepad, "Second action device"));
         Poll();
         _provider.Reports.Clear();
-        var menu = new InputActionMap(InputKeyHash.Of("Menu"), "Menu");
+        var menu = new InputActionMap(XxHash64.HashUtf8("Menu"), "Menu");
         var context = user.PushContext(menu, 7, InputBlocking.None);
         Poll();
         var report = Assert.Single(_provider.Reports);
@@ -155,7 +156,7 @@ public sealed class InputActionProviderTests : IDisposable
         Poll();
         second.Reports.Clear();
         _provider.OnMaps = (user, maps) => { Assert.True(user.IsValid); InputProviderRuntime.DispatchMaps(); InputSession.End(); };
-        Input.PrimaryUser.PushContext(new InputActionMap(InputKeyHash.Of("Menu"), "Menu"));
+        Input.PrimaryUser.PushContext(new InputActionMap(XxHash64.HashUtf8("Menu"), "Menu"));
         Poll();
         Assert.Empty(second.Reports);
     }
@@ -165,7 +166,7 @@ public sealed class InputActionProviderTests : IDisposable
     {
         _world.LoadActions("""{"valueTypes":{"Marker":{"actuation":"none","fields":[{"name":"X","type":"Axis"}]}},"maps":{"Gameplay":{"default":true,"actions":{"Marker":{"type":"PassThrough","value":"Marker"}}}}}""");
         var user = Input.PrimaryUser;
-        ulong id = InputKeyHash.Of("Gameplay/Marker");
+        ulong id = XxHash64.HashUtf8("Gameplay/Marker");
         ulong type = NativeMethods.acacia_input_action_value_type_id(user.Index, id);
         ulong schema = NativeMethods.acacia_input_action_value_schema_hash(user.Index, id);
         static bool Read(InputValue value, out InputValue result) { result = value; return value.Kind == InputValueKind.Custom; }

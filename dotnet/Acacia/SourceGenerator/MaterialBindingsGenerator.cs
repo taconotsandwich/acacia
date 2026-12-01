@@ -43,100 +43,68 @@ namespace Acacia.SourceGenerator
 
         private static ParseResult Parse(string path, string? text)
         {
-            if (text == null)
+            TomlTable? root = GeneratorToml.TryParseTypedDocument(text, MaterialShaderType, out string? parseError);
+            if (parseError != null)
+            {
+                return new ParseResult(path, null, parseError);
+            }
+            if (root == null)
             {
                 return new ParseResult(path, null, null);
             }
 
-            string? type = null;
-            string? managedType = null;
+            string? managedType = root.OptionalString("managed_type");
+            if (managedType == null)
+            {
+                return new ParseResult(path, null, null);
+            }
+
             var properties = new List<Property>();
-            string? propertyName = null;
-            string? propertyKind = null;
-            bool inProperty = false;
-
-            string? FlushProperty()
+            if (root.TryGetValue("properties", out object? propertiesValue))
             {
-                if (!inProperty)
+                if (!(propertiesValue is List<object> propertyTables))
                 {
-                    return null;
+                    return new ParseResult(path, null, "'properties' must be a list of [[properties]] tables");
                 }
-                if (propertyName == null || propertyKind == null)
+                foreach (object item in propertyTables)
                 {
-                    return "every [[properties]] table requires string 'name' and 'kind' fields";
-                }
-                if (!TryManagedType(propertyKind, out string? managedPropertyType, out string? getter, out string? setter))
-                {
-                    return $"property '{propertyName}' has unsupported kind '{propertyKind}'";
-                }
-                properties.Add(new Property(
-                    propertyName,
-                    propertyKind,
-                    GeneratorNaming.ManagedPropertyName(propertyName),
-                    managedPropertyType!,
-                    getter!,
-                    setter!));
-                propertyName = null;
-                propertyKind = null;
-                inProperty = false;
-                return null;
-            }
-
-            foreach (string line in text.Split('\n'))
-            {
-                string trimmed = line.Trim();
-                if (trimmed == "[[properties]]")
-                {
-                    string? error = FlushProperty();
-                    if (error != null)
+                    if (!(item is TomlTable table))
                     {
-                        return new ParseResult(path, null, error);
+                        return new ParseResult(
+                            path,
+                            null,
+                            "every [[properties]] table requires string 'name' and 'kind' fields");
                     }
-                    inProperty = true;
-                    continue;
-                }
-                if (trimmed.StartsWith("[[", StringComparison.Ordinal))
-                {
-                    string? error = FlushProperty();
-                    if (error != null)
+                    string? propertyName = table.OptionalString("name");
+                    string? propertyKind = table.OptionalString("kind");
+                    if (propertyName == null || propertyKind == null)
                     {
-                        return new ParseResult(path, null, error);
+                        return new ParseResult(
+                            path,
+                            null,
+                            "every [[properties]] table requires string 'name' and 'kind' fields");
                     }
-                    continue;
-                }
-
-                if (inProperty)
-                {
-                    if (GeneratorToml.TryReadStringAssignment(trimmed, "name", out string? name))
+                    if (!TryManagedType(
+                        propertyKind,
+                        out string? managedPropertyType,
+                        out string? getter,
+                        out string? setter))
                     {
-                        propertyName = name;
+                        return new ParseResult(
+                            path,
+                            null,
+                            $"property '{propertyName}' has unsupported kind '{propertyKind}'");
                     }
-                    else if (GeneratorToml.TryReadStringAssignment(trimmed, "kind", out string? kind))
-                    {
-                        propertyKind = kind;
-                    }
-                    continue;
-                }
-
-                if (GeneratorToml.TryReadStringAssignment(trimmed, "type", out string? parsedType))
-                {
-                    type = parsedType;
-                }
-                else if (GeneratorToml.TryReadStringAssignment(trimmed, "managed_type", out string? parsedManagedType))
-                {
-                    managedType = parsedManagedType;
+                    properties.Add(new Property(
+                        propertyName,
+                        propertyKind,
+                        GeneratorNaming.ManagedPropertyName(propertyName),
+                        managedPropertyType!,
+                        getter!,
+                        setter!));
                 }
             }
 
-            string? flushError = FlushProperty();
-            if (flushError != null)
-            {
-                return new ParseResult(path, null, flushError);
-            }
-            if (type != MaterialShaderType || managedType == null)
-            {
-                return new ParseResult(path, null, null);
-            }
             if (!GeneratorNaming.TrySplitManagedType(managedType, out string? managedNamespace, out string? className))
             {
                 return new ParseResult(path, null, $"managed_type '{managedType}' must be a fully qualified C# type name");

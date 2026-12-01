@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -129,7 +131,7 @@ public sealed partial class Tier1FieldWeavePass
         leaf.List = field;
         leaf.Setter = field.SetAll;
         leaf.Getter = CreateAggregateCollectionSnapshotGetter(
-            module, api, owner, leaf, field.ShimGetter, DynamicListKind);
+            module, api, owner, leaf, field.ShimGetter, ScriptFieldTagContract.DynamicListKind);
     }
 
     private static void CreateAggregateDictionaryLeafForwarders(
@@ -154,7 +156,7 @@ public sealed partial class Tier1FieldWeavePass
             module, synthetic, "key", manifest.KeyTag, keyType, manifest.KeyLayout);
         AggregateRoleCodec? valueCodec = ValidateAggregateRole(
             module, synthetic, "value", manifest.ValueTag, valueType, manifest.ValueLayout);
-        if (manifest.KeyTag != AggregateCollectionTypeTag && ScalarTagForType(keyType) != manifest.KeyTag)
+        if (manifest.KeyTag != ScriptFieldTagContract.Aggregate && ScalarTagForType(keyType) != manifest.KeyTag)
         {
             throw new WeaverException(
                 $"aggregate dictionary leaf '{leaf.StorageName}' key tag/type skew.");
@@ -188,7 +190,7 @@ public sealed partial class Tier1FieldWeavePass
         leaf.Dictionary = field;
         leaf.Setter = field.SetAll;
         leaf.Getter = CreateAggregateCollectionSnapshotGetter(
-            module, api, owner, leaf, field.ShimGetter, DynamicDictionaryKind);
+            module, api, owner, leaf, field.ShimGetter, ScriptFieldTagContract.DynamicDictionaryKind);
     }
 
     private static void CreateAggregateSetLeafForwarders(
@@ -232,7 +234,7 @@ public sealed partial class Tier1FieldWeavePass
         leaf.Set = field;
         leaf.Setter = field.SetAll;
         leaf.Getter = CreateAggregateCollectionSnapshotGetter(
-            module, api, owner, leaf, field.ShimGetter, DynamicSetKind);
+            module, api, owner, leaf, field.ShimGetter, ScriptFieldTagContract.DynamicSetKind);
     }
 
     private static MethodDefinition CreateAggregateArraySnapshotGetter(
@@ -339,8 +341,10 @@ public sealed partial class Tier1FieldWeavePass
     {
         string parameterOpenType = kind switch
         {
-            DynamicListKind or DynamicSetKind => "System.Collections.Generic.IEnumerable`1",
-            DynamicDictionaryKind => "System.Collections.Generic.IDictionary`2",
+            ScriptFieldTagContract.DynamicListKind or ScriptFieldTagContract.DynamicSetKind =>
+                "System.Collections.Generic.IEnumerable`1",
+            ScriptFieldTagContract.DynamicDictionaryKind =>
+                "System.Collections.Generic.IDictionary`2",
             _ => throw new WeaverException(
                 $"unsupported aggregate collection snapshot kind {kind} for '{site}'."),
         };

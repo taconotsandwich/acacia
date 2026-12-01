@@ -1,4 +1,5 @@
 using Acacia.Engine.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Engine;
 
@@ -35,10 +36,10 @@ public abstract partial class AcaciaScript {
     // -----------------------------------------------------------------
 
     /// <summary>Asset-reference element tag (a 16-byte GUID element).</summary>
-    private const byte ArrayElementAssetRefTag = 17;
+    private const byte ArrayElementAssetRefTag = ScriptFieldTagContract.AssetRef;
 
     /// <summary>Node/Component reference element tag (a 16-byte GUID element).</summary>
-    private const byte ArrayElementNodeRefTag = 18;
+    private const byte ArrayElementNodeRefTag = ScriptFieldTagContract.WorldRef;
 
     /// <summary>Read one 16-byte GUID element out of native storage (RFC-4122 big-endian).</summary>
     private Guid ReadArrayElementGuid(uint fieldId, string name, int index, byte tag)

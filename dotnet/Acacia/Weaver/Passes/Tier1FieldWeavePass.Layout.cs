@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -99,7 +101,8 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     continue;
                 }
-                if (dynamicField.Kind != DynamicScalarKind || dynamicField.ValueTag != DynamicStringTypeTag)
+                if (dynamicField.Kind != ScriptFieldTagContract.DynamicScalarKind ||
+                    dynamicField.ValueTag != ScriptFieldTagContract.String)
                 {
                     continue;
                 }
@@ -119,9 +122,10 @@ public sealed partial class Tier1FieldWeavePass
                 if (definition.FieldType.FullName != StringFullName)
                 {
                     throw new WeaverException(
-                        $"field '{definition.FullName}' is tagged as a dynamic string (tag {DynamicStringTypeTag}) " +
-                        $"but its type is '{definition.FieldType.FullName}', not System.String. The generated " +
-                        "manifest and the compiled assembly are out of step; rebuild.");
+                        $"field '{definition.FullName}' is tagged as a dynamic string (tag " +
+                        $"{ScriptFieldTagContract.String}) but its type is " +
+                        $"'{definition.FieldType.FullName}', not System.String. The generated manifest " +
+                        "and the compiled assembly are out of step; rebuild.");
                 }
 
                 if (declaring.Module != module)
@@ -135,7 +139,13 @@ public sealed partial class Tier1FieldWeavePass
                 }
 
                 plan.Add(definition, new WovenField(
-                    declaring, definition, 0, 0, DynamicStringTypeTag, FieldWeaveKind.StringDynamic, null,
+                    declaring,
+                    definition,
+                    0,
+                    0,
+                    ScriptFieldTagContract.String,
+                    FieldWeaveKind.StringDynamic,
+                    null,
                     dynamicField.HasInitializer)
                 {
                     FieldId = manifestType.FieldIds[dynamicField.Name],

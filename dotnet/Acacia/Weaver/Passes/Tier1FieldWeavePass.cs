@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -52,96 +53,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
     private const string InheritableBasesConstName = "InheritableBasesJson";
-    private const string ReservedScriptMetadataPath = "__acacia";
     private const string WovenFieldsAttributeFullName = ManagedTypeNames.AcaciaWovenFieldsAttribute;
-
-    /// <summary>
-    /// ECS value type tags occupy 0..12 and 14..16; reference tags sit above: asset
-    /// (17) and node/component world references (18). A value field is blob-backed with a
-    /// direct unaligned read/write; a reference field is a 16-byte GUID slot that
-    /// materializes its target through the typed reference helpers. Both are woven.
-    /// </summary>
-    private const byte MaxCoreValueTypeTag = 12;
-    private const byte FirstExtendedValueTypeTag = 14;
-    private const byte LastExtendedValueTypeTag = 16;
-    private const byte AssetRefTypeTag = 17;
-    private const byte WorldRefTypeTag = 18;
-    private const byte SerializedReferenceRidTypeTag = 20;
-
-    /// <summary>
-    /// Dynamic (variable-size) scalar-string tag. A string is not a fixed blob
-    /// field: its authoritative storage is the entity's native
-    /// <c>DynamicScriptFields</c>, keyed by field name, and its woven accessors go
-    /// through the version-stamped string-field cache rather than the blob span.
-    /// </summary>
-    private const byte DynamicStringTypeTag = 13;
-
-    /// <summary>A dynamic scalar field (kind 0): a single value, not a collection.</summary>
-    private const int DynamicScalarKind = 0;
-
-    /// <summary>
-    /// A dynamic single-dimension array field (kind 1). Its elements live in the
-    /// entity's native <c>DynamicScriptFields</c> payload; the weaver rewrites
-    /// element loads/stores, length reads, and whole-array assignments into calls to
-    /// per-field forwarders that go straight to native storage element-by-element.
-    /// Dictionaries (kind 3) and sets (kind 4) use their own live native-backed views.
-    /// </summary>
-    private const int DynamicArrayKind = 1;
-
-    /// <summary>
-    /// A dynamic <c>List&lt;T&gt;</c> field (kind 2). It shares the array wire format
-    /// but is variable-length: the weaver replaces the backing field with a live
-    /// <c>AcaciaScriptList&lt;T&gt;</c> view over the entity's native
-    /// <c>DynamicScriptFields</c> payload, rewriting each <c>ldfld</c> into a call to
-    /// a per-field shim getter and redirecting the <c>List&lt;T&gt;</c> member calls,
-    /// <c>foreach</c>, and whole-list assignments onto that view.
-    /// </summary>
-    private const int DynamicListKind = 2;
-
-    /// <summary>A dynamic <c>Dictionary&lt;TKey,TValue&gt;</c> field (kind 3).</summary>
-    private const int DynamicDictionaryKind = 3;
-
-    /// <summary>A dynamic <c>HashSet&lt;T&gt;</c> field (kind 4).</summary>
-    private const int DynamicSetKind = 4;
-
-    /// <summary>
-    /// The largest scalar array element tag. An array element takes the scalar path when its
-    /// dynamic element tag is a fixed unmanaged scalar (0..12, plus sbyte 14,
-    /// ushort 15, char 16) or a string (13) — the same scalars a top-level dynamic
-    /// string field or a value blob field is woven from. Reference-element arrays
-    /// (tags 17/18) are classified separately and woven through typed reference helpers.
-    /// </summary>
-    private const byte MaxDynamicScalarTag = 16;
-
-    /// <summary>
-    /// Dynamic collection role tag for a recursively flattened serializable struct.
-    /// Its exact leaf order and tags come from the v1 role layout.
-    /// </summary>
-    private const byte AggregateCollectionTypeTag = 19;
-
-    /// <summary>
-    /// The woven-fields attribute tag stamped for a dynamic array field. It is
-    /// deliberately outside the fixed-blob tag range (0..12/14..16 values, 17/18 refs) and
-    /// distinct from the dynamic-string tag (13), so the metadata readers skip it
-    /// when summing fixed blob widths — an array carries no fixed blob slot.
-    /// </summary>
-    private const byte WovenArrayTableTag = 240;
-
-    /// <summary>
-    /// The woven-fields attribute tag stamped for a dynamic <c>List&lt;T&gt;</c>
-    /// field. Like the array tag it sits outside the fixed-blob tag range and is
-    /// distinct from the dynamic-string (13), aggregate (19), RID (20), and array
-    /// (240) tags, so the metadata
-    /// readers skip it when summing fixed blob widths — a list carries no fixed
-    /// blob slot.
-    /// </summary>
-    private const byte WovenListTableTag = 241;
-
-    /// <summary>The woven-fields attribute tag for a dynamic dictionary field.</summary>
-    private const byte WovenDictionaryTableTag = 242;
-
-    /// <summary>The woven-fields attribute tag for a dynamic set field.</summary>
-    private const byte WovenSetTableTag = 243;
 
     private const string NodeFullName = ManagedTypeNames.Node;
     private const string ComponentFullName = ManagedTypeNames.Component;
@@ -223,22 +135,22 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         FieldReference field,
         CanonicalReferenceContract? referenceContract = null)
     {
-        if (elementTag == DynamicStringTypeTag)
+        if (elementTag == ScriptFieldTagContract.String)
         {
             return (ElementMarshalKind.String, elementType);
         }
 
-        if (elementTag <= MaxDynamicScalarTag)
+        if (elementTag <= ScriptFieldTagContract.MaxDynamicScalarTag)
         {
             return (ElementMarshalKind.Value, elementType);
         }
 
-        if (elementTag == AggregateCollectionTypeTag)
+        if (elementTag == ScriptFieldTagContract.Aggregate)
         {
             return (ElementMarshalKind.Aggregate, elementType);
         }
 
-        if (elementTag == AssetRefTypeTag)
+        if (elementTag == ScriptFieldTagContract.AssetRef)
         {
             if (elementType is not GenericInstanceType asset ||
                 !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
@@ -246,14 +158,15 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             {
                 throw new WeaverException(
                     $"field '{field.FullName}' has a collection element tagged as an asset reference " +
-                    $"(tag {AssetRefTypeTag}) but its element type is '{elementType.FullName}', not an " +
-                    "AssetRef<T>. The generated manifest and the compiled assembly are out of step; rebuild.");
+                    $"(tag {ScriptFieldTagContract.AssetRef}) but its element type is " +
+                    $"'{elementType.FullName}', not an AssetRef<T>. The generated manifest and the " +
+                    "compiled assembly are out of step; rebuild.");
             }
 
             return (ElementMarshalKind.AssetRef, asset.GenericArguments[0]);
         }
 
-        if (elementTag == SerializedReferenceRidTypeTag)
+        if (elementTag == ScriptFieldTagContract.ReferenceRid)
         {
             ValidateCompiledReferenceContract(
                 elementType,
@@ -262,7 +175,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
             return (ElementMarshalKind.SerializedReference, elementType);
         }
 
-        if (elementTag == WorldRefTypeTag)
+        if (elementTag == ScriptFieldTagContract.WorldRef)
         {
             if (InheritsFrom(elementType, NodeFullName))
             {
@@ -276,8 +189,9 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
             throw new WeaverException(
                 $"field '{field.FullName}' has a collection element tagged as a world reference " +
-                $"(tag {WorldRefTypeTag}) but its element type '{elementType.FullName}' is neither a Node " +
-                "nor a Component. The generated manifest and the compiled assembly are out of step; rebuild.");
+                $"(tag {ScriptFieldTagContract.WorldRef}) but its element type '{elementType.FullName}' " +
+                "is neither a Node nor a Component. The generated manifest and the compiled assembly " +
+                "are out of step; rebuild.");
         }
 
         throw new WeaverException(
@@ -298,7 +212,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
                 StringComparison.Ordinal))
         {
             throw new WeaverException(
-                $"{site} carries serialized-reference RID tag {SerializedReferenceRidTypeTag}, but " +
+                $"{site} carries serialized-reference RID tag {ScriptFieldTagContract.ReferenceRid}, but " +
                 $"compiled type '{compiledType.FullName}' does not exactly match manifest contract " +
                 $"'{referenceContract?.DeclaredType ?? "<missing>"}'. The generated manifest and " +
                 "compiled assembly are out of step; rebuild.");

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
+using Acacia.Shared;
 
 namespace Acacia.Editor.Agentic;
 
@@ -28,7 +29,7 @@ internal sealed record AgenticToolEntry(AgenticDescriptor Descriptor, Func<JsonE
     public static AgenticToolEntry Create<TArguments, TResult>(string name, string description,
         AgenticToolKind kind, Func<TArguments, CancellationToken, ValueTask<TResult>> invoke, bool returnsVoid = false)
     {
-        if (string.IsNullOrEmpty(name) || name.Length > 160 || name.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '.' and not '_' and not '-'))
+        if (!EditorDeclarationValidation.IsValidAgenticToolName(name))
             throw new ArgumentException("Invalid agentic tool name", nameof(name));
         // Each entry owns its serializer metadata so retiring the session releases plugin types.
         var options = new JsonSerializerOptions

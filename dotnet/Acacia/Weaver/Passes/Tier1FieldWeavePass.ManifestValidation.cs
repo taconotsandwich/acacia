@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -89,17 +90,20 @@ public sealed partial class Tier1FieldWeavePass
 
     private static bool HasDirectReferenceRole(CanonicalDynamicField field) => field.Kind switch
     {
-        DynamicArrayKind or DynamicListKind or DynamicSetKind =>
-            field.ElementTag == SerializedReferenceRidTypeTag,
-        DynamicDictionaryKind => field.ValueTag == SerializedReferenceRidTypeTag,
+        ScriptFieldTagContract.DynamicArrayKind or
+        ScriptFieldTagContract.DynamicListKind or
+        ScriptFieldTagContract.DynamicSetKind =>
+            field.ElementTag == ScriptFieldTagContract.ReferenceRid,
+        ScriptFieldTagContract.DynamicDictionaryKind =>
+            field.ValueTag == ScriptFieldTagContract.ReferenceRid,
         _ => false,
     };
 
     private static bool ContainsSerializedReferenceRole(CanonicalDynamicField field) =>
         HasDirectReferenceRole(field) ||
-        field.ElementLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag) ||
-        field.KeyLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag) ||
-        field.ValueLayout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag);
+        field.ElementLayout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid) ||
+        field.KeyLayout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid) ||
+        field.ValueLayout.Any(leaf => leaf.Tag == ScriptFieldTagContract.ReferenceRid);
 
     private static void ValidateReferenceTypeUnion(
         IReadOnlyList<CanonicalTypeMetadata> referenceTypes,

@@ -1,3 +1,4 @@
+using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
@@ -7,10 +8,10 @@ public sealed partial class ImportFacadePass
 {
     private void EmitFacade(ModuleDefinition module, ScriptRuntimeApi api, List<ScriptModel> models)
     {
-        string ns = ImportFacadeNaming.Namespace(module.Assembly.Name.Name);
+        string ns = GeneratedTypeNaming.ModuleFacadeNamespace(module.Assembly.Name.Name);
         var facade = new TypeDefinition(
             ns,
-            ImportFacadeNaming.TypeName,
+            GeneratedTypeNaming.ModuleFacadeTypeName,
             TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed |
             TypeAttributes.Class | TypeAttributes.BeforeFieldInit,
             module.TypeSystem.Object);

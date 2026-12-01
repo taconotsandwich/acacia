@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Shared;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -168,23 +169,12 @@ public sealed partial class ImportFacadePass
         ushort mask = 0;
         foreach (string name in interfaceNames)
         {
-            switch (name)
+            if (name.StartsWith(LifecycleCallbackContract.EngineInterfacePrefix, StringComparison.Ordinal) &&
+                LifecycleCallbackContract.TryGetCallbackBit(
+                    name.Substring(LifecycleCallbackContract.EngineInterfacePrefix.Length),
+                    out ushort bit))
             {
-                case ManagedTypeNames.IStart: mask |= CbStart; break;
-                case ManagedTypeNames.IUpdate: mask |= CbUpdate; break;
-                case ManagedTypeNames.IFixedUpdate: mask |= CbFixed; break;
-                case ManagedTypeNames.ILateUpdate: mask |= CbLate; break;
-                case ManagedTypeNames.IOnDestroy: mask |= CbDestroy; break;
-                case ManagedTypeNames.IAwake: mask |= CbAwake; break;
-                case ManagedTypeNames.IOnEnable: mask |= CbOnEnable; break;
-                case ManagedTypeNames.IOnDisable: mask |= CbOnDisable; break;
-                case ManagedTypeNames.IOnApplicationQuit: mask |= CbApplicationQuit; break;
-                case ManagedTypeNames.IOnApplicationFocusGained:
-                    mask |= CbApplicationFocusGained;
-                    break;
-                case ManagedTypeNames.IOnApplicationFocusLost:
-                    mask |= CbApplicationFocusLost;
-                    break;
+                mask |= bit;
             }
         }
         return mask;

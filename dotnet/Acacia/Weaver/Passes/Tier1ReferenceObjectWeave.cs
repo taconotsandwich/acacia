@@ -1,5 +1,7 @@
 using Mono.Cecil;
 
+using Acacia.Shared;
+
 namespace Acacia.Weaver.Passes;
 
 public sealed partial class Tier1FieldWeavePass
@@ -114,9 +116,9 @@ public sealed partial class Tier1FieldWeavePass
                     definition.FieldType);
                 switch (dynamicField.Kind)
                 {
-                    case DynamicScalarKind:
+                    case ScriptFieldTagContract.DynamicScalarKind:
                         {
-                            if (dynamicField.ValueTag != DynamicStringTypeTag ||
+                            if (dynamicField.ValueTag != ScriptFieldTagContract.String ||
                                 effectiveFieldType.FullName != StringFullName)
                             {
                                 throw UnsupportedReferenceCollectionRole(
@@ -129,7 +131,7 @@ public sealed partial class Tier1FieldWeavePass
                                 definition,
                                 0,
                                 0,
-                                DynamicStringTypeTag,
+                                ScriptFieldTagContract.String,
                                 FieldWeaveKind.StringDynamic,
                                 null,
                                 dynamicField.HasInitializer)
@@ -142,7 +144,7 @@ public sealed partial class Tier1FieldWeavePass
                             break;
                         }
 
-                    case DynamicArrayKind:
+                    case ScriptFieldTagContract.DynamicArrayKind:
                         {
                             if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                             {
@@ -194,7 +196,7 @@ public sealed partial class Tier1FieldWeavePass
                             break;
                         }
 
-                    case DynamicListKind:
+                    case ScriptFieldTagContract.DynamicListKind:
                         {
                             if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                             {
@@ -246,7 +248,7 @@ public sealed partial class Tier1FieldWeavePass
                             break;
                         }
 
-                    case DynamicDictionaryKind:
+                    case ScriptFieldTagContract.DynamicDictionaryKind:
                         {
                             if (!IsSupportedDictionaryKeyTag(dynamicField.KeyTag) ||
                                 !IsDefinedCollectionElementTag(dynamicField.ValueTag))
@@ -284,7 +286,7 @@ public sealed partial class Tier1FieldWeavePass
                                 dynamicField.ValueTag,
                                 valueType,
                                 dynamicField.ValueLayout);
-                            if (dynamicField.KeyTag != AggregateCollectionTypeTag)
+                            if (dynamicField.KeyTag != ScriptFieldTagContract.Aggregate)
                             {
                                 byte? compiledKeyTag = ScalarTagForType(keyType);
                                 if (compiledKeyTag != dynamicField.KeyTag)
@@ -329,7 +331,7 @@ public sealed partial class Tier1FieldWeavePass
                             break;
                         }
 
-                    case DynamicSetKind:
+                    case ScriptFieldTagContract.DynamicSetKind:
                         {
                             if (!IsDefinedCollectionElementTag(dynamicField.ElementTag))
                             {
