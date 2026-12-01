@@ -227,3 +227,46 @@ fn imported_component_rebases_material_attribute_and_compiles_css_material() {
     assert_eq!(document.rules().len(), 1);
     assert_eq!(document.rules()[0].declarations.len(), 2);
 }
+
+#[test]
+fn imported_component_rebases_audio_cue_attributes_and_compiles_css_cues() {
+    let dir = tempfile::tempdir().unwrap();
+    let asset_id = acacia_core::AssetId::from_stable_name("audio/hover.wav");
+    write(
+        dir.path(),
+        "main.html",
+        &format!(
+            concat!(
+                "<link rel=ui-component href=components/btn.html>",
+                "<style>",
+                "button {{ audio-cue-volume: 0.6; audio-cue-click: url(\"sfx/click.wav\") 0.5; }}",
+                "button:hover {{ audio-cue-hover: asset(\"{}\") 0.8; }}",
+                "</style>",
+                "<ui-use component=btn></ui-use><button audio-cue-press=sfx/press.wav></button>",
+            ),
+            asset_id
+        ),
+    );
+    write(
+        dir.path(),
+        "components/btn.html",
+        r#"<ui-component name="btn"><button audio-cue-click="sfx/card_click.wav 0.4"></button></ui-component>"#,
+    );
+    let document = compile(dir.path()).expect("audio cue attributes and css compile");
+    let attrs: Vec<(&str, &str)> = document
+        .nodes()
+        .iter()
+        .filter_map(|node| match &node.kind {
+            acacia_ui_core::compiled::CompiledNodeKind::Element(el) => Some(el),
+            _ => None,
+        })
+        .flat_map(|el| {
+            el.attributes
+                .iter()
+                .map(|attr| (document.string(attr.name), document.string(attr.value)))
+        })
+        .collect();
+    assert!(attrs.contains(&("audio-cue-click", "components/sfx/card_click.wav 0.4")));
+    assert!(attrs.contains(&("audio-cue-press", "sfx/press.wav")));
+    assert_eq!(document.rules().len(), 2);
+}

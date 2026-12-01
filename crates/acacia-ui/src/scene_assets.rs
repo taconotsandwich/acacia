@@ -16,6 +16,9 @@ pub(crate) fn collect(
     let Some(server) = world.get_resource::<AssetServer>() else {
         return Vec::new();
     };
+    let collect_audio_cues = world
+        .get_resource::<acacia_ui_mount::UiAudioCuePlayer>()
+        .is_some_and(|player| player.has_port());
     let mut references = Vec::new();
     let mut uses_fonts = scene.nodes.iter().any(|node| {
         node.components.iter().any(|(key, value)| {
@@ -56,21 +59,24 @@ pub(crate) fn collect(
                     }
                 }
                 for attribute in &element.attributes {
-                    if document.string(attribute.name) == "material" {
+                    let attr_name = document.string(attribute.name);
+                    if attr_name == "material" {
                         let value = document.string(attribute.value).trim();
                         if !value.is_empty() && !value.starts_with('$') && !value.eq_ignore_ascii_case("none") {
                             references.push(value.to_owned());
                         }
+                    } else if collect_audio_cues && acacia_ui_style::AudioCueSlot::is_cue_source_name(attr_name) {
+                        push_audio_cue_attr_ref(document.string(attribute.value), &mut references);
                     }
                 }
-                declarations(&element.inline_style, &mut references);
+                declarations(&element.inline_style, collect_audio_cues, &mut references);
             }
             for rule in document.rules() {
-                declarations(&rule.declarations, &mut references);
+                declarations(&rule.declarations, collect_audio_cues, &mut references);
             }
             for keyframes in document.keyframes() {
                 for block in &keyframes.blocks {
-                    declarations(&block.declarations, &mut references);
+                    declarations(&block.declarations, collect_audio_cues, &mut references);
                 }
             }
         }
@@ -79,11 +85,11 @@ pub(crate) fn collect(
             .and_then(|handle| handle.get())
         {
             for rule in &sheet.stylesheet.rules {
-                declarations(&rule.declarations, &mut references);
+                declarations(&rule.declarations, collect_audio_cues, &mut references);
             }
             for keyframes in &sheet.stylesheet.keyframes {
                 for block in &keyframes.blocks {
-                    declarations(&block.declarations, &mut references);
+                    declarations(&block.declarations, collect_audio_cues, &mut references);
                 }
             }
         }
@@ -102,11 +108,29 @@ pub(crate) fn collect(
     references
 }
 
-fn declarations(values: &[acacia_ui_style::Declaration], references: &mut Vec<String>) {
+fn push_audio_cue_attr_ref(raw: &str, references: &mut Vec<String>) {
+    let Some(cue) = acacia_ui_style::AudioCue::parse_attribute(raw) else {
+        return;
+    };
+    match cue.source {
+        acacia_ui_style::AudioCueSource::None => {}
+        acacia_ui_style::AudioCueSource::Url(url) => references.push(url),
+        acacia_ui_style::AudioCueSource::Asset(id) => references.push(id.to_string()),
+    }
+}
+
+fn declarations(values: &[acacia_ui_style::Declaration], collect_audio_cues: bool, references: &mut Vec<String>) {
     for declaration in values {
+        let written_as = declaration.value.written_as();
+        if acacia_ui_style::AudioCueSlot::is_cue_source_name(written_as) {
+            if collect_audio_cues {
+                push_audio_cue_attr_ref(declaration.value.css(), references);
+            }
+            continue;
+        }
         let mut parser = Parser::new(declaration.value.css());
         urls(&mut parser, references);
-        if declaration.value.written_as() == "material" {
+        if written_as == "material" {
             let mut string_parser = Parser::new(declaration.value.css());
             if let Ok(url) = string_parser.expect_url_or_string() {
                 let value = url.as_ref().trim();

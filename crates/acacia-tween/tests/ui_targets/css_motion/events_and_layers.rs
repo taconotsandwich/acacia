@@ -491,3 +491,101 @@ fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     assert!((final_mix - 0.4).abs() < 1e-4, "expected 0.4, got {final_mix}");
     assert!(!clip.is_active(h.world()));
 }
+
+#[test]
+fn css_transition_and_animation_audio_cues_fire_without_data_on() {
+    use std::sync::{Arc, Mutex};
+
+    use acacia_ui::{UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+    use acacia_ui_style::AudioCueSource;
+
+    type CueCall = (u32, UiEventId, UiEventPhase, AudioCueSource);
+
+    #[derive(Clone, Default)]
+    struct TweenCueProbe(Arc<Mutex<Vec<CueCall>>>);
+
+    impl UiAudioCuePort for TweenCueProbe {
+        fn play(&mut self, _world: &World, request: UiAudioCueRequest<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((request.node, request.event, request.phase, request.source.clone()));
+        }
+    }
+
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        #box {
+            width: 10px;
+            height: 10px;
+            opacity: 1;
+            transition: opacity 1s linear;
+            audio-cue-transition-start: url("sfx/t_start.wav");
+            audio-cue-transition-end: url("sfx/t_end.wav");
+        }
+        #box.dim { opacity: 0; }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #spin { width: 10px; height: 10px; }
+        #spin.on {
+            animation: fade 1s linear;
+            audio-cue-animation-start: url("sfx/a_start.wav");
+            audio-cue-animation-end: url("sfx/a_end.wav");
+        }
+        #plain { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear; }
+        #plain.dim { opacity: 0; }
+        </style></head><body><div id="box"></div><div id="spin"></div><div id="plain"></div></body></html>"#,
+    );
+    let probe = TweenCueProbe::default();
+    h.world_mut().resource_mut::<UiAudioCuePlayer>().set_port(probe.clone());
+    h.step(0.0);
+    probe.0.lock().unwrap().clear();
+
+    let box_node = h.node("#box");
+    let spin_node = h.node("#spin");
+    let plain_node = h.node("#plain");
+
+    h.set_class("#box", "dim", true);
+    h.set_class("#spin", "on", true);
+    h.set_class("#plain", "dim", true);
+
+    h.step(0.1);
+    let started: Vec<CueCall> = std::mem::take(&mut *probe.0.lock().unwrap());
+    assert_eq!(
+        started.len(),
+        2,
+        "expected Transition::Start and Animation::Start cues, got {started:?}"
+    );
+    assert!(started.iter().any(|c| {
+        c.0 == box_node
+            && c.1 == UiEventId::Transition
+            && c.2 == UiEventPhase::Start
+            && c.3 == AudioCueSource::Url("sfx/t_start.wav".into())
+    }));
+    assert!(started.iter().any(|c| {
+        c.0 == spin_node
+            && c.1 == UiEventId::Animation
+            && c.2 == UiEventPhase::Start
+            && c.3 == AudioCueSource::Url("sfx/a_start.wav".into())
+    }));
+
+    h.step(1.0);
+    let ended: Vec<CueCall> = std::mem::take(&mut *probe.0.lock().unwrap());
+    assert_eq!(
+        ended.len(),
+        2,
+        "expected Transition::End and Animation::End cues, got {ended:?}"
+    );
+    assert!(ended.iter().any(|c| {
+        c.0 == box_node
+            && c.1 == UiEventId::Transition
+            && c.2 == UiEventPhase::End
+            && c.3 == AudioCueSource::Url("sfx/t_end.wav".into())
+    }));
+    assert!(ended.iter().any(|c| {
+        c.0 == spin_node
+            && c.1 == UiEventId::Animation
+            && c.2 == UiEventPhase::End
+            && c.3 == AudioCueSource::Url("sfx/a_end.wav".into())
+    }));
+    assert!(h.motion_actions().iter().all(|r| r.0 != plain_node));
+}

@@ -204,3 +204,19 @@ fn core_entries_are_engine_owned() {
         assert!(matches!(entry.obligation(), UiAuthoringObligation::Core { .. }));
     }
 }
+
+#[test]
+fn every_audio_cue_attribute_is_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+    assert!(
+        attributes
+            .iter()
+            .any(|name| name == acacia_ui_style::AUDIO_CUE_VOLUME_PROPERTY)
+    );
+    for slot in acacia_ui_style::AUDIO_CUE_SLOTS {
+        assert!(attributes.iter().any(|name| name == slot.css_name), "{}", slot.css_name);
+        if let Some(shorthand) = slot.shorthand {
+            assert!(attributes.iter().any(|name| name == shorthand), "{shorthand}");
+        }
+    }
+}

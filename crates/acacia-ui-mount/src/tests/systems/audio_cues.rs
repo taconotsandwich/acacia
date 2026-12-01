@@ -1,0 +1,301 @@
+use std::sync::{Arc, Mutex};
+
+use acacia_ecs::World;
+use acacia_events::EngineEventQueue;
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerId, UiPointerType, UiUnitScalar,
+};
+use acacia_ui_style::{AudioCueSource, PseudoState};
+use acacia_window::PRIMARY_WINDOW_ID;
+
+use super::*;
+use crate::action_events::UiActionSource;
+use crate::audio_cue::{UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest, ui_audio_cue_system};
+use crate::systems::push_ui_event;
+
+type RecordedCue = (u32, UiEventId, UiEventPhase, AudioCueSource, f32);
+
+#[derive(Clone, Default)]
+struct CueProbe {
+    calls: Arc<Mutex<Vec<RecordedCue>>>,
+}
+
+impl UiAudioCuePort for CueProbe {
+    fn play(&mut self, _world: &World, request: UiAudioCueRequest<'_>) {
+        self.calls.lock().unwrap().push((
+            request.node,
+            request.event,
+            request.phase,
+            request.source.clone(),
+            request.volume,
+        ));
+    }
+}
+
+impl CueProbe {
+    fn take(&self) -> Vec<RecordedCue> {
+        std::mem::take(&mut *self.calls.lock().unwrap())
+    }
+}
+
+fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: UiEventId, phase: UiEventPhase) {
+    let source = {
+        let store = world.resource::<UiDocumentStore>();
+        UiActionSource::new(store.get(entity).unwrap(), node)
+    };
+    let queue = world.resource_mut::<EngineEventQueue>();
+    let mut sink = crate::action_events::UiActionSink::new(queue);
+    push_ui_event(
+        Some(&mut sink),
+        entity,
+        source,
+        PRIMARY_WINDOW_ID,
+        event.at(phase),
+        UiActionModifiers::EMPTY,
+        UiActionPayloadData::Pointer(UiPointerFacts {
+            pointer: UiPointerId::new(1),
+            pointer_type: UiPointerType::Mouse,
+            button: UiPointerButton::Primary,
+            buttons: UiPointerButtons::EMPTY,
+            window_x: 0.0,
+            window_y: 0.0,
+            delta_x: 0.0,
+            delta_y: 0.0,
+            pressure: UiUnitScalar::ZERO,
+            click_count: 1,
+        }),
+    );
+}
+
+#[test]
+fn dispatches_css_hover_click_and_inherited_volume_through_port() {
+    let html = r#"<html><head><style>
+        #group { audio-cue-volume: 0.5; }
+        #btn { audio-cue-click: url("sfx/click.wav") 0.4; }
+        #btn:hover { audio-cue-hover: url("sfx/hover.wav") 0.8; }
+        #muted { audio-cue-volume: 0; audio-cue-click: url("sfx/silent.wav"); }
+    </style></head><body>
+        <div id="group">
+            <button id="btn"><span>Label</span></button>
+            <button id="muted">Muted</button>
+        </div>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(html, 200, 200);
+    let btn = node_index(&world, entity, "#btn");
+    let span = world.resource::<UiDocumentStore>().get(entity).unwrap().dom().nodes[btn as usize]
+        .children
+        .iter()
+        .copied()
+        .find(|&c| {
+            matches!(
+                world.resource::<UiDocumentStore>().get(entity).unwrap().dom().nodes[c as usize].kind,
+                acacia_ui_core::DomNodeKind::Element
+            )
+        })
+        .unwrap();
+    let muted = node_index(&world, entity, "#muted");
+
+    let probe = CueProbe::default();
+    world.insert_resource(UiAudioCuePlayer::with_port(probe.clone()));
+
+    // Frame 1: Mount event had no matching cue, and cursor advances past Mount::Start.
+    ui_audio_cue_system(&mut world);
+    assert!(probe.take().is_empty());
+
+    // Frame 2: Set :hover + push Hover::Start on btn, and Click::End on child <span> (bubbles to btn).
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    {
+        let mounted = state_mut(&mut world, entity);
+        mounted.nodes[btn as usize].pseudo_state |= PseudoState::HOVER;
+        mounted.nodes[btn as usize].mark(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
+    }
+    ui_style_resolution_system(&mut world);
+    push_event(&mut world, entity, btn, UiEventId::Hover, UiEventPhase::Start);
+    push_event(&mut world, entity, span, UiEventId::Click, UiEventPhase::End);
+    push_event(&mut world, entity, muted, UiEventId::Click, UiEventPhase::End);
+    ui_audio_cue_system(&mut world);
+
+    let calls = probe.take();
+    assert_eq!(calls.len(), 2, "muted zero-volume cue must not dispatch");
+    assert_eq!(calls[0].0, btn);
+    assert_eq!(calls[0].1, UiEventId::Hover);
+    assert_eq!(calls[0].2, UiEventPhase::Start);
+    assert_eq!(calls[0].3, AudioCueSource::Url("sfx/hover.wav".into()));
+    assert!((calls[0].4 - 0.4).abs() < 1e-6);
+
+    assert_eq!(calls[1].0, btn);
+    assert_eq!(calls[1].1, UiEventId::Click);
+    assert_eq!(calls[1].2, UiEventPhase::End);
+    assert_eq!(calls[1].3, AudioCueSource::Url("sfx/click.wav".into()));
+    assert!((calls[1].4 - 0.2).abs() < 1e-6);
+
+    // Frame 3: Re-running system without new events replays nothing.
+    ui_audio_cue_system(&mut world);
+    assert!(probe.take().is_empty());
+}
+
+#[test]
+fn html_attribute_fallback_shorthand_and_no_port_noop() {
+    let html = r#"<html><body>
+        <div id="wrap" data-on="click">
+            <button id="btn" audio-cue-hover="sfx/h.wav"
+                audio-cue-click="sfx/c.wav 0.6" audio-cue-volume="0.5">OK</button>
+        </div>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(html, 200, 200);
+    let btn = node_index(&world, entity, "#btn");
+
+    // No port attached: graceful no-op while advancing cursor.
+    world.insert_resource(UiAudioCuePlayer::new());
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    push_event(&mut world, entity, btn, UiEventId::Click, UiEventPhase::End);
+    let expected_next = world.resource::<EngineEventQueue>().next_cursor();
+    ui_audio_cue_system(&mut world);
+    assert_eq!(world.resource::<UiAudioCuePlayer>().cursor(), expected_next);
+
+    // Attach port on next frame: old event is NOT replayed, new event plays once (listener copy ignored).
+    let probe = CueProbe::default();
+    world.resource_mut::<UiAudioCuePlayer>().set_port(probe.clone());
+    ui_audio_cue_system(&mut world);
+    assert!(probe.take().is_empty());
+
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    push_event(&mut world, entity, btn, UiEventId::Hover, UiEventPhase::Start);
+    push_event(&mut world, entity, btn, UiEventId::Click, UiEventPhase::End);
+    ui_audio_cue_system(&mut world);
+
+    let calls = probe.take();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        calls[0],
+        (
+            btn,
+            UiEventId::Hover,
+            UiEventPhase::Start,
+            AudioCueSource::Url("sfx/h.wav".into()),
+            0.5
+        )
+    );
+    assert_eq!(calls[1].1, UiEventId::Click);
+    assert!((calls[1].4 - 0.3).abs() < 1e-6);
+}
+
+#[test]
+fn transition_and_animation_cues_fire_without_data_on() {
+    use crate::action_events::UiActionQueueExt;
+    use acacia_ui_api::UiEventKey;
+    use acacia_ui_api::motion::{UiPropertyBackend, UiPropertyPort};
+
+    let html = r#"<html><head><style>
+        #box {
+            width: 10px;
+            height: 10px;
+            opacity: 1;
+            transition: opacity 1s linear;
+            audio-cue-transition-start: url("sfx/t_start.wav");
+            audio-cue-transition-end: url("sfx/t_end.wav");
+        }
+        #box.dim { opacity: 0; }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #spin.on {
+            animation: fade 1s linear;
+            audio-cue-animation-start: url("sfx/a_start.wav");
+            audio-cue-animation-end: url("sfx/a_end.wav");
+        }
+    </style></head><body>
+        <div id="box"></div>
+        <div id="spin"></div>
+        <div id="attr" audio-cue-animation-cancel="sfx/a_cancel.wav"></div>
+        <div id="plain"></div>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(html, 200, 200);
+    crate::motion::ensure_property_port(&mut world);
+    let probe = CueProbe::default();
+    world.insert_resource(UiAudioCuePlayer::with_port(probe.clone()));
+
+    let boxed = node_index(&world, entity, "#box");
+    let spin = node_index(&world, entity, "#spin");
+    let attr = node_index(&world, entity, "#attr");
+    let plain = node_index(&world, entity, "#plain");
+    let box_el = state_mut(&mut world, entity).identify(boxed);
+    let spin_el = state_mut(&mut world, entity).identify(spin);
+    let attr_el = state_mut(&mut world, entity).identify(attr);
+    let plain_el = state_mut(&mut world, entity).identify(plain);
+    let opacity_id = acacia_ui_style::longhand_id("opacity").expect("canonical longhand");
+
+    ui_audio_cue_system(&mut world);
+    probe.take();
+
+    state_mut(&mut world, entity).write_class_at(boxed, "dim", true);
+    state_mut(&mut world, entity).write_class_at(spin, "on", true);
+
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    ui_style_resolution_system(&mut world);
+    let backend: &'static dyn UiPropertyBackend = world.resource::<UiPropertyPort>().backend();
+    backend.publish_motion_events(
+        &mut world,
+        entity,
+        &[
+            (box_el, UiEventKey::transition(opacity_id, UiEventPhase::Start)),
+            (spin_el, UiEventKey::animation("fade", UiEventPhase::Start)),
+            (plain_el, UiEventKey::transition(opacity_id, UiEventPhase::Start)),
+            (plain_el, UiEventKey::animation("fade", UiEventPhase::Start)),
+        ],
+    );
+    assert!(
+        world
+            .resource::<EngineEventQueue>()
+            .current_frame_ui_actions()
+            .iter()
+            .all(|record| record.node != plain),
+        "elements with neither listeners nor audio cues must stay suppressed"
+    );
+    ui_audio_cue_system(&mut world);
+    let started = probe.take();
+    assert_eq!(started.len(), 2, "{started:?}");
+    assert!(
+        started
+            .iter()
+            .any(|c| c.0 == boxed && c.1 == UiEventId::Transition && c.2 == UiEventPhase::Start)
+    );
+    assert!(
+        started
+            .iter()
+            .any(|c| c.0 == spin && c.1 == UiEventId::Animation && c.2 == UiEventPhase::Start)
+    );
+
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    backend.publish_motion_events(
+        &mut world,
+        entity,
+        &[
+            (box_el, UiEventKey::transition(opacity_id, UiEventPhase::End)),
+            (spin_el, UiEventKey::animation("fade", UiEventPhase::End)),
+            (attr_el, UiEventKey::animation("fade", UiEventPhase::Cancel)),
+        ],
+    );
+    ui_audio_cue_system(&mut world);
+    let ended = probe.take();
+    assert_eq!(ended.len(), 3, "{ended:?}");
+    assert!(
+        ended
+            .iter()
+            .any(|c| c.0 == boxed && c.1 == UiEventId::Transition && c.2 == UiEventPhase::End)
+    );
+    assert!(
+        ended
+            .iter()
+            .any(|c| c.0 == spin && c.1 == UiEventId::Animation && c.2 == UiEventPhase::End)
+    );
+    assert!(ended.iter().any(|c| {
+        c.0 == attr
+            && c.1 == UiEventId::Animation
+            && c.2 == UiEventPhase::Cancel
+            && c.3 == AudioCueSource::Url("sfx/a_cancel.wav".into())
+    }));
+}
+
+fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUiInstance {
+    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
+}

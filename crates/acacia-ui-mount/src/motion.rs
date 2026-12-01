@@ -624,7 +624,12 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             let Ok(node_idx) = state.resolve(element) else {
                 continue;
             };
-            if crate::systems::motion_events::heard(state.dom(), node_idx, key.id) {
+            if crate::systems::motion_events::wanted_for_node(
+                state.dom(),
+                &state.nodes[node_idx as usize],
+                node_idx,
+                key.id,
+            ) {
                 crate::systems::push_ui_event(
                     stream.as_mut(),
                     canvas,

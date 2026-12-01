@@ -67,6 +67,7 @@ pub const UI_PROPERTY_BLOCKS: &[UiPropertyBlock] = &[
     block(400, 419, "element query"),
     block(420, 439, "canvas and cursor"),
     block(440, 459, "3D transform and hit shape"),
+    block(460, 499, "audio cues"),
     block(1000, 1029, "element state"),
     block(1030, 1039, "layer effect state"),
     block(1040, 1049, "paint source state"),

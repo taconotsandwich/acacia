@@ -106,9 +106,15 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
 /// a border image cannot be a gradient here, so offering it the gradient
 /// grammar would accept CSS the paint path has nowhere to draw.
 /// `none | <url> | <string> | asset("<uuid>")`: an authored material reference.
-pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<MaterialSource, ()> {
+enum AssetOrUrlSource {
+    None,
+    Url(String),
+    Asset(acacia_core::AssetId),
+}
+
+fn parse_asset_or_url_source<'i>(input: &mut Parser<'i>) -> Result<AssetOrUrlSource, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
-        return Ok(MaterialSource::None);
+        return Ok(AssetOrUrlSource::None);
     }
     if let Ok(id) = input.try_parse(|i| {
         i.expect_function_matching("asset").map_err(|_| ())?;
@@ -120,15 +126,47 @@ pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<Materi
         })
         .map_err(|_: ParseError<()>| ())
     }) {
-        return Ok(MaterialSource::Asset(id));
+        return Ok(AssetOrUrlSource::Asset(id));
     }
     parse_image_url(input).map(|url| {
         if url.is_empty() {
-            MaterialSource::None
+            AssetOrUrlSource::None
         } else {
-            MaterialSource::Url(url)
+            AssetOrUrlSource::Url(url)
         }
     })
+}
+
+pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<MaterialSource, ()> {
+    match parse_asset_or_url_source(input)? {
+        AssetOrUrlSource::None => Ok(MaterialSource::None),
+        AssetOrUrlSource::Url(url) => Ok(MaterialSource::Url(url)),
+        AssetOrUrlSource::Asset(id) => Ok(MaterialSource::Asset(id)),
+    }
+}
+
+/// `none | ( <url> | <string> | asset("<uuid>") ) [ <volume> ]?`: declarative UI audio cue.
+pub(crate) fn parse_audio_cue<'i>(input: &mut Parser<'i>) -> Result<crate::property::AudioCue, ()> {
+    let cue = match parse_asset_or_url_source(input)? {
+        AssetOrUrlSource::None => return Ok(crate::property::AudioCue::NONE),
+        AssetOrUrlSource::Url(url) => crate::property::AudioCue::url(url),
+        AssetOrUrlSource::Asset(id) => crate::property::AudioCue::asset(id),
+    };
+    if let Ok(volume) = input.try_parse(parse_audio_cue_volume) {
+        Ok(cue.with_volume(volume))
+    } else {
+        Ok(cue)
+    }
+}
+
+/// Finite non-negative linear gain multiplier for `audio-cue-volume` and cue gain.
+pub(crate) fn parse_audio_cue_volume<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
+    let value = super::values::parse_number(input)?;
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        Err(())
+    }
 }
 
 /// Parse one custom material property CSS value (`material-<prop>: <value>`) into `acacia_value::Value`.

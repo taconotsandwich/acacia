@@ -13,6 +13,7 @@ use acacia_events::EngineEventQueue;
 use acacia_ui_api::motion::{TWEEN_LATE_ADVANCE_SET, UI_POST_STYLE_SET, UI_PRE_STYLE_SET, UI_STYLE_SET};
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
+use acacia_ui_mount::audio_cue::{UiAudioCuePlayer, ui_audio_cue_system};
 use acacia_ui_mount::canvas_state::{UiDocumentAssets, UiFontAssets};
 use acacia_ui_mount::element_image::{UiElementImages, ui_element_image_pump, ui_element_image_system};
 use acacia_ui_mount::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
@@ -154,6 +155,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Engine packages register their descriptors here; a canvas refuses to
     // mount a document that needs a package this runtime was not assembled
     // with.
+    if app.world.get_resource::<UiAudioCuePlayer>().is_none() {
+        app.add_resource(UiAudioCuePlayer::new());
+    }
     if app
         .world
         .get_resource::<acacia_ui_mount::packages::UiPackageRegistry>()
@@ -267,6 +271,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Last of the frame's passes, so the boxes and values it publishes are the
     // settled ones.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_script_snapshot_system);
+    // Dispatches declarative audio cues from the settled frame styles and
+    // unified UI event stream through the optional audio backend port.
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_audio_cue_system);
     // Once nothing else will start, tick or end an animation this frame, a
     // canvas still moving asks for the frame that moves it further.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_motion_frame_system);

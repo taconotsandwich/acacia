@@ -15,6 +15,7 @@ use acacia_ui_core::compiled::{
     writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
+use acacia_ui_style::{AudioCue, AudioCueSlot, AudioCueSource};
 
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
@@ -229,6 +230,12 @@ impl DocumentBuilder<'_> {
                     let value = self.strings.intern(&rebased);
                     compiled.attributes.push(CompiledAttribute { name, value });
                 }
+                name if AudioCueSlot::is_cue_source_name(name) => {
+                    let rebased = self.rebase_audio_cue_attribute(value, range);
+                    let name = self.strings.intern(name);
+                    let value = self.strings.intern(&rebased);
+                    compiled.attributes.push(CompiledAttribute { name, value });
+                }
                 LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
                 ITEMS_ATTRIBUTE | ITEM_TEMPLATE_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
@@ -429,4 +436,32 @@ pub fn is_authoring_identity(value: &str) -> bool {
     let mut characters = value.chars();
     characters.next().is_some_and(|first| first.is_ascii_alphabetic())
         && characters.all(|rest| rest.is_ascii_alphanumeric() || matches!(rest, '-' | '_'))
+}
+
+impl DocumentBuilder<'_> {
+    fn rebase_audio_cue_attribute(&self, value: &str, range: UiSourceRange) -> String {
+        let Some(cue) = AudioCue::parse_attribute(value) else {
+            return value.to_owned();
+        };
+        let AudioCueSource::Url(url) = &cue.source else {
+            return value.to_owned();
+        };
+        if url.starts_with('$') {
+            return value.to_owned();
+        }
+        let rebased = self.resource_href(url, range);
+        if rebased == *url {
+            return value.to_owned();
+        }
+        let formatted_source = if rebased.contains(char::is_whitespace) {
+            format!("url(\"{}\")", rebased.replace('"', "\\\""))
+        } else {
+            rebased
+        };
+        if (cue.volume - 1.0).abs() <= f32::EPSILON {
+            formatted_source
+        } else {
+            format!("{formatted_source} {}", cue.volume)
+        }
+    }
 }

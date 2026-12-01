@@ -9,13 +9,14 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, BackgroundBox, BoxSizing, Color, ColorOrCurrent, ContainerType, Cursor,
-    Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode, OutlineStyle,
-    Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
-    ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, TextAlign,
-    TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow,
-    TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, Appearance, AudioCue, AudioCueSource, BackgroundBox, BoxSizing, Color, ColorOrCurrent,
+    ContainerType, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
+    GeneratedContent, GridAutoFlow, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    MaskMode, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection,
+    PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarTrackPress,
+    ScrollbarVisibility, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 use crate::MaterialSource;
 
@@ -498,6 +499,48 @@ fn format_property(property: &CssProperty) -> String {
             TextRendering::GeometricPrecision => "geometricPrecision",
         }
         .to_string(),
+        CssProperty::AudioCueHoverStart(cue)
+        | CssProperty::AudioCueHoverEnd(cue)
+        | CssProperty::AudioCuePressStart(cue)
+        | CssProperty::AudioCuePressEnd(cue)
+        | CssProperty::AudioCuePressCancel(cue)
+        | CssProperty::AudioCueClick(cue)
+        | CssProperty::AudioCueFocusStart(cue)
+        | CssProperty::AudioCueFocusEnd(cue)
+        | CssProperty::AudioCueSubmit(cue)
+        | CssProperty::AudioCueSubmitCancel(cue)
+        | CssProperty::AudioCueChange(cue)
+        | CssProperty::AudioCueCommand(cue)
+        | CssProperty::AudioCuePopupStart(cue)
+        | CssProperty::AudioCuePopupEnd(cue)
+        | CssProperty::AudioCueDragStart(cue)
+        | CssProperty::AudioCueDragEnd(cue)
+        | CssProperty::AudioCueDragCancel(cue)
+        | CssProperty::AudioCueDragOverStart(cue)
+        | CssProperty::AudioCueDragOverEnd(cue)
+        | CssProperty::AudioCueDragOverCancel(cue)
+        | CssProperty::AudioCueScrollEnd(cue)
+        | CssProperty::AudioCueMountStart(cue)
+        | CssProperty::AudioCueTransitionStart(cue)
+        | CssProperty::AudioCueTransitionEnd(cue)
+        | CssProperty::AudioCueTransitionCancel(cue)
+        | CssProperty::AudioCueAnimationStart(cue)
+        | CssProperty::AudioCueAnimationEnd(cue)
+        | CssProperty::AudioCueAnimationCancel(cue) => fmt_audio_cue(cue),
+        CssProperty::AudioCueVolume(volume) => fmt_num(*volume),
+    }
+}
+
+fn fmt_audio_cue(cue: &AudioCue) -> String {
+    let source = match &cue.source {
+        AudioCueSource::None => return "none".to_string(),
+        AudioCueSource::Url(url) => format!("url({})", fmt_quoted_string(url)),
+        AudioCueSource::Asset(id) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+    };
+    if (cue.volume - 1.0).abs() <= f32::EPSILON {
+        source
+    } else {
+        format!("{source} {}", fmt_num(cue.volume))
     }
 }
 

@@ -8,6 +8,7 @@ pub mod to_value;
 pub use declaration::CssProperty;
 
 mod animation;
+pub mod audio_cue;
 mod background;
 mod clip_path;
 mod color;
@@ -20,6 +21,9 @@ mod scroll;
 mod text;
 mod touch;
 pub use animation::*;
+pub use audio_cue::{
+    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, AudioCueSlotMeta, AudioCueSource, AudioCues,
+};
 pub use background::*;
 pub use clip_path::*;
 pub use color::*;

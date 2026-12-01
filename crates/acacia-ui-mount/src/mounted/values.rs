@@ -12,6 +12,7 @@ use acacia_ui_paint::UiDynamicSourceId;
 use super::{MountedUiInstance, UiHandleRefusal};
 
 mod view;
+pub(crate) use view::node_has_audio_cue_for_event;
 
 /// One record's stable identity, as the instance that selected it holds it.
 ///
