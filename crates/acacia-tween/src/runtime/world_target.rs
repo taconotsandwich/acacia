@@ -2,7 +2,8 @@ use acacia_core::Entity;
 use acacia_ecs::{World, hierarchy::Parent};
 
 use super::target::ResolvedTarget;
-use crate::{target::TransformProperty, value::TweenValue};
+use crate::{target::TransformProperty, value_ops};
+use acacia_value::Value;
 
 impl ResolvedTarget {
     fn ancestor_path(&self, world: &World, entity: Entity) -> Option<std::sync::MutexGuard<'_, Vec<Entity>>> {
@@ -52,25 +53,25 @@ impl ResolvedTarget {
         global
     }
 
-    pub(super) fn read_world(&self, world: &World, entity: Entity, property: TransformProperty) -> Option<TweenValue> {
+    pub(super) fn read_world(&self, world: &World, entity: Entity, property: TransformProperty) -> Option<Value> {
         use TransformProperty::*;
         match property {
             #[cfg(feature = "dimension-3d")]
             WorldPosition3D | WorldRotation3D | WorldScale3D => {
                 let global = self.global_3d(world, entity)?;
                 Some(match property {
-                    WorldPosition3D => TweenValue::Vec3(global.position),
-                    WorldRotation3D => TweenValue::Quat(global.rotation),
-                    _ => TweenValue::Vec3(global.scale),
+                    WorldPosition3D => Value::Vec3(global.position),
+                    WorldRotation3D => Value::Quat(global.rotation),
+                    _ => Value::Vec3(global.scale),
                 })
             }
             #[cfg(feature = "dimension-2d")]
             WorldPosition2D | WorldRotation2D | WorldScale2D => {
                 let global = self.global_2d(world, entity)?;
                 Some(match property {
-                    WorldPosition2D => TweenValue::Vec2(global.position),
-                    WorldRotation2D => TweenValue::F32(global.rotation),
-                    _ => TweenValue::Vec2(global.scale),
+                    WorldPosition2D => Value::Vec2(global.position),
+                    WorldRotation2D => Value::from_f32(global.rotation),
+                    _ => Value::Vec2(global.scale),
                 })
             }
             _ => None,
@@ -82,7 +83,7 @@ impl ResolvedTarget {
         world: &mut World,
         entity: Entity,
         property: TransformProperty,
-        value: TweenValue,
+        value: Value,
     ) -> Option<()> {
         use TransformProperty::*;
         let parent = world.get_component::<Parent>(entity).map(|p| p.0);
@@ -98,20 +99,19 @@ impl ResolvedTarget {
                 if !parent.scale.is_finite() || parent.scale.cmpeq(glam::Vec3::ZERO).any() {
                     return None;
                 }
-                let value = match (property, value) {
-                    (WorldPosition3D, TweenValue::Vec3(v)) => {
-                        TweenValue::Vec3((parent.rotation.inverse() * (v - parent.position)) / parent.scale)
+                let value = value_ops::validated(match (property, value) {
+                    (WorldPosition3D, Value::Vec3(v)) => {
+                        Value::Vec3((parent.rotation.inverse() * (v - parent.position)) / parent.scale)
                     }
-                    (WorldRotation3D, TweenValue::Quat(v)) => TweenValue::Quat(parent.rotation.inverse() * v),
-                    (WorldScale3D, TweenValue::Vec3(v)) => TweenValue::Vec3(v / parent.scale),
+                    (WorldRotation3D, Value::Quat(v)) => Value::Quat(parent.rotation.inverse() * v),
+                    (WorldScale3D, Value::Vec3(v)) => Value::Vec3(v / parent.scale),
                     _ => return None,
-                }
-                .validated()?;
+                })?;
                 let local = world.get_component_mut::<LocalTransform3D>(entity)?;
                 match (property, value) {
-                    (WorldPosition3D, TweenValue::Vec3(v)) => local.position = v,
-                    (WorldRotation3D, TweenValue::Quat(v)) => local.rotation = v,
-                    (WorldScale3D, TweenValue::Vec3(v)) => local.scale = v,
+                    (WorldPosition3D, Value::Vec3(v)) => local.position = v,
+                    (WorldRotation3D, Value::Quat(v)) => local.rotation = v,
+                    (WorldScale3D, Value::Vec3(v)) => local.scale = v,
                     _ => return None,
                 }
             }
@@ -125,20 +125,19 @@ impl ResolvedTarget {
                 if !parent.scale.is_finite() || parent.scale.cmpeq(glam::Vec2::ZERO).any() {
                     return None;
                 }
-                let value = match (property, value) {
-                    (WorldPosition2D, TweenValue::Vec2(v)) => TweenValue::Vec2(
-                        glam::Mat2::from_angle(-parent.rotation) * (v - parent.position) / parent.scale,
-                    ),
-                    (WorldRotation2D, TweenValue::F32(v)) => TweenValue::F32(v - parent.rotation),
-                    (WorldScale2D, TweenValue::Vec2(v)) => TweenValue::Vec2(v / parent.scale),
+                let value = value_ops::validated(match (property, value) {
+                    (WorldPosition2D, Value::Vec2(v)) => {
+                        Value::Vec2(glam::Mat2::from_angle(-parent.rotation) * (v - parent.position) / parent.scale)
+                    }
+                    (WorldRotation2D, Value::Float(v)) => Value::from_f32(v as f32 - parent.rotation),
+                    (WorldScale2D, Value::Vec2(v)) => Value::Vec2(v / parent.scale),
                     _ => return None,
-                }
-                .validated()?;
+                })?;
                 let local = world.get_component_mut::<LocalTransform2D>(entity)?;
                 match (property, value) {
-                    (WorldPosition2D, TweenValue::Vec2(v)) => local.position = v,
-                    (WorldRotation2D, TweenValue::F32(v)) => local.rotation = v,
-                    (WorldScale2D, TweenValue::Vec2(v)) => local.scale = v,
+                    (WorldPosition2D, Value::Vec2(v)) => local.position = v,
+                    (WorldRotation2D, Value::Float(v)) => local.rotation = v as f32,
+                    (WorldScale2D, Value::Vec2(v)) => local.scale = v,
                     _ => return None,
                 }
             }

@@ -33,11 +33,11 @@ pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenErro
         };
         let (mut target, mut kind) = (target, *kind);
         while let TargetBinding::Channels {
-            source, source_kind, ..
+            source, source_shape, ..
         } = target
         {
             target = source;
-            kind = *source_kind;
+            kind = *source_shape;
         }
         let TargetBinding::Named(name) = target else {
             return Err(TweenError::InvalidComposition);
@@ -128,7 +128,8 @@ impl Reader<'_> {
                 target.field = Some(self.string()?);
             }
             3 => {
-                target.source_kind = Some(self.byte()?);
+                target.source_shape =
+                    Some(crate::value_ops::shape_from_u8(self.byte()?).ok_or(TweenError::TypeMismatch)?);
                 target.mask = Some(self.byte()?);
                 target.source = Some(Box::new(self.target(depth + 1)?));
             }

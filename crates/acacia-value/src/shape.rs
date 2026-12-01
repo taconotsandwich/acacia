@@ -2,22 +2,23 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 /// Canonical fixed shape set for dynamic engine and authoring values.
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ValueShape {
-    Bool,
-    Int,
-    Float,
-    Vec2,
-    Vec3,
-    Vec4,
-    Quat,
-    Color,
-    Length,
-    Asset,
-    Id,
-    String,
-    List,
+    Bool = 0,
+    Int = 1,
+    Float = 2,
+    Vec2 = 3,
+    Vec3 = 4,
+    Vec4 = 5,
+    Quat = 6,
+    Color = 7,
+    Length = 8,
+    Asset = 9,
+    Id = 10,
+    String = 11,
+    List = 12,
 }
 
 impl ValueShape {

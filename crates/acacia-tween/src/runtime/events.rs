@@ -271,7 +271,7 @@ fn managed(world: &mut World, callback_id: u64, invoke: u8) {
             entity_bits: 0,
             callback_id,
             invoke,
-            value_kind: 0,
+            value_shape: 0,
             value: [0.; 4],
         });
     }

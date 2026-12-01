@@ -24,7 +24,7 @@ public sealed class TweenClip
 
     internal ContentKind Kind { get; }
     internal TweenTargetBinding? Target { get; }
-    internal TweenValueKind ValueKind { get; }
+    internal ValueShape ValueShape { get; }
     internal Vector4? From { get; }
     internal Vector4 ToValue { get; }
     internal TweenEffect? Effect { get; }
@@ -39,7 +39,7 @@ public sealed class TweenClip
     public double Duration => Settings.TotalDuration(ContentDuration);
 
     internal TweenClip(ContentKind kind, double duration, TweenSettings settings,
-        TweenTargetBinding? target = null, TweenValueKind valueKind = default,
+        TweenTargetBinding? target = null, ValueShape valueShape = default,
         Vector4? from = null, Vector4 to = default, Action? callback = null,
         string? callbackName = null, TweenPlacements? children = null, double joinAt = 0,
         TweenEffect? effect = null)
@@ -48,7 +48,7 @@ public sealed class TweenClip
         ContentDuration = duration;
         Settings = settings;
         Target = target;
-        ValueKind = valueKind;
+        ValueShape = valueShape;
         From = from;
         ToValue = to;
         CallbackAction = callback;
@@ -84,7 +84,7 @@ public sealed class TweenClip
         TweenSettings.RequireTime(duration, nameof(duration));
         settings.Validate(duration);
         return new(ContentKind.To, duration, settings, target.Binding,
-            TweenTypedValue<T>.Kind, from, TweenTypedValue<T>.Pack(to));
+            TweenTypedValue<T>.Shape, from, TweenTypedValue<T>.Pack(to));
     }
 
     public static TweenClip Delay(double duration)
@@ -99,7 +99,7 @@ public sealed class TweenClip
         effect.Validate<T>(duration);
         if (target.Binding is null) throw TweenErrors.Create(TweenError.MissingBinding, "A target is required.", nameof(target));
         return new(ContentKind.To, duration, TweenSettings.Default, target.Binding,
-            TweenTypedValue<T>.Kind, to: TweenTypedValue<T>.Pack(amplitude), effect: effect);
+            TweenTypedValue<T>.Shape, to: TweenTypedValue<T>.Pack(amplitude), effect: effect);
     }
 
     public static TweenClip Callback(Action callback)
@@ -120,7 +120,7 @@ public sealed class TweenClip
     {
         ArgumentNullException.ThrowIfNull(settings);
         settings.Validate(ContentDuration);
-        return new(Kind, ContentDuration, settings, Target, ValueKind, From, ToValue,
+        return new(Kind, ContentDuration, settings, Target, ValueShape, From, ToValue,
             CallbackAction, CallbackName, _children, JoinAt, Effect);
     }
 

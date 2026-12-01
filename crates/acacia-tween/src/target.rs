@@ -1,13 +1,11 @@
 use core::marker::PhantomData;
 use std::sync::Arc;
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::{Color, ComponentTypeId, Entity};
+use acacia_value::{Value, ValueShape};
 use glam::{Quat, Vec2, Vec3, Vec4};
 
-use crate::{
-    error::TweenError,
-    value::{TweenValue, TweenValueKind},
-};
+use crate::error::TweenError;
 
 mod sealed {
     pub trait Sealed {}
@@ -16,24 +14,56 @@ mod sealed {
     impl Sealed for glam::Vec3 {}
     impl Sealed for glam::Vec4 {}
     impl Sealed for glam::Quat {}
-    impl Sealed for crate::TweenColor {}
+    impl Sealed for acacia_core::Color {}
 }
 
 pub trait TweenType: sealed::Sealed + Copy + Send + Sync + 'static {
-    const KIND: TweenValueKind;
-    fn into_value(self) -> TweenValue;
-    fn from_value(value: TweenValue) -> Option<Self>;
+    const SHAPE: ValueShape;
+    fn into_value(self) -> Value;
+    fn from_value(value: Value) -> Option<Self>;
+}
+
+pub trait TweenRgba: TweenType {}
+impl TweenRgba for Color {}
+impl TweenRgba for Vec4 {}
+
+impl TweenType for f32 {
+    const SHAPE: ValueShape = ValueShape::Float;
+    fn into_value(self) -> Value {
+        Value::from_f32(self)
+    }
+    fn from_value(value: Value) -> Option<Self> {
+        if let Value::Float(value) = value {
+            Some(value as f32)
+        } else {
+            None
+        }
+    }
+}
+
+impl TweenType for Color {
+    const SHAPE: ValueShape = ValueShape::Color;
+    fn into_value(self) -> Value {
+        Value::Color(self)
+    }
+    fn from_value(value: Value) -> Option<Self> {
+        if let Value::Color(value) = value {
+            Some(value)
+        } else {
+            None
+        }
+    }
 }
 
 macro_rules! tween_type {
-    ($ty:ty, $kind:ident, $value:ident) => {
+    ($ty:ty, $shape:ident) => {
         impl TweenType for $ty {
-            const KIND: TweenValueKind = TweenValueKind::$kind;
-            fn into_value(self) -> TweenValue {
-                TweenValue::$value(self)
+            const SHAPE: ValueShape = ValueShape::$shape;
+            fn into_value(self) -> Value {
+                Value::$shape(self)
             }
-            fn from_value(value: TweenValue) -> Option<Self> {
-                if let TweenValue::$value(value) = value {
+            fn from_value(value: Value) -> Option<Self> {
+                if let Value::$shape(value) = value {
                     Some(value)
                 } else {
                     None
@@ -42,11 +72,10 @@ macro_rules! tween_type {
         }
     };
 }
-tween_type!(f32, Scalar, F32);
-tween_type!(Vec2, Vector2, Vec2);
-tween_type!(Vec3, Vector3, Vec3);
-tween_type!(Vec4, Vector4, Vec4);
-tween_type!(Quat, Quaternion, Quat);
+tween_type!(Vec2, Vec2);
+tween_type!(Vec3, Vec3);
+tween_type!(Vec4, Vec4);
+tween_type!(Quat, Quat);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TweenAxis {
@@ -110,7 +139,7 @@ pub(crate) enum TargetBinding {
     Named(Arc<str>),
     Channels {
         source: Arc<TargetBinding>,
-        source_kind: TweenValueKind,
+        source_shape: ValueShape,
         mask: u8,
     },
 }
@@ -242,7 +271,7 @@ impl TweenTarget<f32> {
         Self {
             binding: TargetBinding::Channels {
                 source: Arc::new(target.binding),
-                source_kind: T::KIND,
+                source_shape: T::SHAPE,
                 mask,
             },
             marker: PhantomData,

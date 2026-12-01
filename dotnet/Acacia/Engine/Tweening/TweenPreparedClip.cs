@@ -48,8 +48,8 @@ internal sealed class TweenPreparedClip : IDisposable
             foreach (var (index, clip) in _targets)
             {
                 writer.UInt32((uint)index);
-                writer.Byte((byte)clip.ValueKind);
-                writer.Target(bindings.Resolve(clip.Target!, clip.ValueKind), ref registered);
+                writer.Byte((byte)clip.ValueShape);
+                writer.Target(bindings.Resolve(clip.Target!, clip.ValueShape), ref registered);
             }
             foreach (var (index, clip) in _callbacks)
             {
@@ -110,7 +110,7 @@ internal sealed class TweenPreparedClip : IDisposable
             if (depth > 64) throw new TweenException(TweenError.InvalidComposition);
             if (target.Source is { } source)
             {
-                Byte(3); Byte((byte)target.SourceKind); Byte(target.Mask);
+                Byte(3); Byte((byte)target.SourceShape); Byte(target.Mask);
                 Target(source, ref registered, depth + 1);
             }
             else if (target.Output is { } output)

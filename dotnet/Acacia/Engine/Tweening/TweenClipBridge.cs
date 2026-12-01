@@ -56,7 +56,7 @@ internal static class TweenClipBridge
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("version", 1);
+            writer.WriteNumber("version", 2);
             writer.WriteStartArray("nodes");
             int next = 0;
             WriteNode(writer, clip, bindings, -1, 0, 0, ref next, callbacks, preview, preparedNodes);
@@ -89,10 +89,9 @@ internal static class TweenClipBridge
                 writer.WriteString("name", TweenPreparedClip.Name(index));
                 writer.WriteEndObject();
             }
-            else WriteTarget(writer, bindings?.Resolve(target, clip.ValueKind) ?? target, bindings is null, callbacks);
-            writer.WriteNumber("value_kind", (byte)clip.ValueKind);
-            WriteValue(writer, "to", clip.ToValue);
-            if (clip.From is { } from) WriteValue(writer, "from", from);
+            else WriteTarget(writer, bindings?.Resolve(target, clip.ValueShape) ?? target, bindings is null, callbacks);
+            WriteValue(writer, "to", clip.ValueShape, clip.ToValue);
+            if (clip.From is { } from) WriteValue(writer, "from", clip.ValueShape, from);
             clip.Effect?.Write(writer);
         }
         if (!preview && clip.Kind == TweenClip.ContentKind.Callback)
@@ -125,7 +124,7 @@ internal static class TweenClipBridge
         {
             writer.WritePropertyName("source");
             WriteTarget(writer, source, symbolic, callbacks);
-            writer.WriteNumber("source_kind", (byte)target.SourceKind);
+            writer.WriteString("source_shape", ShapeName(target.SourceShape));
             writer.WriteNumber("mask", target.Mask);
         }
         else
@@ -186,11 +185,58 @@ internal static class TweenClipBridge
         writer.WriteEndObject();
     }
 
-    private static void WriteValue(Utf8JsonWriter writer, string name, Vector4 value)
+    private static string ShapeName(ValueShape shape) => shape switch
     {
-        writer.WriteStartArray(name);
-        writer.WriteNumberValue(value.X); writer.WriteNumberValue(value.Y);
-        writer.WriteNumberValue(value.Z); writer.WriteNumberValue(value.W);
-        writer.WriteEndArray();
+        ValueShape.Float => "float",
+        ValueShape.Vec2 => "vec2",
+        ValueShape.Vec3 => "vec3",
+        ValueShape.Vec4 => "vec4",
+        ValueShape.Quat => "quat",
+        ValueShape.Color => "color",
+        _ => throw TweenErrors.Create(TweenError.TypeMismatch),
+    };
+
+    private static void WriteValue(Utf8JsonWriter writer, string name, ValueShape shape, Vector4 value)
+    {
+        writer.WriteStartObject(name);
+        switch (shape)
+        {
+            case ValueShape.Float:
+                writer.WriteNumber("float", value.X);
+                break;
+            case ValueShape.Vec2:
+                writer.WriteStartArray("vec2");
+                writer.WriteNumberValue(value.X); writer.WriteNumberValue(value.Y);
+                writer.WriteEndArray();
+                break;
+            case ValueShape.Vec3:
+                writer.WriteStartArray("vec3");
+                writer.WriteNumberValue(value.X); writer.WriteNumberValue(value.Y); writer.WriteNumberValue(value.Z);
+                writer.WriteEndArray();
+                break;
+            case ValueShape.Vec4:
+                writer.WriteStartArray("vec4");
+                writer.WriteNumberValue(value.X); writer.WriteNumberValue(value.Y);
+                writer.WriteNumberValue(value.Z); writer.WriteNumberValue(value.W);
+                writer.WriteEndArray();
+                break;
+            case ValueShape.Quat:
+                writer.WriteStartArray("quat");
+                writer.WriteNumberValue(value.X); writer.WriteNumberValue(value.Y);
+                writer.WriteNumberValue(value.Z); writer.WriteNumberValue(value.W);
+                writer.WriteEndArray();
+                break;
+            case ValueShape.Color:
+                writer.WriteStartObject("color");
+                writer.WriteNumber("r", value.X);
+                writer.WriteNumber("g", value.Y);
+                writer.WriteNumber("b", value.Z);
+                writer.WriteNumber("a", value.W);
+                writer.WriteEndObject();
+                break;
+            default:
+                throw TweenErrors.Create(TweenError.TypeMismatch);
+        }
+        writer.WriteEndObject();
     }
 }

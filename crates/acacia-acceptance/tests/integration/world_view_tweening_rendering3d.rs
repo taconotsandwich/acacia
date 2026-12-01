@@ -6,8 +6,9 @@ use acacia_editor_host::world_view::WorldView;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeMarker, TransformData3D};
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
-use acacia_tween::{TweenBinding, TweenClip, TweenTarget, TweenValueKind};
+use acacia_tween::{TweenBinding, TweenClip, TweenTarget};
 use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget, frame};
+use acacia_value::ValueShape;
 use glam::Vec4;
 
 #[test]
@@ -84,7 +85,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
         target: TweenPreviewTarget::Component {
             component: "Camera3D".into(),
             field: "clear_color".into(),
-            kind: TweenValueKind::Vector4,
+            kind: ValueShape::Vec4,
         },
     }];
     frame::show(&mut renderer, &clip, &bindings, 1.).unwrap();

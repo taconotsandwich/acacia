@@ -1,11 +1,13 @@
 //! The tween preview's binding of a 3D camera's projection and a renderer's
 //! material parameters.
 
+use acacia_core::Color;
 use acacia_ecs::{Entity, World};
 use acacia_render3d::{BillboardRenderer, MeshRenderer3D};
-use acacia_tween::{TweenBindings, TweenColor, TweenError, TweenTarget, TweenValueKind};
+use acacia_tween::{TweenBindings, TweenError, TweenTarget};
 use acacia_tweening_editor::tween_preview::TweenPreviewTarget;
 use acacia_tweening_editor::tween_preview::bindings::TweenPreviewAdapter;
+use acacia_value::ValueShape;
 use glam::Vec4;
 
 const RENDERING3D: TweenPreviewAdapter = TweenPreviewAdapter {
@@ -43,7 +45,7 @@ fn bind_material(
     bindings: &mut TweenBindings,
     name: &str,
     parameter: &str,
-    kind: TweenValueKind,
+    kind: ValueShape,
     entity: Entity,
 ) -> Result<(), TweenError> {
     let mesh = world.get_component::<MeshRenderer3D>(entity).map(|r| r.material);
@@ -54,14 +56,14 @@ fn bind_material(
         _ => return Err(TweenError::MissingBinding),
     };
     match kind {
-        TweenValueKind::Scalar => {
+        ValueShape::Float => {
             bindings.bind_target(name, TweenTarget::material_float(material, parameter)?)?;
         }
-        TweenValueKind::Vector4 => {
+        ValueShape::Vec4 => {
             bindings.bind_target(name, TweenTarget::<Vec4>::material_color(material, parameter)?)?;
         }
-        TweenValueKind::Color => {
-            bindings.bind_target(name, TweenTarget::<TweenColor>::material_color(material, parameter)?)?;
+        ValueShape::Color => {
+            bindings.bind_target(name, TweenTarget::<Color>::material_color(material, parameter)?)?;
         }
         _ => return Err(TweenError::TypeMismatch),
     }

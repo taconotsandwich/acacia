@@ -53,6 +53,7 @@ tweening = [
     "acacia-tween/camera-3d",
     "acacia-tween/material",
     "dep:acacia-tweening-editor",
+    "dep:acacia-value",
     "dep:glam",
 ]
 # The editor viewport a project test captures of a 3D world.
@@ -96,6 +97,7 @@ acacia-rendering-editor = { path = "../acacia-rendering-editor", default-feature
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
+acacia-value = { path = "../acacia-value", optional = true }
 acacia-world-hydrate = { path = "../acacia-world-hydrate" }
 criterion = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }

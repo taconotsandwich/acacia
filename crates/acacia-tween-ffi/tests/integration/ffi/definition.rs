@@ -8,7 +8,7 @@ use core::ptr;
 struct Definition(*mut u8);
 impl Definition {
     fn fixture() -> Self {
-        let bytes = include_bytes!("../../../../acacia-tween/tests/fixtures/clip_v1.json");
+        let bytes = include_bytes!("../../../../acacia-tween/tests/fixtures/clip_v2.json");
         let mut pointer = ptr::null_mut();
         assert_eq!(
             // SAFETY: complete fixture and aligned writable output live through the call.
@@ -46,7 +46,7 @@ fn bindings(entity: Entity, callback: u64) -> Vec<u8> {
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(1u32.to_le_bytes());
-    bytes.push(2); // leaf node and value kind
+    bytes.push(4); // Vec3 ValueShape
     bytes.push(0);
     bytes.extend(ffi_entity(entity).0.to_le_bytes());
     bytes.push(1);

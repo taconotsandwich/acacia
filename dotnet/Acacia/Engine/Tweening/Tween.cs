@@ -77,7 +77,7 @@ public static class Tween
         request.ToY = packed.Y;
         request.ToZ = packed.Z;
         request.ToW = packed.W;
-        request.ValueKind = (byte)TweenTypedValue<T>.Kind;
+        request.ValueShape = (byte)TweenTypedValue<T>.Shape;
         return request;
     }
 

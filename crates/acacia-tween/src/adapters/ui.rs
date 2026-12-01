@@ -1,10 +1,11 @@
 mod values;
 
-use crate::{TweenError, TweenOutcome, TweenTarget, TweenType, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome, TweenTarget, TweenType, value_ops};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{UiElementId, UiPropertyId};
 use acacia_ui_mount::{MountedUiInstance, UICanvas, UiDocumentStore, UiStyleReservation, UiStyleSnapshot};
+use acacia_value::{Value, ValueShape};
 
 fn binding<T: TweenType>(
     canvas: Entity,
@@ -65,13 +66,13 @@ impl UiTarget {
         slot: u64,
         generation: u32,
         property: u32,
-        kind: TweenValueKind,
+        shape: ValueShape,
     ) -> Result<Self, TweenError> {
         let target = Self {
             entity: Entity::new(entity as u32, (entity >> 32) as u32),
             element: UiElementId::new(slot, generation),
             property: UiPropertyId::new(property),
-            shape: values::Shape::resolve(UiPropertyId::new(property), kind)?,
+            shape: values::Shape::resolve(UiPropertyId::new(property), shape)?,
             reservation: None,
             restoration: None,
         };
@@ -102,7 +103,7 @@ impl UiTarget {
     pub(super) fn check(&self, world: &World) -> Result<(), TweenOutcome> {
         self.validate(world).map(|_| ())
     }
-    pub(super) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         let store = self.validate(world)?;
         let state = store.get(self.entity).ok_or(TweenOutcome::TargetDestroyed)?;
         let metrics = world.get_resource::<acacia_ui_paint::UiImageMetrics>();
@@ -111,14 +112,14 @@ impl UiTarget {
         // Its numeric token is never sampled or written into a computed style.
         value
             .or_else(|| self.restoration.as_ref().map(|_| self.shape.restoration_token()))
-            .and_then(TweenValue::validated)
+            .and_then(value_ops::validated)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
-    pub(super) fn accepts(&self, value: TweenValue) -> bool {
-        (!matches!(value, TweenValue::Vec4(v) if v.min_element() < 0. || v.max_element() > 1.))
+    pub(super) fn accepts(&self, value: Value) -> bool {
+        (!matches!(value, Value::Vec4(v) if v.min_element() < 0. || v.max_element() > 1.))
             && self.shape.declaration(self.property, value).is_some()
     }
-    pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+    pub(super) fn write(&self, world: &mut World, value: Value) -> Result<(), TweenOutcome> {
         drop(self.validate(world)?);
         let store = world
             .get_resource_mut::<UiDocumentStore>()

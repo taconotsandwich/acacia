@@ -1,7 +1,8 @@
 use super::AdapterTarget;
-use crate::{TweenError, TweenOutcome, TweenTarget, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_audio::{AudioState, Fade, VoiceId, VoiceMonitor, VoiceState};
 use acacia_ecs::World;
+use acacia_value::{Value, ValueShape};
 
 impl TweenTarget<f32> {
     pub fn audio_volume(voice: VoiceId) -> Self {
@@ -21,8 +22,8 @@ pub(crate) struct AudioTarget {
 }
 
 impl AudioTarget {
-    pub(super) fn resolve(world: &World, target: &AdapterTarget, kind: TweenValueKind) -> Result<Self, TweenError> {
-        if kind != TweenValueKind::Scalar {
+    pub(super) fn resolve(world: &World, target: &AdapterTarget, shape: ValueShape) -> Result<Self, TweenError> {
+        if shape != ValueShape::Float {
             return Err(TweenError::TypeMismatch);
         }
         let (voice, pitch) = match *target {
@@ -47,11 +48,13 @@ impl AudioTarget {
         }
     }
 
-    pub(super) fn accepts(&self, value: TweenValue) -> bool {
-        matches!(value, TweenValue::F32(v) if v.is_finite() && if self.pitch { v > 0. } else { v >= 0. })
+    pub(super) fn accepts(&self, value: Value) -> bool {
+        value
+            .as_finite_f32()
+            .is_some_and(|v| if self.pitch { v > 0. } else { v >= 0. })
     }
 
-    pub(super) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         let state = world
             .get_resource::<AudioState>()
             .ok_or(TweenOutcome::TargetDestroyed)?;
@@ -61,16 +64,13 @@ impl AudioTarget {
         } else {
             state.voice_volume(self.voice)
         };
-        value.map(TweenValue::F32).ok_or(TweenOutcome::TargetDestroyed)
+        value.map(Value::from_f32).ok_or(TweenOutcome::TargetDestroyed)
     }
 
-    pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
-        let TweenValue::F32(value) = value else {
+    pub(super) fn write(&self, world: &mut World, value: Value) -> Result<(), TweenOutcome> {
+        let Some(value) = value.as_finite_f32() else {
             return Err(TweenOutcome::BindingInvalidated);
         };
-        if !value.is_finite() {
-            return Err(TweenOutcome::BindingInvalidated);
-        }
         // Explicit endpoints are validated by accepts; finite easing overshoot
         // is constrained here, at the property boundary.
         let value = value.max(if self.pitch { f32::MIN_POSITIVE } else { 0. });

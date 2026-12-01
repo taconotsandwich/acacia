@@ -1,5 +1,6 @@
 use super::*;
-use crate::{TweenId, TweenOutcome};
+use crate::{TweenId, TweenOutcome, value_ops};
+use acacia_value::{Value, ValueShape};
 use hashbrown::HashMap;
 
 /// One output's place in the queue, kept across deliveries while a writer lives
@@ -19,7 +20,7 @@ struct OutputSlot {
 #[derive(Clone, Copy)]
 struct OutputSample {
     slot: u32,
-    kind: TweenValueKind,
+    kind: ValueShape,
     components: [f32; 4],
     playback: TweenId,
     order: u64,
@@ -35,7 +36,7 @@ pub(crate) struct OutputDelivery {
     slot: u32,
     output: u64,
     callback: Option<OutputCallback>,
-    kind: TweenValueKind,
+    kind: ValueShape,
     components: [f32; 4],
     playback: TweenId,
 }
@@ -125,10 +126,10 @@ impl OutputQueue {
         &mut self,
         target: &OutputTarget,
         hint: &AtomicU32,
-        value: &TweenValue,
+        value: &Value,
         playback: TweenId,
     ) -> Result<(), TweenOutcome> {
-        if !value.storable() {
+        if !value.is_finite() || !value_ops::is_tween_shape(value.shape()) {
             return Err(TweenOutcome::BindingInvalidated);
         }
         let slot = self.slot_of(target.id, hint);
@@ -153,7 +154,7 @@ impl OutputQueue {
         let order = self.order;
         self.order = order.wrapping_add(1);
         let mut components = [0.0; 4];
-        value.store_components(&mut components);
+        value_ops::store_components(value, &mut components);
         if let Some(position) = queued_at {
             self.in_order = false;
             let sample = &mut self.pending[position];
@@ -165,7 +166,7 @@ impl OutputQueue {
             slot.queued += 1;
             self.pending.push(OutputSample {
                 slot: index,
-                kind: value.kind(),
+                kind: value.shape(),
                 components,
                 playback,
                 order,
@@ -306,7 +307,7 @@ impl OutputDelivery {
             slot: 0,
             output: 0,
             callback: None,
-            kind: TweenValueKind::Scalar,
+            kind: ValueShape::Float,
             components: [0.0; 4],
             playback: TweenId::INVALID,
         }
@@ -314,7 +315,7 @@ impl OutputDelivery {
     pub fn dispatch(&self, world: &mut World, sink: &mut impl crate::dispatch::Sink) {
         match self.callback.as_ref().expect("popped deliveries hold one") {
             OutputCallback::Native(callback) => crate::dispatch::invoke(sink, self.playback, || {
-                callback(world, TweenValue::from_stored(self.kind, self.components))
+                callback(world, value_ops::from_stored(self.kind, self.components))
             }),
             #[cfg(feature = "script-bridge")]
             OutputCallback::Managed(id) => {
@@ -328,7 +329,7 @@ impl OutputDelivery {
                         entity_bits: self.playback.session,
                         callback_id: *id,
                         invoke: 5,
-                        value_kind: self.kind as u8,
+                        value_shape: self.kind as u8,
                         value: self.components,
                     });
             }

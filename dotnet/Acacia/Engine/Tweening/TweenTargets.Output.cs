@@ -23,26 +23,26 @@ internal sealed class TweenOutputBinding
 {
     private readonly OutputLease _lease;
     private readonly Action<Vector4> _callback;
-    private readonly TweenValueKind _kind;
+    private readonly ValueShape _shape;
     internal ulong Id { get; }
 
-    private TweenOutputBinding(IntPtr pointer, ulong id, TweenValueKind kind, Action<Vector4> callback)
-    { _lease = new(pointer); Id = id; _kind = kind; _callback = callback; }
+    private TweenOutputBinding(IntPtr pointer, ulong id, ValueShape shape, Action<Vector4> callback)
+    { _lease = new(pointer); Id = id; _shape = shape; _callback = callback; }
 
     internal static unsafe TweenOutputBinding Create<T>(T initialValue, Action<T> callback) where T : unmanaged
     {
         Vector4 value = TweenTypedValue<T>.Pack(initialValue);
-        TweenValueKind kind = TweenTypedValue<T>.Kind;
+        ValueShape shape = TweenTypedValue<T>.Shape;
         IntPtr pointer = IntPtr.Zero;
         ulong id = 0;
-        TweenLease.Check(NativeMethods.acacia_tween_output_create((byte)kind, value.X, value.Y, value.Z, value.W,
+        TweenLease.Check(NativeMethods.acacia_tween_output_create((byte)shape, value.X, value.Y, value.Z, value.W,
             (IntPtr)(&pointer), (IntPtr)(&id)));
-        return new(pointer, id, kind, value => callback(TweenTypedValue<T>.Unpack(value)));
+        return new(pointer, id, shape, value => callback(TweenTypedValue<T>.Unpack(value)));
     }
 
-    internal void Invoke(byte kind, Vector4 value)
+    internal void Invoke(byte shape, Vector4 value)
     {
-        if (kind != (byte)_kind) throw TweenErrors.Create(TweenError.TypeMismatch, "Output sample type changed.");
+        if (shape != (byte)_shape) throw TweenErrors.Create(TweenError.TypeMismatch, "Output sample type changed.");
         _callback(value);
         GC.KeepAlive(_lease);
     }

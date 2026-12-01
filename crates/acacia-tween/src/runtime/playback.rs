@@ -11,8 +11,8 @@ use crate::{
     lifecycle::TweenOutcome,
     settings::{TweenCycleMode, TweenSettings},
     time::{cycle_leg, sample_cycles},
-    value::TweenValue,
 };
+use acacia_value::Value;
 
 use super::{
     capture::{CaptureEvent, GroupOffset},
@@ -30,9 +30,9 @@ pub(super) enum NodeContent {
         target: ResolvedTarget,
         /// Set only when restoring writes somewhere other than `target`.
         restore_target: Option<Box<ResolvedTarget>>,
-        baseline: TweenValue,
-        from: Option<TweenValue>,
-        to: TweenValue,
+        baseline: Value,
+        from: Option<Value>,
+        to: Value,
         effect: Option<crate::effects::Effect>,
     },
     Callback(ResolvedCallback),
@@ -127,7 +127,7 @@ pub(super) struct Playback {
     pub(super) times: SmallVec<[Option<NodeTime>; 1]>,
     pub(super) capture_order: SmallVec<[CaptureEvent; 1]>,
     pub(super) capture_cursor: usize,
-    pub(super) ordered_writes: Vec<(usize, TweenValue, u32, usize)>,
+    pub(super) ordered_writes: Vec<(usize, Value, u32, usize)>,
     pub elapsed: f64,
     pub last_step: u64,
     pub write_failed: bool,
@@ -392,7 +392,7 @@ impl Playback {
                 if self.has_world_targets {
                     self.ordered_writes.push((
                         index,
-                        *baseline,
+                        baseline.clone(),
                         restore_target.hierarchy_depth(world)?,
                         self.ordered_writes.len(),
                     ));

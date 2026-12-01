@@ -3,15 +3,17 @@ use std::{marker::PhantomData, sync::Arc};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
-use crate::{TweenError, TweenRegistry, TweenType, TweenValue, TweenValueKind};
+use acacia_value::{Value, ValueShape};
 
-type Reader = dyn Fn(&World, Entity) -> Option<TweenValue> + Send + Sync;
-type Writer = dyn Fn(&mut World, Entity, TweenValue) -> Option<()> + Send + Sync;
+use crate::{TweenError, TweenRegistry, TweenType, value_ops};
+
+type Reader = dyn Fn(&World, Entity) -> Option<Value> + Send + Sync;
+type Writer = dyn Fn(&mut World, Entity, Value) -> Option<()> + Send + Sync;
 
 pub struct RegisteredField {
     pub component: ComponentTypeId,
     pub byte_offset: u32,
-    pub kind: TweenValueKind,
+    pub shape: ValueShape,
     read: Box<Reader>,
     write: Box<Writer>,
 }
@@ -21,16 +23,16 @@ impl core::fmt::Debug for RegisteredField {
         f.debug_struct("RegisteredField")
             .field("component", &self.component)
             .field("byte_offset", &self.byte_offset)
-            .field("kind", &self.kind)
+            .field("shape", &self.shape)
             .finish_non_exhaustive()
     }
 }
 
 impl RegisteredField {
-    pub fn read(&self, world: &World, entity: Entity) -> Option<TweenValue> {
+    pub fn read(&self, world: &World, entity: Entity) -> Option<Value> {
         (self.read)(world, entity)
     }
-    pub fn write(&self, world: &mut World, entity: Entity, value: TweenValue) -> Option<()> {
+    pub fn write(&self, world: &mut World, entity: Entity, value: Value) -> Option<()> {
         (self.write)(world, entity, value)
     }
 }
@@ -46,7 +48,7 @@ pub struct TweenBinding<T: TweenType> {
 
 impl<T: TweenType> TweenBinding<T> {
     pub fn resolve(world: &World, component: ComponentTypeId, field_path: &str) -> Result<Self, TweenError> {
-        let field = resolve(world, component, field_path, T::KIND)?;
+        let field = resolve(world, component, field_path, T::SHAPE)?;
         Ok(Self {
             component,
             field_path: field_path.into(),
@@ -73,7 +75,7 @@ impl<T: TweenType> TweenBinding<T> {
         field_path: &str,
         byte_offset: u32,
     ) -> Result<Self, TweenError> {
-        register_bytes(world, component, field_path, byte_offset, T::KIND)?;
+        register_bytes(world, component, field_path, byte_offset, T::SHAPE)?;
         Self::resolve(world, component, field_path)
     }
 
@@ -87,11 +89,11 @@ impl<T: TweenType> TweenBinding<T> {
         set: fn(&mut C, T),
     ) -> Result<Self, TweenError> {
         let component = ComponentTypeId::of::<C>();
-        validate_layout(world, component, field_path, byte_offset, T::KIND, false)?;
+        validate_layout(world, component, field_path, byte_offset, T::SHAPE, false)?;
         let field = RegisteredField {
             component,
             byte_offset,
-            kind: T::KIND,
+            shape: T::SHAPE,
             read: Box::new(move |world, entity| Some(get(&*world.get_component::<C>(entity)?).into_value())),
             write: Box::new(move |world, entity, value| {
                 set(world.get_component_mut::<C>(entity)?, T::from_value(value)?);
@@ -107,7 +109,7 @@ pub(crate) fn resolve_offset(
     world: &World,
     component: ComponentTypeId,
     offset: u32,
-    kind: TweenValueKind,
+    shape: ValueShape,
 ) -> Result<Arc<RegisteredField>, TweenError> {
     let registry = world
         .get_resource::<TweenRegistry>()
@@ -115,7 +117,7 @@ pub(crate) fn resolve_offset(
     let mut wrong_type = false;
     for field in registry.fields.values() {
         if field.component == component && field.byte_offset == offset {
-            if field.kind == kind {
+            if field.shape == shape {
                 return Ok(field.clone());
             }
             wrong_type = true;
@@ -132,13 +134,13 @@ pub fn resolve(
     world: &World,
     component: ComponentTypeId,
     path: &str,
-    kind: TweenValueKind,
+    shape: ValueShape,
 ) -> Result<Arc<RegisteredField>, TweenError> {
     let field = world
         .get_resource::<TweenRegistry>()
         .and_then(|r| r.fields.get(&(component, Arc::from(path))).cloned())
         .ok_or(TweenError::MissingBinding)?;
-    if field.kind != kind {
+    if field.shape != shape {
         return Err(TweenError::TypeMismatch);
     }
     Ok(field)
@@ -149,7 +151,7 @@ fn validate_layout(
     component: ComponentTypeId,
     path: &str,
     offset: u32,
-    kind: TweenValueKind,
+    shape: ValueShape,
     bytes: bool,
 ) -> Result<(), TweenError> {
     if path.trim().is_empty() || path.len() > 4096 || path.split('.').any(|part| part.trim().is_empty()) {
@@ -162,7 +164,7 @@ fn validate_layout(
     if info.byte_accessible != bytes
         || !offset.is_multiple_of(4)
         || (offset as usize)
-            .checked_add(kind.byte_count())
+            .checked_add(value_ops::byte_count(shape))
             .is_none_or(|end| end > info.layout.size())
     {
         return Err(TweenError::MissingBinding);
@@ -177,7 +179,7 @@ fn insert(world: &mut World, path: &str, field: RegisteredField) -> Result<(), T
     let registry = world.get_resource_mut::<TweenRegistry>().expect("inserted registry");
     let key = (field.component, Arc::from(path));
     if let Some(previous) = registry.fields.get(&key) {
-        return if previous.kind == field.kind && previous.byte_offset == field.byte_offset {
+        return if previous.shape == field.shape && previous.byte_offset == field.byte_offset {
             Ok(())
         } else {
             Err(TweenError::TypeMismatch)
@@ -192,28 +194,28 @@ pub fn register_bytes(
     component: ComponentTypeId,
     path: &str,
     byte_offset: u32,
-    kind: TweenValueKind,
+    shape: ValueShape,
 ) -> Result<(), TweenError> {
-    validate_layout(world, component, path, byte_offset, kind, true)?;
+    validate_layout(world, component, path, byte_offset, shape, true)?;
     let start = byte_offset as usize;
-    let end = start + kind.byte_count();
+    let end = start + value_ops::byte_count(shape);
     insert(
         world,
         path,
         RegisteredField {
             component,
             byte_offset,
-            kind,
+            shape,
             read: Box::new(move |world, entity| {
                 let bytes = world.get_component_bytes_by_id(entity, component)?;
                 let mut parts = [0.0; 4];
                 for (part, bytes) in parts.iter_mut().zip(bytes.get(start..end)?.as_chunks::<4>().0) {
                     *part = f32::from_ne_bytes(*bytes);
                 }
-                TweenValue::from_components(kind as u8, parts)
+                value_ops::from_components(shape, parts)
             }),
             write: Box::new(move |world, entity, value| {
-                if value.kind() != kind {
+                if value.shape() != shape {
                     return None;
                 }
                 let bytes = world.get_component_bytes_mut_by_id(entity, component)?;
@@ -222,7 +224,7 @@ pub fn register_bytes(
                     .as_chunks_mut::<4>()
                     .0
                     .iter_mut()
-                    .zip(value.components())
+                    .zip(value_ops::components(&value))
                 {
                     bytes.copy_from_slice(&part.to_ne_bytes());
                 }

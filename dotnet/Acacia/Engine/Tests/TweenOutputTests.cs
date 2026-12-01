@@ -23,7 +23,10 @@ public sealed class TweenOutputTests
             first.Kill();
             TweenClip.To(target, Color.Clear, 1, Manual).Play();
             TweenPlugin.Advance(.5);
-            Assert.Equal(new Color(.5f, .5f, .5f, .5f), delivered);
+            Assert.Equal(0.735357f, delivered.R, 5);
+            Assert.Equal(0.735357f, delivered.G, 5);
+            Assert.Equal(0.735357f, delivered.B, 5);
+            Assert.Equal(0.5f, delivered.A, 5);
         });
     }
 
@@ -68,7 +71,10 @@ public sealed class TweenOutputTests
             clip.Play(); TweenPlugin.Advance(0.5);
             Assert.Equal(6f, scalar); Assert.Equal(new Vector2(1, 2), v2);
             Assert.Equal(new Vector3(1, 2, 3), v3); Assert.Equal(new Vector4(1, 2, 3, 4), v4);
-            Assert.Equal(new Color(.5f, .5f, .5f, .5f), color);
+            Assert.Equal(0.735357f, color.R, 5);
+            Assert.Equal(0.735357f, color.G, 5);
+            Assert.Equal(0.735357f, color.B, 5);
+            Assert.Equal(0.5f, color.A, 5);
             Assert.True(MathF.Abs(Quaternion.Dot(rotation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4))) > .99999f);
         });
     }

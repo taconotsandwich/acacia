@@ -3,7 +3,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{abi::ArgError, report};
 use acacia_tween::{
-    TweenError, TweenValue,
+    TweenError,
     output::{OutputState, registry},
 };
 use std::sync::Arc;
@@ -12,7 +12,7 @@ use std::sync::Arc;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_output_create(
-    kind: u8,
+    value_shape: u8,
     x: f32,
     y: f32,
     z: f32,
@@ -30,7 +30,7 @@ pub extern "C" fn acacia_tween_output_create(
         lease.reborrow().write(core::ptr::null_mut());
         id.reborrow().write(0);
 
-        let Some(value) = TweenValue::from_components(kind, [x, y, z, w]) else {
+        let Some(value) = crate::value_from_components(value_shape, [x, y, z, w]) else {
             return status(TweenError::InvalidValue);
         };
         let state = match OutputState::new(value) {

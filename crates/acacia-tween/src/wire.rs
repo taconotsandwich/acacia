@@ -11,8 +11,9 @@ use crate::{
     error::{TweenError, validate_time},
     settings::{TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase},
     target::{TargetBinding, TransformProperty},
-    value::TweenValue,
+    value_ops,
 };
+use acacia_value::{Value, ValueShape};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,9 +31,8 @@ struct WireNode {
     duration: f64,
     settings: WireSettings,
     target: Option<WireTarget>,
-    value_kind: Option<u8>,
-    from: Option<[f32; 4]>,
-    to: Option<[f32; 4]>,
+    from: Option<Value>,
+    to: Option<Value>,
     callback: Option<u64>,
     callback_name: Option<String>,
     effect: Option<WireEffect>,
@@ -83,7 +83,7 @@ struct WireTarget {
     offset: Option<u32>,
     field: Option<String>,
     source: Option<Box<WireTarget>>,
-    source_kind: Option<u8>,
+    source_shape: Option<ValueShape>,
     mask: Option<u8>,
 }
 
@@ -185,7 +185,7 @@ impl WireTarget {
                 || self.offset.is_some()
                 || self.field.is_some()
                 || self.source.is_some()
-                || self.source_kind.is_some()
+                || self.source_shape.is_some()
                 || self.mask.is_some()
             {
                 return Err(TweenError::InvalidComposition);
@@ -214,7 +214,7 @@ impl WireTarget {
                 || self.offset.is_some()
                 || self.field.is_some()
                 || self.source.is_some()
-                || self.source_kind.is_some()
+                || self.source_shape.is_some()
                 || self.mask.is_some()
             {
                 return Err(TweenError::InvalidComposition);
@@ -231,9 +231,9 @@ impl WireTarget {
             {
                 return Err(TweenError::InvalidValue);
             }
-            let source_kind = match self.source_kind {
-                Some(1) => crate::TweenValueKind::Vector2,
-                Some(2) => crate::TweenValueKind::Vector3,
+            let source_shape = match self.source_shape {
+                Some(ValueShape::Vec2) => ValueShape::Vec2,
+                Some(ValueShape::Vec3) => ValueShape::Vec3,
                 _ => return Err(TweenError::TypeMismatch),
             };
             let source = source.decode()?;
@@ -242,11 +242,11 @@ impl WireTarget {
             }
             return Ok(TargetBinding::Channels {
                 source: Arc::new(source),
-                source_kind,
+                source_shape,
                 mask: self.mask.ok_or(TweenError::InvalidValue)?,
             });
         }
-        if self.mask.is_some() || self.source_kind.is_some() {
+        if self.mask.is_some() || self.source_shape.is_some() {
             return Err(TweenError::InvalidValue);
         }
         if let Some(adapter) = &self.adapter {
@@ -296,7 +296,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
         return Err(TweenError::InvalidComposition);
     }
     let wire: WireClip = serde_json::from_slice(bytes).map_err(|_| TweenError::InvalidComposition)?;
-    if wire.version != 1 || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
+    if wire.version != 2 || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
         return Err(TweenError::InvalidComposition);
     }
     let count = wire.nodes.len();
@@ -307,19 +307,10 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
         validate_time(node.at)?;
         validate_time(node.duration)?;
         validate_time(node.join_at)?;
-        let animation_fields = node.target.is_some()
-            || node.effect.is_some()
-            || node.value_kind.is_some()
-            || node.from.is_some()
-            || node.to.is_some();
+        let animation_fields =
+            node.target.is_some() || node.effect.is_some() || node.from.is_some() || node.to.is_some();
         let valid_shape = match node.kind {
-            0 => {
-                node.target.is_some()
-                    && node.value_kind.is_some()
-                    && node.to.is_some()
-                    && node.callback.is_none()
-                    && node.callback_name.is_none()
-            }
+            0 => node.target.is_some() && node.to.is_some() && node.callback.is_none() && node.callback_name.is_none(),
             1 => !animation_fields && node.callback.is_none() && node.callback_name.is_none(),
             2 => !animation_fields && (node.callback.is_some() ^ node.callback_name.is_some()) && node.duration == 0.0,
             3 => !animation_fields && node.callback.is_none() && node.callback_name.is_none() && node.duration == 0.0,
@@ -361,14 +352,16 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
         let content = match node.kind {
             0 => {
                 let target = node.target.as_ref().ok_or(TweenError::MissingBinding)?.decode()?;
-                let kind = node.value_kind.ok_or(TweenError::TypeMismatch)?;
-                if let TargetBinding::Channels { source_kind, mask, .. } = &target {
-                    let full = match source_kind {
-                        crate::TweenValueKind::Vector2 => 3,
-                        crate::TweenValueKind::Vector3 => 7,
+                let to = value_ops::validated(node.to.clone().ok_or(TweenError::InvalidValue)?)
+                    .ok_or(TweenError::InvalidValue)?;
+                let kind = to.shape();
+                if let TargetBinding::Channels { source_shape, mask, .. } = &target {
+                    let full = match source_shape {
+                        ValueShape::Vec2 => 3,
+                        ValueShape::Vec3 => 7,
                         _ => 0,
                     };
-                    if kind != 0
+                    if kind != ValueShape::Float
                         || full == 0
                         || *mask == 0
                         || mask & !full != 0
@@ -377,15 +370,16 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                         return Err(TweenError::TypeMismatch);
                     }
                 }
-                let to = TweenValue::from_components(kind, node.to.ok_or(TweenError::InvalidValue)?)
-                    .and_then(TweenValue::validated)
-                    .ok_or(TweenError::InvalidValue)?;
                 let from = node
                     .from
+                    .as_ref()
                     .map(|v| {
-                        TweenValue::from_components(kind, v)
-                            .and_then(TweenValue::validated)
-                            .ok_or(TweenError::InvalidValue)
+                        let parsed = value_ops::validated(v.clone()).ok_or(TweenError::InvalidValue)?;
+                        if parsed.shape() == kind {
+                            Ok(parsed)
+                        } else {
+                            Err(TweenError::TypeMismatch)
+                        }
                     })
                     .transpose()?;
                 let effect = node
@@ -393,12 +387,12 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
                     .as_ref()
                     .map(|effect| effect.decode(node.duration))
                     .transpose()?;
-                if effect.is_some() && (from.is_some() || kind == 4) {
+                if effect.is_some() && (from.is_some() || kind == ValueShape::Quat) {
                     return Err(TweenError::TypeMismatch);
                 }
                 ClipContent::To {
                     target,
-                    kind: to.kind(),
+                    kind,
                     from,
                     to,
                     duration: node.duration,

@@ -2496,16 +2496,6 @@ internal struct FfiShapePoint
 }
 
 #endif
-public enum TweenValueKind : byte
-{
-    Scalar = 0,
-    Vector2 = 1,
-    Vector3 = 2,
-    Vector4 = 3,
-    Quaternion = 4,
-    Color = 5,
-}
-
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted
@@ -2515,7 +2505,7 @@ internal struct FfiTweenCompleted
     public ulong Entity;
     public ulong CallbackId;
     public byte Invoke;
-    public byte ValueKind;
+    public byte ValueShape;
     public float ValueX;
     public float ValueY;
     public float ValueZ;
@@ -2539,7 +2529,7 @@ internal struct FfiTweenStart
     public uint ByteOffset;
     public byte Target;
     public byte Property;
-    public byte ValueKind;
+    public byte ValueShape;
     public byte Ease;
     public byte CycleMode;
     public byte Clock;
@@ -2759,6 +2749,23 @@ internal struct FfiColor
     public float G;
     public float B;
     public float A;
+}
+
+public enum ValueShape : byte
+{
+    Bool = 0,
+    Int = 1,
+    Float = 2,
+    Vec2 = 3,
+    Vec3 = 4,
+    Vec4 = 5,
+    Quat = 6,
+    Color = 7,
+    Length = 8,
+    Asset = 9,
+    Id = 10,
+    String = 11,
+    List = 12,
 }
 
 [StructLayout(LayoutKind.Sequential)]

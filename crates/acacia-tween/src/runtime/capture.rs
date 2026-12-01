@@ -1,12 +1,13 @@
 use super::playback::{Node, NodeContent, Playback};
-use crate::{TweenCycleMode, TweenOutcome, TweenValue};
+use crate::{TweenCycleMode, TweenOutcome};
 use acacia_ecs::World;
+use acacia_value::Value;
 use smallvec::SmallVec;
 
 pub(super) struct GroupOffset {
     pub group: usize,
-    pub from: Option<TweenValue>,
-    pub to: Option<TweenValue>,
+    pub from: Option<Value>,
+    pub to: Option<Value>,
 }
 
 #[derive(Clone, Copy)]

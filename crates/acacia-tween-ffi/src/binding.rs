@@ -7,19 +7,7 @@ use acacia_scripting_core::{
 };
 use acacia_scripting_core::{abi::ArgError, report};
 
-use acacia_tween::{TweenValueKind, typed_binding};
-
-fn kind(value: u8) -> Option<TweenValueKind> {
-    Some(match value {
-        0 => TweenValueKind::Scalar,
-        1 => TweenValueKind::Vector2,
-        2 => TweenValueKind::Vector3,
-        3 => TweenValueKind::Vector4,
-        4 => TweenValueKind::Quaternion,
-        5 => TweenValueKind::Color,
-        _ => return None,
-    })
-}
+use acacia_tween::typed_binding;
 
 unsafe fn path<'a>(bytes: *const u8, length: u32) -> Option<&'a str> {
     if length == 0 || length > 4096 {
@@ -45,16 +33,16 @@ pub unsafe extern "C" fn acacia_tween_binding_register(
     component: u32,
     bytes: *const u8,
     length: u32,
-    value_kind: u8,
+    value_shape: u8,
     offset: u32,
 ) -> StatusCode {
     super::error::boundary(|| {
         // SAFETY: forwarded caller guarantee; invalid length/null pointers are rejected.
-        let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
+        let (Some(path), Some(shape)) = (unsafe { path(bytes, length) }, crate::value_shape(value_shape)) else {
             return StatusCode::InvalidArgument;
         };
         write_world(|world| {
-            typed_binding::register_bytes(world, ComponentTypeId(component as usize), path, offset, kind).map_or_else(
+            typed_binding::register_bytes(world, ComponentTypeId(component as usize), path, offset, shape).map_or_else(
                 |error| {
                     super::error::status(error);
                     StatusCode::InvalidArgument
@@ -77,7 +65,7 @@ pub unsafe extern "C" fn acacia_tween_binding_resolve(
     component: u32,
     bytes: *const u8,
     length: u32,
-    value_kind: u8,
+    value_shape: u8,
     output: Out<'_, u32>,
 ) -> StatusCode {
     super::error::boundary(|| {
@@ -85,11 +73,11 @@ pub unsafe extern "C" fn acacia_tween_binding_resolve(
             return report("output", ArgError::Null { len: None });
         }
         // SAFETY: caller supplies length readable bytes for the call.
-        let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
+        let (Some(path), Some(shape)) = (unsafe { path(bytes, length) }, crate::value_shape(value_shape)) else {
             return StatusCode::InvalidArgument;
         };
         read_world(
-            |world| match typed_binding::resolve(world, ComponentTypeId(component as usize), path, kind) {
+            |world| match typed_binding::resolve(world, ComponentTypeId(component as usize), path, shape) {
                 Ok(field) => {
                     output.write(field.byte_offset);
                     StatusCode::Ok

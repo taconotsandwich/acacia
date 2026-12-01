@@ -3,11 +3,13 @@ use acacia_ecs::World;
 use glam::{Quat, Vec3};
 
 use crate::{
-    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, TweenValue,
+    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType,
     clip::ClipContent,
     runtime,
     target::{TargetBinding, TransformProperty},
+    value_ops,
 };
+use acacia_value::Value;
 
 /// Immediate playback conveniences over the same definitions clips prepare.
 pub struct Tween;
@@ -58,14 +60,14 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        let from = from.into_value().validated().ok_or(TweenError::InvalidValue)?;
+        let from = value_ops::validated(from.into_value()).ok_or(TweenError::InvalidValue)?;
         Self::start(world, target, Some(from), to, duration, settings)
     }
     #[inline(always)]
     fn start<T: TweenType>(
         world: &mut World,
         target: TweenTarget<T>,
-        from: Option<TweenValue>,
+        from: Option<Value>,
         to: T,
         duration: f64,
         settings: TweenSettings,
@@ -74,7 +76,7 @@ impl Tween {
             && property.is_local()
         {
             let to = ClipContent::animation_end(to, duration, &settings)?;
-            return runtime::play_local_transform(world, entity, property, T::KIND, from, to, settings, duration);
+            return runtime::play_local_transform(world, entity, property, T::SHAPE, from, to, settings, duration);
         }
         let content = ClipContent::animation(target, from, to, duration, &settings)?;
         runtime::play_node(world, content, settings, duration)
@@ -96,7 +98,7 @@ impl Tween {
             return Err(TweenError::MissingBinding);
         }
         let to = ClipContent::animation_end(to, duration, &settings)?;
-        runtime::play_local_transform(world, entity, property, T::KIND, None, to, settings, duration)
+        runtime::play_local_transform(world, entity, property, T::SHAPE, None, to, settings, duration)
     }
     pub fn position(
         world: &mut World,

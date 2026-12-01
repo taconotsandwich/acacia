@@ -2,7 +2,7 @@ use super::{
     capture::CaptureEvent,
     playback::{Node, NodeTime, Playback},
 };
-use crate::TweenValue;
+use acacia_value::Value;
 
 #[derive(Default)]
 pub(super) struct Storage {
@@ -11,7 +11,7 @@ pub(super) struct Storage {
     pub activation_order: Vec<usize>,
     pub times: Vec<Option<NodeTime>>,
     pub capture_order: Vec<CaptureEvent>,
-    pub ordered_writes: Vec<(usize, TweenValue, u32, usize)>,
+    pub ordered_writes: Vec<(usize, Value, u32, usize)>,
 }
 
 pub(super) struct StoragePool {
@@ -29,7 +29,7 @@ impl Storage {
             + self.activation_order.capacity() * size_of::<usize>()
             + self.times.capacity() * size_of::<Option<NodeTime>>()
             + self.capture_order.capacity() * size_of::<CaptureEvent>()
-            + self.ordered_writes.capacity() * size_of::<(usize, TweenValue, u32, usize)>()
+            + self.ordered_writes.capacity() * size_of::<(usize, Value, u32, usize)>()
     }
 }
 
@@ -54,7 +54,7 @@ impl StoragePool {
                     + size_of::<usize>()
                     + size_of::<Option<NodeTime>>()
                     + 2 * size_of::<CaptureEvent>()
-                    + size_of::<(usize, TweenValue, u32, usize)>()),
+                    + size_of::<(usize, Value, u32, usize)>()),
             ),
         }
     }

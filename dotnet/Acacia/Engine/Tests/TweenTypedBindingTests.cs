@@ -79,7 +79,10 @@ public sealed class TweenTypedBindingTests
             Assert.Equal(new Vector3(3), values.V3);
             Assert.Equal(new Vector4(0.5f), values.V4);
             Assert.True(Quaternion.Dot(Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.5f), values.Rotation) > 0.99999f);
-            Assert.Equal(new Color(0.5f, 0.5f, 0.5f, 0.5f), values.Tint);
+            Assert.Equal(0.735357f, values.Tint.R, 5);
+            Assert.Equal(0.735357f, values.Tint.G, 5);
+            Assert.Equal(0.735357f, values.Tint.B, 5);
+            Assert.Equal(0.5f, values.Tint.A);
             Assert.Equal(4, values.Inner.Amount);
             active.Pause();
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_remove_component(entity.Inner, new ComponentTypeId { Id = (UIntPtr)id }));

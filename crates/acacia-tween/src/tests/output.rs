@@ -17,7 +17,7 @@ fn undrained_output_transport_is_bounded_and_keeps_cleanup_and_restore_space() {
         )
         .unwrap();
         let target = TweenTarget::<f32>::from_output(crate::output::OutputTarget::new(
-            OutputState::new(TweenValue::F32(0.)).unwrap(),
+            OutputState::new(acacia_value::Value::from_f32(0.)).unwrap(),
             crate::output::OutputCallback::Managed(42),
         ));
         let clip = TweenClip::to(target, 1., 1., Default::default()).unwrap();

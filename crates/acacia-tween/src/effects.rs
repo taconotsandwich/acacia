@@ -1,7 +1,9 @@
 use crate::{
-    TweenClip, TweenError, TweenSettings, TweenTarget, TweenType, TweenValue,
+    TweenClip, TweenError, TweenSettings, TweenTarget, TweenType,
     clip::{ClipContent, ClipNode},
+    value_ops,
 };
+use acacia_value::Value;
 use std::sync::Arc;
 
 pub trait TweenEffectValue: TweenType {}
@@ -9,7 +11,7 @@ impl TweenEffectValue for f32 {}
 impl TweenEffectValue for glam::Vec2 {}
 impl TweenEffectValue for glam::Vec3 {}
 impl TweenEffectValue for glam::Vec4 {}
-impl TweenEffectValue for crate::TweenColor {}
+impl TweenEffectValue for acacia_core::Color {}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TweenShakeSettings {
@@ -50,20 +52,14 @@ impl Effect {
         Ok(())
     }
 
-    pub(crate) fn sample(
-        self,
-        baseline: TweenValue,
-        amplitude: TweenValue,
-        progress: f32,
-        duration: f64,
-    ) -> Option<TweenValue> {
-        if baseline.kind() != amplitude.kind() || matches!(baseline, TweenValue::Quat(_)) {
+    pub(crate) fn sample(self, baseline: &Value, amplitude: &Value, progress: f32, duration: f64) -> Option<Value> {
+        if baseline.shape() != amplitude.shape() || matches!(baseline, Value::Quat(_)) {
             return None;
         }
         // Effect endpoints are exact, including overshooting ease curves.
         let progress = f64::from(progress).clamp(0., 1.);
         if progress == 0. || progress == 1. || duration == 0. {
-            return Some(baseline);
+            return Some(baseline.clone());
         }
         let time = progress * duration;
         let wave = |channel| match self {
@@ -83,11 +79,11 @@ impl Effect {
                     * (-f64::from(s.damping) * time).exp()
             }
         };
-        let mut parts = baseline.components();
-        for (channel, (part, amplitude)) in parts.iter_mut().zip(amplitude.components()).enumerate() {
+        let mut parts = value_ops::components(baseline);
+        for (channel, (part, amplitude)) in parts.iter_mut().zip(value_ops::components(amplitude)).enumerate() {
             *part = (f64::from(*part) + f64::from(amplitude) * wave(channel as u32)) as f32;
         }
-        TweenValue::from_sample(baseline.kind() as u8, parts)
+        value_ops::from_sample(baseline.shape(), parts)
     }
 }
 
@@ -128,14 +124,14 @@ impl TweenEffects {
     ) -> Result<TweenClip, TweenError> {
         crate::error::validate_time(duration)?;
         effect.validate(duration)?;
-        let to = amplitude.into_value().validated().ok_or(TweenError::InvalidValue)?;
+        let to = value_ops::validated(amplitude.into_value()).ok_or(TweenError::InvalidValue)?;
         Ok(TweenClip {
             node: Arc::new(ClipNode {
                 prepared: Default::default(),
                 settings: TweenSettings::default(),
                 content: ClipContent::To {
                     target: target.binding,
-                    kind: T::KIND,
+                    kind: T::SHAPE,
                     from: None,
                     to,
                     duration,

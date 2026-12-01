@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use acacia_ecs::world::World;
+use acacia_value::ValueShape;
 use hashbrown::HashMap;
 
 use crate::{
     clip::{ClipCallback, NativeCallback},
     error::TweenError,
     target::{TargetBinding, TweenTarget, TweenType},
-    value::TweenValueKind,
 };
 
 #[derive(Clone)]
@@ -19,7 +19,7 @@ pub(crate) enum ResolvedCallback {
 
 #[derive(Clone, Default)]
 pub struct TweenBindings {
-    pub(crate) targets: HashMap<Arc<str>, (TweenValueKind, TargetBinding)>,
+    pub(crate) targets: HashMap<Arc<str>, (ValueShape, TargetBinding)>,
     pub(crate) callbacks: HashMap<Arc<str>, ResolvedCallback>,
 }
 
@@ -43,7 +43,7 @@ impl TweenBindings {
         if name.trim().is_empty() || !target.binding.is_concrete() {
             return Err(TweenError::MissingBinding);
         }
-        self.targets.insert(name, (T::KIND, target.binding));
+        self.targets.insert(name, (T::SHAPE, target.binding));
         Ok(self)
     }
 
@@ -61,20 +61,20 @@ impl TweenBindings {
         Ok(self)
     }
 
-    pub(crate) fn target(&self, target: &TargetBinding, kind: TweenValueKind) -> Result<TargetBinding, TweenError> {
+    pub(crate) fn target(&self, target: &TargetBinding, shape: ValueShape) -> Result<TargetBinding, TweenError> {
         match target {
             TargetBinding::Channels {
                 source,
-                source_kind,
+                source_shape,
                 mask,
             } => Ok(TargetBinding::Channels {
-                source: Arc::new(self.target(source, *source_kind)?),
-                source_kind: *source_kind,
+                source: Arc::new(self.target(source, *source_shape)?),
+                source_shape: *source_shape,
                 mask: *mask,
             }),
             TargetBinding::Named(name) => {
-                let (bound_kind, binding) = self.targets.get(name).ok_or(TweenError::MissingBinding)?;
-                if *bound_kind != kind {
+                let (bound_shape, binding) = self.targets.get(name).ok_or(TweenError::MissingBinding)?;
+                if *bound_shape != shape {
                     return Err(TweenError::TypeMismatch);
                 }
                 Ok(binding.clone())

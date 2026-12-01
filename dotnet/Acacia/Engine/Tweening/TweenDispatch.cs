@@ -111,7 +111,7 @@ internal static class TweenDispatch
                 try
                 {
                     if (entry.Output is not { } output) throw new InvalidOperationException("Invalid tween output registration.");
-                    output.Invoke(record.ValueKind, new(record.ValueX, record.ValueY, record.ValueZ, record.ValueW));
+                    output.Invoke(record.ValueShape, new(record.ValueX, record.ValueY, record.ValueZ, record.ValueW));
                 }
                 catch (Exception error) { state.Failed(entry.Owner, error); }
                 continue;

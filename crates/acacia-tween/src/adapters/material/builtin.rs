@@ -1,9 +1,10 @@
-use crate::{TweenError, TweenOutcome, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome, value_ops};
 use acacia_ecs::World;
 use acacia_material::{
     AlphaMode, LitMaterial, Material, MaterialIdentity, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_render3d::MaterialId;
+use acacia_value::{Value, ValueShape};
 
 #[derive(Debug)]
 pub(super) struct BuiltinTarget {
@@ -14,36 +15,36 @@ pub(super) struct BuiltinTarget {
 
 #[derive(Debug)]
 struct Field {
-    read: fn(&dyn Material) -> Option<TweenValue>,
-    write: fn(&mut dyn Material, TweenValue) -> Option<()>,
+    read: fn(&dyn Material) -> Option<Value>,
+    write: fn(&mut dyn Material, Value) -> Option<()>,
     offset: u64,
     bytes: u64,
-    kind: TweenValueKind,
+    shape: ValueShape,
     rgb: bool,
 }
 
 trait FieldValue: Sized {
-    const KIND: TweenValueKind;
+    const SHAPE: ValueShape;
     const RGB: bool = false;
-    fn read(self) -> TweenValue;
-    fn decode(value: TweenValue) -> Option<Self>;
+    fn read(self) -> Value;
+    fn decode(value: Value) -> Option<Self>;
 }
 impl FieldValue for f32 {
-    const KIND: TweenValueKind = TweenValueKind::Scalar;
-    fn read(self) -> TweenValue {
-        TweenValue::F32(self)
+    const SHAPE: ValueShape = ValueShape::Float;
+    fn read(self) -> Value {
+        Value::from_f32(self)
     }
-    fn decode(value: TweenValue) -> Option<Self> {
-        if let TweenValue::F32(v) = value { Some(v) } else { None }
+    fn decode(value: Value) -> Option<Self> {
+        value.as_finite_f32()
     }
 }
 impl FieldValue for [f32; 4] {
-    const KIND: TweenValueKind = TweenValueKind::Vector4;
-    fn read(self) -> TweenValue {
-        TweenValue::Vec4(self.into())
+    const SHAPE: ValueShape = ValueShape::Vec4;
+    fn read(self) -> Value {
+        Value::Vec4(self.into())
     }
-    fn decode(value: TweenValue) -> Option<Self> {
-        if let TweenValue::Vec4(v) = value {
+    fn decode(value: Value) -> Option<Self> {
+        if let Value::Vec4(v) = value {
             Some(v.to_array())
         } else {
             None
@@ -51,13 +52,13 @@ impl FieldValue for [f32; 4] {
     }
 }
 impl FieldValue for [f32; 3] {
-    const KIND: TweenValueKind = TweenValueKind::Vector4;
+    const SHAPE: ValueShape = ValueShape::Vec4;
     const RGB: bool = true;
-    fn read(self) -> TweenValue {
-        TweenValue::Vec4(glam::Vec3::from(self).extend(1.))
+    fn read(self) -> Value {
+        Value::Vec4(glam::Vec3::from(self).extend(1.))
     }
-    fn decode(value: TweenValue) -> Option<Self> {
-        if let TweenValue::Vec4(v) = value {
+    fn decode(value: Value) -> Option<Self> {
+        if let Value::Vec4(v) = value {
             (v.w == 1.).then(|| v.truncate().to_array())
         } else {
             None
@@ -65,14 +66,14 @@ impl FieldValue for [f32; 3] {
     }
 }
 impl FieldValue for AlphaMode {
-    const KIND: TweenValueKind = TweenValueKind::Scalar;
-    fn read(self) -> TweenValue {
-        TweenValue::F32(match self {
-            Self::Cutoff(v) => v,
-            _ => f32::NAN,
+    const SHAPE: ValueShape = ValueShape::Float;
+    fn read(self) -> Value {
+        Value::Float(match self {
+            Self::Cutoff(v) => f64::from(v),
+            _ => f64::NAN,
         })
     }
-    fn decode(value: TweenValue) -> Option<Self> {
+    fn decode(value: Value) -> Option<Self> {
         f32::decode(value).map(Self::Cutoff)
     }
 }
@@ -87,7 +88,7 @@ macro_rules! field {
             },
             offset: std::mem::offset_of!($material, $field) as u64,
             bytes: std::mem::size_of::<$value>() as u64,
-            kind: <$value>::KIND,
+            shape: <$value>::SHAPE,
             rgb: <$value>::RGB,
         }
     };
@@ -105,7 +106,7 @@ macro_rules! fields {
 }
 
 impl BuiltinTarget {
-    pub(super) fn resolve(world: &World, id: MaterialId, name: &str, kind: TweenValueKind) -> Result<Self, TweenError> {
+    pub(super) fn resolve(world: &World, id: MaterialId, name: &str, shape: ValueShape) -> Result<Self, TweenError> {
         let store = world
             .get_resource::<MaterialStore>()
             .ok_or(TweenError::MissingBinding)?;
@@ -127,10 +128,10 @@ impl BuiltinTarget {
         } else {
             return Err(TweenError::MissingBinding);
         };
-        if field.kind != kind {
+        if field.shape != shape {
             return Err(TweenError::TypeMismatch);
         }
-        if (field.read)(material).and_then(TweenValue::validated).is_none() {
+        if (field.read)(material).and_then(value_ops::validated).is_none() {
             return Err(TweenError::MissingBinding);
         }
         Ok(Self {
@@ -157,24 +158,24 @@ impl BuiltinTarget {
             Err(TweenOutcome::TargetDestroyed)
         }
     }
-    pub(super) fn accepts(&self, value: TweenValue) -> bool {
-        value.kind() == self.field.kind
-            && value.validated().is_some()
-            && (!self.field.rgb || matches!(value, TweenValue::Vec4(v) if v.w == 1.))
+    pub(super) fn accepts(&self, value: Value) -> bool {
+        value.shape() == self.field.shape
+            && (!self.field.rgb || matches!(value, Value::Vec4(v) if v.w == 1.))
+            && value_ops::validated(value).is_some()
     }
     pub(super) fn range(&self) -> (u64, u64) {
         (self.field.offset, self.field.bytes)
     }
-    pub(super) fn read(&self, world: &World, id: MaterialId) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn read(&self, world: &World, id: MaterialId) -> Result<Value, TweenOutcome> {
         let store = world
             .get_resource::<MaterialStore>()
             .ok_or(TweenOutcome::TargetDestroyed)?;
         self.validate(&store, id)?;
         (self.field.read)(store.material(id).ok_or(TweenOutcome::TargetDestroyed)?)
-            .and_then(TweenValue::validated)
+            .and_then(value_ops::validated)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
-    pub(super) fn write(&self, world: &mut World, id: MaterialId, value: TweenValue) -> Result<(), TweenOutcome> {
+    pub(super) fn write(&self, world: &mut World, id: MaterialId, value: Value) -> Result<(), TweenOutcome> {
         let store = world
             .get_resource_mut::<MaterialStore>()
             .ok_or(TweenOutcome::TargetDestroyed)?;
@@ -183,7 +184,7 @@ impl BuiltinTarget {
         // Alpha-mode changes invalidate an alpha-cutoff binding instead of
         // silently switching an opaque or blended material to cutoff mode.
         (self.field.read)(material)
-            .and_then(TweenValue::validated)
+            .and_then(value_ops::validated)
             .ok_or(TweenOutcome::BindingInvalidated)?;
         (self.field.write)(material, value).ok_or(TweenOutcome::BindingInvalidated)?;
         if self.update_lobes {

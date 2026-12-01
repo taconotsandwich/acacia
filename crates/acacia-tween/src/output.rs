@@ -1,5 +1,6 @@
-use crate::{TweenError, TweenTarget, TweenType, TweenValue, value::TweenValueKind};
+use crate::{TweenError, TweenTarget, TweenType, value_ops};
 use acacia_ecs::World;
+use acacia_value::{Value, ValueShape};
 use std::sync::{
     Arc,
     atomic::{AtomicU32, AtomicU64, Ordering},
@@ -15,24 +16,24 @@ static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
 /// lock; only the world thread writes, so readers never see a mixed value.
 pub struct OutputState {
     pub id: u64,
-    kind: TweenValueKind,
+    kind: ValueShape,
     components: [AtomicU32; 4],
 }
 impl OutputState {
-    pub fn new(value: TweenValue) -> Result<Arc<Self>, TweenError> {
-        let value = value.validated().ok_or(TweenError::InvalidValue)?;
+    pub fn new(value: Value) -> Result<Arc<Self>, TweenError> {
+        let value = value_ops::validated(value).ok_or(TweenError::InvalidValue)?;
         let id = NEXT_OUTPUT
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map_err(|_| TweenError::CapacityExceeded)?;
         Ok(Arc::new(Self {
             id,
-            kind: value.kind(),
-            components: value.components().map(|part| AtomicU32::new(part.to_bits())),
+            kind: value.shape(),
+            components: value_ops::components(&value).map(|part| AtomicU32::new(part.to_bits())),
         }))
     }
     #[inline]
-    pub fn read(&self) -> TweenValue {
-        TweenValue::from_stored(
+    pub fn read(&self) -> Value {
+        value_ops::from_stored(
             self.kind,
             core::array::from_fn(|i| f32::from_bits(self.components[i].load(Ordering::Relaxed))),
         )
@@ -46,7 +47,7 @@ impl OutputState {
     }
 }
 
-pub(crate) type OutputFunction = Arc<dyn Fn(&mut World, TweenValue) + Send + Sync>;
+pub(crate) type OutputFunction = Arc<dyn Fn(&mut World, Value) + Send + Sync>;
 #[derive(Clone)]
 pub(crate) enum OutputCallback {
     Native(OutputFunction),

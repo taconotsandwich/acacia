@@ -28,9 +28,9 @@ fn make_world(capacity: u32) -> World {
     world
 }
 fn position(entity: Entity) -> serde_json::Value {
-    serde_json::json!({"version":1,"nodes":[{"parent":-1,"at":0,"kind":0,"duration":1,
+    serde_json::json!({"version":2,"nodes":[{"parent":-1,"at":0,"kind":0,"duration":1,
         "settings":{"ease":0,"cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,"clock":2,"update_phase":0,"conflict":0},
-        "target":{"entity":ffi_entity(entity).0,"transform":1},"value_kind":2,"to":[10,0,0,0]}]})
+        "target":{"entity":ffi_entity(entity).0,"transform":1},"to":{"vec3":[10,0,0]}}]})
 }
 
 struct Lease(*mut u8);
@@ -102,7 +102,7 @@ fn drain() -> Vec<acacia_tween_ffi::TweenCompletedFfi> {
             entity: 0,
             callback_id: 0,
             invoke: 0,
-            value_kind: 0,
+            value_shape: 0,
             value_x: 0.,
             value_y: 0.,
             value_z: 0.,

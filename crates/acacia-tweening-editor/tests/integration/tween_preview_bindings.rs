@@ -1,7 +1,8 @@
 use acacia_ecs::World;
-use acacia_tween::{TweenClip, TweenPreview, TweenTarget, TweenValueKind};
+use acacia_tween::{TweenClip, TweenPreview, TweenTarget};
 use acacia_tweening_editor::tween_preview::bindings::resolve_bindings;
 use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
+use acacia_value::ValueShape;
 
 fn binding(name: &str, target: TweenPreviewTarget) -> TweenPreviewBinding {
     TweenPreviewBinding {
@@ -58,7 +59,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
         TweenPreviewTarget::Ui {
             element: "box".into(),
             property: "opacity".into(),
-            kind: TweenValueKind::Scalar,
+            kind: ValueShape::Float,
         },
     )];
     let bindings = resolve_bindings(&app.world, &descriptions, |_| Some(node)).unwrap();
@@ -100,7 +101,7 @@ fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
                 TweenPreviewTarget::Ui {
                     element: "missing".into(),
                     property: "opacity".into(),
-                    kind: TweenValueKind::Scalar
+                    kind: ValueShape::Float
                 }
             )],
             |_| Some(node)

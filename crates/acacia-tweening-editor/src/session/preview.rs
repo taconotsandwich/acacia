@@ -7,7 +7,8 @@ use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, SessionDomain,
 };
 use acacia_editor::state::{InspectorField, TimelinePanelView};
-use acacia_tween::{TweenClip, TweenValueKind};
+use acacia_tween::TweenClip;
+use acacia_value::ValueShape;
 
 use crate::project::{self, TweenPreviewAsset};
 use crate::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
@@ -82,7 +83,7 @@ pub(super) fn set_tween_preview_field(
     }
 }
 
-fn preview_binding(session: &EditorSession, asset: &str, name: &str, kind: TweenValueKind) -> TweenPreviewBinding {
+fn preview_binding(session: &EditorSession, asset: &str, name: &str, kind: ValueShape) -> TweenPreviewBinding {
     session
         .domain::<TweenPreviewBindings>()
         .and_then(|bindings| bindings.0.get(asset))

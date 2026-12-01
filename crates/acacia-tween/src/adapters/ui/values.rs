@@ -16,94 +16,103 @@ pub(super) enum Shape {
     Radians,
     Position,
     Scale,
-    Color,
+    Color { linear: bool },
 }
 impl Shape {
-    pub(super) fn restoration_token(self) -> TweenValue {
+    pub(super) fn restoration_token(self) -> Value {
         match self {
-            Self::Number | Self::Pixels | Self::Radians => TweenValue::F32(0.),
-            Self::Position | Self::Scale => TweenValue::Vec2(Vec2::ZERO),
-            Self::Color => TweenValue::Vec4(Vec4::ZERO),
+            Self::Number | Self::Pixels | Self::Radians => Value::from_f32(0.),
+            Self::Position | Self::Scale => Value::Vec2(Vec2::ZERO),
+            Self::Color { linear: true } => Value::Vec4(Vec4::ZERO),
+            Self::Color { linear: false } => Value::Color(acacia_core::Color::CLEAR),
         }
     }
 
-    pub(super) fn resolve(property: UiPropertyId, kind: TweenValueKind) -> Result<Self, TweenError> {
+    pub(super) fn resolve(property: UiPropertyId, shape: ValueShape) -> Result<Self, TweenError> {
         let row = descriptor(property).ok_or(TweenError::MissingBinding)?;
         let kinds = row.value_kinds();
         let has = |kind| kinds.contains(&kind);
-        match kind {
-            TweenValueKind::Scalar if has(UiPropertyValueKind::LengthPercentage) => Ok(Self::Pixels),
-            TweenValueKind::Scalar if has(UiPropertyValueKind::Number) => Ok(Self::Number),
-            TweenValueKind::Scalar if has(UiPropertyValueKind::Angle) => Ok(Self::Radians),
-            TweenValueKind::Vector2 if property == CssProperty::Scale(Default::default()).id() => Ok(Self::Scale),
-            TweenValueKind::Vector2 if has(UiPropertyValueKind::Position2) => Ok(Self::Position),
-            TweenValueKind::Vector4 if has(UiPropertyValueKind::Color) => Ok(Self::Color),
+        match shape {
+            ValueShape::Float if has(UiPropertyValueKind::LengthPercentage) => Ok(Self::Pixels),
+            ValueShape::Float if has(UiPropertyValueKind::Number) => Ok(Self::Number),
+            ValueShape::Float if has(UiPropertyValueKind::Angle) => Ok(Self::Radians),
+            ValueShape::Vec2 if property == CssProperty::Scale(Default::default()).id() => Ok(Self::Scale),
+            ValueShape::Vec2 if has(UiPropertyValueKind::Position2) => Ok(Self::Position),
+            ValueShape::Vec4 if has(UiPropertyValueKind::Color) => Ok(Self::Color { linear: true }),
+            ValueShape::Color if has(UiPropertyValueKind::Color) => Ok(Self::Color { linear: false }),
             _ => Err(TweenError::TypeMismatch),
         }
     }
     // Easing may overshoot a valid endpoint. CSS's bounded values saturate;
     // reaching a bound does not invalidate the element or retire playback.
-    pub(super) fn sampled_declaration(self, property: UiPropertyId, value: TweenValue) -> Option<CssProperty> {
-        let value = match value.validated()? {
-            TweenValue::Vec4(v) => TweenValue::Vec4(v.clamp(Vec4::ZERO, Vec4::ONE)),
-            TweenValue::F32(v) => TweenValue::F32(match descriptor(property)?.name() {
-                "opacity" => v.clamp(0., 1.),
-                "font-weight" => v.clamp(1., 1000.),
-                "aspect-ratio" => v.max(f32::MIN_POSITIVE),
-                "width"
-                | "height"
-                | "min-width"
-                | "max-width"
-                | "min-height"
-                | "max-height"
-                | "flex-grow"
-                | "flex-shrink"
-                | "flex-basis"
-                | "row-gap"
-                | "column-gap"
-                | "padding-top"
-                | "padding-right"
-                | "padding-bottom"
-                | "padding-left"
-                | "border-top-width"
-                | "border-right-width"
-                | "border-bottom-width"
-                | "border-left-width"
-                | "border-top-left-radius"
-                | "border-top-right-radius"
-                | "border-bottom-left-radius"
-                | "border-bottom-right-radius"
-                | "font-size"
-                | "line-height"
-                | "text-decoration-thickness"
-                | "outline-width" => v.max(0.),
-                _ => v,
-            }),
+    pub(super) fn sampled_declaration(self, property: UiPropertyId, value: Value) -> Option<CssProperty> {
+        let value = match value_ops::validated(value)? {
+            Value::Vec4(v) => Value::Vec4(v.clamp(Vec4::ZERO, Vec4::ONE)),
+            ref v @ Value::Color(_) => value_ops::saturated(v),
+            Value::Float(v) => {
+                let v = v as f32;
+                Value::from_f32(match descriptor(property)?.name() {
+                    "opacity" => v.clamp(0., 1.),
+                    "font-weight" => v.clamp(1., 1000.),
+                    "aspect-ratio" => v.max(f32::MIN_POSITIVE),
+                    "width"
+                    | "height"
+                    | "min-width"
+                    | "max-width"
+                    | "min-height"
+                    | "max-height"
+                    | "flex-grow"
+                    | "flex-shrink"
+                    | "flex-basis"
+                    | "row-gap"
+                    | "column-gap"
+                    | "padding-top"
+                    | "padding-right"
+                    | "padding-bottom"
+                    | "padding-left"
+                    | "border-top-width"
+                    | "border-right-width"
+                    | "border-bottom-width"
+                    | "border-left-width"
+                    | "border-top-left-radius"
+                    | "border-top-right-radius"
+                    | "border-bottom-left-radius"
+                    | "border-bottom-right-radius"
+                    | "font-size"
+                    | "line-height"
+                    | "text-decoration-thickness"
+                    | "outline-width" => v.max(0.),
+                    _ => v,
+                })
+            }
             value => value,
         };
         self.declaration(property, value)
     }
 
-    pub(super) fn declaration(self, property: UiPropertyId, value: TweenValue) -> Option<CssProperty> {
-        let value = value.validated()?;
+    pub(super) fn declaration(self, property: UiPropertyId, value: Value) -> Option<CssProperty> {
+        let value = value_ops::validated(value)?;
         let data = match (self, value) {
-            (Self::Number, TweenValue::F32(value)) => UiPropertyValueData::Number(f64::from(value)),
-            (Self::Pixels, TweenValue::F32(value)) => {
-                UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))
+            (Self::Number, Value::Float(value)) => UiPropertyValueData::Number(value),
+            (Self::Pixels, Value::Float(value)) => {
+                UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value as f32))
             }
-            (Self::Radians, TweenValue::F32(value)) => UiPropertyValueData::Angle(UiAngle::radians(value)),
-            (Self::Position, TweenValue::Vec2(value)) => UiPropertyValueData::Position2(UiPosition2 {
+            (Self::Radians, Value::Float(value)) => UiPropertyValueData::Angle(UiAngle::radians(value as f32)),
+            (Self::Position, Value::Vec2(value)) => UiPropertyValueData::Position2(UiPosition2 {
                 x: UiLengthPercentage::px(value.x),
                 y: UiLengthPercentage::px(value.y),
             }),
-            (Self::Scale, TweenValue::Vec2(value)) => {
+            (Self::Scale, Value::Vec2(value)) => {
                 return Some(CssProperty::Scale(acacia_ui_style::transform::Scale {
                     x: value.x,
                     y: value.y,
                 }));
             }
-            (Self::Color, TweenValue::Vec4(value)) => {
+            (Self::Color { linear: true }, Value::Vec4(value)) => {
                 UiPropertyValueData::Color(acacia_ui_paint::linear_to_srgb(value.to_array()))
+            }
+            (Self::Color { linear: false }, Value::Color(value)) => {
+                UiPropertyValueData::Color([value.r, value.g, value.b, value.a])
             }
             _ => return None,
         };
@@ -149,15 +158,15 @@ impl Shape {
         element: UiElementId,
         property: UiPropertyId,
         metrics: Option<&acacia_ui_paint::UiImageMetrics>,
-    ) -> Option<TweenValue> {
+    ) -> Option<Value> {
         let index = state.resolve(element).ok()?;
         let style = state.style(index);
         let parsed = descriptor(property)?.computed_declaration(style)?;
         match self {
-            Self::Number | Self::Pixels | Self::Radians => scalar(state, index, style, &parsed).map(TweenValue::F32),
-            Self::Scale => Some(TweenValue::Vec2(Vec2::new(style.scale.x, style.scale.y))),
-            Self::Position => geometry::position(state, index, &parsed, metrics).map(TweenValue::Vec2),
-            Self::Color => {
+            Self::Number | Self::Pixels | Self::Radians => scalar(state, index, style, &parsed).map(Value::from_f32),
+            Self::Scale => Some(Value::Vec2(Vec2::new(style.scale.x, style.scale.y))),
+            Self::Position => geometry::position(state, index, &parsed, metrics).map(Value::Vec2),
+            Self::Color { linear } => {
                 let color = match parsed {
                     CssProperty::Color(v)
                     | CssProperty::BackgroundColor(v)
@@ -168,9 +177,15 @@ impl Shape {
                     CssProperty::OutlineColor(v) | CssProperty::TextDecorationColor(v) => v.resolve(style.color),
                     _ => return None,
                 };
-                Some(TweenValue::Vec4(Vec4::from(acacia_ui_paint::srgb_to_linear([
-                    color.r, color.g, color.b, color.a,
-                ]))))
+                if linear {
+                    Some(Value::Vec4(Vec4::from(acacia_ui_paint::srgb_to_linear([
+                        color.r, color.g, color.b, color.a,
+                    ]))))
+                } else {
+                    Some(Value::Color(acacia_core::Color::new(
+                        color.r, color.g, color.b, color.a,
+                    )))
+                }
             }
         }
     }

@@ -31,8 +31,8 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
         let node = &mut data["nodes"][0];
         node["target"] = json!({"adapter":{"kind":"audio_volume","voice":voice.0}});
         match case {
-            0 => node["value_kind"] = json!(1),
-            1 => node["to"] = json!([-1., 0., 0., 0.]),
+            0 => node["to"] = json!({"vec2": [0.0, 0.0]}),
+            1 => node["to"] = json!({"float": -1.0}),
             2 => node["target"]["entity"] = json!(1_u64 << 32),
             3 => node["target"]["name"] = json!("ambiguous"),
             _ => node["target"]["adapter"]["voice"] = json!(u32::MAX),

@@ -58,7 +58,7 @@ fn compose(
         ),
         "Color" => TweenClip::to(
             TweenTarget::named("color").map_err(invalid)?,
-            acacia_tween::TweenColor::WHITE,
+            acacia_core::Color::WHITE,
             1.,
             Default::default(),
         ),

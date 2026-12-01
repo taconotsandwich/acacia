@@ -3,7 +3,8 @@ use std::collections::HashSet;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_tween::target::TransformProperty;
-use acacia_tween::{TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType, TweenValueKind};
+use acacia_tween::{TweenBinding, TweenBindings, TweenError, TweenTarget, TweenType};
+use acacia_value::ValueShape;
 use glam::{Quat, Vec2, Vec3, Vec4};
 
 use super::{TweenPreviewBinding, TweenPreviewTarget};
@@ -93,12 +94,13 @@ fn bind(
                 };
             }
             match kind {
-                TweenValueKind::Scalar => component!(f32),
-                TweenValueKind::Vector2 => component!(Vec2),
-                TweenValueKind::Vector3 => component!(Vec3),
-                TweenValueKind::Vector4 => component!(Vec4),
-                TweenValueKind::Quaternion => component!(Quat),
-                TweenValueKind::Color => component!(acacia_tween::TweenColor),
+                ValueShape::Float => component!(f32),
+                ValueShape::Vec2 => component!(Vec2),
+                ValueShape::Vec3 => component!(Vec3),
+                ValueShape::Vec4 => component!(Vec4),
+                ValueShape::Quat => component!(Quat),
+                ValueShape::Color => component!(acacia_core::Color),
+                _ => return Err(TweenError::TypeMismatch),
             };
         }
         TweenPreviewTarget::Ui {
@@ -114,19 +116,19 @@ fn bind(
             let element = document.element_handle(element).ok_or(TweenError::MissingBinding)?;
             let property = acacia_ui_style::longhand_id(property).ok_or(TweenError::MissingBinding)?;
             match kind {
-                TweenValueKind::Scalar => {
+                ValueShape::Float => {
                     bindings.bind_target(name, TweenTarget::ui_float(entity, element, property)?)?;
                 }
-                TweenValueKind::Vector2 => {
+                ValueShape::Vec2 => {
                     bindings.bind_target(name, TweenTarget::ui_vector2(entity, element, property)?)?;
                 }
-                TweenValueKind::Vector4 => {
+                ValueShape::Vec4 => {
                     bindings.bind_target(name, TweenTarget::<Vec4>::ui_color(entity, element, property)?)?;
                 }
-                TweenValueKind::Color => {
+                ValueShape::Color => {
                     bindings.bind_target(
                         name,
-                        TweenTarget::<acacia_tween::TweenColor>::ui_color(entity, element, property)?,
+                        TweenTarget::<acacia_core::Color>::ui_color(entity, element, property)?,
                     )?;
                 }
                 _ => return Err(TweenError::TypeMismatch),

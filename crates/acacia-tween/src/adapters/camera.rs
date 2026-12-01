@@ -1,7 +1,8 @@
 use super::AdapterTarget;
-use crate::{TweenError, TweenOutcome, TweenTarget, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
+use acacia_value::{Value, ValueShape};
 
 impl TweenTarget<f32> {
     /// Vertical perspective field of view, in radians.
@@ -46,8 +47,8 @@ pub(crate) struct CameraTarget {
 }
 
 impl CameraTarget {
-    pub(super) fn resolve(world: &World, entity: u64, fov: bool, kind: TweenValueKind) -> Result<Self, TweenError> {
-        if kind != TweenValueKind::Scalar {
+    pub(super) fn resolve(world: &World, entity: u64, fov: bool, shape: ValueShape) -> Result<Self, TweenError> {
+        if shape != ValueShape::Float {
             return Err(TweenError::TypeMismatch);
         }
         let entity = Entity::new(entity as u32, (entity >> 32) as u32);
@@ -85,11 +86,11 @@ impl CameraTarget {
         Err(TweenError::MissingBinding)
     }
 
-    pub(super) fn accepts(&self, value: TweenValue) -> bool {
-        let TweenValue::F32(value) = value else {
+    pub(super) fn accepts(&self, value: Value) -> bool {
+        let Some(value) = value.as_finite_f32() else {
             return false;
         };
-        let valid = value.is_finite() && value > 0.;
+        let valid = value > 0.;
         #[cfg(feature = "camera-3d")]
         if matches!(self.property, CameraProperty::FieldOfView) {
             return valid && value < core::f32::consts::PI;
@@ -97,7 +98,7 @@ impl CameraTarget {
         valid
     }
 
-    pub(super) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         if !world.is_alive(self.entity) {
             return Err(TweenOutcome::TargetDestroyed);
         }
@@ -143,22 +144,19 @@ impl CameraTarget {
                 }
             }
         };
-        let value = TweenValue::F32(value);
-        if self.accepts(value) {
+        let value = Value::from_f32(value);
+        if self.accepts(value.clone()) {
             Ok(value)
         } else {
             Err(TweenOutcome::BindingInvalidated)
         }
     }
 
-    pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+    pub(super) fn write(&self, world: &mut World, value: Value) -> Result<(), TweenOutcome> {
         self.read(world)?;
-        let TweenValue::F32(value) = value else {
+        let Some(value) = value.as_finite_f32() else {
             return Err(TweenOutcome::BindingInvalidated);
         };
-        if !value.is_finite() {
-            return Err(TweenOutcome::BindingInvalidated);
-        }
         // Explicit endpoints stay strict; finite easing overshoot saturates.
         let value = value.max(f32::MIN_POSITIVE);
         match self.property {

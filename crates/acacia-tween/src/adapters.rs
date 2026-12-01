@@ -1,5 +1,6 @@
-use crate::{TweenError, TweenOutcome, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome};
 use acacia_ecs::World;
+use acacia_value::{Value, ValueShape};
 
 #[cfg(feature = "audio")]
 mod audio;
@@ -53,7 +54,7 @@ pub(crate) enum ResolvedAdapter {
 }
 
 impl ResolvedAdapter {
-    pub(crate) fn new(world: &World, target: &AdapterTarget, kind: TweenValueKind) -> Result<Self, TweenError> {
+    pub(crate) fn new(world: &World, target: &AdapterTarget, shape: ValueShape) -> Result<Self, TweenError> {
         match target {
             AdapterTarget::Ui {
                 entity,
@@ -63,11 +64,11 @@ impl ResolvedAdapter {
             } => {
                 #[cfg(feature = "ui")]
                 {
-                    ui::UiTarget::resolve(world, *entity, *slot, *generation, *property, kind).map(Self::Ui)
+                    ui::UiTarget::resolve(world, *entity, *slot, *generation, *property, shape).map(Self::Ui)
                 }
                 #[cfg(not(feature = "ui"))]
                 {
-                    let _ = (world, entity, slot, generation, property, kind);
+                    let _ = (world, entity, slot, generation, property, shape);
                     Err(TweenError::MissingBinding)
                 }
             }
@@ -78,22 +79,22 @@ impl ResolvedAdapter {
             } => {
                 #[cfg(feature = "material")]
                 {
-                    material::MaterialTarget::resolve(world, *id_lo, *id_hi, parameter, kind).map(Self::Material)
+                    material::MaterialTarget::resolve(world, *id_lo, *id_hi, parameter, shape).map(Self::Material)
                 }
                 #[cfg(not(feature = "material"))]
                 {
-                    let _ = (world, id_lo, id_hi, parameter, kind);
+                    let _ = (world, id_lo, id_hi, parameter, shape);
                     Err(TweenError::MissingBinding)
                 }
             }
             AdapterTarget::AudioVolume { .. } | AdapterTarget::AudioPitch { .. } => {
                 #[cfg(feature = "audio")]
                 {
-                    audio::AudioTarget::resolve(world, target, kind).map(Self::Audio)
+                    audio::AudioTarget::resolve(world, target, shape).map(Self::Audio)
                 }
                 #[cfg(not(feature = "audio"))]
                 {
-                    let _ = (world, kind);
+                    let _ = (world, shape);
                     Err(TweenError::MissingBinding)
                 }
             }
@@ -104,13 +105,13 @@ impl ResolvedAdapter {
                         world,
                         *entity,
                         matches!(target, AdapterTarget::CameraFieldOfView { .. }),
-                        kind,
+                        shape,
                     )
                     .map(Self::Camera)
                 }
                 #[cfg(not(any(feature = "camera-2d", feature = "camera-3d")))]
                 {
-                    let _ = (world, entity, kind);
+                    let _ = (world, entity, shape);
                     Err(TweenError::MissingBinding)
                 }
             }
@@ -126,7 +127,7 @@ impl ResolvedAdapter {
         }
     }
 
-    pub(crate) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub(crate) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         match self {
             #[cfg(feature = "ui")]
             Self::Ui(target) => target.read(world),
@@ -150,7 +151,7 @@ impl ResolvedAdapter {
         }
     }
 
-    pub(crate) fn accepts(&self, value: TweenValue) -> bool {
+    pub(crate) fn accepts(&self, value: Value) -> bool {
         match self {
             #[cfg(feature = "ui")]
             Self::Ui(target) => target.accepts(value),
@@ -174,7 +175,7 @@ impl ResolvedAdapter {
         }
     }
 
-    pub(crate) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+    pub(crate) fn write(&self, world: &mut World, value: Value) -> Result<(), TweenOutcome> {
         match self {
             #[cfg(feature = "ui")]
             Self::Ui(target) => target.write(world, value),

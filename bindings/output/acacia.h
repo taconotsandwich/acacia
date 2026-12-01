@@ -393,14 +393,6 @@ typedef uint8_t acacia_body_type2_d;
 #define ACACIA_BODY_TYPE2_D_KINEMATIC 1
 #define ACACIA_BODY_TYPE2_D_STATIC 2
 
-typedef uint8_t acacia_tween_value_kind;
-#define ACACIA_TWEEN_VALUE_KIND_SCALAR 0
-#define ACACIA_TWEEN_VALUE_KIND_VECTOR2 1
-#define ACACIA_TWEEN_VALUE_KIND_VECTOR3 2
-#define ACACIA_TWEEN_VALUE_KIND_VECTOR4 3
-#define ACACIA_TWEEN_VALUE_KIND_QUATERNION 4
-#define ACACIA_TWEEN_VALUE_KIND_COLOR 5
-
 typedef uint8_t acacia_tween_error;
 #define ACACIA_TWEEN_ERROR_INVALID_TIME 0
 #define ACACIA_TWEEN_ERROR_INVALID_VALUE 1
@@ -1855,7 +1847,7 @@ struct acacia_tween_completed_ffi {
     uint64_t entity;
     uint64_t callback_id;
     uint8_t invoke;
-    uint8_t value_kind;
+    uint8_t value_shape;
     float value_x;
     float value_y;
     float value_z;
@@ -1876,7 +1868,7 @@ struct acacia_tween_start_ffi {
     uint32_t byte_offset;
     uint8_t target;
     uint8_t property;
-    uint8_t value_kind;
+    uint8_t value_shape;
     uint8_t ease;
     uint8_t cycle_mode;
     uint8_t clock;
@@ -2549,6 +2541,21 @@ struct acacia_particle {
     float rotation;
     float angular_velocity;
 };
+
+typedef uint8_t acacia_value_shape;
+#define ACACIA_VALUE_SHAPE_BOOL 0
+#define ACACIA_VALUE_SHAPE_INT 1
+#define ACACIA_VALUE_SHAPE_FLOAT 2
+#define ACACIA_VALUE_SHAPE_VEC2 3
+#define ACACIA_VALUE_SHAPE_VEC3 4
+#define ACACIA_VALUE_SHAPE_VEC4 5
+#define ACACIA_VALUE_SHAPE_QUAT 6
+#define ACACIA_VALUE_SHAPE_COLOR 7
+#define ACACIA_VALUE_SHAPE_LENGTH 8
+#define ACACIA_VALUE_SHAPE_ASSET 9
+#define ACACIA_VALUE_SHAPE_ID 10
+#define ACACIA_VALUE_SHAPE_STRING 11
+#define ACACIA_VALUE_SHAPE_LIST 12
 
 struct acacia_node_spawn_options {
     acacia_entity parent;
@@ -4509,8 +4516,8 @@ acacia_status_code acacia_entity_get_global_position_2d(acacia_entity entity, ac
 acacia_status_code acacia_entity_get_global_position_2d_batch(const acacia_entity* entities, acacia_vec2* out, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_entity_get_global_rotation_2d(acacia_entity entity, float* out);
 acacia_status_code acacia_entity_get_global_rotation_2d_batch(const acacia_entity* entities, float* out, acacia_status_code* statuses, size_t count);
-acacia_status_code acacia_tween_binding_register(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_kind, uint32_t offset);
-acacia_status_code acacia_tween_binding_resolve(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_kind, uint32_t* output);
+acacia_status_code acacia_tween_binding_register(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_shape, uint32_t offset);
+acacia_status_code acacia_tween_binding_resolve(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_shape, uint32_t* output);
 acacia_status_code acacia_tween_init(uint32_t capacity);
 acacia_status_code acacia_tween_reset(void);
 acacia_status_code acacia_tween_kill_all_for_entity(acacia_entity entity);
@@ -4551,7 +4558,7 @@ acacia_status_code acacia_tween_definition_create(const uint8_t* bytes, uint32_t
 acacia_status_code acacia_tween_definition_play(const void* definition, const uint8_t* bytes, uint32_t length, acacia_tween_id_ffi* output);
 acacia_status_code acacia_tween_start(const acacia_tween_start_ffi* request, acacia_tween_id_ffi* output);
 acacia_status_code acacia_tween_definition_release(void* definition);
-acacia_status_code acacia_tween_output_create(uint8_t kind, float x, float y, float z, float w, void** lease, uint64_t* id);
+acacia_status_code acacia_tween_output_create(uint8_t value_shape, float x, float y, float z, float w, void** lease, uint64_t* id);
 acacia_status_code acacia_tween_output_release(void* lease);
 acacia_status_code acacia_tween_copy_scheduled_diagnostics(acacia_tween_advance_diagnostic_ffi* output, uint32_t capacity, uint32_t* out_count);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);

@@ -30,9 +30,9 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
     let mut leases = Vec::with_capacity(1024);
     let settings = serde_json::json!({"ease":0,"cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,"clock":2,"update_phase":0,"conflict":2});
     for index in 0..1024_u64 {
-        let description = serde_json::json!({"version":1,"nodes":[
+        let description = serde_json::json!({"version":2,"nodes":[
             {"kind":3,"parent":-1,"at":0,"duration":0,"settings":settings},
-            {"kind":0,"parent":0,"at":0,"duration":1,"settings":settings,"target":{"entity":(u64::from(e.generation())<<32)|u64::from(e.index()),"transform":1},"value_kind":2,"to":[1,0,0,0]},
+            {"kind":0,"parent":0,"at":0,"duration":1,"settings":settings,"target":{"entity":(u64::from(e.generation())<<32)|u64::from(e.index()),"transform":1},"to":{"vec3":[1,0,0]}},
             {"kind":2,"parent":0,"at":1,"duration":0,"settings":settings,"callback":index*2+2}
         ]});
         let bytes = serde_json::to_vec(&description).unwrap();
@@ -61,7 +61,7 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         entity: 0,
         callback_id: 0,
         invoke: 0,
-        value_kind: 0,
+        value_shape: 0,
         value_x: 0.,
         value_y: 0.,
         value_z: 0.,
@@ -107,7 +107,7 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
             entity_bits: 0,
             callback_id,
             invoke: 1,
-            value_kind: 0,
+            value_shape: 0,
             value: [0.; 4],
         });
     }
@@ -128,7 +128,7 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
             entity: 0,
             callback_id: 0,
             invoke: 0,
-            value_kind: 0,
+            value_shape: 0,
             value_x: 0.,
             value_y: 0.,
             value_z: 0.,
