@@ -127,7 +127,7 @@ impl ManagedSourceCatalog {
                     }
                 }
                 for file in &group.files {
-                    if !valid_path(file) || !file.ends_with(".cs") || project.excluded(file) {
+                    if !valid_managed_path(file) || !file.ends_with(".cs") || project.excluded(file) {
                         return Err(format!("invalid managed source {file} in {}", project.project));
                     }
                     if !files.insert(file) {
@@ -148,7 +148,16 @@ impl ManagedSourceCatalog {
             let directory = root.join(&project.project).parent().unwrap().to_path_buf();
             let mut actual = BTreeSet::new();
             inventory(&directory, &directory, project, &mut actual)?;
-            let expected = project.all_files();
+            let mut expected = BTreeSet::new();
+            for file in project.all_files() {
+                if file.starts_with(SHARED_PREFIX) {
+                    if !directory.join(&file).is_file() {
+                        mismatches.push(format!("{}: missing owned source {file}", project.project));
+                    }
+                } else {
+                    expected.insert(file);
+                }
+            }
             for file in actual.difference(&expected) {
                 mismatches.push(format!("{}: unclassified source {file}", project.project));
             }
@@ -225,11 +234,15 @@ impl ManagedProjectSources {
                 .map(|packages| group.editor_owner(packages))
                 .unwrap_or_default();
             for file in &group.files {
+                let link = file
+                    .strip_prefix(SHARED_PREFIX)
+                    .map(|name| format!(" Link=\"Shared/{name}\""))
+                    .unwrap_or_default();
                 if owner.is_empty() {
-                    text.push_str(&format!("    <Compile Include=\"{file}\" />\n"));
+                    text.push_str(&format!("    <Compile Include=\"{file}\"{link} />\n"));
                 } else {
                     text.push_str(&format!(
-                        "    <Compile Include=\"{file}\" {EDITOR_OWNER_METADATA}=\"{owner}\" />\n"
+                        "    <Compile Include=\"{file}\"{link} {EDITOR_OWNER_METADATA}=\"{owner}\" />\n"
                     ));
                 }
             }
@@ -243,6 +256,12 @@ impl ManagedProjectSources {
         file.split('/')
             .any(|part| self.excluded_directories.iter().any(|dir| dir == part))
     }
+}
+
+const SHARED_PREFIX: &str = "../Shared/";
+
+fn valid_managed_path(path: &str) -> bool {
+    valid_path(path.strip_prefix(SHARED_PREFIX).unwrap_or(path))
 }
 
 fn valid_path(path: &str) -> bool {

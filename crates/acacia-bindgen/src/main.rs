@@ -9,6 +9,7 @@ use acacia_bindgen::timeline_loader::TimelineApi;
 const RUST_OUTPUT_DIR: &str = "bindings/output";
 const HEADER_NAME: &str = "acacia.h";
 const ENGINE_CSHARP_DIR: &str = "dotnet/Acacia/Engine";
+const SHARED_CSHARP_DIR: &str = "dotnet/Acacia/Shared";
 const TIMELINE_INPUT: &str = "crates/acacia-bindgen/api/timeline/timeline.toml";
 const TIMELINE_CSHARP_DIR: &str = "Timeline/Generated";
 
@@ -62,6 +63,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for (path, content) in csharp_outputs(model, csharp_project_subfolder(dir)) {
             write_csharp_file(dir, &path, &content)?;
         }
+        let shared_dir = match csharp_project_subfolder(dir) {
+            Some(_) => dir.parent().unwrap().join("Shared"),
+            None => dir.join("Shared"),
+        };
+        write_csharp_file(
+            &shared_dir,
+            "ComponentDescriptorKeys.g.cs",
+            &acacia_bindgen::emit_csharp::emit_csharp_component_descriptor_keys(),
+        )?;
         eprintln!("Wrote C# files to {}", dir.display());
     }
 
@@ -124,7 +134,11 @@ fn check(args: &[String]) -> ! {
     let model = load_model(&api_root);
     let timeline = load_timeline(&api_root.join(TIMELINE_INPUT));
     let expected = expected_outputs(&model, &timeline);
-    match binding_drift(&api_root, &expected, Path::new(ENGINE_CSHARP_DIR)) {
+    match binding_drift_in_dirs(
+        &api_root,
+        &expected,
+        &[Path::new(ENGINE_CSHARP_DIR), Path::new(SHARED_CSHARP_DIR)],
+    ) {
         Ok(drift) if drift.is_empty() => {
             println!("generated bindings are current");
             std::process::exit(0)
@@ -299,13 +313,21 @@ fn expected_outputs(model: &ApiModel, timeline: &TimelineApi) -> Vec<(PathBuf, S
             .into_iter()
             .map(|(path, content)| (engine_dir.join(path), content)),
     );
+    expected.push((
+        Path::new(SHARED_CSHARP_DIR).join("ComponentDescriptorKeys.g.cs"),
+        acacia_bindgen::emit_csharp::emit_csharp_component_descriptor_keys(),
+    ));
 
     expected
 }
 
 /// Each expected output against the file committed at its path under `root`,
-/// then every committed `.g.cs` under `generated_dir` that no output names.
-fn binding_drift(root: &Path, expected: &[(PathBuf, String)], generated_dir: &Path) -> io::Result<Vec<String>> {
+/// then every committed `.g.cs` under `generated_dirs` that no output names.
+fn binding_drift_in_dirs(
+    root: &Path,
+    expected: &[(PathBuf, String)],
+    generated_dirs: &[&Path],
+) -> io::Result<Vec<String>> {
     let mut drift = Vec::new();
     for (path, content) in expected {
         let label = binding_path_label(path);
@@ -326,7 +348,9 @@ fn binding_drift(root: &Path, expected: &[(PathBuf, String)], generated_dir: &Pa
     }
 
     let mut committed = Vec::new();
-    collect_generated_csharp(root, generated_dir, &mut committed)?;
+    for dir in generated_dirs {
+        collect_generated_csharp(root, dir, &mut committed)?;
+    }
     committed.sort();
     for path in committed {
         if !expected.iter().any(|(expected, _)| *expected == path) {

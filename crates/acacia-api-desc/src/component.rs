@@ -1,5 +1,6 @@
 use alloc::collections::BTreeSet;
-use alloc::string::String;
+use alloc::format;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::{DescriptorError, DescriptorId, DescriptorKey, DescriptorRef, FieldDescriptor};
@@ -309,6 +310,112 @@ fn is_absolute_http_url(url: &str) -> bool {
     };
     let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     host_end > 0 && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+/// Default component type names mapped to their canonical descriptor keys.
+///
+/// Single source of truth shared by the runtime node registry and C# binding
+/// generation (`dotnet/Acacia/Shared/ComponentDescriptorKeys.g.cs`).
+pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
+    ("LocalTransform3D", "acacia.core.Transform3D"),
+    ("Transform3D", "acacia.core.Transform3D"),
+    ("LocalTransform2D", "acacia.core.Transform2D"),
+    ("Transform2D", "acacia.core.Transform2D"),
+    ("GlobalTransform3D", "acacia.core.GlobalTransform3D"),
+    ("RenderLayers", "acacia.core.RenderLayers"),
+    ("Parent", "acacia.core.Parent"),
+    ("Children", "acacia.core.Children"),
+    ("Name", "acacia.core.Name"),
+    ("Tags", "acacia.core.Tags"),
+    ("Disabled", "acacia.core.Disabled"),
+    ("Camera3D", "acacia.render3d.Camera3D"),
+    ("MeshFilter3D", "acacia.render3d.MeshFilter3D"),
+    ("MeshRenderer3D", "acacia.render3d.MeshRenderer3D"),
+    ("SkinnedMeshRenderer3D", "acacia.render3d.SkinnedMeshRenderer3D"),
+    ("BillboardRenderer", "acacia.render3d.BillboardRenderer"),
+    ("Decal", "acacia.render3d.Decal"),
+    // The parent of the CPU and GPU particle systems of a dimension.
+    ("ParticleSystem3D", "acacia.particles3d.ParticleSystem3D"),
+    ("ParticleSystem2D", "acacia.particles2d.ParticleSystem2D"),
+    ("CpuParticleSystem3D", "acacia.particles3d.CpuParticleSystem3D"),
+    ("GpuParticleSystem3D", "acacia.particles3d.GpuParticleSystem3D"),
+    ("CpuParticleSystem2D", "acacia.particles2d.CpuParticleSystem2D"),
+    ("GpuParticleSystem2D", "acacia.particles2d.GpuParticleSystem2D"),
+    ("DirectionalLight3D", "acacia.render3d.DirectionalLight3D"),
+    ("PointLight3D", "acacia.render3d.PointLight3D"),
+    ("SpotLight3D", "acacia.render3d.SpotLight3D"),
+    ("LineRenderer3D", "acacia.render3d.LineRenderer3D"),
+    ("TrailRenderer3D", "acacia.render3d.TrailRenderer3D"),
+    ("WaterSurface", "acacia.water.WaterSurface"),
+    ("Buoyancy", "acacia.water.Buoyancy"),
+    ("Animator3D", "acacia.animation.Animator3D"),
+    ("Camera2D", "acacia.render2d.Camera2D"),
+    ("SpriteRenderer", "acacia.render2d.SpriteRenderer"),
+    ("Animator2D", "acacia.animation.Animator2D"),
+    ("YSort", "acacia.render2d.YSort"),
+    ("IsometricSort", "acacia.render2d.IsometricSort"),
+    ("ParallaxLayer", "acacia.render2d.ParallaxLayer"),
+    ("Tilemap2D", "acacia.render2d.Tilemap2D"),
+    ("Terrain2D", "acacia.terrain.Terrain2D"),
+    ("Tilemap3D", "acacia.tilemap.Tilemap3D"),
+    ("Cloth", "acacia.cloth.Cloth"),
+    ("Atmosphere", "acacia.environment.Atmosphere"),
+    ("SkyCubemap", "acacia.environment.SkyCubemap"),
+    ("VolumetricClouds", "acacia.environment.VolumetricClouds"),
+    ("BoxCollider3D", "acacia.physics3d.Collider3D"),
+    ("SphereCollider3D", "acacia.physics3d.Collider3D"),
+    ("CapsuleCollider3D", "acacia.physics3d.Collider3D"),
+    ("CylinderCollider3D", "acacia.physics3d.Collider3D"),
+    ("ConeCollider3D", "acacia.physics3d.Collider3D"),
+    ("MeshCollider3D", "acacia.physics3d.Collider3D"),
+    ("HeightfieldCollider3D", "acacia.physics3d.Collider3D"),
+    ("Collider3D", "acacia.physics3d.Collider3D"),
+    ("ColliderProps3D", "acacia.physics3d.ColliderProps3D"),
+    ("Rigidbody3D", "acacia.physics3d.Rigidbody3D"),
+    ("CharacterController3D", "acacia.physics3d.CharacterController3D"),
+    ("Rigidbody2D", "acacia.physics2d.Rigidbody2D"),
+    ("CircleCollider2D", "acacia.physics2d.Collider2D"),
+    ("BoxCollider2D", "acacia.physics2d.Collider2D"),
+    ("CapsuleCollider2D", "acacia.physics2d.Collider2D"),
+    ("PolygonCollider2D", "acacia.physics2d.Collider2D"),
+    ("EdgeCollider2D", "acacia.physics2d.Collider2D"),
+    ("Collider2D", "acacia.physics2d.Collider2D"),
+    ("ColliderProps2D", "acacia.physics2d.ColliderProps2D"),
+    ("CharacterController2D", "acacia.physics2d.CharacterController2D"),
+    ("PointLight2D", "acacia.render2d.PointLight2D"),
+    ("DirectionalLight2D", "acacia.render2d.DirectionalLight2D"),
+    ("AmbientLight2D", "acacia.render2d.AmbientLight2D"),
+    ("ShadowCaster2D", "acacia.render2d.ShadowCaster2D"),
+    ("AudioSource3D", "acacia.audio.AudioSource3D"),
+    ("AudioListener3D", "acacia.audio.AudioListener3D"),
+    ("AudioSource2D", "acacia.audio.AudioSource2D"),
+    ("AudioListener2D", "acacia.audio.AudioListener2D"),
+    ("UICanvas", "acacia.ui.Canvas"),
+    ("NavMeshAgent3D", "acacia.navigation3d.NavMeshAgent3D"),
+    ("NavMeshSurface3D", "acacia.navigation3d.NavMeshSurface3D"),
+    ("NavMeshObstacle3D", "acacia.navigation3d.NavMeshObstacle3D"),
+    ("NavMeshAgent2D", "acacia.navigation2d.NavMeshAgent2D"),
+    ("NavMeshSurface2D", "acacia.navigation2d.NavMeshSurface2D"),
+    ("NavMeshObstacle2D", "acacia.navigation2d.NavMeshObstacle2D"),
+];
+
+pub fn default_descriptor_ref_for_component(name: &str) -> DescriptorRef {
+    DescriptorRef::new(default_descriptor_key_for_component(name))
+}
+
+pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
+    let key = DEFAULT_COMPONENT_DESCRIPTOR_KEYS
+        .iter()
+        .find_map(|&(component, key)| (component == name).then_some(key))
+        .map(ToString::to_string)
+        .unwrap_or_else(|| {
+            if name.contains("://") || name.starts_with("acacia.") {
+                name.to_string()
+            } else {
+                format!("acacia.component.{name}")
+            }
+        });
+    DescriptorKey::new(key).expect("component descriptor keys must be canonical")
 }
 
 #[cfg(feature = "authoring")]

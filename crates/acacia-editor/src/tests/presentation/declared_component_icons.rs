@@ -72,7 +72,7 @@ fn transform_sections_carry_their_registered_descriptor_icon() {
         let mut manifest = acacia_api_manifest::DescriptorManifest::new();
         manifest.components.push(
             ComponentDescriptor::new(
-                acacia_node::default_descriptor_key_for_component(name),
+                acacia_api_desc::default_descriptor_key_for_component(name),
                 name,
                 ComponentDimension::Any,
             )
