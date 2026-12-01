@@ -42,28 +42,57 @@ pub(crate) fn uses(css: &str) -> Result<bool, EnvError> {
 ///
 /// The second half is what says the value depends on the surface: a stream
 /// that only took fallbacks reads nothing the surface can change.
-pub(crate) fn substitute(css: &str, safe_area: SafeArea) -> Result<(Cow<'_, str>, bool), EnvError> {
+/// Which surface facts an `env()` substitution read.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct EnvReads {
+    pub safe_area: bool,
+    pub keyboard_inset: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EnvTarget {
+    SafeArea(Side),
+    KeyboardInsetBottom,
+}
+
+impl EnvTarget {
+    fn named(name: &str) -> Option<Self> {
+        if let Some(side) = Side::inset_named(name) {
+            return Some(Self::SafeArea(side));
+        }
+        (name == "keyboard-inset-bottom").then_some(Self::KeyboardInsetBottom)
+    }
+}
+
+pub(crate) fn substitute(
+    css: &str,
+    safe_area: SafeArea,
+    keyboard_inset_bottom: f32,
+) -> Result<(Cow<'_, str>, EnvReads), EnvError> {
     let found = scan(css)?;
     if found.is_empty() {
-        return Ok((Cow::Borrowed(css), false));
+        return Ok((Cow::Borrowed(css), EnvReads::default()));
     }
-    let mut read_safe_area = false;
+    let mut reads = EnvReads::default();
     let mut substituted = String::with_capacity(css.len());
     let mut written = 0;
     for value in found {
-        let answer = match value.side {
-            Some(side) => {
-                read_safe_area = true;
-                // A float writes itself as the shortest text that reads back
-                // as the same number, so the rewritten stream says exactly
-                // what the surface reported.
+        let answer = match value.target {
+            Some(EnvTarget::SafeArea(side)) => {
+                reads.safe_area = true;
                 let inset = safe_area.inset(side);
+                Cow::Owned(format!("{inset}px"))
+            }
+            Some(EnvTarget::KeyboardInsetBottom) => {
+                reads.keyboard_inset = true;
+                let inset = keyboard_inset_bottom.max(0.0);
                 Cow::Owned(format!("{inset}px"))
             }
             None => match &value.fallback {
                 Some(fallback) => {
-                    let (text, read) = substitute(fallback, safe_area)?;
-                    read_safe_area |= read;
+                    let (text, nested) = substitute(fallback, safe_area, keyboard_inset_bottom)?;
+                    reads.safe_area |= nested.safe_area;
+                    reads.keyboard_inset |= nested.keyboard_inset;
                     Cow::Owned(text.into_owned())
                 }
                 None => return Err(EnvError::Unknown(value.name)),
@@ -74,7 +103,7 @@ pub(crate) fn substitute(css: &str, safe_area: SafeArea) -> Result<(Cow<'_, str>
         written = value.span.end;
     }
     substituted.push_str(&css[written..]);
-    Ok((Cow::Owned(substituted), read_safe_area))
+    Ok((Cow::Owned(substituted), reads))
 }
 
 /// One `env()` written in a token stream.
@@ -83,9 +112,8 @@ struct EnvValue {
     span: Range<usize>,
     /// The environment value it names, lowercased.
     name: String,
-    /// The safe-area edge that name asks about, or `None` when this runtime
-    /// reports nothing under that name.
-    side: Option<Side>,
+    /// The surface fact that name asks about, or `None` when unsupported.
+    target: Option<EnvTarget>,
     /// What it falls back to when the name is not reported.
     fallback: Option<String>,
 }
@@ -113,7 +141,7 @@ fn scan_block(input: &mut Parser<'_>, found: &mut Vec<EnvValue>) -> Result<(), E
                     .unwrap_or(Err(EnvError::Malformed))?;
                 found.push(EnvValue {
                     span: start..input.position().byte_index(),
-                    side: Side::inset_named(&read.0),
+                    target: EnvTarget::named(&read.0),
                     name: read.0,
                     fallback: read.1,
                 });

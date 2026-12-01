@@ -34,6 +34,7 @@ pub(super) struct InputStep<'a> {
     pub pointers: &'a UiInputPointerStep,
     pub keyboard: &'a UiInputKeyStep,
     pub takes_keys: bool,
+    pub active_device_kind: acacia_ui_api::input_port::UiInputDeviceKind,
 }
 
 /// Routes ordered pointer and key steps from [`UiInputWindowFrame`] across
@@ -85,11 +86,21 @@ pub(super) fn route_window(
                 pointers,
                 keyboard,
                 takes_keys,
+                active_device_kind: frame.active_device_kind,
             },
             port,
         )?;
         finish_step(world, canvases, &routed, keyboard.modifiers);
-        routed.hover_stale |= answer.as_ref().is_some_and(|earlier| earlier.hover_stale);
+        if let Some(earlier) = answer {
+            routed.hover_stale |= earlier.hover_stale;
+            routed.cancel_unconsumed |= earlier.cancel_unconsumed;
+            let mut merged_keys = earlier.osk_keys;
+            merged_keys.extend(routed.osk_keys);
+            routed.osk_keys = merged_keys;
+            if routed.osk_open.is_none() {
+                routed.osk_open = earlier.osk_open;
+            }
+        }
         answer = Some(routed);
     }
     answer

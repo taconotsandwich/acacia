@@ -46,6 +46,7 @@ mod field_input;
 mod hit_test;
 mod mounting;
 mod navigate;
+pub mod osk;
 mod panels;
 mod platform;
 mod popup;
@@ -64,6 +65,7 @@ mod window;
 pub use capture::UiPointerCapture;
 use clipboard::apply_clipboard_frame;
 use hit_test::{canvas_pointer_positions, node_accepts_input, release_lands, world_space_pointer_positions};
+pub use osk::UiOnScreenKeyboard;
 pub use platform::ui_accessibility_action_system;
 pub use system::{publish_ui_context_claims, ui_input_system};
 

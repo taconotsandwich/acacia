@@ -59,7 +59,7 @@ pub struct UICanvasBuildConfig {
 }
 
 impl UICanvasBuildConfig {
-    fn from_canvas(canvas: &UICanvas) -> Self {
+    pub fn from_canvas(canvas: &UICanvas) -> Self {
         Self {
             mode: canvas.mode,
             scale_mode: canvas.scale_mode,

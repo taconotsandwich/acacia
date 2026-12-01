@@ -281,14 +281,19 @@ impl SpecifiedValue {
         context: &units::Context,
     ) -> Result<(String, units::Dependencies), Box<StyleDiagnostic>> {
         let substituted = self.substituted(environment)?;
-        let (answered, read_safe_area) =
-            env::substitute(&substituted, context.safe_area).map_err(|error| match error {
+        let (answered, reads) = env::substitute(&substituted, context.safe_area, context.keyboard_inset_bottom)
+            .map_err(|error| match error {
                 EnvError::Unknown(name) => self.refused(StyleRefusal::UnknownEnvironmentValue(name)),
                 EnvError::Malformed => self.refused(StyleRefusal::UnsupportedValue),
             })?;
         let (css, dependencies) =
             units::resolve(&answered, context).map_err(|_| self.refused(StyleRefusal::UnsupportedValue))?;
-        Ok((css.into_owned(), dependencies.with_safe_area(read_safe_area)))
+        Ok((
+            css.into_owned(),
+            dependencies
+                .with_safe_area(reads.safe_area)
+                .with_keyboard_inset(reads.keyboard_inset),
+        ))
     }
 
     pub fn compute(

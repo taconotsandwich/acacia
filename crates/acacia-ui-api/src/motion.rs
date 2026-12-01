@@ -398,6 +398,18 @@ mod ecs_ports {
             value: Value,
             mark_damage: bool,
         ) -> Result<(), UiPropertyError>;
+
+        fn set_timeline_override(
+            &self,
+            _world: &mut World,
+            _canvas: Entity,
+            _element: UiElementId,
+            _target: &UiAnimTarget,
+            _active: bool,
+        ) {
+        }
+
+        fn clear_timeline_overrides(&self, _world: &mut World, _canvas: Entity) {}
     }
 
     /// World resource registering the active UI property backend.

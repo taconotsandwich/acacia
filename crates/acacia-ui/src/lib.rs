@@ -7,6 +7,7 @@ mod scene_assets;
 pub use node_descriptors::{register_text_renderer_descriptor, register_ui_canvas_descriptor};
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
+pub use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPromptInfo, UiTextInputPurpose};
 pub use acacia_ui_api::{
     AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionId,
     UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionReadError, UiActionReadErrorData,
@@ -62,6 +63,9 @@ pub use acacia_ui_mount::presentation::{
     try_presentation_close_popup, try_presentation_collection_focus, try_presentation_focus,
     try_presentation_open_popup, try_presentation_replace_selection, try_presentation_scroll_into_view,
 };
+pub use acacia_ui_mount::screen_flow::{
+    UiKeyboardInsets, UiSavedScreenFocus, UiScreenDescriptor, UiScreenEntry, UiScreenStack,
+};
 pub use acacia_ui_mount::semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree, UiSemanticValue,
 };
@@ -71,9 +75,9 @@ pub use acacia_ui_style::{
 };
 pub use plugin::UiPlugin;
 pub use {
-    acacia_ui_input::UiPointerCapture, acacia_ui_mount::systems::focus::UiFocusModality,
-    acacia_ui_mount::systems::focus::UiFocusScopeFrame, acacia_ui_mount::systems::focus::UiFocusScopeKind,
-    acacia_ui_mount::systems::hit_test::canvas_position_from_window,
+    acacia_ui_input::UiOnScreenKeyboard, acacia_ui_input::UiPointerCapture,
+    acacia_ui_mount::systems::focus::UiFocusModality, acacia_ui_mount::systems::focus::UiFocusScopeFrame,
+    acacia_ui_mount::systems::focus::UiFocusScopeKind, acacia_ui_mount::systems::hit_test::canvas_position_from_window,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_at,
     acacia_ui_mount::systems::hit_test::hit_test_canvas_from_window,
     acacia_ui_mount::systems::style::UiMediaPreferences,

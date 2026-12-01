@@ -40,6 +40,7 @@ pub fn ui_accessibility_action_system(world: &mut World) {
     let mut stream = stream_queue
         .as_deref_mut()
         .map(acacia_ui_mount::action_events::UiActionSink::new);
+    let screens = resources.borrow::<acacia_ui_mount::screen_flow::UiScreenStack>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -47,7 +48,7 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         let Some((entity, node)) = addressed(&store, &action) else {
             continue;
         };
-        let covered = focus::settle::covered(&store, entity);
+        let covered = focus::settle::covered_with_screens(&store, screens.as_deref(), entity);
         let Some(state) = store.get_mut(entity) else {
             continue;
         };

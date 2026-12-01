@@ -356,6 +356,21 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
             case TimelinePlayableClip playable:
                 Assert.Equal(playable.PlayableBindingId, ((TimelinePlayableClip)actual).PlayableBindingId);
                 break;
+            case TimelineUiPropertyClip<float> uiFloat:
+                AssertUiPropertyClipEqual(uiFloat, (TimelineUiPropertyClip<float>)actual);
+                break;
+            case TimelineUiPropertyClip<Vector2> uiVec2:
+                AssertUiPropertyClipEqual(uiVec2, (TimelineUiPropertyClip<Vector2>)actual);
+                break;
+            case TimelineUiPropertyClip<Vector3> uiVec3:
+                AssertUiPropertyClipEqual(uiVec3, (TimelineUiPropertyClip<Vector3>)actual);
+                break;
+            case TimelineUiPropertyClip<Vector4> uiVec4:
+                AssertUiPropertyClipEqual(uiVec4, (TimelineUiPropertyClip<Vector4>)actual);
+                break;
+            case TimelineUiPropertyClip<Color> uiColor:
+                AssertUiPropertyClipEqual(uiColor, (TimelineUiPropertyClip<Color>)actual);
+                break;
             default:
                 Assert.Fail($"No comparison for clip type '{expected.GetType()}'.");
                 break;
@@ -366,5 +381,17 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     {
         Assert.Equal(expected.Interpolation, actual.Interpolation);
         Assert.Equal(expected.Keys, actual.Keys);
+    }
+
+    private static void AssertUiPropertyClipEqual<T>(
+        TimelineUiPropertyClip<T> expected,
+        TimelineUiPropertyClip<T> actual)
+        where T : struct
+    {
+        Assert.Equal(expected.ElementSelector, actual.ElementSelector);
+        Assert.Equal(expected.ElementSlot, actual.ElementSlot);
+        Assert.Equal(expected.ElementGeneration, actual.ElementGeneration);
+        Assert.Equal(expected.PropertyName, actual.PropertyName);
+        AssertCurveEqual(expected.Curve, actual.Curve);
     }
 }

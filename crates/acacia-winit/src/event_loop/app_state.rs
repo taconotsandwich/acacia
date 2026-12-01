@@ -279,6 +279,11 @@ impl AcaciaApp {
             return;
         };
         window.set_ime_allowed(capture.ime_allowed);
+        let ime_purpose = match self.window_text_input_purpose(id) {
+            acacia_window::TextInputPurpose::Password => winit::window::ImePurpose::Password,
+            _ => winit::window::ImePurpose::Normal,
+        };
+        window.set_ime_purpose(ime_purpose);
         if let Some(area) = capture.candidate_area {
             window.set_ime_cursor_area(
                 PhysicalPosition::new(area.x, area.y),
@@ -307,6 +312,20 @@ impl AcaciaApp {
                     .map(|state| state.text_input_enabled)
             })
             .unwrap_or(false)
+    }
+
+    fn window_text_input_purpose(&self, id: AcaciaWindowId) -> acacia_window::TextInputPurpose {
+        self.app
+            .world
+            .get_resource::<Windows>()
+            .and_then(|windows| windows.get(id).map(|state| state.text_input_purpose))
+            .or_else(|| {
+                (id == PRIMARY_WINDOW_ID)
+                    .then(|| self.app.world.get_resource::<WindowState>())
+                    .flatten()
+                    .map(|state| state.text_input_purpose)
+            })
+            .unwrap_or_default()
     }
 
     fn ensure_window_resources(&mut self) {

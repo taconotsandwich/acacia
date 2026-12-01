@@ -203,6 +203,9 @@ pub(crate) fn apply_commands(world: &mut World) {
                 state.cursor_icon = CursorIcon::Default;
                 state.cursor_image = Some(image);
             }),
+            WindowCommand::SetTextInputPurpose { id, purpose } => {
+                update(world, id, |state| state.text_input_purpose = purpose)
+            }
             WindowCommand::SetTextInputEnabled { id, enabled } => {
                 update(world, id, |state| state.text_input_enabled = enabled)
             }

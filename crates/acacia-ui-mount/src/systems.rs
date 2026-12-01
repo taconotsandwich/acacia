@@ -27,6 +27,7 @@ pub mod motion;
 pub(crate) mod motion_events;
 pub mod mount;
 pub mod popup;
+pub mod prompt;
 pub mod scroll;
 pub mod selection_actions;
 pub mod semantics;
@@ -147,6 +148,7 @@ pub struct UiFrameContext {
     pub window_sizes: HashMap<WindowId, (f32, f32)>,
     window_scales: HashMap<WindowId, f32>,
     window_safe_areas: HashMap<WindowId, acacia_ui_style::SafeArea>,
+    window_keyboard_insets: HashMap<WindowId, f32>,
     pub camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UiCameraViewport>,
     pub authoring_preview: Option<UiScreenCameraAuthoringPreview>,
 }
@@ -158,6 +160,7 @@ impl UiFrameContext {
         window_logical_sizes_into(world, &mut self.window_sizes);
         window_scale_factors_into(world, &mut self.window_scales);
         window_safe_areas_into(world, &mut self.window_safe_areas);
+        layout::window_keyboard_insets_into(world, &mut self.window_keyboard_insets);
         screen_camera_viewports_into(world, &mut self.camera_viewports);
         self.authoring_preview = world
             .get_resource::<UiScreenCameraAuthoringPreview>()
@@ -180,6 +183,10 @@ impl UiFrameContext {
     /// How far in from each edge of `window` the platform leaves a document
     /// free to be read. Windows this frame context does not know report
     /// nothing drawn over them, which is what every desktop window reports.
+    pub(super) fn window_keyboard_inset(&self, window: WindowId) -> f32 {
+        self.window_keyboard_insets.get(&window).copied().unwrap_or(0.0)
+    }
+
     pub(super) fn window_safe_area(&self, window: WindowId) -> acacia_ui_style::SafeArea {
         self.window_safe_areas
             .get(&window)

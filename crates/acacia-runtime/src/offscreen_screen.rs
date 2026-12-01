@@ -223,6 +223,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetResizable { .. } => "SetResizable",
             WindowCommand::SetVsync { .. } => "SetVsync",
             WindowCommand::SetTextInputEnabled { .. } => "SetTextInputEnabled",
+            WindowCommand::SetTextInputPurpose { .. } => "SetTextInputPurpose",
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
             WindowCommand::RequestClose { .. } => "RequestClose",
         };

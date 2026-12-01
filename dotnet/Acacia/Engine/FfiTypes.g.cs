@@ -2837,6 +2837,13 @@ internal unsafe struct FfiTextRenderer
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiUiElementTarget
+{
+    public ulong Slot;
+    public uint Generation;
+}
+
 public enum VideoErrorCategory : byte
 {
     None = 0,

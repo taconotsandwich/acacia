@@ -48,7 +48,7 @@ pub use menu::{
 pub use native::{NativeWindow, NativeWindowHandle, NativeWindowHandles};
 pub use preparation::WindowPreparation;
 pub use text::{WindowComposition, WindowTextEvent};
-pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, claim_text_input};
+pub use text_claims::{TextInputClaim, TextInputClaims, TextInputOwner, TextInputPurpose, claim_text_input};
 
 // W7: demonstrator for the workspace-wide `server` Cargo feature
 // (the design notes Build and Deployment). acacia-window is
@@ -355,6 +355,12 @@ pub struct WindowState {
     /// draw. Reported by the backend; zero on every surface that covers
     /// nothing.
     pub safe_area: WindowSafeArea,
+    /// Semantic purpose of the active text input claim on this window.
+    pub text_input_purpose: TextInputPurpose,
+    /// Bottom inset occupied by a platform on-screen keyboard, in physical pixels.
+    pub keyboard_inset_bottom: f32,
+    /// Whether the platform's native touch on-screen keyboard is active.
+    pub native_touch_osk_active: bool,
 }
 
 impl Resource for WindowState {}
@@ -387,7 +393,10 @@ impl Default for WindowState {
             cursor_icon: CursorIcon::Default,
             cursor_image: None,
             text_input_enabled: false,
+            text_input_purpose: TextInputPurpose::Text,
             ime_candidate_area: None,
+            keyboard_inset_bottom: 0.0,
+            native_touch_osk_active: false,
             safe_area: WindowSafeArea::NONE,
         }
     }
@@ -425,7 +434,10 @@ impl WindowState {
             cursor_icon: CursorIcon::Default,
             cursor_image: None,
             text_input_enabled: false,
+            text_input_purpose: TextInputPurpose::Text,
             ime_candidate_area: None,
+            keyboard_inset_bottom: 0.0,
+            native_touch_osk_active: false,
             safe_area: WindowSafeArea::NONE,
         }
     }

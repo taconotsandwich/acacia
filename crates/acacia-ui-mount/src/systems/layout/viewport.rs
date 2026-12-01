@@ -70,6 +70,32 @@ pub fn window_safe_areas_into(world: &World, insets: &mut HashMap<WindowId, Safe
     }
 }
 
+/// Compute the bottom virtual keyboard inset (in layout pixels) per window, combining
+/// platform `WindowState.keyboard_inset_bottom` and any active UI OSK inset.
+pub fn window_keyboard_insets_into(world: &World, insets: &mut HashMap<WindowId, f32>) {
+    insets.clear();
+    let logical_from_ws = |ws: &WindowState| -> f32 {
+        let scale = (ws.scale_factor as f32).max(0.0001);
+        (ws.keyboard_inset_bottom / scale).max(0.0)
+    };
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                insets.insert(id, logical_from_ws(state));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        insets.insert(PRIMARY_WINDOW_ID, logical_from_ws(&ws));
+    }
+    if let Some(overrides) = world.get_resource::<crate::screen_flow::UiKeyboardInsets>() {
+        for (&id, &height) in &overrides.0 {
+            let entry = insets.entry(id).or_insert(0.0);
+            *entry = (*entry).max(height.max(0.0));
+        }
+    }
+}
+
 pub fn window_scale_factors_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
     scales.clear();
     if let Some(windows) = world.get_resource::<Windows>() {

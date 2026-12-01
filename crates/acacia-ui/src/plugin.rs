@@ -18,17 +18,20 @@ use acacia_ui_mount::canvas_state::{UiDocumentAssets, UiFontAssets};
 use acacia_ui_mount::element_image::{UiElementImages, ui_element_image_pump, ui_element_image_system};
 use acacia_ui_mount::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
 use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenStack};
 use acacia_ui_script::{
     UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_input::UiPointerCapture, acacia_ui_input::publish_ui_context_claims,
-    acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_input_system,
-    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
+    acacia_ui_draw::ui_paint_system, acacia_ui_input::UiOnScreenKeyboard, acacia_ui_input::UiPointerCapture,
+    acacia_ui_input::publish_ui_context_claims, acacia_ui_input::ui_accessibility_action_system,
+    acacia_ui_input::ui_input_system, acacia_ui_mount::systems::UiFrameContext,
+    acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
     acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
+    acacia_ui_mount::systems::prompt::ui_input_prompt_sync_system,
     acacia_ui_mount::systems::semantics::ui_semantics_system, acacia_ui_mount::systems::style::ui_css_load_system,
     acacia_ui_mount::systems::style::ui_css_restyle_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
@@ -77,6 +80,9 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_resource(UiDocumentStore::new());
     EngineEventQueue::ensure_mut(&mut app.world);
     app.add_resource(UiPointerCapture::new());
+    app.add_resource(UiScreenStack::default());
+    app.add_resource(UiKeyboardInsets::default());
+    app.add_resource(UiOnScreenKeyboard::default());
     // The script-facing presentation surface: a queue commands are written
     // into, the snapshot the frame publishes back, and one consumer's position
     // in the action stream. They exist whether or not a script host is
@@ -227,6 +233,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         acacia_window::sync_input_cursor_commands,
     );
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_canvas_sync_system);
+    app.add_exclusive_system_to_set(
+        Phase::LateUpdate,
+        UI_PRE_STYLE_SET,
+        UiScreenStack::seat_pending_initial_focus,
+    );
     // Straight after the mount, so a package element runs on the frame it
     // appeared and whatever its extension writes is styled, laid out and
     // painted by the passes below rather than a frame later.
@@ -239,6 +250,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // frame's style resolves, so a popup that opened is laid out and drawn on
     // the frame that opened it and a closed one leaves the flow at once.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_popup_state_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_input_prompt_sync_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_frame_context_system);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_css_load_system);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_css_restyle_system);
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_STYLE_SET, ui_style_resolution_system);

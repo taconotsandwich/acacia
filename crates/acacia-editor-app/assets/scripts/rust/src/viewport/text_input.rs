@@ -38,6 +38,12 @@ impl Viewport {
                 height: height * frame_height * scale,
             }
         });
-        Some((window, TextInputClaim { candidate_area }))
+        Some((
+            window,
+            TextInputClaim {
+                candidate_area,
+                ..Default::default()
+            },
+        ))
     }
 }

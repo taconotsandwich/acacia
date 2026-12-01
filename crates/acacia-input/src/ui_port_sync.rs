@@ -3,6 +3,8 @@
 //! the [`UiInputPort`](acacia_ui_api::input_port::UiInputPort).
 
 mod key_steps;
+#[cfg(feature = "action-maps")]
+mod prompts;
 
 use std::sync::Arc;
 
@@ -217,7 +219,8 @@ impl InputResource {
                         role @ (SystemContextRole::UiPointer { window }
                         | SystemContextRole::UiFocus { window }
                         | SystemContextRole::UiTextInput { window }
-                        | SystemContextRole::UiModal { window }),
+                        | SystemContextRole::UiModal { window }
+                        | SystemContextRole::UiScreen { window, .. }),
                     ) if !active_windows.contains(window) => Some(role.clone()),
                     _ => None,
                 })
@@ -229,7 +232,69 @@ impl InputResource {
             let mut any_ui_text_input = false;
             for report in reports {
                 let window = report.window;
-                if report.modal_active {
+                let stale_screens: Vec<SystemContextRole> = self
+                    .primary()
+                    .context_stack
+                    .iter()
+                    .filter_map(|ctx| match &ctx.system_role {
+                        Some(role @ SystemContextRole::UiScreen { window: w, screen_id })
+                            if *w == window && !report.screens.iter().any(|s| s.screen_id == *screen_id) =>
+                        {
+                            Some(role.clone())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                for role in stale_screens {
+                    let _ = self.primary_mut().context_stack.remove_system(&role);
+                }
+                for (idx, screen) in report.screens.iter().enumerate() {
+                    let map = if screen.map.is_empty() {
+                        "UI"
+                    } else {
+                        screen.map.as_str()
+                    };
+                    let priority = if screen.modal {
+                        310 + (idx as i32) + screen.priority
+                    } else {
+                        90 + (idx as i32) + screen.priority
+                    };
+                    let blocking = if screen.modal && map == "UI" {
+                        InputBlocking::All
+                    } else {
+                        InputBlocking::BoundControls
+                    };
+                    let name = if screen.name.is_empty() {
+                        format!("ui.screen.{window}.{}", screen.screen_id)
+                    } else {
+                        screen.name.clone()
+                    };
+                    let _ = self.primary_mut().context_stack.upsert_system(
+                        SystemContextRole::UiScreen {
+                            window,
+                            screen_id: screen.screen_id,
+                        },
+                        InputContextDescriptor {
+                            name,
+                            priority,
+                            map: map.to_owned(),
+                            blocking,
+                        },
+                        ContextPolicy {
+                            blocks_keyboard: screen.modal,
+                            owns_pointer: screen.modal,
+                            cursor: None,
+                            window: Some(window),
+                            ..Default::default()
+                        },
+                    );
+                }
+                let effective_modal = report.modal_active
+                    || report
+                        .screens
+                        .iter()
+                        .any(|s| s.modal && !s.map.is_empty() && s.map != "UI");
+                if effective_modal {
                     let _ = self.primary_mut().context_stack.upsert_system(
                         SystemContextRole::UiModal { window },
                         InputContextDescriptor {
@@ -422,6 +487,19 @@ impl InputResource {
 
         #[cfg(feature = "action-maps")]
         let extra_actions = self.read_ui_intent_actions();
+        #[cfg(feature = "action-maps")]
+        let (active_scheme, active_device_kind, prompts) = prompts::collect_prompt_snapshot(self);
+        #[cfg(not(feature = "action-maps"))]
+        let (active_scheme, active_device_kind, prompts): (
+            Option<String>,
+            acacia_ui_api::input_port::UiInputDeviceKind,
+            Vec<acacia_ui_api::input_port::UiInputPromptInfo>,
+        ) = (
+            None,
+            acacia_ui_api::input_port::UiInputDeviceKind::KeyboardMouse,
+            Vec::new(),
+        );
+        port.set_prompts(active_scheme.clone(), active_device_kind, prompts);
 
         let macos = feed.map_or(cfg!(target_os = "macos"), |f| f.macos_accelerators);
         let feed_windows: &[WindowFeedFrame] = feed.map_or(&[], |f| f.windows.as_slice());
@@ -452,6 +530,8 @@ impl InputResource {
                 start,
                 pointer_steps,
                 key_steps,
+                active_device_kind,
+                active_scheme: active_scheme.clone(),
             });
         }
 
@@ -468,6 +548,7 @@ impl InputResource {
                 navigation: extra_actions.navigation,
                 submit: extra_actions.submit,
                 submit_activate: extra_actions.submit,
+                submit_from_keyboard: extra_actions.submit_from_keyboard,
                 submit_is_newline: extra_actions.submit_is_newline,
                 cancel: extra_actions.cancel,
                 ..Default::default()
@@ -482,6 +563,8 @@ impl InputResource {
                 start,
                 pointer_steps,
                 key_steps: vec![step],
+                active_device_kind,
+                active_scheme: active_scheme.clone(),
             });
         }
     }
@@ -684,6 +767,7 @@ impl InputResource {
             if add_submit {
                 last.submit = true;
                 last.submit_activate = true;
+                last.submit_from_keyboard = extra.submit_from_keyboard;
                 last.submit_is_newline = extra.submit_is_newline;
             }
             if add_cancel {
@@ -700,6 +784,7 @@ impl InputResource {
             if add_submit {
                 step.submit = true;
                 step.submit_activate = true;
+                step.submit_from_keyboard = extra.submit_from_keyboard;
                 step.submit_is_newline = extra.submit_is_newline;
             }
             if add_cancel {

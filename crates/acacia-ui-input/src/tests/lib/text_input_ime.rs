@@ -58,6 +58,7 @@ fn game_session_survives_a_ui_field_losing_focus() {
         TextInputOwner::Game,
         Some(TextInputClaim {
             candidate_area: Some(chat),
+            purpose: Default::default(),
         }),
     );
     apply_window_commands(&mut world);

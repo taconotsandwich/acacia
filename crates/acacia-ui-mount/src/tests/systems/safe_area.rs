@@ -177,3 +177,87 @@ fn only_the_canvases_on_the_window_that_moved_are_restyled() {
         "the canvas on the window that did not move is left alone"
     );
 }
+
+#[test]
+fn keyboard_inset_restyle_only_touches_windows_whose_inset_changed() {
+    let doc = crate::test_support::document(
+        r#"<html><head><style>
+            #kb { width: env(keyboard-inset-bottom, 12px); height: 20px; }
+            #fixed { width: 50px; height: 20px; }
+        </style></head><body><div id="kb"></div><div id="fixed"></div></body></html>"#,
+    );
+    let mut world = World::new();
+    let second = WindowId(99);
+    let mut windows = acacia_window::Windows::from_primary(WindowState {
+        id: PRIMARY_WINDOW_ID,
+        width: 800,
+        height: 600,
+        ..WindowState::default()
+    });
+    windows.insert(WindowState {
+        id: second,
+        width: 800,
+        height: 600,
+        ..WindowState::default()
+    });
+    world.insert_resource(windows);
+    world.insert_resource(crate::screen_flow::UiKeyboardInsets::default());
+    world.insert_resource(UiFrameContext::default());
+    world.insert_resource(UiDocumentStore::new());
+
+    let on_primary = world.spawn();
+    let on_second = world.spawn();
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        store.insert(on_primary, canvas_on_window(&doc, PRIMARY_WINDOW_ID));
+        store.insert(on_second, canvas_on_window(&doc, second));
+    }
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+
+    let kb = {
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        element(store.get(on_primary).unwrap(), "#kb")
+    };
+    let fixed = {
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        element(store.get(on_primary).unwrap(), "#fixed")
+    };
+    assert_eq!(
+        width_of(world.resource::<UiDocumentStore>().get(on_primary).unwrap(), kb),
+        LengthPercentageAuto::Px(0.0)
+    );
+    assert_eq!(
+        width_of(world.resource::<UiDocumentStore>().get(on_second).unwrap(), kb),
+        LengthPercentageAuto::Px(0.0)
+    );
+
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        poison(store.get_mut(on_primary).unwrap(), &[kb, fixed]);
+        poison(store.get_mut(on_second).unwrap(), &[kb, fixed]);
+    }
+    world
+        .resource_mut::<crate::screen_flow::UiKeyboardInsets>()
+        .0
+        .insert(second, 220.0);
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+
+    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    assert_eq!(
+        width_of(store.get(on_second).unwrap(), kb),
+        LengthPercentageAuto::Px(220.0),
+        "window with active keyboard inset must resolve env(keyboard-inset-bottom)"
+    );
+    assert_eq!(
+        width_of(store.get(on_primary).unwrap(), kb),
+        LengthPercentageAuto::Px(42.0),
+        "untouched primary window keeps poisoned width without spurious restyle"
+    );
+    assert_eq!(
+        width_of(store.get(on_second).unwrap(), fixed),
+        LengthPercentageAuto::Px(42.0),
+        "sibling element not reading env(keyboard-inset-bottom) is not unnecessarily restyled"
+    );
+}

@@ -153,6 +153,9 @@ fn apply_window_command(app: &mut App, command: &WindowCommand) {
         WindowCommand::SetCursorIcon { id, .. } | WindowCommand::SetCursorImage { id, .. } => {
             update_window(app, *id, |state| state.record_pointer_command(command))
         }
+        WindowCommand::SetTextInputPurpose { id, purpose } => {
+            update_window(app, *id, |state| state.text_input_purpose = *purpose)
+        }
         WindowCommand::SetTextInputEnabled { id, enabled } => {
             update_window(app, *id, |state| state.text_input_enabled = *enabled)
         }

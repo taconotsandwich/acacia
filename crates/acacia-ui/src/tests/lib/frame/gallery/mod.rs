@@ -6,6 +6,7 @@ mod claims;
 mod core;
 mod debugger;
 mod package;
+mod part_two;
 mod samples;
 mod selectors;
 mod styles;

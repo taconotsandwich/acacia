@@ -248,13 +248,13 @@ pub(super) fn release(
     primary: &Primary,
     dragged: bool,
     pressed_disclosure: bool,
-) {
+) -> Option<u32> {
     let pointer = &primary.frame;
     let (Some(button), Some(target)) = (pointer.up, primary.pressed) else {
-        return;
+        return None;
     };
     if is_within_disabled_control(state.view(), target) {
-        return;
+        return None;
     }
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     let key = UiEventId::Press.at(UiEventPhase::End);
@@ -263,12 +263,12 @@ pub(super) fn release(
         .position
         .is_some_and(|point| release_lands(state, target, point));
     if !lands || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray) || dragged {
-        return;
+        return None;
     }
     let key = UiEventId::Click.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
-    if button == UiPointerButton::Primary {
-        invoke_pointer(
+    if button == UiPointerButton::Primary
+        && invoke_pointer(
             state,
             stream,
             routed.canvas,
@@ -277,6 +277,9 @@ pub(super) fn release(
             target,
             primary.position,
             pressed_disclosure,
-        );
+        )
+    {
+        return Some(target);
     }
+    None
 }

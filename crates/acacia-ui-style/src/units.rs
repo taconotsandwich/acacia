@@ -136,6 +136,8 @@ pub struct Context {
     /// The strips of that box the surface covers, which the safe-area
     /// environment values are worth.
     pub safe_area: SafeArea,
+    /// Bottom height occupied by the on-screen keyboard, which `env(keyboard-inset-bottom)` reads.
+    pub keyboard_inset_bottom: f32,
 }
 
 impl Default for Context {
@@ -147,6 +149,7 @@ impl Default for Context {
             root_font_size: INITIAL_FONT_SIZE,
             viewport: Viewport::ZERO,
             safe_area: SafeArea::ZERO,
+            keyboard_inset_bottom: 0.0,
         }
     }
 }
@@ -162,12 +165,18 @@ pub struct Dependencies {
     viewport_width: bool,
     viewport_height: bool,
     safe_area: bool,
+    keyboard_inset: bool,
 }
 
 impl Dependencies {
     /// Whether the value depends on anything outside itself at all.
     pub fn any(self) -> bool {
-        self.font || self.root_font || self.viewport_width || self.viewport_height || self.safe_area
+        self.font
+            || self.root_font
+            || self.viewport_width
+            || self.viewport_height
+            || self.safe_area
+            || self.keyboard_inset
     }
 
     /// Whether it used `em`, which the element's own font size decides.
@@ -197,9 +206,21 @@ impl Dependencies {
 
     /// These dependencies, with the safe area added when `read` says one of
     /// its insets was read.
+    /// Whether it read an on-screen keyboard inset (`env(keyboard-inset-bottom)`).
+    pub fn keyboard_inset(self) -> bool {
+        self.keyboard_inset
+    }
+
     pub(crate) fn with_safe_area(self, read: bool) -> Self {
         Self {
             safe_area: self.safe_area || read,
+            ..self
+        }
+    }
+
+    pub(crate) fn with_keyboard_inset(self, read: bool) -> Self {
+        Self {
+            keyboard_inset: self.keyboard_inset || read,
             ..self
         }
     }
@@ -212,6 +233,7 @@ impl Dependencies {
             viewport_width: self.viewport_width || other.viewport_width,
             viewport_height: self.viewport_height || other.viewport_height,
             safe_area: self.safe_area || other.safe_area,
+            keyboard_inset: self.keyboard_inset || other.keyboard_inset,
         }
     }
 

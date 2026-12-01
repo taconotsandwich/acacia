@@ -377,6 +377,7 @@ fn build_single_key_step(
         alt_navigation,
         submit,
         submit_activate,
+        submit_from_keyboard: submit,
         submit_is_newline,
         cancel,
         pressed_keys,

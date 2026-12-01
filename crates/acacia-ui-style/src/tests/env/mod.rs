@@ -11,7 +11,15 @@ fn insets(top: f32, right: f32, bottom: f32, left: f32) -> SafeArea {
 
 /// `css` with its environment values answered by `safe_area`.
 fn answered(css: &str, safe_area: SafeArea) -> Result<(String, bool), EnvError> {
-    substitute(css, safe_area).map(|(css, read)| (css.into_owned(), read))
+    substitute(css, safe_area, 0.0).map(|(css, read)| (css.into_owned(), read.safe_area))
+}
+
+#[test]
+fn keyboard_inset_bottom_is_answered_and_tracked() {
+    let (css, read) = substitute("calc(16px + env(keyboard-inset-bottom))", SafeArea::ZERO, 240.0).unwrap();
+    assert_eq!(css, "calc(16px + 240px)");
+    assert!(read.keyboard_inset);
+    assert!(!read.safe_area);
 }
 
 #[test]
@@ -103,5 +111,32 @@ fn a_name_is_read_however_it_is_capitalized() {
             .unwrap()
             .0,
         "44px"
+    );
+}
+
+#[test]
+fn keyboard_inset_bottom_tracks_computed_dependencies_and_case_insensitivity() {
+    let decls = crate::specified::presentation_declarations("width", "ENV(Keyboard-Inset-Bottom)")
+        .expect("env(keyboard-inset-bottom) declaration parses");
+    assert_eq!(decls.len(), 1);
+    let ctx = crate::units::Context {
+        keyboard_inset_bottom: 184.0,
+        ..crate::units::Context::default()
+    };
+    let computed = decls[0]
+        .value
+        .compute(&crate::custom::CustomProperties::default(), &ctx)
+        .expect("deferred env computes cleanly");
+    assert!(
+        computed.dependencies.keyboard_inset(),
+        "reading env(keyboard-inset-bottom) must record the keyboard_inset dependency"
+    );
+    assert!(
+        !computed.dependencies.safe_area(),
+        "keyboard_inset dependency must stay isolated from safe_area"
+    );
+    assert_eq!(
+        computed.value.as_ref(),
+        &crate::CssProperty::Width(crate::LengthPercentageAuto::Px(184.0))
     );
 }

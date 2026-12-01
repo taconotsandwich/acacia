@@ -50,9 +50,14 @@ pub(super) struct Navigation {
 /// Tab walks the window's order, so it can leave the canvas focus is on for
 /// one mounted in it or the one it is mounted in. An arrow stays on the canvas
 /// focus is on.
-pub(super) fn plan(store: &UiDocumentStore, canvases: &[Entity], step: Option<UiFocusDirection>) -> Option<Navigation> {
+pub(super) fn plan(
+    store: &UiDocumentStore,
+    screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
+    canvases: &[Entity],
+    step: Option<UiFocusDirection>,
+) -> Option<Navigation> {
     let step = step?;
-    let canvas = answering_canvas(store, canvases)?;
+    let canvas = answering_canvas_with_screens(store, screens, canvases)?;
     if !is_sequential(step) {
         return Some(Navigation { canvas, step, to: None });
     }
@@ -68,11 +73,15 @@ pub(super) fn plan(store: &UiDocumentStore, canvases: &[Entity], step: Option<Ui
 /// holding focus, and where none does, the one nearest the front -- which is
 /// what lets a first Tab reach a window nobody has touched yet. A canvas a
 /// host's modal scope covers answers for nothing.
-pub(super) fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> Option<Entity> {
+pub(super) fn answering_canvas_with_screens(
+    store: &UiDocumentStore,
+    screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
+    canvases: &[Entity],
+) -> Option<Entity> {
     let mut open = canvases
         .iter()
         .copied()
-        .filter(|&entity| !focus::settle::covered(store, entity));
+        .filter(|&entity| !focus::settle::covered_with_screens(store, screens, entity));
     open.clone()
         .find(|&entity| {
             store

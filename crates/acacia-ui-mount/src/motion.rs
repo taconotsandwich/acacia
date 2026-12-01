@@ -652,42 +652,280 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         value: Value,
         mark_damage: bool,
     ) -> Result<(), UiPropertyError> {
+        let value = values::validated_value(value).ok_or(UiPropertyError::BindingInvalidated)?;
         drop(validate_canvas_element(world, canvas, element)?);
         let store = world
             .get_resource_mut::<UiDocumentStore>()
             .ok_or(UiPropertyError::BindingInvalidated)?;
         let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
         let node_idx = state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
-        match target {
-            UiAnimTarget::MaterialProperty(name) => {
-                state.nodes[node_idx as usize]
-                    .computed_style
-                    .material_properties
-                    .insert_in_place(name, value);
-                if mark_damage {
-                    state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
-                }
+        let stored = normalize_layer_value(target, value)?;
+        if let Some(entry) = state.nodes[node_idx as usize]
+            .timeline_overrides
+            .iter_mut()
+            .find(|entry| &entry.target == target && entry.count > 0)
+        {
+            entry.value = Some(stored.clone());
+        }
+        let damage = apply_target_value(&mut state.nodes[node_idx as usize].computed_style, target, &stored)?;
+        if damage.contains(UiDamage::COMPOSITE) {
+            state.compositor_opacity.remove(&node_idx);
+            if mark_damage {
+                state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
             }
-            UiAnimTarget::Longhand(property) => {
-                let Some(row) = descriptor(*property) else {
-                    return Err(UiPropertyError::UnsupportedProperty);
-                };
-                let anim_value = match value {
-                    Value::Color(Color { r, g, b, a }) => Value::Vec4(Vec4::new(r, g, b, a)),
-                    other => other,
-                };
-                row.set_animatable_value(&mut state.nodes[node_idx as usize].computed_style, &anim_value);
-                let damage = row.damage();
-                if damage.contains(UiDamage::COMPOSITE) {
-                    state.compositor_opacity.remove(&node_idx);
-                    if mark_damage {
-                        state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
-                    }
-                } else if mark_damage {
-                    apply_property_damage(state, node_idx, damage);
-                }
-            }
+        } else if mark_damage {
+            apply_property_damage(state, node_idx, damage);
         }
         Ok(())
     }
+
+    fn set_timeline_override(
+        &self,
+        world: &mut World,
+        canvas: Entity,
+        element: UiElementId,
+        target: &UiAnimTarget,
+        active: bool,
+    ) {
+        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+            return;
+        };
+        let Some(state) = store.get_mut(canvas) else {
+            return;
+        };
+        let Ok(node_idx) = state.resolve(element) else {
+            return;
+        };
+        let node = &mut state.nodes[node_idx as usize];
+        if active {
+            node.released_timeline_targets.retain(|released| released != target);
+            if let Some(entry) = node.timeline_overrides.iter_mut().find(|entry| &entry.target == target) {
+                entry.count += 1;
+            } else {
+                node.timeline_overrides.push(crate::mounted::TimelineStyleOverride {
+                    target: target.clone(),
+                    count: 1,
+                    value: None,
+                });
+            }
+            return;
+        }
+        let Some(pos) = node.timeline_overrides.iter().position(|entry| &entry.target == target) else {
+            return;
+        };
+        if node.timeline_overrides[pos].count > 1 {
+            node.timeline_overrides[pos].count -= 1;
+            return;
+        }
+        let removed = node.timeline_overrides.remove(pos);
+        if !node.released_timeline_targets.contains(&removed.target) {
+            node.released_timeline_targets.push(removed.target);
+        }
+        if let UiAnimTarget::Longhand(property) = target
+            && let Some(row) = descriptor(*property)
+            && row.damage().contains(UiDamage::COMPOSITE)
+        {
+            state.compositor_opacity.remove(&node_idx);
+        }
+        state.mark_dirty(node_idx, DirtyFlags::STYLE_DIRTY);
+    }
+
+    fn clear_timeline_overrides(&self, world: &mut World, canvas: Entity) {
+        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+            return;
+        };
+        let Some(state) = store.get_mut(canvas) else {
+            return;
+        };
+        for node_idx in 0..state.nodes.len() {
+            if !state.nodes[node_idx].timeline_overrides.is_empty() {
+                let drained = std::mem::take(&mut state.nodes[node_idx].timeline_overrides);
+                for entry in drained {
+                    if entry.count > 0 && !state.nodes[node_idx].released_timeline_targets.contains(&entry.target) {
+                        state.nodes[node_idx].released_timeline_targets.push(entry.target);
+                    }
+                }
+                state.compositor_opacity.remove(&(node_idx as u32));
+                state.mark_dirty(node_idx as u32, DirtyFlags::STYLE_DIRTY);
+            }
+        }
+    }
+}
+
+fn normalize_layer_value(target: &UiAnimTarget, value: Value) -> Result<Value, UiPropertyError> {
+    match target {
+        UiAnimTarget::MaterialProperty(_) => Ok(match value {
+            Value::Color(c) => Value::Color(Color::new(
+                c.r.clamp(0.0, 1.0),
+                c.g.clamp(0.0, 1.0),
+                c.b.clamp(0.0, 1.0),
+                c.a.clamp(0.0, 1.0),
+            )),
+            other => other,
+        }),
+        UiAnimTarget::Longhand(property) => {
+            let Some(row) = descriptor(*property) else {
+                return Err(UiPropertyError::UnsupportedProperty);
+            };
+            Ok(match value {
+                Value::Color(Color { r, g, b, a }) => Value::Vec4(Vec4::new(
+                    r.clamp(0.0, 1.0),
+                    g.clamp(0.0, 1.0),
+                    b.clamp(0.0, 1.0),
+                    a.clamp(0.0, 1.0),
+                )),
+                Value::Float(v) => Value::from_f32(match row.name() {
+                    "opacity" => (v as f32).clamp(0.0, 1.0),
+                    "font-weight" => (v as f32).clamp(1.0, 1000.0),
+                    "aspect-ratio" => (v as f32).max(f32::MIN_POSITIVE),
+                    "width"
+                    | "height"
+                    | "min-width"
+                    | "max-width"
+                    | "min-height"
+                    | "max-height"
+                    | "flex-grow"
+                    | "flex-shrink"
+                    | "flex-basis"
+                    | "row-gap"
+                    | "column-gap"
+                    | "padding-top"
+                    | "padding-right"
+                    | "padding-bottom"
+                    | "padding-left"
+                    | "border-top-width"
+                    | "border-right-width"
+                    | "border-bottom-width"
+                    | "border-left-width"
+                    | "border-top-left-radius"
+                    | "border-top-right-radius"
+                    | "border-bottom-left-radius"
+                    | "border-bottom-right-radius"
+                    | "font-size"
+                    | "line-height"
+                    | "text-decoration-thickness"
+                    | "text-stroke-width"
+                    | "outline-width" => (v as f32).max(0.0),
+                    _ => v as f32,
+                }),
+                other => other,
+            })
+        }
+    }
+}
+
+fn apply_target_value(
+    style: &mut acacia_ui_style::ComputedStyle,
+    target: &UiAnimTarget,
+    value: &Value,
+) -> Result<UiDamage, UiPropertyError> {
+    match target {
+        UiAnimTarget::MaterialProperty(name) => {
+            style.material_properties.insert_in_place(name, value.clone());
+            Ok(UiDamage::PAINT)
+        }
+        UiAnimTarget::Longhand(property) => {
+            let Some(row) = descriptor(*property) else {
+                return Err(UiPropertyError::UnsupportedProperty);
+            };
+            row.set_animatable_value(style, value);
+            Ok(row.damage())
+        }
+    }
+}
+
+/// Re-apply active timeline overrides onto `computed` after CSS and script layers resolve.
+pub(crate) fn reapply_timeline_overrides(
+    node: &crate::mounted::MountedNode,
+    computed: &mut acacia_ui_style::ComputedStyle,
+) {
+    for entry in &node.timeline_overrides {
+        if entry.count > 0
+            && let Some(value) = &entry.value
+        {
+            let _ = apply_target_value(computed, &entry.target, value);
+        }
+    }
+}
+
+/// Resolve `"material-<name>"` or a canonical CSS longhand name into a [`UiAnimTarget`].
+pub fn resolve_anim_target(property: &str) -> Option<UiAnimTarget> {
+    if let Some(parameter) = property.strip_prefix("material-") {
+        let parameter = parameter.trim();
+        return (!parameter.is_empty()).then(|| UiAnimTarget::MaterialProperty(parameter.to_owned()));
+    }
+    let id = acacia_ui_style::longhand_id(property)?;
+    let row = descriptor(id)?;
+    if row.value_kinds().is_empty() {
+        return None;
+    }
+    Some(UiAnimTarget::Longhand(id))
+}
+
+/// Resolve an authored element selector (`#id`, CSS selector, or bare `data-acacia-id`) on `canvas`.
+pub fn resolve_element_selector(world: &World, canvas: Entity, selector: &str) -> Option<UiElementId> {
+    let selector = selector.trim();
+    if selector.is_empty() {
+        return None;
+    }
+    let store = world.get_resource::<UiDocumentStore>()?;
+    let state = store.get(canvas)?;
+    if let Some(idx) = state.dom().query_selector(selector) {
+        return Some(state.identify(idx));
+    }
+    let idx = state
+        .dom()
+        .nodes
+        .iter()
+        .position(|node| node.is_element() && node.local_id.as_deref() == Some(selector))?;
+    Some(state.identify(idx as u32))
+}
+
+/// Acquire or release a timeline layer override through the active UI motion/property ports.
+pub fn set_timeline_override(
+    world: &mut World,
+    canvas: Entity,
+    element: UiElementId,
+    target: &UiAnimTarget,
+    active: bool,
+) {
+    if let Some(host) = world
+        .get_resource::<acacia_ui_api::motion::UiMotionPort>()
+        .map(|port| port.host())
+    {
+        host.set_timeline_override(world, canvas, element, target, active);
+        return;
+    }
+    let backend = world
+        .get_resource::<acacia_ui_api::motion::UiPropertyPort>()
+        .map(|port| port.backend())
+        .unwrap_or(&UI_PROPERTY_BACKEND);
+    backend.set_timeline_override(world, canvas, element, target, active);
+}
+
+/// Write a timeline sample from packed FFI scalar components through the unified UI property layer.
+pub fn write_timeline_layer_components(
+    world: &mut World,
+    canvas: Entity,
+    element: UiElementId,
+    target: &UiAnimTarget,
+    value_kind: u8,
+    components: [f32; 4],
+) -> Result<(), UiPropertyError> {
+    if !components.into_iter().all(f32::is_finite) {
+        return Err(UiPropertyError::BindingInvalidated);
+    }
+    let value = match value_kind {
+        0 => Value::Float(f64::from(components[0])),
+        1 => Value::Vec2(glam::Vec2::new(components[0], components[1])),
+        2 => Value::Vec3(glam::Vec3::new(components[0], components[1], components[2])),
+        3 => Value::Vec4(Vec4::new(components[0], components[1], components[2], components[3])),
+        4 => Value::Color(Color::new(components[0], components[1], components[2], components[3])),
+        _ => return Err(UiPropertyError::UnsupportedProperty),
+    };
+    let backend = world
+        .get_resource::<acacia_ui_api::motion::UiPropertyPort>()
+        .map(|port| port.backend())
+        .unwrap_or(&UI_PROPERTY_BACKEND);
+    backend.write_layer_value(world, canvas, element, target, value, true)
 }

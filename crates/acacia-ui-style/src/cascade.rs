@@ -348,6 +348,7 @@ fn cascade(
         },
         viewport: scope.media.viewport,
         safe_area: scope.media.safe_area,
+        keyboard_inset_bottom: scope.media.keyboard_inset_bottom,
     };
     let mut dependencies = units::Dependencies::default();
     let font_size = winners

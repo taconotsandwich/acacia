@@ -314,6 +314,7 @@ pub(crate) fn media_for_canvas(
         // What the platform draws over is a fact about the window, so a canvas
         // is answered with the insets of the one it is drawn on.
         safe_area: frame_context.window_safe_area(state.target_window),
+        keyboard_inset_bottom: frame_context.window_keyboard_inset(state.target_window),
         // A window's scale factor is how many physical pixels it draws per
         // layout pixel, which is what `resolution` asks for.
         resolution: frame_context.window_scale(state.target_window),
@@ -452,7 +453,9 @@ fn resolve_dirty_styles(
                 computed.material_properties.reserve_slot(&entry.property);
             }
         }
+        crate::motion::reapply_timeline_overrides(&state.nodes[i], &mut computed);
 
+        let released_timeline = std::mem::take(&mut state.nodes[i].released_timeline_targets);
         let was_styled = state.nodes[i].styled;
         state.nodes[i].styled = true;
         if let Some(batch) = motion.as_deref_mut() {
@@ -462,7 +465,7 @@ fn resolve_dirty_styles(
                     || batch.active_transition_elements.contains(&element));
             let suppressed = suppressed_targets(&state.nodes[i]);
             let transitions = if check_transitions && !media.reduced_motion {
-                collect_transition_candidates(&old_style, &computed, &suppressed)
+                collect_transition_candidates(&old_style, &computed, &suppressed, &released_timeline)
             } else {
                 Vec::new()
             };
@@ -649,6 +652,11 @@ fn suppressed_targets(node: &crate::mounted::MountedNode) -> Vec<UiAnimTarget> {
             suppressed.push(UiAnimTarget::MaterialProperty(entry.property.clone()));
         }
     }
+    for entry in &node.timeline_overrides {
+        if entry.count > 0 && !suppressed.contains(&entry.target) {
+            suppressed.push(entry.target.clone());
+        }
+    }
     suppressed
 }
 
@@ -694,6 +702,7 @@ fn collect_transition_candidates(
     old_style: &ComputedStyle,
     new_style: &ComputedStyle,
     suppressed: &[UiAnimTarget],
+    released_timeline: &[UiAnimTarget],
 ) -> Vec<UiTransitionCandidate> {
     let mut candidates = Vec::new();
     for row in acacia_ui_style::longhands() {
@@ -705,10 +714,17 @@ fn collect_transition_candidates(
         let Some(declared) = acacia_ui_style::transition_for(new_style, id) else {
             continue;
         };
+        // Releasing a timeline override snaps back to the underlying CSS/script
+        // layer instead of starting a spurious transition from the timeline value.
+        let source_style = if released_timeline.contains(&target) {
+            new_style
+        } else {
+            old_style
+        };
         candidates.push(UiTransitionCandidate {
             target,
             event_property: id,
-            old_value: row.animatable_value(old_style),
+            old_value: row.animatable_value(source_style),
             new_value: row.animatable_value(new_style),
             duration_secs: declared.duration_secs,
             delay_secs: declared.delay_secs,
@@ -731,10 +747,15 @@ fn collect_transition_candidates(
             let Some(declared) = acacia_ui_style::transition_for_material(new_style, name) else {
                 continue;
             };
+            let source_style = if released_timeline.contains(&target) {
+                new_style
+            } else {
+                old_style
+            };
             candidates.push(UiTransitionCandidate {
                 target,
                 event_property: material_event_id,
-                old_value: old_style.material_properties.get(name).cloned(),
+                old_value: source_style.material_properties.get(name).cloned(),
                 new_value: new_style.material_properties.get(name).cloned(),
                 duration_secs: declared.duration_secs,
                 delay_secs: declared.delay_secs,
@@ -797,6 +818,7 @@ fn compile_animation_inputs(
         root_font_size: style.root_font_size,
         viewport: media.viewport,
         safe_area: media.safe_area,
+        keyboard_inset_bottom: media.keyboard_inset_bottom,
     };
     let mut inputs = Vec::new();
     for declared in acacia_ui_style::keyframes::animations(style) {

@@ -260,3 +260,116 @@ params = [
     { name = "text", type = "*const u8" },
     { name = "text_len", type = "i32" },
 ]
+
+[[types]]
+name = "FfiUiElementTarget"
+kind = "struct"
+generate_ffi = true
+rust_module = "ui"
+fields = [
+    { name = "slot", type = "u64" },
+    { name = "generation", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_ui_timeline_resolve_element"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "selector", type = "*const u8" },
+    { name = "selector_len", type = "i32" },
+    { name = "out_element", type = "*mut FfiUiElementTarget", web_single_value = true },
+]
+doc = "Resolve an authored selector or local id on a mounted UICanvas to an element handle."
+
+[[functions]]
+name = "acacia_ui_timeline_override_set"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_slot", type = "u64" },
+    { name = "element_generation", type = "u32" },
+    { name = "property", type = "*const u8" },
+    { name = "property_len", type = "i32" },
+    { name = "active", type = "bool" },
+]
+doc = "Acquire or release timeline property priority for a UI element target."
+
+[[functions]]
+name = "acacia_ui_timeline_value_set"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_slot", type = "u64" },
+    { name = "element_generation", type = "u32" },
+    { name = "property", type = "*const u8" },
+    { name = "property_len", type = "i32" },
+    { name = "value_kind", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Write a sampled value into the Timeline layer for a UI element target."
+
+[[functions]]
+name = "acacia_ui_screen_push"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "modal", type = "bool" },
+    { name = "cancel_pops", type = "bool" },
+    { name = "manage_visibility", type = "bool" },
+    { name = "priority", type = "i32" },
+    { name = "context_map", type = "*const u8" },
+    { name = "context_map_len", type = "i32" },
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_screen_id", type = "*mut u64" },
+]
+doc = "Push a UICanvas onto its window screen stack, saving underlying focus and seating initial focus."
+
+[[functions]]
+name = "acacia_ui_screen_replace"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "modal", type = "bool" },
+    { name = "cancel_pops", type = "bool" },
+    { name = "manage_visibility", type = "bool" },
+    { name = "priority", type = "i32" },
+    { name = "context_map", type = "*const u8" },
+    { name = "context_map_len", type = "i32" },
+    { name = "name", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "out_screen_id", type = "*mut u64" },
+]
+doc = "Replace the top screen on a UICanvas window screen stack (or push when empty)."
+
+[[functions]]
+name = "acacia_ui_screen_pop"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_popped", type = "*mut u8" },
+]
+doc = "Pop the top screen from a window's UI screen stack and restore underlying focus."
+
+[[functions]]
+name = "acacia_ui_screen_depth"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_depth", type = "*mut i32" },
+]
+doc = "Read the number of screens currently on a window's UI screen stack."
+
+[[functions]]
+name = "acacia_ui_screen_top"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "out_canvas_entity", type = "*mut u64" },
+    { name = "out_screen_id", type = "*mut u64" },
+]
+doc = "Read the top screen's canvas entity and screen id on a window, or zeros when empty."
