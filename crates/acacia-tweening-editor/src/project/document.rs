@@ -178,6 +178,17 @@ impl TweenDocument {
                     item[&path[1..]] = value;
                 }
             }
+            "/settings/curve" => {
+                let settings = item
+                    .get_mut("settings")
+                    .and_then(Value::as_object_mut)
+                    .ok_or_else(|| invalid("missing tween settings"))?;
+                if value.is_null() {
+                    settings.remove("curve");
+                } else {
+                    settings.insert("curve".to_owned(), value);
+                }
+            }
             _ => *item.pointer_mut(path).ok_or_else(|| invalid("unknown tween field"))? = value,
         }
         Ok(())

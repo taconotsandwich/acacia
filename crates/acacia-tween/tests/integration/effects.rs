@@ -1,8 +1,8 @@
 use super::outcomes::reported_outcome;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCurve, TweenCurveInterpolation, TweenCurveKey, TweenEase, TweenEffects, TweenOutcome,
-    TweenPunchSettings, TweenSettings, TweenShakeSettings, TweenTarget, TweenUpdatePhase, runtime,
+    Curve, CurveInterpolation, CurveKey, TweenClip, TweenClock, TweenEffects, TweenOutcome, TweenPunchSettings,
+    TweenSettings, TweenShakeSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
 use glam::Vec3;
 
@@ -90,22 +90,9 @@ fn seeded_shake_depends_on_playhead_instead_of_frame_partition_or_seek_history()
 #[test]
 fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
     let (mut world, e) = world();
-    let curve = TweenCurve::create(
-        &[
-            TweenCurveKey {
-                time: 0.,
-                value: 0.,
-                in_tangent: 0.,
-                out_tangent: 0.,
-            },
-            TweenCurveKey {
-                time: 1.,
-                value: 0.25,
-                in_tangent: 0.,
-                out_tangent: 0.,
-            },
-        ],
-        TweenCurveInterpolation::Linear,
+    let curve = Curve::try_normalized(
+        &[CurveKey::new(0., 0.), CurveKey::new(1., 0.25)],
+        CurveInterpolation::Linear,
     )
     .unwrap();
     let handle = TweenEffects::punch(
@@ -119,7 +106,7 @@ fn custom_ease_endpoints_cannot_prevent_effect_baseline_restoration() {
     )
     .unwrap()
     .with(TweenSettings {
-        ease: TweenEase::curve(curve),
+        curve: Some(curve),
         ..Default::default()
     })
     .unwrap()

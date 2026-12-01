@@ -24,9 +24,7 @@ pub mod bindings;
 mod capacity;
 pub mod clip;
 pub mod completion;
-pub mod curve;
 pub mod dispatch;
-pub mod ease;
 pub mod effects;
 pub mod error;
 pub mod handle;
@@ -43,17 +41,16 @@ pub mod settings;
 pub mod target;
 mod time;
 pub mod tween;
-pub mod tween_ease;
 pub mod typed_binding;
 mod value_ops;
 #[doc(hidden)]
 pub mod wire;
 
+pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection, StepPosition};
 pub use bindings::TweenBindings;
 pub use capacity::{TweenCapacity, TweenStatistics};
 pub use clip::TweenClip;
 pub use completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry};
-pub use curve::{TweenCurve, TweenCurveInterpolation, TweenCurveKey};
 pub use dispatch::{TweenCallbackFailure, TweenDispatchReport};
 pub use effects::{TweenEffectValue, TweenEffects, TweenPunchSettings, TweenShakeSettings};
 pub use error::TweenError;
@@ -68,7 +65,6 @@ pub use sequence::TweenSequence;
 pub use settings::{TweenClock, TweenConflictPolicy, TweenCycleMode, TweenSettings, TweenUpdatePhase};
 pub use target::{TweenAxis, TweenRgba, TweenTarget, TweenType, TweenVector};
 pub use tween::Tween;
-pub use tween_ease::TweenEase;
 pub use typed_binding::TweenBinding;
 
 use acacia_app::{App, Plugin};

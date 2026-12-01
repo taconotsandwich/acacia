@@ -7,7 +7,9 @@
 use cssparser::Parser;
 
 use super::animation::{parse_duration, parse_timing_function};
-use crate::property::{ScrollbarMotion, ScrollbarTransition, TimingFunction};
+use acacia_curve::Ease;
+
+use crate::property::{ScrollbarMotion, ScrollbarTransition};
 
 /// `none | <entry>#`, where an entry is
 /// `<part> || <time [0s,inf]> || <easing-function> || <time>`: its components
@@ -93,7 +95,7 @@ fn entry<'i>(input: &mut Parser<'i>) -> Result<(Part, ScrollbarMotion), ()> {
     let motion = ScrollbarMotion {
         duration: duration.unwrap_or(0.0),
         delay: delay.unwrap_or(0.0),
-        timing: timing.unwrap_or(TimingFunction::Ease),
+        timing: timing.unwrap_or(Ease::EASE),
     };
     Ok((named.ok_or(())?, motion))
 }

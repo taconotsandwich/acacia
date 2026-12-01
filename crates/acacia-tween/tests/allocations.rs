@@ -163,7 +163,7 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
 #[test]
 fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
     use acacia_ecs::transform3d::LocalTransform3D;
-    use acacia_tween::{TweenClip, TweenSettings, TweenTarget, ease::EaseKind};
+    use acacia_tween::{Ease, TweenClip, TweenSettings, TweenTarget};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -196,7 +196,7 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
             .unwrap();
     }
     clip.with(TweenSettings {
-        ease: EaseKind::InQuad.into(),
+        ease: Ease::InQuad,
         ..Default::default()
     })
     .unwrap()

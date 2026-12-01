@@ -20,7 +20,7 @@ pub fn declaring(name: &str, opacity: f32) -> acacia_ui_style::ComputedStyle {
     };
     style.animation_name = vec![Some(name.to_owned())];
     style.animation_duration = vec![1.0];
-    style.animation_timing_function = vec![acacia_ui_style::TimingFunction::Linear];
+    style.animation_timing_function = vec![acacia_curve::Ease::Linear];
     style
 }
 

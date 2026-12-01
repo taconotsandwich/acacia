@@ -56,26 +56,10 @@ impl AttenuationModel {
             }
             AttenuationModel::Custom { curve } => {
                 if curve.is_empty() {
-                    return 1.0;
+                    1.0
+                } else {
+                    acacia_curve::sample_linear_pairs(curve, distance)
                 }
-                if curve.len() == 1 {
-                    return curve[0].1;
-                }
-                if distance <= curve[0].0 {
-                    return curve[0].1;
-                }
-                if distance >= curve[curve.len() - 1].0 {
-                    return curve[curve.len() - 1].1;
-                }
-                for i in 0..curve.len() - 1 {
-                    let (d0, g0) = curve[i];
-                    let (d1, g1) = curve[i + 1];
-                    if distance >= d0 && distance <= d1 {
-                        let t = (distance - d0) / (d1 - d0);
-                        return g0 + t * (g1 - g0);
-                    }
-                }
-                curve[curve.len() - 1].1
             }
         }
     }

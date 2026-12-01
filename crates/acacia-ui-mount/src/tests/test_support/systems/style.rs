@@ -37,7 +37,7 @@ pub fn finished_fade() -> transition::TransitionState {
             start: transition::AnimatableValue::Float(0.0),
             end: transition::AnimatableValue::Float(1.0),
             duration_secs: 0.1,
-            timing: acacia_ui_style::property::TimingFunction::Linear,
+            timing: acacia_curve::Ease::Linear,
         },
         -1.0,
         0.0,

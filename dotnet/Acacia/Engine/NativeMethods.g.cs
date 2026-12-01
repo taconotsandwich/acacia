@@ -1054,9 +1054,9 @@ internal static partial class NativeMethods
     /// <summary>Ask a playback channel node to show one of its states, when it next evaluates. Writes a handle that is valid at once.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_play_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator3d_play_state_native(Entity entity, uint channel, ushort state, float fade, byte curve, byte restart, byte sync, ulong owner, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_play_state_native(Entity entity, uint channel, ushort state, float fade, FfiEase curve, byte restart, byte sync, ulong owner, IntPtr @out);
 
-    internal static StatusCode acacia_animator3d_play_state(Entity entity, uint channel, ushort state, float fade, byte curve, byte restart, byte sync, ulong owner, IntPtr @out)
+    internal static StatusCode acacia_animator3d_play_state(Entity entity, uint channel, ushort state, float fade, FfiEase curve, byte restart, byte sync, ulong owner, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -1078,9 +1078,9 @@ internal static partial class NativeMethods
     /// <summary>Ask a state to follow a playback on the update its clip ends, starting early_fade seconds sooner.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_then_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_animator3d_then_state_native(Entity entity, FfiPlaybackHandle predecessor, uint channel, ushort state, float fade, byte curve, float early_fade, byte sync, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_then_state_native(Entity entity, FfiPlaybackHandle predecessor, uint channel, ushort state, float fade, FfiEase curve, float early_fade, byte sync, IntPtr @out);
 
-    internal static StatusCode acacia_animator3d_then_state(Entity entity, FfiPlaybackHandle predecessor, uint channel, ushort state, float fade, byte curve, float early_fade, byte sync, IntPtr @out)
+    internal static StatusCode acacia_animator3d_then_state(Entity entity, FfiPlaybackHandle predecessor, uint channel, ushort state, float fade, FfiEase curve, float early_fade, byte sync, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -21740,6 +21740,138 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Validate and evaluate an Ease curve at normalized time in [0, 1].</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_ease_evaluate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_ease_evaluate_native(FfiEase ease, float time, IntPtr output);
+
+    internal static StatusCode acacia_curve_ease_evaluate(FfiEase ease, float time, IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_ease_evaluate_native(ease, time, output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_ease_evaluate_native(ease, time, output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_ease_evaluate", __ffiStart);
+        }
+    }
+
+    /// <summary>Validate an Ease specification.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_ease_validate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_ease_validate_native(FfiEase ease);
+
+    internal static StatusCode acacia_curve_ease_validate(FfiEase ease)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_ease_validate_native(ease);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_ease_validate_native(ease);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_ease_validate", __ffiStart);
+        }
+    }
+
+    /// <summary>Validate typed Curve keys (finite, strictly increasing, bounded Hermite extrema).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_validate_keys")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_validate_keys_native(IntPtr keys, uint count, byte interpolation, byte shape, byte normalized);
+
+    internal static StatusCode acacia_curve_validate_keys(IntPtr keys, uint count, byte interpolation, byte shape, byte normalized)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_validate_keys_native(keys, count, interpolation, shape, normalized);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_validate_keys_native(keys, count, interpolation, shape, normalized);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_validate_keys", __ffiStart);
+        }
+    }
+
+    /// <summary>Evaluate a typed Curve at time using the engine's canonical curve evaluator.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_sample")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_sample_native(IntPtr keys, uint count, byte interpolation, byte shape, float time, IntPtr output);
+
+    internal static StatusCode acacia_curve_sample(IntPtr keys, uint count, byte interpolation, byte shape, float time, IntPtr output)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_sample_native(keys, count, interpolation, shape, time, output);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_sample_native(keys, count, interpolation, shape, time, output);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_sample", __ffiStart);
+        }
+    }
+
+    /// <summary>Compute the glTF STEP key index for a sorted timestamp slice.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_step_index")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_step_index_native(IntPtr times, uint count, float time, IntPtr out_index);
+
+    internal static StatusCode acacia_curve_step_index(IntPtr times, uint count, float time, IntPtr out_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_step_index_native(times, count, time, out_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_step_index_native(times, count, time, out_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_step_index", __ffiStart);
+        }
+    }
+
+    /// <summary>Binary-search a sorted timestamp slice for the segment containing time.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_curve_find_segment")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_curve_find_segment_native(IntPtr times, uint count, float time, IntPtr out_lower, IntPtr out_alpha);
+
+    internal static StatusCode acacia_curve_find_segment(IntPtr times, uint count, float time, IntPtr out_lower, IntPtr out_alpha)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_curve_find_segment_native(times, count, time, out_lower, out_alpha);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_curve_find_segment_native(times, count, time, out_lower, out_alpha);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_curve_find_segment", __ffiStart);
+        }
+    }
+
     /// <summary>Register a data asset type from C#.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -39722,98 +39854,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_dispatch", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_curve_create")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_curve_create_native(IntPtr keys, uint count, byte interpolation, IntPtr output);
-
-    internal static StatusCode acacia_tween_curve_create(IntPtr keys, uint count, byte interpolation, IntPtr output)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_tween_curve_create_native(keys, count, interpolation, output);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_tween_curve_create_native(keys, count, interpolation, output);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_curve_create", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_curve_release")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_curve_release_native(IntPtr curve);
-
-    internal static StatusCode acacia_tween_curve_release(IntPtr curve)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_tween_curve_release_native(curve);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_tween_curve_release_native(curve);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_curve_release", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_curve_evaluate")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_curve_evaluate_native(IntPtr curve, float time, IntPtr output);
-
-    internal static StatusCode acacia_tween_curve_evaluate(IntPtr curve, float time, IntPtr output)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_tween_curve_evaluate_native(curve, time, output);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_tween_curve_evaluate_native(curve, time, output);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_curve_evaluate", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_ease_evaluate")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_ease_evaluate_native(IntPtr bytes, uint length, float time, IntPtr output);
-
-    internal static StatusCode acacia_tween_ease_evaluate(IntPtr bytes, uint length, float time, IntPtr output)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_tween_ease_evaluate_native(bytes, length, time, output);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_tween_ease_evaluate_native(bytes, length, time, output);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_ease_evaluate", __ffiStart);
         }
     }
 

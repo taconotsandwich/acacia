@@ -1,9 +1,8 @@
-using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// Value-track clip carrying an <see cref="AnimationCurve{T}"/>. Used by Transform Position /
+/// Value-track clip carrying an <see cref="Curve{T}"/>. Used by Transform Position /
 /// Rotation / Scale, Animation Override, and any user-defined value track.
 /// </summary>
 /// <remarks>
@@ -21,10 +20,10 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
         || typeof(T).IsEnum || typeof(T).IsAssignableTo(typeof(IAssetRef));
 
     /// <summary>The sampled curve. Time domain is local to the clip (0..Duration).</summary>
-    public AnimationCurve<T> Curve { get; }
+    public Curve<T> Curve { get; }
 
     /// <summary>Construct a curve clip with timing and the sampled curve payload.</summary>
-    public TimelineCurveClip(TimelineClipId id, float startTime, float duration, AnimationCurve<T> curve)
+    public TimelineCurveClip(TimelineClipId id, float startTime, float duration, Curve<T> curve)
         : base(id, startTime, duration)
     {
         ArgumentNullException.ThrowIfNull(curve);
@@ -33,9 +32,9 @@ public sealed class TimelineCurveClip<T> : TimelineClip, ITimelineCurveClip
 
     bool ITimelineCurveClip.IsDiscrete => IsDiscreteValue;
 
-    bool ITimelineCurveClip.IsEmpty => Curve.Keyframes.Count == 0;
+    bool ITimelineCurveClip.IsEmpty => Curve.Keys.Count == 0;
 
-    InterpolationMode ITimelineCurveClip.Interpolation => Curve.Interpolation;
+    CurveInterpolation ITimelineCurveClip.Interpolation => Curve.Interpolation;
 
     bool ITimelineCurveClip.TryPostDiscrete(
         TimelinePlayer owner, EntityRef entity, ITrackBinder binder, float localTime, float weight)
@@ -63,7 +62,7 @@ internal interface ITimelineCurveClip
     bool IsEmpty { get; }
 
     /// <summary>Interpolation mode of the clip's curve.</summary>
-    InterpolationMode Interpolation { get; }
+    CurveInterpolation Interpolation { get; }
 
     /// <summary>
     /// Claim the property for <paramref name="owner"/> and post the stepped value at

@@ -4,6 +4,7 @@ use crate::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetGoal, RetargetGoalSpace,
     RetargetMapDescriptor, RetargetMapLoader, RetargetTranslation, UnmappedBonePolicy,
 };
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
 /// `root` with `tail` below it and the joints `c0`, `c1` and `c2` up +Y: `c0`
@@ -109,15 +110,12 @@ fn retarget_goal_chain_the_level_omits_reaches_its_goal() {
     for (bone, angle) in [(2, 0.4), (3, -1.2)] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
             bone_index: bone,
-            translations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-            rotations: AnimationCurve::new(
-                vec![Keyframe {
-                    time: 0.0,
-                    value: Quat::from_rotation_z(angle),
-                }],
-                InterpolationMode::Linear,
+            translations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+            rotations: Curve::new(
+                vec![CurveKey::new(0.0, Quat::from_rotation_z(angle))],
+                CurveInterpolation::Linear,
             ),
-            scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+            scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
         });
     }
     let clip = crate::test_assets::load(&mut server, AssetId::new(), &clip);

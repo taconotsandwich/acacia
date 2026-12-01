@@ -10,11 +10,12 @@
 
 pub mod timeline;
 
+use acacia_curve::Ease;
 use acacia_ui_api::UiPropertyId;
 
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
-use crate::property::{Color, LengthPercentage, LengthPercentageAuto, StepPosition, Steps, TimingFunction};
+use crate::property::{Color, LengthPercentage, LengthPercentageAuto};
 
 /// One value an interpolating property moves between.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -110,98 +111,6 @@ impl Animatable for LengthPercentageAuto {
 }
 
 // ---------------------------------------------------------------------------
-// Pacing
-// ---------------------------------------------------------------------------
-
-/// Evaluate a cubic bezier curve at parameter `u` for one axis.
-fn bezier_component(p1: f32, p2: f32, u: f32) -> f32 {
-    // B(u) = 3*(1-u)^2*u*p1 + 3*(1-u)*u^2*p2 + u^3
-    let inv = 1.0 - u;
-    3.0 * inv * inv * u * p1 + 3.0 * inv * u * u * p2 + u * u * u
-}
-
-/// Derivative of cubic bezier curve at parameter `u` for one axis.
-fn bezier_derivative(p1: f32, p2: f32, u: f32) -> f32 {
-    let inv = 1.0 - u;
-    3.0 * inv * inv * p1 + 6.0 * inv * u * (p2 - p1) + 3.0 * u * u * (1.0 - p2)
-}
-
-/// Solve cubic bezier: given control points (x1,y1), (x2,y2) and an input `t`
-/// (the x-axis value), find the corresponding y-axis value.
-///
-/// Uses Newton's method with binary search fallback.
-fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
-    if t <= 0.0 {
-        return 0.0;
-    }
-    if t >= 1.0 {
-        return 1.0;
-    }
-
-    // Newton's method to find u such that bezier_x(u) = t
-    let mut u = t; // initial guess
-    for _ in 0..8 {
-        let x = bezier_component(x1, x2, u) - t;
-        let dx = bezier_derivative(x1, x2, u);
-        if dx.abs() < 1e-6 {
-            break;
-        }
-        u -= x / dx;
-        u = u.clamp(0.0, 1.0);
-    }
-
-    // If Newton didn't converge well, fall back to binary search
-    let residual = (bezier_component(x1, x2, u) - t).abs();
-    if residual > 1e-4 {
-        let mut lo = 0.0_f32;
-        let mut hi = 1.0_f32;
-        for _ in 0..20 {
-            u = (lo + hi) * 0.5;
-            let x = bezier_component(x1, x2, u);
-            if x < t {
-                lo = u;
-            } else {
-                hi = u;
-            }
-        }
-        u = (lo + hi) * 0.5;
-    }
-
-    bezier_component(y1, y2, u)
-}
-
-/// Where a staircase stands at a linear progress value `t` in [0, 1].
-///
-/// The count is how many equal jumps the movement is made of; the position is
-/// which of the interval's ends they happen at, which is what decides whether
-/// the first jump is already behind the movement when it starts and whether
-/// the last one lands on the end value.
-fn stepped(steps: Steps, t: f32) -> f32 {
-    let count = steps.count as f32;
-    let climbed = (t * count).floor();
-    let value = match steps.position {
-        StepPosition::JumpStart => (climbed + 1.0) / count,
-        StepPosition::JumpEnd => climbed / count,
-        StepPosition::JumpNone => climbed / (count - 1.0),
-        StepPosition::JumpBoth => (climbed + 1.0) / (count + 1.0),
-    };
-    value.clamp(0.0, 1.0)
-}
-
-/// Apply a CSS timing function to a linear progress value `t` in [0, 1].
-pub fn ease(timing: TimingFunction, t: f32) -> f32 {
-    match timing {
-        TimingFunction::Linear => t,
-        TimingFunction::Ease => cubic_bezier(0.25, 0.1, 0.25, 1.0, t),
-        TimingFunction::EaseIn => cubic_bezier(0.42, 0.0, 1.0, 1.0, t),
-        TimingFunction::EaseOut => cubic_bezier(0.0, 0.0, 0.58, 1.0, t),
-        TimingFunction::EaseInOut => cubic_bezier(0.42, 0.0, 0.58, 1.0, t),
-        TimingFunction::CubicBezier(curve) => cubic_bezier(curve.x1, curve.y1, curve.x2, curve.y2, t),
-        TimingFunction::Steps(staircase) => stepped(staircase, t),
-    }
-}
-
-// ---------------------------------------------------------------------------
 // Sampling
 // ---------------------------------------------------------------------------
 
@@ -219,7 +128,7 @@ pub struct Segment {
     pub start: AnimatableValue,
     pub end: AnimatableValue,
     pub duration_secs: f32,
-    pub timing: TimingFunction,
+    pub timing: Ease,
 }
 
 impl Segment {
@@ -243,7 +152,7 @@ impl Segment {
         if elapsed_secs < 0.0 {
             return self.start;
         }
-        let eased = ease(self.timing, self.progress(elapsed_secs));
+        let eased = self.timing.evaluate(self.progress(elapsed_secs));
         interpolate(&self.start, &self.end, eased)
     }
 }

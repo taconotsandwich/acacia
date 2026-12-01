@@ -1,5 +1,5 @@
 use acacia_ui_style::AnimatableValue;
-use acacia_ui_style::animation::timeline::{Keyframe, Track};
+use acacia_ui_style::animation::timeline::Track;
 use acacia_ui_style::property::IterationCount;
 
 use super::*;
@@ -9,16 +9,8 @@ use super::*;
 fn mounted(start_time_secs: f64) -> AnimationState {
     let property = acacia_ui_style::longhand_id("opacity").expect("a canonical longhand");
     let keys = vec![
-        Keyframe {
-            offset: 0.0,
-            value: AnimatableValue::Float(0.0),
-            timing: None,
-        },
-        Keyframe {
-            offset: 1.0,
-            value: AnimatableValue::Float(1.0),
-            timing: None,
-        },
+        Track::key(0.0, AnimatableValue::Float(0.0), None),
+        Track::key(1.0, AnimatableValue::Float(1.0), None),
     ];
     let track = Track::new(property, keys).expect("a track with keys");
     AnimationState::new("fade", Timeline::new(vec![track], 1.0), start_time_secs)

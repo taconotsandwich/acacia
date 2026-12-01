@@ -1,4 +1,5 @@
 use super::*;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
 mod cadence;
 mod debug;
@@ -20,7 +21,6 @@ mod render;
 mod view_lod;
 use crate::clip::streaming::{BakedClipSegment, ClipSegment};
 use crate::clip::{BoneTrack, LoopMode, RootMotionTrack};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
 use crate::graph::node::GraphNode;
 use crate::graph::parameter::ParameterLayout;
@@ -151,33 +151,18 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
             vec![Mat4::IDENTITY],
         ),
     );
-    let translations = AnimationCurve::new(
-        vec![
-            Keyframe {
-                time: 0.0,
-                value: Vec3::ZERO,
-            },
-            Keyframe {
-                time: 1.0,
-                value: Vec3::X,
-            },
-        ],
-        InterpolationMode::Linear,
+    let translations = Curve::new(
+        vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X)],
+        CurveInterpolation::Linear,
     );
-    let rotations = AnimationCurve::new(
-        vec![Keyframe {
-            time: 0.0,
-            value: Quat::IDENTITY,
-        }],
-        InterpolationMode::Linear,
-    );
+    let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
     let mut clip = AnimationClip3D::new(skeleton.id(), 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: translations.clone(),
         rotations: rotations.clone(),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     clip.root_motion = Some(RootMotionTrack {
         translations,
@@ -185,9 +170,9 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
     });
     clip.tracks.resident_mut().unwrap().morphs.push(crate::MorphTrack {
         target_name: "shape".into(),
-        weights: AnimationCurve::new(
-            vec![Keyframe { time: 0.0, value: 0.0 }, Keyframe { time: 1.0, value: 1.0 }],
-            InterpolationMode::Linear,
+        weights: Curve::new(
+            vec![CurveKey::new(0.0, 0.0), CurveKey::new(1.0, 1.0)],
+            CurveInterpolation::Linear,
         ),
     });
     clip.tags.push(AnimationTag {

@@ -93,12 +93,11 @@ public class AnimationPlaybackTests
     public void StatePlayEnumValuesMatchTheNativeContract()
     {
         Assert.Equal(
-            new byte[] { 0, 1, 2, 3 },
+            new uint[] { 0, 4, 5, 6 },
             new[]
             {
-                AnimationBlendCurve.Linear, AnimationBlendCurve.EaseIn, AnimationBlendCurve.EaseOut,
-                AnimationBlendCurve.EaseInOut,
-            }.Select(value => (byte)value));
+                Ease.Linear, Ease.InQuad, Ease.OutQuad, Ease.InOutQuad,
+            }.Select(value => value.Wire.Tag));
         Assert.Equal(
             new byte[] { 0, 1 },
             new[] { AnimationRestart.Restart, AnimationRestart.Continue }.Select(value => (byte)value));
@@ -175,7 +174,7 @@ public class AnimationPlaybackTests
         Assert.Throws<ArgumentException>(() => animator.Play(empty, Fade(0.1f)).Then(empty, Fade(0.15f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(-1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, Fade(float.NaN)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, new AnimationFade(0f, (AnimationBlendCurve)9)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, new AnimationFade(0f, new Ease(new FfiEase { Tag = 200 }))));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, restart: (AnimationRestart)9));
         Assert.Throws<ArgumentOutOfRangeException>(() => animator.Play(state, sync: (AnimationSync)9));
         Assert.Throws<ArgumentException>(() => animator.Seek(empty, 0.5f));

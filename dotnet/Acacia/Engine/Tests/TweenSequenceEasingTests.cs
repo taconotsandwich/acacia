@@ -43,13 +43,13 @@ public sealed class TweenSequenceEasingTests
         {
             var first = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
             var second = new EntityRef(NativeMethods.acacia_node_create_with_dimension(2));
-            using var curve = TweenCurve.Create([
-                new(0, 0, 0, 0), new(0.25f, 1, 0, 0), new(0.5f, 0, 0, 0), new(1, 1, 0, 0),
-            ], TweenCurveInterpolation.Linear);
+            var curve = Curve<float>.CreateNormalized([
+                new(0, 0), new(0.25f, 1), new(0.5f, 0), new(1, 1),
+            ], CurveInterpolation.Linear);
             var clip = TweenClip.To(TweenTarget<Vector3>.Named("first"), Vector3.UnitX * 10, 1)
                 .Append(TweenClip.To(TweenTarget<Vector3>.Named("second"), Vector3.UnitX * 20, 1))
                 .Insert(1, TweenClip.Callback("marker"))
-                .With(new() { Ease = TweenEase.Curve(curve), Clock = TweenClock.Manual });
+                .With(new() { Curve = curve, Clock = TweenClock.Manual });
             clip = TweenClip.Deserialize(clip.Serialize());
             int markers = 0;
             var bindings = new TweenBindings().BindTarget("first", TweenTargets.LocalPosition3D(first))

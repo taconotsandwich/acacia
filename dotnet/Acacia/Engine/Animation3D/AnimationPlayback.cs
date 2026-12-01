@@ -17,15 +17,6 @@ public enum SlotReplacement : byte
 /// <summary>A state of a playback channel node, as <see cref="AnimationPlaybackChannelBuilder.AddState"/> returned it.</summary>
 public readonly record struct AnimationState(AnimationNodeId Channel, ushort Index, string Name);
 
-/// <summary>How a played fade moves from the pose shown to its state.</summary>
-public enum AnimationBlendCurve : byte
-{
-    Linear = 0,
-    EaseIn = 1,
-    EaseOut = 2,
-    EaseInOut = 3,
-}
-
 /// <summary>What a play does when its state already shows.</summary>
 public enum AnimationRestart : byte
 {
@@ -53,9 +44,9 @@ public enum AnimationSeekEvents : byte
 }
 
 /// <summary>A blend into a played state. The default cuts.</summary>
-public readonly record struct AnimationFade(float Seconds, AnimationBlendCurve Curve)
+public readonly record struct AnimationFade(float Seconds, Ease Curve)
 {
-    public static AnimationFade Fade(float seconds, AnimationBlendCurve curve = AnimationBlendCurve.Linear) =>
+    public static AnimationFade Fade(float seconds, Ease curve = default) =>
         new(seconds, curve);
 }
 

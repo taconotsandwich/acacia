@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -37,15 +36,15 @@ public class TimelineClipBuilderRegistryTests
             Assert.Equal("custom data", trackEntry["custom_setting"]);
             var interp = TimelineTomlReaders.ReadInterpolationMode(clipEntry);
             var keyframes = TimelineTomlReaders.ReadTableList(clipEntry, "keyframes");
-            var typed = new List<Keyframe<Vector3>>();
+            var typed = new List<CurveKey<Vector3>>();
             foreach (var k in keyframes)
             {
                 float t = TimelineTomlReaders.ReadFloat(k, "time");
                 var v = TimelineTomlReaders.ReadVector3(k, "value");
-                typed.Add(new Keyframe<Vector3>(t, v));
+                typed.Add(new CurveKey<Vector3>(t, v));
             }
             return new TimelineCurveClip<Vector3>(
-                id, start, duration, new AnimationCurve<Vector3>(typed, interp));
+                id, start, duration, new Curve<Vector3>(typed, interp));
         });
         TimelineRegistry.Register("MyVec3Track", CustomVec3TrackId, () => binder);
 
@@ -85,7 +84,7 @@ public class TimelineClipBuilderRegistryTests
         Assert.Equal(CustomVec3TrackId, asset.Tracks[0].TypeId);
         Assert.Equal(0f, clip.StartTime);
         Assert.Equal(1f, clip.Duration);
-        Assert.Equal(new Vector3(4f, 5f, 6f), clip.Curve.Keyframes[1].Value);
+        Assert.Equal(new Vector3(4f, 5f, 6f), clip.Curve.Keys[1].Value);
 
         // And the curve actually samples correctly through the binder layer.
         var player = TimelineTestPlayers.Create();

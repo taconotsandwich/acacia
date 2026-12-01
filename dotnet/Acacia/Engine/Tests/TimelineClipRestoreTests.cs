@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -136,7 +135,7 @@ public sealed class TimelineClipRestoreTests : IDisposable
     public void OverriddenParameter_IsTheOriginalAfterSeekingOutOfAndBackIntoTheClip()
     {
         _parameters["Speed"] = 3f;
-        var curve = new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 5f) }, InterpolationMode.Linear);
+        var curve = new Curve<float>(new[] { new CurveKey<float>(0f, 5f) }, CurveInterpolation.Linear);
         var track = Track("Override", BuiltinTrackTypeId.AnimationOverride.AsHandle());
         track.AddClip(AnimationOverrideClip("A", 1f, 1f, curve, "Speed"));
         var player = Play(track);

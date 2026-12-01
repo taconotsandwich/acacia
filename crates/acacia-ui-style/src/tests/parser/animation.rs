@@ -2,6 +2,8 @@
 // The transition longhands and the shorthand that writes them.
 // -----------------------------------------------------------------------
 
+use acacia_curve::{Ease, StepPosition};
+
 use crate::transition::TransitionTarget;
 
 /// The four longhands one `transition` shorthand writes, in the order the
@@ -11,7 +13,7 @@ fn transition_lists(
 ) -> (
     Vec<TransitionTarget>,
     Vec<f32>,
-    Vec<TimingFunction>,
+    Vec<Ease>,
     Vec<f32>,
 ) {
     let written = properties(&format!(".x {{ transition: {value}; }}"));
@@ -29,7 +31,7 @@ fn transition_lists(
 }
 
 /// The timing functions `transition-timing-function: {value}` writes.
-fn timings(value: &str) -> Vec<TimingFunction> {
+fn timings(value: &str) -> Vec<Ease> {
     match inline_longhand("transition-timing-function", value) {
         CssProperty::TransitionTimingFunction(timings) => timings,
         other => panic!("`transition-timing-function: {value}` wrote {other:?}"),
@@ -49,7 +51,7 @@ fn the_transition_shorthand_writes_all_four_lists() {
         .expect("a canonical longhand")])]
     );
     assert_eq!(durations, [0.25]);
-    assert_eq!(timings, [TimingFunction::Ease]);
+    assert_eq!(timings, [Ease::EASE]);
     assert_eq!(delays, [0.0]);
 }
 
@@ -72,7 +74,7 @@ fn the_transition_components_may_be_written_in_any_order() {
             "value: {value}"
         );
         assert_eq!(durations, [1.0], "value: {value}");
-        assert_eq!(timings, [TimingFunction::EaseIn], "value: {value}");
+        assert_eq!(timings, [Ease::EASE_IN], "value: {value}");
         assert_eq!(delays, [2.0], "value: {value}");
     }
 }
@@ -84,7 +86,7 @@ fn transition_none_is_the_empty_property_list() {
     let (targets, durations, timings, delays) = transition_lists("none");
     assert!(targets.is_empty());
     assert_eq!(durations, [0.0]);
-    assert_eq!(timings, [TimingFunction::Ease]);
+    assert_eq!(timings, [Ease::EASE]);
     assert_eq!(delays, [0.0]);
 }
 
@@ -95,7 +97,7 @@ fn each_transition_list_keeps_the_length_it_was_written_at() {
     let (targets, durations, timings, delays) = transition_lists("opacity 1s, color 2s linear 3s");
     assert_eq!(targets.len(), 2);
     assert_eq!(durations, [1.0, 2.0]);
-    assert_eq!(timings, [TimingFunction::Ease, TimingFunction::Linear]);
+    assert_eq!(timings, [Ease::EASE, Ease::Linear]);
     assert_eq!(delays, [0.0, 3.0]);
 }
 
@@ -179,29 +181,29 @@ fn parses_every_easing_function_the_engine_implements() {
     assert_eq!(
         timings("linear, ease, ease-in, ease-out, ease-in-out"),
         [
-            TimingFunction::Linear,
-            TimingFunction::Ease,
-            TimingFunction::EaseIn,
-            TimingFunction::EaseOut,
-            TimingFunction::EaseInOut,
+            Ease::Linear,
+            Ease::EASE,
+            Ease::EASE_IN,
+            Ease::EASE_OUT,
+            Ease::EASE_IN_OUT,
         ]
     );
     assert_eq!(
         timings("cubic-bezier(0.1, -0.5, 0.9, 2)"),
-        [TimingFunction::CubicBezier(CubicBezier {
+        [Ease::CubicBezier {
             x1: 0.1,
             y1: -0.5,
             x2: 0.9,
             y2: 2.0,
-        })],
+        }],
         "only the coordinates time runs along are bounded"
     );
     assert_eq!(
         timings("steps(4, jump-both)"),
-        [TimingFunction::Steps(Steps {
+        [Ease::Steps {
             count: 4,
             position: StepPosition::JumpBoth,
-        })]
+        }]
     );
 }
 
@@ -230,22 +232,22 @@ fn a_staircase_needs_a_step_to_climb() {
     assert_eq!(
         timings("steps(1), steps(2, start), steps(2, end), steps(2, jump-none)"),
         [
-            TimingFunction::Steps(Steps {
+            Ease::Steps {
                 count: 1,
                 position: StepPosition::JumpEnd,
-            }),
-            TimingFunction::Steps(Steps {
+            },
+            Ease::Steps {
                 count: 2,
                 position: StepPosition::JumpStart,
-            }),
-            TimingFunction::Steps(Steps {
+            },
+            Ease::Steps {
                 count: 2,
                 position: StepPosition::JumpEnd,
-            }),
-            TimingFunction::Steps(Steps {
+            },
+            Ease::Steps {
                 count: 2,
                 position: StepPosition::JumpNone,
-            }),
+            },
         ],
         "`end` is the position left out, and `start`/`end` are the older spellings"
     );
@@ -277,7 +279,7 @@ fn animation_lists(
 ) -> (
     Vec<Option<String>>,
     Vec<f32>,
-    Vec<TimingFunction>,
+    Vec<Ease>,
     Vec<f32>,
     Vec<IterationCount>,
     Vec<PlaybackDirection>,
@@ -316,7 +318,7 @@ fn the_animation_shorthand_writes_every_list_it_sets() {
         animation_lists("2s linear 0.5s infinite alternate-reverse both paused fade");
     assert_eq!(names, [Some("fade".to_owned())]);
     assert_eq!(durations, [2.0]);
-    assert_eq!(timings, [TimingFunction::Linear]);
+    assert_eq!(timings, [Ease::Linear]);
     assert_eq!(delays, [0.5]);
     assert_eq!(counts, [IterationCount::Infinite]);
     assert_eq!(directions, [PlaybackDirection::AlternateReverse]);
@@ -332,7 +334,7 @@ fn the_animation_shorthand_writes_the_components_it_leaves_out_as_their_initials
         animation_lists("fade");
     assert_eq!(names, [Some("fade".to_owned())]);
     assert_eq!(durations, [0.0]);
-    assert_eq!(timings, [TimingFunction::Ease]);
+    assert_eq!(timings, [Ease::EASE]);
     assert_eq!(delays, [0.0]);
     assert_eq!(counts, [IterationCount::Finite(1.0)]);
     assert_eq!(directions, [PlaybackDirection::Normal]);

@@ -4,8 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Entity;
 use acacia_ecs::{transform3d::LocalTransform3D, world::World};
 use acacia_tween::{
-    TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
-    ease::EaseKind,
+    Ease, TweenClip, TweenClock, TweenCycleMode, TweenOutcome, TweenSettings, TweenTarget, TweenUpdatePhase,
     runtime::{self, TweenRuntime},
 };
 use glam::Vec3;
@@ -201,7 +200,7 @@ fn yoyo_and_rewind_have_distinct_asymmetric_easing() {
                     TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),
                     _ => acacia_tween::TweenRepeat::restart(2).unwrap(),
                 },
-                ease: EaseKind::InQuad.into(),
+                ease: Ease::InQuad,
                 ..Default::default()
             })
             .unwrap();

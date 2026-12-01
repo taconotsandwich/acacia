@@ -83,7 +83,7 @@ fn append(
     let settings = clip.settings().clone();
     settings.validate(duration)?;
     let warp = if matches!(clip.node.content, ClipContent::Sequence { .. }) {
-        TimeWarp::compile(&settings.ease)?.map(Arc::new)
+        TimeWarp::compile(&settings)?.map(Arc::new)
     } else {
         None
     };

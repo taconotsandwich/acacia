@@ -78,7 +78,7 @@ fn eased_thumb(world: &World) -> [f32; 4] {
 }
 
 fn ease_out(t: f32) -> f32 {
-    acacia_ui_style::animation::ease(acacia_ui_style::TimingFunction::EaseOut, t)
+    acacia_curve::Ease::EASE_OUT.evaluate(t)
 }
 
 fn close_to(actual: f32, expected: f32) -> bool {

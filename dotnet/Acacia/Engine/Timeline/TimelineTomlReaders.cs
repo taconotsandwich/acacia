@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 
@@ -185,20 +184,20 @@ public static class TimelineTomlReaders
     }
 
     /// <summary>
-    /// Read the <see cref="InterpolationMode"/> from the flat <c>"interpolation"</c>
-    /// key; defaults to <see cref="InterpolationMode.Linear"/> when absent.
+    /// Read the <see cref="CurveInterpolation"/> from the flat <c>"interpolation"</c>
+    /// key; defaults to <see cref="CurveInterpolation.Linear"/> when absent.
     /// </summary>
-    public static InterpolationMode ReadInterpolationMode(IReadOnlyDictionary<string, object?> entry)
+    public static CurveInterpolation ReadInterpolationMode(IReadOnlyDictionary<string, object?> entry)
     {
         if (entry.ContainsKey("curve"))
             throw new FormatException("timeline TOML: unsupported key 'curve'");
         if (ReadStringOrNull(entry, "interpolation") is { } flat)
             return ParseInterpolation(flat);
-        return InterpolationMode.Linear;
+        return CurveInterpolation.Linear;
     }
 
-    private static InterpolationMode ParseInterpolation(string raw) =>
-        DataValueReader.TryParseEnum(raw, out InterpolationMode mode)
+    private static CurveInterpolation ParseInterpolation(string raw) =>
+        DataValueReader.TryParseEnum(raw, out CurveInterpolation mode)
             ? mode
             : throw new FormatException($"timeline TOML: unknown interpolation mode '{raw}'");
 

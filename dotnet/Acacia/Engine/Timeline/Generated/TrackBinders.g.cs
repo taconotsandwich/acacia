@@ -5,7 +5,6 @@
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Timeline;
 

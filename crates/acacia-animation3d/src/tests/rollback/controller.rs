@@ -1,12 +1,11 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, RootMotionTrack};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{
     ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, SeekEvents, StateTarget,
 };
 use crate::graph::node::GraphNode;
-use crate::montage::{BlendCurve, BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection};
+use crate::montage::{BlendParams, Montage, MontageInstance, MontageLoader, MontagePhase, MontageSection};
 use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
@@ -14,13 +13,14 @@ use crate::tags::{AnimationTag, TagPayload, TagPayloadValue};
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
+use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Quat, Vec3};
 
-fn curve<T: Serialize>(a: T, b: T) -> AnimationCurve<T> {
-    AnimationCurve::new(
-        vec![Keyframe { time: 0.0, value: a }, Keyframe { time: 5.0, value: b }],
-        InterpolationMode::Linear,
+fn curve<T: Serialize>(a: T, b: T) -> Curve<T> {
+    Curve::new(
+        vec![CurveKey::new(0.0, a), CurveKey::new(5.0, b)],
+        CurveInterpolation::Linear,
     )
 }
 
@@ -155,11 +155,11 @@ fn fixture() -> Fixture {
         interruption: Default::default(),
         blend_in: BlendParams {
             duration: 0.4,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out: BlendParams {
             duration: 0.5,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out_trigger: 0.2,
         sections: vec![MontageSection {

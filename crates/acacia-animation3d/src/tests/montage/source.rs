@@ -1,4 +1,5 @@
 use super::*;
+use acacia_curve::Ease;
 
 fn section(name: &str, next: Option<&str>) -> MontageSectionDescriptor {
     MontageSectionDescriptor {
@@ -22,11 +23,11 @@ fn descriptor() -> MontageDescriptor {
         root_motion: true,
         blend_in: BlendParams {
             duration: 0.1,
-            curve: BlendCurve::EaseIn,
+            curve: Ease::InQuad,
         },
         blend_out: BlendParams {
             duration: 0.2,
-            curve: BlendCurve::EaseOut,
+            curve: Ease::OutQuad,
         },
         blend_out_trigger: 0.05,
         interruption: MontageInterruption {

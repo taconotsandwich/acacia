@@ -40,8 +40,11 @@ internal static class TweenGuards
         return value;
     }
 
-    internal static void RequireEase(Ease ease, string name) =>
-        TweenErrors.RequireEnum(ease, name);
+    internal static void RequireEase(Ease ease, string name)
+    {
+        if (!ease.IsValid)
+            throw TweenErrors.Create(TweenError.InvalidValue, name, "Invalid Ease configuration.");
+    }
 
     internal static void RequireLoopMode(LoopMode mode, string name) =>
         TweenErrors.RequireEnum(mode, name);

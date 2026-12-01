@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -82,7 +81,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     public void FinishingTick_RestoresEarlierClipsButHoldsClipsEndingWithTheTimeline()
     {
         var level = Track("level", LevelTypeId);
-        level.AddClip(CurveClip("level", 0f, 2f, Constant(4, InterpolationMode.Step)));
+        level.AddClip(CurveClip("level", 0f, 2f, Constant(4, CurveInterpolation.Step)));
         var player = Play(Asset(2f, new[] { IntensityTrack(10f, duration: 1f), level }));
         Frame(0.5f, player);
         Assert.Equal(10f, _intensity[Lamp]);
@@ -247,7 +246,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     public void BinderWithoutTryRead_KeepsItsLastValueAfterStop()
     {
         var track = Track("intensity", WriteOnlyTypeId);
-        track.AddClip(CurveClip("glow", 0f, 2f, Constant(10f, InterpolationMode.Linear)));
+        track.AddClip(CurveClip("glow", 0f, 2f, Constant(10f, CurveInterpolation.Linear)));
         var player = Play(track);
         Frame(0.5f, player);
 
@@ -260,7 +259,7 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     public void DiscreteTrack_RestoresItsOriginalOnStop()
     {
         var track = Track("level", LevelTypeId);
-        track.AddClip(CurveClip("level", 0f, 2f, Constant(4, InterpolationMode.Step)));
+        track.AddClip(CurveClip("level", 0f, 2f, Constant(4, CurveInterpolation.Step)));
         var player = Play(track);
         Frame(0.5f, player);
         Assert.Equal(4, _level[Lamp]);
@@ -277,12 +276,12 @@ public sealed class TimelinePropertyRestoreTests : IDisposable
     private static TimelineTrack IntensityTrack(float value, float start = 0f, float duration = 2f)
     {
         var track = Track("intensity", IntensityTypeId);
-        track.AddClip(CurveClip("glow", start, duration, Constant(value, InterpolationMode.Linear)));
+        track.AddClip(CurveClip("glow", start, duration, Constant(value, CurveInterpolation.Linear)));
         return track;
     }
 
-    private static AnimationCurve<T> Constant<T>(T value, InterpolationMode interpolation) =>
-        new(new[] { new Keyframe<T>(0f, value) }, interpolation);
+    private static Curve<T> Constant<T>(T value, CurveInterpolation interpolation) =>
+        new(new[] { new CurveKey<T>(0f, value) }, interpolation);
 
     private static TimelinePlayer Play(TimelineTrack track) => Play(Asset(4f, new[] { track }));
 

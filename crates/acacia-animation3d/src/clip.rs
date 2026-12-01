@@ -2,19 +2,21 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::curve::AnimationCurve;
 use crate::pose::PoseBuffer;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::sync::SyncMarker;
 use crate::tags::AnimationTag;
+use acacia_curve::Curve;
 
 use acacia_core::AssetId;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
+pub(crate) mod acl_curve;
 mod compression;
 pub mod streaming;
 mod tracks;
+pub use acl_curve::CurveCompressionError;
 pub use compression::{
     ClipCompressionError, ClipCompressionSettings, MorphTrackKey, ResolvedClipCompression, RootMotionErrorBounds,
     TransformErrorBounds,
@@ -82,15 +84,20 @@ pub enum AdditiveMode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoneTrack {
     pub bone_index: u16,
-    pub translations: AnimationCurve<Vec3>,
-    pub rotations: AnimationCurve<Quat>,
-    pub scales: AnimationCurve<Vec3>,
+    #[serde(with = "crate::clip::acl_curve::serde_curve")]
+    pub translations: Curve<Vec3>,
+    #[serde(with = "crate::clip::acl_curve::serde_curve")]
+    pub rotations: Curve<Quat>,
+    #[serde(with = "crate::clip::acl_curve::serde_curve")]
+    pub scales: Curve<Vec3>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RootMotionTrack {
-    pub translations: AnimationCurve<Vec3>,
-    pub rotations: AnimationCurve<Quat>,
+    #[serde(with = "crate::clip::acl_curve::serde_curve")]
+    pub translations: Curve<Vec3>,
+    #[serde(with = "crate::clip::acl_curve::serde_curve")]
+    pub rotations: Curve<Quat>,
 }
 
 impl RootMotionTrack {

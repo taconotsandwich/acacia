@@ -301,7 +301,7 @@ constant or a table with a `mode`:
 ```toml
 speed = 5.0
 lifetime = { mode = "Range", min = 1.0, max = 2.0 }
-size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 1.0 }, { t = 1.0, value = 0.0 }] } }
+size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 1.0 }, { time = 1.0, value = 0.0 }] } }
 drag = { mode = "Binding", parameter = "wind_drag" }
 ```
 

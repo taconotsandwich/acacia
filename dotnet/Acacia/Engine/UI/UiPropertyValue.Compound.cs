@@ -29,8 +29,9 @@ public readonly partial struct UiPropertyValue
     public static UiPropertyValue Shadows(ReadOnlySpan<UiShadow> shadows) =>
         List(UiPropertyValueKind.ShadowList, shadows, 52, static (value, bytes) => value.WriteTo(bytes));
 
-    public static UiPropertyValue TimingFunctions(ReadOnlySpan<UiTimingFunction> functions) =>
-        List(UiPropertyValueKind.TimingFunctionList, functions, 20, static (value, bytes) => value.WriteTo(bytes));
+    public static UiPropertyValue TimingFunctions(ReadOnlySpan<Ease> functions) =>
+        List(UiPropertyValueKind.TimingFunctionList, functions, UiAbi.UiEase.Size,
+            static (value, bytes) => value.WriteUiWire(bytes));
 
     public static UiPropertyValue Properties(ReadOnlySpan<UiPropertyId> properties) =>
         List(UiPropertyValueKind.PropertyIdList, properties, 4, static (value, bytes) =>

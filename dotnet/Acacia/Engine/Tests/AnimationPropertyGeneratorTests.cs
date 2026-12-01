@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Text;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Acacia.SourceGenerator;
@@ -188,9 +187,9 @@ public class AnimationPropertyGeneratorTests
     {
         var binder = new PropertyTintTestBinder();
         var color = new TimelineCurveClip<Color>(new("Tint"), 0, 1,
-            new AnimationCurve<Color>(new[] { new Keyframe<Color>(0, Color.Red) }, InterpolationMode.Linear));
+            new Curve<Color>(new[] { new CurveKey<Color>(0, Color.Red) }, CurveInterpolation.Linear));
         var vector = new TimelineCurveClip<Vector4>(new("Tint"), 0, 1,
-            new AnimationCurve<Vector4>(new[] { new Keyframe<Vector4>(0, Vector4.One) }, InterpolationMode.Linear));
+            new Curve<Vector4>(new[] { new CurveKey<Vector4>(0, Vector4.One) }, CurveInterpolation.Linear));
         Assert.Null(binder.ValidateClip(color));
         Assert.Contains("TimelineCurveClip<Acacia.Engine.Mathematics.Color>", binder.ValidateClip(vector));
         Assert.Equal("Acacia.Engine.Tests.PropertyTestComponent.Tint", binder.PropertyPath);
@@ -220,7 +219,7 @@ public class AnimationPropertyGeneratorTests
         var track = new TimelineTrack(new("Lamp"), "lamp fade", typeId, TimelineTestHelpers.RootBindingId, new[]
         {
             new TimelineCurveClip<Vector3>(new("Fade"), 0, 1,
-                new AnimationCurve<Vector3>(new[] { new Keyframe<Vector3>(0, Vector3.One) }, InterpolationMode.Linear)),
+                new Curve<Vector3>(new[] { new CurveKey<Vector3>(0, Vector3.One) }, CurveInterpolation.Linear)),
         });
         var asset = TimelineTestHelpers.Asset(1f, new[] { track });
         var error = Assert.Single(TimelineValidator.Validate(asset), d => d.Code == "InvalidPropertyClip");
@@ -236,7 +235,7 @@ public class AnimationPropertyGeneratorTests
         TimelineRegistry.Register<PropertyTestBinder>(typeId);
         var track = new TimelineTrack(new("Lamp"), "lamp fade", typeId, TimelineTestHelpers.RootBindingId,
             new[] { TimelineTestHelpers.CurveClip("Fade", 0, 1,
-                new AnimationCurve<float>(new[] { new Keyframe<float>(0, 1f) }, InterpolationMode.Linear)) });
+                new Curve<float>(new[] { new CurveKey<float>(0, 1f) }, CurveInterpolation.Linear)) });
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(TimelineTestHelpers.Asset(1f, new[] { track }), TimelineTestHelpers.RootBindings());
         player.ValidateOrThrow();

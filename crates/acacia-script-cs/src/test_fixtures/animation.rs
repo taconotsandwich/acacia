@@ -9,12 +9,13 @@ use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationCl
 use acacia_animation3d::clip::{AnimationClip3D, LoopMode};
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::AnimationGraph;
-use acacia_animation3d::montage::{BlendCurve, BlendParams, Montage, MontageSection};
+use acacia_animation3d::montage::{BlendParams, Montage, MontageSection};
 use acacia_animation3d::skinning::SkinningData;
 use acacia_animation3d::{AnimationRuntimePlugin, AnimationTag, BoneTransform, ParameterLayout, Skeleton, TagPayload};
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
+use acacia_curve::Ease;
 use acacia_ecs::World;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -298,7 +299,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
     };
     let blend = |duration| BlendParams {
         duration,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     let montage = Montage {
         slot: slot.to_string(),

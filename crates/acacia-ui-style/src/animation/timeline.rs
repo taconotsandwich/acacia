@@ -12,30 +12,40 @@
 
 use std::sync::Arc;
 
+use acacia_curve::{CurveKey, Ease, ValueCurve};
 use acacia_ui_api::UiPropertyId;
+use acacia_value::Value;
 
 use crate::animation::{AnimatableValue, Segment};
-use crate::property::{FillMode, IterationCount, PlaybackDirection, TimingFunction};
+use crate::property::{Color, FillMode, IterationCount, PlaybackDirection};
 
-/// One compiled key: where in a run it falls, the value it holds there, and
-/// how the movement away from it is paced.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Keyframe {
-    /// Where in one run this key falls, from 0 at the start to 1 at the end.
-    pub offset: f32,
-    /// The value the animated longhand takes at that offset.
-    pub value: AnimatableValue,
-    /// The pacing from this key to the next, when the key states one of its
-    /// own. `None` takes the animation's, which is what CSS gives a keyframe
-    /// that declares no timing function.
-    pub timing: Option<TimingFunction>,
+/// Convert an animatable property value to a dynamic [`Value`].
+pub(crate) fn to_curve_value(value: AnimatableValue) -> Value {
+    match value {
+        AnimatableValue::Float(v) => Value::Float(f64::from(v)),
+        AnimatableValue::Color(c) => Value::Color(acacia_core::Color::new(c.r, c.g, c.b, c.a)),
+    }
+}
+
+/// Read an animatable property value back out of a dynamic [`Value`].
+pub(crate) fn from_curve_value(value: &Value) -> AnimatableValue {
+    match value {
+        Value::Float(v) => AnimatableValue::Float(*v as f32),
+        Value::Color(c) => AnimatableValue::Color(Color {
+            r: c.r,
+            g: c.g,
+            b: c.b,
+            a: c.a,
+        }),
+        _ => AnimatableValue::Float(0.0),
+    }
 }
 
 /// One longhand's compiled keys, in the order a run passes through them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
     property: UiPropertyId,
-    keys: Vec<Keyframe>,
+    curve: ValueCurve,
 }
 
 impl Track {
@@ -44,12 +54,25 @@ impl Track {
     /// The keys are put in offset order here, so no reader has to trust the
     /// order they were authored in. `None` for a track with no keys at all: a
     /// track with nothing to say is not one.
-    pub fn new(property: UiPropertyId, mut keys: Vec<Keyframe>) -> Option<Self> {
+    pub fn new(property: UiPropertyId, keys: Vec<CurveKey<Value>>) -> Option<Self> {
         if keys.is_empty() {
             return None;
         }
-        keys.sort_by(|left, right| left.offset.total_cmp(&right.offset));
-        Some(Self { property, keys })
+        Some(Self {
+            property,
+            curve: ValueCurve::from_keys(keys),
+        })
+    }
+
+    /// Build a single track keyframe from a CSS offset, animatable value, and optional ease.
+    pub fn key(offset: f32, value: AnimatableValue, ease: Option<Ease>) -> CurveKey<Value> {
+        CurveKey {
+            time: offset,
+            value: to_curve_value(value),
+            in_tangent: None,
+            out_tangent: None,
+            ease,
+        }
     }
 
     /// The longhand this track moves.
@@ -57,9 +80,14 @@ impl Track {
         self.property
     }
 
+    /// Underlying canonical curve storing keys and per-key timing.
+    pub fn curve(&self) -> &ValueCurve {
+        &self.curve
+    }
+
     /// The keys, in offset order.
-    pub fn keys(&self) -> &[Keyframe] {
-        &self.keys
+    pub fn keys(&self) -> &[CurveKey<Value>] {
+        self.curve.as_keys().unwrap_or(&[])
     }
 
     /// The movement `progress` through a run falls in, and how far into that
@@ -69,21 +97,19 @@ impl Track {
     /// value: the keys are everything the track knows, and a run that reaches
     /// past them has nothing further to say. Which is also why a track of one
     /// key is a constant rather than an error.
-    fn segment_at(&self, progress: f32, run_secs: f32, timing: TimingFunction) -> (Segment, f32) {
-        let index = self
-            .keys
-            .partition_point(|key| key.offset <= progress)
-            .saturating_sub(1);
-        let start = &self.keys[index];
-        let end = self.keys.get(index + 1).unwrap_or(start);
+    fn segment_at(&self, progress: f32, run_secs: f32, timing: Ease) -> (Segment, f32) {
+        let keys = self.keys();
+        let index = self.curve.step_index(progress);
+        let start = &keys[index];
+        let end = keys.get(index + 1).unwrap_or(start);
         let segment = Segment {
             property: self.property,
-            start: start.value,
-            end: end.value,
-            duration_secs: (end.offset - start.offset).max(0.0) * run_secs,
-            timing: start.timing.unwrap_or(timing),
+            start: from_curve_value(&start.value),
+            end: from_curve_value(&end.value),
+            duration_secs: (end.time - start.time).max(0.0) * run_secs,
+            timing: start.ease.unwrap_or(timing),
         };
-        (segment, (progress - start.offset) * run_secs)
+        (segment, (progress - start.time) * run_secs)
     }
 }
 
@@ -109,7 +135,7 @@ pub struct Timeline {
     /// What the animation writes outside its runs.
     pub fill: FillMode,
     /// The pacing a key that states none of its own takes.
-    pub timing: TimingFunction,
+    pub timing: Ease,
 }
 
 impl Timeline {
@@ -123,7 +149,7 @@ impl Timeline {
             iteration_count: IterationCount::default(),
             direction: PlaybackDirection::default(),
             fill: FillMode::default(),
-            timing: TimingFunction::Ease,
+            timing: Ease::EASE,
         }
     }
 

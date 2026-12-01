@@ -102,6 +102,7 @@ acacia-editor-build = { path = "../acacia-editor-build" }
 
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset" }
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-console = { path = "../acacia-console" }

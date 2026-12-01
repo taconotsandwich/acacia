@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -125,7 +124,7 @@ public sealed class TimelineReplayTests : IDisposable
     {
         var track = Track("animation", BuiltinTrackTypeId.AnimationOverride.AsHandle());
         track.AddClip(AnimationOverrideClip("speed", 0, 1,
-            new AnimationCurve<float>(new[] { new Keyframe<float>(0, 9) }, InterpolationMode.Linear), "Speed"));
+            new Curve<float>(new[] { new CurveKey<float>(0, 9) }, CurveInterpolation.Linear), "Speed"));
         var player = Player(Asset(2, new[] { track }));
         player.Tick(0.2f); var checkpoint = TimelineCheckpoint.Capture(player);
         player.Stop(); Assert.Equal(3, _parameter);

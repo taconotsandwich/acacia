@@ -13,6 +13,7 @@ ignored = ["acacia-winit"]
 acacia-app = { path = "../acacia-app", default-features = false }
 acacia-asset = { path = "../acacia-asset", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 # No codec features here. acacia-runtime's `content-lz4`/`content-zstd` select
 # exactly the one decoder a build packs with, and `none` selects neither; naming
@@ -86,6 +87,7 @@ std = [
     "acacia-app/std",
     "acacia-asset/std",
     "acacia-core/std",
+    "acacia-curve/std",
     "acacia-ecs/std",
     "acacia-loader/std",
     "acacia-node/std",

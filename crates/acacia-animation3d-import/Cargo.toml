@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

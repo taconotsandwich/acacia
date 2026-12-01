@@ -96,7 +96,7 @@ impl<'w> OneShotSequence<'w> {
         let count = nodes.len();
         let root = &mut nodes[0];
         root.settings.validate(root.duration)?;
-        root.warp = TimeWarp::compile(&root.settings.ease)?.map(Arc::new);
+        root.warp = TimeWarp::compile(&root.settings)?.map(Arc::new);
         if root.warp.is_some() && !root.duration.is_finite() {
             return Err(TweenError::InvalidTime);
         }

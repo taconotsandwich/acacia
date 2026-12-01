@@ -27,7 +27,7 @@ fn declaring(mut style: ComputedStyle, name: &str, value: &str) -> ComputedStyle
 }
 
 /// What each entry of `style`'s transition list says, as a readable tuple.
-fn declared(style: &ComputedStyle) -> Vec<(f32, f32, TimingFunction)> {
+fn declared(style: &ComputedStyle) -> Vec<(f32, f32, acacia_curve::Ease)> {
     transitions(style)
         .map(|transition| {
             (
@@ -50,7 +50,10 @@ fn the_four_lists_are_read_at_one_index() {
 
     assert_eq!(
         declared(&style),
-        [(1.0, 0.01, TimingFunction::Linear), (2.0, 0.02, TimingFunction::EaseIn),]
+        [
+            (1.0, 0.01, acacia_curve::Ease::Linear),
+            (2.0, 0.02, acacia_curve::Ease::EASE_IN),
+        ]
     );
 }
 
@@ -66,9 +69,9 @@ fn a_shorter_list_cycles_to_the_length_of_the_property_list() {
     assert_eq!(
         declared(&style),
         [
-            (1.0, 0.0, TimingFunction::Linear),
-            (2.0, 0.0, TimingFunction::Linear),
-            (1.0, 0.0, TimingFunction::Linear),
+            (1.0, 0.0, acacia_curve::Ease::Linear),
+            (2.0, 0.0, acacia_curve::Ease::Linear),
+            (1.0, 0.0, acacia_curve::Ease::Linear),
         ]
     );
 }
@@ -81,7 +84,7 @@ fn a_longer_list_is_read_only_as_far_as_the_properties_go() {
     style = declaring(style, "transition-property", "opacity");
     style = declaring(style, "transition-duration", "1s, 2s, 3s");
 
-    assert_eq!(declared(&style), [(1.0, 0.0, TimingFunction::Ease)]);
+    assert_eq!(declared(&style), [(1.0, 0.0, acacia_curve::Ease::EASE)]);
 }
 
 /// An empty list is read as the value it started at, which is the value the
@@ -95,7 +98,7 @@ fn an_empty_list_reads_as_the_value_it_started_at() {
         transition_timing_function: Vec::new(),
         ..Default::default()
     };
-    assert_eq!(declared(&style), [(0.0, 0.0, TimingFunction::Ease)]);
+    assert_eq!(declared(&style), [(0.0, 0.0, acacia_curve::Ease::EASE)]);
 }
 
 /// A property named twice is moved the way the list said last.

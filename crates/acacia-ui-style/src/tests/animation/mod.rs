@@ -32,7 +32,7 @@ fn segment(css_name: &str, start: AnimatableValue, end: AnimatableValue) -> Segm
         start,
         end,
         duration_secs: 1.0,
-        timing: TimingFunction::Linear,
+        timing: Ease::Linear,
     }
 }
 
@@ -40,28 +40,23 @@ fn segment(css_name: &str, start: AnimatableValue, end: AnimatableValue) -> Segm
 
 #[test]
 fn linear_easing_identity() {
-    assert!((ease(TimingFunction::Linear, 0.0)).abs() < 1e-6);
-    assert!((ease(TimingFunction::Linear, 0.5) - 0.5).abs() < 1e-6);
-    assert!((ease(TimingFunction::Linear, 1.0) - 1.0).abs() < 1e-6);
+    assert!((Ease::Linear.evaluate(0.0)).abs() < 1e-6);
+    assert!((Ease::Linear.evaluate(0.5) - 0.5).abs() < 1e-6);
+    assert!((Ease::Linear.evaluate(1.0) - 1.0).abs() < 1e-6);
 }
 
 #[test]
 fn every_timing_function_runs_from_zero_to_one() {
-    for timing in [
-        TimingFunction::Ease,
-        TimingFunction::EaseIn,
-        TimingFunction::EaseOut,
-        TimingFunction::EaseInOut,
-    ] {
-        assert!((ease(timing, 0.0)).abs() < 1e-6, "{timing:?} at 0");
-        assert!((ease(timing, 1.0) - 1.0).abs() < 1e-6, "{timing:?} at 1");
+    for timing in [Ease::EASE, Ease::EASE_IN, Ease::EASE_OUT, Ease::EASE_IN_OUT] {
+        assert!((timing.evaluate(0.0)).abs() < 1e-6, "{timing:?} at 0");
+        assert!((timing.evaluate(1.0) - 1.0).abs() < 1e-6, "{timing:?} at 1");
     }
 }
 
 #[test]
 fn ease_in_out_midpoint_near_half() {
     // EaseInOut is symmetric, so at t=0.5 the output should be ~0.5
-    let mid = ease(TimingFunction::EaseInOut, 0.5);
+    let mid = Ease::EASE_IN_OUT.evaluate(0.5);
     assert!((mid - 0.5).abs() < 0.05, "EaseInOut(0.5) = {mid}");
 }
 
@@ -70,7 +65,7 @@ fn ease_monotonically_increasing() {
     let mut prev = 0.0;
     for i in 1..=100 {
         let t = i as f32 / 100.0;
-        let v = ease(TimingFunction::Ease, t);
+        let v = Ease::EASE.evaluate(t);
         assert!(v >= prev - 1e-6, "Ease not monotone at t={t}: {v} < {prev}");
         prev = v;
     }
@@ -159,7 +154,7 @@ fn a_segment_with_infinite_duration_stays_at_its_start() {
 #[test]
 fn a_segment_is_paced_by_its_own_timing_function() {
     let mut eased = segment("width", AnimatableValue::Float(0.0), AnimatableValue::Float(100.0));
-    eased.timing = TimingFunction::EaseIn;
+    eased.timing = Ease::EASE_IN;
     let AnimatableValue::Float(value) = eased.value_at(0.5) else {
         panic!("a length segment holds a float");
     };
@@ -236,7 +231,7 @@ fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
         start: AnimatableValue::Float(0.0),
         end: AnimatableValue::Float(1.0),
         duration_secs: 1.0,
-        timing: TimingFunction::Linear,
+        timing: Ease::Linear,
     };
 
     let sample = sample(&mut style, &unknown, 0.0);

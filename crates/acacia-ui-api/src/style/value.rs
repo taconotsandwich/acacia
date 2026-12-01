@@ -12,7 +12,7 @@ use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
 use crate::value::{UiCollectionKey, UiValue, UiValueData};
 
-use super::effect::{UiFilterList, UiTimingFunction, UiTransformList};
+use super::effect::{UiEase, UiFilterList, UiTransformList};
 use super::paint::{UiClipPath, UiGradient, UiShadow};
 use super::track::UiTrack;
 use super::units::{UiAngle, UiDuration, UiLengthPercentage, UiPosition2};
@@ -81,7 +81,7 @@ crate::abi_union! {
             /// An ordered filter list.
             FilterList = 16 (filters: UiFilterList),
             /// An ordered easing curve list.
-            TimingFunctionList = 17 (timings: UiSliceRef<UiTimingFunction>),
+            TimingFunctionList = 17 (timings: UiSliceRef<UiEase>),
             /// An ordered property identifier list.
             PropertyIdList = 18 (properties: UiSliceRef<UiPropertyId>),
             /// An ordered animation name list.

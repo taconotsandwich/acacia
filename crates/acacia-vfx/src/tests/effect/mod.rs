@@ -3,11 +3,11 @@ use super::*;
 use acacia_core::AssetId;
 use glam::{UVec2, Vec3, Vec4};
 
-use crate::curve::{Curve, Gradient};
 use crate::events::CollisionMode;
 use crate::parameters::ParameterValue;
 use crate::sub_emitter::SubEmitterEvent;
 use crate::value::{ParticleColor, ParticleValue, RandomMode};
+use acacia_curve::Curve;
 
 fn decode(text: &str) -> Result<ParticleEffect, EffectDecodeError> {
     decode_effect(toml::from_str::<acacia_binary::Value>(text).expect("document parses"))
@@ -79,7 +79,7 @@ fn sample_effect() -> ParticleEffect {
             (0.3, 0.5),
             (1.0, 0.2),
         ])))),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Gradient::from_pairs([
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
             (0.0, Vec4::ONE),
             (1.0, Vec4::new(1.0, 1.0, 1.0, 0.0)),
         ])))),
@@ -190,7 +190,7 @@ color = [1.0, 0.0, 0.0, 1.0]
 
 [[modifiers]]
 type = "SizeOverLifetime"
-size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 0.2 }, { t = 1.0, value = 0.8 }] } }
+size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 0.2 }, { time = 1.0, value = 0.8 }] } }
 "#,
     );
     assert_eq!(effect.initial.lifetime, ParticleValue::Constant(0.8));

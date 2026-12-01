@@ -2,7 +2,7 @@
 
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
-use acacia_tween::{TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, ease::EaseKind, runtime};
+use acacia_tween::{Ease, TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::Vec3;
 
 #[test]
@@ -18,7 +18,7 @@ fn out_bounce_position_trace_60_ticks() {
         Vec3::new(0.0, 10.0, 0.0),
         1.0,
         TweenSettings {
-            ease: EaseKind::OutBounce.into(),
+            ease: Ease::OutBounce,
             ..Default::default()
         },
     )

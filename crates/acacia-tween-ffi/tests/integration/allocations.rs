@@ -28,7 +28,7 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         }
     }
     let mut leases = Vec::with_capacity(1024);
-    let settings = serde_json::json!({"ease":0,"cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,"clock":2,"update_phase":0,"conflict":2});
+    let settings = serde_json::json!({"ease":"Linear","cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,"clock":2,"update_phase":0,"conflict":2});
     for index in 0..1024_u64 {
         let description = serde_json::json!({"version":2,"nodes":[
             {"kind":3,"parent":-1,"at":0,"duration":0,"settings":settings},

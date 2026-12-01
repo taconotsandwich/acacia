@@ -32,7 +32,11 @@ pub struct FfiTweenStartFfi {
     pub target: u8,
     pub property: u8,
     pub value_shape: u8,
-    pub ease: u8,
+    pub ease_tag: u32,
+    pub ease_a: u32,
+    pub ease_b: u32,
+    pub ease_c: u32,
+    pub ease_d: u32,
     pub cycle_mode: u8,
     pub clock: u8,
     pub update_phase: u8,
@@ -64,15 +68,6 @@ pub struct FfiTweenSnapshotFfi {
     pub state: u8,
     pub outcome: u8,
     pub is_reversing: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTweenCurveKey {
-    pub time: f32,
-    pub value: f32,
-    pub in_tangent: f32,
-    pub out_tangent: f32,
 }
 
 #[repr(C)]

@@ -28,23 +28,13 @@ fn edits_nested_graphs_without_losing_settings_curves_effects_or_join_cursor() {
     )
     .unwrap()
     .with(TweenSettings {
-        ease: acacia_tween::TweenEase::curve(
-            acacia_tween::TweenCurve::create(
+        curve: Some(
+            acacia_tween::Curve::try_normalized(
                 &[
-                    acacia_tween::TweenCurveKey {
-                        time: 0.,
-                        value: 0.,
-                        in_tangent: 0.,
-                        out_tangent: 0.,
-                    },
-                    acacia_tween::TweenCurveKey {
-                        time: 1.,
-                        value: 1.,
-                        in_tangent: 2.,
-                        out_tangent: 2.,
-                    },
+                    acacia_tween::CurveKey::hermite(0., 0., 0., 0.),
+                    acacia_tween::CurveKey::hermite(1., 1., 2., 2.),
                 ],
-                acacia_tween::TweenCurveInterpolation::CubicHermite,
+                acacia_tween::CurveInterpolation::CubicHermite,
             )
             .unwrap(),
         ),

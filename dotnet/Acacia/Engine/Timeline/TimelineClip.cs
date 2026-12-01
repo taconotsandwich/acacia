@@ -1,4 +1,3 @@
-using Acacia.Engine.Tweening;
 
 namespace Acacia.Engine.Timeline;
 
@@ -10,7 +9,7 @@ namespace Acacia.Engine.Timeline;
 /// <remarks>
 /// <para>
 /// Spec: the design notes section 5.1. Reuses <see cref="Ease"/> from
-/// <c>Acacia.Engine.Tweening</c> rather than introducing a parallel <c>EaseKind</c> enum --
+/// <c>Acacia.Engine</c> rather than introducing a parallel <c>EaseKind</c> enum --
 /// the existing easing set covers every curve the spec mentions and the rest of the engine.
 /// </para>
 /// <para>

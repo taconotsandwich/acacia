@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -30,7 +29,7 @@ public class CameraBrainResolveTests
     // detached brain is built through the test blob harness and every config
     // field Resolve validates is assigned explicitly (a detached blob starts
     // zeroed; attach-time schema defaults do not apply here).
-    private static CameraBrain3D MakeBrain(float blendDuration, Ease ease = Ease.Linear)
+    private static CameraBrain3D MakeBrain(float blendDuration, Ease ease = default)
     {
         var brain = DetachedScripts.Create<CameraBrain3D>();
         brain.DefaultBlendDuration = blendDuration;
@@ -117,7 +116,7 @@ public class CameraBrainResolveTests
     {
         const float dt = 0.1f;
         const float duration = 1.0f;
-        const Ease ease = Ease.InOutQuad;
+        Ease ease = Ease.InOutQuad;
 
         var a = new Vector3(0, 0, 0);
         var b = new Vector3(10, 0, 0);
@@ -159,7 +158,7 @@ public class CameraBrainResolveTests
         // After 5 frames elapsed == 0.5, t == 0.5.
         Assert.True(brain.IsBlending);
         float tAtInterrupt = 0.5f;
-        float easedAtInterrupt = EaseEvaluator.Evaluate(ease, tAtInterrupt);
+        float easedAtInterrupt = ease.Evaluate(tAtInterrupt);
         Vector3 expectedInterruptPos = Vector3.Lerp(a, b, easedAtInterrupt);
         Assert.Equal(expectedInterruptPos.X, lastPos.X, 4);
         Assert.Equal(expectedInterruptPos.Y, lastPos.Y, 4);
@@ -175,7 +174,7 @@ public class CameraBrainResolveTests
         Assert.Equal(3UL, brain.ActiveVCam);
 
         float tFirst = dt / duration; // 0.1
-        float easedFirst = EaseEvaluator.Evaluate(ease, tFirst);
+        float easedFirst = ease.Evaluate(tFirst);
         Vector3 expectedAfter = Vector3.Lerp(stateAtInterrupt, c, easedFirst);
         Assert.Equal(expectedAfter.X, afterInterrupt.Position.X, 4);
         Assert.Equal(expectedAfter.Y, afterInterrupt.Position.Y, 4);
@@ -206,7 +205,7 @@ public class CameraBrainResolveTests
             elapsed += dt;
 
             float tNow = MathF.Min(elapsed / duration, 1f);
-            float easedNow = EaseEvaluator.Evaluate(ease, tNow);
+            float easedNow = ease.Evaluate(tNow);
             Vector3 analytic = Vector3.Lerp(stateAtInterrupt, c, easedNow);
             Assert.Equal(analytic.X, s.Position.X, 4);
             Assert.Equal(analytic.Y, s.Position.Y, 4);

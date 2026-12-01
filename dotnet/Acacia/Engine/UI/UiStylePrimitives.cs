@@ -92,7 +92,6 @@ public readonly record struct UiTextRange(uint Start, uint End, string Class);
 
 public enum UiRadialGradientShape : uint { Circle, Ellipse }
 public enum UiFillRule : uint { NonZero, EvenOdd }
-public enum UiStepPosition : uint { JumpStart, JumpEnd, JumpNone, JumpBoth }
 
 internal static class UiStyleWire
 {

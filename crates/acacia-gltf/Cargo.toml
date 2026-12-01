@@ -16,6 +16,7 @@ mesh = ["acacia-model-import/mesh"]
 animation = ["acacia-model-import/animation", "dep:acacia-animation3d"]
 
 [dependencies]
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-import-core = { path = "../acacia-import-core", default-features = false, features = ["model-textures"] }

@@ -68,7 +68,6 @@ mod binding;
 mod capacity;
 mod completion;
 mod control;
-mod curve;
 mod definition;
 pub use definition::{acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release};
 mod diagnostics;
@@ -90,9 +89,6 @@ pub use capacity::{
 };
 pub use completion::acacia_tween_drain_completions;
 pub use control::{acacia_tween_active_count, acacia_tween_kill_all_for_entity};
-pub use curve::{
-    acacia_tween_curve_create, acacia_tween_curve_evaluate, acacia_tween_curve_release, acacia_tween_ease_evaluate,
-};
 pub use diagnostics::{
     TweenAdvanceDiagnosticFfi, acacia_tween_copy_scheduled_diagnostics, acacia_tween_copy_snapshots,
 };
@@ -127,9 +123,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_clip_play, acacia_tween_start, acacia_tween_lease_release, acacia_tween_lease_snapshot, acacia_tween_lease_wait,
         acacia_tween_lease_control, acacia_tween_playback_snapshot, acacia_tween_playback_control,
         acacia_tween_playback_observe, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_advance_clock,
-        acacia_tween_dispatch,
-        acacia_tween_curve_create, acacia_tween_curve_release, acacia_tween_curve_evaluate,
-        acacia_tween_ease_evaluate, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
+        acacia_tween_dispatch, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
         acacia_tween_drain_completions, acacia_tween_init, acacia_tween_reset,
     ],
 }

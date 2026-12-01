@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Xunit;
 
@@ -20,7 +19,7 @@ public class AnimationCurveValidationTests
     public void RejectsNonFiniteKeyTimesAndFloatingPointValues(float invalid)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AnimationCurve<int>(new[] { new Keyframe<int>(invalid, 1) }, InterpolationMode.Step));
+            new Curve<int>(new[] { new CurveKey<int>(invalid, 1) }, CurveInterpolation.Step));
         RejectValue(invalid);
         RejectValue(new Vector2(1f, invalid));
         RejectValue(new Vector3(1f, invalid, 1f));
@@ -29,16 +28,16 @@ public class AnimationCurveValidationTests
     }
 
     private static void RejectValue<T>(T value) => Assert.Throws<ArgumentOutOfRangeException>(() =>
-        new AnimationCurve<T>(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Linear));
+        new Curve<T>(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Linear));
 
     [Theory]
     [InlineData(1f, 1f)]
     [InlineData(0f, -0f)]
     public void RejectsDuplicateTimesEvenWhenSeparatedInInput(float first, float duplicate)
     {
-        Assert.Throws<ArgumentException>(() => new AnimationCurve<float>(
-            new[] { new Keyframe<float>(first, 1f), new(2f, 2f), new(duplicate, 3f) },
-            InterpolationMode.Linear));
+        Assert.Throws<ArgumentException>(() => new Curve<float>(
+            new[] { new CurveKey<float>(first, 1f), new(2f, 2f), new(duplicate, 3f) },
+            CurveInterpolation.Linear));
     }
 
     [Theory]
@@ -57,10 +56,10 @@ public class AnimationCurveValidationTests
         }
     }
 
-    private static void RejectSample<T>(int count, float time, T value, Func<AnimationCurve<T>, float, T?> sample)
+    private static void RejectSample<T>(int count, float time, T value, Func<Curve<T>, float, T?> sample)
     {
-        var curve = new AnimationCurve<T>(
-            Enumerable.Range(0, count).Select(i => new Keyframe<T>(i, value)), InterpolationMode.Step);
+        var curve = new Curve<T>(
+            Enumerable.Range(0, count).Select(i => new CurveKey<T>(i, value)), CurveInterpolation.Step);
         Assert.Throws<ArgumentOutOfRangeException>(() => sample(curve, time));
         Assert.Throws<ArgumentOutOfRangeException>(() => curve.FindSegment(time));
         Assert.Throws<ArgumentOutOfRangeException>(() => curve.SampleStep(time));
@@ -69,10 +68,10 @@ public class AnimationCurveValidationTests
     [Fact]
     public void KeysCannotBeChangedAfterValidation()
     {
-        var input = new[] { new Keyframe<float>(0f, 0f), new(1f, 10f) };
-        var curve = new AnimationCurve<float>(input, InterpolationMode.Linear);
+        var input = new[] { new CurveKey<float>(0f, 0f), new(1f, 10f) };
+        var curve = new Curve<float>(input, CurveInterpolation.Linear);
         input[1] = new(0f, float.NaN);
-        Assert.Throws<NotSupportedException>(() => ((IList<Keyframe<float>>)curve.Keyframes)[1] = input[1]);
+        Assert.Throws<NotSupportedException>(() => ((IList<CurveKey<float>>)curve.Keys)[1] = input[1]);
         Assert.Equal(5f, curve.Sample(0.5f));
     }
 
@@ -84,20 +83,20 @@ public class AnimationCurveValidationTests
     [InlineData(4f, 0f)]
     public void ScalarResponseCurveInterpolatesRisingFlatAndFallingSegments(float time, float expected)
     {
-        var curve = new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 0f), new(1f, 10f), new(2f, 10f), new(3f, 0f) },
-            InterpolationMode.Linear);
+        var curve = new Curve<float>(
+            new[] { new CurveKey<float>(0f, 0f), new(1f, 10f), new(2f, 10f), new(3f, 0f) },
+            CurveInterpolation.Linear);
         Assert.Equal(expected, curve.Sample(time));
     }
 
     [Fact]
     public void CubicSamplingPreservesKeysAndCatmullRomInterior()
     {
-        var curve = new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 0f), new(1f, 1f), new(2f, 0f), new(3f, 0f) },
-            InterpolationMode.CubicSpline);
+        var curve = new Curve<float>(
+            new[] { new CurveKey<float>(0f, 0f), new(1f, 1f), new(2f, 0f), new(3f, 0f) },
+            CurveInterpolation.CubicSpline);
         Assert.Equal(0.5625f, curve.Sample(1.5f));
-        foreach (var key in curve.Keyframes)
+        foreach (var key in curve.Keys)
             Assert.Equal(key.Value, curve.Sample(key.Time));
         Assert.Equal(0f, curve.Sample(-1f));
         Assert.Equal(0f, curve.Sample(4f));
@@ -107,6 +106,6 @@ public class AnimationCurveValidationTests
     public void RejectsUnknownInterpolationMode()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AnimationCurve<float>(Array.Empty<Keyframe<float>>(), (InterpolationMode)255));
+            new Curve<float>(Array.Empty<CurveKey<float>>(), (CurveInterpolation)255));
     }
 }

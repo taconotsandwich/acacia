@@ -1,8 +1,7 @@
+use acacia_curve::Curve;
 use acacia_ecs::Component;
 use acacia_loader::{AssetError, AssetLoader, Handle, LoadContext};
 use serde::{Deserialize, Serialize};
-
-use crate::curve::AnimationCurve;
 
 const SCOPED_MORPH_PREFIX: &str = "__acacia_node_morph/";
 const MORPH_BINDING_DOMAIN: &[u8] = b"Acacia.MorphBinding:v1\0";
@@ -95,7 +94,8 @@ pub struct MorphTargetRef {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MorphTrack {
     pub target_name: String,
-    pub weights: AnimationCurve<f32>,
+    #[serde(with = "crate::clip::acl_curve::serde_curve")]
+    pub weights: Curve<f32>,
 }
 
 /// ECS component holding active morph target weights for an entity.

@@ -1,34 +1,27 @@
-use acacia_tween::{TweenCurve, TweenCurveInterpolation as Mode, TweenCurveKey as Key, TweenEase, ease::EaseKind};
+use acacia_tween::{Curve, CurveInterpolation as Mode, CurveKey as Key, Ease};
 
-fn key(time: f32, value: f32, tangent: f32) -> Key {
-    Key {
-        time,
-        value,
-        in_tangent: tangent,
-        out_tangent: tangent,
-    }
+fn key(time: f32, value: f32, tangent: f32) -> Key<f32> {
+    Key::hermite(time, value, tangent, tangent)
 }
 
 #[test]
 fn curves_preserve_nonuniform_key_spacing_tangents_and_ownership() {
     let mut keys = [key(0.0, 0.0, 0.0), key(0.25, 0.0625, 0.5), key(1.0, 1.0, 2.0)];
-    let curve = TweenCurve::create(&keys, Mode::CubicHermite).unwrap();
+    let curve = Curve::try_normalized(&keys, Mode::CubicHermite).unwrap();
     keys[1].value = 99.0;
-    assert_ne!(keys[1].value, curve.keys()[1].value);
+    assert_ne!(keys[1].value, curve.as_keys().unwrap()[1].value);
     for time in [0.0, 0.125, 0.25, 0.5, 0.875, 1.0] {
-        assert!((curve.evaluate(time).unwrap() - time * time).abs() < 1e-6);
+        assert!((curve.try_evaluate(time).unwrap() - time * time).abs() < 1e-6);
     }
-    let ease = TweenEase::curve(curve.clone());
-    drop(curve);
-    assert_eq!(ease.evaluate(0.5).unwrap(), 0.25);
-    assert_eq!(ease.evaluate(-1.0).unwrap(), 0.0);
-    assert_eq!(ease.evaluate(2.0).unwrap(), 1.0);
+    assert_eq!(curve.try_evaluate(0.5).unwrap(), 0.25);
+    assert_eq!(curve.try_evaluate(-1.0).unwrap(), 0.0);
+    assert_eq!(curve.try_evaluate(2.0).unwrap(), 1.0);
 }
 
 #[test]
 fn baking_invokes_user_code_only_during_construction() {
     let mut calls = 0;
-    let curve = TweenCurve::bake(
+    let curve = Curve::bake(
         |t| {
             calls += 1;
             t * t
@@ -37,8 +30,8 @@ fn baking_invokes_user_code_only_during_construction() {
     )
     .unwrap();
     assert_eq!(calls, 5);
-    assert_eq!(curve.evaluate(0.25).unwrap(), 0.0625);
-    assert_eq!(curve.evaluate(0.375).unwrap(), 0.15625);
+    assert_eq!(curve.try_evaluate(0.25).unwrap(), 0.0625);
+    assert_eq!(curve.try_evaluate(0.375).unwrap(), 0.15625);
     assert_eq!(calls, 5);
 }
 
@@ -51,38 +44,38 @@ fn malformed_curves_and_nonfinite_extrema_are_rejected() {
         vec![key(0.0, 0.0, f32::NAN), key(1.0, 1.0, 0.0)],
         vec![key(0.0, f32::MAX, f32::MAX), key(1.0, f32::MAX, -f32::MAX)],
     ] {
-        assert!(TweenCurve::create(&keys, Mode::CubicHermite).is_err());
+        assert!(Curve::try_normalized(&keys, Mode::CubicHermite).is_err());
     }
-    assert!(TweenCurve::bake(|_| f32::INFINITY, 2).is_err());
-    assert!(TweenCurve::bake(|t| t, 65_537).is_err());
-    assert!(TweenEase::in_back(-1.0).is_err());
-    assert!(TweenEase::out_elastic(1.0, 0.0).is_err());
-    assert!(TweenEase::in_out_elastic(f32::NAN, 1.0).is_err());
+    assert!(Curve::bake(|_| f32::INFINITY, 2).is_err());
+    assert!(Curve::bake(|t| t, 65_537).is_err());
+    assert!(Ease::in_back(-1.0).is_err());
+    assert!(Ease::out_elastic(1.0, 0.0).is_err());
+    assert!(Ease::in_out_elastic(f32::NAN, 1.0).is_err());
 }
 
 #[test]
 fn parameterized_defaults_match_the_existing_penner_functions() {
     for ease in [
-        TweenEase::in_back(f32::MAX).unwrap(),
-        TweenEase::out_back(f32::MAX).unwrap(),
-        TweenEase::in_out_back(f32::MAX).unwrap(),
+        Ease::in_back(f32::MAX).unwrap(),
+        Ease::out_back(f32::MAX).unwrap(),
+        Ease::in_out_back(f32::MAX).unwrap(),
     ] {
-        assert_eq!(ease.evaluate(0.0).unwrap(), 0.0);
-        assert_eq!(ease.evaluate(1.0).unwrap(), 1.0);
+        assert_eq!(ease.try_evaluate(0.0).unwrap(), 0.0);
+        assert_eq!(ease.try_evaluate(1.0).unwrap(), 1.0);
     }
-    for (ease, kind) in [
-        (TweenEase::in_back(1.70158).unwrap(), EaseKind::InBack),
-        (TweenEase::out_back(1.70158).unwrap(), EaseKind::OutBack),
-        (TweenEase::in_out_back(1.70158).unwrap(), EaseKind::InOutBack),
-        (TweenEase::in_elastic(1.0, 0.3).unwrap(), EaseKind::InElastic),
-        (TweenEase::out_elastic(1.0, 0.3).unwrap(), EaseKind::OutElastic),
-        (TweenEase::in_out_elastic(1.0, 0.45).unwrap(), EaseKind::InOutElastic),
+    for (ease, built_in) in [
+        (Ease::in_back(1.70158).unwrap(), Ease::InBack),
+        (Ease::out_back(1.70158).unwrap(), Ease::OutBack),
+        (Ease::in_out_back(1.70158).unwrap(), Ease::InOutBack),
+        (Ease::in_elastic(1.0, 0.3).unwrap(), Ease::InElastic),
+        (Ease::out_elastic(1.0, 0.3).unwrap(), Ease::OutElastic),
+        (Ease::in_out_elastic(1.0, 0.45).unwrap(), Ease::InOutElastic),
     ] {
         for i in 0..=100 {
             let t = i as f32 / 100.0;
             assert!(
-                (ease.evaluate(t).unwrap() - kind.func()(t)).abs() < 2e-6,
-                "{kind:?} at {t}"
+                (ease.try_evaluate(t).unwrap() - built_in.evaluate(t)).abs() < 2e-6,
+                "{built_in:?} at {t}"
             );
         }
     }
@@ -96,7 +89,7 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
     use glam::Vec3;
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("LocalTransform3D");
-    let curve = TweenCurve::bake(|t| t * t, 5).unwrap();
+    let curve = Curve::bake(|t| t * t, 5).unwrap();
     for (mode, expected) in [(TweenCycleMode::Yoyo, 9.375), (TweenCycleMode::Rewind, 5.625)] {
         let entity = world.spawn();
         world.add_component(entity, LocalTransform3D::identity());
@@ -105,7 +98,7 @@ fn curve_playback_uses_native_values_and_distinguishes_yoyo_from_rewind() {
             Vec3::X * 10.0,
             1.0,
             TweenSettings {
-                ease: TweenEase::curve(curve.clone()),
+                curve: Some(curve.clone()),
                 repeat: match mode {
                     TweenCycleMode::Yoyo => acacia_tween::TweenRepeat::yoyo(1).unwrap(),
                     TweenCycleMode::Rewind => acacia_tween::TweenRepeat::rewind(1).unwrap(),

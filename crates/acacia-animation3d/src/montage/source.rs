@@ -83,6 +83,10 @@ impl MontageDescriptor {
         }
         for (label, blend) in [("blend-in", self.blend_in), ("blend-out", self.blend_out)] {
             non_negative(label, blend.duration)?;
+            blend
+                .curve
+                .validate()
+                .map_err(|error| invalid(format!("{label} curve: {error}")))?;
         }
         non_negative("the blend-out trigger", self.blend_out_trigger)?;
         if self.sections.is_empty() {

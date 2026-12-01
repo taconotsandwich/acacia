@@ -20,6 +20,7 @@ script-bridge = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve" }
 acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }

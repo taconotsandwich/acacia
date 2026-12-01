@@ -174,7 +174,12 @@ internal static class TweenClipBridge
     {
         writer.WriteStartObject("settings");
         writer.WritePropertyName("ease");
-        settings.Ease.Write(writer);
+        settings.Ease.WriteJson(writer);
+        if (settings.Curve is { } curve)
+        {
+            writer.WritePropertyName("curve");
+            Curve<float>.WriteScalarJson(curve, writer);
+        }
         writer.WriteNumber("cycles", settings.Cycles);
         writer.WriteNumber("cycle_mode", (byte)settings.CycleMode);
         writer.WriteNumber("delay", settings.Delay);

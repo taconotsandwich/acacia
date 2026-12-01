@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 162
+types 158
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -399,39 +399,12 @@ union UiFilterItem size=48 align=4 discriminant=UiFilterItemKind payload_offset=
 record UiFilterList size=8 align=4 lifetime=arena
   field items: UiSliceRef element=UiFilterItem offset=0 size=8 align=4 lifetime=arena
 
-enum UiStepPosition size=4 align=4 repr=u32 lifetime=inline
-  variant JumpStart = 0
-  variant JumpEnd = 1
-  variant JumpNone = 2
-  variant JumpBoth = 3
-
-record UiCubicBezier size=16 align=4 lifetime=inline
-  field x1: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
-  field y1: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
-  field x2: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
-  field y2: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
-
-record UiSteps size=8 align=4 lifetime=inline
-  field count: u32 offset=0 size=4 align=4 lifetime=inline
-  field position: UiStepPosition offset=4 size=4 align=4 lifetime=inline
-
-enum UiTimingFunctionKind size=4 align=4 repr=u32 lifetime=inline
-  variant Linear = 0
-  variant Ease = 1
-  variant EaseIn = 2
-  variant EaseOut = 3
-  variant EaseInOut = 4
-  variant CubicBezier = 5
-  variant Steps = 6
-
-union UiTimingFunction size=20 align=4 discriminant=UiTimingFunctionKind payload_offset=4 payload_size=16 lifetime=inline
-  variant Linear = 0
-  variant Ease = 1
-  variant EaseIn = 2
-  variant EaseOut = 3
-  variant EaseInOut = 4
-  variant CubicBezier = 5 payload=UiCubicBezier
-  variant Steps = 6 payload=UiSteps
+record UiEase size=20 align=4 lifetime=inline
+  field tag: u32 offset=0 size=4 align=4 lifetime=inline
+  field a: u32 offset=4 size=4 align=4 lifetime=inline
+  field b: u32 offset=8 size=4 align=4 lifetime=inline
+  field c: u32 offset=12 size=4 align=4 lifetime=inline
+  field d: u32 offset=16 size=4 align=4 lifetime=inline
 
 enum UiTrackRepeatKind size=4 align=4 repr=u32 lifetime=inline
   variant Count = 0
@@ -511,7 +484,7 @@ union UiPropertyValue size=112 align=8 discriminant=UiPropertyValueKind payload_
   variant Gradient = 14 payload=UiGradient
   variant ClipPath = 15 payload=UiClipPath
   variant FilterList = 16 payload=UiFilterList
-  variant TimingFunctionList = 17 payload=UiSliceRef element=UiTimingFunction
+  variant TimingFunctionList = 17 payload=UiSliceRef element=UiEase
   variant PropertyIdList = 18 payload=UiSliceRef element=UiPropertyId
   variant AnimationNameList = 19 payload=UiSliceRef element=UiStringRef
   variant CollectionKey = 20 payload=UiCollectionKey

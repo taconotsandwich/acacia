@@ -227,7 +227,7 @@ schema_version 1
 193 transition-property c1010100 all
 194 transition-duration c2010100000000 0s
 195 transition-delay c3010100000000 0s
-196 transition-timing-function c4010100 ease
+196 transition-timing-function c40101220000803ecdcccc3d0000803e0000803f ease
 197 animation-name c5010100 none
 198 animation-duration c6010100000000 0s
 199 animation-delay c7010100000000 0s
@@ -235,7 +235,7 @@ schema_version 1
 201 animation-direction c9010100 normal
 202 animation-fill-mode ca010100 none
 203 animation-play-state cb010100 running
-204 animation-timing-function cc010100 ease
+204 animation-timing-function cc0101220000803ecdcccc3d0000803e0000803f ease
 210 object-fit d20100 fill
 210 object-fit d20101 contain
 210 object-fit d20102 cover

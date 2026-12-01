@@ -7,35 +7,34 @@
 //! grammar: a duration is a duration and an easing function is an easing
 //! function whichever longhand asked for it.
 
+use acacia_curve::{Ease, StepPosition};
 use cssparser::{ParseError, Parser};
 
-use crate::property::{
-    CubicBezier, FillMode, IterationCount, PlayState, PlaybackDirection, StepPosition, Steps, TimingFunction,
-};
+use crate::property::{FillMode, IterationCount, PlayState, PlaybackDirection};
 use crate::transition::TransitionTarget;
 
 /// `<easing-function>`: one of the five named curves, an explicit
 /// `cubic-bezier()`, or a `steps()` staircase.
-pub(crate) fn parse_timing_function<'i>(input: &mut Parser<'i>) -> Result<TimingFunction, ()> {
+pub(crate) fn parse_timing_function<'i>(input: &mut Parser<'i>) -> Result<Ease, ()> {
     if let Ok(curve) = input.try_parse(parse_cubic_bezier) {
-        return Ok(TimingFunction::CubicBezier(curve));
+        return Ok(curve);
     }
     if let Ok(steps) = input.try_parse(parse_steps) {
-        return Ok(TimingFunction::Steps(steps));
+        return Ok(steps);
     }
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.as_ref() {
-        "ease" => Ok(TimingFunction::Ease),
-        "linear" => Ok(TimingFunction::Linear),
-        "ease-in" => Ok(TimingFunction::EaseIn),
-        "ease-out" => Ok(TimingFunction::EaseOut),
-        "ease-in-out" => Ok(TimingFunction::EaseInOut),
+        "ease" => Ok(Ease::EASE),
+        "linear" => Ok(Ease::Linear),
+        "ease-in" => Ok(Ease::EASE_IN),
+        "ease-out" => Ok(Ease::EASE_OUT),
+        "ease-in-out" => Ok(Ease::EASE_IN_OUT),
         _ => Err(()),
     }
 }
 
 /// `cubic-bezier(<x1>, <y1>, <x2>, <y2>)`.
-fn parse_cubic_bezier<'i>(input: &mut Parser<'i>) -> Result<CubicBezier, ()> {
+fn parse_cubic_bezier<'i>(input: &mut Parser<'i>) -> Result<Ease, ()> {
     input.expect_function_matching("cubic-bezier").map_err(|_| ())?;
     input
         .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_cubic_bezier(inner)) })
@@ -46,7 +45,7 @@ fn parse_cubic_bezier<'i>(input: &mut Parser<'i>) -> Result<CubicBezier, ()> {
 ///
 /// The x coordinates are the ones time runs along, so a curve whose control
 /// points leave [0, 1] is not a function of time and is refused.
-fn read_cubic_bezier(input: &mut Parser<'_>) -> Result<CubicBezier, ()> {
+fn read_cubic_bezier(input: &mut Parser<'_>) -> Result<Ease, ()> {
     let x1 = input.expect_number().map_err(|_| ())?;
     input.expect_comma().map_err(|_| ())?;
     let y1 = input.expect_number().map_err(|_| ())?;
@@ -54,14 +53,11 @@ fn read_cubic_bezier(input: &mut Parser<'_>) -> Result<CubicBezier, ()> {
     let x2 = input.expect_number().map_err(|_| ())?;
     input.expect_comma().map_err(|_| ())?;
     let y2 = input.expect_number().map_err(|_| ())?;
-    if !(0.0..=1.0).contains(&x1) || !(0.0..=1.0).contains(&x2) {
-        return Err(());
-    }
-    Ok(CubicBezier { x1, y1, x2, y2 })
+    Ease::cubic_bezier(x1, y1, x2, y2).map_err(|_| ())
 }
 
 /// `steps(<count>, <position>?)`. `end` is the position CSS leaves out.
-fn parse_steps<'i>(input: &mut Parser<'i>) -> Result<Steps, ()> {
+fn parse_steps<'i>(input: &mut Parser<'i>) -> Result<Ease, ()> {
     input.expect_function_matching("steps").map_err(|_| ())?;
     input
         .parse_nested_block(|inner| -> Result<_, ParseError<()>> { Ok(read_steps(inner)) })
@@ -69,26 +65,14 @@ fn parse_steps<'i>(input: &mut Parser<'i>) -> Result<Steps, ()> {
 }
 
 /// How many steps a staircase has, and where each one jumps.
-fn read_steps(input: &mut Parser<'_>) -> Result<Steps, ()> {
+fn read_steps(input: &mut Parser<'_>) -> Result<Ease, ()> {
     let count = input.expect_integer().map_err(|_| ())?;
     let position = match input.try_parse(|input| input.expect_comma()) {
         Ok(()) => parse_step_position(input)?,
         Err(_) => StepPosition::JumpEnd,
     };
-    // A staircase needs a step to climb, and one that jumps at neither end
-    // needs two: with a single step it would never leave the value it started
-    // on.
-    let least = match position {
-        StepPosition::JumpNone => 2,
-        _ => 1,
-    };
-    if count < least {
-        return Err(());
-    }
-    Ok(Steps {
-        count: count as u32,
-        position,
-    })
+    let count = u32::try_from(count).map_err(|_| ())?;
+    Ease::steps(count, position).map_err(|_| ())
 }
 
 fn parse_step_position<'i>(input: &mut Parser<'i>) -> Result<StepPosition, ()> {
@@ -148,7 +132,7 @@ pub(crate) fn parse_transition_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<f
 }
 
 /// `<easing-function>#`: how each movement is paced.
-pub(crate) fn parse_transition_timing_function<'i>(input: &mut Parser<'i>) -> Result<Vec<TimingFunction>, ()> {
+pub(crate) fn parse_transition_timing_function<'i>(input: &mut Parser<'i>) -> Result<Vec<Ease>, ()> {
     comma_list(input, parse_timing_function)
 }
 
@@ -163,7 +147,7 @@ pub(crate) struct TransitionShorthand {
     pub(crate) targets: Vec<TransitionTarget>,
     pub(crate) durations: Vec<f32>,
     pub(crate) delays: Vec<f32>,
-    pub(crate) timings: Vec<TimingFunction>,
+    pub(crate) timings: Vec<Ease>,
 }
 
 /// `none | <single-transition>#`, where a single transition is
@@ -178,7 +162,7 @@ pub(crate) fn parse_transition_shorthand<'i>(input: &mut Parser<'i>) -> Result<T
             targets: Vec::new(),
             durations: vec![0.0],
             delays: vec![0.0],
-            timings: vec![TimingFunction::Ease],
+            timings: vec![Ease::EASE],
         });
     }
     let items = comma_list(input, parse_single_transition)?;
@@ -199,7 +183,7 @@ pub(crate) fn parse_transition_shorthand<'i>(input: &mut Parser<'i>) -> Result<T
 
 /// One `<single-transition>`: its four components in any order, each written at
 /// most once, with the ones left out at their initial values.
-fn parse_single_transition<'i>(input: &mut Parser<'i>) -> Result<(TransitionTarget, f32, f32, TimingFunction), ()> {
+fn parse_single_transition<'i>(input: &mut Parser<'i>) -> Result<(TransitionTarget, f32, f32, Ease), ()> {
     let mut target = None;
     let mut duration = None;
     let mut delay = None;
@@ -237,7 +221,7 @@ fn parse_single_transition<'i>(input: &mut Parser<'i>) -> Result<(TransitionTarg
         target.unwrap_or(TransitionTarget::All),
         duration.unwrap_or(0.0),
         delay.unwrap_or(0.0),
-        timing.unwrap_or(TimingFunction::Ease),
+        timing.unwrap_or(Ease::EASE),
     ))
 }
 
@@ -365,7 +349,7 @@ fn parse_play_state<'i>(input: &mut Parser<'i>) -> Result<PlayState, ()> {
 
 /// `<easing-function>#`: the pacing each animation gives a key that states none
 /// of its own.
-pub(crate) fn parse_animation_timing_function<'i>(input: &mut Parser<'i>) -> Result<Vec<TimingFunction>, ()> {
+pub(crate) fn parse_animation_timing_function<'i>(input: &mut Parser<'i>) -> Result<Vec<Ease>, ()> {
     comma_list(input, parse_timing_function)
 }
 
@@ -378,7 +362,7 @@ pub(crate) struct AnimationShorthand {
     pub(crate) directions: Vec<PlaybackDirection>,
     pub(crate) fill_modes: Vec<FillMode>,
     pub(crate) play_states: Vec<PlayState>,
-    pub(crate) timings: Vec<TimingFunction>,
+    pub(crate) timings: Vec<Ease>,
 }
 
 /// `<single-animation>#`, where a single animation is every component in any
@@ -421,7 +405,7 @@ struct SingleAnimation {
     direction: PlaybackDirection,
     fill: FillMode,
     play_state: PlayState,
-    timing: TimingFunction,
+    timing: Ease,
 }
 
 /// One `<single-animation>`: its components in any order, each written at most
@@ -519,7 +503,7 @@ fn parse_single_animation<'i>(input: &mut Parser<'i>) -> Result<SingleAnimation,
         direction: direction.unwrap_or(PlaybackDirection::Normal),
         fill: fill.unwrap_or(FillMode::None),
         play_state: play_state.unwrap_or(PlayState::Running),
-        timing: timing.unwrap_or(TimingFunction::Ease),
+        timing: timing.unwrap_or(Ease::EASE),
     })
 }
 

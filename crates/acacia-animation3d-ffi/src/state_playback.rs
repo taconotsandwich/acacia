@@ -1,13 +1,14 @@
 use acacia_animation3d::graph::eval::{
     FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, SeekEvents, StateTarget,
 };
-use acacia_animation3d::montage::BlendCurve;
 use acacia_core::Entity;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
+use acacia_curve::Ease;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode};
+use acacia_scripting_ffi::ffi::curve::FfiEase;
 
 use crate::commands::AnimationCommand;
 use acacia_scripting_ffi::domain_commands::push_domain_command;
@@ -36,7 +37,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
     channel: u32,
     state: u16,
     fade: f32,
-    curve: u8,
+    curve: FfiEase,
     restart: u8,
     sync: u8,
     owner: u64,
@@ -48,7 +49,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
     if !is_valid_seconds(fade) {
         return invalid_argument("fade must be finite and not negative");
     }
-    let Some(curve) = BlendCurve::from_raw(curve) else {
+    let Ok(curve) = Ease::from_wire(curve.into()) else {
         return invalid_argument("unknown blend curve");
     };
     let Some(restart) = PlayRestart::from_raw(restart) else {
@@ -104,7 +105,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
     channel: u32,
     state: u16,
     fade: f32,
-    curve: u8,
+    curve: FfiEase,
     early_fade: f32,
     sync: u8,
     out: *mut FfiPlaybackHandle,
@@ -115,7 +116,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
     if !is_valid_seconds(fade) || !is_valid_seconds(early_fade) {
         return invalid_argument("fade times must be finite and not negative");
     }
-    let Some(curve) = BlendCurve::from_raw(curve) else {
+    let Ok(curve) = Ease::from_wire(curve.into()) else {
         return invalid_argument("unknown blend curve");
     };
     let Some(sync) = PlaySync::from_raw(sync) else {

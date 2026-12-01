@@ -22,7 +22,7 @@ public sealed class TweenCameraTargetTests
             var target = kind == 0 ? TweenTargets.CameraFieldOfView(camera) : TweenTargets.CameraOrthographicSize(camera);
             float end = kind == 0 ? 3f : 0.1f;
             int completions = 0;
-            var handle = TweenClip.To(target, end, 1, Manual with { Ease = TweenEase.OutBack(2) })
+            var handle = TweenClip.To(target, end, 1, Manual with { Ease = Ease.Back(EaseDirection.Out, 2) })
                 .Play().OnComplete(() => completions++);
             TweenPlugin.Advance(0.5);
             Assert.True(handle.IsActive);

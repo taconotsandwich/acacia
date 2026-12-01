@@ -44,6 +44,7 @@ acacia-acl = { path = "../acacia-acl" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-core = { path = "../acacia-core" }
+acacia-curve = { path = "../acacia-curve", default-features = false, features = ["std"] }
 acacia-derive = { path = "../acacia-derive", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }

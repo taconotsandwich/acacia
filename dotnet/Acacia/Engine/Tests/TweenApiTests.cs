@@ -59,34 +59,32 @@ public class TweenApiTests : IDisposable
     }
 
     [Fact]
-    public void Ease_Discriminants_MatchSpec()
+    public void Ease_BuiltInTags_MatchSpec()
     {
-        Assert.Equal(0, (byte)Ease.Linear);
-        Assert.Equal(1, (byte)Ease.InSine);
-        Assert.Equal(2, (byte)Ease.OutSine);
-        Assert.Equal(3, (byte)Ease.InOutSine);
-        Assert.Equal(4, (byte)Ease.InQuad);
-        Assert.Equal(5, (byte)Ease.OutQuad);
-        Assert.Equal(6, (byte)Ease.InOutQuad);
-        Assert.Equal(7, (byte)Ease.InCubic);
-        Assert.Equal(8, (byte)Ease.OutCubic);
-        Assert.Equal(9, (byte)Ease.InOutCubic);
-        Assert.Equal(10, (byte)Ease.InQuart);
-        Assert.Equal(11, (byte)Ease.OutQuart);
-        Assert.Equal(12, (byte)Ease.InOutQuart);
-        Assert.Equal(13, (byte)Ease.InExpo);
-        Assert.Equal(14, (byte)Ease.OutExpo);
-        Assert.Equal(15, (byte)Ease.InOutExpo);
-        Assert.Equal(16, (byte)Ease.InBack);
-        Assert.Equal(17, (byte)Ease.OutBack);
-        Assert.Equal(18, (byte)Ease.InOutBack);
-        Assert.Equal(19, (byte)Ease.InElastic);
-        Assert.Equal(20, (byte)Ease.OutElastic);
-        Assert.Equal(21, (byte)Ease.InOutElastic);
-        Assert.Equal(22, (byte)Ease.InBounce);
-        Assert.Equal(23, (byte)Ease.OutBounce);
-        Assert.Equal(24, (byte)Ease.InOutBounce);
-        Assert.Equal(25, (byte)Ease.Spring);
+        Assert.Equal(32, Ease.BuiltInCount);
+        Ease[] expected =
+        [
+            Ease.Linear,
+            Ease.InSine, Ease.OutSine, Ease.InOutSine,
+            Ease.InQuad, Ease.OutQuad, Ease.InOutQuad,
+            Ease.InCubic, Ease.OutCubic, Ease.InOutCubic,
+            Ease.InQuart, Ease.OutQuart, Ease.InOutQuart,
+            Ease.InQuint, Ease.OutQuint, Ease.InOutQuint,
+            Ease.InExpo, Ease.OutExpo, Ease.InOutExpo,
+            Ease.InCirc, Ease.OutCirc, Ease.InOutCirc,
+            Ease.InBack, Ease.OutBack, Ease.InOutBack,
+            Ease.InElastic, Ease.OutElastic, Ease.InOutElastic,
+            Ease.InBounce, Ease.OutBounce, Ease.InOutBounce,
+            Ease.Spring,
+        ];
+        Assert.Equal(expected.Length, Ease.BuiltInAll.Count);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i], Ease.BuiltInAll[i]);
+            Assert.True(expected[i].TryGetBuiltInIndex(out byte index));
+            Assert.Equal(i, index);
+            Assert.Equal(expected[i], Ease.FromBuiltInIndex((byte)i));
+        }
     }
 
     [Fact]
@@ -213,7 +211,9 @@ public class TweenApiTests : IDisposable
     {
         TweenHandle handle = TweenHandle.Invalid;
 
-        Assert.Throws<TweenException>(() => TweenEase.BuiltIn((Ease)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Ease.FromBuiltInIndex(200));
+        Assert.Throws<TweenException>(() =>
+            TweenClip.Delay(1).With(new TweenSettings { Ease = new Ease(new FfiEase { Tag = 200 }) }));
         Assert.Throws<TweenException>(() => handle.Seek(double.NaN));
         Assert.Throws<TweenException>(() => handle.SetProgress(-1));
         Assert.Throws<TweenException>(() => handle.SetTimeScale(float.PositiveInfinity));

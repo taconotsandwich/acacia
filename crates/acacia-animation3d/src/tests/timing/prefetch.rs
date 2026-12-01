@@ -1,7 +1,8 @@
 use super::streaming::{logged, simulation, tag_events, visible};
 use super::*;
 use crate::clip_source::ClipStreamingStats;
-use crate::montage::{BlendCurve, BlendParams, Montage, MontageSection};
+use crate::montage::{BlendParams, Montage, MontageSection};
+use acacia_curve::Ease;
 
 mod support;
 use support::*;
@@ -222,7 +223,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
     };
     let instant = BlendParams {
         duration: 0.0,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     let montage = Montage {
         slot: "upper".into(),

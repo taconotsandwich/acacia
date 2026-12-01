@@ -52,8 +52,6 @@ use crate::document::ModelInfluence;
 use crate::document::ModelMesh;
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use acacia_animation3d::{MorphTarget, MorphTargetData, Skin};
-#[cfg(feature = "mesh")]
-use acacia_core::Aabb3D;
 #[cfg(all(feature = "mesh", feature = "animation"))]
 use acacia_core::SkinInfluence;
 #[cfg(feature = "mesh")]

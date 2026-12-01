@@ -90,9 +90,9 @@ impl ClipTracks {
             .map(|track| {
                 Ok(BoneTrack {
                     bone_index: track.bone_index,
-                    translations: track.translations.window(start, end)?,
-                    rotations: track.rotations.window(start, end)?,
-                    scales: track.scales.window(start, end)?,
+                    translations: crate::clip::acl_curve::window_curve(&track.translations, start, end)?,
+                    rotations: crate::clip::acl_curve::window_curve(&track.rotations, start, end)?,
+                    scales: crate::clip::acl_curve::window_curve(&track.scales, start, end)?,
                 })
             })
             .collect::<Result<_, String>>()
@@ -103,7 +103,7 @@ impl ClipTracks {
             .map(|track| {
                 Ok(MorphTrack {
                     target_name: track.target_name.clone(),
-                    weights: track.weights.window(start, end)?,
+                    weights: crate::clip::acl_curve::window_curve(&track.weights, start, end)?,
                 })
             })
             .collect::<Result<_, String>>()

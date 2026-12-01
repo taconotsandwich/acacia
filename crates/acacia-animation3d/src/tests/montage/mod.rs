@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::playback::PlaybackHandle;
+use acacia_curve::Ease;
 
 fn clip_id() -> AssetId {
     AssetId::NIL
@@ -44,11 +45,11 @@ fn test_montage(blend_in_dur: f32, blend_out_dur: f32) -> Montage {
         duration: 3.0,
         blend_in: BlendParams {
             duration: blend_in_dur,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out: BlendParams {
             duration: blend_out_dur,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out_trigger: 0.5,
         root_motion: false,
@@ -147,30 +148,30 @@ fn test_montage_stop_blend_out() {
 #[test]
 fn test_blend_curve_evaluate() {
     // Linear
-    assert!((BlendCurve::Linear.evaluate(0.0) - 0.0).abs() < 1e-5);
-    assert!((BlendCurve::Linear.evaluate(0.5) - 0.5).abs() < 1e-5);
-    assert!((BlendCurve::Linear.evaluate(1.0) - 1.0).abs() < 1e-5);
+    assert!((Ease::Linear.evaluate(0.0) - 0.0).abs() < 1e-5);
+    assert!((Ease::Linear.evaluate(0.5) - 0.5).abs() < 1e-5);
+    assert!((Ease::Linear.evaluate(1.0) - 1.0).abs() < 1e-5);
 
     // EaseIn: t^2
-    assert!((BlendCurve::EaseIn.evaluate(0.0) - 0.0).abs() < 1e-5);
-    assert!((BlendCurve::EaseIn.evaluate(0.5) - 0.25).abs() < 1e-5);
-    assert!((BlendCurve::EaseIn.evaluate(1.0) - 1.0).abs() < 1e-5);
+    assert!((Ease::InQuad.evaluate(0.0) - 0.0).abs() < 1e-5);
+    assert!((Ease::InQuad.evaluate(0.5) - 0.25).abs() < 1e-5);
+    assert!((Ease::InQuad.evaluate(1.0) - 1.0).abs() < 1e-5);
 
     // EaseOut: t*(2-t)
-    assert!((BlendCurve::EaseOut.evaluate(0.0) - 0.0).abs() < 1e-5);
-    assert!((BlendCurve::EaseOut.evaluate(0.5) - 0.75).abs() < 1e-5);
-    assert!((BlendCurve::EaseOut.evaluate(1.0) - 1.0).abs() < 1e-5);
+    assert!((Ease::OutQuad.evaluate(0.0) - 0.0).abs() < 1e-5);
+    assert!((Ease::OutQuad.evaluate(0.5) - 0.75).abs() < 1e-5);
+    assert!((Ease::OutQuad.evaluate(1.0) - 1.0).abs() < 1e-5);
 
     // EaseInOut
-    assert!((BlendCurve::EaseInOut.evaluate(0.0) - 0.0).abs() < 1e-5);
-    assert!((BlendCurve::EaseInOut.evaluate(0.25) - 0.125).abs() < 1e-5);
-    assert!((BlendCurve::EaseInOut.evaluate(0.5) - 0.5).abs() < 1e-5);
-    assert!((BlendCurve::EaseInOut.evaluate(0.75) - 0.875).abs() < 1e-5);
-    assert!((BlendCurve::EaseInOut.evaluate(1.0) - 1.0).abs() < 1e-5);
+    assert!((Ease::InOutQuad.evaluate(0.0) - 0.0).abs() < 1e-5);
+    assert!((Ease::InOutQuad.evaluate(0.25) - 0.125).abs() < 1e-5);
+    assert!((Ease::InOutQuad.evaluate(0.5) - 0.5).abs() < 1e-5);
+    assert!((Ease::InOutQuad.evaluate(0.75) - 0.875).abs() < 1e-5);
+    assert!((Ease::InOutQuad.evaluate(1.0) - 1.0).abs() < 1e-5);
 
     // Clamping
-    assert!((BlendCurve::Linear.evaluate(-1.0) - 0.0).abs() < 1e-5);
-    assert!((BlendCurve::Linear.evaluate(2.0) - 1.0).abs() < 1e-5);
+    assert!((Ease::Linear.evaluate(-1.0) - 0.0).abs() < 1e-5);
+    assert!((Ease::Linear.evaluate(2.0) - 1.0).abs() < 1e-5);
 }
 
 #[test]

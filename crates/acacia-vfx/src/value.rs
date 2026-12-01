@@ -11,7 +11,7 @@ use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{DeserializeOwned, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::curve::{Curve, Gradient, Lerp};
+use acacia_curve::{Curve, CurveValue};
 
 mod sealed {
     pub trait Sealed {}
@@ -26,7 +26,17 @@ mod sealed {
 /// Sealed: the evaluator, the GPU encoding and the parameter bindings are
 /// written for exactly these.
 pub trait ValueType:
-    sealed::Sealed + Copy + Default + fmt::Debug + PartialEq + Lerp + Serialize + DeserializeOwned + Send + Sync + 'static
+    sealed::Sealed
+    + Copy
+    + Default
+    + fmt::Debug
+    + PartialEq
+    + CurveValue
+    + Serialize
+    + DeserializeOwned
+    + Send
+    + Sync
+    + 'static
 {
     /// Number of `f32` components.
     const COMPONENTS: usize;
@@ -148,7 +158,7 @@ fn is_uniform(mode: &RandomMode) -> bool {
 /// ```toml
 /// speed = 5.0
 /// lifetime = { mode = "Range", min = 1.0, max = 2.0 }
-/// size = { mode = "Curve", curve = { keys = [{ t = 0.0, value = 1.0 }, { t = 1.0, value = 0.0 }] } }
+/// size = { mode = "Curve", curve = { keys = [{ time = 0.0, value = 1.0 }, { time = 1.0, value = 0.0 }] } }
 /// drag = { mode = "Binding", parameter = "wind_drag" }
 /// ```
 ///
@@ -281,10 +291,10 @@ impl<T: ValueType> ParticleValue<T> {
                 push(*min);
                 push(*max);
             }
-            Self::Curve { curve, .. } => curve.keys().iter().for_each(|key| push(key.value)),
+            Self::Curve { curve, .. } => curve.keyframes().for_each(|key| push(key.value)),
             Self::RangeCurve { min, max, .. } => {
-                min.keys().iter().for_each(|key| push(key.value));
-                max.keys().iter().for_each(|key| push(key.value));
+                min.keyframes().for_each(|key| push(key.value));
+                max.keyframes().for_each(|key| push(key.value));
             }
             Self::Binding { .. } | Self::Expression { .. } => {}
         }

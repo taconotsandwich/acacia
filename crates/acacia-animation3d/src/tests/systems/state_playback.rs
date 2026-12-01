@@ -6,6 +6,7 @@ use super::*;
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, StateTarget};
 use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackResult};
+use acacia_curve::Ease;
 
 mod cost;
 mod endings;
@@ -44,7 +45,7 @@ fn a_fade_blends_by_its_curve() {
         JUMP,
         PlayStateOptions {
             fade: 0.5,
-            curve: BlendCurve::EaseIn,
+            curve: Ease::InQuad,
             ..PlayStateOptions::default()
         },
     );

@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -185,9 +184,9 @@ public class TimelineDiscreteBlendTests
     public void ExtrapolatingClip_HoldsItsEdgeKeysOutsideItsRange()
     {
         TrackTypeId id = RegisterRecording<PropertyTrackLampMode>(71015);
-        var clip = CurveClip("blink", 0.5f, 1f, new AnimationCurve<PropertyTrackLampMode>(
-            new[] { new Keyframe<PropertyTrackLampMode>(0f, On), new Keyframe<PropertyTrackLampMode>(0.5f, Blinking) },
-            InterpolationMode.Step));
+        var clip = CurveClip("blink", 0.5f, 1f, new Curve<PropertyTrackLampMode>(
+            new[] { new CurveKey<PropertyTrackLampMode>(0f, On), new CurveKey<PropertyTrackLampMode>(0.5f, Blinking) },
+            CurveInterpolation.Step));
         clip.PreExtrapolation = ClipExtrapolation.Hold;
         clip.PostExtrapolation = ClipExtrapolation.Hold;
         var track = Track("lamp", id);
@@ -229,8 +228,8 @@ public class TimelineDiscreteBlendTests
         return player;
     }
 
-    private static AnimationCurve<T> Stepped<T>(T value) =>
-        new(new[] { new Keyframe<T>(0f, value) }, InterpolationMode.Step);
+    private static Curve<T> Stepped<T>(T value) =>
+        new(new[] { new CurveKey<T>(0f, value) }, CurveInterpolation.Step);
 
     /// <summary>Tick every player in order, then flush the frame's posts once.</summary>
     private static void TickAll(float delta, params TimelinePlayer[] players)

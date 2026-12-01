@@ -17,7 +17,8 @@ public sealed class TweenOutputTests
         {
             Color delivered = Color.Clear;
             var target = TweenTargets.Output(Color.Clear, color => delivered = color);
-            var first = TweenClip.To(target, Color.White, 1, Manual with { Ease = TweenEase.OutBack(2) }).Play();
+            var first = TweenClip.To(
+                target, Color.White, 1, Manual with { Ease = Ease.Back(EaseDirection.Out, 2) }).Play();
             TweenPlugin.Advance(.5);
             Assert.Equal(Color.White, delivered);
             first.Kill();

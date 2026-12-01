@@ -136,7 +136,7 @@ impl Playback {
                 if let Some(warp) = &parent.warp
                     && parent.duration > 0.
                 {
-                    at = warp.first_crossing(&parent.settings.ease, at / parent.duration) * parent.duration;
+                    at = warp.first_crossing(&parent.settings, at / parent.duration) * parent.duration;
                 }
             }
         }

@@ -12,7 +12,6 @@
 use std::collections::HashMap;
 
 use acacia_ui_style::ComputedStyle;
-use acacia_ui_style::animation::ease;
 use acacia_ui_style::property::registry::{self, UiPropertyDescriptor};
 use acacia_ui_style::transition::transition_for;
 
@@ -88,7 +87,7 @@ impl TransitionState {
         let elapsed = self.elapsed(time_secs);
         match elapsed < 0.0 {
             true => 0.0,
-            false => ease(self.segment.timing, self.segment.progress(elapsed)),
+            false => self.segment.timing.evaluate(self.segment.progress(elapsed)),
         }
     }
 }

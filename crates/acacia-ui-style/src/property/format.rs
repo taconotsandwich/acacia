@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use acacia_curve::{Ease, StepPosition};
+
 use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
@@ -12,8 +14,8 @@ use super::{
     MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowWrap, Overscroll, PlaceholderColor, PlayState,
     PlaybackDirection, PointerEvents, Position, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength,
     ScrollbarTrackPress, ScrollbarVisibility, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TimingFunction,
-    TouchAction, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 
 mod compound;
@@ -562,29 +564,30 @@ pub(super) fn fmt_quoted_string(s: &str) -> String {
     out
 }
 
-pub(super) fn fmt_timing_function(tf: TimingFunction) -> String {
+pub(super) fn fmt_timing_function(tf: Ease) -> String {
     match tf {
-        TimingFunction::Ease => "ease".to_string(),
-        TimingFunction::Linear => "linear".to_string(),
-        TimingFunction::EaseIn => "ease-in".to_string(),
-        TimingFunction::EaseOut => "ease-out".to_string(),
-        TimingFunction::EaseInOut => "ease-in-out".to_string(),
-        TimingFunction::CubicBezier(cb) => format!(
+        Ease::Linear => "linear".to_string(),
+        tf if tf == Ease::EASE => "ease".to_string(),
+        tf if tf == Ease::EASE_IN => "ease-in".to_string(),
+        tf if tf == Ease::EASE_OUT => "ease-out".to_string(),
+        tf if tf == Ease::EASE_IN_OUT => "ease-in-out".to_string(),
+        Ease::CubicBezier { x1, y1, x2, y2 } => format!(
             "cubic-bezier({}, {}, {}, {})",
-            fmt_num(cb.x1),
-            fmt_num(cb.y1),
-            fmt_num(cb.x2),
-            fmt_num(cb.y2)
+            fmt_num(x1),
+            fmt_num(y1),
+            fmt_num(x2),
+            fmt_num(y2)
         ),
-        TimingFunction::Steps(steps) => {
-            let pos = match steps.position {
-                crate::property::StepPosition::JumpStart => "jump-start",
-                crate::property::StepPosition::JumpEnd => "jump-end",
-                crate::property::StepPosition::JumpNone => "jump-none",
-                crate::property::StepPosition::JumpBoth => "jump-both",
+        Ease::Steps { count, position } => {
+            let pos = match position {
+                StepPosition::JumpStart => "jump-start",
+                StepPosition::JumpEnd => "jump-end",
+                StepPosition::JumpNone => "jump-none",
+                StepPosition::JumpBoth => "jump-both",
             };
-            format!("steps({}, {pos})", steps.count)
+            format!("steps({count}, {pos})")
         }
+        _ => "ease".to_string(),
     }
 }
 

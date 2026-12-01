@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -142,10 +141,10 @@ public sealed class TimelineDiscreteKeyLoadTests : IDisposable
         document.Remove("type");
         var text = Assert.IsType<TimelineCurveClip<T>>(TimelineTomlLoader.Load(document).Tracks[0].Clips[0]);
 
-        Assert.Equal(InterpolationMode.Step, baked.Curve.Interpolation);
-        Assert.Equal(InterpolationMode.Step, text.Curve.Interpolation);
-        Assert.Equal(text.Curve.Keyframes, baked.Curve.Keyframes);
-        return Assert.Single(baked.Curve.Keyframes).Value;
+        Assert.Equal(CurveInterpolation.Step, baked.Curve.Interpolation);
+        Assert.Equal(CurveInterpolation.Step, text.Curve.Interpolation);
+        Assert.Equal(text.Curve.Keys, baked.Curve.Keys);
+        return Assert.Single(baked.Curve.Keys).Value;
     }
 
     private sealed class SilentBinder<T> : ITrackBinder<T>

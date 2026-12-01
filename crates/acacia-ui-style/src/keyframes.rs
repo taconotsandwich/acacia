@@ -16,13 +16,14 @@
 
 use std::collections::BTreeMap;
 
+use acacia_curve::{CurveKey, Ease};
 use acacia_ui_api::UiPropertyId;
+use acacia_value::Value;
 
-use crate::animation::AnimatableValue;
-use crate::animation::timeline::{Keyframe, Timeline, Track};
+use crate::animation::timeline::{Timeline, Track};
 use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiPropertyDescriptor};
-use crate::property::{FillMode, IterationCount, PlayState, PlaybackDirection, TimingFunction};
+use crate::property::{FillMode, IterationCount, PlayState, PlaybackDirection};
 use crate::specified::Declaration;
 use crate::units;
 
@@ -66,7 +67,7 @@ pub struct Animation<'a> {
     /// Whether the animation's clock is moving.
     pub play_state: PlayState,
     /// The pacing a key that states none of its own takes.
-    pub timing_function: TimingFunction,
+    pub timing_function: Ease,
 }
 
 /// The value a list falls back to when it is empty, which the initial values
@@ -77,7 +78,7 @@ const INITIAL_ITERATION_COUNT: IterationCount = IterationCount::Finite(1.0);
 const INITIAL_DIRECTION: PlaybackDirection = PlaybackDirection::Normal;
 const INITIAL_FILL: FillMode = FillMode::None;
 const INITIAL_PLAY_STATE: PlayState = PlayState::Running;
-const INITIAL_TIMING_FUNCTION: TimingFunction = TimingFunction::Ease;
+const INITIAL_TIMING_FUNCTION: Ease = Ease::EASE;
 
 /// The animations `style` declares: one per entry of `animation-name`, with the
 /// other seven lists cycled to its length.
@@ -118,7 +119,7 @@ pub fn compile(
     base: &ComputedStyle,
     context: &units::Context,
 ) -> Timeline {
-    let mut tracks: BTreeMap<u32, Vec<Keyframe>> = BTreeMap::new();
+    let mut tracks: BTreeMap<u32, Vec<CurveKey<Value>>> = BTreeMap::new();
     for block in &rule.blocks {
         let (style, timing) = block_style(block, base, context);
         for descriptor in declared_longhands(block) {
@@ -132,7 +133,7 @@ pub fn compile(
                 tracks
                     .entry(descriptor.id().get())
                     .or_default()
-                    .push(Keyframe { offset, value, timing });
+                    .push(Track::key(offset, value, timing));
             }
         }
     }
@@ -161,11 +162,7 @@ pub fn compile(
 /// so a keyframe that says `width: 50%` is worth what that declaration would
 /// have been worth on the element, and a longhand the block leaves out keeps
 /// the value the cascade gave it.
-fn block_style(
-    block: &KeyframeBlock,
-    base: &ComputedStyle,
-    context: &units::Context,
-) -> (ComputedStyle, Option<TimingFunction>) {
+fn block_style(block: &KeyframeBlock, base: &ComputedStyle, context: &units::Context) -> (ComputedStyle, Option<Ease>) {
     let mut style = base.clone();
     let mut declares_timing = false;
     for declaration in &block.declarations {
@@ -203,28 +200,18 @@ fn declared_longhands(block: &KeyframeBlock) -> impl Iterator<Item = &'static Ui
 /// the element already had, and one last written before the end stays where it
 /// was written for the rest of the run. That underlying value is what makes an
 /// animation compose with the cascade rather than replace it.
-fn filled(mut keys: Vec<Keyframe>, property: UiPropertyId, base: &ComputedStyle) -> Vec<Keyframe> {
-    keys.sort_by(|left, right| left.offset.total_cmp(&right.offset));
+fn filled(mut keys: Vec<CurveKey<Value>>, property: UiPropertyId, base: &ComputedStyle) -> Vec<CurveKey<Value>> {
+    keys.sort_by(|left, right| left.time.total_cmp(&right.time));
     let Some(underlying) = registry::descriptor(property).and_then(|row| row.animatable_value(base)) else {
         return keys;
     };
-    if keys.first().is_some_and(|key| key.offset > 0.0) {
-        keys.insert(0, implicit(0.0, underlying));
+    if keys.first().is_some_and(|key| key.time > 0.0) {
+        keys.insert(0, Track::key(0.0, underlying, None));
     }
-    if keys.last().is_some_and(|key| key.offset < 1.0) {
-        keys.push(implicit(1.0, underlying));
+    if keys.last().is_some_and(|key| key.time < 1.0) {
+        keys.push(Track::key(1.0, underlying, None));
     }
     keys
-}
-
-/// One end CSS supplies, holding the value the element already had and paced by
-/// whatever the animation says.
-fn implicit(offset: f32, value: AnimatableValue) -> Keyframe {
-    Keyframe {
-        offset,
-        value,
-        timing: None,
-    }
 }
 
 /// The identifier of `animation-timing-function`, which a keyframe reads

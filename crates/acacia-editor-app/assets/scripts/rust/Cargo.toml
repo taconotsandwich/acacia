@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-curve = { path = "../../../../acacia-curve", default-features = false }
 acacia-editor-shaders = { path = "../../../../acacia-editor-shaders", default-features = false }
 acacia-app = { path = "../../../../acacia-app" }
 glam.workspace = true

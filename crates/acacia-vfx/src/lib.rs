@@ -18,7 +18,9 @@ mod authoring;
 mod budget;
 mod buffer;
 mod compiled;
-mod curve;
+#[cfg(test)]
+#[path = "tests/curve/mod.rs"]
+mod curve_tests;
 mod effect;
 mod emitter;
 mod events;
@@ -48,10 +50,10 @@ mod ui;
 mod validate;
 mod value;
 
+pub use acacia_curve::{Curve, CurveKey};
 pub use budget::{
     CullingConfig, DEFAULT_CPU_BUDGET_BYTES, DEFAULT_GLOBAL_PARTICLE_BUDGET, DEFAULT_GPU_BUDGET_BYTES, VfxBudget,
 };
-pub use curve::{Curve, CurveKey, Gradient, Lerp};
 pub use effect::{
     BlendMode, Burst, CURRENT_SCHEMA, ColorModifier, DragModifier, EffectDecodeError, EmissionConfig, EmitFrom,
     EmitterShapeDesc, ForceModifier, GravityModifier, InheritModeDesc, InheritVelocityModifier, InitialValues,

@@ -118,6 +118,7 @@ name = "acacia-audio-clock"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-core",
+ "acacia-curve",
  "acacia-ecs",
  "crossbeam-utils",
  "rtrb",
@@ -427,6 +428,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "glam",
  "postcard",
@@ -489,6 +491,17 @@ dependencies = [
  "spin",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "acacia-curve"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-value",
+ "glam",
+ "libm",
+ "serde",
 ]
 
 [[package]]
@@ -587,6 +600,15 @@ version = "0.1.0"
 dependencies = [
  "hashbrown",
  "spin",
+]
+
+[[package]]
+name = "acacia-value"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "glam",
+ "serde",
 ]
 
 [[package]]

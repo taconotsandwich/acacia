@@ -1,6 +1,4 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Serialization;
-using Acacia.Engine.Tweening;
 using static Acacia.Engine.Timeline.TimelineTomlReaders;
 
 namespace Acacia.Engine.Timeline;
@@ -171,7 +169,7 @@ public static partial class TimelineTomlLoader
 
 
     private static Ease ParseEase(string raw) =>
-        DataValueReader.TryParseEnum(raw, out Ease ease)
+        Ease.TryFromName(raw, out Ease ease)
             ? ease
             : throw new FormatException($"timeline TOML: unknown ease '{raw}'");
 

@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -23,7 +22,7 @@ public class CameraBrain2DResolveTests
     // detached brain is built through the test blob harness and every config
     // field Resolve validates is assigned explicitly (a detached blob starts
     // zeroed; attach-time schema defaults do not apply here).
-    private static CameraBrain2D MakeBrain(float blendDuration, Ease ease = Ease.Linear)
+    private static CameraBrain2D MakeBrain(float blendDuration, Ease ease = default)
     {
         var brain = DetachedScripts.Create<CameraBrain2D>();
         brain.DefaultBlendDuration = blendDuration;

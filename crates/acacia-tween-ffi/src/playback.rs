@@ -9,6 +9,7 @@ use acacia_scripting_core::{
 };
 
 use acacia_core::Entity;
+use acacia_curve::{Ease, EaseWire};
 
 use acacia_tween::{
     TweenError, TweenSettings,
@@ -51,7 +52,11 @@ pub struct TweenStartFfi {
     pub target: u8,
     pub property: u8,
     pub value_shape: u8,
-    pub ease: u8,
+    pub ease_tag: u32,
+    pub ease_a: u32,
+    pub ease_b: u32,
+    pub ease_c: u32,
+    pub ease_d: u32,
     pub cycle_mode: u8,
     pub clock: u8,
     pub update_phase: u8,
@@ -85,8 +90,17 @@ impl TweenStartFfi {
                 .ok_or(TweenError::InvalidValue)?;
             Some((entity, to))
         };
+        let ease = Ease::from_wire(EaseWire {
+            tag: self.ease_tag,
+            a: self.ease_a,
+            b: self.ease_b,
+            c: self.ease_c,
+            d: self.ease_d,
+        })
+        .map_err(|_| TweenError::InvalidValue)?;
         let settings = TweenSettings {
-            ease: wire::ease::built_in(self.ease)?,
+            ease,
+            curve: None,
             repeat: acacia_tween::TweenRepeat::from_legs(self.cycles, wire::cycle_mode(self.cycle_mode)?)?,
             delay: self.delay,
             time_scale: self.time_scale,

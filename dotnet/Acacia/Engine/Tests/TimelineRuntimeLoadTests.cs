@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Timeline;
 using Microsoft.CodeAnalysis;
@@ -34,7 +33,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
             new[] { "TransformPosition", "TransformRotation", "TransformScale" },
             runtime.Tracks.Select(track => ((BuiltinTrackTypeId)track.TypeId.Value).ToString()));
         var rotation = Assert.IsType<TimelineCurveClip<Quaternion>>(Assert.Single(runtime.Tracks[1].Clips));
-        Assert.Equal(new Quaternion(0f, 0.70710677f, 0f, 0.70710677f), rotation.Curve.Keyframes[^1].Value);
+        Assert.Equal(new Quaternion(0f, 0.70710677f, 0f, 0.70710677f), rotation.Curve.Keys[^1].Value);
     }
 
     [Fact]
@@ -65,7 +64,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
             runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType()));
         // Colors keep the authored sRGB components.
         var tint = (TimelineCurveClip<Color>)runtime.Tracks[5].Clips[0];
-        Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), tint.Curve.Keyframes[^1].Value);
+        Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), tint.Curve.Keys[^1].Value);
     }
 
     [Fact]
@@ -82,7 +81,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
             runtime.Tracks.Select(track => Assert.Single(track.Clips).GetType()));
         // The document leaves the interpolation mode out.
         Assert.All(runtime.Tracks, track =>
-            Assert.Equal(InterpolationMode.Step, ((ITimelineCurveClip)track.Clips[0]).Interpolation));
+            Assert.Equal(CurveInterpolation.Step, ((ITimelineCurveClip)track.Clips[0]).Interpolation));
         var glow = (TimelineCurveClip<AssetRef<PropertyTrackGlow>>)runtime.Tracks[3].Clips[0];
         Assert.Equal(
             new[]
@@ -91,7 +90,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
                 AssetRef<PropertyTrackGlow>.Empty,
                 AssetRef<PropertyTrackGlow>.Parse("0b7e9d24-6a13-4c5f-8e21-9d3a4b5c6d7e"),
             },
-            glow.Curve.Keyframes.Select(key => key.Value));
+            glow.Curve.Keys.Select(key => key.Value));
     }
 
     [Theory]
@@ -363,9 +362,9 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         }
     }
 
-    private static void AssertCurveEqual<T>(AnimationCurve<T> expected, AnimationCurve<T> actual)
+    private static void AssertCurveEqual<T>(Curve<T> expected, Curve<T> actual)
     {
         Assert.Equal(expected.Interpolation, actual.Interpolation);
-        Assert.Equal(expected.Keyframes, actual.Keyframes);
+        Assert.Equal(expected.Keys, actual.Keys);
     }
 }

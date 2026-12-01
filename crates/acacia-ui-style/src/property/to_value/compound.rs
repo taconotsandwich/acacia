@@ -4,6 +4,7 @@
 //! [`crate::property::from_value`]: a list goes into the arena and the value
 //! keeps the reference, a structured payload becomes its fixed record.
 
+use acacia_curve::Ease;
 use acacia_ui_api::*;
 
 use super::{ToStyleValue, UiValueArena, length};
@@ -51,7 +52,7 @@ impl TypedValue<'_> {
                 })
             }
             Self::Timings(timings) => {
-                let timings: Vec<_> = timings.iter().map(timing).collect();
+                let timings: Vec<_> = timings.iter().copied().map(UiEase::from).collect();
                 Data::TimingFunctionList(out.push_slice(&timings))
             }
             Self::Properties(targets) => {
@@ -119,31 +120,6 @@ fn filter(op: FilterOp) -> UiFilterItem {
     })
 }
 
-fn timing(value: &TimingFunction) -> UiTimingFunction {
-    UiTimingFunction::new(match *value {
-        TimingFunction::Linear => UiTimingFunctionData::Linear,
-        TimingFunction::Ease => UiTimingFunctionData::Ease,
-        TimingFunction::EaseIn => UiTimingFunctionData::EaseIn,
-        TimingFunction::EaseOut => UiTimingFunctionData::EaseOut,
-        TimingFunction::EaseInOut => UiTimingFunctionData::EaseInOut,
-        TimingFunction::CubicBezier(curve) => UiTimingFunctionData::CubicBezier(UiCubicBezier {
-            x1: curve.x1,
-            y1: curve.y1,
-            x2: curve.x2,
-            y2: curve.y2,
-        }),
-        TimingFunction::Steps(steps) => UiTimingFunctionData::Steps(UiSteps {
-            count: steps.count,
-            position: match steps.position {
-                StepPosition::JumpStart => UiStepPosition::JumpStart,
-                StepPosition::JumpEnd => UiStepPosition::JumpEnd,
-                StepPosition::JumpNone => UiStepPosition::JumpNone,
-                StepPosition::JumpBoth => UiStepPosition::JumpBoth,
-            },
-        }),
-    })
-}
-
 macro_rules! convert {
     ($($ty:ty => $variant:ident),+ $(,)?) => { $(
         impl ToStyleValue for $ty {
@@ -155,7 +131,7 @@ macro_rules! convert {
 }
 convert!(
     Angle => Angle, TransformList => Transforms, FilterList => Filters,
-    ClipPath => Clip, Vec<BoxShadow> => Shadows, Vec<TimingFunction> => Timings,
+    ClipPath => Clip, Vec<BoxShadow> => Shadows, Vec<Ease> => Timings,
     Vec<TransitionTarget> => Properties, Vec<Option<String>> => AnimationNames,
 );
 

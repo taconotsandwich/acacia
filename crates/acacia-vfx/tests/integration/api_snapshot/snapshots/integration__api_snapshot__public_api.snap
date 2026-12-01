@@ -571,31 +571,10 @@ pub struct CullingConfig {
 impl Default for CullingConfig {}
 
 // ==== Curve ====
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "KeysRepr<T>")]
-/// (has private fields)
-pub struct Curve<T: Lerp + Copy> {}
-impl<T: Lerp + Copy> Curve<T> {
-    pub fn constant(value: T) -> Self {}
-    pub fn from_keys(mut keys: Vec<CurveKey<T>>) -> Self {}
-    pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {}
-    pub fn is_empty(&self) -> bool {}
-    pub fn keys(&self) -> &[CurveKey<T>] {}
-    pub fn sample(&self, t: f32) -> T
-    where
-        T: Default,
-    {}
-}
+pub use acacia_curve::Curve;
 
 // ==== CurveKey ====
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct CurveKey<T> {
-    pub t: f32,
-    pub value: T,
-}
-impl<T> CurveKey<T> {
-    pub fn new(t: f32, value: T) -> Self {}
-}
+pub use acacia_curve::CurveKey;
 
 // ==== DEFAULT_CPU_BUDGET_BYTES ====
 pub const DEFAULT_CPU_BUDGET_BYTES: u64 = 32 * 1024 * 1024;
@@ -770,23 +749,6 @@ impl ForceModifier {
     pub fn new(force: impl Into<ParticleValue<Vec3>>) -> Self {}
 }
 
-// ==== Gradient ====
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "KeysRepr<T>")]
-/// (has private fields)
-pub struct Gradient<T: Lerp + Copy> {}
-impl<T: Lerp + Copy> Gradient<T> {
-    pub fn constant(value: T) -> Self {}
-    pub fn from_keys(mut keys: Vec<CurveKey<T>>) -> Self {}
-    pub fn from_pairs(pairs: impl IntoIterator<Item = (f32, T)>) -> Self {}
-    pub fn is_empty(&self) -> bool {}
-    pub fn keys(&self) -> &[CurveKey<T>] {}
-    pub fn sample(&self, t: f32) -> T
-    where
-        T: Default,
-    {}
-}
-
 // ==== GravityModifier ====
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -838,11 +800,6 @@ pub struct InitialValues {
     pub color: ParticleColor,
 }
 impl Default for InitialValues {}
-
-// ==== Lerp ====
-pub trait Lerp {
-    fn lerp(self, other: Self, t: f32) -> Self;
-}
 
 // ==== LifecycleConfig ====
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1060,16 +1017,16 @@ pub enum ParticleBackend {
 pub enum ParticleColor {
     Constant(Vec4),
     Range { min: Vec4, max: Vec4, random: RandomMode },
-    Gradient { gradient: Gradient<Vec4> },
-    TwoGradients { min: Gradient<Vec4>, max: Gradient<Vec4> },
-    RandomColor { gradient: Gradient<Vec4> },
+    Gradient { gradient: Curve<Vec4> },
+    TwoGradients { min: Curve<Vec4>, max: Curve<Vec4> },
+    RandomColor { gradient: Curve<Vec4> },
     Binding { parameter: String, intensity: f32 },
     Expression { source: String },
 }
 impl ParticleColor {
     pub fn as_constant(&self) -> Option<Vec4> {}
     pub fn constant(color: Vec4) -> Self {}
-    pub fn gradient(gradient: Gradient<Vec4>) -> Self {}
+    pub fn gradient(gradient: Curve<Vec4>) -> Self {}
     pub fn parameter(&self) -> Option<&str> {}
 }
 impl<'de> Deserialize<'de> for ParticleColor {}
@@ -1348,7 +1305,7 @@ impl ValidationTarget {
 }
 
 // ==== ValueType ====
-pub trait ValueType: sealed::Sealed + Copy + Default + fmt::Debug + PartialEq + Lerp + Serialize + DeserializeOwned + Send + Sync + 'static {
+pub trait ValueType: sealed::Sealed + Copy + Default + fmt::Debug + PartialEq + CurveValue + Serialize + DeserializeOwned + Send + Sync + 'static {
     /// Number of `f32` components.
     const COMPONENTS: usize;
     /// Human-readable name used in diagnostics.

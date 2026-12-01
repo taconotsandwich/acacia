@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -23,8 +22,8 @@ public sealed class TimelineCheckpointTests : IDisposable
     private TimelinePlayer Player(WrapMode mode = WrapMode.Once, float value = 10)
     {
         var track = Track("value", ValueType);
-        track.AddClip(CurveClip("curve", 0, 2, new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0, value), new Keyframe<float>(2, value + 4) }, InterpolationMode.Linear)));
+        track.AddClip(CurveClip("curve", 0, 2, new Curve<float>(
+            new[] { new CurveKey<float>(0, value), new CurveKey<float>(2, value + 4) }, CurveInterpolation.Linear)));
         var player = TimelineTestPlayers.Create(mode);
         player.SetTimeline(Asset(2, new[] { track }), RootBindings(Target));
         player.Play();

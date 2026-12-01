@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -36,7 +35,7 @@ public class TimelineFailureModeTests
             "f",
             0f,
             1f,
-            new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 1f) }, InterpolationMode.Linear)));
+            new Curve<float>(new[] { new CurveKey<float>(0f, 1f) }, CurveInterpolation.Linear)));
 
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(
@@ -69,9 +68,9 @@ public class TimelineFailureModeTests
         track.AddClip(CurveClip(
             "mystery",
             0f, 2f,
-            new AnimationCurve<float>(
-                new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(2f, 5f) },
-                InterpolationMode.Linear)));
+            new Curve<float>(
+                new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(2f, 5f) },
+                CurveInterpolation.Linear)));
 
         var player = TimelineTestPlayers.Create();
         player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
@@ -112,9 +111,9 @@ public class TimelineFailureModeTests
         // The override binder keys snapshots by clip id; two consecutive clips on the same
         // track must not read or clear each other's pre-override value. Capturing a real value
         // needs a live Animator3D, so c1's snapshot is seeded directly.
-        var curve = new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(1f, 2f) },
-            InterpolationMode.Linear);
+        var curve = new Curve<float>(
+            new[] { new CurveKey<float>(0f, 1f), new CurveKey<float>(1f, 2f) },
+            CurveInterpolation.Linear);
         var c1 = AnimationOverrideClip("a", 0f, 1f, curve, "speed");
         var c2 = AnimationOverrideClip("b", 1f, 1f, curve, "speed");
 
@@ -159,8 +158,8 @@ public class TimelineFailureModeTests
         // about TimelineCurveClip<T> instances with duration == 0. The override clip is a
         // sibling subclass; the validator must not falsely flag a real override clip that
         // happens to have zero duration (which is a no-op but legal).
-        var curve = new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 1f) }, InterpolationMode.Linear);
+        var curve = new Curve<float>(
+            new[] { new CurveKey<float>(0f, 1f) }, CurveInterpolation.Linear);
         var track = Track("Override", new TrackTypeId(7));
         track.AddClip(AnimationOverrideClip("override", 0f, 0f, curve, "x"));
 
@@ -183,9 +182,9 @@ public class TimelineFailureModeTests
         var id = new TrackTypeId(60001);
         TimelineRegistry.Register<CapturingFloatBinder>(id);
 
-        var curve = new AnimationCurve<float>(
-            new[] { new Keyframe<float>(0f, 7f), new Keyframe<float>(2f, 7f) },
-            InterpolationMode.Linear);
+        var curve = new Curve<float>(
+            new[] { new CurveKey<float>(0f, 7f), new CurveKey<float>(2f, 7f) },
+            CurveInterpolation.Linear);
         var track = Track("F", id);
         track.AddClip(CurveClip("f", 0f, 2f, curve));
         var asset = Asset(2f, new[] { track });

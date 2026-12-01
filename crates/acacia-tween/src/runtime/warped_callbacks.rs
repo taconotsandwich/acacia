@@ -176,8 +176,8 @@ impl Traversal<'_, '_> {
                         }
                         self.path[depth].low = a.min(b);
                         self.path[depth].high = a.max(b);
-                        let a = TimeWarp::sample(&node.settings.ease, a, mirror) * node.duration;
-                        let b = TimeWarp::sample(&node.settings.ease, b, mirror) * node.duration;
+                        let a = TimeWarp::sample(&node.settings, a, mirror) * node.duration;
+                        let b = TimeWarp::sample(&node.settings, b, mirror) * node.duration;
                         self.children(index, a, b, include, mirror, depth)?;
                         include = false;
                     }
@@ -217,18 +217,12 @@ impl Traversal<'_, '_> {
     fn parent_time(&self, map: FrameMap, value: f64) -> f64 {
         let node = &self.playback.nodes[map.node];
         let local = if node.warp.is_some() {
-            let low = TimeWarp::sample(&node.settings.ease, map.low, map.mirror);
-            let high = TimeWarp::sample(&node.settings.ease, map.high, map.mirror);
+            let low = TimeWarp::sample(&node.settings, map.low, map.mirror);
+            let high = TimeWarp::sample(&node.settings, map.high, map.mirror);
             let t = if low == high && !map.forward {
                 map.high
             } else {
-                TimeWarp::inverse(
-                    &node.settings.ease,
-                    value / node.duration,
-                    map.mirror,
-                    map.low,
-                    map.high,
-                )
+                TimeWarp::inverse(&node.settings, value / node.duration, map.mirror, map.low, map.high)
             };
             t * node.duration
         } else {

@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -49,7 +48,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
         Assert.Equal(2f, clip.SpeedMultiplier);
         Assert.Equal(0.25f, clip.BlendInDuration);
         Assert.Equal(ClipExtrapolation.Hold, clip.PostExtrapolation);
-        Assert.Equal(new[] { 0f, 0.5f, 1f }, clip.Curve.Keyframes.Select(key => key.Time));
+        Assert.Equal(new[] { 0f, 0.5f, 1f }, clip.Curve.Keys.Select(key => key.Time));
     }
 
     [Fact]
@@ -76,9 +75,9 @@ public sealed class TimelineEditorDocumentTests : IDisposable
         TimelineDefinition timeline = LoadFixture();
 
         var keyed = Assert.IsType<TimelineCurveClip<float>>(OnlyClip(timeline, LampIntensityTrack.AcaciaTrackTypeId));
-        Assert.Equal(0.5f, Assert.Single(keyed.Curve.Keyframes).Value);
+        Assert.Equal(0.5f, Assert.Single(keyed.Curve.Keys).Value);
         var unkeyed = Assert.IsType<TimelineCurveClip<Vector2>>(OnlyClip(timeline, LampOffsetTrack.AcaciaTrackTypeId));
-        Assert.Empty(unkeyed.Curve.Keyframes);
+        Assert.Empty(unkeyed.Curve.Keys);
     }
 
     [Fact]
@@ -180,7 +179,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
     {
         var writes = new List<float>();
         var binder = new AnimationOverrideBinder((_, _) => 2f, (_, _, value) => writes.Add(value));
-        var curve = new AnimationCurve<float>(Array.Empty<Keyframe<float>>(), InterpolationMode.Linear);
+        var curve = new Curve<float>(Array.Empty<CurveKey<float>>(), CurveInterpolation.Linear);
 
         binder.Evaluate(
             _lampEntity,

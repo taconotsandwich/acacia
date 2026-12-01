@@ -1,8 +1,10 @@
+use acacia_curve::{CurveKey, Ease, StepPosition};
+use acacia_value::Value;
+
 use crate::animation::sample;
 use crate::computed::ComputedStyle;
 use crate::longhand_id;
 use crate::property::registry::UiDamage;
-use crate::property::{StepPosition, Steps};
 
 use super::*;
 
@@ -12,12 +14,8 @@ fn animated(css_name: &str) -> UiPropertyId {
 }
 
 /// A key at `offset` holding `value`, paced by whatever the animation says.
-fn key(offset: f32, value: f32) -> Keyframe {
-    Keyframe {
-        offset,
-        value: AnimatableValue::Float(value),
-        timing: None,
-    }
+fn key(offset: f32, value: f32) -> CurveKey<Value> {
+    Track::key(offset, AnimatableValue::Float(value), None)
 }
 
 /// An opacity track that rises and then falls part way back, so that a run
@@ -29,7 +27,7 @@ fn dimming() -> Track {
 /// A one-second linear animation of `track`, run once.
 fn animation(track: Track) -> Timeline {
     let mut timeline = Timeline::new(vec![track], 1.0);
-    timeline.timing = TimingFunction::Linear;
+    timeline.timing = Ease::Linear;
     timeline
 }
 
@@ -52,7 +50,7 @@ fn opacity_at(timeline: &Timeline, elapsed_secs: f32) -> Option<f32> {
 fn keys_are_kept_in_offset_order_however_they_were_written() {
     let track =
         Track::new(animated("opacity"), vec![key(1.0, 0.25), key(0.0, 0.0), key(0.5, 1.0)]).expect("a track with keys");
-    let offsets: Vec<f32> = track.keys().iter().map(|key| key.offset).collect();
+    let offsets: Vec<f32> = track.keys().iter().map(|key| key.time).collect();
     assert_eq!(offsets, [0.0, 0.5, 1.0]);
 }
 
@@ -90,10 +88,10 @@ fn a_track_holds_the_nearest_key_outside_the_ones_it_has() {
 #[test]
 fn a_key_paces_the_movement_that_leaves_it() {
     let mut keys = vec![key(0.0, 0.0), key(0.5, 1.0), key(1.0, 0.0)];
-    keys[0].timing = Some(TimingFunction::Steps(Steps {
+    keys[0].ease = Some(Ease::Steps {
         count: 2,
         position: StepPosition::JumpEnd,
-    }));
+    });
     let timeline = animation(Track::new(animated("opacity"), keys).expect("a track with keys"));
     assert_eq!(
         opacity_at(&timeline, 0.1),

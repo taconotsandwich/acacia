@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
-    Tween, TweenClip, TweenClock, TweenEase, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
-    TweenUpdatePhase, ease::EaseKind, runtime,
+    Ease, Tween, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
+    TweenUpdatePhase, runtime,
 };
 use glam::{Quat, Vec3};
 use std::sync::{Arc, Mutex};
@@ -32,7 +32,7 @@ fn rotation(entity: Entity) -> TweenTarget<Quat> {
 #[test]
 fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
     let eased = TweenSettings {
-        ease: TweenEase::built_in(EaseKind::InOutSine),
+        ease: Ease::InOutSine,
         ..Default::default()
     };
     for root in [TweenSettings::default(), eased] {

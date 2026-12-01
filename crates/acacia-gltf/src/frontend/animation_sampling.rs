@@ -1,3 +1,4 @@
+use acacia_curve::{CurveInterpolation, CurveKey};
 fn compute_scene_order(document: &Document) -> Vec<usize> {
     let mut visited = HashSet::new();
     let mut order = Vec::new();
@@ -95,9 +96,9 @@ fn finalize_bone_track(
 
     if all_step || all_linear {
         let interpolation = if all_step {
-            ModelInterpolation::Step
+            CurveInterpolation::Step
         } else {
-            ModelInterpolation::Linear
+            CurveInterpolation::Linear
         };
         return ModelBoneTrack {
             bone_index: bone,
@@ -139,7 +140,7 @@ fn finalize_bone_track(
                 .as_ref()
                 .map(value_vec3_keys)
                 .unwrap_or_default(),
-            interpolation: ModelInterpolation::Linear,
+            interpolation: CurveInterpolation::Linear,
         };
     }
 
@@ -167,7 +168,7 @@ fn finalize_bone_track(
             translations: Vec::new(),
             rotations: Vec::new(),
             scales: Vec::new(),
-            interpolation: ModelInterpolation::Linear,
+            interpolation: CurveInterpolation::Linear,
         };
     }
     let grid = sample_grid(t0, t1, rate);
@@ -178,10 +179,7 @@ fn finalize_bone_track(
             .as_ref()
             .map(|c| {
                 grid.iter()
-                    .map(|&t| ModelKeyframe {
-                        time: t,
-                        value: eval_vec3(c, t),
-                    })
+                    .map(|&t| CurveKey::new(t, eval_vec3(c, t)))
                     .collect()
             })
             .unwrap_or_default(),
@@ -190,10 +188,7 @@ fn finalize_bone_track(
             .as_ref()
             .map(|c| {
                 grid.iter()
-                    .map(|&t| ModelKeyframe {
-                        time: t,
-                        value: eval_quat(c, t),
-                    })
+                    .map(|&t| CurveKey::new(t, eval_quat(c, t)))
                     .collect()
             })
             .unwrap_or_default(),
@@ -202,14 +197,11 @@ fn finalize_bone_track(
             .as_ref()
             .map(|c| {
                 grid.iter()
-                    .map(|&t| ModelKeyframe {
-                        time: t,
-                        value: eval_vec3(c, t),
-                    })
+                    .map(|&t| CurveKey::new(t, eval_vec3(c, t)))
                     .collect()
             })
             .unwrap_or_default(),
-        interpolation: ModelInterpolation::Linear,
+        interpolation: CurveInterpolation::Linear,
     }
 }
 
@@ -242,26 +234,20 @@ fn finalize_morph_tracks(
         let (weights, interpolation) = match accum.interp {
             Interp::Step | Interp::Linear => {
                 let keys = (0..key_count)
-                    .map(|k| ModelKeyframe {
-                        time: accum.times[k],
-                        value: accum.weights[k * per_key + target],
-                    })
+                    .map(|k| CurveKey::new(accum.times[k], accum.weights[k * per_key + target]))
                     .collect();
                 let interp = if accum.interp == Interp::Step {
-                    ModelInterpolation::Step
+                    CurveInterpolation::Step
                 } else {
-                    ModelInterpolation::Linear
+                    CurveInterpolation::Linear
                 };
                 (keys, interp)
             }
             Interp::Cubic if mode == CubicSplineMode::Keyframes => {
                 let keys = (0..key_count)
-                    .map(|k| ModelKeyframe {
-                        time: accum.times[k],
-                        value: morph_value(&accum.weights, per_key, k, target),
-                    })
+                    .map(|k| CurveKey::new(accum.times[k], morph_value(&accum.weights, per_key, k, target)))
                     .collect();
-                (keys, ModelInterpolation::Linear)
+                (keys, CurveInterpolation::Linear)
             }
             Interp::Cubic => {
                 let t0 = accum.times[0];
@@ -269,12 +255,9 @@ fn finalize_morph_tracks(
                 let grid = sample_grid(t0, t1, rate);
                 let keys = grid
                     .iter()
-                    .map(|&t| ModelKeyframe {
-                        time: t,
-                        value: eval_morph_cubic(&accum.times, &accum.weights, per_key, target, t),
-                    })
+                    .map(|&t| CurveKey::new(t, eval_morph_cubic(&accum.times, &accum.weights, per_key, target, t)))
                     .collect();
-                (keys, ModelInterpolation::Linear)
+                (keys, CurveInterpolation::Linear)
             }
         };
         out.push(ModelMorphTrack {
@@ -314,53 +297,41 @@ fn sample_grid(t0: f32, t1: f32, rate: f32) -> Vec<f32> {
     times
 }
 
-fn native_vec3_keys(c: &RawVec3) -> Vec<ModelKeyframe<Vec3>> {
+fn native_vec3_keys(c: &RawVec3) -> Vec<CurveKey<Vec3>> {
     c.times
         .iter()
         .zip(c.values.iter())
-        .map(|(&time, &value)| ModelKeyframe {
-            time,
-            value: Vec3::from(value),
-        })
+        .map(|(&time, &value)| CurveKey::new(time, Vec3::from(value)))
         .collect()
 }
 
-fn native_quat_keys(c: &RawQuat) -> Vec<ModelKeyframe<Quat>> {
+fn native_quat_keys(c: &RawQuat) -> Vec<CurveKey<Quat>> {
     c.times
         .iter()
         .zip(c.values.iter())
-        .map(|(&time, &value)| ModelKeyframe {
-            time,
-            value: quat_norm(value),
-        })
+        .map(|(&time, &value)| CurveKey::new(time, quat_norm(value)))
         .collect()
 }
 
-fn value_vec3_keys(c: &RawVec3) -> Vec<ModelKeyframe<Vec3>> {
+fn value_vec3_keys(c: &RawVec3) -> Vec<CurveKey<Vec3>> {
     if c.interp != Interp::Cubic {
         return native_vec3_keys(c);
     }
     c.times
         .iter()
         .enumerate()
-        .map(|(k, &time)| ModelKeyframe {
-            time,
-            value: Vec3::from(cubic_vec3(&c.values, k)),
-        })
+        .map(|(k, &time)| CurveKey::new(time, Vec3::from(cubic_vec3(&c.values, k))))
         .collect()
 }
 
-fn value_quat_keys(c: &RawQuat) -> Vec<ModelKeyframe<Quat>> {
+fn value_quat_keys(c: &RawQuat) -> Vec<CurveKey<Quat>> {
     if c.interp != Interp::Cubic {
         return native_quat_keys(c);
     }
     c.times
         .iter()
         .enumerate()
-        .map(|(k, &time)| ModelKeyframe {
-            time,
-            value: quat_norm(cubic_quat(&c.values, k)),
-        })
+        .map(|(k, &time)| CurveKey::new(time, quat_norm(cubic_quat(&c.values, k))))
         .collect()
 }
 

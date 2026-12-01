@@ -90,7 +90,8 @@ public readonly record struct TweenRepeat
 public sealed record TweenSettings
 {
     public static TweenSettings Default { get; } = new();
-    public TweenEase Ease { get; init; }
+    public Ease Ease { get; init; }
+    public Curve<float>? Curve { get; init; }
     public TweenRepeat Repeat { get; init; } = TweenRepeat.Once;
     internal ulong Cycles => Repeat.Legs;
     internal TweenCycleMode CycleMode => Repeat.Mode;
@@ -104,6 +105,10 @@ public sealed record TweenSettings
     {
         RequireTime(Delay, nameof(Delay));
         RequireTime(TimeScale, nameof(TimeScale));
+        TweenGuards.RequireEase(Ease, nameof(Ease));
+        if (Curve is { } curve && !curve.IsNormalized)
+            throw TweenErrors.Create(
+                TweenError.InvalidValue, nameof(Curve), "Tween curve must be normalized over [0, 1].");
         TweenErrors.RequireEnum(CycleMode, nameof(CycleMode));
         Clock.Validate(nameof(Clock));
         TweenErrors.RequireEnum(UpdatePhase, nameof(UpdatePhase));

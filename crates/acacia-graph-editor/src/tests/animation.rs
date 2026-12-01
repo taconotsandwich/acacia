@@ -34,11 +34,12 @@ mod choices {
         animation_graph_domain,
     };
     use acacia_animation3d::montage::{
-        BlendCurve, BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption,
-        MontageSectionDescriptor, MontageSource,
+        BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
+        MontageSource,
     };
     use acacia_core::AssetId;
     use acacia_core::playback::PlaybackStop;
+    use acacia_curve::Ease;
     use acacia_editor_rs::EditorPluginSession;
     use acacia_graph::{
         GraphDocument, GraphId, GraphSchemaProvider, GraphSourceDocument, GraphValue, GraphVariable, OpaqueTable,
@@ -83,7 +84,7 @@ mod choices {
     fn write_montage(directory: &Path) -> PathBuf {
         let blend = BlendParams {
             duration: 0.1,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         };
         let montage = MontageSource::new(MontageDescriptor {
             slot: "UpperBody".to_string(),

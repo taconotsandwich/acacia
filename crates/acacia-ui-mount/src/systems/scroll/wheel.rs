@@ -161,7 +161,7 @@ impl WheelBox {
 struct Motion {
     start: f64,
     from: [f32; 2],
-    curves: [Option<Curve>; 2],
+    curves: [Option<AxisMotion>; 2],
     /// The offset the motion last put the box at. A box found anywhere else
     /// was moved by something else, which ends the motion.
     wrote: [f32; 2],
@@ -171,7 +171,7 @@ struct Motion {
 }
 
 impl Motion {
-    fn new(now: f64, from: [f32; 2], curves: [Option<Curve>; 2], merges: bool) -> Option<Self> {
+    fn new(now: f64, from: [f32; 2], curves: [Option<AxisMotion>; 2], merges: bool) -> Option<Self> {
         curves.iter().any(Option::is_some).then_some(Self {
             start: now,
             from,
@@ -193,38 +193,45 @@ impl Motion {
 
 /// How one axis of a motion covers ground, in offset pixels.
 #[derive(Clone, Copy, Debug)]
-enum Curve {
-    /// Covers the distance in [`GLIDE`], slowing evenly to rest on it.
-    Glide(f32),
-    /// Leaves at the velocity and slows by [`DECELERATION`] until at rest.
-    Fling(f32),
+struct AxisMotion {
+    duration: f64,
+    distance: f32,
 }
 
-impl Curve {
+impl AxisMotion {
+    /// Covers `distance` over [`GLIDE`], slowing quadratically to rest.
+    fn glide(distance: f32) -> Self {
+        Self {
+            duration: GLIDE,
+            distance,
+        }
+    }
+
+    /// Leaves at `velocity` and slows by [`DECELERATION`] until at rest.
+    fn fling(velocity: f32) -> Self {
+        let duration = f64::from(velocity.abs() / DECELERATION);
+        Self {
+            duration,
+            distance: 0.5 * velocity * duration as f32,
+        }
+    }
+
     fn duration(self) -> f64 {
-        match self {
-            Self::Glide(_) => GLIDE,
-            Self::Fling(velocity) => f64::from(velocity.abs() / DECELERATION),
-        }
+        self.duration
     }
 
-    /// How far the curve has carried the offset `elapsed` seconds in.
+    /// How far the motion has carried the offset `elapsed` seconds in.
     fn covered(self, elapsed: f64) -> f32 {
-        match self {
-            Self::Glide(distance) => {
-                let rest = 1.0 - (elapsed / GLIDE).clamp(0.0, 1.0) as f32;
-                distance * (1.0 - rest * rest)
-            }
-            Self::Fling(velocity) => {
-                let time = elapsed.clamp(0.0, self.duration()) as f32;
-                velocity * time - velocity.signum() * 0.5 * DECELERATION * time * time
-            }
+        if self.duration <= 0.0 {
+            return 0.0;
         }
+        let u = (elapsed / self.duration).clamp(0.0, 1.0) as f32;
+        self.distance * acacia_curve::Ease::OutQuad.evaluate(u)
     }
 
-    /// How far the curve still has to go `elapsed` seconds in.
+    /// How far the motion still has to go `elapsed` seconds in.
     fn remaining(self, elapsed: f64) -> f32 {
-        self.covered(self.duration()) - self.covered(elapsed)
+        self.distance - self.covered(elapsed)
     }
 }
 
@@ -521,7 +528,7 @@ fn offer(
             put(state, node, wanted, moved);
         }
         WindowWheelPhase::Moved => {
-            let curves = delta.map(|distance| (distance != 0.0).then_some(Curve::Glide(distance)));
+            let curves = delta.map(|distance| (distance != 0.0).then_some(AxisMotion::glide(distance)));
             held.motion = Motion::new(now, current, curves, true);
         }
         WindowWheelPhase::Ended => {
@@ -552,7 +559,7 @@ fn fling(held: &mut WheelBox, from: [f32; 2], now: f64) {
     if now - last >= FLING_WINDOW || velocity == [0.0, 0.0] {
         return;
     }
-    let curves = velocity.map(|speed| (speed != 0.0).then_some(Curve::Fling(speed)));
+    let curves = velocity.map(|speed| (speed != 0.0).then_some(AxisMotion::fling(speed)));
     held.motion = Motion::new(now, from, curves, false);
 }
 

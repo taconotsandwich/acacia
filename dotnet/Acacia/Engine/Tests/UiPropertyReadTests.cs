@@ -190,7 +190,7 @@ public sealed class UiPropertyReadTests
             ]),
             UiPropertyValue.Shadows([new(default, default, default, default, Vector4.One)]),
             UiPropertyValue.Filters([UiFilterItem.Brightness(2)]),
-            UiPropertyValue.TimingFunctions([UiTimingFunction.Steps(4)]),
+            UiPropertyValue.TimingFunctions([Ease.Steps(4)]),
             UiPropertyValue.Properties([UiPropertyId.Opacity, UiPropertyId.Color]),
             UiPropertyValue.AnimationNames(["fade", null, "入場"]),
             UiPropertyValue.AnimationNames([]),

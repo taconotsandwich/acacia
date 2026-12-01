@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Animation3D;
 
 namespace Acacia.Engine.Timeline;
@@ -45,7 +44,7 @@ public sealed partial class AnimationOverrideBinder : ITrackBinder<float>, ITime
                 "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
                 nameof(clip));
         // A curve with no keys has no value to write; sampling it would write 0.
-        if (overrideClip.Curve.Keyframes.Count == 0) return;
+        if (overrideClip.Curve.Keys.Count == 0) return;
         Apply(entity, overrideClip.Curve.Sample(localTime), overrideClip.ParameterName);
     }
 

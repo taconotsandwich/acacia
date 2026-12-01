@@ -120,51 +120,6 @@ public readonly struct UiFilterItem
     internal void WriteTo(Span<byte> bytes) => _bytes.AsSpan().CopyTo(bytes);
 }
 
-public readonly struct UiTimingFunction
-{
-    private readonly byte[]? _bytes;
-    private UiTimingFunction(byte[] bytes) => _bytes = bytes;
-    public static UiTimingFunction Linear => default;
-    public static UiTimingFunction Ease => Kind(1);
-    public static UiTimingFunction EaseIn => Kind(2);
-    public static UiTimingFunction EaseOut => Kind(3);
-    public static UiTimingFunction EaseInOut => Kind(4);
-
-    private static UiTimingFunction Kind(uint kind)
-    {
-        byte[] bytes = new byte[20];
-        UiStyleWire.UInt(bytes, kind);
-        return new(bytes);
-    }
-
-    public static UiTimingFunction CubicBezier(float x1, float y1, float x2, float y2)
-    {
-        if (x1 < 0 || x1 > 1 || x2 < 0 || x2 > 1)
-            throw new ArgumentOutOfRangeException(nameof(x1), "Bezier x coordinates must be in [0, 1].");
-        byte[] bytes = new byte[20];
-        UiStyleWire.UInt(bytes, 5);
-        UiStyleWire.Float(bytes.AsSpan(4), x1);
-        UiStyleWire.Float(bytes.AsSpan(8), y1);
-        UiStyleWire.Float(bytes.AsSpan(12), x2);
-        UiStyleWire.Float(bytes.AsSpan(16), y2);
-        return new(bytes);
-    }
-
-    public static UiTimingFunction Steps(uint count, UiStepPosition position = UiStepPosition.JumpEnd)
-    {
-        EnumGuards.ThrowIfUndefined(position, nameof(position));
-        if (count == 0 || (position == UiStepPosition.JumpNone && count < 2))
-            throw new ArgumentOutOfRangeException(nameof(count));
-        byte[] bytes = new byte[20];
-        UiStyleWire.UInt(bytes, 6);
-        UiStyleWire.UInt(bytes.AsSpan(4), count);
-        UiStyleWire.UInt(bytes.AsSpan(8), (uint)position);
-        return new(bytes);
-    }
-
-    internal void WriteTo(Span<byte> bytes) => _bytes.AsSpan().CopyTo(bytes);
-}
-
 public readonly struct UiTrack
 {
     private readonly byte[]? _bytes;

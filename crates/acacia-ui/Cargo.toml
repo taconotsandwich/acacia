@@ -53,6 +53,7 @@ taffy = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-curve = { path = "../acacia-curve" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-ui-layout = { path = "../acacia-ui-layout" }

@@ -111,7 +111,6 @@ crates/acacia-animation3d/src/components/state/validation.rs	-	1
 crates/acacia-animation3d/src/retarget/validation.rs	-	1
 crates/acacia-animation3d/src/systems/simulation.rs	-	1
 crates/acacia-animation3d/src/tests/clip_source_residency.rs	-	1
-crates/acacia-animation3d/src/tests/curve/compression.rs	-	3
 crates/acacia-animation3d/src/tests/systems/graph_rebinding.rs	-	1
 crates/acacia-api-desc/src/tests/lib/mod.rs	-	1
 crates/acacia-app/src/player_config.rs	-	1
@@ -825,7 +824,6 @@ crates/acacia-tween-ffi/src/lib.rs	-	2
 crates/acacia-tween-ffi/tests/integration/allocations.rs	-	2
 crates/acacia-tween-ffi/tests/integration/ffi.rs	-	1
 crates/acacia-tween/src/adapters/material/builtin.rs	-	1
-crates/acacia-tween/src/wire/ease.rs	-	2
 crates/acacia-tween/tests/integration/awaiting.rs	-	3
 crates/acacia-tween/tests/integration/capacity_lifecycle.rs	-	1
 crates/acacia-tween/tests/integration/timeline.rs	-	1
@@ -932,7 +930,6 @@ crates/acacia-vfx/src/tests/authored_ledger/mod.rs	-	43
 crates/acacia-vfx/src/tests/effect/mod.rs	-	1
 crates/acacia-vfx/src/tests/validate/mod.rs	-	1
 crates/acacia-vfx/src/validate.rs	-	1
-crates/acacia-vfx/src/value.rs	-	1
 crates/acacia-vfx/tests/integration/api_snapshot/mod.rs	-	1
 crates/acacia-video-fixtures/src/author_media_spec.rs	-	1
 crates/acacia-video-fixtures/src/generate.rs	-	1
@@ -1620,7 +1617,7 @@ dotnet/Acacia/Engine/Tests/TweenWaitRetirementTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UIActionBatchDecoderTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UiCanonicalMessageTests.cs	-	11
 dotnet/Acacia/Engine/Tests/UiPropertyReadTests.cs	-	5
-dotnet/Acacia/Engine/Tests/UiPropertyValueTests.cs	-	3
+dotnet/Acacia/Engine/Tests/UiPropertyValueTests.cs	-	2
 dotnet/Acacia/Engine/Tests/VolumetricCloudsTests.cs	-	3
 dotnet/Acacia/Engine/Tests/VolumetricFogTests.cs	-	2
 dotnet/Acacia/Engine/Tests/WaterApiValidationTests.cs	-	1
@@ -1661,10 +1658,7 @@ dotnet/Acacia/Engine/Tweening/TweenBindings.cs	-	3
 dotnet/Acacia/Engine/Tweening/TweenCallbackRegistry.cs	-	4
 dotnet/Acacia/Engine/Tweening/TweenClip.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenClipBridge.cs	-	9
-dotnet/Acacia/Engine/Tweening/TweenClipSerialization.cs	-	8
-dotnet/Acacia/Engine/Tweening/TweenCurve.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenDispatch.cs	-	6
-dotnet/Acacia/Engine/Tweening/TweenEase.cs	-	2
 dotnet/Acacia/Engine/Tweening/TweenEffects.cs	-	1
 dotnet/Acacia/Engine/Tweening/TweenException.cs	-	1
 dotnet/Acacia/Engine/Tweening/TweenGuards.cs	-	1

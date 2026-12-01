@@ -10,6 +10,7 @@ mod node_fragment;
 #[path = "support/mod.rs"]
 mod support;
 
+use acacia_curve::{CurveInterpolation, CurveKey};
 use std::collections::HashMap;
 
 use acacia_animation3d::Skin;
@@ -18,9 +19,8 @@ use acacia_asset::{ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::{AssetId, NodePose3D};
 use acacia_model_import::{
     CameraProjection, ColorSpace, MaterialTextures, ModelAnimation, ModelBoneTrack, ModelCamera, ModelDocument,
-    ModelImportSettings, ModelInfluence, ModelInterpolation, ModelKeyframe, ModelMaterial, ModelMesh, ModelMorph,
-    ModelNode, ModelSkeleton, ModelSkin, ModelTexture, NodeAttachment, PassthroughEncoder, TextureBinding,
-    TextureSource, emit_model,
+    ModelImportSettings, ModelInfluence, ModelMaterial, ModelMesh, ModelMorph, ModelNode, ModelSkeleton, ModelSkin,
+    ModelTexture, NodeAttachment, PassthroughEncoder, TextureBinding, TextureSource, emit_model,
 };
 use acacia_node::binary::read_binary;
 use glam::{Mat4, Quat, Vec3};
@@ -44,19 +44,10 @@ fn simple_animation(name: &str) -> ModelAnimation {
         looping: false,
         bone_tracks: vec![ModelBoneTrack {
             bone_index: 0,
-            translations: vec![ModelKeyframe {
-                time: 0.0,
-                value: Vec3::ZERO,
-            }],
-            rotations: vec![ModelKeyframe {
-                time: 0.0,
-                value: Quat::IDENTITY,
-            }],
-            scales: vec![ModelKeyframe {
-                time: 0.0,
-                value: Vec3::ONE,
-            }],
-            interpolation: ModelInterpolation::Linear,
+            translations: vec![CurveKey::new(0.0, Vec3::ZERO)],
+            rotations: vec![CurveKey::new(0.0, Quat::IDENTITY)],
+            scales: vec![CurveKey::new(0.0, Vec3::ONE)],
+            interpolation: CurveInterpolation::Linear,
         }],
         morph_tracks: Vec::new(),
     }

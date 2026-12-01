@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 
@@ -150,10 +149,10 @@ public class TimelineSnapshotTests
         var trackA = Track("A", trackAId);
         var aClip1 = MakeConstantVec3Clip(0f, 0.75f, new Vector3(0f, 0f, 0f));
         aClip1.BlendOutDuration = 0.5f;        // ramps 1 -> 0 over [0.25, 0.75]
-        aClip1.BlendOutCurve = Tweening.Ease.Linear;
+        aClip1.BlendOutCurve = Ease.Linear;
         var aClip2 = MakeConstantVec3Clip(0.25f, 0.75f, new Vector3(10f, 0f, 0f));
         aClip2.BlendInDuration = 0.5f;          // ramps 0 -> 1 over [0.25, 0.75]
-        aClip2.BlendInCurve = Tweening.Ease.Linear;
+        aClip2.BlendInCurve = Ease.Linear;
         trackA.AddClip(aClip1);
         trackA.AddClip(aClip2);
 
@@ -161,10 +160,10 @@ public class TimelineSnapshotTests
         var trackB = Track("B", trackBId);
         var bClip1 = MakeConstantVec3Clip(0f, 0.75f, new Vector3(0f, 0f, 0f));
         bClip1.BlendOutDuration = 0.5f;
-        bClip1.BlendOutCurve = Tweening.Ease.Linear;
+        bClip1.BlendOutCurve = Ease.Linear;
         var bClip2 = MakeConstantVec3Clip(0.25f, 0.75f, new Vector3(0f, 0f, 20f));
         bClip2.BlendInDuration = 0.5f;
-        bClip2.BlendInCurve = Tweening.Ease.Linear;
+        bClip2.BlendInCurve = Ease.Linear;
         trackB.AddClip(bClip1);
         trackB.AddClip(bClip2);
 
@@ -210,13 +209,13 @@ public class TimelineSnapshotTests
     private static TimelineCurveClip<Vector3> MakeConstantVec3Clip(
         float startTime, float duration, Vector3 value)
     {
-        var curve = new AnimationCurve<Vector3>(
+        var curve = new Curve<Vector3>(
             new[]
             {
-                new Keyframe<Vector3>(0f, value),
-                new Keyframe<Vector3>(duration, value),
+                new CurveKey<Vector3>(0f, value),
+                new CurveKey<Vector3>(duration, value),
             },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
         return CurveClip($"vec3-{startTime.ToString(Inv)}-{duration.ToString(Inv)}", startTime, duration, curve);
     }
 }

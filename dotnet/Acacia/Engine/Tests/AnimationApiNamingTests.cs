@@ -56,18 +56,20 @@ public class AnimationApiNamingTests
             (typeof(PlaybackStop), "Acacia.Engine.Animation"),
             (typeof(PlaybackStatus), "Acacia.Engine.Animation"),
             (typeof(RootMotionMode), "Acacia.Engine.Animation3D"),
-            (typeof(AnimationCurve<float>), "Acacia.Engine.Animation"),
-            (typeof(Keyframe<float>), "Acacia.Engine.Animation"),
-            (typeof(InterpolationMode), "Acacia.Engine.Animation"),
-            (typeof(AnimationCurveExtensions), "Acacia.Engine.Animation"),
+            (typeof(Curve<float>), "Acacia.Engine"),
+            (typeof(CurveKey<float>), "Acacia.Engine"),
+            (typeof(CurveInterpolation), "Acacia.Engine"),
+            (typeof(CurveExtensions), "Acacia.Engine"),
         };
         var engineAssembly = typeof(AnimationClip3D).Assembly;
 
         foreach ((Type type, string expectedNamespace) in movedTypes)
         {
             Assert.Equal(expectedNamespace, type.Namespace);
-            Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
+            if (expectedNamespace != "Acacia.Engine")
+                Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
         }
+        Assert.Equal("Acacia.Engine", typeof(Ease).Namespace);
 
         Assert.Equal("Acacia.Engine.Animation3D", typeof(AnimationClip3D).Namespace);
     }

@@ -17,7 +17,7 @@ public sealed class TweenSerializationTests
         Assert.Equal(2.5, TweenClip.Deserialize(Fixture).Duration);
         var clip = TweenClip.FromTo(TweenTarget<Quaternion>.Named("rotation"),
             Quaternion.Identity, Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1), 2)
-            .With(new() { Repeat = TweenRepeat.Yoyo(2), Ease = TweenEase.OutElastic(1, 0.3f) });
+            .With(new() { Repeat = TweenRepeat.Yoyo(2), Ease = Ease.Elastic(EaseDirection.Out, 1, 0.3f) });
         Assert.Equal(8, TweenClip.Deserialize(clip.Serialize()).Duration);
     }
 

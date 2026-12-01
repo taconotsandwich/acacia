@@ -1,9 +1,10 @@
+use acacia_curve::Ease;
 use std::collections::BTreeMap;
 
 use crate::{
     montage_authoring::{
-        BlendCurve, Montage, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor,
-        PlaybackStop, SlotReplacement,
+        Montage, MontageEditorSnapshot, MontagePhase, MontagePreviewPlayback, MontageSectionDescriptor, PlaybackStop,
+        SlotReplacement,
     },
     presentation::montage::{preview_status, stamp},
 };
@@ -325,12 +326,13 @@ impl MontagePanel {
     }
 }
 
-fn curve_label(curve: BlendCurve) -> &'static str {
+fn curve_label(curve: Ease) -> &'static str {
     match curve {
-        BlendCurve::Linear => "Linear",
-        BlendCurve::EaseIn => "Ease in",
-        BlendCurve::EaseOut => "Ease out",
-        BlendCurve::EaseInOut => "Ease in and out",
+        Ease::Linear => "Linear",
+        Ease::InQuad => "Ease in",
+        Ease::OutQuad => "Ease out",
+        Ease::InOutQuad => "Ease in and out",
+        other => other.built_in_name().unwrap_or("Custom"),
     }
 }
 

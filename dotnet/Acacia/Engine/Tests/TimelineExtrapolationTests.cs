@@ -1,6 +1,4 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -16,8 +14,8 @@ public class TimelineExtrapolationTests
 
     private static TrackTypeId BoundId => new(99);
 
-    private static AnimationCurve<float> Ramp =>
-        new(new[] { new Keyframe<float>(0f, 0f), new Keyframe<float>(1f, 1f) }, InterpolationMode.Linear);
+    private static Curve<float> Ramp =>
+        new(new[] { new CurveKey<float>(0f, 0f), new CurveKey<float>(1f, 1f) }, CurveInterpolation.Linear);
 
     // ---------------------------------------------------------------------
     // Mapping per mode

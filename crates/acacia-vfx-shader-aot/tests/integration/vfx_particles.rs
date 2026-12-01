@@ -16,8 +16,8 @@ use acacia_loader::{AssetServer, HandleState};
 use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_vfx::{
-    ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, Gradient, GravityModifier, ModifierDesc,
-    ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
+    ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, GravityModifier, ModifierDesc, ParticleBackend,
+    ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
 };
 use glam::{Quat, Vec3, Vec4};
 
@@ -48,7 +48,7 @@ fn fountain(space: SimulationSpace) -> ParticleEffect {
     effect.modifiers = vec![
         ModifierDesc::Gravity(GravityModifier::new(Vec3::new(0.0, -9.81, 0.0))),
         ModifierDesc::LinearDrag(DragModifier::new(0.5)),
-        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Gradient::from_pairs([
+        ModifierDesc::ColorOverLifetime(ColorModifier::new(ParticleColor::gradient(Curve::from_pairs([
             (0.0, Vec4::ONE),
             (1.0, Vec4::new(1.0, 0.0, 0.0, 0.0)),
         ])))),

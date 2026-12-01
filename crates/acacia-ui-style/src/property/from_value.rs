@@ -51,7 +51,7 @@ pub(crate) enum TypedValue<'a> {
     Tracks(Vec<TrackComponent>),
     Transforms(TransformList),
     Filters(FilterList),
-    Timings(Vec<TimingFunction>),
+    Timings(Vec<acacia_curve::Ease>),
     Properties(Vec<crate::transition::TransitionTarget>),
     AnimationNames(Vec<Option<String>>),
     Shadows(Vec<BoxShadow>),

@@ -249,6 +249,12 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "StatusCode"
         | "FfiColor"
         | "ValueShape"
+        | "StepPosition"
+        | "EaseDirection"
+        | "CurveInterpolation"
+        | "FfiEase"
+        | "FfiCurveValue"
+        | "FfiCurveKey"
         | "FfiWindowDescriptor" => Some("acacia-core"),
         _ => None,
     }

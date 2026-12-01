@@ -10,12 +10,13 @@ use acacia_animation3d::SlotReplacement;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::graph::authoring::AnimationGraphDescriptorKeys as AnimationKeys;
 use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
+    BlendParams, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
     MontageSource,
 };
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
 use acacia_core::AssetId;
 use acacia_core::playback::PlaybackStop;
+use acacia_curve::Ease;
 use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_graph::{
     DiagnosticSeverity, GraphAssetValue, GraphDocument, GraphElementId, GraphSourceDocument, GraphValue, GraphVariable,
@@ -216,7 +217,7 @@ pub(super) fn write_animation_graph(root: &Path, stand_in: AssetId, variables: &
 fn write_montage(root: &Path, clip: AssetId) {
     let blend = BlendParams {
         duration: 0.1,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     let montage = MontageSource::new(MontageDescriptor {
         slot: "UpperBody".to_string(),

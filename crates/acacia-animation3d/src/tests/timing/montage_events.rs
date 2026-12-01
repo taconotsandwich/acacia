@@ -2,8 +2,9 @@
 //! tags while the montage covers them.
 
 use super::*;
-use crate::montage::{BlendCurve, BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::tags::TagEventType;
+use acacia_curve::Ease;
 
 fn tag(name: &str, start_time: f32, end_time: f32) -> AnimationTag {
     AnimationTag {
@@ -32,7 +33,7 @@ fn playing(sections: Vec<SectionSpec>, speed: f32) -> (App, Entity) {
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let instant = BlendParams {
         duration: 0.0,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     let montage = Montage {
         slot: "upper".into(),

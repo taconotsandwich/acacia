@@ -1,7 +1,5 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -231,23 +229,23 @@ public class TimelineSamplerTests
     }
 
     // ---------------------------------------------------------------------
-    // Spec section 14 -- linear clip sampling correctness (via AnimationCurve)
+    // Spec section 14 -- linear clip sampling correctness (via Curve)
     // ---------------------------------------------------------------------
     //
-    // Sampler integrates with AnimationCurve: at t=start it returns v0, at t=end
+    // Sampler integrates with Curve: at t=start it returns v0, at t=end
     // it returns v1, and at the midpoint it returns the midpoint value.
 
     [Fact]
     public void LinearCurveSampledAtClipBoundaries_MatchesExpectedKeyframeValues()
     {
         var clip = Clip("clip", startTime: 1f, duration: 4f);
-        var curve = new AnimationCurve<float>(
+        var curve = new Curve<float>(
             new[]
             {
-                new Keyframe<float>(0f, 10f),
-                new Keyframe<float>(4f, 30f),
+                new CurveKey<float>(0f, 10f),
+                new CurveKey<float>(4f, 30f),
             },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         // Sample at clip start: local time 0, curve value at 0 == 10.
         float v0 = curve.Sample(TimelineSampler.ClipLocalTime(clip, 1f));

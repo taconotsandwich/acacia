@@ -3,7 +3,6 @@ use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, R
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::eval::{ActiveMontageSample, EvalContext, evaluate_detailed};
 use crate::graph::node::{BlendEntry1D, BlendEntry2D, GraphNode};
 #[cfg(feature = "authoring")]
@@ -19,6 +18,7 @@ use crate::motion_matching::features::FeatureWeights;
 use crate::pose::{PoseArena, PoseBuffer};
 use crate::skeleton::SkeletonLoader;
 use crate::test_assets::load;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_ecs::Entity;
 use acacia_loader::AssetServer;
 use std::collections::HashMap;
@@ -50,37 +50,19 @@ fn fixture() -> Fixture {
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::ZERO,
-                },
-                Keyframe {
-                    time: 1.0,
-                    value: Vec3::X * 4.0,
-                },
-            ],
-            InterpolationMode::Linear,
+        translations: Curve::new(
+            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     clip.root_motion = Some(RootMotionTrack {
-        translations: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::ZERO,
-                },
-                Keyframe {
-                    time: 1.0,
-                    value: Vec3::X * 2.0,
-                },
-            ],
-            InterpolationMode::Linear,
+        translations: Curve::new(
+            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 2.0)],
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     let mut server = AssetServer::new();
     server.register_loader(SkeletonLoader);

@@ -1,12 +1,11 @@
+use acacia_curve::Ease;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use acacia_animation3d::clip::ClipTrackStorage;
 use acacia_animation3d::clip::streaming::ClipSegment;
 use acacia_animation3d::clip_source::ClipSource;
-use acacia_animation3d::montage::{
-    BlendCurve, BlendParams, MontageDescriptor, MontageInterruption, MontageSectionDescriptor,
-};
+use acacia_animation3d::montage::{BlendParams, MontageDescriptor, MontageInterruption, MontageSectionDescriptor};
 use acacia_animation3d::{AnimationClip3D, RetargetMap, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
@@ -26,7 +25,7 @@ const DEFAULT_SLOT: &str = "default";
 const FIRST_SECTION: &str = "Main";
 const DEFAULT_BLEND: BlendParams = BlendParams {
     duration: 0.2,
-    curve: BlendCurve::Linear,
+    curve: Ease::Linear,
 };
 
 pub(crate) fn open_montage_source(

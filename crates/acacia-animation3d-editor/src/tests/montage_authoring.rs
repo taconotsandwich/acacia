@@ -1,4 +1,5 @@
 use acacia_core::AssetId;
+use acacia_curve::Ease;
 
 use super::*;
 
@@ -17,7 +18,7 @@ fn section(name: &str, start: f32, end: f32) -> MontageSectionDescriptor {
 fn document(sections: Vec<MontageSectionDescriptor>) -> MontageDocument {
     let blend = BlendParams {
         duration: 0.2,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     MontageDocument::new(MontageDescriptor {
         slot: "default".into(),

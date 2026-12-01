@@ -1,6 +1,5 @@
 using System.Numerics;
 using Acacia.Engine.Cameras3D;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -31,7 +30,7 @@ public class BlendTraceSnapshotTests
         var b = new Vector3(10f, 5f, -3f);
         const float duration = 2.0f;
         const float dt = 1f / 60f;
-        const Ease ease = Ease.OutBack;
+        Ease ease = Ease.OutBack;
 
         var sm = new CameraBlend3D();
         // Frame 0: first activation snaps to A with no blend.

@@ -2,6 +2,7 @@ use super::*;
 use crate::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use crate::clip_source::{ClipSamplingContext, ClipSamplingScratch};
 use acacia_core::Asset;
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{HandleState, TomlCatalog};
 
 #[test]
@@ -10,21 +11,15 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     let mut source = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
     source.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
+        translations: Curve::new(
             vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::ZERO,
-                },
-                Keyframe {
-                    time: 2.0,
-                    value: Vec3::new(2.0, 0.0, 0.0),
-                },
+                CurveKey::new(0.0, Vec3::ZERO),
+                CurveKey::new(2.0, Vec3::new(2.0, 0.0, 0.0)),
             ],
-            InterpolationMode::Linear,
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     let baked = source.segmented(id, "", 1.0).unwrap();
     let mut server = clip_server();

@@ -5,6 +5,7 @@ use acacia_core::playback::{
     PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackOwner, PlaybackPhase, PlaybackResult,
     PlaybackStop,
 };
+use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use acacia_ecs::{Entity, FrameExecution};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
@@ -12,10 +13,9 @@ use glam::{Mat4, Vec3};
 use super::*;
 use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
-use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
-use crate::montage::{BlendCurve, BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
+use crate::montage::{BlendParams, Montage, MontagePlayOptions, MontageSection, SlotReplacement};
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use crate::skeleton::{BoneTransform, Skeleton};
 use crate::skinning::SkinningData;
@@ -63,21 +63,12 @@ fn ramp(server: &mut AssetServer, skeleton: AssetId, duration: f32, mode: LoopMo
     clip.loop_mode = mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::ZERO,
-                },
-                Keyframe {
-                    time: duration,
-                    value: Vec3::X,
-                },
-            ],
-            InterpolationMode::Linear,
+        translations: Curve::new(
+            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(duration, Vec3::X)],
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
-        scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+        rotations: Curve::new(Vec::new(), CurveInterpolation::Linear),
+        scales: Curve::new(Vec::new(), CurveInterpolation::Linear),
     });
     crate::test_assets::load(server, id, &clip);
     id
@@ -210,7 +201,7 @@ impl Scene {
             target,
             PlayStateOptions {
                 fade,
-                curve: BlendCurve::Linear,
+                curve: Ease::Linear,
                 owner,
                 ..PlayStateOptions::default()
             },

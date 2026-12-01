@@ -2,9 +2,8 @@
 //! node's next evaluation and the playback that holds it.
 
 use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult};
+use acacia_curve::Ease;
 use serde::{Deserialize, Serialize};
-
-use crate::montage::BlendCurve;
 
 /// How many follow-ons a channel keeps; one more is rejected.
 pub const MAX_FOLLOW_ONS: usize = 4;
@@ -92,7 +91,7 @@ impl SeekEvents {
 pub struct PlayStateOptions {
     /// Seconds of blend from the pose shown. Zero cuts.
     pub fade: f32,
-    pub curve: BlendCurve,
+    pub curve: Ease,
     pub restart: PlayRestart,
     pub sync: PlaySync,
     pub owner: PlaybackOwner,
@@ -102,7 +101,7 @@ pub struct PlayStateOptions {
 pub struct FollowOnOptions {
     /// Seconds of blend from the state it follows. Zero cuts.
     pub fade: f32,
-    pub curve: BlendCurve,
+    pub curve: Ease,
     /// Starts this many seconds before the clip it follows ends, at the speed
     /// that clip plays.
     pub early_fade: f32,
@@ -115,13 +114,13 @@ fn valid_seconds(seconds: f32) -> bool {
 
 impl PlayStateOptions {
     pub(crate) fn is_valid(&self) -> bool {
-        valid_seconds(self.fade)
+        valid_seconds(self.fade) && self.curve.validate().is_ok()
     }
 }
 
 impl FollowOnOptions {
     pub(crate) fn is_valid(&self) -> bool {
-        valid_seconds(self.fade) && valid_seconds(self.early_fade)
+        valid_seconds(self.fade) && valid_seconds(self.early_fade) && self.curve.validate().is_ok()
     }
 }
 
@@ -194,7 +193,7 @@ pub(crate) struct PlayChannel {
     /// Playbacks replaced during the running fade, oldest first.
     pub(crate) outgoing: Vec<PlaybackHandle>,
     /// The curve of the running fade, when a play started it.
-    pub(crate) fade_curve: BlendCurve,
+    pub(crate) fade_curve: Ease,
 }
 
 impl PlayChannel {

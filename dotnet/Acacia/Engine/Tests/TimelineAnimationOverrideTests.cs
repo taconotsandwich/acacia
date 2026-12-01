@@ -1,4 +1,3 @@
-using Acacia.Engine.Animation;
 using Acacia.Engine.Animation3D;
 using Acacia.Engine.Timeline;
 using Xunit;
@@ -13,9 +12,9 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public class TimelineAnimationOverrideTests
 {
-    private static AnimationCurve<float> ConstantCurve(float value) =>
-        new(new[] { new Keyframe<float>(0f, value), new Keyframe<float>(1f, value) },
-            InterpolationMode.Linear);
+    private static Curve<float> ConstantCurve(float value) =>
+        new(new[] { new CurveKey<float>(0f, value), new CurveKey<float>(1f, value) },
+            CurveInterpolation.Linear);
 
     [Fact]
     public void OverrideClip_RequiresNonEmptyParameterName()

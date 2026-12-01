@@ -4,9 +4,8 @@
 //! scroll do at the edge of a box, which is read where a wheel or a pan is
 //! routed rather than where anything is laid out or painted.
 
+use acacia_curve::Ease;
 use serde::{Deserialize, Serialize};
-
-use super::TimingFunction;
 
 /// CSS `overscroll-behavior-x` and `overscroll-behavior-y`: what a scroll does
 /// once this box has no more room along the axis.
@@ -129,7 +128,7 @@ pub enum ScrollbarTrackPress {
 pub struct ScrollbarMotion {
     pub duration: f32,
     pub delay: f32,
-    pub timing: TimingFunction,
+    pub timing: Ease,
 }
 
 /// `scrollbar-transition`: which parts of a bar ease to a new value, and how.

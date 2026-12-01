@@ -9,7 +9,7 @@ fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vec3
         Vec3::X,
         duration,
         TweenSettings {
-            ease: acacia_tween::ease::EaseKind::InQuad.into(),
+            ease: acacia_tween::Ease::InQuad,
             repeat: if cycles == 0 {
                 acacia_tween::TweenRepeat::forever(mode)
             } else if mode == TweenCycleMode::Yoyo {

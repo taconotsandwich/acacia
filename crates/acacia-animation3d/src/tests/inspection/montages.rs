@@ -2,6 +2,7 @@
 //! and its weight, while it plays and while another replaces it.
 
 use super::*;
+use acacia_curve::Ease;
 
 fn montage(clip: AssetId) -> Montage {
     Montage {
@@ -18,11 +19,11 @@ fn montage(clip: AssetId) -> Montage {
         duration: 1.0,
         blend_in: BlendParams {
             duration: 0.25,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out: BlendParams {
             duration: 0.25,
-            curve: BlendCurve::Linear,
+            curve: Ease::Linear,
         },
         blend_out_trigger: 0.0,
         root_motion: false,

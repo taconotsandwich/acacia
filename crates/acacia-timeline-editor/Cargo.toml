@@ -24,6 +24,7 @@ shell = [
 ]
 
 [dependencies]
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-animation3d = { path = "../acacia-animation3d" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }

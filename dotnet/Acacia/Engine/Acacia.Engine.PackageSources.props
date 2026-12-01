@@ -38,6 +38,9 @@
     <Compile Include="Component.cs" />
     <Compile Include="ComponentRegistry.cs" />
     <Compile Include="ContinuationScheduler.cs" />
+    <Compile Include="Curves/Curve.cs" />
+    <Compile Include="Curves/CurveKey.cs" />
+    <Compile Include="Curves/Ease.cs" />
     <Compile Include="DataBridge.cs" />
     <Compile Include="Debug.cs" />
     <Compile Include="DirPathAttribute.cs" />
@@ -258,9 +261,6 @@
     <Compile Include="Animation2D/SpriteAnimationClip.cs" />
     <Compile Include="Animation2D/SpritePlayback.cs" />
     <Compile Include="Enablement/Animator2D.g.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
-    <Compile Include="Animation/AnimationCurve.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
     <Compile Include="Animation/Playback.cs" />
@@ -915,8 +915,6 @@
     <Compile Include="Timeline/WrapMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
-    <Compile Include="Tweening/Ease.cs" />
-    <Compile Include="Tweening/EaseEvaluator.cs" />
     <Compile Include="Tweening/LoopMode.cs" />
     <Compile Include="Tweening/Tween.cs" />
     <Compile Include="Tweening/TweenBinding.cs" />
@@ -941,8 +939,6 @@
     <Compile Include="Tweening/TweenSequence.cs" />
     <Compile Include="Tweening/TweenSettings.cs" />
     <Compile Include="Tweening/TweenEffects.cs" />
-    <Compile Include="Tweening/TweenEase.cs" />
-    <Compile Include="Tweening/TweenCurve.cs" />
     <Compile Include="Tweening/TweenTarget.cs" />
     <Compile Include="Tweening/TweenTargets.Output.cs" />
   </ItemGroup>

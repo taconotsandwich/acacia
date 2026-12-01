@@ -1,5 +1,6 @@
 use super::*;
-use crate::montage::{BlendCurve, BlendParams, Montage, MontageSection};
+use crate::montage::{BlendParams, Montage, MontageSection};
+use acacia_curve::Ease;
 
 #[derive(Debug, Clone, Copy)]
 enum Change {
@@ -79,7 +80,7 @@ enum Input {
 fn montage(ids: SceneIds) -> Montage {
     let instant = BlendParams {
         duration: 0.0,
-        curve: BlendCurve::Linear,
+        curve: Ease::Linear,
     };
     Montage {
         slot: "upper".into(),

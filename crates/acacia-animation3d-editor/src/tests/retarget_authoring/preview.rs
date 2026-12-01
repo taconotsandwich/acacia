@@ -4,7 +4,7 @@ use crate::retarget_authoring::{
 };
 use acacia_animation3d::BoneTransform;
 use acacia_animation3d::clip::BoneTrack;
-use acacia_animation3d::curve::{AnimationCurve, InterpolationMode, Keyframe};
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use glam::Quat;
 
 fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip3D) {
@@ -48,21 +48,12 @@ fn fixture() -> (RetargetMapDocument, Skeleton, Skeleton, AnimationClip3D) {
     let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
-        translations: AnimationCurve::new(
-            vec![
-                Keyframe {
-                    time: 0.0,
-                    value: Vec3::ZERO,
-                },
-                Keyframe {
-                    time: 1.0,
-                    value: Vec3::X * 4.0,
-                },
-            ],
-            InterpolationMode::Linear,
+        translations: Curve::new(
+            vec![CurveKey::new(0.0, Vec3::ZERO), CurveKey::new(1.0, Vec3::X * 4.0)],
+            CurveInterpolation::Linear,
         ),
-        rotations: AnimationCurve::new(vec![], InterpolationMode::Linear),
-        scales: AnimationCurve::new(vec![], InterpolationMode::Linear),
+        rotations: Curve::new(vec![], CurveInterpolation::Linear),
+        scales: Curve::new(vec![], CurveInterpolation::Linear),
     });
     (RetargetMapDocument::new(descriptor).unwrap(), source, target, clip)
 }

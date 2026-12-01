@@ -6,12 +6,12 @@ use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
 use crate::option::UiOptionLengthPercentage;
 use crate::style::{
-    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiCubicBezier, UiDropShadow, UiDuration,
-    UiEdgeSizes, UiFilterItem, UiFilterItemData, UiFilterList, UiGradient, UiGradientGeometry, UiGradientGeometryData,
+    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiDropShadow, UiDuration, UiEase, UiEdgeSizes,
+    UiFilterItem, UiFilterItemData, UiFilterList, UiGradient, UiGradientGeometry, UiGradientGeometryData,
     UiGradientRadial, UiGradientStop, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue,
-    UiPropertyValueData, UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
-    UiTimingFunction, UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTransformList,
-    UiTransformMatrix3d, UiTransformOp, UiTransformOpData, UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
+    UiPropertyValueData, UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiTrack, UiTrackKind,
+    UiTrackRepeat, UiTrackRepeatData, UiTransformList, UiTransformMatrix3d, UiTransformOp, UiTransformOpData,
+    UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
 };
 use crate::value::{UiCollectionKey, UiValue};
 
@@ -251,34 +251,37 @@ fn transforms_filters_and_timings_round_trip() {
         assert_eq!(UiFilterItem::abi_read(&encoded(&item)), Ok(item));
     }
 
-    for data in [
-        UiTimingFunctionData::Linear,
-        UiTimingFunctionData::EaseInOut,
-        UiTimingFunctionData::CubicBezier(UiCubicBezier {
+    for ease in [
+        acacia_curve::Ease::Linear,
+        acacia_curve::Ease::EASE_IN_OUT,
+        acacia_curve::Ease::CubicBezier {
             x1: 0.0,
             y1: 0.0,
             x2: 1.0,
             y2: 1.0,
-        }),
-        UiTimingFunctionData::Steps(UiSteps {
+        },
+        acacia_curve::Ease::Steps {
             count: 3,
-            position: UiStepPosition::JumpBoth,
-        }),
+            position: acacia_curve::StepPosition::JumpBoth,
+        },
     ] {
-        let timing = UiTimingFunction::new(data);
-        assert_eq!(UiTimingFunction::abi_read(&encoded(&timing)), Ok(timing));
+        let timing = UiEase::from(ease);
+        assert_eq!(UiEase::abi_read(&encoded(&timing)), Ok(timing));
     }
 }
 
 #[test]
 fn a_stepped_curve_needs_at_least_one_step() {
-    let steps = UiSteps {
-        count: 0,
-        position: UiStepPosition::JumpStart,
+    let ease = UiEase {
+        tag: 35,
+        a: 0,
+        b: acacia_curve::StepPosition::JumpStart as u32,
+        c: 0,
+        d: 0,
     };
     assert!(matches!(
-        UiSteps::abi_read(&encoded(&steps)),
-        Err(AbiError::OutOfRange { field: "count", .. })
+        UiEase::abi_read(&encoded(&ease)),
+        Err(AbiError::OutOfRange { field: "tag", .. })
     ));
 }
 

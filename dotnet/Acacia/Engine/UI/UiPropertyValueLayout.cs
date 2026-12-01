@@ -63,7 +63,7 @@ internal readonly record struct UiPropertyValueLayout(
         UiPropertyValueKind.FilterList =>
             new(UiAbi.UiFilterList.items, UiAbi.UiFilterItem.Size, UiAbi.UiFilterItem.Align),
         UiPropertyValueKind.TimingFunctionList =>
-            new(0, UiAbi.UiTimingFunction.Size, UiAbi.UiTimingFunction.Align),
+            new(0, UiAbi.UiEase.Size, UiAbi.UiEase.Align),
         UiPropertyValueKind.PropertyIdList => new(0, UiAbi.UiPropertyId.Size, UiAbi.UiPropertyId.Align),
         UiPropertyValueKind.AnimationNameList => new(0, UiAbi.UiStringRef.Size, UiAbi.UiStringRef.Align, 0),
         UiPropertyValueKind.CollectionKey => new(UiAbi.UiCollectionKey.text, 1, 1),

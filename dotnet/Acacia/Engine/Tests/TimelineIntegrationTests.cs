@@ -1,7 +1,5 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
-using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -52,8 +50,8 @@ public class TimelineIntegrationTests
         public void OnClipExit(EntityRef entity, TimelineClip clip) => Calls.Add(("Exit", clip));
     }
 
-    private static AnimationCurve<Vector3> LinearVec3(Vector3 a, Vector3 b, float duration = 1f) =>
-        new(new[] { new Keyframe<Vector3>(0f, a), new Keyframe<Vector3>(duration, b) }, InterpolationMode.Linear);
+    private static Curve<Vector3> LinearVec3(Vector3 a, Vector3 b, float duration = 1f) =>
+        new(new[] { new CurveKey<Vector3>(0f, a), new CurveKey<Vector3>(duration, b) }, CurveInterpolation.Linear);
 
     private static TimelinePlayer Player(TimelineDefinition asset, WrapMode wrapMode = WrapMode.Once)
     {

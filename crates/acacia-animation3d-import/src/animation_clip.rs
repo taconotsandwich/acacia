@@ -1,10 +1,11 @@
 //! The 3D animation clip type of `.acaciadata`, baked to the stored clip
 //! format of its engine package.
 
+use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
-use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
+use acacia_animation3d::{BoneTrack, MorphTrack};
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
 use glam::{Quat, Vec3};
@@ -137,7 +138,7 @@ struct AnimationClip3DSyncMarkerDocument {
 #[serde(deny_unknown_fields)]
 struct AnimationCurveDocument<T> {
     #[serde(default = "default_interpolation_linear", deserialize_with = "interpolation_mode")]
-    interpolation: InterpolationMode,
+    interpolation: CurveInterpolation,
     keyframes: Vec<AnimationKeyframeDocument<T>>,
 }
 
@@ -152,8 +153,8 @@ fn default_loop_mode_once() -> LoopMode3D {
     LoopMode3D::Once
 }
 
-fn default_interpolation_linear() -> InterpolationMode {
-    InterpolationMode::Linear
+fn default_interpolation_linear() -> CurveInterpolation {
+    CurveInterpolation::Linear
 }
 
 fn loop_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<LoopMode3D, D::Error> {
@@ -166,14 +167,14 @@ fn loop_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<LoopMo
     deserialize(deserializer, "LoopMode", variants)
 }
 
-fn interpolation_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<InterpolationMode, D::Error> {
-    use InterpolationMode::{CubicSpline, Linear, Step};
-    let variants: &[Variant<InterpolationMode>] = &[
+fn interpolation_mode<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<CurveInterpolation, D::Error> {
+    use CurveInterpolation::{CubicSpline, Linear, Step};
+    let variants: &[Variant<CurveInterpolation>] = &[
         ("Step", Step as i64, Step),
         ("Linear", Linear as i64, Linear),
         ("CubicSpline", CubicSpline as i64, CubicSpline),
     ];
-    deserialize(deserializer, "InterpolationMode", variants)
+    deserialize(deserializer, "CurveInterpolation", variants)
 }
 
 fn ensure_finite(value: f32, field: &str) -> Result<f32, AssetRegistryError> {
@@ -207,7 +208,7 @@ fn animation_curve_from_document<T, U>(
     curve: AnimationCurveDocument<T>,
     field: &str,
     mut convert: impl FnMut(T, &str) -> Result<U, AssetRegistryError>,
-) -> Result<AnimationCurve<U>, AssetRegistryError>
+) -> Result<Curve<U>, AssetRegistryError>
 where
     U: serde::Serialize,
 {
@@ -221,32 +222,32 @@ where
     let mut keyframes = Vec::with_capacity(curve.keyframes.len());
     for (index, keyframe) in curve.keyframes.into_iter().enumerate() {
         let key_field = format!("{field}.keyframes[{index}]");
-        keyframes.push(Keyframe {
-            time: ensure_finite(keyframe.time, &format!("{key_field}.time"))?,
-            value: convert(keyframe.value, &format!("{key_field}.value"))?,
-        });
+        keyframes.push(CurveKey::new(
+            ensure_finite(keyframe.time, &format!("{key_field}.time"))?,
+            convert(keyframe.value, &format!("{key_field}.value"))?,
+        ));
     }
-    Ok(AnimationCurve::new(keyframes, curve.interpolation))
+    Ok(Curve::new(keyframes, curve.interpolation))
 }
 
 fn animation_curve_vec3_from_document(
     curve: AnimationCurveDocument<[f32; 3]>,
     field: &str,
-) -> Result<AnimationCurve<Vec3>, AssetRegistryError> {
+) -> Result<Curve<Vec3>, AssetRegistryError> {
     animation_curve_from_document(curve, field, vec3_from_array)
 }
 
 fn animation_curve_quat_from_document(
     curve: AnimationCurveDocument<[f32; 4]>,
     field: &str,
-) -> Result<AnimationCurve<Quat>, AssetRegistryError> {
+) -> Result<Curve<Quat>, AssetRegistryError> {
     animation_curve_from_document(curve, field, quat_from_array)
 }
 
 fn animation_curve_f32_from_document(
     curve: AnimationCurveDocument<f32>,
     field: &str,
-) -> Result<AnimationCurve<f32>, AssetRegistryError> {
+) -> Result<Curve<f32>, AssetRegistryError> {
     animation_curve_from_document(curve, field, ensure_finite)
 }
 

@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Engine.Animation;
 using Acacia.Engine.Mathematics;
 using Xunit;
 
@@ -20,9 +19,9 @@ public class AnimationCurveVectorColorTests
         new(0f, 1f, -2f, 4f), new(3f, -1f, 0.5f, 4f), new(-2f, 2f, 7f, 0f), new(1f, 1f, 1f, -3f),
     };
 
-    private static Keyframe<T> Kf<T>(float time, T value) => new(time, value);
+    private static CurveKey<T> Kf<T>(float time, T value) => new(time, value);
 
-    private static AnimationCurve<T> Curve<T>(InterpolationMode mode, Func<Vector4, T> select) =>
+    private static Curve<T> Curve<T>(CurveInterpolation mode, Func<Vector4, T> select) =>
         new(Values.Select((value, i) => Kf((float)i, select(value))), mode);
 
     // ---------------------------------------------------------------------
@@ -30,10 +29,10 @@ public class AnimationCurveVectorColorTests
     // ---------------------------------------------------------------------
 
     [Theory]
-    [InlineData(InterpolationMode.Step)]
-    [InlineData(InterpolationMode.Linear)]
-    [InlineData(InterpolationMode.CubicSpline)]
-    public void SampleVec2_MatchesScalarSamplerPerComponent(InterpolationMode mode)
+    [InlineData(CurveInterpolation.Step)]
+    [InlineData(CurveInterpolation.Linear)]
+    [InlineData(CurveInterpolation.CubicSpline)]
+    public void SampleVec2_MatchesScalarSamplerPerComponent(CurveInterpolation mode)
     {
         var curve = Curve(mode, v => new Vector2(v.X, v.Y));
         var x = Curve(mode, v => v.X);
@@ -48,10 +47,10 @@ public class AnimationCurveVectorColorTests
     }
 
     [Theory]
-    [InlineData(InterpolationMode.Step)]
-    [InlineData(InterpolationMode.Linear)]
-    [InlineData(InterpolationMode.CubicSpline)]
-    public void SampleVec4_MatchesScalarSamplerPerComponent(InterpolationMode mode)
+    [InlineData(CurveInterpolation.Step)]
+    [InlineData(CurveInterpolation.Linear)]
+    [InlineData(CurveInterpolation.CubicSpline)]
+    public void SampleVec4_MatchesScalarSamplerPerComponent(CurveInterpolation mode)
     {
         var curve = Curve(mode, v => v);
         var x = Curve(mode, v => v.X);
@@ -72,13 +71,13 @@ public class AnimationCurveVectorColorTests
     [Fact]
     public void SampleVectors_EmptyAndSingleKeyframeCurves()
     {
-        var empty2 = new AnimationCurve<Vector2>(Array.Empty<Keyframe<Vector2>>(), InterpolationMode.Linear);
-        var empty4 = new AnimationCurve<Vector4>(Array.Empty<Keyframe<Vector4>>(), InterpolationMode.Linear);
+        var empty2 = new Curve<Vector2>(Array.Empty<CurveKey<Vector2>>(), CurveInterpolation.Linear);
+        var empty4 = new Curve<Vector4>(Array.Empty<CurveKey<Vector4>>(), CurveInterpolation.Linear);
         Assert.Equal(Vector2.Zero, empty2.Sample(1f));
         Assert.Equal(Vector4.Zero, empty4.Sample(1f));
 
-        var single2 = new AnimationCurve<Vector2>(new[] { Kf(0f, new Vector2(1f, 2f)) }, InterpolationMode.CubicSpline);
-        var single4 = new AnimationCurve<Vector4>(new[] { Kf(0f, Values[2]) }, InterpolationMode.CubicSpline);
+        var single2 = new Curve<Vector2>(new[] { Kf(0f, new Vector2(1f, 2f)) }, CurveInterpolation.CubicSpline);
+        var single4 = new Curve<Vector4>(new[] { Kf(0f, Values[2]) }, CurveInterpolation.CubicSpline);
         Assert.Equal(new Vector2(1f, 2f), single2.Sample(5f));
         Assert.Equal(Values[2], single4.Sample(5f));
     }
@@ -92,7 +91,7 @@ public class AnimationCurveVectorColorTests
     {
         var a = new Color(0.2f, 0.4f, 0.6f, 0.8f);
         var b = new Color(0.9f, 0.1f, 0.3f, 0.5f);
-        var curve = new AnimationCurve<Color>(new[] { Kf(0f, a), Kf(1f, b), Kf(2f, a) }, InterpolationMode.Step);
+        var curve = new Curve<Color>(new[] { Kf(0f, a), Kf(1f, b), Kf(2f, a) }, CurveInterpolation.Step);
 
         Assert.Equal(a, curve.Sample(0.99f));
         Assert.Equal(b, curve.Sample(1.5f));
@@ -102,9 +101,9 @@ public class AnimationCurveVectorColorTests
     [Fact]
     public void SampleColor_Linear_InterpolatesRgbInLinearLightAndAlphaAsAuthored()
     {
-        var curve = new AnimationCurve<Color>(
+        var curve = new Curve<Color>(
             new[] { Kf(0f, new Color(0f, 0f, 0f, 0f)), Kf(1f, new Color(1f, 1f, 1f, 1f)) },
-            InterpolationMode.Linear);
+            CurveInterpolation.Linear);
 
         // Linear-light midpoint of black and white is sRGB 0.735357, not the naive 0.5.
         AssertColor(0.735357f, 0.735357f, 0.735357f, 0.5f, curve.Sample(0.5f));
@@ -117,7 +116,7 @@ public class AnimationCurveVectorColorTests
     {
         var a = new Color(0.2f, 0.4f, 0.6f, 0.8f);
         var b = new Color(0.9f, 0.1f, 0.3f, 0.5f);
-        var curve = new AnimationCurve<Color>(new[] { Kf(0f, a), Kf(1f, b) }, InterpolationMode.Linear);
+        var curve = new Curve<Color>(new[] { Kf(0f, a), Kf(1f, b) }, CurveInterpolation.Linear);
 
         AssertColor(a.R, a.G, a.B, a.A, curve.Sample(0f));
         AssertColor(b.R, b.G, b.B, b.A, curve.Sample(1f));
@@ -128,9 +127,9 @@ public class AnimationCurveVectorColorTests
     [Fact]
     public void SampleColor_CubicSpline_UsesCatmullRomInLinearLight()
     {
-        var curve = new AnimationCurve<Color>(
+        var curve = new Curve<Color>(
             new[] { Kf(0f, Color.Black), Kf(1f, Color.White) },
-            InterpolationMode.CubicSpline);
+            CurveInterpolation.CubicSpline);
 
         // Catmull-Rom with clamped neighbours puts t = 0.25 at linear 0.203125 (lerp would be
         // 0.25), which encodes to sRGB 0.488026.
@@ -142,9 +141,9 @@ public class AnimationCurveVectorColorTests
     {
         var low = new Color(0f, 1f, 0f, 0f);
         var high = new Color(1f, 0f, 1f, 1f);
-        var curve = new AnimationCurve<Color>(
+        var curve = new Curve<Color>(
             new[] { Kf(0f, low), Kf(1f, high), Kf(2f, high), Kf(3f, low) },
-            InterpolationMode.CubicSpline);
+            CurveInterpolation.CubicSpline);
 
         // Unclamped, the middle segment peaks at 1.125 and dips to -0.125, which Color rejects.
         AssertColor(1f, 0f, 1f, 1f, curve.Sample(1.5f));
@@ -153,11 +152,11 @@ public class AnimationCurveVectorColorTests
     [Fact]
     public void SampleColor_EmptyAndSingleKeyframeCurves()
     {
-        var empty = new AnimationCurve<Color>(Array.Empty<Keyframe<Color>>(), InterpolationMode.Linear);
+        var empty = new Curve<Color>(Array.Empty<CurveKey<Color>>(), CurveInterpolation.Linear);
         Assert.Equal(Color.Clear, empty.Sample(1f));
 
         var only = new Color(0.3f, 0.5f, 0.7f, 0.9f);
-        var single = new AnimationCurve<Color>(new[] { Kf(0f, only) }, InterpolationMode.CubicSpline);
+        var single = new Curve<Color>(new[] { Kf(0f, only) }, CurveInterpolation.CubicSpline);
         Assert.Equal(only, single.Sample(5f));
     }
 

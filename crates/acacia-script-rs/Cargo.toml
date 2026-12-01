@@ -20,6 +20,7 @@ publish = false
 default = ["std", "plugin"]
 std = [
     "acacia-core/std",
+    "acacia-curve/std",
     "acacia-dylib?/std",
     "acacia-ecs/std",
     "acacia-scripting-core/std", "acacia-script-fields/std",
@@ -80,6 +81,7 @@ acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core", default-features = false }
+acacia-curve = { path = "../acacia-curve", default-features = false }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-input-core = { path = "../acacia-input-core", optional = true }
