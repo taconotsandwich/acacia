@@ -1,20 +1,29 @@
-# GPU particle kernels against the CPU backend, in 3D and 2D
+# GPU particle kernels against the CPU backend, in 3D
 [private, group("gpu")]
-[metadata("id=gpu.particle-parity", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.particle-parity", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest", "packages=acacia-particles3d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-particle-parity:
-    cargo test -p acacia-vfx-shader-aot --features acacia-particles2d,acacia-particles3d --test integration --locked -- vfx_particles
+    cargo test -p acacia-vfx-shader-aot --no-default-features --features acacia-particles3d --test integration --locked -- vfx_particles::
+
+# GPU particle kernels against the CPU backend, in 2D
+[private, group("gpu")]
+[metadata("id=gpu.particle-parity-2d", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest", "packages=acacia-particles2d")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-particle-parity-2d:
+    cargo test -p acacia-vfx-shader-aot --no-default-features --features acacia-particles2d --test integration --locked -- vfx_particles_2d::
 
 # Check VFX collisions against scene depth.
 [private, group("gpu")]
-[metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=dev-only-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest", "packages=acacia-particles3d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-vfx-depth-collision:
-    cargo test -p acacia-vfx-shader-aot --features acacia-particles2d,acacia-particles3d --test integration --locked -- vfx_depth_collision::
+    cargo test -p acacia-vfx-shader-aot --no-default-features --features acacia-particles3d --test integration --locked -- vfx_depth_collision::
 
 # VFX GPU buffer-pool tests
 [private, group("gpu")]
@@ -54,12 +63,12 @@ gpu-tilemap-frame-upload:
 
 # Terrain2D painter order and mapped normals
 [private, group("gpu")]
-[metadata("id=gpu.terrain2d", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.terrain2d", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-lighting2d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain2d:
-    cargo test -p acacia-terrain2d-shader-aot --features acacia-lighting2d --test integration --locked -- terrain2d::
+    cargo test -p acacia-terrain2d-shader-aot --no-default-features --features acacia-lighting2d --test integration --locked -- terrain2d::
 
 # Light2D plugin GPU bootstrap contract
 [private, group("gpu")]
@@ -72,12 +81,12 @@ gpu-light2d-plugin:
 
 # Tilemap3D chunks drawn as static instance batches
 [private, group("gpu")]
-[metadata("id=gpu.tilemap3d", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.tilemap3d", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-tilemap3d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap3d:
-    cargo test -p acacia-tilemap-shader-aot --features acacia-tilemap3d --test integration --locked -- tilemap3d_frame::
+    cargo test -p acacia-tilemap-shader-aot --no-default-features --features acacia-tilemap3d --test integration --locked -- tilemap3d_frame::
 
 # Water Stockham FFT cascades
 [private, group("gpu")]
@@ -90,7 +99,7 @@ gpu-water-cascades:
 
 # Terrain2D imported profile in the editor viewport
 [private, group("gpu")]
-[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest")]
+[metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=every")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

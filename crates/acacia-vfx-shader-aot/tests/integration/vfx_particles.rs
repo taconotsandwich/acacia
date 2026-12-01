@@ -8,38 +8,23 @@
 
 use std::sync::Arc;
 
-use acacia_app::{App, FrameExecution, Time};
+use acacia_app::{App, Time};
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::{AssetServer, HandleState};
 use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use acacia_vfx::{
     ColorModifier, Curve, DragModifier, EmitterShapeDesc, EmitterState, Gradient, GravityModifier, ModifierDesc,
     ParticleBackend, ParticleColor, ParticleEffect, ParticleValue, SimulationSpace, SizeModifier,
 };
 use glam::{Quat, Vec3, Vec4};
 
+use super::vfx_parity_shared::{DT, FRAMES, SEED, close, library, step};
+
 mod conformance;
 mod draw;
-
-pub(super) const DT: f32 = 1.0 / 30.0;
-pub(super) const FRAMES: usize = 45;
-pub(super) const SEED: u64 = 0x5eed;
-
-pub(super) fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
-    let backend = match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
-        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
-        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
-        backend => panic!("unsupported particle fixture backend: {backend:?}"),
-    };
-    let registries: &[(&str, &[acacia_shader::ShaderVariantSet])] =
-        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
-    Arc::new(build_shader_library(registries, &[backend]).unwrap())
-}
 
 /// A looping fountain using the shared core: rate emission from a cone,
 /// random initial values, gravity, drag, and color and size over lifetime
@@ -111,12 +96,6 @@ fn fixture(
     (app, entity)
 }
 
-pub(super) fn step(app: &mut App) {
-    app.world.resource_mut::<Time>().advance_seconds_before_schedule(DT);
-    app.run_frame(FrameExecution::UpdateOnly);
-    acacia_vfx::unstable::run_gpu_particles(&mut app.world);
-}
-
 fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle3D> {
     let mut out = Vec::new();
     app.world
@@ -129,10 +108,6 @@ fn cpu_particles(app: &App, entity: Entity) -> Vec<Particle3D> {
 fn sorted(mut particles: Vec<Particle3D>) -> Vec<Particle3D> {
     particles.sort_by(|a, b| a.lifetime.total_cmp(&b.lifetime).then(a.age.total_cmp(&b.age)));
     particles
-}
-
-pub(super) fn close(a: f32, b: f32) -> bool {
-    (a - b).abs() <= 2e-3 * (1.0 + a.abs().max(b.abs()))
 }
 
 fn assert_same(frame: usize, cpu: &Particle3D, gpu: &Particle3D) {

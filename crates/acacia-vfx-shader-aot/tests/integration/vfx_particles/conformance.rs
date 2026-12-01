@@ -1,3 +1,4 @@
+use acacia_app::FrameExecution;
 use acacia_vfx::{Burst, SubEmitterDesc, SubEmitterEventDesc, VfxBudget};
 
 use super::*;
