@@ -4,10 +4,11 @@
 //! live World View's `RenderCoordinator` directly; `PlayMode`, `Remote`,
 //! `Target`, and `EditorConsole` routes delegate cleanly to `EditorHost`.
 
-use acacia_editor::{host::profiler_routes, presentation::EditorProfilerTarget};
+use acacia_editor::host::profiler_routes;
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::DiagnosticsRoute,
 };
+use acacia_profiler::ProfilerTarget;
 
 use crate::editor_services::EditorServices;
 
@@ -24,7 +25,7 @@ pub fn dispatch_live(
         let mut session = services.session().borrow_mut();
         if let Some(target) = parsed {
             session.set_profiler_target(target);
-            if target == EditorProfilerTarget::EditorViewport {
+            if target == ProfilerTarget::EditorViewport {
                 let cfg = services.render().profiler_config();
                 session.set_headless_profiler_config(cfg);
             }
@@ -35,7 +36,7 @@ pub fn dispatch_live(
     }
 
     let target = services.session().borrow().profiler_target();
-    if target != EditorProfilerTarget::EditorViewport {
+    if target != ProfilerTarget::EditorViewport {
         return None;
     }
 
@@ -97,7 +98,7 @@ fn get_frame_viewport(services: &EditorServices, request: &EditorHostRequest) ->
         Err(response) => return response,
     };
     match services.render().profiler_frame(frame_id) {
-        Some(detail) => EditorHostResponse::success(Some(profiler_routes::frame_detail_value(&detail))),
+        Some(detail) => EditorHostResponse::success(Some(profiler_routes::profiler_frame_value(&detail))),
         None => EditorHostResponse::error(
             EditorHostErrorKind::State,
             format!("Profiler frame {frame_id} is not in the ring buffer."),
@@ -114,7 +115,7 @@ fn get_frames_viewport(services: &EditorServices, request: &EditorHostRequest) -
     };
     let frames = services.render().profiler_frames(start, end);
     EditorHostResponse::success(Some(EditorHostValue::List(
-        frames.iter().map(profiler_routes::frame_detail_value).collect(),
+        frames.iter().map(profiler_routes::profiler_frame_value).collect(),
     )))
 }
 

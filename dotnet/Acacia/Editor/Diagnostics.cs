@@ -106,8 +106,10 @@ public sealed record PhaseTimings(
 public sealed record SystemTiming(
     string Name,
     string Phase,
+    double StartUs,
     double DurationUs,
-    int ThreadIndex);
+    int ThreadIndex,
+    bool Exclusive);
 
 public sealed record SpanRecord(
     string Name,
@@ -118,7 +120,7 @@ public sealed record SpanRecord(
 
 public sealed record CounterRecord(
     string Name,
-    ulong Value);
+    long Value);
 
 public sealed record GaugeRecord(
     string Name,
@@ -135,6 +137,7 @@ public sealed record ProfilerFrameSummary(
 public sealed record ProfilerFrame(
     ulong FrameNumber,
     double TotalUs,
+    uint DroppedSpans,
     PhaseTimings Phases,
     IReadOnlyList<SystemTiming> Systems,
     IReadOnlyList<SpanRecord> Spans,
@@ -145,8 +148,9 @@ public sealed record ProfilerFrame(
 public readonly record struct ProfilerFrameRange(ulong StartFrame, ulong EndFrame);
 
 public sealed record ProfilerSnapshot(
+    ProfilerTarget Target,
     IReadOnlyList<ProfilerFrameSummary> Summaries,
-    ProfilerFrame? SelectedDetail);
+    ProfilerFrame? SelectedFrame);
 
 public static class EditorProfiler
 {

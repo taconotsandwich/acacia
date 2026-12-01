@@ -1,5 +1,3 @@
-#![cfg(feature = "trace")]
-
 use std::{
     collections::HashSet,
     fs,
@@ -10,7 +8,8 @@ use std::{
 };
 
 use acacia_process_supervisor::{
-    ProcessContainment, TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, TraceConfig, init_process_tracing, run_captured,
+    ProcessContainment, TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, TraceConfig, init_process_tracing, propagate_trace_env,
+    run_captured,
 };
 use serde_json::Value;
 
@@ -31,16 +30,28 @@ fn multi_process_trace_helper() {
                 let _root_span = tracing::info_span!(target: "acacia::trace_test", "root_process").entered();
                 let mut child_cmd = Command::new(std::env::current_exe().unwrap());
                 child_cmd
-                    .args(["--exact", "multi_process_trace_helper", "--ignored", "--nocapture"])
+                    .args([
+                        "--exact",
+                        "trace::multi_process_trace_helper",
+                        "--ignored",
+                        "--nocapture",
+                    ])
                     .env(HELPER_ROLE_ENV, "child_containment");
+                propagate_trace_env(&mut child_cmd);
                 let (mut child, _containment) =
                     ProcessContainment::spawn(&mut child_cmd).expect("spawn child via containment");
                 assert!(child.wait().unwrap().success());
 
                 let mut captured_cmd = Command::new(std::env::current_exe().unwrap());
                 captured_cmd
-                    .args(["--exact", "multi_process_trace_helper", "--ignored", "--nocapture"])
+                    .args([
+                        "--exact",
+                        "trace::multi_process_trace_helper",
+                        "--ignored",
+                        "--nocapture",
+                    ])
                     .env(HELPER_ROLE_ENV, "child_captured");
+                propagate_trace_env(&mut captured_cmd);
                 let output = run_captured(
                     &mut captured_cmd,
                     "captured child",
@@ -81,7 +92,12 @@ fn multi_process_trace_merges_root_and_supervised_children() {
     let trace_out = dir.path().join("merged.trace.json");
 
     let output = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "multi_process_trace_helper", "--ignored", "--nocapture"])
+        .args([
+            "--exact",
+            "trace::multi_process_trace_helper",
+            "--ignored",
+            "--nocapture",
+        ])
         .env(HELPER_ROLE_ENV, "root")
         .env(HELPER_TRACE_OUT_ENV, &trace_out)
         .env_remove(TRACE_OUT_ENV)

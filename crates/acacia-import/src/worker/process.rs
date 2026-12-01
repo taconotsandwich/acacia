@@ -380,6 +380,7 @@ fn spawn_contained(executable: &Path) -> Result<SpawnedWorker, WorkerStartupErro
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
+    acacia_process_supervisor::propagate_trace_env(&mut command);
     let (mut child, containment) = ProcessContainment::spawn(&mut command).map_err(|error| {
         let stage = error.stage();
         let source = error.into_source();

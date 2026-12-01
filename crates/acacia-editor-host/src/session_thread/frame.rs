@@ -128,10 +128,10 @@ impl FrameFacts {
 /// one it details.
 #[derive(PartialEq)]
 struct ProfilerView {
-    target: acacia_editor::presentation::EditorProfilerTarget,
+    target: acacia_profiler::ProfilerTarget,
     enabled: bool,
     gpu_profiling: bool,
-    detail_level: acacia_profiler::DetailLevel,
+    detail_level: acacia_profiler::ProfilerDetailLevel,
     follow_live: bool,
     frames: usize,
     newest: Option<u64>,

@@ -374,7 +374,8 @@ impl RenderCoordinator {
                     && let Some(state) = world.get_resource_mut::<acacia_app::ProfilerStateRes>()
                 {
                     let kept: Vec<_> = state.0.frames().iter().cloned().collect();
-                    let mut resized = acacia_profiler::ProfilerState::new(config.ring_buffer_capacity);
+                    let mut resized =
+                        acacia_profiler::ProfilerState::with_target(config.ring_buffer_capacity, state.0.target());
                     for record in kept {
                         resized.push(record);
                     }
@@ -390,7 +391,7 @@ impl RenderCoordinator {
         self.set_profiler_config(config);
     }
 
-    pub fn set_profiler_detail_level(&self, level: acacia_profiler::DetailLevel) {
+    pub fn set_profiler_detail_level(&self, level: acacia_profiler::ProfilerDetailLevel) {
         let mut config = self.profiler_config();
         config.detail_level = level;
         self.set_profiler_config(config);
@@ -406,18 +407,15 @@ impl RenderCoordinator {
         });
     }
 
-    pub fn profiler_frame(&self, frame_id: u64) -> Option<acacia_profiler::FrameDetail> {
+    pub fn profiler_frame(&self, frame_id: u64) -> Option<acacia_profiler::ProfilerFrame> {
         self.views(|views| {
             let world = views.viewport.world()?;
             let state = world.get_resource::<acacia_app::ProfilerStateRes>()?;
-            state
-                .0
-                .get(frame_id)
-                .and_then(|_| state.0.snapshot(Some(frame_id), 1).selected_detail)
+            state.0.get(frame_id).cloned()
         })
     }
 
-    pub fn profiler_frames(&self, start_frame: u64, end_frame: u64) -> Vec<acacia_profiler::FrameDetail> {
+    pub fn profiler_frames(&self, start_frame: u64, end_frame: u64) -> Vec<acacia_profiler::ProfilerFrame> {
         if start_frame > end_frame {
             return Vec::new();
         }
@@ -430,10 +428,9 @@ impl RenderCoordinator {
             };
             state
                 .0
-                .frames()
-                .iter()
-                .filter(|frame| frame.frame_number >= start_frame && frame.frame_number <= end_frame)
-                .filter_map(|frame| state.0.snapshot(Some(frame.frame_number), 1).selected_detail)
+                .frames_in_range(acacia_profiler::ProfilerFrameRange { start_frame, end_frame })
+                .into_iter()
+                .cloned()
                 .collect()
         })
     }
@@ -456,18 +453,10 @@ impl RenderCoordinator {
             let Some(state) = world.get_resource::<acacia_app::ProfilerStateRes>() else {
                 return views.viewport.export_trace();
             };
-            let filtered: Vec<_> = state
-                .0
-                .frames()
-                .iter()
-                .filter(|frame| frame.frame_number >= start_frame && frame.frame_number <= end_frame)
-                .cloned()
-                .collect();
-            let mut temp = acacia_profiler::ProfilerState::new(filtered.len().max(1));
-            for record in filtered {
-                temp.push(record);
-            }
-            acacia_profiler::trace_export::export_chrome_trace(&temp)
+            acacia_profiler::trace_export::export_chrome_trace(
+                &state.0,
+                Some(acacia_profiler::ProfilerFrameRange { start_frame, end_frame }),
+            )
         })
     }
 

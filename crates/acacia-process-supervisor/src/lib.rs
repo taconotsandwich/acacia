@@ -219,7 +219,6 @@ impl ProcessContainment {
     }
 
     pub fn spawn(command: &mut Command) -> Result<(Child, Self), ProcessSpawnError> {
-        trace_env::propagate_trace_env(command);
         Self::prepare(command);
         let mut child = command
             .spawn()

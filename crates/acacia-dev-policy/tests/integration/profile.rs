@@ -9,9 +9,10 @@ use std::{
 use serde_json::Value;
 
 fn dev_check_bin() -> &'static Path {
-    static BIN: OnceLock<PathBuf> = OnceLock::new();
-    BIN.get_or_init(|| {
+    static BIN: OnceLock<(tempfile::TempDir, PathBuf)> = OnceLock::new();
+    &BIN.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let temp_dir = tempfile::tempdir().expect("profile test build dir");
         let output = Command::new("cargo")
             .current_dir(&root)
             .args([
@@ -22,7 +23,9 @@ fn dev_check_bin() -> &'static Path {
                 "--bin",
                 "acacia-dev-check",
                 "--message-format=json",
+                "--target-dir",
             ])
+            .arg(temp_dir.path())
             .stdin(Stdio::null())
             .output()
             .expect("build acacia-dev-check");
@@ -35,19 +38,14 @@ fn dev_check_bin() -> &'static Path {
         let path = stdout
             .lines()
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .filter(|msg| {
-                msg["reason"] == "compiler-artifact"
-                    && msg["target"]["name"] == "acacia-dev-check"
-                    && msg["target"]["kind"]
-                        .as_array()
-                        .is_some_and(|kinds| kinds.iter().any(|k| k == "bin"))
-            })
+            .filter(|msg| msg["reason"] == "compiler-artifact")
             .filter_map(|msg| msg["executable"].as_str().map(PathBuf::from))
-            .next_back()
+            .rfind(|path| path.file_stem().and_then(|stem| stem.to_str()) == Some("acacia-dev-check"))
             .expect("acacia-dev-check executable in cargo json output");
         assert!(path.is_file(), "missing {}", path.display());
-        path
+        (temp_dir, path)
     })
+    .1
 }
 
 /// A workspace holding a copy of the profile runner, which keeps its records

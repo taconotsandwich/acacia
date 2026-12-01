@@ -192,6 +192,15 @@ impl RemoteEndpoint {
     }
 }
 
+impl fmt::Display for RemoteEndpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Tcp(addr) => write!(f, "{addr}"),
+            Self::WebSocket(url) => f.write_str(url),
+        }
+    }
+}
+
 /// Parse an optional listen specification (`None`, `""`, `"127.0.0.1:0"`, or `":port"`) into a [`SocketAddr`].
 pub fn parse_inspect_socket_addr(spec: Option<&str>) -> Result<SocketAddr, RemoteWireError> {
     let raw = match spec {

@@ -5,9 +5,7 @@ use acacia_inspection::profiler_provider::{
     ProfilerInspectionReply, decode_reply, encode_command, encode_query,
 };
 use acacia_inspection::{InspectionRequest, InspectionUnavailable};
-use acacia_profiler::{DetailLevel, FrameDetail, ProfilerConfig, ProfilerSnapshot};
-
-use crate::presentation::EditorProfilerTarget;
+use acacia_profiler::{ProfilerConfig, ProfilerDetailLevel, ProfilerFrame, ProfilerSnapshot, ProfilerTarget};
 
 use super::EditorSession;
 
@@ -22,16 +20,16 @@ impl EditorSession {
         self.presentation.profiler.auto_switch_play(active)
     }
 
-    pub fn profiler_target(&self) -> EditorProfilerTarget {
+    pub fn profiler_target(&self) -> ProfilerTarget {
         self.presentation.profiler.target
     }
 
-    pub fn set_profiler_target(&mut self, target: EditorProfilerTarget) {
+    pub fn set_profiler_target(&mut self, target: ProfilerTarget) {
         self.presentation.profiler.set_target(target, true);
         self.publish_snapshot();
     }
 
-    pub fn set_profiler_detail_level(&mut self, level: DetailLevel) {
+    pub fn set_profiler_detail_level(&mut self, level: ProfilerDetailLevel) {
         self.presentation.profiler.detail_level = level;
         self.headless_profiler_config.detail_level = level;
         self.publish_snapshot();
@@ -57,7 +55,7 @@ impl EditorSession {
 
     pub fn inspect_profiler_snapshot(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         selected_frame: Option<u64>,
         max_summaries: usize,
     ) -> Result<(ProfilerConfig, ProfilerSnapshot), String> {
@@ -69,12 +67,15 @@ impl EditorSession {
             },
         )?;
         match reply {
-            ProfilerInspectionReply::Snapshot { config, snapshot } => Ok((config, snapshot)),
+            ProfilerInspectionReply::Snapshot { config, mut snapshot } => {
+                snapshot.target = target;
+                Ok((config, snapshot))
+            }
             other => Err(format!("unexpected profiler inspection reply: {other:?}")),
         }
     }
 
-    pub fn inspect_profiler_config(&mut self, target: EditorProfilerTarget) -> Result<ProfilerConfig, String> {
+    pub fn inspect_profiler_config(&mut self, target: ProfilerTarget) -> Result<ProfilerConfig, String> {
         match self.capture_profiler_target(target, &ProfilerInspectionQuery::Config)? {
             ProfilerInspectionReply::Config { config } => Ok(config),
             other => Err(format!("unexpected profiler inspection reply: {other:?}")),
@@ -83,9 +84,9 @@ impl EditorSession {
 
     pub fn inspect_profiler_frame(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         frame_id: u64,
-    ) -> Result<Option<FrameDetail>, String> {
+    ) -> Result<Option<ProfilerFrame>, String> {
         match self.capture_profiler_target(target, &ProfilerInspectionQuery::GetFrame { frame_id })? {
             ProfilerInspectionReply::Frame { frame } => Ok(frame),
             other => Err(format!("unexpected profiler inspection reply: {other:?}")),
@@ -94,10 +95,10 @@ impl EditorSession {
 
     pub fn inspect_profiler_frames(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         start_frame: u64,
         end_frame: u64,
-    ) -> Result<Vec<FrameDetail>, String> {
+    ) -> Result<Vec<ProfilerFrame>, String> {
         match self.capture_profiler_target(target, &ProfilerInspectionQuery::GetFrames { start_frame, end_frame })? {
             ProfilerInspectionReply::Frames { frames } => Ok(frames),
             other => Err(format!("unexpected profiler inspection reply: {other:?}")),
@@ -106,7 +107,7 @@ impl EditorSession {
 
     pub fn inspect_profiler_chrome_trace(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         start_frame: u64,
         end_frame: u64,
     ) -> Result<String, String> {
@@ -121,7 +122,7 @@ impl EditorSession {
 
     pub fn command_profiler_config(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         config: ProfilerConfig,
     ) -> Result<ProfilerConfig, String> {
         self.presentation.profiler.detail_level = config.detail_level;
@@ -132,12 +133,12 @@ impl EditorSession {
         }
     }
 
-    pub fn command_profiler_enabled(&mut self, target: EditorProfilerTarget, enabled: bool) -> Result<(), String> {
+    pub fn command_profiler_enabled(&mut self, target: ProfilerTarget, enabled: bool) -> Result<(), String> {
         self.command_profiler_target(target, &ProfilerInspectionCommand::SetEnabled { enabled })?;
         Ok(())
     }
 
-    pub fn command_profiler_clear(&mut self, target: EditorProfilerTarget) -> Result<(), String> {
+    pub fn command_profiler_clear(&mut self, target: ProfilerTarget) -> Result<(), String> {
         self.command_profiler_target(target, &ProfilerInspectionCommand::Clear)?;
         Ok(())
     }
@@ -145,7 +146,7 @@ impl EditorSession {
     /// Reads live Play / Remote profiler state using default summary count for the UI tick.
     pub fn tick_inspected_profiler(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         selected_frame: Option<u64>,
     ) -> Result<(ProfilerConfig, ProfilerSnapshot), String> {
         self.inspect_profiler_snapshot(target, selected_frame, DEFAULT_INSPECTION_MAX_SUMMARIES)
@@ -153,15 +154,15 @@ impl EditorSession {
 
     fn capture_profiler_target(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         query: &ProfilerInspectionQuery,
     ) -> Result<ProfilerInspectionReply, String> {
         let encoded = encode_query(query)?;
         let snapshot = match target {
-            EditorProfilerTarget::EditorViewport => {
+            ProfilerTarget::EditorViewport => {
                 return Err("EditorViewport profiler runs against the viewport WorldView.".to_owned());
             }
-            EditorProfilerTarget::PlayMode => {
+            ProfilerTarget::PlayMode => {
                 let session = self
                     .play_inspection_session()
                     .ok_or_else(|| inspection_error(target, InspectionUnavailable::NoSession))?;
@@ -172,7 +173,7 @@ impl EditorSession {
                 })
                 .map_err(|err| inspection_error(target, err))?
             }
-            EditorProfilerTarget::Remote => {
+            ProfilerTarget::Remote => {
                 let session = self
                     .remote_inspection_session()
                     .ok_or_else(|| inspection_error(target, InspectionUnavailable::NoSession))?;
@@ -189,15 +190,15 @@ impl EditorSession {
 
     fn command_profiler_target(
         &mut self,
-        target: EditorProfilerTarget,
+        target: ProfilerTarget,
         command: &ProfilerInspectionCommand,
     ) -> Result<ProfilerInspectionReply, String> {
         let encoded = encode_command(command)?;
         let snapshot = match target {
-            EditorProfilerTarget::EditorViewport => {
+            ProfilerTarget::EditorViewport => {
                 return Err("EditorViewport profiler runs against the viewport WorldView.".to_owned());
             }
-            EditorProfilerTarget::PlayMode => {
+            ProfilerTarget::PlayMode => {
                 let session = self
                     .play_inspection_session()
                     .ok_or_else(|| inspection_error(target, InspectionUnavailable::NoSession))?;
@@ -208,7 +209,7 @@ impl EditorSession {
                 })
                 .map_err(|err| inspection_error(target, err))?
             }
-            EditorProfilerTarget::Remote => {
+            ProfilerTarget::Remote => {
                 let session = self
                     .remote_inspection_session()
                     .ok_or_else(|| inspection_error(target, InspectionUnavailable::NoSession))?;
@@ -224,11 +225,11 @@ impl EditorSession {
     }
 }
 
-fn inspection_error(target: EditorProfilerTarget, unavailable: InspectionUnavailable) -> String {
+fn inspection_error(target: ProfilerTarget, unavailable: InspectionUnavailable) -> String {
     let label = match target {
-        EditorProfilerTarget::EditorViewport => "EditorViewport",
-        EditorProfilerTarget::PlayMode => "PlayMode",
-        EditorProfilerTarget::Remote => "Remote",
+        ProfilerTarget::EditorViewport => "EditorViewport",
+        ProfilerTarget::PlayMode => "PlayMode",
+        ProfilerTarget::Remote => "Remote",
     };
     format!("{label} profiler unavailable: {unavailable}")
 }

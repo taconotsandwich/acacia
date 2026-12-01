@@ -57,6 +57,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-physics3d-rapier",
  "acacia-post",
+ "acacia-profiler",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
@@ -829,6 +830,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-ecs",
  "acacia-events",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-physics2d",
@@ -1161,6 +1163,7 @@ dependencies = [
  "acacia-editor-build",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-paths",
  "acacia-script-rs",
@@ -1216,6 +1219,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-paths",
@@ -1231,6 +1235,7 @@ dependencies = [
  "toml",
  "toml_edit",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -1351,6 +1356,7 @@ dependencies = [
  "acacia-graph-editor",
  "acacia-import",
  "acacia-input",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-project",
@@ -1372,6 +1378,7 @@ dependencies = [
  "tempfile",
  "toml",
  "toml_edit",
+ "uuid",
 ]
 
 [[package]]
@@ -1540,6 +1547,7 @@ dependencies = [
  "acacia-bindgen",
  "acacia-cloth",
  "acacia-core",
+ "acacia-editor-protocol",
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-environment",
@@ -1609,6 +1617,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml",
+ "tracing",
  "uuid",
  "windows-sys 0.61.2",
 ]
@@ -1656,6 +1665,7 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "toml_edit",
+ "tracing",
  "wait-timeout",
  "wayland-client",
  "which",
@@ -1875,12 +1885,19 @@ dependencies = [
 name = "acacia-dev-fixtures"
 version = "0.1.0"
 dependencies = [
+ "acacia-asset",
  "acacia-benchmark-support",
+ "acacia-build",
+ "acacia-core",
  "acacia-dev-support",
  "acacia-file-lock",
  "acacia-gpu",
+ "acacia-import",
+ "acacia-node",
+ "acacia-paths",
  "acacia-project",
  "acacia-rhi",
+ "acacia-scripting-build",
  "acacia-shader",
  "acacia-validation",
  "serde",
@@ -2056,6 +2073,8 @@ dependencies = [
  "acacia-node",
  "acacia-paths",
  "acacia-pkg",
+ "acacia-process-supervisor",
+ "acacia-profiler",
  "acacia-project",
  "acacia-render",
  "acacia-script-fields",
@@ -2199,6 +2218,7 @@ dependencies = [
  "acacia-import",
  "acacia-input-editor",
  "acacia-navigation-core-editor",
+ "acacia-process-supervisor",
  "acacia-project",
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",
@@ -2214,6 +2234,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -2255,6 +2276,7 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-import",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-node",
  "acacia-package-editor-fixture",
@@ -2348,6 +2370,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-test-support",
  "acacia-paths",
+ "acacia-process-supervisor",
  "axum",
  "hyper",
  "hyper-util",
@@ -2359,6 +2382,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower",
+ "tracing",
 ]
 
 [[package]]
@@ -3082,8 +3106,10 @@ dependencies = [
  "acacia-model-import",
  "acacia-obj",
  "acacia-project",
+ "serde",
  "tempfile",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -3251,11 +3277,16 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-profiler",
  "linkme",
+ "postcard",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.21",
+ "tungstenite",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -3443,6 +3474,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-engine-identity",
+ "acacia-inspection",
  "arc-swap",
  "criterion",
  "dashmap",
@@ -3720,6 +3752,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-events",
  "acacia-ffi-abi",
+ "acacia-inspection",
  "acacia-loader",
  "acacia-net-derive",
  "acacia-node",
@@ -3966,12 +3999,15 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-inspection",
  "bitflags 2.13.2",
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
  "serde_json",
  "toml",
+ "uuid",
+ "web-time",
 ]
 
 [[package]]
@@ -4043,6 +4079,7 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-inspection",
  "acacia-node",
  "acacia-physics-core",
  "acacia-physics-rapier",
@@ -4103,6 +4140,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
+ "acacia-inspection",
  "acacia-node",
  "acacia-physics-core",
  "acacia-physics-rapier",
@@ -4161,6 +4199,7 @@ dependencies = [
  "acacia-node",
  "acacia-paths",
  "acacia-persistence-editor",
+ "acacia-process-supervisor",
  "acacia-project",
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",
@@ -4175,6 +4214,7 @@ dependencies = [
  "acacia-window-editor",
  "serde_json",
  "tempfile",
+ "tracing",
  "uuid",
 ]
 
@@ -4226,7 +4266,10 @@ dependencies = [
  "acacia-file-lock",
  "rustix 1.1.6",
  "serde",
+ "serde_json",
  "tempfile",
+ "tracing",
+ "tracing-subscriber",
  "windows-sys 0.61.2",
 ]
 
@@ -4777,11 +4820,13 @@ version = "0.1.0"
 dependencies = [
  "acacia-build",
  "acacia-fs",
+ "acacia-inspection",
  "acacia-process-supervisor",
  "acacia-project",
  "ctrlc",
  "tempfile",
  "thiserror 2.0.21",
+ "tungstenite",
  "wait-timeout",
 ]
 
@@ -4813,6 +4858,7 @@ dependencies = [
  "acacia-http-ffi",
  "acacia-image",
  "acacia-input",
+ "acacia-inspection",
  "acacia-light2d",
  "acacia-line",
  "acacia-loader",
@@ -4830,6 +4876,7 @@ dependencies = [
  "acacia-physics3d",
  "acacia-physics3d-rapier",
  "acacia-post",
+ "acacia-profiler",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
@@ -4914,6 +4961,7 @@ dependencies = [
  "acacia-http-ffi",
  "acacia-input",
  "acacia-input-ffi",
+ "acacia-inspection",
  "acacia-lighting2d-ffi",
  "acacia-loader",
  "acacia-material",
@@ -5014,6 +5062,7 @@ dependencies = [
  "acacia-input-core",
  "acacia-loader",
  "acacia-node",
+ "acacia-profiler",
  "acacia-script-fields",
  "acacia-script-manifest",
  "acacia-script-rs-derive",
@@ -5500,6 +5549,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tracing",
  "uuid",
 ]
 

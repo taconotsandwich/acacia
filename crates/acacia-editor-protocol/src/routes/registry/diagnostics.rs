@@ -145,14 +145,16 @@ route_group! {
         arguments: [
             ("frameId", "u64", false, "Frame number to detail; omitted selects the latest frame."),
         ],
-        result: "object { summaries: list<object { frameNumber: u64, totalUs: f64 }>, \
-                 selectedDetail: object { frameNumber: u64, totalUs: f64, \
+        result: "object { target: \"EditorViewport\" | \"PlayMode\" | \"Remote\", \
+                 summaries: list<object { frameNumber: u64, totalUs: f64 }>, \
+                 selectedFrame: object { frameNumber: u64, totalUs: f64, droppedSpans: u64, \
                  phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, \
                  lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, \
                  fixedUpdateIterations: u64 }, \
-                 systems: list<object { name: string, phase: string, durationUs: f64, threadIndex: u64 }>, \
+                 systems: list<object { name: string, phase: string, startUs: f64, \
+                 durationUs: f64, threadIndex: u64, exclusive: bool }>, \
                  spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, \
-                 counters: list<object { name: string, value: u64 }>, \
+                 counters: list<object { name: string, value: i64 }>, \
                  gauges: list<object { name: string, value: f64 }>, \
                  gpuPasses: list<object { name: string, durationUs: f64 }> } | null }",
         requirements: [],
@@ -169,13 +171,14 @@ route_group! {
         arguments: [
             ("frameId", "u64", true, "Frame number to read."),
         ],
-        result: "object { frameNumber: u64, totalUs: f64, \
+        result: "object { frameNumber: u64, totalUs: f64, droppedSpans: u64, \
                  phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, \
                  lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, \
                  fixedUpdateIterations: u64 }, \
-                 systems: list<object { name: string, phase: string, durationUs: f64, threadIndex: u64 }>, \
+                 systems: list<object { name: string, phase: string, startUs: f64, \
+                 durationUs: f64, threadIndex: u64, exclusive: bool }>, \
                  spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, \
-                 counters: list<object { name: string, value: u64 }>, \
+                 counters: list<object { name: string, value: i64 }>, \
                  gauges: list<object { name: string, value: f64 }>, \
                  gpuPasses: list<object { name: string, durationUs: f64 }> }",
         requirements: [],
@@ -192,13 +195,14 @@ route_group! {
         arguments: [
             ("range", "object { startFrame: u64, endFrame: u64 }", true, "Inclusive frame range."),
         ],
-        result: "list<object { frameNumber: u64, totalUs: f64, \
+        result: "list<object { frameNumber: u64, totalUs: f64, droppedSpans: u64, \
                  phases: object { earlyUpdateUs: f64, fixedUpdateUs: f64, updateUs: f64, \
                  lateUpdateUs: f64, preRenderUs: f64, renderUs: f64, postRenderUs: f64, \
                  fixedUpdateIterations: u64 }, \
-                 systems: list<object { name: string, phase: string, durationUs: f64, threadIndex: u64 }>, \
+                 systems: list<object { name: string, phase: string, startUs: f64, \
+                 durationUs: f64, threadIndex: u64, exclusive: bool }>, \
                  spans: list<object { name: string, startUs: f64, durationUs: f64, depth: u64, threadId: u64 }>, \
-                 counters: list<object { name: string, value: u64 }>, \
+                 counters: list<object { name: string, value: i64 }>, \
                  gauges: list<object { name: string, value: f64 }>, \
                  gpuPasses: list<object { name: string, durationUs: f64 }> }>",
         requirements: [],

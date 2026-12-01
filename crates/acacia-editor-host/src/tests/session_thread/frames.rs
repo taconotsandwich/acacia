@@ -195,7 +195,7 @@ fn profiler_update(newest: u64) -> ProfilerPanelUpdate {
                 .collect(),
             selected_frame: None,
         },
-        target: acacia_editor::presentation::EditorProfilerTarget::EditorViewport,
+        target: ProfilerTarget::EditorViewport,
         config: acacia_profiler::ProfilerConfig {
             enabled: true,
             ..acacia_profiler::ProfilerConfig::default()

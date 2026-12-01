@@ -577,6 +577,7 @@ public sealed partial class EditorApiSurfaceTests
             {
               "frameNumber": 9,
               "totalUs": 2500.0,
+              "droppedSpans": 0,
               "phases": {
                 "earlyUpdateUs": 100.0,
                 "fixedUpdateUs": 0.0,
@@ -588,7 +589,14 @@ public sealed partial class EditorApiSurfaceTests
                 "fixedUpdateIterations": 1
               },
               "systems": [
-                { "name": "render", "phase": "Render", "durationUs": 500.0, "threadIndex": 0 }
+                {
+                  "name": "render",
+                  "phase": "Render",
+                  "startUs": 100.0,
+                  "durationUs": 500.0,
+                  "threadIndex": 0,
+                  "exclusive": false
+                }
               ],
               "spans": [
                 { "name": "frame", "startUs": 0.0, "durationUs": 2500.0, "depth": 0, "threadId": 1 }
@@ -607,8 +615,9 @@ public sealed partial class EditorApiSurfaceTests
         transport.ResponsesByApi["Acacia.Editor.Diagnostics.EditorProfiler.GetSnapshot"] = $$"""
             {
               "value": {
+                "target": "PlayMode",
                 "summaries": [{ "frameNumber": 9, "totalUs": 2500.0 }],
-                "selectedDetail": {{frameJson}}
+                "selectedFrame": {{frameJson}}
               },
               "error": null,
               "message": "",
@@ -640,10 +649,11 @@ public sealed partial class EditorApiSurfaceTests
             EditorProfiler.Config = cfg;
 
             var snap = EditorProfiler.GetSnapshot(9);
+            Assert.Equal(ProfilerTarget.PlayMode, snap.Target);
             Assert.Single(snap.Summaries);
-            Assert.NotNull(snap.SelectedDetail);
-            Assert.Equal(42UL, snap.SelectedDetail!.Counters[0].Value);
-            Assert.Equal(60.0, snap.SelectedDetail.Gauges[0].Value);
+            Assert.NotNull(snap.SelectedFrame);
+            Assert.Equal(42L, snap.SelectedFrame!.Counters[0].Value);
+            Assert.Equal(60.0, snap.SelectedFrame.Gauges[0].Value);
 
             var frame = EditorProfiler.GetFrame(9);
             Assert.Equal("render", frame.Systems[0].Name);

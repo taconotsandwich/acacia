@@ -3,13 +3,16 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, ProfilerStateRes};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
-use acacia_inspection::{InspectionRegistry, InspectionReply, InspectionRequest, InspectionTransport, PlaySessionId};
+use acacia_inspection::{
+    InspectToken, InspectionRegistry, InspectionReply, InspectionRequest, InspectionTransport, PlaySessionId,
+    RemoteInspectConfig, RemoteInspectionServer,
+};
 use acacia_node::NodeFile;
-use acacia_profiler::{FrameRecord, PhaseTimings, SystemTiming};
+use acacia_profiler::{CounterRecord, GaugeRecord, PhaseTimings, ProfilerFrame, ProfilerTarget, SystemTiming};
 
 use crate::{
     play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport},
-    presentation::{EditorProfilerTarget, ProfilerView},
+    presentation::ProfilerView,
     session::EditorSession,
 };
 
@@ -30,17 +33,28 @@ impl InspectedApp {
         {
             let state = &mut app.world.resource_mut::<ProfilerStateRes>().0;
             for &frame in seed_frames {
-                state.push(FrameRecord {
+                state.push(ProfilerFrame {
                     frame_number: frame,
                     total_us: 2_000.0 + frame as f64 * 100.0,
+                    dropped_spans: 0,
                     phases: PhaseTimings::default(),
                     systems: vec![SystemTiming {
                         name: format!("sys_{frame}"),
                         phase: "Update".to_owned(),
+                        start_us: 0.0,
                         duration_us: 500.0,
                         thread_index: 0,
+                        exclusive: false,
                     }],
                     spans: vec![],
+                    counters: vec![CounterRecord {
+                        name: "entities".to_owned(),
+                        value: frame as i64,
+                    }],
+                    gauges: vec![GaugeRecord {
+                        name: "fps".to_owned(),
+                        value: 60.0,
+                    }],
                     gpu_passes: vec![],
                 });
             }
@@ -173,25 +187,25 @@ fn profiler_view_auto_switches_on_play_and_respects_pin_and_remote() {
     let mut view = ProfilerView::default();
     view.select_frame(99);
     assert!(view.auto_switch_play(true));
-    assert_eq!(view.target, EditorProfilerTarget::PlayMode);
+    assert_eq!(view.target, ProfilerTarget::PlayMode);
     assert_eq!(view.selected, None, "switching to Play clears stale Edit selection");
 
     view.select_frame(5);
     assert!(view.auto_switch_play(false));
-    assert_eq!(view.target, EditorProfilerTarget::EditorViewport);
+    assert_eq!(view.target, ProfilerTarget::EditorViewport);
     assert_eq!(view.selected, None, "switching back to Edit clears Play selection");
 
-    view.set_target(EditorProfilerTarget::EditorViewport, true);
+    view.set_target(ProfilerTarget::EditorViewport, true);
     view.select_frame(7);
     assert!(!view.auto_switch_play(true));
-    assert_eq!(view.target, EditorProfilerTarget::EditorViewport);
+    assert_eq!(view.target, ProfilerTarget::EditorViewport);
     assert_eq!(view.selected, Some(7));
 
-    view.set_target(EditorProfilerTarget::Remote, true);
+    view.set_target(ProfilerTarget::Remote, true);
     assert!(!view.auto_switch_play(true));
-    assert_eq!(view.target, EditorProfilerTarget::Remote);
+    assert_eq!(view.target, ProfilerTarget::Remote);
     assert!(!view.auto_switch_play(false));
-    assert_eq!(view.target, EditorProfilerTarget::Remote);
+    assert_eq!(view.target, ProfilerTarget::Remote);
 }
 
 #[test]
@@ -206,12 +220,20 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
     assert_eq!(target.value.unwrap().as_str(), Some("EditorViewport"));
 
     host.session.enter_play_mode().unwrap();
-    assert_eq!(host.session.profiler_target(), EditorProfilerTarget::PlayMode);
+    assert_eq!(host.session.profiler_target(), ProfilerTarget::PlayMode);
 
     let play_snap = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT));
     assert!(play_snap.is_success(), "{play_snap:?}");
-    let summaries = list(&obj(play_snap.value.as_ref().unwrap())["summaries"]);
+    let snap_obj = obj(play_snap.value.as_ref().unwrap());
+    assert_eq!(snap_obj["target"].as_str(), Some("PlayMode"));
+    let summaries = list(&snap_obj["summaries"]);
     assert_eq!(summaries.len(), 2);
+    let selected = obj(&snap_obj["selectedFrame"]);
+    assert_eq!(
+        list(&selected["counters"])[0],
+        object([("name", "entities".into()), ("value", EditorHostValue::I64(11))])
+    );
+    assert_eq!(obj(&list(&selected["gauges"])[0])["name"].as_str(), Some("fps"));
 
     let cfg = object([
         ("enabled", true.into()),
@@ -281,4 +303,56 @@ fn profiler_routes_switch_targets_and_inspect_play_and_remote() {
     let disconnected = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT));
     assert!(!disconnected.is_success());
     let _ = EditorHostValue::Null;
+}
+
+#[test]
+fn default_remote_connector_shares_live_tcp_session_across_profiler_and_play_routes() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    let mut inspected = InspectedApp::new(&[500, 501]);
+    let session_id = inspected.session.expect("seeded remote session");
+    let config = RemoteInspectConfig::new("127.0.0.1:0".parse().unwrap(), InspectToken::generate());
+    let server = RemoteInspectionServer::bind(config, session_id, inspected.registry).expect("bind remote server");
+    let announcement = server.endpoint_announcement();
+    let stop = Arc::new(AtomicBool::new(false));
+    let pump_stop = Arc::clone(&stop);
+    let pump_server = server.clone();
+    let pump_handle = std::thread::spawn(move || {
+        while !pump_stop.load(Ordering::Relaxed) {
+            pump_server.drain(&mut inspected.app.world, 501);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+
+    let mut state = crate::state::EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    host.session
+        .connect_remote_inspection(&announcement)
+        .expect("default TCP connector dials RemoteInspectionServer");
+    assert!(host.session.is_remote_inspection_connected());
+    assert_eq!(host.session.remote_inspection_session(), Some(session_id));
+
+    let switch = host.dispatch(
+        EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_TARGET).with_argument("value", "Remote".into()),
+    );
+    assert_eq!(switch.value.unwrap().as_str(), Some("Remote"));
+
+    let snap = host.dispatch(EditorHostRequest::new(api::DIAGNOSTICS_EDITOR_PROFILER_GET_SNAPSHOT));
+    assert!(snap.is_success(), "{snap:?}");
+    let snap_obj = obj(snap.value.as_ref().unwrap());
+    assert_eq!(snap_obj["target"].as_str(), Some("Remote"));
+    assert_eq!(obj(&snap_obj["selectedFrame"])["frameNumber"].as_u64(), Some(501));
+
+    let shared_session = host.dispatch(EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION));
+    assert_eq!(
+        obj(shared_session.value.as_ref().unwrap())["session"].as_str(),
+        Some(session_id.to_string().as_str())
+    );
+
+    host.session.disconnect_remote_inspection();
+    stop.store(true, Ordering::Relaxed);
+    server.shutdown();
+    pump_handle.join().expect("join remote pump thread");
 }

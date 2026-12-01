@@ -4,11 +4,13 @@
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::DiagnosticsRoute,
 };
-use acacia_profiler::{DetailLevel, FrameDetail, FrameSummary, PhaseTimings, ProfilerConfig, ProfilerSnapshot};
+use acacia_profiler::{
+    PhaseTimings, ProfilerConfig, ProfilerDetailLevel, ProfilerFrame, ProfilerFrameSummary, ProfilerSnapshot,
+    ProfilerTarget,
+};
 
 use crate::{
     host::{object, object_bool_field, queries::session as snapshot_queries, u64_arg},
-    presentation::EditorProfilerTarget,
     session::EditorSession,
 };
 
@@ -31,20 +33,18 @@ pub fn dispatch_session(
     }
 }
 
-pub fn profiler_target_value(target: EditorProfilerTarget) -> EditorHostValue {
+pub fn profiler_target_value(target: ProfilerTarget) -> EditorHostValue {
     EditorHostValue::String(
         match target {
-            EditorProfilerTarget::EditorViewport => "EditorViewport",
-            EditorProfilerTarget::PlayMode => "PlayMode",
-            EditorProfilerTarget::Remote => "Remote",
+            ProfilerTarget::EditorViewport => "EditorViewport",
+            ProfilerTarget::PlayMode => "PlayMode",
+            ProfilerTarget::Remote => "Remote",
         }
         .to_owned(),
     )
 }
 
-pub fn parse_profiler_target_arg(
-    request: &EditorHostRequest,
-) -> Result<Option<EditorProfilerTarget>, EditorHostResponse> {
+pub fn parse_profiler_target_arg(request: &EditorHostRequest) -> Result<Option<ProfilerTarget>, EditorHostResponse> {
     let Some(raw) = request.arguments.get("value") else {
         return Ok(None);
     };
@@ -59,10 +59,10 @@ pub fn parse_profiler_target_arg(
     };
     let parsed = match name.trim() {
         "EditorViewport" | "editorViewport" | "editor_viewport" | "Viewport" | "viewport" => {
-            EditorProfilerTarget::EditorViewport
+            ProfilerTarget::EditorViewport
         }
-        "PlayMode" | "playMode" | "play_mode" | "Play" | "play" => EditorProfilerTarget::PlayMode,
-        "Remote" | "remote" => EditorProfilerTarget::Remote,
+        "PlayMode" | "playMode" | "play_mode" | "Play" | "play" => ProfilerTarget::PlayMode,
+        "Remote" | "remote" => ProfilerTarget::Remote,
         other => {
             return Err(invalid_arg(
                 request,
@@ -73,19 +73,19 @@ pub fn parse_profiler_target_arg(
     Ok(Some(parsed))
 }
 
-pub fn detail_level_label(level: DetailLevel) -> &'static str {
+pub fn detail_level_label(level: ProfilerDetailLevel) -> &'static str {
     match level {
-        DetailLevel::Minimal => "Minimal",
-        DetailLevel::Standard => "Standard",
-        DetailLevel::Detailed => "Detailed",
+        ProfilerDetailLevel::Minimal => "Minimal",
+        ProfilerDetailLevel::Standard => "Standard",
+        ProfilerDetailLevel::Detailed => "Detailed",
     }
 }
 
-pub fn parse_detail_level(name: &str) -> Option<DetailLevel> {
+pub fn parse_detail_level(name: &str) -> Option<ProfilerDetailLevel> {
     match name.trim() {
-        "Minimal" | "minimal" => Some(DetailLevel::Minimal),
-        "Standard" | "standard" => Some(DetailLevel::Standard),
-        "Detailed" | "detailed" => Some(DetailLevel::Detailed),
+        "Minimal" | "minimal" => Some(ProfilerDetailLevel::Minimal),
+        "Standard" | "standard" => Some(ProfilerDetailLevel::Standard),
+        "Detailed" | "detailed" => Some(ProfilerDetailLevel::Detailed),
         _ => None,
     }
 }
@@ -231,27 +231,29 @@ pub fn phase_timings_value(phases: &PhaseTimings) -> EditorHostValue {
     ])
 }
 
-pub fn frame_summary_value(summary: &FrameSummary) -> EditorHostValue {
+pub fn frame_summary_value(summary: &ProfilerFrameSummary) -> EditorHostValue {
     object([
         ("frameNumber", summary.frame_number.into()),
         ("totalUs", EditorHostValue::F64(summary.total_us)),
     ])
 }
 
-pub fn frame_detail_value(detail: &FrameDetail) -> EditorHostValue {
-    let systems = detail
+pub fn profiler_frame_value(frame: &ProfilerFrame) -> EditorHostValue {
+    let systems = frame
         .systems
         .iter()
         .map(|sys| {
             object([
                 ("name", sys.name.clone().into()),
                 ("phase", sys.phase.clone().into()),
+                ("startUs", EditorHostValue::F64(sys.start_us)),
                 ("durationUs", EditorHostValue::F64(sys.duration_us)),
                 ("threadIndex", (sys.thread_index as u64).into()),
+                ("exclusive", sys.exclusive.into()),
             ])
         })
         .collect();
-    let spans = detail
+    let spans = frame
         .spans
         .iter()
         .map(|span| {
@@ -264,10 +266,27 @@ pub fn frame_detail_value(detail: &FrameDetail) -> EditorHostValue {
             ])
         })
         .collect();
-    // WAVE-MERGE(lane-1): map `detail.counters` and `detail.gauges` once Lane 1 adds them to `FrameDetail`.
-    let counters: Vec<EditorHostValue> = Vec::new();
-    let gauges: Vec<EditorHostValue> = Vec::new();
-    let gpu_passes = detail
+    let counters = frame
+        .counters
+        .iter()
+        .map(|counter| {
+            object([
+                ("name", counter.name.clone().into()),
+                ("value", EditorHostValue::I64(counter.value)),
+            ])
+        })
+        .collect();
+    let gauges = frame
+        .gauges
+        .iter()
+        .map(|gauge| {
+            object([
+                ("name", gauge.name.clone().into()),
+                ("value", EditorHostValue::F64(gauge.value)),
+            ])
+        })
+        .collect();
+    let gpu_passes = frame
         .gpu_passes
         .iter()
         .map(|pass| {
@@ -278,9 +297,10 @@ pub fn frame_detail_value(detail: &FrameDetail) -> EditorHostValue {
         })
         .collect();
     object([
-        ("frameNumber", detail.frame_number.into()),
-        ("totalUs", EditorHostValue::F64(detail.total_us)),
-        ("phases", phase_timings_value(&detail.phases)),
+        ("frameNumber", frame.frame_number.into()),
+        ("totalUs", EditorHostValue::F64(frame.total_us)),
+        ("droppedSpans", u64::from(frame.dropped_spans).into()),
+        ("phases", phase_timings_value(&frame.phases)),
         ("systems", EditorHostValue::List(systems)),
         ("spans", EditorHostValue::List(spans)),
         ("counters", EditorHostValue::List(counters)),
@@ -291,13 +311,14 @@ pub fn frame_detail_value(detail: &FrameDetail) -> EditorHostValue {
 
 pub fn profiler_snapshot_value(snapshot: &ProfilerSnapshot) -> EditorHostValue {
     let summaries = snapshot.summaries.iter().map(frame_summary_value).collect();
-    let detail = snapshot
-        .selected_detail
+    let selected = snapshot
+        .selected_frame
         .as_ref()
-        .map_or(EditorHostValue::Null, frame_detail_value);
+        .map_or(EditorHostValue::Null, profiler_frame_value);
     object([
+        ("target", profiler_target_value(snapshot.target)),
         ("summaries", EditorHostValue::List(summaries)),
-        ("selectedDetail", detail),
+        ("selectedFrame", selected),
     ])
 }
 
@@ -315,24 +336,22 @@ fn target_route(session: &mut EditorSession, request: &EditorHostRequest) -> Edi
 fn config_route(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
     let target = session.profiler_target();
     let current = match target {
-        EditorProfilerTarget::EditorViewport => session.headless_profiler_config().clone(),
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => {
-            match session.inspect_profiler_config(target) {
-                Ok(config) => config,
-                Err(error) => return state_error(error),
-            }
-        }
+        ProfilerTarget::EditorViewport => session.headless_profiler_config().clone(),
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => match session.inspect_profiler_config(target) {
+            Ok(config) => config,
+            Err(error) => return state_error(error),
+        },
     };
     let next = match parse_config_patch_arg(request, current.clone()) {
         Ok(next) => next,
         Err(response) => return response,
     };
     let effective = match (target, next) {
-        (EditorProfilerTarget::EditorViewport, Some(cfg)) => {
+        (ProfilerTarget::EditorViewport, Some(cfg)) => {
             session.set_headless_profiler_config(cfg.clone());
             cfg
         }
-        (EditorProfilerTarget::EditorViewport, None) => current,
+        (ProfilerTarget::EditorViewport, None) => current,
         (_, Some(cfg)) => match session.command_profiler_config(target, cfg) {
             Ok(applied) => applied,
             Err(error) => return state_error(error),
@@ -349,11 +368,12 @@ fn snapshot_route(session: &mut EditorSession, request: &EditorHostRequest) -> E
     };
     let target = session.profiler_target();
     let snapshot = match target {
-        EditorProfilerTarget::EditorViewport => ProfilerSnapshot {
+        ProfilerTarget::EditorViewport => ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: Vec::new(),
-            selected_detail: None,
+            selected_frame: None,
         },
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => {
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => {
             match session.inspect_profiler_snapshot(target, frame_id, 240) {
                 Ok((_, snap)) => snap,
                 Err(error) => return state_error(error),
@@ -370,14 +390,12 @@ fn get_frame_route(session: &mut EditorSession, request: &EditorHostRequest) -> 
     };
     let target = session.profiler_target();
     match target {
-        EditorProfilerTarget::EditorViewport => not_found(frame_id),
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => {
-            match session.inspect_profiler_frame(target, frame_id) {
-                Ok(Some(detail)) => EditorHostResponse::success(Some(frame_detail_value(&detail))),
-                Ok(None) => not_found(frame_id),
-                Err(error) => state_error(error),
-            }
-        }
+        ProfilerTarget::EditorViewport => not_found(frame_id),
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => match session.inspect_profiler_frame(target, frame_id) {
+            Ok(Some(detail)) => EditorHostResponse::success(Some(profiler_frame_value(&detail))),
+            Ok(None) => not_found(frame_id),
+            Err(error) => state_error(error),
+        },
     }
 }
 
@@ -390,8 +408,8 @@ fn get_frames_route(session: &mut EditorSession, request: &EditorHostRequest) ->
     };
     let target = session.profiler_target();
     let frames = match target {
-        EditorProfilerTarget::EditorViewport => Vec::new(),
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => {
+        ProfilerTarget::EditorViewport => Vec::new(),
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => {
             match session.inspect_profiler_frames(target, start, end) {
                 Ok(list) => list,
                 Err(error) => return state_error(error),
@@ -399,15 +417,15 @@ fn get_frames_route(session: &mut EditorSession, request: &EditorHostRequest) ->
         }
     };
     EditorHostResponse::success(Some(EditorHostValue::List(
-        frames.iter().map(frame_detail_value).collect(),
+        frames.iter().map(profiler_frame_value).collect(),
     )))
 }
 
 fn clear_route(session: &mut EditorSession) -> EditorHostResponse {
     let target = session.profiler_target();
     match target {
-        EditorProfilerTarget::EditorViewport => EditorHostResponse::success(None),
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => match session.command_profiler_clear(target) {
+        ProfilerTarget::EditorViewport => EditorHostResponse::success(None),
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => match session.command_profiler_clear(target) {
             Ok(()) => EditorHostResponse::success(None),
             Err(error) => state_error(error),
         },
@@ -417,18 +435,16 @@ fn clear_route(session: &mut EditorSession) -> EditorHostResponse {
 fn set_enabled_route(session: &mut EditorSession, enabled: bool, _msg: &str) -> EditorHostResponse {
     let target = session.profiler_target();
     match target {
-        EditorProfilerTarget::EditorViewport => {
+        ProfilerTarget::EditorViewport => {
             let mut cfg = session.headless_profiler_config().clone();
             cfg.enabled = enabled;
             session.set_headless_profiler_config(cfg);
             EditorHostResponse::success(None)
         }
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => {
-            match session.command_profiler_enabled(target, enabled) {
-                Ok(()) => EditorHostResponse::success(None),
-                Err(error) => state_error(error),
-            }
-        }
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => match session.command_profiler_enabled(target, enabled) {
+            Ok(()) => EditorHostResponse::success(None),
+            Err(error) => state_error(error),
+        },
     }
 }
 
@@ -440,8 +456,8 @@ fn export_trace_route(session: &mut EditorSession, request: &EditorHostRequest) 
     };
     let target = session.profiler_target();
     let trace = match target {
-        EditorProfilerTarget::EditorViewport => "[]".to_owned(),
-        EditorProfilerTarget::PlayMode | EditorProfilerTarget::Remote => {
+        ProfilerTarget::EditorViewport => "[]".to_owned(),
+        ProfilerTarget::PlayMode | ProfilerTarget::Remote => {
             match session.inspect_profiler_chrome_trace(target, start, end) {
                 Ok(json) => json,
                 Err(error) => return state_error(error),

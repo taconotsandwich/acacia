@@ -29,7 +29,7 @@ pub struct EditorSurfaceMetrics {
 #[derive(Clone, Debug)]
 pub struct ProfilerPanelUpdate {
     pub snapshot: ProfilerSnapshot,
-    pub target: acacia_editor::presentation::EditorProfilerTarget,
+    pub target: acacia_profiler::ProfilerTarget,
     pub config: acacia_profiler::ProfilerConfig,
     pub follow_live: bool,
     pub enabled: bool,
@@ -42,10 +42,11 @@ impl Default for ProfilerPanelUpdate {
     fn default() -> Self {
         Self {
             snapshot: ProfilerSnapshot {
+                target: acacia_profiler::ProfilerTarget::EditorViewport,
                 summaries: Vec::new(),
-                selected_detail: None,
+                selected_frame: None,
             },
-            target: acacia_editor::presentation::EditorProfilerTarget::EditorViewport,
+            target: acacia_profiler::ProfilerTarget::EditorViewport,
             config: acacia_profiler::ProfilerConfig::default(),
             follow_live: true,
             enabled: false,
@@ -99,7 +100,7 @@ impl RenderCoordinator {
         let profiling = viewport_config.enabled;
         let profiler_drives_render = viewport_visible
             && profiler_visible
-            && active_target == acacia_editor::presentation::EditorProfilerTarget::EditorViewport
+            && active_target == acacia_profiler::ProfilerTarget::EditorViewport
             && profiling
             && session.presentation().profiler.follow_live;
         let stepping = play_should_step_state(session.play_session_state());
@@ -187,10 +188,10 @@ impl RenderCoordinator {
                 )
             };
             match target {
-                acacia_editor::presentation::EditorProfilerTarget::EditorViewport => {
+                acacia_profiler::ProfilerTarget::EditorViewport => {
                     let snapshot = self.profiler_snapshot(selected);
                     let (counters, gauges) = crate::profiler_metrics_projection::extract_counters_and_gauges(
-                        snapshot.selected_detail.as_ref(),
+                        snapshot.selected_frame.as_ref(),
                     );
                     ProfilerPanelUpdate {
                         snapshot,
@@ -203,12 +204,11 @@ impl RenderCoordinator {
                         target_note: None,
                     }
                 }
-                acacia_editor::presentation::EditorProfilerTarget::PlayMode
-                | acacia_editor::presentation::EditorProfilerTarget::Remote => {
+                acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => {
                     match session.tick_inspected_profiler(target, selected) {
                         Ok((config, snapshot)) => {
                             let (counters, gauges) = crate::profiler_metrics_projection::extract_counters_and_gauges(
-                                snapshot.selected_detail.as_ref(),
+                                snapshot.selected_frame.as_ref(),
                             );
                             ProfilerPanelUpdate {
                                 snapshot,
@@ -223,8 +223,9 @@ impl RenderCoordinator {
                         }
                         Err(note) => ProfilerPanelUpdate {
                             snapshot: ProfilerSnapshot {
+                                target,
                                 summaries: Vec::new(),
-                                selected_detail: None,
+                                selected_frame: None,
                             },
                             target,
                             config: acacia_profiler::ProfilerConfig {

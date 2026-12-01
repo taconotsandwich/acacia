@@ -8,12 +8,11 @@ use acacia_app::{App, ProfilerPlugin, ProfilerStateRes};
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::panels::PROFILER;
 use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
-use acacia_editor::presentation::EditorProfilerTarget;
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_inspection::{InspectionRegistry, InspectionReply, InspectionRequest, InspectionTransport, PlaySessionId};
 use acacia_node::NodeFile;
-use acacia_profiler::{DetailLevel, FrameRecord, PhaseTimings};
+use acacia_profiler::{PhaseTimings, ProfilerDetailLevel, ProfilerFrame, ProfilerTarget};
 
 use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::render_coordinator::tick::EditorSurfaceMetrics;
@@ -34,12 +33,15 @@ impl InspectedTarget {
         let registry = InspectionRegistry::from_linked();
         let mut app = App::new();
         registry.prepare(&mut app);
-        app.world.resource_mut::<ProfilerStateRes>().0.push(FrameRecord {
+        app.world.resource_mut::<ProfilerStateRes>().0.push(ProfilerFrame {
             frame_number: frame,
             total_us: 3_500.0,
+            dropped_spans: 0,
             phases: PhaseTimings::default(),
             systems: vec![],
             spans: vec![],
+            counters: vec![],
+            gauges: vec![],
             gpu_passes: vec![],
         });
         Self {
@@ -170,12 +172,15 @@ fn viewport_with_profiler(frame_number: u64) -> TestWorldView {
     view.reload_world(&world_file).unwrap();
     let mut app = App::new();
     app.add_plugin(ProfilerPlugin);
-    app.world.resource_mut::<ProfilerStateRes>().0.push(FrameRecord {
+    app.world.resource_mut::<ProfilerStateRes>().0.push(ProfilerFrame {
         frame_number,
         total_us: 1_250.0,
+        dropped_spans: 0,
         phases: PhaseTimings::default(),
         systems: vec![],
         spans: vec![],
+        counters: vec![],
+        gauges: vec![],
         gpu_passes: vec![],
     });
     if let Some(world) = view.world_mut() {
@@ -222,8 +227,8 @@ fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
         Instant::now(),
     );
     let edit_profiler = edit_tick.profiler.unwrap();
-    assert_eq!(edit_profiler.target, EditorProfilerTarget::EditorViewport);
-    assert_eq!(edit_profiler.snapshot.selected_detail.unwrap().frame_number, 11);
+    assert_eq!(edit_profiler.target, ProfilerTarget::EditorViewport);
+    assert_eq!(edit_profiler.snapshot.selected_frame.unwrap().frame_number, 11);
 
     session.enter_play_mode().unwrap();
     let published = session.publish_snapshot();
@@ -236,8 +241,8 @@ fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
         Instant::now(),
     );
     let play_profiler = play_tick.profiler.unwrap();
-    assert_eq!(play_profiler.target, EditorProfilerTarget::PlayMode);
-    assert_eq!(play_profiler.snapshot.selected_detail.unwrap().frame_number, 77);
+    assert_eq!(play_profiler.target, ProfilerTarget::PlayMode);
+    assert_eq!(play_profiler.snapshot.selected_frame.unwrap().frame_number, 77);
 
     session.exit_play_mode().unwrap();
     let published = session.publish_snapshot();
@@ -250,10 +255,10 @@ fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
         Instant::now(),
     );
     let returned = returned_tick.profiler.unwrap();
-    assert_eq!(returned.target, EditorProfilerTarget::EditorViewport);
-    assert_eq!(returned.snapshot.selected_detail.unwrap().frame_number, 11);
+    assert_eq!(returned.target, ProfilerTarget::EditorViewport);
+    assert_eq!(returned.snapshot.selected_frame.unwrap().frame_number, 11);
 
-    session.set_profiler_target(EditorProfilerTarget::Remote);
+    session.set_profiler_target(ProfilerTarget::Remote);
     let published = session.publish_snapshot();
     let remote_tick = render.tick_visible(
         &mut session,
@@ -264,8 +269,8 @@ fn render_tick_switches_profiler_sources_across_viewport_play_and_remote() {
         Instant::now(),
     );
     let remote_profiler = remote_tick.profiler.unwrap();
-    assert_eq!(remote_profiler.target, EditorProfilerTarget::Remote);
-    assert_eq!(remote_profiler.snapshot.selected_detail.unwrap().frame_number, 333);
+    assert_eq!(remote_profiler.target, ProfilerTarget::Remote);
+    assert_eq!(remote_profiler.snapshot.selected_frame.unwrap().frame_number, 333);
 }
 
 #[test]
@@ -306,7 +311,7 @@ fn live_services_dispatch_editor_profiler_routes_on_viewport() {
         acacia_editor_protocol::EditorHostValue::Object(map) => map,
         other => panic!("expected object: {other:?}"),
     };
-    let selected = match map.get("selectedDetail") {
+    let selected = match map.get("selectedFrame") {
         Some(acacia_editor_protocol::EditorHostValue::Object(detail)) => detail,
         other => panic!("expected detail: {other:?}"),
     };
@@ -320,6 +325,9 @@ fn live_services_dispatch_editor_profiler_routes_on_viewport() {
     assert!(resume.is_success());
     assert!(services.render().profiler_config().enabled);
 
-    services.set_profiler_detail_level(DetailLevel::Detailed);
-    assert_eq!(services.render().profiler_config().detail_level, DetailLevel::Detailed);
+    services.set_profiler_detail_level(ProfilerDetailLevel::Detailed);
+    assert_eq!(
+        services.render().profiler_config().detail_level,
+        ProfilerDetailLevel::Detailed
+    );
 }

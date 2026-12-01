@@ -131,6 +131,7 @@ fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &Ato
         // In a group of its own, so stopping it stops whatever it launched. It
         // has no terminal to read from there.
         let mut command = command();
+        acacia_process_supervisor::propagate_trace_env(&mut command);
         let (mut child, containment) = ProcessContainment::spawn(command.stdin(Stdio::null()))
             .map_err(|error| CliError::Other(error.to_string()))?;
         let mut running = true;

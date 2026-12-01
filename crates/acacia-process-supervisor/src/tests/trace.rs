@@ -1,12 +1,16 @@
-use std::{ffi::OsStr, fs, process::Command, thread, time::Duration};
+use std::{ffi::OsStr, fs, process::Command, sync::Mutex, thread, time::Duration};
 
 use serde_json::Value;
 use tracing_subscriber::layer::SubscriberExt;
 
+#[cfg(unix)]
+use crate::LineChannel;
 use crate::{
     TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, TraceWriterLayer, finalize_trace, propagate_trace_env,
     trace_env::{clear_active_trace_env_if_matches, set_active_trace_env},
 };
+
+static TRACE_ENV_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 #[test]
 fn trace_writer_layer_emits_chrome_duration_events_and_finalizes() {
@@ -60,6 +64,7 @@ fn trace_writer_layer_emits_chrome_duration_events_and_finalizes() {
 
 #[test]
 fn propagate_trace_env_injects_and_respects_explicit_overrides() {
+    let _guard = TRACE_ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().unwrap();
     let trace_path = dir.path().join("trace.json");
     set_active_trace_env(trace_path.clone(), 42_000_000);
@@ -95,4 +100,25 @@ fn propagate_trace_env_injects_and_respects_explicit_overrides() {
     assert!(!override_envs.iter().any(|(k, _)| k == TRACE_EPOCH_NS_ENV));
 
     clear_active_trace_env_if_matches(&trace_path);
+}
+
+#[test]
+#[cfg(unix)]
+fn line_channel_spawn_propagates_active_trace_env() {
+    let _guard = TRACE_ENV_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let trace_path = dir.path().join("channel.trace.json");
+    set_active_trace_env(trace_path.clone(), 99_000_000);
+
+    let mut command = Command::new("/bin/sh");
+    command
+        .arg("-c")
+        .arg("IFS= read -r _; printf '%s|%s\\n' \"$ACACIA_TRACE_OUT\" \"$ACACIA_TRACE_EPOCH_NS\"");
+    let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(2)).unwrap();
+    let (reply, open) = channel.exchange("ping\n".to_owned()).unwrap();
+    assert!(open);
+    let _ = channel.close(None).unwrap();
+
+    clear_active_trace_env_if_matches(&trace_path);
+    assert_eq!(reply, format!("{}|99000000\n", trace_path.display()));
 }

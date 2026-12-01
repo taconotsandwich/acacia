@@ -451,8 +451,10 @@ internal static partial class NativeEditorHostWire
         return new SystemTiming(
             RequiredString(fields, "name"),
             RequiredString(fields, "phase"),
+            RequiredF64(fields, "startUs"),
             RequiredF64(fields, "durationUs"),
-            checked((int)RequiredU64(fields, "threadIndex")));
+            checked((int)RequiredU64(fields, "threadIndex")),
+            RequiredBool(fields, "exclusive"));
     }
 
     private static SpanRecord SpanRecordValue(EditorHostWireValue value)
@@ -471,7 +473,7 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new CounterRecord(
             RequiredString(fields, "name"),
-            RequiredU64(fields, "value"));
+            RequiredI64(fields, "value"));
     }
 
     private static GaugeRecord GaugeRecordValue(EditorHostWireValue value)
@@ -504,6 +506,7 @@ internal static partial class NativeEditorHostWire
         return new ProfilerFrame(
             RequiredU64(fields, "frameNumber"),
             RequiredF64(fields, "totalUs"),
+            checked((uint)RequiredU64(fields, "droppedSpans")),
             PhaseTimingsValue(RequiredValue(fields, "phases")),
             RequiredList(fields, "systems").Select(SystemTimingValue).ToArray(),
             RequiredList(fields, "spans").Select(SpanRecordValue).ToArray(),
@@ -515,12 +518,13 @@ internal static partial class NativeEditorHostWire
     private static ProfilerSnapshot ProfilerSnapshotValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
+        var target = RequiredEnum<ProfilerTarget>(fields, "target");
         var summaries = RequiredList(fields, "summaries").Select(ProfilerFrameSummaryValue).ToArray();
-        var selected = fields.TryGetValue("selectedDetail", out var detail)
-            && detail.Kind != EditorHostWireValueKind.Null
-            ? ProfilerFrameValue(detail)
+        var selected = fields.TryGetValue("selectedFrame", out var frame)
+            && frame.Kind != EditorHostWireValueKind.Null
+            ? ProfilerFrameValue(frame)
             : null;
-        return new ProfilerSnapshot(summaries, selected);
+        return new ProfilerSnapshot(target, summaries, selected);
     }
 
     private static EnginePackageState EnginePackageStateValue(EditorHostWireValue value)

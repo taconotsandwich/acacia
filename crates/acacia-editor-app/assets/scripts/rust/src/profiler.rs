@@ -143,8 +143,14 @@ impl Profiler {
             ("profiler-target-play", target == ProfilerTarget::PlayMode),
             ("profiler-target-remote", target == ProfilerTarget::Remote),
             ("profiler-detail-minimal", detail_level == ProfilerDetailLevel::Minimal),
-            ("profiler-detail-standard", detail_level == ProfilerDetailLevel::Standard),
-            ("profiler-detail-detailed", detail_level == ProfilerDetailLevel::Detailed),
+            (
+                "profiler-detail-standard",
+                detail_level == ProfilerDetailLevel::Standard,
+            ),
+            (
+                "profiler-detail-detailed",
+                detail_level == ProfilerDetailLevel::Detailed,
+            ),
         ] {
             text(commands, document, binding, if active { "active" } else { "" });
         }

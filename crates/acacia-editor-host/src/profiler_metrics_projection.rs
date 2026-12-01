@@ -3,7 +3,7 @@
 //! Kept in a sibling module to `profiler_projection.rs` so Lane 1 owns
 //! `profiler_projection.rs` cleanly without merge conflicts.
 
-use acacia_profiler::FrameDetail;
+use acacia_profiler::{CounterRecord, GaugeRecord, ProfilerFrame};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,7 +20,7 @@ pub struct GaugeRow {
     pub value_text: String,
 }
 
-pub fn format_counter_value(value: u64) -> String {
+pub fn format_counter_value(value: i64) -> String {
     value.to_string()
 }
 
@@ -32,29 +32,31 @@ pub fn format_gauge_value(value: f64) -> String {
     }
 }
 
-pub fn counter_rows(counters: &[(String, u64)]) -> Vec<CounterRow> {
+pub fn counter_rows(counters: &[CounterRecord]) -> Vec<CounterRow> {
     counters
         .iter()
-        .map(|(name, value)| CounterRow {
-            name: name.clone(),
-            value_text: format_counter_value(*value),
+        .map(|counter| CounterRow {
+            name: counter.name.clone(),
+            value_text: format_counter_value(counter.value),
         })
         .collect()
 }
 
-pub fn gauge_rows(gauges: &[(String, f64)]) -> Vec<GaugeRow> {
+pub fn gauge_rows(gauges: &[GaugeRecord]) -> Vec<GaugeRow> {
     gauges
         .iter()
-        .map(|(name, value)| GaugeRow {
-            name: name.clone(),
-            value: *value,
-            value_text: format_gauge_value(*value),
+        .map(|gauge| GaugeRow {
+            name: gauge.name.clone(),
+            value: gauge.value,
+            value_text: format_gauge_value(gauge.value),
         })
         .collect()
 }
 
-/// Extract counter and gauge UI rows from a selected [`FrameDetail`].
-// WAVE-MERGE(lane-1): swap to `detail.counters` and `detail.gauges` once Lane 1 adds them to `FrameDetail`.
-pub fn extract_counters_and_gauges(_detail: Option<&FrameDetail>) -> (Vec<CounterRow>, Vec<GaugeRow>) {
-    (Vec::new(), Vec::new())
+/// Extract counter and gauge UI rows from a selected [`ProfilerFrame`].
+pub fn extract_counters_and_gauges(detail: Option<&ProfilerFrame>) -> (Vec<CounterRow>, Vec<GaugeRow>) {
+    let Some(frame) = detail else {
+        return (Vec::new(), Vec::new());
+    };
+    (counter_rows(&frame.counters), gauge_rows(&frame.gauges))
 }

@@ -28,6 +28,7 @@ public sealed class DiagnosticEventTests
           "frame": {
             "frameNumber": 9,
             "totalUs": 2500.0,
+            "droppedSpans": 0,
             "phases": {
               "earlyUpdateUs": 100.0,
               "fixedUpdateUs": 0.0,
@@ -38,7 +39,16 @@ public sealed class DiagnosticEventTests
               "postRenderUs": 100.0,
               "fixedUpdateIterations": 1
             },
-            "systems": [{"name": "update", "phase": "Update", "durationUs": 1500.0, "threadIndex": 0}],
+            "systems": [
+              {
+                "name": "update",
+                "phase": "Update",
+                "startUs": 100.0,
+                "durationUs": 1500.0,
+                "threadIndex": 0,
+                "exclusive": false
+              }
+            ],
             "spans": [],
             "counters": [{"name": "entities", "value": 12}],
             "gauges": [{"name": "frameMs", "value": 2.5}],

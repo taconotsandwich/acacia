@@ -29,21 +29,21 @@ pub trait UiInspecting {
 
 impl UiInspecting for EditorSession {
     fn ui_inspection_session(&self) -> Option<PlaySessionId> {
-        self.play_inspection_session()
+        self.active_inspection_session()
     }
 
     fn inspect_ui_play(
         &mut self,
         query: &UiInspectionQuery,
     ) -> Result<UiPlayInspectionSnapshot, InspectionUnavailable> {
-        let Some(session) = self.play_inspection_session() else {
+        let Some(session) = self.active_inspection_session() else {
             return Err(InspectionUnavailable::NoSession);
         };
         let encoded = encode_ui_query(query).map_err(|detail| InspectionUnavailable::ProviderFailed {
             domain: UI_INSPECTION_DOMAIN.to_owned(),
             detail,
         })?;
-        let snapshot = self.inspect_play(InspectionRequest {
+        let snapshot = self.inspect_active(InspectionRequest {
             session,
             domain: UI_INSPECTION_DOMAIN.to_owned(),
             query: encoded,

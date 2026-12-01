@@ -87,21 +87,12 @@ impl ReferencePicker {
     }
 }
 
-/// Which process / world the editor Profiler panel and routes inspect.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum EditorProfilerTarget {
-    #[default]
-    EditorViewport,
-    PlayMode,
-    Remote,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProfilerView {
-    pub target: EditorProfilerTarget,
+    pub target: acacia_profiler::ProfilerTarget,
     pub target_pinned: bool,
     pub gpu_profiling: bool,
-    pub detail_level: acacia_profiler::DetailLevel,
+    pub detail_level: acacia_profiler::ProfilerDetailLevel,
     pub selected: Option<u64>,
     pub follow_live: bool,
 }
@@ -109,10 +100,10 @@ pub struct ProfilerView {
 impl Default for ProfilerView {
     fn default() -> Self {
         Self {
-            target: EditorProfilerTarget::EditorViewport,
+            target: acacia_profiler::ProfilerTarget::EditorViewport,
             target_pinned: false,
-            gpu_profiling: false,
-            detail_level: acacia_profiler::DetailLevel::Standard,
+            gpu_profiling: acacia_profiler::ProfilerConfig::default().gpu_profiling,
+            detail_level: acacia_profiler::ProfilerDetailLevel::Standard,
             selected: None,
             follow_live: true,
         }
@@ -128,7 +119,7 @@ impl ProfilerView {
     /// Switches target explicitly (pinning it against automatic Play switches)
     /// and clears stale frame selection when the target changes so frame IDs
     /// from different processes never collide.
-    pub fn set_target(&mut self, target: EditorProfilerTarget, pinned: bool) {
+    pub fn set_target(&mut self, target: acacia_profiler::ProfilerTarget, pinned: bool) {
         if self.target != target {
             self.selected = None;
             self.target = target;
@@ -139,17 +130,18 @@ impl ProfilerView {
     /// Auto-switches between `EditorViewport` and `PlayMode` on Play transitions
     /// unless pinned by the user or inspecting a `Remote` player.
     pub fn auto_switch_play(&mut self, play_active: bool) -> bool {
-        if self.target_pinned || self.target == EditorProfilerTarget::Remote {
+        use acacia_profiler::ProfilerTarget;
+        if self.target_pinned || self.target == ProfilerTarget::Remote {
             return false;
         }
         let next = if play_active {
-            if self.target == EditorProfilerTarget::EditorViewport {
-                EditorProfilerTarget::PlayMode
+            if self.target == ProfilerTarget::EditorViewport {
+                ProfilerTarget::PlayMode
             } else {
                 return false;
             }
-        } else if self.target == EditorProfilerTarget::PlayMode {
-            EditorProfilerTarget::EditorViewport
+        } else if self.target == ProfilerTarget::PlayMode {
+            ProfilerTarget::EditorViewport
         } else {
             return false;
         };
