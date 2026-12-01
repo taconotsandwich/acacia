@@ -24,6 +24,7 @@ mod glyph_snapping;
 mod gradients;
 mod image_mips;
 mod modes;
+mod multi_window;
 mod render_textures;
 mod resize;
 mod retained_collections;

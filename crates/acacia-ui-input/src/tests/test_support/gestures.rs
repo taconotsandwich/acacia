@@ -20,22 +20,22 @@ pub(crate) fn drive_contacts(world: &mut World, contacts: &[(u64, [f32; 2], bool
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     for &(slot, position, touching) in contacts {
-        let pointer = acacia_window::WindowPointerId(slot);
+        let pointer = acacia_window::PointerId(slot);
         let event = |kind| acacia_window::WindowEvent {
             id: PRIMARY_WINDOW_ID,
             kind,
         };
         frames.ingest(&event(acacia_window::WindowEventKind::PointerMoved {
             pointer,
-            kind: acacia_window::WindowPointerKind::Touch,
+            kind: acacia_window::PointerKind::Touch,
             x: position[0],
             y: position[1],
             pressure: Some(0.5),
         }));
         frames.ingest(&event(acacia_window::WindowEventKind::PointerButton {
             pointer,
-            kind: acacia_window::WindowPointerKind::Touch,
-            button: acacia_window::WindowMouseButton::Left,
+            kind: acacia_window::PointerKind::Touch,
+            button: acacia_window::PointerButton::Left,
             pressed: touching,
         }));
     }

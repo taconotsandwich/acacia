@@ -46,6 +46,7 @@ fn overlay_canvas(document: acacia_loader::Handle<CompiledUiDocument>) -> UICanv
         world_size: [1.0, 1.0],
         depth_test: false,
         face_camera: false,
+        clock: None,
     }
 }
 

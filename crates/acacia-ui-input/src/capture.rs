@@ -119,10 +119,10 @@ pub(super) fn release_stale(world: &mut World) {
     let Some(mut captures) = resources.borrow_mut::<UiPointerCapture>() else {
         return;
     };
-    captures.retain(|_, _, capture| {
+    captures.retain(|window, _, capture| {
         store
             .get(capture.canvas)
-            .is_some_and(|state| state.resolve(capture.element) == Ok(capture.node))
+            .is_some_and(|state| state.target_window == window && state.resolve(capture.element) == Ok(capture.node))
     });
 }
 
@@ -152,6 +152,6 @@ pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UiPointerId]
             .is_some_and(|(_, pointers)| pointers.contains(&pointer))
             && store
                 .get(capture.canvas)
-                .is_some_and(|state| node_accepts_input(state, capture.node))
+                .is_some_and(|state| state.target_window == window && node_accepts_input(state, capture.node))
     });
 }
