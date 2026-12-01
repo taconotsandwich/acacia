@@ -67,6 +67,8 @@ pub struct Row {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Host {
     Any,
+    /// Dev hosts only, giving the same result on every dev host.
+    AnyDevOnlyHost,
     /// Every host, whose results can differ, so each runs it.
     PerHost,
     DevOnlyHost,
@@ -140,7 +142,7 @@ impl Host {
     pub fn admits(self, gate: &str) -> bool {
         match gate {
             "any" | "per-host" => true,
-            "dev-only-host" | "web" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
+            "dev-only-host" | "any-dev-only-host" | "web" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
             "no-std" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64 | Self::NoStd),
             "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
             "linux" | "linux-x86_64" | "net" | "ui" => self == Self::LinuxX86_64,
@@ -153,6 +155,7 @@ impl Host {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Any => "any",
+            Self::AnyDevOnlyHost => "any-dev-only-host",
             Self::PerHost => "per-host",
             Self::DevOnlyHost => "dev-only-host",
             Self::NoStd => "no-std",

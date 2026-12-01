@@ -61,4 +61,7 @@ fn an_owner_covers_a_source_only_on_the_hosts_where_it_runs() {
         Host::PerHost,
         "any"
     ));
+    assert!(!covered(&linux, Host::AnyDevOnlyHost, "any"));
+    assert!(covered(&BTreeSet::from(["dev-only-host"]), Host::AnyDevOnlyHost, "any"));
+    assert!(covered(&BTreeSet::from(["dev-only-host"]), Host::DevOnlyHost, "any"));
 }

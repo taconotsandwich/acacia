@@ -27,7 +27,7 @@ test:
     done
     record 'every shell recipe parses as Bash'
     ci _test-catalog
-    record 'the any, host, dev-only-host, web, no-std and net tiers each hold exactly the steps of their label, any steps are required, fast steps run on both dev hosts, target, macos and linux steps keep to their own tier, qemu steps are in linux, each platform tier keeps its gate, and one tierless groups recipe hands the runner its build groups'
+    record 'the any, any-dev-only-host, host, dev-only-host, web, no-std and net tiers each hold exactly the steps of their label, any and any-dev-only-host steps are required, fast steps run on both dev hosts, target, macos and linux steps keep to their own tier, qemu steps are in linux, each platform tier keeps its gate, and one tierless groups recipe hands the runner its build groups'
     ci _test-state
     record 'state publication and complete inventories propagate producer failures'
     ci _test-evidence
@@ -105,7 +105,7 @@ test:
     record 'staging selects exactly one tested immutable image'
     jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",registry_port:5055,node_image:("kindest/node@sha256:"+("a"*64)),kvm:true,gpu_shares:8,gpu_udmabuf:true,gpu_render_nodes:["/dev/dri/renderD128","/dev/dri/renderD129"],workers:2,worker_cpus:8,worker_memory_mib:4096,worker_disk_mib:12288,cache_endpoint:"redis://cache:6666",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
     jq -n --arg reference "localhost/worker@sha256:$hash" '{reference:$reference,kde:{reference:("localhost/kde@sha256:"+("1"*64))}}' >"$CI_STATE/worker-image.json"
-    for tier in any host dev-only-host linux web no-std; do
+    for tier in any any-dev-only-host host dev-only-host linux web no-std; do
         selected=$(ci _capture --root "$root" --tier "$tier")
         expected=$(jq -r .reference "$CI_STATE/worker-image.json")
         check jq -e --arg image "$expected" '.image == $image' <<<"$selected"
@@ -195,7 +195,7 @@ test:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "failed" and .metrics[0].exit_code == 124' "${result[0]}"
     record 'ordinary exit 124 is not confused with the worker deadline'
-    check jq -e '.tiers == ["any","host","dev-only-host","linux","web","no-std"] and .skip_tiers == []' <<<"$spec"
+    check jq -e '.tiers == ["any","any-dev-only-host","host","dev-only-host","linux","web","no-std"] and .skip_tiers == []' <<<"$spec"
     record 'a capture without a tier selects every tier a Linux worker runs'
     check jq -e '.cpus == 8 and .memory_mib == 4096 and .disk_mib == 12288' <<<"$spec"
     record 'a submission without a size takes the saved worker size'

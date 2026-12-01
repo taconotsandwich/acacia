@@ -11,7 +11,7 @@ video-playback-core: video-fixture-generator
     cargo test -p acacia-video --locked
 
 # video decode backend conformance
-[private, metadata("id=video.decode-conformance", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[private, metadata("id=video.decode-conformance", "timeout=900", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-decode-conformance:
@@ -28,7 +28,7 @@ video-videotoolbox-registry:
     cargo test -p acacia-video-videotoolbox --test integration a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d --locked -- --ignored --exact --nocapture
 
 # video importer tests
-[private, metadata("id=video.importer", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[private, metadata("id=video.importer", "timeout=900", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:

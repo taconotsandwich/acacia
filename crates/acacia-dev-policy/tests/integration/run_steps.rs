@@ -425,6 +425,7 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
     };
     assert_step(&output, here, "passed", "");
     assert_step(&output, "gates.per-host", "passed", "");
+    assert_step(&output, "gates.any-dev-only-host", "passed", "");
     assert_step(&output, "gates.web", "passed", "");
     assert_step(&output, "gates.no-std", "passed", "");
     if net_here {
@@ -433,9 +434,9 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
     let ran = ran(&output);
     assert!(!ran.iter().any(|id| id == elsewhere || id == "gates.both"), "{ran:?}");
     let (passed, left_out, net_left_out) = if net_here {
-        (6, 2, "")
+        (7, 2, "")
     } else {
-        (5, 3, "gates.net  (host net)\n")
+        (6, 3, "gates.net  (host net)\n")
     };
     assert!(
         stdout(&output).ends_with(&format!(

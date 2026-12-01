@@ -10,9 +10,11 @@ _test-catalog:
       def in_tier($tier): .groups | index($tier);
       [recipes | {groups:[.attributes[]? | objects | .group? // empty],
         metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})} | if .metadata.id then .groups = ((.groups + [.metadata.host | host_tier]) | unique) else . end] as $steps |
-      all($steps[] | select(.metadata.id and in_tier("fast")); list("host") - ["any","per-host","dev-only-host"] == []) and
+      all($steps[] | select(.metadata.id and in_tier("fast")); list("host") - ["any","any-dev-only-host","per-host","dev-only-host"] == []) and
       all($steps[] | select(.metadata.id and in_tier("any")); list("host") == ["any"] and .metadata.optional != "true") and
       all($steps[] | select(list("host") == ["any"]); in_tier("any")) and
+      all($steps[] | select(.metadata.id and in_tier("any-dev-only-host")); list("host") == ["any-dev-only-host"] and .metadata.optional != "true") and
+      all($steps[] | select(list("host") | index("any-dev-only-host")); in_tier("any-dev-only-host")) and
       all($steps[] | select(.metadata.id and in_tier("dev-only-host")); list("host") == ["dev-only-host"]) and
       all($steps[] | select(list("host") | index("dev-only-host")); in_tier("dev-only-host")) and
       all($steps[] | select(.metadata.id and in_tier("web")); list("host") == ["web"]) and

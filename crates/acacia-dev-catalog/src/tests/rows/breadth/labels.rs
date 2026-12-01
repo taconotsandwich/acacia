@@ -32,12 +32,17 @@ fn row(package: &'static str, capability: Capability, waits: &'static [&'static 
 }
 
 fn labelled(row: Row) -> Result<(Host, &'static [&'static str]), String> {
-    let cfgs = BTreeMap::from([("acacia-winit".to_owned(), "tests `cfg(unix)` in src/lib.rs".to_owned())]);
+    let cfgs = BTreeMap::from([
+        ("acacia-winit".to_owned(), "tests `cfg(unix)` in src/lib.rs".to_owned()),
+        ("acacia-editor".to_owned(), "tests `cfg(unix)` in src/lib.rs".to_owned()),
+    ]);
     let mut fixture = catalog_step("fixture.worker", None, &["cargo", "build"]);
     fixture.host = "dev-only-host".to_owned();
+    let mut dev_any = catalog_step("fixture.dev_any", None, &["cargo", "build"]);
+    dev_any.host = "any-dev-only-host".to_owned();
     let tool = catalog_step("fixture.tool", None, &["cargo", "build"]);
     let mut rows = [row];
-    label(&mut rows, &cfgs, &[fixture, tool])?;
+    label(&mut rows, &cfgs, &[fixture, dev_any, tool])?;
     let [row] = rows;
     Ok((row.host, row.tiers))
 }
@@ -61,6 +66,28 @@ fn a_row_runs_once_unless_its_result_can_differ_by_host() {
         labelled(row("acacia-ecs", Capability::None, &["fixture.worker"])),
         per_host
     );
+}
+
+#[test]
+fn a_dev_only_row_splits_between_any_dev_only_host_and_dev_only_host() {
+    let any_dev = Ok((Host::AnyDevOnlyHost, &["any-dev-only-host"][..]));
+    let dev_only = Ok((Host::DevOnlyHost, &["dev-only-host"][..]));
+    assert_eq!(labelled(row("acacia-gltf", Capability::None, &[])), any_dev);
+    assert_eq!(
+        labelled(row("acacia-gltf", Capability::DotnetToolchain, &["fixture.dev_any"])),
+        any_dev
+    );
+    assert_eq!(labelled(row("acacia-editor", Capability::None, &[])), dev_only);
+    assert_eq!(labelled(row("acacia-gltf", Capability::GpuAdapter, &[])), dev_only);
+    assert_eq!(
+        labelled(row("acacia-gltf", Capability::AudioOutputDevice, &[])),
+        dev_only
+    );
+    assert_eq!(
+        labelled(row("acacia-gltf", Capability::None, &["fixture.worker"])),
+        dev_only
+    );
+    assert_eq!(labelled(row("acacia-video-fixtures", Capability::None, &[])), dev_only);
 }
 
 #[test]

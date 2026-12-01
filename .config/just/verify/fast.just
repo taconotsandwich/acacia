@@ -6,7 +6,7 @@ fast-rustfmt:
 
 # source line and column caps check
 [private, group("fast")]
-[metadata("id=fast.source-caps", "timeout=900", "host=dev-only-host")]
+[metadata("id=fast.source-caps", "timeout=900", "host=any-dev-only-host")]
 fast-source-caps:
     just lint caps
 
@@ -82,7 +82,7 @@ fast-dev-tests-check:
 
 # API site generator unit tests
 [private, group("fast")]
-[metadata("id=fast.dev-tests-docs", "timeout=3600", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.dev-tests-docs", "timeout=3600", "host=any-dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-docs:
     cargo test -p acacia-dev-docs --locked
@@ -110,7 +110,7 @@ fast-dev-tests-inspect:
 
 # LTC table generator unit tests
 [private, group("fast")]
-[metadata("id=fast.dev-tests-ltc-table", "timeout=3600", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.dev-tests-ltc-table", "timeout=3600", "host=any-dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-ltc-table:
     cargo test -p acacia-ltc-table --locked
@@ -210,7 +210,7 @@ fast-import-cli-worker-imports: import-fixture-worker
 
 # sprite atlas option rejection contract
 [private, group("fast")]
-[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
@@ -265,7 +265,7 @@ fast-editor-host-tests: import-fixture-worker editor-play-child-fixture editor-m
 
 # managed source ownership regression tests
 [private, group("fast")]
-[metadata("id=fast.managed-source-tests", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.managed-source-tests", "timeout=900", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-source-tests:
@@ -273,7 +273,7 @@ fast-managed-source-tests:
 
 # editor managed engine assembly sniff
 [private, group("fast")]
-[metadata("id=fast.managed-engine-sniff", "timeout=900", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=fast.managed-engine-sniff", "timeout=900", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-engine-sniff:
@@ -372,7 +372,7 @@ fast-dotnet-browser-network-tests: fast-managed-native-ffi
 
 # managed package composition contract
 [private, group("fast")]
-[metadata("id=fast.managed-package-contract", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-dev-packages-bin", "needs=dotnet")]
+[metadata("id=fast.managed-package-contract", "timeout=900", "host=any-dev-only-host", "resource=dotnet-output,acacia-dev-packages-bin", "needs=dotnet")]
 fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
     cargo run -p acacia-dev-packages --locked -- managed
@@ -415,7 +415,7 @@ fast-bindgen-consistency:
 
 # the engine package contract, and the engine packages each step turns on
 [private, group("fast")]
-[metadata("id=fast.engine-package-sync", "timeout=1200", "host=dev-only-host", "resource=acacia-dev-packages-bin")]
+[metadata("id=fast.engine-package-sync", "timeout=1200", "host=any-dev-only-host", "resource=acacia-dev-packages-bin")]
 fast-engine-package-sync:
     cargo run -p acacia-dev-packages --locked
     cargo run -p acacia-dev-catalog --locked -- package-steps
@@ -542,7 +542,7 @@ fast-test-framework-sessions:
 
 # project test semantic UI routing without a device
 [private, group("fast"), group("test-framework")]
-[metadata("id=fast.test-framework-ui", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.test-framework-ui", "timeout=1800", "host=any-dev-only-host", "kind=libtest")]
 fast-test-framework-ui:
     cargo test --locked -p acacia-input-editor --features project-tests,acacia-editor-runtime/import-worker-fixtures --lib play::tests::project_tests
 

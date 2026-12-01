@@ -171,6 +171,12 @@ gates-macos:
 [metadata("id=gates.per-host", "timeout=30", "host=per-host")]
 gates-per-host:
 
+# Runs on any dev host, with a host-independent result
+[private]
+[group("gates")]
+[metadata("id=gates.any-dev-only-host", "timeout=30", "host=any-dev-only-host")]
+gates-any-dev-only-host:
+
 # Runs on the web platform, which the dev hosts provide
 [private]
 [group("gates")]

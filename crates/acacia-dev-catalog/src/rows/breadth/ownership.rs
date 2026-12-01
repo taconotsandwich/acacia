@@ -86,8 +86,12 @@ pub(super) fn partition(
             }
         }
         // A GPU test gives the host's adapter's result.
-        if !claims.is_empty() && row.host == Host::Any {
-            row.host = Host::PerHost;
+        if !claims.is_empty() {
+            row.host = match row.host {
+                Host::Any => Host::PerHost,
+                Host::AnyDevOnlyHost => Host::DevOnlyHost,
+                host => host,
+            };
             row.tiers = super::labels::tiers(row.host);
         }
         for key in claims {

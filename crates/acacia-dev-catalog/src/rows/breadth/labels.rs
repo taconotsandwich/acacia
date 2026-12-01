@@ -1,10 +1,11 @@
 //! Where each breadth row runs, by the rule the host-label contract holds
-//! named steps to. A row is `any`, run once on any host, unless its result can
-//! differ by host: it probes a device or adapter, it runs after a step that
-//! is not `any`, or a package it names tests a platform cfg in its own
-//! sources. Such a row is `per-host`, run on each host, and so is one that
-//! runs a GPU test no named step runs, which `ownership` finds. A row that
-//! needs an Apple platform runs on the Mac.
+//! named steps to. A row is `any` (or `any-dev-only-host` when its crate drops
+//! Windows support), run once on any supporting host, unless its result can
+//! differ by host: it probes a device or adapter, drives a host browser, runs
+//! after a host-dependent step, or a package it names tests a platform cfg in
+//! its own sources. Such a row is `per-host` (or `dev-only-host`), run on each
+//! host, and so is one that runs a GPU test no named step runs, which
+//! `ownership` finds. A row that needs an Apple platform runs on the Mac.
 
 use std::collections::BTreeMap;
 
@@ -24,9 +25,11 @@ pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[
         .map(|step| (step.id.as_str(), step.host.as_str()))
         .collect::<BTreeMap<_, _>>();
     for row in rows {
-        let RowKind::Libtest(libtest) = &row.kind else {
-            continue;
+        let capability = match &row.kind {
+            RowKind::Libtest(libtest) => libtest.capability,
+            RowKind::FeatureCheck { .. } => continue,
         };
+        let needs_browser = row.needs().contains(&"chrome-for-testing");
         let packages = command_selection(&row.args)?.cargo.packages;
         let mut windows = true;
         for package in &packages {
@@ -37,19 +40,28 @@ pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[
             let host = hosts
                 .get(id)
                 .ok_or_else(|| format!("breadth row `{}` waits for unknown step `{id}`", row.id))?;
-            after_host_step |= *host != "any";
+            after_host_step |= if windows {
+                *host != "any"
+            } else {
+                !matches!(*host, "any" | "any-dev-only-host")
+            };
         }
-        row.host = if libtest.capability == Capability::MetalToolchain
+        let host_dependent = capability.probe().is_some()
+            || after_host_step
+            || needs_browser
+            || packages.is_empty()
+            || packages.iter().any(|package| cfgs.contains_key(*package));
+        row.host = if capability == Capability::MetalToolchain
             || packages.iter().any(|package| MAC_ONLY_PACKAGES.contains(package))
         {
             Host::MacOsAarch64
         } else if !windows {
-            Host::DevOnlyHost
-        } else if libtest.capability.probe().is_some()
-            || after_host_step
-            || packages.is_empty()
-            || packages.iter().any(|package| cfgs.contains_key(*package))
-        {
+            if host_dependent {
+                Host::DevOnlyHost
+            } else {
+                Host::AnyDevOnlyHost
+            }
+        } else if host_dependent {
             Host::PerHost
         } else {
             Host::Any
@@ -63,6 +75,8 @@ pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[
 pub(super) const fn tiers(host: Host) -> &'static [&'static str] {
     match host {
         Host::Any => &["any"],
+        Host::AnyDevOnlyHost => &["any-dev-only-host"],
+        Host::DevOnlyHost => &["dev-only-host"],
         Host::MacOsAarch64 => &["macos"],
         _ => &["host"],
     }

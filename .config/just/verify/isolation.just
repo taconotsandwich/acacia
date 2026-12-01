@@ -84,19 +84,19 @@ isolation-cloth-runtime-build:
 
 # gltf no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.gltf-featureless-build", "timeout=300", "host=dev-only-host")]
+[metadata("id=isolation.gltf-featureless-build", "timeout=300", "host=any-dev-only-host")]
 isolation-gltf-featureless-build:
     cargo build -p acacia-gltf --no-default-features --locked
 
 # fbx no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.fbx-featureless-build", "timeout=300", "host=dev-only-host")]
+[metadata("id=isolation.fbx-featureless-build", "timeout=300", "host=any-dev-only-host")]
 isolation-fbx-featureless-build:
     cargo build -p acacia-fbx --no-default-features --locked
 
 # obj no-default-features build
 [private, group("feature-isolation")]
-[metadata("id=isolation.obj-featureless-build", "timeout=300", "host=dev-only-host")]
+[metadata("id=isolation.obj-featureless-build", "timeout=300", "host=any-dev-only-host")]
 isolation-obj-featureless-build:
     cargo build -p acacia-obj --no-default-features --locked
 
