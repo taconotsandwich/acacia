@@ -5,11 +5,13 @@
 use std::f32::consts::{PI, SQRT_2, TAU};
 
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, CommandEncoder,
-    ShaderStages, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, CommandEncoder,
 };
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    ShaderStages, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+};
 use bytemuck::Zeroable;
 use glam::Vec3;
 
@@ -143,9 +145,8 @@ pub(crate) fn surface_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErro
         },
         count: None,
     };
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("water surface"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility,
@@ -164,8 +165,9 @@ pub(crate) fn surface_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErro
             cascade(6),
             cascade(7),
             cascade(8),
-        ],
-    })
+        ])
+        .with_label("water surface"),
+    )
 }
 
 /// One surface bound for the water shader.
@@ -182,11 +184,11 @@ impl SurfaceBinding {
         authored: &WaterSurface,
         field: &GpuWaveField,
     ) -> Result<Self, GpuError> {
-        let uniforms = gpu.create_buffer(&BufferDescriptor {
-            label: Some("water surface"),
-            size: std::mem::size_of::<SurfaceUniforms>() as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
+        let uniforms = gpu.create_buffer(&BufferDescriptor::labeled(
+            "water surface",
+            std::mem::size_of::<SurfaceUniforms>() as u64,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        ))?;
         let views: Vec<_> = field
             .cascades
             .iter()

@@ -21,17 +21,17 @@ use acacia_ecs::Resource;
 #[cfg(any(feature = "editor-backend", test))]
 use acacia_rhi::RhiBackendFactory;
 use acacia_rhi::{
-    AdapterInfo, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, PollMode, RhiDevice,
-    SharedSurfaceTarget, SubmissionId, SubmissionProgress, TextureFormat, TextureFormatCapabilities,
+    AdapterInfo, BindGroupLayoutDescriptor, BufferDataLayout, BufferDescriptor, BufferUsages, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimits, MemoryIntent, PollMode, QuerySetDescriptor, RhiDevice, SamplerDescriptor,
+    SharedSurfaceTarget, SubmissionId, SubmissionProgress, TextureDescriptor, TextureFormat, TextureFormatCapabilities,
     VideoDecodeProfile, WindowSurfaceTarget,
 };
 
 use crate::api::{
-    BindGroup, BindGroupDescriptor, BindGroupLayout, BindGroupLayoutDescriptor, Buffer, BufferDescriptor,
-    BufferInitDescriptor, CommandBuffer, CommandEncoder, CommandEncoderDescriptor, CommandResources, ComputePipeline,
-    ComputePipelineDescriptor, PipelineLayout, PipelineLayoutDescriptor, QuerySet, QuerySetDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TexelCopyBufferLayout,
-    TexelCopyTextureInfo, Texture, TextureDescriptor,
+    BindGroup, BindGroupDescriptor, BindGroupLayout, Buffer, BufferInitDescriptor, CommandBuffer, CommandEncoder,
+    CommandEncoderDescriptor, CommandResources, ComputePipeline, ComputePipelineDescriptor, PipelineLayout,
+    PipelineLayoutDescriptor, QuerySet, RenderPipeline, RenderPipelineDescriptor, Sampler, ShaderModule,
+    ShaderModuleDescriptor, TexelCopyTextureInfo, Texture,
 };
 use crate::error::GpuError;
 use crate::selection::{BackendProvider, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics};
@@ -164,23 +164,9 @@ impl GpuDevice {
             .find(|capabilities| capabilities.format == format)
     }
 
-    pub fn create_buffer(&self, descriptor: &BufferDescriptor<'_>) -> Result<Buffer, GpuError> {
-        self.create_buffer_with_memory(descriptor, None)
-    }
-
-    pub fn create_buffer_with_memory(
-        &self,
-        descriptor: &BufferDescriptor<'_>,
-        memory: Option<MemoryIntent>,
-    ) -> Result<Buffer, GpuError> {
-        let raw_descriptor = descriptor.to_rhi(memory);
-        let raw = self.checked(self.raw.create_buffer(&raw_descriptor))?;
-        Ok(Buffer::new(
-            raw,
-            self.raw.clone(),
-            descriptor.size,
-            raw_descriptor.usage,
-        ))
+    pub fn create_buffer(&self, descriptor: &BufferDescriptor) -> Result<Buffer, GpuError> {
+        let raw = self.checked(self.raw.create_buffer(descriptor))?;
+        Ok(Buffer::new(raw, self.raw.clone(), descriptor.size, descriptor.usage))
     }
 
     pub fn create_buffer_init(&self, descriptor: &BufferInitDescriptor<'_>) -> Result<Buffer, GpuError> {
@@ -188,29 +174,20 @@ impl GpuDevice {
             .map_err(|_| GpuError::Command("buffer contents exceed u64::MAX".to_string()))?
             .max(4);
         let contents = descriptor.contents;
-        let descriptor = BufferDescriptor {
-            label: descriptor.label,
-            size,
-            usage: descriptor.usage | acacia_rhi::BufferUsages::COPY_DST,
-        };
-        let buffer = self.create_buffer_with_memory(&descriptor, Some(MemoryIntent::CpuWriteOnce))?;
+        let mut raw_desc = BufferDescriptor::new(size, descriptor.usage | BufferUsages::COPY_DST)
+            .with_memory(MemoryIntent::CpuWriteOnce);
+        if let Some(label) = descriptor.label {
+            raw_desc = raw_desc.with_label(label);
+        }
+        let buffer = self.create_buffer(&raw_desc)?;
         if !contents.is_empty() {
             self.write_buffer(&buffer, 0, contents)?;
         }
         Ok(buffer)
     }
 
-    pub fn create_texture(&self, descriptor: &TextureDescriptor<'_>) -> Result<Texture, GpuError> {
-        self.create_texture_with_memory(descriptor, MemoryIntent::GpuOnly)
-    }
-
-    pub fn create_texture_with_memory(
-        &self,
-        descriptor: &TextureDescriptor<'_>,
-        memory: MemoryIntent,
-    ) -> Result<Texture, GpuError> {
-        let raw_descriptor = descriptor.to_rhi(memory);
-        let raw = self.checked(self.raw.create_texture(&raw_descriptor))?;
+    pub fn create_texture(&self, descriptor: &TextureDescriptor) -> Result<Texture, GpuError> {
+        let raw = self.checked(self.raw.create_texture(descriptor))?;
         Ok(Texture::new(
             raw,
             self.raw.clone(),
@@ -223,8 +200,8 @@ impl GpuDevice {
         ))
     }
 
-    pub fn create_sampler(&self, descriptor: &SamplerDescriptor<'_>) -> Result<Sampler, GpuError> {
-        let raw = self.checked(self.raw.create_sampler(&descriptor.to_rhi()))?;
+    pub fn create_sampler(&self, descriptor: &SamplerDescriptor) -> Result<Sampler, GpuError> {
+        let raw = self.checked(self.raw.create_sampler(descriptor))?;
         Ok(Sampler::new(raw, self.raw.clone()))
     }
 
@@ -234,7 +211,7 @@ impl GpuDevice {
 
     pub fn create_bind_group_layout(
         &self,
-        descriptor: &BindGroupLayoutDescriptor<'_>,
+        descriptor: &BindGroupLayoutDescriptor,
     ) -> Result<BindGroupLayout, GpuError> {
         self.pipelines.create_layout(self, descriptor)
     }
@@ -272,13 +249,8 @@ impl GpuDevice {
             .initialize(|| self.pipelines.resolve_compute(self, descriptor))
     }
 
-    pub fn create_query_set(&self, descriptor: &QuerySetDescriptor<'_>) -> Result<QuerySet, GpuError> {
-        let descriptor = acacia_rhi::QuerySetDescriptor {
-            label: descriptor.label.map(str::to_string),
-            ty: descriptor.ty,
-            count: descriptor.count,
-        };
-        let raw = self.checked(self.raw.create_query_set(&descriptor))?;
+    pub fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> Result<QuerySet, GpuError> {
+        let raw = self.checked(self.raw.create_query_set(descriptor))?;
         Ok(QuerySet::new(raw, self.raw.clone()))
     }
 
@@ -306,7 +278,7 @@ impl GpuDevice {
         &self,
         destination: TexelCopyTextureInfo<'_>,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: acacia_rhi::Extent3d,
     ) -> Result<SubmissionId, GpuError> {
         let packet = acacia_rhi::CommandPacket {
@@ -315,7 +287,7 @@ impl GpuDevice {
                 label: None,
                 commands: vec![acacia_rhi::TransferCommand::WriteTexture {
                     destination: destination.to_rhi(),
-                    layout: layout.to_rhi(),
+                    layout,
                     size,
                     data: Cow::Borrowed(data),
                 }],

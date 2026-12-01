@@ -1,6 +1,6 @@
 use acacia_gpu::{
-    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferStore, GpuDevice, SamplerCache, SamplerHandle,
-    TextureHandle, TextureStore,
+    BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuDevice, GpuSamplerId, GpuTextureId,
+    SamplerCache, TextureStore,
 };
 use acacia_light3d::shadow::ShadowConfig;
 use acacia_render::RenderTargetSettings;
@@ -35,18 +35,18 @@ pub struct GpuPipelineInit {
     pub deferred_lighting_pipeline: DeferredLightingPipelineRes,
     pub shadow_depth_pipeline: ShadowDepthPipelineRes,
     // Layout handles (for the editor's render cache)
-    pub model_bg_layout: BindGroupLayoutHandle,
-    pub material_bg_layout: BindGroupLayoutHandle,
-    pub lit_material_bg_layout: BindGroupLayoutHandle,
-    pub default_material_bg: BindGroupHandle,
-    pub default_lit_material_bg: BindGroupHandle,
-    pub fallback_material_bg: BindGroupHandle,
-    pub white_fallback_texture: TextureHandle,
-    pub material_sampler: SamplerHandle,
-    pub pbr_material_bg_layout: BindGroupLayoutHandle,
-    pub default_pbr_material_bg: BindGroupHandle,
-    pub stylized_material_bg_layout: BindGroupLayoutHandle,
-    pub default_stylized_material_bg: BindGroupHandle,
+    pub model_bg_layout: GpuBindGroupLayoutId,
+    pub material_bg_layout: GpuBindGroupLayoutId,
+    pub lit_material_bg_layout: GpuBindGroupLayoutId,
+    pub default_material_bg: GpuBindGroupId,
+    pub default_lit_material_bg: GpuBindGroupId,
+    pub fallback_material_bg: GpuBindGroupId,
+    pub white_fallback_texture: GpuTextureId,
+    pub material_sampler: GpuSamplerId,
+    pub pbr_material_bg_layout: GpuBindGroupLayoutId,
+    pub default_pbr_material_bg: GpuBindGroupId,
+    pub stylized_material_bg_layout: GpuBindGroupLayoutId,
+    pub default_stylized_material_bg: GpuBindGroupId,
 }
 
 /// Render configuration shared by every pipeline built in
@@ -88,8 +88,8 @@ pub fn init_gpu_pipeline_resources(
     let white_fallback_texture = create_white_fallback_texture(gpu, textures);
     let material_sampler = samplers.get_or_create(
         gpu,
-        &acacia_gpu::api::SamplerDescriptor {
-            label: Some("material_sampler"),
+        &acacia_rhi::SamplerDescriptor {
+            label: Some("material_sampler".into()),
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             mipmap_filter: acacia_core::FilterMode::Linear,

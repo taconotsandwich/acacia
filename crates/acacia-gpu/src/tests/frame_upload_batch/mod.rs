@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_helpers::try_init_gpu;
-use crate::{BufferDescriptor, BufferUsages};
+use acacia_rhi::{BufferDescriptor, BufferUsages};
 
 #[test]
 fn empty_batch_does_not_submit() {
@@ -17,19 +17,15 @@ fn queued_writes_submit_together_and_clear_the_batch() {
     let mut buffers = BufferStore::new();
     let first = buffers.create(
         &gpu,
-        &BufferDescriptor {
-            label: "frame upload first",
-            size: 64,
-            usage: BufferUsages::COPY_DST | BufferUsages::UNIFORM,
-        },
+        &BufferDescriptor::labeled("frame upload first", 64, BufferUsages::COPY_DST | BufferUsages::UNIFORM),
     );
     let second = buffers.create(
         &gpu,
-        &BufferDescriptor {
-            label: "frame upload second",
-            size: 64,
-            usage: BufferUsages::COPY_DST | BufferUsages::UNIFORM,
-        },
+        &BufferDescriptor::labeled(
+            "frame upload second",
+            64,
+            BufferUsages::COPY_DST | BufferUsages::UNIFORM,
+        ),
     );
     let mut batch = FrameUploadBatch::new();
     batch.write(&buffers, first, 0, &[1; 64]).unwrap();
@@ -47,11 +43,7 @@ fn queued_write_retains_a_released_store_buffer_until_submission() {
     let mut buffers = BufferStore::new();
     let handle = buffers.create(
         &gpu,
-        &BufferDescriptor {
-            label: "retained frame upload",
-            size: 16,
-            usage: BufferUsages::COPY_DST,
-        },
+        &BufferDescriptor::labeled("retained frame upload", 16, BufferUsages::COPY_DST),
     );
     let mut batch = FrameUploadBatch::new();
     batch.write(&buffers, handle, 0, &[3; 16]).unwrap();

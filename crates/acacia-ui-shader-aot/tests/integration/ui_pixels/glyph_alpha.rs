@@ -1,5 +1,5 @@
 use super::{CanvasMode, assert_pixel, pixel, render_configured};
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 use acacia_ui_paint::{BatchKind, ClipId, UiBatch, UiDrawList, UiRectInstance, UiTextInstance};
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, TextAttributes, TextShaper};
 

@@ -3,7 +3,7 @@ use acacia_ecs::Resource;
 use crate::api::{ShaderArtifactPackage, ShaderModule, ShaderModuleDescriptor};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::ShaderModuleHandle;
+use crate::handle::GpuShaderModuleId;
 use crate::slot_map::SlotMap;
 
 pub struct ShaderModuleStore {
@@ -24,7 +24,7 @@ impl ShaderModuleStore {
         gpu: &GpuDevice,
         label: &str,
         package: &ShaderArtifactPackage,
-    ) -> Result<ShaderModuleHandle, GpuError> {
+    ) -> Result<GpuShaderModuleId, GpuError> {
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some(label),
             package,
@@ -32,11 +32,11 @@ impl ShaderModuleStore {
         Ok(self.slots.insert(module))
     }
 
-    pub fn get(&self, handle: ShaderModuleHandle) -> Result<&ShaderModule, GpuError> {
+    pub fn get(&self, handle: GpuShaderModuleId) -> Result<&ShaderModule, GpuError> {
         self.slots.get(handle)
     }
 
-    pub fn destroy(&mut self, handle: ShaderModuleHandle) -> Result<(), GpuError> {
+    pub fn destroy(&mut self, handle: GpuShaderModuleId) -> Result<(), GpuError> {
         self.slots.remove(handle)?.destroy();
         Ok(())
     }

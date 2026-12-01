@@ -1,5 +1,5 @@
 use crate::{CameraUniformBuffer, CameraUniforms};
-use acacia_gpu::{BindGroupStore, BufferHandle, BufferStore, FrameUploadBatch, GpuDevice};
+use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use bytemuck::Zeroable;
 
 pub(super) fn prove(gpu: &GpuDevice) {
@@ -62,7 +62,7 @@ pub(super) fn prove(gpu: &GpuDevice) {
     assert!(camera.queue_upload(&mut uploads, &buffers, &third));
     assert!(camera.submit_uploads(gpu, &buffers, &mut uploads).unwrap());
     let original = camera.buffer;
-    camera.buffer = BufferHandle::PLACEHOLDER;
+    camera.buffer = GpuBufferId::PLACEHOLDER;
     assert!(
         camera.published_uniforms().is_none(),
         "snapshot is bound to its actual buffer handle"

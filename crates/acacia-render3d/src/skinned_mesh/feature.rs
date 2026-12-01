@@ -50,7 +50,7 @@ impl RenderFeature for SkinnedMeshDeformFeature {
         graph.add_compute_pass("skinned_mesh_deform", |builder| {
             builder.write_buffer(
                 SKINNED_DEFORMATION_READY,
-                acacia_gpu::BufferUsages::STORAGE,
+                acacia_rhi::BufferUsages::STORAGE,
                 std::mem::size_of::<u32>() as u64,
             );
             builder.set_compute_execute(move |context, _resources| {

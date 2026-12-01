@@ -84,7 +84,7 @@ pub(super) struct PreparedMaterialDraw {
 
 #[derive(Clone)]
 pub(super) struct PreparedAuthoredDraw {
-    pub(super) material_bind_group: BindGroupHandle,
+    pub(super) material_bind_group: GpuBindGroupId,
     pub(super) pipelines: AuthoredMaterialPipelines,
 }
 
@@ -98,11 +98,11 @@ pub(super) struct AuthoredDrawSource {
     pub(super) entity_index: u32,
     pub(super) material_id: MaterialId,
     pub(super) gpu_mesh: GpuMesh,
-    pub(super) vertex_buffer_override: Option<acacia_gpu::BufferHandle>,
+    pub(super) vertex_buffer_override: Option<acacia_gpu::GpuBufferId>,
     pub(super) model_matrix: Mat4,
     pub(super) bounds_center: Vec3,
     pub(super) bounds_radius: f32,
-    pub(super) model_bind_group: BindGroupHandle,
+    pub(super) model_bind_group: GpuBindGroupId,
     pub(super) sort_layer: u8,
     pub(super) sort_order: u16,
     pub(super) camera_distance: f32,
@@ -113,7 +113,7 @@ impl AuthoredDrawSource {
     fn command(
         &self,
         prepared: &PreparedAuthoredDraw,
-        pipelines: Arc<[acacia_gpu::RenderPipelineHandle]>,
+        pipelines: Arc<[acacia_gpu::GpuRenderPipelineId]>,
         phase: crate::MaterialPassPhase,
         sort_key: SortKey,
     ) -> AuthoredDrawCommand {

@@ -1,15 +1,16 @@
 use acacia_core::FilterMode;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBindingType, BufferInitDescriptor, ColorTargetState, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, SamplerBindingType,
-    SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureViewDimension, VertexState,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, BufferInitDescriptor,
+    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, VertexState,
 };
-use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, ShaderArtifactPackage,
-    ShaderStages,
-};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderResources;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
+    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDimension,
+};
+use acacia_rhi::{BufferUsages, ColorWrites, MultisampleState, PrimitiveState, ShaderStages};
 
 use super::{DEPTH, MOTION, NEIGHBOURS, Pass, REACTIVE, TILES};
 use crate::pipeline_cache::PostPipelineKey;
@@ -110,10 +111,7 @@ fn layout(gpu: &GpuDevice, kind: Pass) -> Result<BindGroupLayout, GpuError> {
         entries.push(texture(5, color));
         entries.push(entry(6, BindingType::Sampler(SamplerBindingType::Filtering)));
     }
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some(kind.output()),
-        entries: &entries,
-    })
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label(kind.output()))
 }
 
 pub(super) fn bind_group(
@@ -140,7 +138,7 @@ pub(super) fn bind_group(
     let sampler = if kind == Pass::Reconstruct {
         Some(
             gpu.create_sampler(&SamplerDescriptor {
-                label: Some(kind.output()),
+                label: Some(kind.output().into()),
                 mag_filter: FilterMode::Linear,
                 min_filter: FilterMode::Linear,
                 ..Default::default()

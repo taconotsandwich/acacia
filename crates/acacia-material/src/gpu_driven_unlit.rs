@@ -49,7 +49,7 @@
 //! existing GPU-driven draw branch fire and reproduce the legacy image.
 //!
 //! Eligibility is intentionally narrow for slice 1: only **opaque** unlit draws
-//! whose mesh uses the [`VertexFormat::PositionNormalUv`] layout the unlit
+//! whose mesh uses the [`MeshVertexAttributes::PositionNormalUv`] layout the unlit
 //! pipeline's vertex buffer expects, and whose albedo texture handle is known,
 //! are batched. Everything else is reported back in
 //! [`UnlitBatches::ineligible`] so the caller can leave those commands in the
@@ -57,8 +57,8 @@
 //! the caller runs the pure legacy path.
 
 use acacia_ecs::{GlobalTransform3D, Resource, World};
-use acacia_gpu::{BufferHandle, BufferStore, GpuDevice, TextureHandle, TextureStore};
-use acacia_mesh::{SURFACE_VERTEX_STRIDE, VertexFormat};
+use acacia_gpu::{BufferStore, GpuBufferId, GpuDevice, GpuTextureId, TextureStore};
+use acacia_mesh::{MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};

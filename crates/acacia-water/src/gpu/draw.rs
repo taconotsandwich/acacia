@@ -7,10 +7,8 @@ use acacia_core::CompareFunction;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroup, BindGroupLayout, ColorTargetState, ColorWrites, ComputePass, DepthBiasState, DepthStencilState,
-    FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState,
-    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, StencilState,
-    VertexState,
+    BindGroup, BindGroupLayout, ComputePass, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_material::PipelineTarget;
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -18,6 +16,10 @@ use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{
     PipelineSlot, RenderFeature, RenderGraph, RenderPipeline as FramePipeline, RenderResources, RenderTargetSettings,
+};
+use acacia_rhi::{
+    ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, MultisampleState, PrimitiveState,
+    PrimitiveTopology, StencilState,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 

@@ -41,7 +41,7 @@ fn production_elliptical_corners_match_hit_testing_on_every_canvas() {
                 let layer = list.layers.resolve_order().next().unwrap();
                 list.layers.set_boundary_clip(layer, clip);
             }
-            let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+            let pixels = render_in(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode);
             for y in 17..39 {
                 for x in 17..39 {
                     let red = if shape.contains([x as f32 + 0.5, y as f32 + 0.5]) {
@@ -80,7 +80,7 @@ fn production_ui_effects_and_clips_match_on_camera_and_world_canvases() {
                 radii: [12.0; 2],
             },
         );
-        let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+        let pixels = render_in(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode);
         assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
         assert_pixel(&pixels, [28, 28], [128, 0, 0, 255], 2);
         assert_pixel(&pixels, [4, 4], [0, 0, 0, 255], 1);
@@ -93,7 +93,7 @@ fn production_ui_layers_follow_viewports_and_world_projection_with_scene_depth()
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let format = acacia_gpu::TextureFormat::Rgba8Unorm;
+    let format = acacia_rhi::TextureFormat::Rgba8Unorm;
     let effects = [Vec::new(), vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]];
     let camera = render_in(
         &gpu,
@@ -158,7 +158,7 @@ fn production_ui_stencil_intersects_shapes_without_polygon_or_depth_caps() {
                 [12.0, 12.0],
                 [0.0, 1.0, 0.0, 1.0],
             ));
-            let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+            let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
             assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
             assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
             assert_pixel(&pixels, [48, 20], [0, 255, 0, 255], 1);
@@ -182,7 +182,7 @@ fn production_ui_stencil_intersects_shapes_without_polygon_or_depth_caps() {
         );
     }
     list.batches[0].clip = clip;
-    let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
+    let pixels = render(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [22, 22], [0, 0, 0, 255], 1);
     assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
 }
@@ -193,8 +193,8 @@ fn production_ui_shaders_draw_and_composite_nested_layers() {
         return;
     };
     for format in [
-        acacia_gpu::TextureFormat::Rgba8Unorm,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     ] {
         let plain = render(&gpu, scene(&[]), format);
         assert_pixel(&plain, [24, 24], [255, 0, 0, 255], 1);
@@ -239,7 +239,7 @@ fn production_ui_blur_spreads_coverage_without_filling_the_surface() {
     let pixels = render(
         &gpu,
         scene(&[vec![UiEffect::Blur(2.0)]]),
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
     );
     let outside = ui_pixels::pixel(&pixels, [14, 24]);
     assert!(outside[0] > 0 && outside[0] < 128, "{outside:?}");
@@ -252,7 +252,7 @@ fn production_ui_filters_clamp_each_operation_and_preserve_blur_order() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let format = acacia_gpu::TextureFormat::Rgba8Unorm;
+    let format = acacia_rhi::TextureFormat::Rgba8Unorm;
     let pixels = render(
         &gpu,
         scene(&[vec![
@@ -316,7 +316,7 @@ fn production_ui_blur_samples_before_ancestor_clipping_and_composites_inside_it(
             let layer = list.layers.resolve_order().next().unwrap();
             list.layers.set_boundary_clip(layer, clip);
             list.batches[0].clip = clip;
-            let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+            let pixels = render_in(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode);
             assert_pixel(&pixels, [19, 28], [0, 0, 0, 255], 1);
             assert_pixel(&pixels, [21, 28], [255, 0, 0, 255], 4);
             if matches!(shape, ClipShape::Ellipse { .. }) {
@@ -356,7 +356,7 @@ fn production_ui_oversized_bounds_keep_effects_and_shaped_clips() {
         );
         list.layers.set_boundary_clip(layers[0], clip);
         list.batches[0].clip = clip;
-        let pixels = render_in(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode);
+        let pixels = render_in(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode);
         assert_pixel(&pixels, [28, 28], [128, 0, 0, 255], 2);
         assert_pixel(&pixels, [17, 17], [0, 0, 0, 255], 1);
     }

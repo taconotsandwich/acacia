@@ -25,12 +25,13 @@ pub(crate) mod gpu;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, TextureFormat, TextureHandle};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, api::ShaderArtifactPackage};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings};
+use acacia_rhi::TextureFormat;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
@@ -366,7 +367,7 @@ fn add_resolve_pass(
     graph: &mut RenderGraph,
     hdr_format: TextureFormat,
     params: TemporalAaParamsGpu,
-    previous: Option<TextureHandle>,
+    previous: Option<GpuTextureId>,
     cell: Arc<PostPipelineCell<ResolvePipeline>>,
     package: Package,
 ) {

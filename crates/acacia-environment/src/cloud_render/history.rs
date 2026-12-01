@@ -3,7 +3,7 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
-use acacia_gpu::{GpuDeviceId, GpuError, TextureHandle, api::Texture};
+use acacia_gpu::{GpuDeviceId, GpuError, GpuTextureId, api::Texture};
 use acacia_render::CurrentViewHistory;
 use acacia_render3d::CloudQuality;
 use glam::{Mat4, Vec2, Vec3};
@@ -28,7 +28,7 @@ pub(super) enum CloudSkyKey {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct CloudCompatibility {
     pub physical: GpuClouds,
-    pub weather: TextureHandle,
+    pub weather: GpuTextureId,
     pub sky: CloudSkyKey,
     pub wind: Vec2,
     pub quality: CloudQuality,
@@ -38,7 +38,7 @@ impl CloudCompatibility {
     /// `physical` comes from the canonical scene parameter owner at unit exposure.
     pub fn new(
         mut physical: GpuClouds,
-        weather: TextureHandle,
+        weather: GpuTextureId,
         sky: CloudSkyKey,
         wind: Vec2,
         quality: CloudQuality,
@@ -261,7 +261,7 @@ impl CloudAttempt {
 
 struct RecordedCloudFrame {
     frame: CloudFrame,
-    fields: [TextureHandle; 4],
+    fields: [GpuTextureId; 4],
     attempt: Arc<CloudAttempt>,
 }
 
@@ -280,7 +280,7 @@ impl CloudHistoryState {
         self.noise = None;
     }
 
-    fn record(&mut self, frame: CloudFrame, fields: [TextureHandle; 4], attempt: &Arc<CloudAttempt>) -> bool {
+    fn record(&mut self, frame: CloudFrame, fields: [GpuTextureId; 4], attempt: &Arc<CloudAttempt>) -> bool {
         if self.active.as_ref().is_some_and(|active| Arc::ptr_eq(active, attempt)) && attempt.ready(true) {
             self.recorded = Some(RecordedCloudFrame {
                 frame,
@@ -311,7 +311,7 @@ pub(super) struct CloudHistory(Mutex<CloudHistoryState>);
 
 pub(super) struct PreviousCloudFrame {
     pub frame: CloudFrame,
-    pub fields: [TextureHandle; 4],
+    pub fields: [GpuTextureId; 4],
     pub reprojection: CloudReprojection,
 }
 
@@ -347,7 +347,7 @@ impl CloudHistory {
         &self,
         device: GpuDeviceId,
         frame: CloudFrame,
-        fields: [TextureHandle; 4],
+        fields: [GpuTextureId; 4],
         attempt: &Arc<CloudAttempt>,
         noise: &Arc<[Texture; 2]>,
     ) {
@@ -358,7 +358,7 @@ impl CloudHistory {
     }
 }
 
-pub(super) fn retained_fields(history: &CurrentViewHistory) -> Option<[TextureHandle; 4]> {
+pub(super) fn retained_fields(history: &CurrentViewHistory) -> Option<[GpuTextureId; 4]> {
     Some([
         history.texture(FIELDS[0])?,
         history.texture(FIELDS[1])?,

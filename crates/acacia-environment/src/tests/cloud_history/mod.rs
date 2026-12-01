@@ -12,7 +12,7 @@ fn frame(index: u64) -> CloudFrame {
     CloudFrame {
         compatibility: CloudCompatibility::new(
             physical,
-            TextureHandle::PLACEHOLDER,
+            GpuTextureId::PLACEHOLDER,
             CloudSkyKey::Captured(SkyKey::Black),
             Vec2::new(16.0, -8.0),
             CloudQuality::Medium,
@@ -129,7 +129,7 @@ fn all_four_actual_kept_fields_are_required_and_a_cut_releases_them() {
     let fields = || {
         FIELDS
             .iter()
-            .map(|name| ((*name).to_owned(), TextureHandle::PLACEHOLDER))
+            .map(|name| ((*name).to_owned(), GpuTextureId::PLACEHOLDER))
             .collect()
     };
     store.keep(key, fields(), &mut pool);
@@ -137,12 +137,12 @@ fn all_four_actual_kept_fields_are_required_and_a_cut_releases_them() {
     let complete = store.begin(key, shape, Some(Mat4::IDENTITY), &mut pool);
     assert!(complete.is_valid());
     assert!(complete.state().get::<CloudHistory>().is_some());
-    assert_eq!(retained_fields(&complete), Some([TextureHandle::PLACEHOLDER; 4]));
+    assert_eq!(retained_fields(&complete), Some([GpuTextureId::PLACEHOLDER; 4]));
     store.keep(
         key,
         FIELDS[..3]
             .iter()
-            .map(|name| ((*name).to_owned(), TextureHandle::PLACEHOLDER))
+            .map(|name| ((*name).to_owned(), GpuTextureId::PLACEHOLDER))
             .collect(),
         &mut pool,
     );
@@ -162,11 +162,11 @@ fn changed_sample_count_or_attachment_formats_reject_history_at_the_same_extent(
     let previous = frame(1);
     let mut edits = [frame(2); 3];
     edits[0].target.sample_count = 4;
-    edits[1].target.hdr_format = acacia_gpu::api::TextureFormat::Rgba32Float;
-    edits[2].target.depth_format = if previous.target.depth_format == acacia_gpu::api::TextureFormat::Depth32Float {
-        acacia_gpu::api::TextureFormat::Depth24PlusStencil8
+    edits[1].target.hdr_format = acacia_rhi::TextureFormat::Rgba32Float;
+    edits[2].target.depth_format = if previous.target.depth_format == acacia_rhi::TextureFormat::Depth32Float {
+        acacia_rhi::TextureFormat::Depth24PlusStencil8
     } else {
-        acacia_gpu::api::TextureFormat::Depth32Float
+        acacia_rhi::TextureFormat::Depth32Float
     };
     assert!(frame(2).reproject_from(&previous).is_some());
     for edited in edits {
@@ -190,7 +190,7 @@ fn failed_cloud_attempts_never_admit_reused_kept_handles_or_late_records() {
         renderer: None,
     };
     store.begin(key, shape, Some(Mat4::IDENTITY), &mut pool);
-    let fields = [TextureHandle::PLACEHOLDER; 4];
+    let fields = [GpuTextureId::PLACEHOLDER; 4];
     store.keep(
         key,
         FIELDS

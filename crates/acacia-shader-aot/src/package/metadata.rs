@@ -1,11 +1,11 @@
 use std::collections::{BTreeSet, HashSet};
 
 use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
+    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
     ComputeUniformField, ComputeUniformLayout, ShaderEntryPoint, ShaderOverride,
 };
-use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderStages};
-use acacia_shader::{ComputeShaderMetadata, Shader};
+use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderStages, TextureSampleClass};
+use acacia_shader::Shader;
 use sha2::{Digest, Sha256};
 
 use crate::emit::backends::parse_and_validate;
@@ -297,9 +297,9 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
                 naga::AddressSpace::Handle,
             ) => {
                 let sample_type = match kind {
-                    naga::ScalarKind::Float => ComputeTextureSampleType::Float,
-                    naga::ScalarKind::Sint => ComputeTextureSampleType::Sint,
-                    naga::ScalarKind::Uint => ComputeTextureSampleType::Uint,
+                    naga::ScalarKind::Float => TextureSampleClass::Float,
+                    naga::ScalarKind::Sint => TextureSampleClass::Sint,
+                    naga::ScalarKind::Uint => TextureSampleClass::Uint,
                     other => {
                         return Err(format!(
                             "project compute shader '{}' uses unsupported texture scalar kind {other:?}",

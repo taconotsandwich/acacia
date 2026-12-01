@@ -1,6 +1,8 @@
 use std::ffi::CStr;
 
-use acacia_gpu::{GpuDevice, VideoDecodeProfile, VulkanInterop};
+use acacia_gpu::GpuDevice;
+use acacia_rhi::VideoDecodeProfile;
+use acacia_rhi_ash::VulkanInterop;
 use ash::vk;
 use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
 

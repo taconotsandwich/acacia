@@ -1,9 +1,10 @@
 use acacia_core::{AssetId, MaterialPipelineKind};
-use acacia_gpu::{Handle as GpuHandle, RuntimeTexture};
+use acacia_gpu::RuntimeTexture;
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_material::{AlphaMode, LitMaterial, MaterialStore, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_render3d::MaterialId;
+use acacia_rhi::Handle as GpuHandle;
 
 pub(super) fn material_id_from_halves(lo: u64, hi: u64) -> MaterialId {
     let uuid_u128 = (hi as u128) << 64 | (lo as u128);
@@ -105,7 +106,7 @@ pub(super) fn set_material_base_runtime_texture(
     mat_id: MaterialId,
     texture: Option<u64>,
 ) -> bool {
-    let texture = texture.map(GpuHandle::<RuntimeTexture>::from_bits);
+    let texture = texture.map(|bits| GpuHandle::<RuntimeTexture>::from_bits(bits).unwrap_or(GpuHandle::PLACEHOLDER));
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
         mat.albedo_texture = None;
         mat.albedo_runtime_texture = texture;

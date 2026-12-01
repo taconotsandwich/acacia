@@ -9,8 +9,9 @@ mod probe {
     use acacia_app::{App, PlayerConfig, SettingsProvider};
     use acacia_ecs::{Phase, Resource, World};
     use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor};
-    use acacia_gpu::{Color, GpuDevice, GpuPlugin, LoadOp, Operations, StoreOp, TextureStore};
+    use acacia_gpu::{GpuDevice, GpuPlugin, TextureStore};
     use acacia_render::FrameTarget;
+    use acacia_rhi::{AttachmentOps, Color, LoadOp, StoreOp};
     use acacia_window::{PRIMARY_WINDOW_ID, PointerButton, WindowInputFrames, WindowState};
     use acacia_winit::{WinitPlugin, run_winit};
 
@@ -111,7 +112,7 @@ mod probe {
                         view,
                         depth_slice: None,
                         resolve_target: None,
-                        ops: Operations {
+                        ops: AttachmentOps {
                             load: LoadOp::Clear(color),
                             store: StoreOp::Store,
                         },

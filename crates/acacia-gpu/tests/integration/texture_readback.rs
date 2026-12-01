@@ -7,11 +7,13 @@
 //!
 //! Skips cleanly when no GPU adapter is available (headless CI); runs on Metal.
 
-use acacia_gpu::api::TextureViewDescriptor;
 use acacia_gpu::{
-    Extent3d, GpuError, RuntimeTextureFormat, Tex2DRegistry, TexelCopyBufferLayout, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureStore, TextureUsages, read_texture_rgba8, read_texture_rgba8_into,
+    GpuError, RuntimeTextureFormat, Tex2DRegistry, TextureStore, read_texture_rgba8, read_texture_rgba8_into,
     test_helpers::try_init_gpu,
+};
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDescriptor,
 };
 
 #[test]
@@ -36,19 +38,17 @@ fn read_texture_rgba8_strips_row_padding() {
     let mut textures = TextureStore::new();
     let handle = textures.create(
         &gpu,
-        &TextureDescriptor {
-            label: "readback_pattern",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: WIDTH,
                 height: HEIGHT,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        )
+        .with_label("readback_pattern"),
     );
 
     assert_eq!(
@@ -70,7 +70,7 @@ fn read_texture_rgba8_strips_row_padding() {
             &gpu,
             handle,
             &pattern,
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(WIDTH * 4),
                 rows_per_image: Some(HEIGHT),
@@ -108,26 +108,24 @@ fn read_texture_rgba8_into_places_rows_at_the_destination_stride() {
     let mut textures = TextureStore::new();
     let handle = textures.create(
         &gpu,
-        &TextureDescriptor {
-            label: "strided_readback_pattern",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: WIDTH,
                 height: HEIGHT,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        )
+        .with_label("strided_readback_pattern"),
     );
     textures
         .write(
             &gpu,
             handle,
             &pattern,
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(WIDTH * 4),
                 rows_per_image: Some(HEIGHT),

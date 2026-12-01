@@ -5,10 +5,11 @@ use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
-    Extent3d, GpuDevice, MAX_TEXTURE_EXCHANGE_SLOTS, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureConsumer,
-    TextureExchangeDescriptor, TextureFormat, TextureProducer, TextureStore, TextureUsages, texture_exchange,
+    GpuDevice, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer, TextureExchangeDescriptor, TextureProducer, TextureStore,
+    texture_exchange,
 };
 use acacia_render::frame_target::FrameTarget;
+use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 
 use super::ViewportRenderer;
 use super::frame_slots::{SharedSlots, SlotTextures};
@@ -184,7 +185,7 @@ impl ViewportRenderer {
                 aspect: TextureAspect::All,
             },
             frame.bytes(),
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(ring.row_stride()),
                 rows_per_image: Some(height),

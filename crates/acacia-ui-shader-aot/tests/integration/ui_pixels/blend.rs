@@ -87,7 +87,7 @@ fn every_blend_mode_lays_the_layer_onto_its_backdrop_as_css_states() {
         let pixels = render_in(
             &gpu,
             blended(mode, false),
-            acacia_gpu::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
             CanvasMode::Overlay,
         );
         let at = |point, expected| {
@@ -134,7 +134,7 @@ fn a_blend_lands_alike_in_every_target_it_composites_into() {
             let pixels = render_in(
                 &gpu,
                 blended(mode, isolated),
-                acacia_gpu::TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureFormat::Rgba8Unorm,
                 canvas,
             );
             assert_pixel(&pixels, [28, 28], opaque(overlap), 2);

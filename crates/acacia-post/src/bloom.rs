@@ -11,12 +11,13 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, GpuDevice, StreamedBuffer, TextureFormat};
+use acacia_gpu::{GpuDevice, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::filters::{
     BlurAxis, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, SeparableBlurSpec, record_separable_blur,
 };
 use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::ShaderVariantCache;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
@@ -400,7 +401,7 @@ fn add_bloom_blur_pass(
 fn bloom_pipelines(
     cell: &PostPipelineCell<BloomPipelines>,
     gpu: &GpuDevice,
-    hdr_format: acacia_gpu::TextureFormat,
+    hdr_format: acacia_rhi::TextureFormat,
     shader_packages: &BloomShaderPackages,
 ) -> Result<Arc<BloomPipelines>, acacia_gpu::GpuError> {
     let supports_f16 = gpu.supports_f16();

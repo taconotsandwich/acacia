@@ -1,6 +1,6 @@
 use acacia_core::AssetId;
 use acacia_ecs::Resource;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 
 /// ECS resource holding the active skybox configuration.
 ///
@@ -9,7 +9,7 @@ use acacia_gpu::TextureHandle;
 /// pass is a no-op and the clear color shows through.
 pub struct Skybox {
     /// Handle to a cubemap texture (6-layer, `TextureViewDimension::Cube`).
-    pub cubemap: TextureHandle,
+    pub cubemap: GpuTextureId,
     /// Multiplier applied to the sampled cubemap color (HDR intensity).
     pub intensity: f32,
     /// Yaw in degrees around world +Y.
@@ -21,7 +21,7 @@ pub struct Skybox {
 impl Default for Skybox {
     fn default() -> Self {
         Self {
-            cubemap: TextureHandle::PLACEHOLDER,
+            cubemap: GpuTextureId::PLACEHOLDER,
             intensity: 1.0,
             rotation: 0.0,
             enabled: false,

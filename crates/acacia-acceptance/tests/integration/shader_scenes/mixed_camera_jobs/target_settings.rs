@@ -157,19 +157,17 @@ fn red_sky(app: &mut App) {
     let gpu = app.world.resource::<GpuDevice>().clone();
     let cubemap = app.world.resource_mut::<TextureStore>().create(
         &gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "red_sky",
-            size: acacia_gpu::api::Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: 1,
                 height: 1,
                 depth_or_array_layers: 6,
             },
-            format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-        },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+        )
+        .with_label("red_sky"),
     );
     let skybox = {
         let textures = app.world.resource::<TextureStore>();
@@ -179,16 +177,16 @@ fn red_sky(app: &mut App) {
                 acacia_gpu::api::TexelCopyTextureInfo {
                     texture,
                     mip_level: 0,
-                    origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: face },
-                    aspect: acacia_gpu::api::TextureAspect::All,
+                    origin: acacia_rhi::Origin3d { x: 0, y: 0, z: face },
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 &[255, 0, 0, 255],
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(4),
                     rows_per_image: Some(1),
                 },
-                acacia_gpu::api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: 1,
                     height: 1,
                     depth_or_array_layers: 1,
@@ -196,9 +194,9 @@ fn red_sky(app: &mut App) {
             )
             .unwrap();
         }
-        let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-            label: Some("red_sky"),
-            dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("red_sky".into()),
+            dimension: Some(acacia_rhi::TextureViewDimension::Cube),
             array_layer_count: Some(6),
             ..Default::default()
         });

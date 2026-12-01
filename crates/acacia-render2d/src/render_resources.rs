@@ -12,12 +12,12 @@ use std::sync::Mutex;
 
 use acacia_app::App;
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
-#[cfg(feature = "lighting-2d")]
-use acacia_gpu::{TextureDescriptor, TextureDimension};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
 use acacia_render::{PipelineSlot, RenderPipeline};
+#[cfg(feature = "lighting-2d")]
+use acacia_rhi::{TextureDescriptor, TextureDimension};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
@@ -33,8 +33,8 @@ use crate::sprite_asset::SpriteAlphaEncoding;
 /// A colour format, the depth format, if any, the sample count and the light
 /// of the target sprites are drawn into.
 type SpritePipelineTarget = (
-    acacia_gpu::api::TextureFormat,
-    Option<acacia_gpu::api::TextureFormat>,
+    acacia_rhi::TextureFormat,
+    Option<acacia_rhi::TextureFormat>,
     u32,
     SpriteTargetSpace,
 );
@@ -90,12 +90,12 @@ pub struct SpriteRenderResources {
     pub sampler: acacia_gpu::api::Sampler,
     /// Color format the frame's pipelines were built against. The lazy-init
     /// system rebuilds the resources when the frame target's format changes.
-    pub color_format: acacia_gpu::api::TextureFormat,
+    pub color_format: acacia_rhi::TextureFormat,
     #[cfg(feature = "lighting-2d")]
-    pub default_normal_texture: TextureHandle,
-    atlas_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
+    pub default_normal_texture: GpuTextureId,
+    atlas_bind_groups: Mutex<HashMap<GpuTextureId, acacia_gpu::api::BindGroup>>,
     #[cfg(feature = "lighting-2d")]
-    normal_bind_groups: Mutex<HashMap<TextureHandle, acacia_gpu::api::BindGroup>>,
+    normal_bind_groups: Mutex<HashMap<GpuTextureId, acacia_gpu::api::BindGroup>>,
 }
 
 impl Resource for SpriteRenderResources {}
@@ -107,7 +107,7 @@ impl SpriteRenderResources {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        color_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
         Self::build_inner(gpu, shaders, color_format, textures)
@@ -116,7 +116,7 @@ impl SpriteRenderResources {
     fn build_inner(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        color_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
         #[cfg(not(feature = "lighting-2d"))]
@@ -147,16 +147,16 @@ impl SpriteRenderResources {
         let quad_vertex_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.render2d.unit_quad_vb"),
             contents: cast_slice(&UNIT_QUAD_VERTICES),
-            usage: acacia_gpu::api::BufferUsages::VERTEX,
+            usage: acacia_rhi::BufferUsages::VERTEX,
         })?;
         let quad_index_buffer = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("acacia.render2d.unit_quad_ib"),
             contents: cast_slice(&UNIT_QUAD_INDICES),
-            usage: acacia_gpu::api::BufferUsages::INDEX,
+            usage: acacia_rhi::BufferUsages::INDEX,
         })?;
 
-        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("acacia.render2d.sampler"),
+        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("acacia.render2d.sampler".into()),
             mag_filter: acacia_core::FilterMode::Nearest,
             min_filter: acacia_core::FilterMode::Nearest,
             mipmap_filter: acacia_core::FilterMode::Nearest,
@@ -190,7 +190,7 @@ impl SpriteRenderResources {
     pub fn atlas_bind_group(
         &self,
         gpu: &GpuDevice,
-        atlas_texture: TextureHandle,
+        atlas_texture: GpuTextureId,
         atlas_view: &acacia_gpu::api::TextureView,
     ) -> Result<acacia_gpu::api::BindGroup, GpuError> {
         let mut cache = self
@@ -222,7 +222,7 @@ impl SpriteRenderResources {
     pub fn normal_bind_group(
         &self,
         gpu: &GpuDevice,
-        normal_texture: TextureHandle,
+        normal_texture: GpuTextureId,
         normal_view: &acacia_gpu::api::TextureView,
     ) -> Result<acacia_gpu::api::BindGroup, GpuError> {
         let mut cache = self
@@ -260,9 +260,9 @@ impl SpriteRenderResources {
         &self,
         gpu: &GpuDevice,
         shaders: Option<&ShaderLibrary>,
-        color_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
         sample_count: u32,
-        depth_format: Option<acacia_gpu::api::TextureFormat>,
+        depth_format: Option<acacia_rhi::TextureFormat>,
         space: SpriteTargetSpace,
     ) -> Option<SpritePipelines> {
         let target = (color_format, depth_format, sample_count, space);
@@ -298,7 +298,7 @@ impl SpriteRenderResources {
     /// True if the cached pipelines match `target_format`. The lazy-init
     /// system uses this to detect a stale cache after the frame target's
     /// format changed.
-    pub fn matches(&self, target_format: acacia_gpu::api::TextureFormat) -> bool {
+    pub fn matches(&self, target_format: acacia_rhi::TextureFormat) -> bool {
         self.color_format == target_format
     }
 }
@@ -355,7 +355,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
 fn sprite_target_format(
     world: &acacia_ecs::world::World,
     settings: &RenderTargetSettings,
-) -> acacia_gpu::api::TextureFormat {
+) -> acacia_rhi::TextureFormat {
     if let Some(pipeline) = world.get_resource::<RenderPipeline>()
         && let Some(feature) = pipeline
             .feature_info()
@@ -409,33 +409,31 @@ fn sprite_target_format(
 /// `Rgba8UnormSrgb` would gamma-decode the bytes and produce a non-unit
 /// normal.
 #[cfg(feature = "lighting-2d")]
-fn create_default_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> Result<TextureHandle, GpuError> {
+fn create_default_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> Result<GpuTextureId, GpuError> {
     let handle = textures.create(
         gpu,
-        &TextureDescriptor {
-            label: "acacia.render2d.default_normal",
-            size: acacia_gpu::api::Extent3d {
+        &TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: 1,
                 height: 1,
                 depth_or_array_layers: 1,
             },
-            format: acacia_gpu::api::TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.render2d.default_normal"),
     );
     textures.write(
         gpu,
         handle,
         &[128u8, 128, 255, 255],
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(4),
             rows_per_image: Some(1),
         },
-        acacia_gpu::api::Extent3d {
+        acacia_rhi::Extent3d {
             width: 1,
             height: 1,
             depth_or_array_layers: 1,

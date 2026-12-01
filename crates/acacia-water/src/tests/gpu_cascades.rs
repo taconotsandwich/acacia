@@ -1,7 +1,8 @@
 use acacia_core::ShaderBackend;
 use acacia_gpu::GpuDevice;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture};
 use acacia_gpu_test_support::linked_gpu;
+use acacia_rhi::{BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
 use glam::{Vec2, Vec3};
@@ -27,11 +28,11 @@ fn pipelines(gpu: &GpuDevice) -> WavePipelines {
 fn texture_samples(gpu: &GpuDevice, texture: &Texture, resolution: u32) -> Vec<Vec3> {
     let bytes = u64::from(resolution) * u64::from(resolution) * 16;
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("water test readback"),
-            size: bytes,
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "water test readback",
+            bytes,
+            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        ))
         .expect("water readback buffer");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor::default());
     encoder.copy_texture_to_buffer(
@@ -43,7 +44,7 @@ fn texture_samples(gpu: &GpuDevice, texture: &Texture, resolution: u32) -> Vec<V
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(resolution * 16),
                 rows_per_image: Some(resolution),

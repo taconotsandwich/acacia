@@ -1,9 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo};
-use acacia_gpu::{
-    Extent3d, GpuDevice, Origin3d, TextureAspect, TextureDimension, TextureHandle, TexturePool, TextureStore,
-    TextureUsages,
-};
+use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
+use acacia_rhi::{Extent3d, Origin3d, TextureAspect, TextureDimension, TextureUsages};
 
 use crate::{CameraViewportPixels, RenderGraph};
 
@@ -25,11 +23,11 @@ pub(crate) fn keep_capture_source(graph: &mut RenderGraph) -> CaptureSource {
 
 pub(crate) fn finish_capture(
     world: &mut World,
-    mut kept: Vec<(String, TextureHandle)>,
-    target: TextureHandle,
+    mut kept: Vec<(String, GpuTextureId)>,
+    target: GpuTextureId,
     viewport: CameraViewportPixels,
     source: CaptureSource,
-) -> (Vec<(String, TextureHandle)>, Result<(), String>) {
+) -> (Vec<(String, GpuTextureId)>, Result<(), String>) {
     let scene = kept.iter().position(|(name, _)| name == &source.name);
     let result = if let Some(index) = scene {
         let result = copy_scene(world, kept[index].1, target, viewport);
@@ -50,8 +48,8 @@ pub(crate) fn finish_capture(
 
 fn copy_scene(
     world: &World,
-    source: TextureHandle,
-    target: TextureHandle,
+    source: GpuTextureId,
+    target: GpuTextureId,
     viewport: CameraViewportPixels,
 ) -> Result<(), String> {
     let (Some(gpu), Some(textures)) = (world.get_resource::<GpuDevice>(), world.get_resource::<TextureStore>()) else {

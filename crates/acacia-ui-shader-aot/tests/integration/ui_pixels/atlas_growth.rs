@@ -1,7 +1,8 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
 use acacia_ecs::{GlobalTransform2D, World};
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
+use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_paint::UiDrawList;
 use acacia_ui_text::GlyphAtlas;

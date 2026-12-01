@@ -4,12 +4,13 @@ use std::collections::HashMap;
 use acacia_core::MaterialPipelineKind;
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice, Handle as GpuHandle,
-    RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
+    BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
+    GpuTextureId, RuntimeTexture, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
+use acacia_rhi::Handle as GpuHandle;
 use serde::{Deserialize, Serialize};
 
 use crate::lighting_group::LightingLayouts;
@@ -30,10 +31,10 @@ pub use textures::{
 /// one cohesive argument instead of positional handles.
 #[derive(Clone, Copy)]
 pub struct ForwardPipelineLayouts {
-    pub media_camera_bg_layout: BindGroupLayoutHandle,
-    pub camera_bg_layout: BindGroupLayoutHandle,
+    pub media_camera_bg_layout: GpuBindGroupLayoutId,
+    pub camera_bg_layout: GpuBindGroupLayoutId,
     pub lighting: LightingLayouts,
-    pub model_bg_layout: BindGroupLayoutHandle,
+    pub model_bg_layout: GpuBindGroupLayoutId,
 }
 
 /// Alpha blending/cutoff mode.
@@ -359,11 +360,11 @@ pub trait Material: Send + Sync + 'static {
         _bind_groups: &mut BindGroupStore,
         _textures: &TextureStore,
         _samplers: &SamplerCache,
-        _layout: BindGroupLayoutHandle,
-        _texture: TextureHandle,
-        _sampler: SamplerHandle,
+        _layout: GpuBindGroupLayoutId,
+        _texture: GpuTextureId,
+        _sampler: GpuSamplerId,
         _texture_ready: bool,
-    ) -> Option<(BufferHandle, BindGroupHandle)> {
+    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
         None
     }
 
@@ -375,10 +376,10 @@ pub trait Material: Send + Sync + 'static {
         bind_groups: &mut BindGroupStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-        layout: BindGroupLayoutHandle,
+        layout: GpuBindGroupLayoutId,
         texture_bindings: MaterialTextureBindings,
         _profiles: Option<&crate::DiffusionProfileTable>,
-    ) -> Option<(BufferHandle, BindGroupHandle)> {
+    ) -> Option<(GpuBufferId, GpuBindGroupId)> {
         let base = texture_bindings.base();
         self.create_gpu_bind_group(
             gpu,

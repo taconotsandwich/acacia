@@ -6,16 +6,18 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::CompareFunction;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, ColorWrites, Extent3d, GpuDevice, MultisampleState, PipelineCache,
-    PrimitiveState, SamplerCache, ShaderStages, StencilState, TextureDescriptor, TextureDimension, TextureFormat,
-    TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState};
+use acacia_rhi::{
+    ColorWrites, Extent3d, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
+};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
@@ -129,19 +131,17 @@ fn probe(gpu: &GpuDevice, app: &App, shaders: &ShaderLibrary, sample_count: u32)
     let mut buffer_pool = BufferPool::new();
     let output = textures.create(
         gpu,
-        &TextureDescriptor {
-            label: "msaa_depth_output",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label("msaa_depth_output"),
     );
 
     let draw = Arc::new(draw_pipeline(gpu, shaders, sample_count));
@@ -289,13 +289,13 @@ fn probe_pipeline(gpu: &GpuDevice, shaders: &ShaderLibrary) -> (BindGroupLayout,
         count: None,
     };
     let bind_group_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("msaa_depth_probe"),
-            entries: &[
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 texture(0, TextureSampleType::Depth),
                 texture(1, TextureSampleType::Float { filterable: false }),
-            ],
-        })
+            ])
+            .with_label("msaa_depth_probe"),
+        )
         .unwrap();
     let layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {

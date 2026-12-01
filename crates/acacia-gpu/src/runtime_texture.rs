@@ -1,10 +1,13 @@
 use acacia_ecs::Resource;
 
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, Handle, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+};
+
 use crate::device::GpuDevice;
-use crate::handle::Handle;
+use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
-use crate::texture_store::{TextureDescriptor, TextureStore};
-use crate::{Extent3d, TexelCopyBufferLayout, TextureDimension, TextureFormat, TextureUsages};
+use crate::texture_store::TextureStore;
 
 /// Pixel format for runtime textures.
 #[repr(u8)]
@@ -99,7 +102,7 @@ pub struct RuntimeTexture {
     /// been updated yet.
     pub gpu_dirty: bool,
     /// GPU texture handle (created lazily on first `Apply`).
-    pub gpu_texture: Option<crate::TextureHandle>,
+    pub gpu_texture: Option<GpuTextureId>,
 }
 
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
@@ -239,26 +242,24 @@ impl Tex2DRegistry {
         handle: Handle<RuntimeTexture>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-    ) -> Option<crate::TextureHandle> {
+    ) -> Option<GpuTextureId> {
         let tex = self.textures.get_mut(handle).ok()?;
         let gpu_texture = match tex.gpu_texture {
             Some(gpu_texture) => gpu_texture,
             None => {
                 let handle = textures.create(
                     gpu,
-                    &TextureDescriptor {
-                        label: "runtime_texture",
-                        size: Extent3d {
+                    &TextureDescriptor::new(
+                        Extent3d {
                             width: tex.width,
                             height: tex.height,
                             depth_or_array_layers: 1,
                         },
-                        format: runtime_texture_format(tex.format),
-                        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: TextureDimension::D2,
-                    },
+                        TextureDimension::D2,
+                        runtime_texture_format(tex.format),
+                        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST | TextureUsages::COPY_SRC,
+                    )
+                    .with_label("runtime_texture"),
                 );
                 tex.gpu_texture = Some(handle);
                 tex.gpu_dirty = true;
@@ -272,7 +273,7 @@ impl Tex2DRegistry {
                     gpu,
                     gpu_texture,
                     &tex.cpu_buffer,
-                    TexelCopyBufferLayout {
+                    BufferDataLayout {
                         offset: 0,
                         bytes_per_row: Some(tex.width * tex.format.bytes_per_pixel() as u32),
                         rows_per_image: Some(tex.height),

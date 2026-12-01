@@ -18,12 +18,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::{BindGroup, Texture, TextureViewDescriptor, TextureViewDimension};
-use acacia_gpu::{GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
+use acacia_gpu::api::{BindGroup, Texture};
+use acacia_gpu::{GpuDevice, GpuDeviceId, GpuTextureId, TextureStore};
 use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv};
 use acacia_render::RenderGraph;
 use acacia_render3d::skybox::Skybox;
 use acacia_render3d::{AuthoredSkyCubemap, SkyEnvironmentUpdate};
+use acacia_rhi::{TextureViewDescriptor, TextureViewDimension};
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
 use crate::atmosphere_luts::{AtmosphereLuts, GpuSkyView, LutGpu, MULTISCATTERING_LUT, TRANSMITTANCE_LUT};
@@ -63,7 +64,7 @@ pub(crate) enum SkyKey {
         view: GpuSkyView,
     },
     Cubemap {
-        handle: TextureHandle,
+        handle: GpuTextureId,
         rotation: f32,
         luminance: f32,
     },
@@ -91,7 +92,7 @@ impl PartialEq for CaptureKey {
 /// The sky a source group was made for.
 enum Bound {
     Atmosphere(Arc<LutGpu>),
-    Cubemap(TextureHandle),
+    Cubemap(GpuTextureId),
     Black,
 }
 
@@ -104,7 +105,7 @@ enum Source {
         generation: u64,
     },
     Cubemap {
-        handle: TextureHandle,
+        handle: GpuTextureId,
         rotation: f32,
         luminance: f32,
     },
@@ -249,7 +250,7 @@ impl EnvironmentCapture {
             ),
             (Source::Cubemap { handle, .. }, _) => {
                 let cube = textures.texture(*handle)?.create_view(&TextureViewDescriptor {
-                    label: Some("environment capture source"),
+                    label: Some("environment capture source".into()),
                     dimension: Some(TextureViewDimension::Cube),
                     array_layer_count: Some(6),
                     ..Default::default()
@@ -369,7 +370,7 @@ fn source(world: &World, textures: &TextureStore) -> Option<Source> {
         });
     }
     let skybox = world.get_resource::<Skybox>()?;
-    if !skybox.enabled || skybox.cubemap == TextureHandle::PLACEHOLDER || textures.texture(skybox.cubemap).is_err() {
+    if !skybox.enabled || skybox.cubemap == GpuTextureId::PLACEHOLDER || textures.texture(skybox.cubemap).is_err() {
         return None;
     }
     Some(Source::Cubemap {

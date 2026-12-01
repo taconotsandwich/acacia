@@ -299,7 +299,7 @@ impl ViewportRenderer {
         &mut self.app
     }
 
-    pub fn target_texture(&self) -> acacia_gpu::TextureHandle {
+    pub fn target_texture(&self) -> acacia_gpu::GpuTextureId {
         self.target.texture
     }
 

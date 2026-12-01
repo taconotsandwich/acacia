@@ -2,13 +2,13 @@ use std::collections::BTreeSet;
 
 use acacia_rhi::{
     BlendFactor, BlendOperation, BlendState, BufferBindingType, PrimitiveTopology, RenderPipelineDescriptor, RhiError,
-    RhiResult, TextureAspect, TextureFormat, TextureSampleClass, VertexFormat,
+    RhiResult, ShaderBindingType, TextureAspect, TextureFormat, TextureSampleClass, VertexFormat,
 };
 use ash::vk;
 
 use super::{
     shader_interfaces::{ShaderLocationIo, ShaderNumericType},
-    shader_reflection::{NativeShaderEntry, ShaderBindingType},
+    shader_reflection::NativeShaderEntry,
 };
 
 pub(super) fn validate_render_shader_interfaces(

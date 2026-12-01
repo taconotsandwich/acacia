@@ -14,6 +14,8 @@
 
 use std::collections::HashSet;
 
+use acacia_rhi::TextureViewDimension;
+
 use crate::graph_compiler::ir::{GraphIR, MasterType, PortType};
 
 /// A scalar/vector property packed into the material uniform buffer.
@@ -30,16 +32,6 @@ pub struct UniformField {
     pub size: u32,
 }
 
-/// The sampled-texture dimensionality of a texture property. Drives both the
-/// emitted WGSL binding type (`texture_2d`/`texture_cube`/`texture_2d_array`)
-/// and the CPU-side bind-group-layout `view_dimension`, which must agree.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextureDim {
-    D2,
-    Cube,
-    D2Array,
-}
-
 /// A texture property: a texture + `sampler` binding pair of a given dimension.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextureSlot {
@@ -47,7 +39,7 @@ pub struct TextureSlot {
     pub wgsl_name: String,
     pub texture_binding: u32,
     pub sampler_binding: u32,
-    pub dimension: TextureDim,
+    pub dimension: TextureViewDimension,
 }
 
 /// The full bind-group-3 layout derived from a graph's exposed properties.
@@ -131,9 +123,9 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
         match prop.port_type {
             Texture2D | TextureCube | Texture2DArray => {
                 let dimension = match prop.port_type {
-                    TextureCube => TextureDim::Cube,
-                    Texture2DArray => TextureDim::D2Array,
-                    _ => TextureDim::D2,
+                    TextureCube => TextureViewDimension::Cube,
+                    Texture2DArray => TextureViewDimension::D2Array,
+                    _ => TextureViewDimension::D2,
                 };
                 let wgsl_name = unique_name(&sanitize(&prop.name), &mut seen);
                 let texture_binding = next_binding;

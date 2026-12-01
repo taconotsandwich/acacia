@@ -23,7 +23,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 /// Process-wide counter of pipeline-bundle *builds* performed by
 /// [`PostPipelineCell::get_or_build`] (incremented only on the cold build path,

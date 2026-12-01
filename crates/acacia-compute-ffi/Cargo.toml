@@ -10,6 +10,7 @@ default = []
 [dependencies]
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-shader = { path = "../acacia-shader", default-features = false, features = ["compute"] }

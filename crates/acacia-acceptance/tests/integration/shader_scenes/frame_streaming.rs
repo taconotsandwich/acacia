@@ -3,8 +3,9 @@
 
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, validate_gpu_test_adapter};
-use acacia_gpu::{GpuDevice, GraphicsConfig, TextureFormat, TextureHandle};
+use acacia_gpu::{GpuDevice, GpuTextureId, GraphicsConfig};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::TextureFormat;
 
 #[cfg(feature = "acacia-rendering3d")]
 mod gpu_cull;
@@ -93,22 +94,20 @@ struct Frames {
 
 impl Frames {
     /// A `size` square target the frames draw into.
-    fn target(&mut self, gpu: &GpuDevice, size: u32, format: TextureFormat) -> TextureHandle {
+    fn target(&mut self, gpu: &GpuDevice, size: u32, format: TextureFormat) -> GpuTextureId {
         self.textures.create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "frame_streaming_target",
-                size: acacia_gpu::Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
                     width: size,
                     height: size,
                     depth_or_array_layers: 1,
                 },
+                acacia_rhi::TextureDimension::D2,
                 format,
-                usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT | acacia_gpu::TextureUsages::TEXTURE_BINDING,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: acacia_gpu::TextureDimension::D2,
-            },
+                acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label("frame_streaming_target"),
         )
     }
 

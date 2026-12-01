@@ -104,8 +104,8 @@ fn cursor_picture(
     texture_handle: u64,
     hotspot: [f32; 2],
 ) -> Result<acacia_window::WindowCursorImage, StatusCode> {
-    use acacia_gpu::handle::Handle;
     use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+    use acacia_rhi::Handle;
     use acacia_window::WindowCursorImage;
 
     let invalid = |message: &str| {
@@ -115,7 +115,9 @@ fn cursor_picture(
     let registry = world.get_resource::<Tex2DRegistry>();
     let texture = registry
         .as_deref()
-        .and_then(|registry| registry.get(Handle::<RuntimeTexture>::from_bits(texture_handle)))
+        .and_then(|registry| {
+            Handle::<RuntimeTexture>::from_bits(texture_handle).and_then(|handle| registry.get(handle))
+        })
         .ok_or_else(|| invalid("cursor texture is not a live Texture2D"))?;
     if !matches!(
         texture.format,

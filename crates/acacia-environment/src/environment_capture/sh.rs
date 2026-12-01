@@ -2,8 +2,15 @@
 //! distinct radiance field the environment needs.
 
 use acacia_gpu::GpuDevice;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, ComputePass,
+    ComputePipeline, Sampler, Texture,
+};
 use acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    SamplerDescriptor, ShaderStages, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use super::gpu::{CAPTURE_SIZE, capture_pipeline, sampler_entry};
@@ -27,9 +34,8 @@ pub(super) struct ShTarget {
 
 impl ShProjection {
     pub(super) fn new(gpu: &GpuDevice, library: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("environment sh"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::COMPUTE,
@@ -43,17 +49,18 @@ impl ShProjection {
                 sampler_entry(1),
                 storage_entry(2),
                 storage_entry(3),
-            ],
-        })?;
+            ])
+            .with_label("environment sh"),
+        )?;
         let nearest = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("environment sh capture"),
+            label: Some("environment sh capture".into()),
             ..Default::default()
         })?;
-        let scratch = gpu.create_buffer(&BufferDescriptor {
-            label: Some("environment sh tiles"),
-            size: u64::from(TILES * TILES * 6) * SH_BYTES,
-            usage: BufferUsages::STORAGE,
-        })?;
+        let scratch = gpu.create_buffer(&BufferDescriptor::labeled(
+            "environment sh tiles",
+            u64::from(TILES * TILES * 6) * SH_BYTES,
+            BufferUsages::STORAGE,
+        ))?;
         Ok(Self {
             tiles: capture_pipeline(gpu, library, "sky_capture_sh", "cs_tiles", &layout)?,
             sum: capture_pipeline(gpu, library, "sky_capture_sh", "cs_sum", &layout)?,
@@ -65,16 +72,16 @@ impl ShProjection {
 
     pub(super) fn target(&self, gpu: &GpuDevice, cube: &Texture) -> Result<ShTarget, ShaderError> {
         let faces = cube.create_view(&TextureViewDescriptor {
-            label: Some("environment sh capture"),
+            label: Some("environment sh capture".into()),
             dimension: Some(TextureViewDimension::D2Array),
             array_layer_count: Some(6),
             ..Default::default()
         });
-        let coefficients = gpu.create_buffer(&BufferDescriptor {
-            label: Some("environment sh"),
-            size: SH_BYTES,
-            usage: BufferUsages::STORAGE | BufferUsages::UNIFORM | BufferUsages::COPY_SRC,
-        })?;
+        let coefficients = gpu.create_buffer(&BufferDescriptor::labeled(
+            "environment sh",
+            SH_BYTES,
+            BufferUsages::STORAGE | BufferUsages::UNIFORM | BufferUsages::COPY_SRC,
+        ))?;
         let group = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment sh"),
             layout: &self.layout,

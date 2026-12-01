@@ -8,7 +8,7 @@
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_image::Texture;
 use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
@@ -120,7 +120,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
             fill: [0; 4],
         },
         atlas_asset: atlas_a,
-        atlas_texture: Some(TextureHandle::PLACEHOLDER),
+        atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: Some(Handle::<Texture>::new(normal_id)),
         normal_texture: None,
@@ -138,7 +138,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
             fill: [0; 4],
         },
         atlas_asset: atlas_b,
-        atlas_texture: Some(TextureHandle::PLACEHOLDER),
+        atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,

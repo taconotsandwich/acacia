@@ -154,7 +154,7 @@ impl LitScene {
         gpu: &GpuDevice,
         shaders: &Arc<ShaderLibrary>,
         config: Config,
-        hdr_format: acacia_gpu::TextureFormat,
+        hdr_format: acacia_rhi::TextureFormat,
     ) -> Self {
         let mut app = App::new();
         app.add_plugins(DefaultPlugins);

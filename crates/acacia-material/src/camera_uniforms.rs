@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
-    FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
+    BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId,
+    GpuBufferId, GpuDevice, SamplerCache, TextureStore,
 };
 
 use crate::upload_snapshot::UploadSnapshot;
@@ -51,11 +51,11 @@ pub struct CameraUniforms {
 
 /// ECS resource holding the GPU buffer for camera uniforms.
 pub struct CameraUniformBuffer {
-    pub buffer: BufferHandle,
-    pub bind_group: BindGroupHandle,
-    pub layout: BindGroupLayoutHandle,
+    pub buffer: GpuBufferId,
+    pub bind_group: GpuBindGroupId,
+    pub layout: GpuBindGroupLayoutId,
     upload_snapshot: UploadSnapshot,
-    published: Option<BufferHandle>,
+    published: Option<GpuBufferId>,
     pub(crate) media: crate::vertex_media::VertexMedia,
 }
 
@@ -84,30 +84,28 @@ impl CameraUniformBuffer {
     pub fn new(gpu: &GpuDevice, buffers: &mut BufferStore, bind_groups: &mut BindGroupStore) -> Self {
         let buffer = buffers.create(
             gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "camera_uniforms",
-                size: std::mem::size_of::<CameraUniforms>() as u64,
-                usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
+            &acacia_rhi::BufferDescriptor::labeled(
+                "camera_uniforms",
+                std::mem::size_of::<CameraUniforms>() as u64,
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         );
 
         let layout = bind_groups.create_layout(
             gpu,
-            &acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("camera_uniforms"),
-                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::VERTEX
-                        | acacia_gpu::api::ShaderStages::FRAGMENT
-                        | acacia_gpu::api::ShaderStages::COMPUTE,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            },
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_rhi::ShaderStages::VERTEX
+                    | acacia_rhi::ShaderStages::FRAGMENT
+                    | acacia_rhi::ShaderStages::COMPUTE,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }])
+            .with_label("camera_uniforms"),
         );
 
         let textures = TextureStore::new();
@@ -116,7 +114,7 @@ impl CameraUniformBuffer {
             .create_group(
                 gpu,
                 layout,
-                &[BindGroupEntry::Buffer {
+                &[CachedBindGroupEntry::Buffer {
                     binding: 0,
                     handle: buffer,
                 }],

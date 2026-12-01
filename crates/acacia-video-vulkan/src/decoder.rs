@@ -3,7 +3,7 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use acacia_gpu::VulkanInterop;
+use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::{
     ColorMatrix, ColorPrimaries, ColorRange, DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload,
     FrameTimeline, InterruptFlag, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame,

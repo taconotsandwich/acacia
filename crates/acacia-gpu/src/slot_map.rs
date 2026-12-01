@@ -1,5 +1,6 @@
+use acacia_rhi::Handle;
+
 use crate::error::GpuError;
-use crate::handle::Handle;
 
 struct SlotEntry<T> {
     generation: u32,
@@ -32,14 +33,14 @@ impl<T> SlotMap<T> {
         if let Some(index) = self.free_list.pop() {
             let entry = &mut self.entries[index as usize];
             entry.value = Some(value);
-            Handle::new(index, entry.generation)
+            Handle::from_parts(index, entry.generation).expect("slot map handle generation must be non-zero")
         } else {
-            let index = self.entries.len() as u32;
+            let index = u32::try_from(self.entries.len()).expect("slot map capacity exceeds u32::MAX");
             self.entries.push(SlotEntry {
                 generation: 1,
                 value: Some(value),
             });
-            Handle::new(index, 1)
+            Handle::from_parts(index, 1).expect("slot map initial handle must be valid")
         }
     }
 
@@ -113,7 +114,7 @@ impl<T> SlotMap<T> {
             expected: handle.generation(),
             actual: entry.generation,
         })?;
-        entry.generation = entry.generation.wrapping_add(1);
+        entry.generation = entry.generation.wrapping_add(1).max(1);
         self.free_list.push(handle.index());
         Ok(value)
     }

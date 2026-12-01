@@ -66,13 +66,12 @@ impl GpuEmitterSlot {
 fn events_buffer(gpu: &GpuDevice, capacity: u32) -> Result<acacia_gpu::api::Buffer, GpuError> {
     let mut header = vec![0u32; EVENT_BASE as usize];
     header[EVENT_CAPACITY as usize] = capacity;
-    let events = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-        label: Some("acacia.particles.gpu.events"),
-        size: events_bytes(capacity),
-        usage: acacia_gpu::api::BufferUsages::STORAGE
-            | acacia_gpu::api::BufferUsages::COPY_DST
-            | acacia_gpu::api::BufferUsages::COPY_SRC,
-    })?;
+    let events_desc = acacia_rhi::BufferDescriptor::labeled(
+        "acacia.particles.gpu.events",
+        events_bytes(capacity),
+        acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::COPY_SRC,
+    );
+    let events = gpu.create_buffer(&events_desc)?;
     gpu.write_buffer(&events, 0, bytemuck::cast_slice(&header))?;
     Ok(events)
 }

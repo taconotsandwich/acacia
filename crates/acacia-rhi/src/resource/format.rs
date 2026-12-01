@@ -104,7 +104,7 @@ pub enum TextureFormat {
     Astc { block: AstcBlock, channel: AstcChannel },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum TextureSampleClass {
     Float,
     Sint,

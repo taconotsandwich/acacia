@@ -39,13 +39,13 @@ fn identity_tells_apart_physical_devices_of_the_same_model() {
     assert_ne!(identity(0, device(1)), identity(0, device(2)));
 }
 
-fn device(seed: u8) -> Option<acacia_gpu::PhysicalDeviceId> {
-    Some(acacia_gpu::PhysicalDeviceId::Uuid([seed; 16]))
+fn device(seed: u8) -> Option<acacia_rhi::PhysicalDeviceId> {
+    Some(acacia_rhi::PhysicalDeviceId::Uuid([seed; 16]))
 }
 
 fn identity(
     adapter_backend_index: u32,
-    physical_device_id: Option<acacia_gpu::PhysicalDeviceId>,
+    physical_device_id: Option<acacia_rhi::PhysicalDeviceId>,
 ) -> super::super::GpuIdentityArtifact {
     super::super::GpuIdentityArtifact::from_facts(
         &crate::CapabilityProbeFacts::Gpu {
@@ -53,7 +53,7 @@ fn identity(
             backend_name: "fixture-backend".to_owned(),
             adapter_backend_index,
             adapter_name: "fixture-adapter".to_owned(),
-            device_class: acacia_gpu::DeviceClass::Integrated,
+            device_class: acacia_rhi::DeviceClass::Integrated,
             vendor_id: None,
             device_id: None,
             driver: None,

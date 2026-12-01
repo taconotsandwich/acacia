@@ -15,7 +15,9 @@ use std::fmt::Write as _;
 use crate::graph_compiler::CompileError;
 use crate::graph_compiler::helpers::builtin_helper;
 use crate::graph_compiler::ir::{GraphIR, MasterType, NodeIR, NodeId, PortType};
-use crate::graph_compiler::layout::{GraphMaterialLayout, TextureDim, compute_layout};
+use acacia_rhi::TextureViewDimension;
+
+use crate::graph_compiler::layout::{GraphMaterialLayout, compute_layout};
 use crate::graph_compiler::types::{coerce_expr, unify};
 
 use PortType::*;
@@ -317,9 +319,10 @@ fn emit_bindings(layout: &GraphMaterialLayout) -> String {
 
     for tex in &layout.textures {
         let wgsl_ty = match tex.dimension {
-            TextureDim::D2 => "texture_2d<f32>",
-            TextureDim::Cube => "texture_cube<f32>",
-            TextureDim::D2Array => "texture_2d_array<f32>",
+            TextureViewDimension::D2 => "texture_2d<f32>",
+            TextureViewDimension::Cube => "texture_cube<f32>",
+            TextureViewDimension::D2Array => "texture_2d_array<f32>",
+            other => unreachable!("unsupported graph material texture dimension: {other:?}"),
         };
         let _ = writeln!(
             s,

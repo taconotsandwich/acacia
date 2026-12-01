@@ -6,8 +6,8 @@
 //! screen, plus-lighter, darken and lighten are each one blend state, so the
 //! GPU's own blending does the work against whatever is already in the target.
 
-use acacia_gpu::api::{BlendComponent, BlendFactor, BlendOperation, BlendState};
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{BlendComponent, BlendFactor, BlendOperation, BlendState};
 use acacia_ui_api::UiBlendMode;
 
 /// One blend's composite, in each kind of pass a layer is composited in.
@@ -50,8 +50,8 @@ impl UiCompositePipelines {
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::PipelineLayout,
         module: &acacia_gpu::api::ShaderModule,
-        format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, GpuError> {
         let flavours = |name: &str, blend: BlendState| {
             let pipeline = |flavour: &str, depth| {

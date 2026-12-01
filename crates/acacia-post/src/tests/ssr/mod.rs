@@ -1,6 +1,6 @@
 use super::*;
 use crate::ssr_temporal::{SsrProducer, prepare_ssr_output};
-use acacia_gpu::{TextureHandle, TexturePool};
+use acacia_gpu::{GpuTextureId, TexturePool};
 use acacia_render::debug::{compiled_pass_names, compiled_to_dot};
 use acacia_render::feature::PipelineSlot;
 use acacia_render::{
@@ -65,14 +65,14 @@ fn ssr_builds_trace_passes_before_lighting() {
 
     // Provide the inputs that SSR reads
     graph.add_pass("deferred_lighting", |b| {
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
     graph.add_compute_pass("depth_copy", |b| {
-        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
-        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg16Uint);
+        b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
+        b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
     });
 
     let before = graph.pass_count();
@@ -88,15 +88,15 @@ fn ssr_appears_in_compiled_graph() {
 
     // GBuffer writes normal + metallic_roughness
     graph.add_pass("gbuffer", |b| {
-        b.write_color("normal", acacia_gpu::TextureFormat::Rgba16Uint);
-        b.write_color("metallic_roughness", acacia_gpu::TextureFormat::Rg16Uint);
-        b.write_color("emissive", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
+        b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
+        b.write_color("emissive", acacia_rhi::TextureFormat::Rgba16Float);
     });
 
     // Depth copy
     graph.add_compute_pass("depth_copy", |b| {
         b.read("emissive");
-        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
     SsrFeature::new().build(&mut graph, &world);
@@ -105,16 +105,16 @@ fn ssr_appears_in_compiled_graph() {
         b.read("metallic_roughness");
         b.read("depth_linear");
         b.read("ssr_result");
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
 
     // The display pass reads the ordinary opaque lighting result.
     graph.add_pass("tonemap", |b| {
         b.read("hdr");
-        b.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("ldr");
         b.write_to("swapchain");
@@ -267,7 +267,7 @@ fn reflections_trace_the_scene_colour_published_after_diffusion() {
             .producer_encoded(producer);
     }
     attempt.mark_encoded(HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED);
-    let kept = TextureHandle::PLACEHOLDER;
+    let kept = GpuTextureId::PLACEHOLDER;
     world
         .get_resource::<CurrentViewHistory>()
         .unwrap()

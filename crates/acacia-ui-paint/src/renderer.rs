@@ -14,13 +14,14 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::{Handle, RenderTextureRegistry};
+use acacia_gpu::RenderTextureRegistry;
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{
     CameraRenderers, CameraSourceKind, CameraViewport, CameraViewportProviders, CurrentRenderView,
     FRAME_TARGET_GRAPH_OUTPUT, RenderPipeline, RenderViewSpace,
 };
+use acacia_rhi::Handle;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::authored_features::register_authored_feature_constructors;
@@ -133,7 +134,7 @@ pub fn collect_ui_camera_viewports(world: &World, viewports: &mut HashMap<Entity
         Some(
             registry
                 .as_deref()
-                .and_then(|registry| registry.get(Handle::from_bits(bits)))
+                .and_then(|registry| registry.get(Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER)))
                 .map_or([0, 0], |texture| [texture.width, texture.height]),
         )
     };
@@ -258,7 +259,8 @@ fn world_ui_pixel_matrix(world: &World, entry: &crate::UiCanvasDrawEntry) -> Opt
             let targets = world.get_resource::<acacia_gpu::RenderTextureRegistry>()?;
             // CurrentRenderView carries a RenderTexture handle's raw bits,
             // as it does when the render driver resolves the same target.
-            let handle = acacia_gpu::Handle::<acacia_gpu::RenderTexture>::from_bits(bits);
+            let handle = acacia_rhi::Handle::<acacia_gpu::RenderTexture>::from_bits(bits)
+                .unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
             let target = targets.get(handle)?;
             (target.width, target.height)
         }

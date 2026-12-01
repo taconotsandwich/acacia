@@ -126,7 +126,7 @@ fn execute_dispatch_binds_runtime_texture() {
                 vec![ComputeTextureLayout {
                     name: "source_tex".to_string(),
                     binding: 0,
-                    sample_type: ComputeTextureSampleType::Float,
+                    sample_type: TextureSampleClass::Float,
                 }],
                 0,
             ),

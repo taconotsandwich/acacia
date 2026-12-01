@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 
 use acacia_post::{CompositeFeature, TonemapFeature};
@@ -57,7 +57,7 @@ fn deferred_frame_graph_pass_order() {
     DeferredLightingFeature.build(&mut graph, &world);
     TonemapFeature::new().build(&mut graph, &world);
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     CompositeFeature.build(&mut graph, &world);
     graph.set_output("swapchain");
 

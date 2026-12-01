@@ -25,16 +25,16 @@ pub(super) enum WireGpuDeviceClass {
     Unknown,
 }
 
-impl From<acacia_gpu::DeviceClass> for WireGpuDeviceClass {
-    fn from(value: acacia_gpu::DeviceClass) -> Self {
+impl From<acacia_rhi::DeviceClass> for WireGpuDeviceClass {
+    fn from(value: acacia_rhi::DeviceClass) -> Self {
         match value {
-            acacia_gpu::DeviceClass::Integrated => Self::Integrated,
-            acacia_gpu::DeviceClass::Discrete => Self::Discrete,
-            acacia_gpu::DeviceClass::External => Self::External,
-            acacia_gpu::DeviceClass::Virtual => Self::Virtual,
-            acacia_gpu::DeviceClass::Software => Self::Software,
-            acacia_gpu::DeviceClass::Other => Self::Other,
-            acacia_gpu::DeviceClass::Unknown => Self::Unknown,
+            acacia_rhi::DeviceClass::Integrated => Self::Integrated,
+            acacia_rhi::DeviceClass::Discrete => Self::Discrete,
+            acacia_rhi::DeviceClass::External => Self::External,
+            acacia_rhi::DeviceClass::Virtual => Self::Virtual,
+            acacia_rhi::DeviceClass::Software => Self::Software,
+            acacia_rhi::DeviceClass::Other => Self::Other,
+            acacia_rhi::DeviceClass::Unknown => Self::Unknown,
         }
     }
 }

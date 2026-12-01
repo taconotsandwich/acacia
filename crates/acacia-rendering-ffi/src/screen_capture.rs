@@ -42,7 +42,10 @@ pub extern "C" fn acacia_screen_capture_poll(handle: u64, out_status: Out<'_, u8
         let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
             return missing_render_core();
         };
-        match readbacks.poll(ReadbackHandle::from_bits(handle), gpu.as_ref()) {
+        match readbacks.poll(
+            ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER),
+            gpu.as_ref(),
+        ) {
             Some(status) => {
                 out_status.write(status as u8);
                 StatusCode::Ok
@@ -69,7 +72,7 @@ pub extern "C" fn acacia_screen_capture_size(
     }
     world_status(with_world(|world| {
         with_readbacks(world, |readbacks| {
-            let handle = ReadbackHandle::from_bits(handle);
+            let handle = ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER);
             if readbacks.status(handle).is_none() {
                 return invalid_handle();
             }
@@ -100,7 +103,7 @@ pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *m
     };
     world_status(with_world(|world| {
         with_readbacks(world, |readbacks| {
-            let handle = ReadbackHandle::from_bits(handle);
+            let handle = ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER);
             if readbacks.status(handle).is_none() {
                 return invalid_handle();
             }
@@ -123,7 +126,7 @@ pub extern "C" fn acacia_screen_capture_release(handle: u64) -> StatusCode {
         let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
             return missing_render_core();
         };
-        if readbacks.release(ReadbackHandle::from_bits(handle)) {
+        if readbacks.release(ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER)) {
             StatusCode::Ok
         } else {
             invalid_handle()

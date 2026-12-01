@@ -26,11 +26,11 @@ fn view_projection(x: f32) -> Option<Mat4> {
     Some(Mat4::from_translation(Vec3::new(x, 0.0, 0.0)))
 }
 
-fn texture(bits: u64) -> TextureHandle {
-    TextureHandle::from_bits(bits)
+fn texture(bits: u64) -> GpuTextureId {
+    GpuTextureId::from_parts(bits as u32, 1).unwrap()
 }
 
-fn kept(name: &str, texture: TextureHandle) -> Vec<(String, TextureHandle)> {
+fn kept(name: &str, texture: GpuTextureId) -> Vec<(String, GpuTextureId)> {
     vec![(name.to_owned(), texture)]
 }
 

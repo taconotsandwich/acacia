@@ -8,21 +8,23 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, CompareFunction};
 use acacia_ecs::{Entity, Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BlendComponent, BlendFactor, BlendOperation, BlendState, ColorTargetState,
-    DepthStencilState, FragmentState, Origin3d, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, TexelCopyBufferLayout,
-    TexelCopyTextureInfo, TextureAspect, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    TexelCopyTextureInfo, VertexState,
 };
-use acacia_gpu::{
-    ColorWrites, Extent3d, GpuDevice, Handle, MultisampleState, PrimitiveState, RenderTexture, RenderTextureFormat,
-    RenderTextureRegistry, ShaderStages, StencilState, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureHandle, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
-};
+use acacia_gpu::{GpuDevice, GpuTextureId, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_render::{
     CameraRenderers, CameraSourceKind, CameraViewport, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor,
     FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature, RenderGraph, RenderOutputDescriptor,
     RenderPipeline, RenderTargetSettings, drive_render_pipeline,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
+    BlendState, BufferDataLayout, ColorTargetState, DepthStencilState, Origin3d, TextureAspect,
+};
+use acacia_rhi::{
+    ColorWrites, Extent3d, Handle, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -86,7 +88,7 @@ const TEST_SHADERS: &[ShaderVariantSet] = &[ADD, SHOW];
 /// it and show it.
 #[derive(Clone)]
 struct Tally {
-    texture: TextureHandle,
+    texture: GpuTextureId,
     add: Arc<GpuPipeline>,
     show: Arc<GpuPipeline>,
     texture_layout: Arc<BindGroupLayout>,
@@ -281,7 +283,7 @@ impl FrameApp {
     }
 
     /// The tallies the pixels of each half of `texture` show.
-    fn halves(&self, texture: TextureHandle, width: u32, height: u32) -> [Tallies; 2] {
+    fn halves(&self, texture: GpuTextureId, width: u32, height: u32) -> [Tallies; 2] {
         let textures = self.app.world.resource::<TextureStore>();
         let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
             &self.gpu,
@@ -348,19 +350,17 @@ fn each_frame_runs_its_frame_passes_once_before_its_outputs() {
 fn tally(gpu: &GpuDevice, shaders: &ShaderLibrary, textures: &mut TextureStore) -> Tally {
     let texture = textures.create(
         gpu,
-        &TextureDescriptor {
-            label: "frame_passes_tally",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("frame_passes_tally"),
     );
     // A new texture holds whatever its memory held; the frame passes load it.
     gpu.write_texture(
@@ -371,7 +371,7 @@ fn tally(gpu: &GpuDevice, shaders: &ShaderLibrary, textures: &mut TextureStore) 
             aspect: TextureAspect::All,
         },
         &vec![0; (SIZE * SIZE * 4) as usize],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
@@ -384,9 +384,8 @@ fn tally(gpu: &GpuDevice, shaders: &ShaderLibrary, textures: &mut TextureStore) 
     )
     .unwrap();
     let texture_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("frame_passes_tally"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -395,8 +394,9 @@ fn tally(gpu: &GpuDevice, shaders: &ShaderLibrary, textures: &mut TextureStore) 
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("frame_passes_tally"),
+        )
         .unwrap();
     let add_one = BlendComponent {
         src_factor: BlendFactor::One,

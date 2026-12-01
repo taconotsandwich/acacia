@@ -67,24 +67,22 @@ pub fn scene_depth(
     gpu: &acacia_gpu::GpuDevice,
     textures: &mut acacia_gpu::TextureStore,
     [width, height]: [u32; 2],
-) -> acacia_gpu::TextureHandle {
+) -> acacia_gpu::GpuTextureId {
     use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor};
-    use acacia_gpu::{Extent3d, LoadOp, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureUsages};
+    use acacia_rhi::{AttachmentOps, Extent3d, LoadOp, StoreOp, TextureDescriptor, TextureDimension, TextureUsages};
     let depth = textures.create(
         gpu,
-        &TextureDescriptor {
-            label: "ui_pixel_scene_depth",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
-            format: acacia_render::RenderTargetSettings::default().depth_format,
-            usage: TextureUsages::RENDER_ATTACHMENT,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            acacia_render::RenderTargetSettings::default().depth_format,
+            TextureUsages::RENDER_ATTACHMENT,
+        )
+        .with_label("ui_pixel_scene_depth"),
     );
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("ui pixel scene depth"),
@@ -94,7 +92,7 @@ pub fn scene_depth(
             label: Some("ui pixel scene depth"),
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: textures.view(depth).unwrap(),
-                depth_ops: Some(Operations {
+                depth_ops: Some(AttachmentOps {
                     load: LoadOp::Clear(0.25),
                     store: StoreOp::Store,
                 }),

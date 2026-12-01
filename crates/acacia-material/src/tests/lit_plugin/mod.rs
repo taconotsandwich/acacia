@@ -1,8 +1,9 @@
 use super::*;
 use acacia_ecs::{IntoSystem, System, World};
-use acacia_gpu::{BufferDescriptor, BufferUsages, FrameUploadBatch, GpuDevice};
+use acacia_gpu::{FrameUploadBatch, GpuDevice};
 use acacia_light3d::{AtmosphereLight, DiscLight, RectLight};
 use acacia_render::RenderPipeline;
+use acacia_rhi::{BufferDescriptor, BufferUsages};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::light_buffer::{
@@ -14,11 +15,11 @@ fn light_upload_world() -> Option<World> {
     let mut buffers = BufferStore::new();
     let buffer = buffers.create(
         &gpu,
-        &BufferDescriptor {
-            label: "test_light_buffer",
-            size: 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
-        },
+        &BufferDescriptor::labeled(
+            "test_light_buffer",
+            16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64,
+            BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+        ),
     );
     let light_buffer = LightBuffer3D::from_test_buffer(buffer);
 

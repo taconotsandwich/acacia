@@ -7,14 +7,16 @@ mod instances;
 mod warmup;
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::{self, TextureFormat};
-use acacia_gpu::{BindGroupStore, Color, GpuDevice, GpuError};
+use acacia_gpu::api;
+use acacia_gpu::{BindGroupStore, GpuDevice, GpuError};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
+use acacia_rhi::Color;
+use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderError, ShaderVariantCache};
 
 use crate::camera_uniforms::CameraUniformBuffer;
@@ -155,7 +157,7 @@ impl RenderFeature for ObjectMotionFeature {
                     pass.set_bind_group(1, model_bg, &[]);
                     pass.set_vertex_buffer(0, vb.slice(..));
                     pass.set_vertex_buffer(1, previous_vb.slice(..));
-                    pass.set_index_buffer(ib.slice(..), api::IndexFormat::Uint32);
+                    pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
                     pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
                 }
             });
@@ -284,15 +286,15 @@ impl ObjectMotionGpu {
         key: PipelineKey,
     ) -> Result<[acacia_gpu::pipeline_cache::RenderPipelineRequest; 3], GpuError> {
         let vertex_layout = SurfaceVertex::position_only_layout();
-        let previous_layout = api::VertexBufferLayout {
-            array_stride: vertex_layout.array_stride,
-            step_mode: api::VertexStepMode::Vertex,
-            attributes: &[api::VertexAttribute {
-                format: api::VertexFormat::Float32x3,
+        let previous_layout = acacia_rhi::VertexBufferLayout::new(
+            vertex_layout.array_stride,
+            acacia_rhi::VertexStepMode::Vertex,
+            vec![acacia_rhi::VertexAttribute {
+                format: acacia_rhi::VertexFormat::Float32x3,
                 offset: 0,
                 shader_location: 1,
             }],
-        };
+        );
         let vertex_layouts = [vertex_layout, previous_layout];
         let pipeline = |label, cull_mode, variant: usize| {
             acacia_gpu::pipeline_cache::RenderPipelineRequest::new(&api::RenderPipelineDescriptor {
@@ -307,27 +309,27 @@ impl ObjectMotionGpu {
                 fragment: Some(api::FragmentState {
                     module: &self.modules[variant],
                     entry_point: Some("fs_main"),
-                    targets: &[Some(api::ColorTargetState {
+                    targets: &[Some(acacia_rhi::ColorTargetState {
                         format: MOTION_FORMAT,
                         blend: None,
-                        write_mask: api::ColorWrites::ALL,
+                        write_mask: acacia_rhi::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: api::PrimitiveState {
-                    topology: api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
                     cull_mode,
                     ..Default::default()
                 },
-                depth_stencil: Some(api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: key.depth_format,
                     depth_write_enabled: Some(false),
                     depth_compare: Some(acacia_core::CompareFunction::Equal),
-                    stencil: api::StencilState::default(),
-                    bias: api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: key.sample_count,
                     ..Default::default()
                 },
@@ -336,9 +338,9 @@ impl ObjectMotionGpu {
             })
         };
         Ok([
-            pipeline("object_motion", Some(api::Face::Back), 0)?,
+            pipeline("object_motion", Some(acacia_rhi::Face::Back), 0)?,
             pipeline("object_motion_double_sided", None, 0)?,
-            pipeline("object_motion_instances", Some(api::Face::Back), 1)?,
+            pipeline("object_motion_instances", Some(acacia_rhi::Face::Back), 1)?,
         ])
     }
 }

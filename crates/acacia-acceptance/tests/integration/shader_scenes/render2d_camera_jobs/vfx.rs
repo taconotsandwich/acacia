@@ -5,7 +5,7 @@ use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use glam::Vec4;
 
-fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, TextureHandle) {
+fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, GpuTextureId) {
     let vfx = [("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
     if mixed {
         let (app, target, camera3d) =
@@ -420,15 +420,15 @@ fn assert_first_loading_camera_particles(on_gpu: bool) {
                     texture: textures.texture(output).unwrap(),
                     mip_level: 0,
                     origin: Default::default(),
-                    aspect: acacia_gpu::api::TextureAspect::All,
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 &[0, 0, 255, 255].repeat((SIZE * SIZE) as usize),
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(SIZE * 4),
                     rows_per_image: Some(SIZE),
                 },
-                acacia_gpu::api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: SIZE,
                     height: SIZE,
                     depth_or_array_layers: 1,

@@ -13,12 +13,14 @@ use acacia_ecs::system::param::{EventReader, EventWriter, Query, Res, ResMut};
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 #[cfg(feature = "runtime-render")]
-use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
+use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_loader::{AssetEvent, AssetServer};
 #[cfg(feature = "runtime-render")]
 use acacia_mesh::Mesh;
 #[cfg(feature = "runtime-render")]
 use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore, SkinnedMeshRenderer3D};
+#[cfg(feature = "runtime-render")]
+use acacia_rhi::BufferUsages;
 use glam::{Mat4, Vec3};
 
 use crate::clip::{AnimationClip3D, LoopMode};

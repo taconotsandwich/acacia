@@ -27,19 +27,17 @@ fn check_cut_motion(gpu: &GpuDevice) {
     install_probe(&mut app, gpu);
     let second_output = app.world.resource_mut::<TextureStore>().create(
         gpu,
-        &TextureDescriptor {
-            label: "uncut camera motion",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        )
+        .with_label("uncut camera motion"),
     );
     app.world
         .resource_mut::<MotionProbe>()
@@ -100,7 +98,7 @@ fn check_cut_motion(gpu: &GpuDevice) {
     }
 }
 
-fn clear_other_probe(app: &App, gpu: &GpuDevice, output: TextureHandle) {
+fn clear_other_probe(app: &App, gpu: &GpuDevice, output: GpuTextureId) {
     let textures = app.world.resource::<TextureStore>();
     gpu.write_texture(
         TexelCopyTextureInfo {
@@ -110,7 +108,7 @@ fn clear_other_probe(app: &App, gpu: &GpuDevice, output: TextureHandle) {
             aspect: TextureAspect::All,
         },
         &vec![0; (SIZE * SIZE * 4) as usize],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
@@ -124,7 +122,7 @@ fn clear_other_probe(app: &App, gpu: &GpuDevice, output: TextureHandle) {
     .unwrap();
 }
 
-fn read_other_probe(app: &App, gpu: &GpuDevice, output: TextureHandle) -> Vec<u8> {
+fn read_other_probe(app: &App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
     let textures = app.world.resource::<TextureStore>();
     pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,

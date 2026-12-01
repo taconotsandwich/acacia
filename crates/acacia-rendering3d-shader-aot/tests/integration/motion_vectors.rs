@@ -8,21 +8,24 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, FragmentState, Origin3d, PipelineCompilationOptions,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
-    TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect, VertexState,
+    TexelCopyTextureInfo, VertexState,
 };
-use acacia_gpu::{
-    ColorWrites, Extent3d, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TextureSampleType, TextureStore, TextureUsages,
-    TextureViewDimension,
-};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
+    TextureAspect,
+};
+use acacia_rhi::{
+    ColorWrites, Extent3d, MultisampleState, PrimitiveState, ShaderStages, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 use glam::{Quat, Vec2, Vec3};
 
@@ -76,8 +79,8 @@ const ROWS: [u32; 2] = [16, 48];
 /// The image the probe copies `motion` into, and its pipeline.
 #[derive(Clone)]
 struct MotionProbe {
-    output: TextureHandle,
-    outputs: std::collections::HashMap<Entity, TextureHandle>,
+    output: GpuTextureId,
+    outputs: std::collections::HashMap<Entity, GpuTextureId>,
     pipeline: Arc<GpuPipeline>,
     layout: Arc<BindGroupLayout>,
 }
@@ -216,19 +219,17 @@ fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclus
 fn install_probe(app: &mut App, gpu: &GpuDevice) {
     let output = app.world.resource_mut::<TextureStore>().create(
         gpu,
-        &TextureDescriptor {
-            label: "motion_vectors_probe",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+        )
+        .with_label("motion_vectors_probe"),
     );
     let shader = gpu
         .create_shader_module(&ShaderModuleDescriptor {
@@ -242,9 +243,8 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
         })
         .unwrap();
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("motion_vectors_probe"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -253,8 +253,9 @@ fn install_probe(app: &mut App, gpu: &GpuDevice) {
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("motion_vectors_probe"),
+        )
         .unwrap();
     let camera = app.world.resource::<acacia_material::CameraUniformBuffer>();
     let bindings = app.world.resource::<acacia_gpu::BindGroupStore>();
@@ -321,7 +322,7 @@ fn render_probed(app: &mut App, target: &FrameTarget, gpu: &GpuDevice) -> (Vec<u
                 aspect: TextureAspect::All,
             },
             &vec![0; (SIZE * SIZE * 4) as usize],
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(SIZE * 4),
                 rows_per_image: Some(SIZE),
@@ -431,10 +432,10 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let required = acacia_gpu::api::GraphicsFeatures::MULTI_DRAW_INDIRECT
-        | acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+    let required = acacia_rhi::GraphicsFeatures::MULTI_DRAW_INDIRECT
+        | acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+        | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+        | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
     let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0_f32), (4, 1.0), (1, 0.5), (4, 0.5)] {
         let (mut app, target, camera) =
@@ -453,19 +454,17 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         install_probe(&mut app, &gpu);
         let second_probe = app.world.resource_mut::<TextureStore>().create(
             &gpu,
-            &TextureDescriptor {
-                label: "second motion view",
-                size: Extent3d {
+            &TextureDescriptor::new(
+                Extent3d {
                     width: SIZE,
                     height: SIZE,
                     depth_or_array_layers: 1,
                 },
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-            },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("second motion view"),
         );
         app.world
             .resource_mut::<MotionProbe>()

@@ -20,13 +20,13 @@ pub struct LitPipelineRes {
     cutoff_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
     blend_pipeline_crossfade: RenderPipelineRequest,
-    pub camera_bg_layout: BindGroupLayoutHandle,
-    pub media_camera_bg_layout: BindGroupLayoutHandle,
+    pub camera_bg_layout: GpuBindGroupLayoutId,
+    pub media_camera_bg_layout: GpuBindGroupLayoutId,
     /// Every lit pipeline binds the lights variant of the lighting group and
     /// shades the lights its pixel's cluster lists.
     pub lighting: LightingLayouts,
-    pub model_bg_layout: BindGroupLayoutHandle,
-    pub material_bg_layout: BindGroupLayoutHandle,
+    pub model_bg_layout: GpuBindGroupLayoutId,
+    pub material_bg_layout: GpuBindGroupLayoutId,
     /// Raw group-2 layout (instances + visible_indices) for the GPU-driven lit
     /// pipeline, kept so the draw loop can build the inline group-2 bind group
     /// from graph-resolved buffers at execute time. Identical in shape to the
@@ -93,7 +93,7 @@ impl LitPipelineRes {
         shaders: &ShaderLibrary,
         bind_groups: &BindGroupStore,
         layouts: ForwardPipelineLayouts,
-        material_bg_layout: BindGroupLayoutHandle,
+        material_bg_layout: GpuBindGroupLayoutId,
         target_settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
         let target = PipelineTarget::of(target_settings);
@@ -143,7 +143,7 @@ impl LitPipelineRes {
         let make_pipeline = |label: &str,
                              module: &acacia_gpu::api::ShaderModule,
                              layout: &acacia_gpu::api::PipelineLayout,
-                             blend: Option<acacia_gpu::api::BlendState>,
+                             blend: Option<acacia_rhi::BlendState>,
                              depth_write: bool|
          -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
             RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
@@ -158,27 +158,27 @@ impl LitPipelineRes {
                 fragment: Some(acacia_gpu::api::FragmentState {
                     module,
                     entry_point: Some("fs_main"),
-                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    targets: &[Some(acacia_rhi::ColorTargetState {
                         format: hdr_format,
                         blend,
-                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                        write_mask: acacia_rhi::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: acacia_gpu::api::PrimitiveState {
-                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
-                    cull_mode: Some(acacia_gpu::api::Face::Back),
+                    cull_mode: Some(acacia_rhi::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(depth_write),
                     depth_compare: Some(acacia_core::CompareFunction::Less),
-                    stencil: acacia_gpu::api::StencilState::default(),
-                    bias: acacia_gpu::api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: acacia_gpu::api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: sample_count,
                     ..Default::default()
                 },
@@ -193,7 +193,7 @@ impl LitPipelineRes {
             "lit_blend",
             &shader_module,
             &pipeline_layout,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+            Some(acacia_rhi::BlendState::ALPHA_BLENDING),
             false,
         )?;
 
@@ -215,7 +215,7 @@ impl LitPipelineRes {
             "lit_blend_crossfade",
             &crossfade_shader_module,
             &pipeline_layout,
-            Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
+            Some(acacia_rhi::BlendState::ALPHA_BLENDING),
             false,
         )?;
 
@@ -236,16 +236,16 @@ impl LitPipelineRes {
         // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
         // The instance layout fills the GPU-driven lit pipeline's group 2 in
         // place of the model group, and the bindless textures group 3.
-        let gpu_driven_instance_bgl = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("lit_instance_buffer_gpu_driven"),
-            entries: &crate::binding_layouts::instance_entries(true),
-        })?;
+        let gpu_driven_instance_bgl = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::instance_entries(true).to_vec())
+                .with_label("lit_instance_buffer_gpu_driven"),
+        )?;
 
         // Built only when the adapter advertises the bindless features (mirrors
         // the unlit path). Absent them, the lit GPU-driven path is never taken.
-        let bindless_features = acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-            | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-            | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+        let bindless_features = acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+            | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+            | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
         let (bindless_pipeline, bindless_textures_bgl) = if gpu.features().contains(bindless_features) {
             let mut bindless_defines = BTreeSet::new();
             bindless_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
@@ -257,10 +257,12 @@ impl LitPipelineRes {
             })?;
 
             // Retain this layout for both the pipeline and its material registry.
-            let bindless_textures_bgl = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("lit_bindless_textures"),
-                entries: &crate::binding_layouts::bindless_entries(crate::bindless::DEFAULT_BINDLESS_CAPACITY),
-            })?;
+            let bindless_textures_bgl = gpu.create_bind_group_layout(
+                &acacia_rhi::BindGroupLayoutDescriptor::new(
+                    crate::binding_layouts::bindless_entries(crate::bindless::DEFAULT_BINDLESS_CAPACITY).to_vec(),
+                )
+                .with_label("lit_bindless_textures"),
+            )?;
 
             let bindless_pipeline_layout = crate::binding_layouts::GeometryLayouts {
                 camera: camera_layout,
@@ -282,27 +284,27 @@ impl LitPipelineRes {
                 fragment: Some(acacia_gpu::api::FragmentState {
                     module: &bindless_shader_module,
                     entry_point: Some("fs_main"),
-                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                    targets: &[Some(acacia_rhi::ColorTargetState {
                         format: hdr_format,
                         blend: None,
-                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                        write_mask: acacia_rhi::ColorWrites::ALL,
                     })],
                     compilation_options: Default::default(),
                 }),
-                primitive: acacia_gpu::api::PrimitiveState {
-                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                primitive: acacia_rhi::PrimitiveState {
+                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
                     front_face: acacia_core::FrontFace::Ccw,
-                    cull_mode: Some(acacia_gpu::api::Face::Back),
+                    cull_mode: Some(acacia_rhi::Face::Back),
                     ..Default::default()
                 },
-                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                depth_stencil: Some(acacia_rhi::DepthStencilState {
                     format: depth_format,
                     depth_write_enabled: Some(true),
                     depth_compare: Some(acacia_core::CompareFunction::Less),
-                    stencil: acacia_gpu::api::StencilState::default(),
-                    bias: acacia_gpu::api::DepthBiasState::default(),
+                    stencil: acacia_rhi::StencilState::default(),
+                    bias: acacia_rhi::DepthBiasState::default(),
                 }),
-                multisample: acacia_gpu::api::MultisampleState {
+                multisample: acacia_rhi::MultisampleState {
                     count: sample_count,
                     ..Default::default()
                 },

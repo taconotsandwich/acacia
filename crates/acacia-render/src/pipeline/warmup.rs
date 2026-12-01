@@ -3,7 +3,8 @@ use crate::camera::CurrentRenderCameraOutput;
 use crate::pass::PassKind;
 use crate::resource::{VirtualResourceDesc, VirtualResourceId};
 use crate::{FrameTarget, RenderTargetSettings};
-use acacia_gpu::{TextureFormat, TextureHandle, TextureStore};
+use acacia_gpu::{GpuTextureId, TextureStore};
+use acacia_rhi::TextureFormat;
 
 #[derive(Clone)]
 pub struct PipelineWarmPass {
@@ -85,7 +86,7 @@ impl RenderPipeline {
         let (name, texture) = world
             .get_resource::<FrameTarget>()
             .map(|target| (target.output_resource().to_owned(), target.texture))
-            .unwrap_or_else(|| (crate::FRAME_TARGET_GRAPH_OUTPUT.to_owned(), TextureHandle::PLACEHOLDER));
+            .unwrap_or_else(|| (crate::FRAME_TARGET_GRAPH_OUTPUT.to_owned(), GpuTextureId::PLACEHOLDER));
         graph.import_texture(&name, texture);
         graph.set_output(&name);
         let capture = world

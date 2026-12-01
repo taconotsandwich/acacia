@@ -93,7 +93,7 @@ fn runtime_texture(world: &mut World, format: acacia_gpu::RuntimeTextureFormat, 
         registry
             .get_mut(handle)
             .expect("the texture was just created")
-            .gpu_texture = Some(acacia_gpu::TextureHandle::from_bits(7));
+            .gpu_texture = Some(acacia_gpu::GpuTextureId::from_parts(7, 1).unwrap());
     }
     handle.to_bits()
 }

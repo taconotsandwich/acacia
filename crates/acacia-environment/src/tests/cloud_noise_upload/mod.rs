@@ -4,17 +4,17 @@ fn check_volume_upload(gpu: &GpuDevice) {
     for (size, detail) in [(BASE_SIZE, false), (DETAIL_SIZE, true)] {
         let expected = volume(size, detail);
         let texture = upload_volume(gpu, size, &expected).unwrap();
-        let view = texture.create_view(&api::TextureViewDescriptor {
-            dimension: Some(api::TextureViewDimension::D3),
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor {
+            dimension: Some(acacia_rhi::TextureViewDimension::D3),
             ..Default::default()
         });
         let row_bytes = (size * 4).div_ceil(256) * 256;
         let staging = gpu
-            .create_buffer(&api::BufferDescriptor {
-                label: Some("cloud noise readback"),
-                size: u64::from(row_bytes) * u64::from(size).pow(2),
-                usage: api::BufferUsages::COPY_DST | api::BufferUsages::MAP_READ,
-            })
+            .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+                "cloud noise readback",
+                u64::from(row_bytes) * u64::from(size).pow(2),
+                acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::MAP_READ,
+            ))
             .unwrap();
         let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
             label: Some("cloud noise readback"),
@@ -23,18 +23,18 @@ fn check_volume_upload(gpu: &GpuDevice) {
             api::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             api::TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: api::TexelCopyBufferLayout {
+                layout: acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(row_bytes),
                     rows_per_image: Some(size),
                 },
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: size,
                 height: size,
                 depth_or_array_layers: size,

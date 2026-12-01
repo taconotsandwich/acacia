@@ -4,9 +4,8 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
-    FrameUploadBatch, GpuDevice, Handle as GpuHandle, RenderPipelineHandle, RuntimeTexture, SamplerCache,
-    SamplerHandle, Tex2DRegistry, TextureHandle, TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
+    GpuRenderPipelineId, GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, Tex2DRegistry, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -14,6 +13,7 @@ use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{
     DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, InstanceRange, MaterialId,
 };
+use acacia_rhi::Handle as GpuHandle;
 use glam::{Mat4, Vec3};
 
 use crate::MaterialPassPhase;
@@ -38,14 +38,14 @@ pub struct DrawCommand {
     pub entity_index: u32,
     pub material_id: MaterialId,
     pub gpu_mesh: GpuMesh,
-    pub vertex_buffer_override: Option<BufferHandle>,
+    pub vertex_buffer_override: Option<GpuBufferId>,
     pub model_matrix: Mat4,
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
     pub material_bind_groups: MaterialPassBindGroups,
-    pub model_bind_group: BindGroupHandle,
+    pub model_bind_group: GpuBindGroupId,
     /// Previous deformed vertices for this frame, when the geometry moved.
-    pub previous_vertex_buffer: Option<BufferHandle>,
+    pub previous_vertex_buffer: Option<GpuBufferId>,
     /// True when the entity's model matrix or deformation changed this frame.
     pub moving: bool,
     pub alpha_mode: AlphaMode,
@@ -71,13 +71,13 @@ pub struct AuthoredDrawCommand {
     pub entity_index: u32,
     pub material_id: MaterialId,
     pub gpu_mesh: GpuMesh,
-    pub vertex_buffer_override: Option<BufferHandle>,
+    pub vertex_buffer_override: Option<GpuBufferId>,
     pub model_matrix: Mat4,
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
-    pub material_bind_group: BindGroupHandle,
-    pub model_bind_group: BindGroupHandle,
-    pub pipelines: Arc<[RenderPipelineHandle]>,
+    pub material_bind_group: GpuBindGroupId,
+    pub model_bind_group: GpuBindGroupId,
+    pub pipelines: Arc<[GpuRenderPipelineId]>,
     pub phase: MaterialPassPhase,
     pub indirect_args_offset: Option<u64>,
     pub sort_key: SortKey,
@@ -85,7 +85,7 @@ pub struct AuthoredDrawCommand {
 }
 
 impl AuthoredDrawCommand {
-    pub fn vertex_buffer(&self) -> BufferHandle {
+    pub fn vertex_buffer(&self) -> GpuBufferId {
         self.vertex_buffer_override.unwrap_or(self.gpu_mesh.vertex_buffer)
     }
 }
@@ -95,28 +95,28 @@ impl DrawCommand {
         self.instances.map_or(0..1, |range| range.first..range.end())
     }
 
-    pub fn vertex_buffer(&self) -> BufferHandle {
+    pub fn vertex_buffer(&self) -> GpuBufferId {
         self.vertex_buffer_override.unwrap_or(self.gpu_mesh.vertex_buffer)
     }
 
-    pub fn material_bind_group_for(&self, pass: MaterialPassMask) -> Option<BindGroupHandle> {
+    pub fn material_bind_group_for(&self, pass: MaterialPassMask) -> Option<GpuBindGroupId> {
         self.material_bind_groups.for_pass(pass)
     }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MaterialPassBindGroups {
-    pub depth: Option<BindGroupHandle>,
-    pub gbuffer: Option<BindGroupHandle>,
-    pub forward: Option<BindGroupHandle>,
-    pub forward_pbr: Option<BindGroupHandle>,
-    pub forward_transmissive: Option<BindGroupHandle>,
-    pub shadow: Option<BindGroupHandle>,
-    pub transparent: Option<BindGroupHandle>,
+    pub depth: Option<GpuBindGroupId>,
+    pub gbuffer: Option<GpuBindGroupId>,
+    pub forward: Option<GpuBindGroupId>,
+    pub forward_pbr: Option<GpuBindGroupId>,
+    pub forward_transmissive: Option<GpuBindGroupId>,
+    pub shadow: Option<GpuBindGroupId>,
+    pub transparent: Option<GpuBindGroupId>,
 }
 
 impl MaterialPassBindGroups {
-    pub fn for_passes(passes: MaterialPassMask, bind_group: BindGroupHandle) -> Self {
+    pub fn for_passes(passes: MaterialPassMask, bind_group: GpuBindGroupId) -> Self {
         Self {
             depth: passes.contains(MaterialPassMask::DEPTH).then_some(bind_group),
             gbuffer: passes.contains(MaterialPassMask::GBUFFER).then_some(bind_group),
@@ -130,7 +130,7 @@ impl MaterialPassBindGroups {
         }
     }
 
-    pub fn for_pass(self, pass: MaterialPassMask) -> Option<BindGroupHandle> {
+    pub fn for_pass(self, pass: MaterialPassMask) -> Option<GpuBindGroupId> {
         if pass == MaterialPassMask::DEPTH {
             return self.depth;
         }

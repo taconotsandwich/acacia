@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_core::{AssetId, TextureColorSpace};
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureView};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore, api::TextureView};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::upload_image_texture;
@@ -12,7 +12,7 @@ pub(super) struct CloudWeather {
     id: Option<AssetId>,
     pending: Option<Handle<Texture>>,
     image: Option<Arc<Texture>>,
-    texture: Option<TextureHandle>,
+    texture: Option<GpuTextureId>,
 }
 
 impl CloudWeather {
@@ -22,7 +22,7 @@ impl CloudWeather {
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         id: AssetId,
-    ) -> Option<(TextureHandle, TextureView)> {
+    ) -> Option<(GpuTextureId, TextureView)> {
         if self.id != Some(id) {
             if let Some(texture) = self.texture.take() {
                 let _ = textures.release(texture);
@@ -66,7 +66,7 @@ impl CloudWeather {
         self.view(textures)
     }
 
-    fn view(&self, textures: &TextureStore) -> Option<(TextureHandle, TextureView)> {
+    fn view(&self, textures: &TextureStore) -> Option<(GpuTextureId, TextureView)> {
         let handle = self.texture?;
         Some((handle, textures.view(handle).ok()?.clone()))
     }

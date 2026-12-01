@@ -1,4 +1,4 @@
-use acacia_gpu::{TextureDimension, TextureFormat};
+use acacia_rhi::{TextureDimension, TextureFormat};
 
 use super::PassBuilder;
 use crate::resource::ResourceSizing;

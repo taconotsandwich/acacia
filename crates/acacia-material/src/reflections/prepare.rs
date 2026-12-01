@@ -170,7 +170,7 @@ fn prepare_images(
     let buffer = gpu.create_buffer_init(&api::BufferInitDescriptor {
         label: Some("reflection_probe_table"),
         contents: bytemuck::bytes_of(&table),
-        usage: api::BufferUsages::UNIFORM,
+        usage: acacia_rhi::BufferUsages::UNIFORM,
     })?;
     world.insert_resource(ReflectionLighting {
         atlas,

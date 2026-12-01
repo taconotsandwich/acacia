@@ -3,14 +3,15 @@ use std::collections::BTreeSet;
 use crate::indirect::DrawIndexedIndirectArgs;
 use crate::instance_buffer::InstanceBuffer;
 use acacia_ecs::{Resource, World};
+use acacia_gpu::StreamedBuffer;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
-    BufferBindingType, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    ShaderModuleDescriptor,
+    BindGroupDescriptor, BindGroupEntry, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{BufferUsages, ShaderStages, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType};
+use acacia_rhi::{BufferUsages, ShaderStages};
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
 mod runtime;
@@ -278,7 +279,7 @@ impl RenderFeature for GpuCullFeature {
         graph.add_compute_pass("upload_instances", |b| {
             b.write_buffer(
                 "instance_data",
-                acacia_gpu::BufferUsages::STORAGE | acacia_gpu::BufferUsages::COPY_DST,
+                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
                 instance_data_size,
             );
             b.set_compute_execute(move |_ctx, _res| {
@@ -300,15 +301,15 @@ impl RenderFeature for GpuCullFeature {
             // GPU-driven draw path does) trips a wgpu usage-validation error.
             b.write_buffer(
                 "indirect_args",
-                acacia_gpu::BufferUsages::INDIRECT
-                    | acacia_gpu::BufferUsages::STORAGE
-                    | acacia_gpu::BufferUsages::COPY_SRC
-                    | acacia_gpu::BufferUsages::COPY_DST,
+                acacia_rhi::BufferUsages::INDIRECT
+                    | acacia_rhi::BufferUsages::STORAGE
+                    | acacia_rhi::BufferUsages::COPY_SRC
+                    | acacia_rhi::BufferUsages::COPY_DST,
                 indirect_args_size,
             );
             b.write_buffer(
                 "visible_instances",
-                acacia_gpu::BufferUsages::STORAGE,
+                acacia_rhi::BufferUsages::STORAGE,
                 visible_instances_size,
             );
 
@@ -321,9 +322,9 @@ impl RenderFeature for GpuCullFeature {
             if let Some(size) = rejected_indices_size {
                 b.write_buffer(
                     "rejected_instances",
-                    acacia_gpu::BufferUsages::STORAGE
-                        | acacia_gpu::BufferUsages::COPY_SRC
-                        | acacia_gpu::BufferUsages::COPY_DST,
+                    acacia_rhi::BufferUsages::STORAGE
+                        | acacia_rhi::BufferUsages::COPY_SRC
+                        | acacia_rhi::BufferUsages::COPY_DST,
                     size,
                 );
             }
@@ -489,10 +490,9 @@ impl RenderFeature for GpuCullFeature {
                         count: None,
                     });
                 }
-                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                    label: Some("gpu_cull_bgl"),
-                    entries: &layout_entries,
-                }) else {
+                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(
+                    &BindGroupLayoutDescriptor::new(layout_entries.to_vec()).with_label("gpu_cull_bgl"),
+                ) else {
                     return;
                 };
 

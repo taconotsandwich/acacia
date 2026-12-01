@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_rhi::{ObjectHandle, RhiDevice};
 
-use super::{BufferUsages, TextureDimension, TextureFormat, TextureUsages};
+use acacia_rhi::{BindGroupLayoutEntry, BufferUsages, TextureDimension, TextureFormat, TextureUsages};
 
 struct ObjectRef<H: Copy> {
     raw: H,
@@ -249,11 +249,11 @@ impl Texture {
     }
 
     #[must_use]
-    pub fn create_view(&self, descriptor: &super::TextureViewDescriptor<'_>) -> TextureView {
+    pub fn create_view(&self, descriptor: &acacia_rhi::TextureViewDescriptor) -> TextureView {
         let raw = self
             .inner
             .owner
-            .create_texture_view(self.inner.raw, &descriptor.to_rhi())
+            .create_texture_view(self.inner.raw, descriptor)
             .expect("Acacia RHI rejected a texture view descriptor");
         TextureView::new(raw, self.inner.owner.clone(), self.clone())
     }
@@ -368,14 +368,14 @@ simple_object!(Sampler, acacia_rhi::SamplerHandle, ObjectHandle::Sampler);
 pub struct BindGroupLayout {
     inner: Arc<ObjectRef<acacia_rhi::BindGroupLayoutHandle>>,
     destroyed: Arc<AtomicBool>,
-    pub(crate) entries: Arc<[super::BindGroupLayoutEntry]>,
+    pub(crate) entries: Arc<[BindGroupLayoutEntry]>,
 }
 
 impl BindGroupLayout {
     pub(crate) fn new(
         raw: acacia_rhi::BindGroupLayoutHandle,
         owner: Arc<dyn RhiDevice>,
-        entries: &[super::BindGroupLayoutEntry],
+        entries: &[BindGroupLayoutEntry],
     ) -> Self {
         let mut entries = entries.to_vec();
         entries.sort_by_key(|entry| entry.binding);

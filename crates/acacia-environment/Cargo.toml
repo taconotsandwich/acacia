@@ -40,6 +40,7 @@ runtime-render = [
     "dep:acacia-render",
     "dep:acacia-render3d",
     "dep:acacia-gpu",
+    "dep:acacia-rhi",
     "dep:acacia-shader",
     "dep:bytemuck",
     "dep:tracing",
@@ -51,6 +52,7 @@ acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }

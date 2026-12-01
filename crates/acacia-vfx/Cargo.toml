@@ -29,6 +29,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-shader = { path = "../acacia-shader" }
 acacia-ui-api = { path = "../acacia-ui-api", optional = true }

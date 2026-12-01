@@ -81,7 +81,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_depth_array_window(
                 "shadow_point_cubes",
-                acacia_gpu::api::TextureFormat::Depth32Float,
+                acacia_rhi::TextureFormat::Depth32Float,
                 point_cube_resolution,
                 POINT_CUBE_ARRAY_LAYERS,
                 base_layer,
@@ -118,7 +118,10 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                         resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                             buffer: cube_vp_buf,
                             offset: cube_index as u64 * stride,
-                            size: acacia_gpu::api::BufferSize::new(vp_bytes),
+                            size: {
+                                let size = vp_bytes;
+                                (size > 0).then_some(size)
+                            },
                         }),
                     }],
                 }) else {
@@ -173,7 +176,7 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_depth_array_window(
                 "shadow_spot_array",
-                acacia_gpu::api::TextureFormat::Depth32Float,
+                acacia_rhi::TextureFormat::Depth32Float,
                 spot_array_resolution,
                 MAX_SPOT_SHADOWS,
                 base_layer,
@@ -222,7 +225,10 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                         resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
                             buffer: spot_vp_buf,
                             offset: window_index as u64 * stride,
-                            size: acacia_gpu::api::BufferSize::new(vp_bytes),
+                            size: {
+                                let size = vp_bytes;
+                                (size > 0).then_some(size)
+                            },
                         }),
                     }],
                 }) else {
@@ -263,7 +269,7 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
     let resolution = shadow.viewport[2];
     graph.add_pass(&format!("{name}_layer_{layer}"), move |builder| {
         acacia_render3d::depend_on_skinned_deformation(builder);
-        builder.write_depth_array_layer(name, acacia_gpu::TextureFormat::Depth32Float, resolution, layers, layer);
+        builder.write_depth_array_layer(name, acacia_rhi::TextureFormat::Depth32Float, resolution, layers, layer);
         builder.set_execute_with_world(move |ctx, world, res| {
             let Some(pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                 return;
@@ -278,7 +284,7 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             let Ok(buffer) = res.gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("local_shadow_layer_vp"),
                 contents: bytemuck::bytes_of(&matrix),
-                usage: acacia_gpu::BufferUsages::UNIFORM,
+                usage: acacia_rhi::BufferUsages::UNIFORM,
             }) else {
                 tracing::warn!("failed to create local shadow layer view-projection buffer");
                 return;

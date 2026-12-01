@@ -1,15 +1,14 @@
 use std::collections::BTreeSet;
 
-#[cfg(feature = "compute")]
-use acacia_gpu::{
-    ComputeKernelDescriptor, ComputeStorageBufferLayout, ComputeTextureLayout, ComputeTextureSampleType,
-    ComputeUniformField, ComputeUniformLayout,
-};
-
-#[cfg(feature = "compute")]
-use super::ComputeShaderMetadata;
 use super::{Shader, ShaderCodecError};
 use crate::VariantKey;
+#[cfg(feature = "compute")]
+use acacia_gpu::{
+    ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
+    ComputeUniformField, ComputeUniformLayout,
+};
+#[cfg(feature = "compute")]
+use acacia_rhi::TextureSampleClass;
 
 const MAGIC: &[u8; 4] = b"ACSA";
 const VERSION: u32 = 1;
@@ -102,8 +101,8 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
 
 #[cfg(all(feature = "compute", any(feature = "authoring", test)))]
 fn encode_compute(writer: &mut Writer, metadata: &ComputeShaderMetadata) -> Result<(), ShaderCodecError> {
-    writer.count(metadata.kernels.len(), "kernel count")?;
-    for kernel in &metadata.kernels {
+    writer.count(metadata.kernels().len(), "kernel count")?;
+    for kernel in metadata.kernels() {
         writer.string(&kernel.name, "kernel name")?;
         for dimension in kernel.workgroup_size {
             writer.u32(dimension);
@@ -114,37 +113,43 @@ fn encode_compute(writer: &mut Writer, metadata: &ComputeShaderMetadata) -> Resu
         }
     }
 
-    writer.count(metadata.uniforms.len(), "uniform field count")?;
-    for uniform in &metadata.uniforms {
+    writer.count(metadata.uniforms().len(), "uniform field count")?;
+    for uniform in metadata.uniforms() {
         writer.string(&uniform.name, "uniform field name")?;
         writer.usize(uniform.offset, "uniform field offset")?;
         writer.usize(uniform.size, "uniform field size")?;
     }
 
-    writer.count(metadata.storage_buffers.len(), "storage buffer count")?;
-    for buffer in &metadata.storage_buffers {
+    writer.count(metadata.storage_buffers().len(), "storage buffer count")?;
+    for buffer in metadata.storage_buffers() {
         writer.string(&buffer.name, "storage buffer name")?;
         writer.u32(buffer.binding);
         writer.u8(u8::from(buffer.read_only));
     }
 
-    writer.count(metadata.uniform_buffers.len(), "uniform buffer count")?;
-    for buffer in &metadata.uniform_buffers {
+    writer.count(metadata.uniform_buffers().len(), "uniform buffer count")?;
+    for buffer in metadata.uniform_buffers() {
         writer.string(&buffer.name, "uniform buffer name")?;
         writer.u32(buffer.binding);
     }
 
-    writer.count(metadata.textures.len(), "texture count")?;
-    for texture in &metadata.textures {
+    writer.count(metadata.textures().len(), "texture count")?;
+    for texture in metadata.textures() {
         writer.string(&texture.name, "texture name")?;
         writer.u32(texture.binding);
-        writer.u8(match texture.sample_type {
-            ComputeTextureSampleType::Float => 1,
-            ComputeTextureSampleType::Uint => 2,
-            ComputeTextureSampleType::Sint => 3,
-        });
+        let sample_tag = match texture.sample_type {
+            TextureSampleClass::Float => 1,
+            TextureSampleClass::Uint => 2,
+            TextureSampleClass::Sint => 3,
+            TextureSampleClass::Depth => {
+                return Err(ShaderCodecError::new(
+                    "compute textures do not support depth sample types",
+                ));
+            }
+        };
+        writer.u8(sample_tag);
     }
-    writer.usize(metadata.uniform_size, "uniform data size")?;
+    writer.usize(metadata.uniform_size(), "uniform data size")?;
     Ok(())
 }
 
@@ -200,9 +205,9 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
         let name = reader.string("texture name")?;
         let binding = reader.u32("texture binding")?;
         let sample_type = match reader.u8("texture sample type")? {
-            1 => ComputeTextureSampleType::Float,
-            2 => ComputeTextureSampleType::Uint,
-            3 => ComputeTextureSampleType::Sint,
+            1 => TextureSampleClass::Float,
+            2 => TextureSampleClass::Uint,
+            3 => TextureSampleClass::Sint,
             value => {
                 return Err(ShaderCodecError::new(format!("invalid texture sample type {value}")));
             }
@@ -222,6 +227,7 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
         textures,
         reader.usize("uniform data size")?,
     )
+    .map_err(|error| ShaderCodecError::new(error.to_string()))
 }
 
 #[cfg(any(feature = "authoring", test))]

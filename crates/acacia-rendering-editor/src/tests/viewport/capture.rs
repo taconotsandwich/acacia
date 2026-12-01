@@ -48,7 +48,8 @@ fn failed_or_unavailable_renderers_cannot_report_cached_pixels_as_a_capture() {
 
 #[cfg(feature = "rendering2d-test-support")]
 pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d::TextureAtlas> {
-    use acacia_gpu::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages};
+    use acacia_gpu::TextureStore;
+    use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
     let gpu = renderer
         .app
         .world
@@ -57,19 +58,17 @@ pub fn counter_atlas(renderer: &mut ViewportRenderer) -> Handle<acacia_render2d:
         .clone();
     let texture = renderer.app.world.resource_mut::<TextureStore>().create(
         &gpu,
-        &TextureDescriptor {
-            label: "profiler counter atlas",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: 256,
                 height: 256,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("profiler counter atlas"),
     );
     let atlas = Handle::new(AssetId::new());
     atlas.set_loading();

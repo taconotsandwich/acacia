@@ -116,8 +116,8 @@ fn the_frame_draws_local_shadow_layers_and_outputs_only_import_them() {
     let mut world = World::new();
     world.insert_resource(local_shadow_state());
     world.insert_resource(LocalShadowMaps {
-        points: Some(acacia_gpu::TextureHandle::PLACEHOLDER),
-        spots: Some(acacia_gpu::TextureHandle::PLACEHOLDER),
+        points: Some(acacia_gpu::GpuTextureId::PLACEHOLDER),
+        spots: Some(acacia_gpu::GpuTextureId::PLACEHOLDER),
         ..Default::default()
     });
     let mut frame = RenderGraph::frame_scoped(64, 64);

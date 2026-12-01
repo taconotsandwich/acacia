@@ -29,21 +29,20 @@ impl UiGpuBuffers {
             return Ok(());
         }
         if resident.is_none_or(|entry| entry.texture.height() != ramps.height()) {
-            let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-                label: Some("ui_gradient_ramps"),
-                size: acacia_gpu::api::Extent3d {
-                    width: RAMP_WIDTH,
-                    height: ramps.height(),
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: acacia_gpu::api::TextureDimension::D2,
-                format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-                usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
-                view_formats: &[],
-            })?;
-            let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+            let texture = gpu.create_texture(
+                &acacia_rhi::TextureDescriptor::new(
+                    acacia_rhi::Extent3d {
+                        width: RAMP_WIDTH,
+                        height: ramps.height(),
+                        depth_or_array_layers: 1,
+                    },
+                    acacia_rhi::TextureDimension::D2,
+                    acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+                    acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+                )
+                .with_label("ui_gradient_ramps"),
+            )?;
+            let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
             let bind_groups =
                 super::images::image_source_bind_groups(gpu, pipeline_res, &view, "ui_gradient_ramps_bg")?;
             self.sources.insert(
@@ -66,16 +65,16 @@ impl UiGpuBuffers {
             acacia_gpu::api::TexelCopyTextureInfo {
                 texture: &entry.texture,
                 mip_level: 0,
-                origin: acacia_gpu::api::Origin3d::default(),
-                aspect: acacia_gpu::api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             ramps.texels(),
-            acacia_gpu::api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(RAMP_WIDTH * 4),
                 rows_per_image: Some(ramps.height()),
             },
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: RAMP_WIDTH,
                 height: ramps.height(),
                 depth_or_array_layers: 1,
@@ -120,37 +119,36 @@ fn gradient_image_entry(
     image: &UiGradientImage,
 ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
     let [width, height] = image.size();
-    let size = acacia_gpu::api::Extent3d {
+    let size = acacia_rhi::Extent3d {
         width,
         height,
         depth_or_array_layers: 1,
     };
-    let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-        label: Some("ui_gradient_image"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: acacia_gpu::api::TextureDimension::D2,
-        format: acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
-        view_formats: &[],
-    })?;
+    let texture = gpu.create_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            size,
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+        )
+        .with_label("ui_gradient_image"),
+    )?;
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: &texture,
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d::default(),
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &image.rasterize(),
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(width * 4),
             rows_per_image: Some(height),
         },
         size,
     )?;
-    let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+    let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
     let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, &view, "ui_gradient_image_bg")?;
     Ok(ImageTextureEntry {
         texture,

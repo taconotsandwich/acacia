@@ -1,3 +1,5 @@
+use acacia_rhi::BindGroupLayoutEntry;
+
 use crate::{GpuDevice, GpuError, api};
 use std::sync::Arc;
 pub(super) type ShaderIdentity = ([u8; 32], [u8; 32], [u8; 32]);
@@ -31,7 +33,7 @@ fn constant_bits(values: &[acacia_rhi::PipelineConstant]) -> Vec<(u32, ConstantB
 
 #[derive(Clone, PartialEq)]
 pub(super) struct RenderKey {
-    layouts: Vec<Arc<[api::BindGroupLayoutEntry]>>,
+    layouts: Vec<Arc<[BindGroupLayoutEntry]>>,
     vertex: ShaderIdentity,
     vertex_constants: Vec<(u32, ConstantBits)>,
     fragment_constants: Option<Vec<(u32, ConstantBits)>>,
@@ -116,7 +118,7 @@ impl RenderPipelineRequest {
 
 #[derive(Clone, PartialEq)]
 pub(super) struct ComputeKey {
-    layouts: Vec<Arc<[api::BindGroupLayoutEntry]>>,
+    layouts: Vec<Arc<[BindGroupLayoutEntry]>>,
     shader: ShaderIdentity,
     constants: Vec<(u32, ConstantBits)>,
     descriptor: acacia_rhi::ComputePipelineDescriptor,

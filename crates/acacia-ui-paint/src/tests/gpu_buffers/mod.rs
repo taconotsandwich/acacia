@@ -58,11 +58,11 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
     frame.view_stride = 256;
     frame.view_capacity = 2;
     frame.view_buffer = Some(
-        gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("ui view slots"),
-            size: 512,
-            usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        })
+        gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            "ui view slots",
+            512,
+            acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+        ))
         .unwrap(),
     );
     let cached = |buffers: &UiGpuBuffers| {
@@ -104,7 +104,7 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
             acacia_gpu::TextureExchangeDescriptor {
                 label: "ui texture admission",
                 format,
-                usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT,
+                usage: acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
                 slots: 2,
             },
         );
@@ -126,8 +126,8 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
     };
 
     for format in [
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
-        acacia_gpu::TextureFormat::Bgra8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Bgra8UnormSrgb,
     ] {
         assert_eq!(
             admit(texture, format, [4, 2]).ok(),
@@ -136,8 +136,8 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
         );
     }
     for format in [
-        acacia_gpu::TextureFormat::Rgba8Unorm,
-        acacia_gpu::TextureFormat::Rgba16Float,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba16Float,
     ] {
         assert!(
             matches!(
@@ -148,14 +148,14 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
         );
     }
     assert!(matches!(
-        admit(texture, acacia_gpu::TextureFormat::Rgba8UnormSrgb, [4, 4]),
+        admit(texture, acacia_rhi::TextureFormat::Rgba8UnormSrgb, [4, 4]),
         Err(UiDynamicSourceRefusal::SizeMismatch {
             declared: [4, 4],
             found: [4, 2],
         })
     ));
     assert!(matches!(
-        admit(packed, acacia_gpu::TextureFormat::Rgba8UnormSrgb, [4, 2]),
+        admit(packed, acacia_rhi::TextureFormat::Rgba8UnormSrgb, [4, 2]),
         Err(UiDynamicSourceRefusal::FormatMismatch)
     ));
 }

@@ -1,7 +1,7 @@
 use acacia_core::Aabb3D;
 use glam::Vec3;
 
-use crate::{Mesh, VertexFormat, generate_tangents};
+use crate::{Mesh, MeshVertexAttributes, generate_tangents};
 
 /// Generate a unit cube mesh (side length 1, centered at origin).
 /// 24 vertices (4 per face with unique normals), 36 indices.
@@ -107,7 +107,7 @@ pub fn cube_mesh() -> Mesh {
         tangents,
         indices,
         bounds: Aabb3D::new(Vec3::splat(-s), Vec3::splat(s)),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }
@@ -177,7 +177,7 @@ pub fn sphere_mesh(sectors: u32, rings: u32) -> Mesh {
         tangents,
         indices,
         bounds: Aabb3D::new(Vec3::splat(-radius), Vec3::splat(radius)),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }
@@ -201,7 +201,7 @@ pub fn plane_mesh() -> Mesh {
         tangents,
         indices,
         bounds: Aabb3D::new(Vec3::new(-s, 0.0, -s), Vec3::new(s, 0.0, s)),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }
@@ -369,7 +369,7 @@ pub fn capsule_mesh(sectors: u32, half_stacks: u32) -> Mesh {
         tangents,
         indices,
         bounds: Aabb3D::new(Vec3::new(-radius, min_y, -radius), Vec3::new(radius, max_y, radius)),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }

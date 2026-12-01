@@ -3,11 +3,12 @@ use std::f32::consts::FRAC_PI_2;
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
+use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu};
-use acacia_gpu::{GpuDevice, GraphicsFeatures};
 use acacia_light3d::{DirectionalLight3D, EnvironmentLighting, IblPrefilteredEnv};
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial};
 use acacia_render3d::{Decal, DecalChannels, MaterialId};
+use acacia_rhi::GraphicsFeatures;
 use glam::{Quat, Vec3};
 
 use super::{BufferWrites, counting_device_with, frame_writes};
@@ -87,7 +88,7 @@ fn deferred_app(gpu: &GpuDevice, lit: bool) -> App {
         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("streaming sky SH"),
             contents: bytemuck::cast_slice(&[[0.0f32; 4]; 9]),
-            usage: acacia_gpu::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })
         .unwrap();
     app.world.insert_resource(EnvironmentLighting {

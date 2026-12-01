@@ -2,7 +2,7 @@
 //!
 //! See `crates/acacia-render2d/src/shaders/sprite.wgsl` for the shader side.
 
-use acacia_gpu::api::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
+use acacia_rhi::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 use bytemuck::{Pod, Zeroable};
 
 /// Per-instance data in the sprite render feature's vertex buffer.
@@ -133,7 +133,7 @@ pub fn pack_region_uv(u0: f32, v0: f32, u1: f32, v1: f32) -> [u16; 4] {
 
 /// wgpu vertex buffer layout for `SpriteInstance`. The shader binds it at
 /// vertex slot 1 (slot 0 is the shared unit-quad mesh).
-pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
+pub fn vertex_buffer_layout() -> VertexBufferLayout {
     // Per-instance attribute locations 2..8 (location 9 would be next).
     const ATTRS: &[VertexAttribute] = &[
         // affine2_row0 -> @location(2) (locations 0..1 reserved for the unit quad)
@@ -180,11 +180,11 @@ pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
         },
     ];
 
-    VertexBufferLayout {
-        array_stride: std::mem::size_of::<SpriteInstance>() as u64,
-        step_mode: VertexStepMode::Instance,
-        attributes: ATTRS,
-    }
+    VertexBufferLayout::new(
+        std::mem::size_of::<SpriteInstance>() as u64,
+        VertexStepMode::Instance,
+        ATTRS.to_vec(),
+    )
 }
 
 #[cfg(test)]

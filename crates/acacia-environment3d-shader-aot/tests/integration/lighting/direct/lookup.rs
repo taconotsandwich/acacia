@@ -70,27 +70,26 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
 };
 
 fn texture(gpu: &GpuDevice, side: u32, layers: u32, storage: bool) -> api::Texture {
-    gpu.create_texture(&api::TextureDescriptor {
-        label: Some("lighting_lookup_reference"),
-        size: api::Extent3d {
-            width: side,
-            height: side,
-            depth_or_array_layers: layers,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: api::TextureDimension::D2,
-        format: api::TextureFormat::Rgba16Float,
-        usage: api::TextureUsages::TEXTURE_BINDING
-            | api::TextureUsages::COPY_DST
-            | api::TextureUsages::COPY_SRC
-            | if storage {
-                api::TextureUsages::STORAGE_BINDING
-            } else {
-                api::TextureUsages::empty()
+    gpu.create_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: side,
+                height: side,
+                depth_or_array_layers: layers,
             },
-        view_formats: &[],
-    })
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba16Float,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING
+                | acacia_rhi::TextureUsages::COPY_DST
+                | acacia_rhi::TextureUsages::COPY_SRC
+                | if storage {
+                    acacia_rhi::TextureUsages::STORAGE_BINDING
+                } else {
+                    acacia_rhi::TextureUsages::empty()
+                },
+        )
+        .with_label("lighting_lookup_reference"),
+    )
     .unwrap()
 }
 
@@ -129,19 +128,19 @@ fn original_brdf(gpu: &GpuDevice, shaders: &ShaderLibrary) -> api::Texture {
     let result = texture(gpu, BRDF_LUT_SIZE, 1, true);
     let view = result.create_view(&Default::default());
     let layout = gpu
-        .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("brdf_reference"),
-            entries: &[api::BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: api::ShaderStages::COMPUTE,
-                ty: api::BindingType::StorageTexture {
-                    access: api::StorageTextureAccess::WriteOnly,
-                    format: api::TextureFormat::Rgba16Float,
-                    view_dimension: api::TextureViewDimension::D2,
+                visibility: acacia_rhi::ShaderStages::COMPUTE,
+                ty: acacia_rhi::BindingType::StorageTexture {
+                    access: acacia_rhi::StorageTextureAccess::WriteOnly,
+                    format: acacia_rhi::TextureFormat::Rgba16Float,
+                    view_dimension: acacia_rhi::TextureViewDimension::D2,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("brdf_reference"),
+        )
         .unwrap();
     let group = gpu
         .create_bind_group(&api::BindGroupDescriptor {
@@ -181,15 +180,15 @@ fn check_bytes(gpu: &GpuDevice, lookup: &api::Texture, brdf: &api::Texture) {
         gpu,
         lookup,
         0,
-        api::Origin3d::default(),
-        api::Extent3d {
+        acacia_rhi::Origin3d::default(),
+        acacia_rhi::Extent3d {
             width: 256,
             height: 256,
             depth_or_array_layers: 3,
         },
         8,
     );
-    let original = texture_bytes(gpu, brdf, 0, api::Origin3d::default(), brdf.size(), 8);
+    let original = texture_bytes(gpu, brdf, 0, acacia_rhi::Origin3d::default(), brdf.size(), 8);
     let side = BRDF_LUT_SIZE as usize;
     let layer_bytes = side * side * 8;
     same_bytes(&bytes[..layer_bytes], &original, "full BRDF kernel");
@@ -208,12 +207,12 @@ fn check_bytes(gpu: &GpuDevice, lookup: &api::Texture, brdf: &api::Texture) {
     }
 }
 
-fn sampled(binding: u32, dimension: api::TextureViewDimension) -> api::BindGroupLayoutEntry {
-    api::BindGroupLayoutEntry {
+fn sampled(binding: u32, dimension: acacia_rhi::TextureViewDimension) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
         binding,
-        visibility: api::ShaderStages::COMPUTE,
-        ty: api::BindingType::Texture {
-            sample_type: api::TextureSampleType::Float { filterable: true },
+        visibility: acacia_rhi::ShaderStages::COMPUTE,
+        ty: acacia_rhi::BindingType::Texture {
+            sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
             view_dimension: dimension,
             multisampled: false,
         },
@@ -221,12 +220,12 @@ fn sampled(binding: u32, dimension: api::TextureViewDimension) -> api::BindGroup
     }
 }
 
-fn storage(binding: u32, read_only: bool) -> api::BindGroupLayoutEntry {
-    api::BindGroupLayoutEntry {
+fn storage(binding: u32, read_only: bool) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
         binding,
-        visibility: api::ShaderStages::COMPUTE,
-        ty: api::BindingType::Buffer {
-            ty: api::BufferBindingType::Storage { read_only },
+        visibility: acacia_rhi::ShaderStages::COMPUTE,
+        ty: acacia_rhi::BindingType::Buffer {
+            ty: acacia_rhi::BufferBindingType::Storage { read_only },
             has_dynamic_offset: false,
             min_binding_size: None,
         },
@@ -263,12 +262,12 @@ fn check(gpu: &GpuDevice, grow: bool) {
             gpu,
             &grown.texture,
             0,
-            api::Origin3d {
+            acacia_rhi::Origin3d {
                 x: row.rect[0],
                 y: row.rect[1],
                 z: row.layers[0],
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 1,
                 height: 1,
                 depth_or_array_layers: 4,
@@ -278,7 +277,7 @@ fn check(gpu: &GpuDevice, grow: bool) {
         assert_eq!(bytes, bytemuck::cast_slice::<u16, u8>(map.rgba16_float()));
         // Every texel outside the lookup blocks and the map is defined as zero.
         let extent = grown.extent();
-        let all = texture_bytes(gpu, &grown.texture, 0, api::Origin3d::default(), extent, 8);
+        let all = texture_bytes(gpu, &grown.texture, 0, acacia_rhi::Origin3d::default(), extent, 8);
         for (index, texel) in all.as_chunks::<8>().0.iter().enumerate() {
             let index = index as u32;
             let [x, y, z] = [
@@ -308,7 +307,7 @@ fn check(gpu: &GpuDevice, grow: bool) {
                 (1.0 / extent.width as f32).to_bits(),
                 (1.0 / extent.height as f32).to_bits(),
             ]),
-            usage: api::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })
         .unwrap();
 
@@ -317,11 +316,11 @@ fn check(gpu: &GpuDevice, grow: bool) {
         api::TexelCopyTextureInfo {
             texture: &ltc,
             mip_level: 0,
-            origin: api::Origin3d::default(),
-            aspect: api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &ltc_bytes(),
-        api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(64 * 8),
             rows_per_image: Some(64),
@@ -329,35 +328,35 @@ fn check(gpu: &GpuDevice, grow: bool) {
         ltc.size(),
     )
     .unwrap();
-    let ltc_view = ltc.create_view(&api::TextureViewDescriptor {
-        dimension: Some(api::TextureViewDimension::D2Array),
+    let ltc_view = ltc.create_view(&acacia_rhi::TextureViewDescriptor {
+        dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
         ..Default::default()
     });
     let brdf_view = brdf.create_view(&Default::default());
     let output = gpu
-        .create_buffer(&api::BufferDescriptor {
-            label: Some("lookup_sample_values"),
-            size: (POINTS.len() * 6 * 16) as u64,
-            usage: api::BufferUsages::STORAGE | api::BufferUsages::COPY_SRC,
-        })
+        .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            "lookup_sample_values",
+            (POINTS.len() * 6 * 16) as u64,
+            acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_SRC,
+        ))
         .unwrap();
     let points = gpu
         .create_buffer_init(&api::BufferInitDescriptor {
             label: Some("lookup_sample_points"),
             contents: bytemuck::cast_slice(&POINTS),
-            usage: api::BufferUsages::STORAGE,
+            usage: acacia_rhi::BufferUsages::STORAGE,
         })
         .unwrap();
     let inputs = gpu
-        .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("lookup_sample_inputs"),
-            entries: &[
+        .create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
                 storage(0, false),
                 storage(1, true),
-                sampled(2, api::TextureViewDimension::D2Array),
-                sampled(3, api::TextureViewDimension::D2),
-            ],
-        })
+                sampled(2, acacia_rhi::TextureViewDimension::D2Array),
+                sampled(3, acacia_rhi::TextureViewDimension::D2),
+            ])
+            .with_label("lookup_sample_inputs"),
+        )
         .unwrap();
     let group = gpu
         .create_bind_group(&api::BindGroupDescriptor {
@@ -384,28 +383,28 @@ fn check(gpu: &GpuDevice, grow: bool) {
         })
         .unwrap();
     let lookup_layout = gpu
-        .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("lookup_sample_array"),
-            entries: &[
-                api::BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 10,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Buffer {
-                        ty: api::BufferBindingType::Uniform,
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::Buffer {
+                        ty: acacia_rhi::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
                     count: None,
                 },
-                sampled(18, api::TextureViewDimension::D2Array),
-                api::BindGroupLayoutEntry {
+                sampled(18, acacia_rhi::TextureViewDimension::D2Array),
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 19,
-                    visibility: api::ShaderStages::COMPUTE,
-                    ty: api::BindingType::Sampler(api::SamplerBindingType::Filtering),
+                    visibility: acacia_rhi::ShaderStages::COMPUTE,
+                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
                     count: None,
                 },
-            ],
-        })
+            ])
+            .with_label("lookup_sample_array"),
+        )
         .unwrap();
     let lookup_group = gpu
         .create_bind_group(&api::BindGroupDescriptor {

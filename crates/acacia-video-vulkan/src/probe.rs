@@ -4,7 +4,7 @@ mod queues;
 
 use std::ffi::{CStr, CString};
 
-use acacia_gpu::VulkanInterop;
+use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::registry::Unsupported;
 use ash::vk;
 use ash::vk::native::StdVideoAV1Level;

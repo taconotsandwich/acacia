@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use acacia_gpu::{GpuDevice, VulkanInterop};
+use acacia_gpu::GpuDevice;
+use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::registry::{BackendId, DecodeBackend, DecodeOptions, DecodeRequest, Unsupported};
 use acacia_video::decode::{VideoDecoder, VideoError};
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};

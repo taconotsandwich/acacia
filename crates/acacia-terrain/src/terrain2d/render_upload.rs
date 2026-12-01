@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::{GlobalTransform2D, World};
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render2d::{SpriteAlphaEncoding, SpriteRenderResources, TextureAtlas};
@@ -233,7 +233,7 @@ fn image_texture(
     server: Option<&AssetServer>,
     id: AssetId,
     normal: bool,
-) -> Option<TextureHandle> {
+) -> Option<GpuTextureId> {
     image_handle_texture(gpu, textures, resources, server, &Handle::new(id), normal)
 }
 
@@ -244,7 +244,7 @@ fn image_handle_texture(
     server: Option<&AssetServer>,
     handle: &Handle<Texture>,
     normal: bool,
-) -> Option<TextureHandle> {
+) -> Option<GpuTextureId> {
     let id = handle.id();
     let image = canonical(server, handle).get()?;
     if let Some((previous, handle)) = resources.images.get(&(id, normal))
@@ -270,7 +270,7 @@ fn atlas_texture(
     server: Option<&AssetServer>,
     cache: &ShapeMeshCache,
     id: AssetId,
-) -> (Option<TextureHandle>, bool) {
+) -> (Option<GpuTextureId>, bool) {
     let atlas = cache
         .sprites
         .values()

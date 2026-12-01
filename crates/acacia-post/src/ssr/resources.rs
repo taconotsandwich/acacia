@@ -41,10 +41,7 @@ struct SsrPipelines {
 
 impl SsrPipelines {
     fn build(gpu: &GpuDevice, trace_package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
-        let ssr_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("ssr_bgl"),
-            entries: &[
-                // binding 0: depth texture
+        let ssr_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![// binding 0: depth texture
                 BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::COMPUTE,
@@ -94,7 +91,7 @@ impl SsrPipelines {
                     visibility: ShaderStages::COMPUTE,
                     ty: BindingType::StorageTexture {
                         access: StorageTextureAccess::WriteOnly,
-                        format: acacia_gpu::TextureFormat::Rgba16Float,
+                        format: acacia_rhi::TextureFormat::Rgba16Float,
                         view_dimension: TextureViewDimension::D2,
                     },
                     count: None,
@@ -121,9 +118,7 @@ impl SsrPipelines {
                         min_binding_size: None,
                     },
                     count: None,
-                },
-            ],
-        })?;
+                },]).with_label("ssr_bgl"))?;
 
         let ssr_pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("ssr_layout"),
@@ -212,10 +207,7 @@ fn build_ssr_temporal_pipeline(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
 ) -> Result<(BindGroupLayout, ComputePipeline), GpuError> {
-    let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("ssr_temporal_bgl"),
-        entries: &[
-            sampled_tex_entry(0),
+    let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![sampled_tex_entry(0),
             sampled_tex_entry(1),
             sampled_tex_entry(2),
             sampled_tex_entry(3),
@@ -224,7 +216,7 @@ fn build_ssr_temporal_pipeline(
                 visibility: ShaderStages::COMPUTE,
                 ty: BindingType::StorageTexture {
                     access: StorageTextureAccess::WriteOnly,
-                    format: acacia_gpu::TextureFormat::Rgba16Float,
+                    format: acacia_rhi::TextureFormat::Rgba16Float,
                     view_dimension: TextureViewDimension::D2,
                 },
                 count: None,
@@ -238,9 +230,7 @@ fn build_ssr_temporal_pipeline(
                     min_binding_size: None,
                 },
                 count: None,
-            },
-        ],
-    })?;
+            },]).with_label("ssr_temporal_bgl"))?;
     let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("ssr_temporal_layout"),
         bind_group_layouts: &[Some(&bind_group_layout)],
@@ -265,7 +255,7 @@ struct TextureCopyDispatch<'a> {
     src: &'a TextureView,
     dst: &'a TextureView,
     extent: [u32; 2],
-    format: acacia_gpu::TextureFormat,
+    format: acacia_rhi::TextureFormat,
     shader_package: &'a ShaderArtifactPackage,
 }
 
@@ -274,10 +264,7 @@ fn build_ssr_copy_pipeline(
     shader_package: &ShaderArtifactPackage,
     format: TextureFormat,
 ) -> Result<(BindGroupLayout, ComputePipeline), GpuError> {
-    let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("ssr_history_copy_bgl"),
-        entries: &[
-            sampled_tex_entry(0),
+    let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![sampled_tex_entry(0),
             BindGroupLayoutEntry {
                 binding: 1,
                 visibility: ShaderStages::COMPUTE,
@@ -287,9 +274,7 @@ fn build_ssr_copy_pipeline(
                     view_dimension: TextureViewDimension::D2,
                 },
                 count: None,
-            },
-        ],
-    })?;
+            },]).with_label("ssr_history_copy_bgl"))?;
     let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("ssr_history_copy_layout"),
         bind_group_layouts: &[Some(&bind_group_layout)],
@@ -363,10 +348,7 @@ fn build_ssr_hiz_pipelines(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
 ) -> Result<(BindGroupLayout, ComputePipeline, ComputePipeline), GpuError> {
-    let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("ssr_hiz_bgl"),
-        entries: &[
-            BindGroupLayoutEntry {
+    let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::COMPUTE,
                 ty: BindingType::Buffer {
@@ -395,9 +377,7 @@ fn build_ssr_hiz_pipelines(
                     multisampled: false,
                 },
                 count: None,
-            },
-        ],
-    })?;
+            },]).with_label("ssr_hiz_bgl"))?;
 
     let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("ssr_hiz_layout"),

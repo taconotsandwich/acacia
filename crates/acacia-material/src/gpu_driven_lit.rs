@@ -48,7 +48,7 @@
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BufferStore, GpuDevice, StreamedBuffer, TextureStore};
-use acacia_mesh::VertexFormat;
+use acacia_mesh::MeshVertexAttributes;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
@@ -487,7 +487,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
 
             let level = lod.map(|l| l.0).unwrap_or(0);
             let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
-            if gpu_mesh.vertex_format != VertexFormat::PositionNormalUv {
+            if gpu_mesh.vertex_format != MeshVertexAttributes::PositionNormalUv {
                 return None;
             }
             let mesh = mesh_filter.mesh.get()?;

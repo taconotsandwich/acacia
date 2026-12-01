@@ -61,11 +61,11 @@ fn build_prepared_atlases_dedups_and_preserves_order() {
 
     // Sprites: A, B, A, B, A — multiple references to each atlas.
     let sprites = vec![
-        mk(atlas_a, Some(TextureHandle::PLACEHOLDER)),
-        mk(atlas_b, Some(TextureHandle::PLACEHOLDER)),
-        mk(atlas_a, Some(TextureHandle::PLACEHOLDER)),
-        mk(atlas_b, Some(TextureHandle::PLACEHOLDER)),
-        mk(atlas_a, Some(TextureHandle::PLACEHOLDER)),
+        mk(atlas_a, Some(GpuTextureId::PLACEHOLDER)),
+        mk(atlas_b, Some(GpuTextureId::PLACEHOLDER)),
+        mk(atlas_a, Some(GpuTextureId::PLACEHOLDER)),
+        mk(atlas_b, Some(GpuTextureId::PLACEHOLDER)),
+        mk(atlas_a, Some(GpuTextureId::PLACEHOLDER)),
     ];
     // atlas_list order: A first, then B (matches first-encounter order).
     let atlas_list = vec![atlas_a, atlas_b];
@@ -95,7 +95,7 @@ fn build_prepared_atlases_reuses_metadata_scratch() {
             fill: [0; 4],
         },
         atlas_asset: asset_id,
-        atlas_texture: Some(TextureHandle::PLACEHOLDER),
+        atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,
@@ -144,7 +144,7 @@ fn build_prepared_atlases_emits_placeholder_for_unresolved_texture() {
     };
     let prepared = build_prepared_atlases(&[sprite], &[atlas]);
     assert_eq!(prepared.len(), 1);
-    assert_eq!(prepared[0].texture, TextureHandle::PLACEHOLDER);
+    assert_eq!(prepared[0].texture, GpuTextureId::PLACEHOLDER);
     // Alpha mode is preserved even when texture is missing — the
     // render feature uses it to pick the pipeline once the texture
     // eventually loads.
@@ -173,14 +173,14 @@ fn resolves_sprite_normal_map_via_bindings() {
             fill: [0; 4],
         },
         atlas_asset: atlas,
-        atlas_texture: Some(TextureHandle::PLACEHOLDER),
+        atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: Some(normal_handle),
         normal_texture: None,
     };
 
     let mut bindings = SpriteNormalMapBindings::new();
-    let normal_texture = TextureHandle::PLACEHOLDER;
+    let normal_texture = GpuTextureId::PLACEHOLDER;
     bindings.insert(normal_image_id, normal_texture);
 
     let mut sprites = [sprite_with_normal];
@@ -210,7 +210,7 @@ fn leaves_sprite_normal_none_without_normal_map() {
             fill: [0; 4],
         },
         atlas_asset: atlas,
-        atlas_texture: Some(TextureHandle::PLACEHOLDER),
+        atlas_texture: Some(GpuTextureId::PLACEHOLDER),
         atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
         normal_map: None,
         normal_texture: None,

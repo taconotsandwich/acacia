@@ -1,5 +1,5 @@
 use acacia_ecs::Resource;
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 /// Native-backed render target settings shared by graph allocation and pipeline
 /// descriptor creation.

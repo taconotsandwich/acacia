@@ -7,7 +7,7 @@
 use acacia_core::{Aabb3D, AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes};
 use acacia_render3d::{
     InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshFilter3D, MeshRenderer3D, VisibilityBitset3D,
     extract_instance_buffer_system,
@@ -23,7 +23,7 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: Vec::new(),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
         lods: Vec::new(),
     };

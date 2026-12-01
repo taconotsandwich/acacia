@@ -25,8 +25,8 @@ fn fixture() -> AshBackendAbi {
                             descriptor_set,
                             binding,
                         },
-                        array: crate::ShaderBindingArray::None,
-                        ty: crate::ShaderBindingType::Buffer {
+                        array: acacia_rhi::ShaderBindingArray::None,
+                        ty: acacia_rhi::ShaderBindingType::Buffer {
                             ty: acacia_rhi::BufferBindingType::Uniform,
                             minimum_size,
                         },
@@ -156,7 +156,7 @@ fn codec_rejects_reflection_that_disagrees_with_the_shader_abi() {
     wrong_binding.reflection.entries[0].bindings[0].key.binding = 9;
     cases.push(wrong_binding);
     let mut wrong_size = valid;
-    if let crate::ShaderBindingType::Buffer {
+    if let acacia_rhi::ShaderBindingType::Buffer {
         ref mut minimum_size, ..
     } = wrong_size.reflection.entries[0].bindings[0].ty
     {

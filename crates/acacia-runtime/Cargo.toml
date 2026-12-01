@@ -505,6 +505,7 @@ acacia-rendering = [
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-render",
+    "dep:acacia-rhi",
     "dep:acacia-shader",
     "acacia-script-cs?/acacia-rendering",
 ]
@@ -607,6 +608,7 @@ acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-cloth-runtime = { package = "acacia-cloth", path = "../acacia-cloth", default-features = false, optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-graph-view-ui = { path = "../acacia-graph-view-ui", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", default-features = false, optional = true }

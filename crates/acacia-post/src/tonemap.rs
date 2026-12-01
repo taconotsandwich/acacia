@@ -1,9 +1,10 @@
 //! Fullscreen tone mapping feature.
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, StreamedBuffer};
+use acacia_gpu::StreamedBuffer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_rhi::BufferUsages;
 
 use crate::fullscreen::FullscreenPipelineRes;
 use crate::uniforms::TonemapParamsGpu;

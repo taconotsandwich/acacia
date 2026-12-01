@@ -7,7 +7,7 @@ use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
 };
-use acacia_gpu::{TextureHandle, TextureStore};
+use acacia_gpu::{GpuTextureId, TextureStore};
 use acacia_loader::AssetServer;
 use acacia_render::RenderOutputPreparers;
 use acacia_render2d::camera_selection::render2d_view;
@@ -58,7 +58,7 @@ fn collect(world: &mut World) {
             prepared_placeholder_atlases: frame
                 .atlases
                 .iter()
-                .filter(|atlas| atlas.texture == TextureHandle::PLACEHOLDER)
+                .filter(|atlas| atlas.texture == GpuTextureId::PLACEHOLDER)
                 .count(),
             prepared_viewable_atlases: viewable_sprite_atlases(world),
         }

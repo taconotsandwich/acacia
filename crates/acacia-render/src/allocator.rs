@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use acacia_gpu::{
-    BufferDescriptor, BufferHandle, BufferPool, BufferStore, BufferUsages, Extent3d, GpuDevice, MemoryIntent,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureHandle, TexturePool, TextureSampleClass, TextureStore,
-    TextureUsages,
+use acacia_gpu::{BufferPool, BufferStore, GpuBufferId, GpuDevice, GpuTextureId, TexturePool, TextureStore};
+use acacia_rhi::{
+    BufferDescriptor, BufferUsages, Extent3d, MemoryIntent, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureSampleClass, TextureUsages,
 };
 
 use crate::compile::CompiledGraph;
@@ -17,15 +17,15 @@ use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 #[derive(Debug, Clone)]
 pub enum PhysicalResource {
     Texture {
-        sampled: TextureHandle,
-        attachment: Option<TextureHandle>,
+        sampled: GpuTextureId,
+        attachment: Option<GpuTextureId>,
         /// Whether the render pass drawing `attachment` resolves it into
         /// `sampled`. A depth or integer attachment is resolved by a draw
         /// before a pass samples it instead.
         pass_resolves: bool,
     },
-    Buffer(BufferHandle),
-    Imported(TextureHandle),
+    Buffer(GpuBufferId),
+    Imported(GpuTextureId),
     ImportedBuffer(acacia_gpu::api::Buffer),
 }
 
@@ -71,19 +71,17 @@ impl ResourceAllocations {
                     let sampled = pool.acquire(
                         textures,
                         gpu,
-                        &TextureDescriptor {
-                            label: &resource.name,
-                            size: Extent3d {
+                        &TextureDescriptor::new(
+                            Extent3d {
                                 width,
                                 height,
                                 depth_or_array_layers: *depth_or_array_layers,
                             },
-                            format: *format,
+                            *dimension,
+                            *format,
                             usage,
-                            mip_level_count: 1,
-                            sample_count: 1,
-                            dimension: *dimension,
-                        },
+                        )
+                        .with_label(&resource.name),
                     );
                     let resolve = sample_resolve(graph, res_id);
                     let attachment = if let Some(resolve) = resolve {
@@ -120,24 +118,25 @@ impl ResourceAllocations {
                             } else {
                                 MemoryIntent::GpuOnly
                             };
-                        Some(pool.acquire_with_memory(
-                            textures,
-                            gpu,
-                            &TextureDescriptor {
-                                label: &format!("{}_msaa", resource.name),
-                                size: Extent3d {
-                                    width,
-                                    height,
-                                    depth_or_array_layers: *depth_or_array_layers,
-                                },
-                                format: *format,
-                                usage,
-                                mip_level_count: 1,
-                                sample_count: graph.sample_count(),
-                                dimension: *dimension,
-                            },
-                            memory,
-                        ))
+                        Some(
+                            pool.acquire(
+                                textures,
+                                gpu,
+                                &TextureDescriptor::new(
+                                    Extent3d {
+                                        width,
+                                        height,
+                                        depth_or_array_layers: *depth_or_array_layers,
+                                    },
+                                    *dimension,
+                                    *format,
+                                    usage,
+                                )
+                                .with_label(format!("{}_msaa", resource.name))
+                                .with_sample_count(graph.sample_count())
+                                .with_memory(memory),
+                            ),
+                        )
                     } else {
                         None
                     };
@@ -154,11 +153,7 @@ impl ResourceAllocations {
                     let handle = buffer_pool.acquire(
                         buffers,
                         gpu,
-                        &BufferDescriptor {
-                            label: &resource.name,
-                            size: *size,
-                            usage: *usage | BufferUsages::COPY_SRC,
-                        },
+                        &BufferDescriptor::labeled(&resource.name, *size, *usage | BufferUsages::COPY_SRC),
                     );
                     PhysicalResource::Buffer(handle)
                 }
@@ -179,7 +174,7 @@ impl ResourceAllocations {
     }
 
     /// Get the texture handle for a virtual resource, if it's a texture.
-    pub fn texture_handle(&self, id: VirtualResourceId) -> Option<TextureHandle> {
+    pub fn texture_handle(&self, id: VirtualResourceId) -> Option<GpuTextureId> {
         match self.get(id)? {
             PhysicalResource::Texture { sampled, .. } | PhysicalResource::Imported(sampled) => Some(*sampled),
             PhysicalResource::Buffer(_) | PhysicalResource::ImportedBuffer(_) => None,
@@ -187,7 +182,7 @@ impl ResourceAllocations {
     }
 
     /// Get the store handle of a graph-owned buffer. Imported buffers use [`Self::buffer`].
-    pub fn buffer_handle(&self, id: VirtualResourceId) -> Option<BufferHandle> {
+    pub fn buffer_handle(&self, id: VirtualResourceId) -> Option<GpuBufferId> {
         match self.get(id)? {
             PhysicalResource::Buffer(h) => Some(*h),
             PhysicalResource::Texture { .. } | PhysicalResource::Imported(_) | PhysicalResource::ImportedBuffer(_) => {
@@ -210,7 +205,7 @@ impl ResourceAllocations {
     }
 
     /// Get the texture handle that should be bound as a render attachment.
-    pub fn attachment_handle(&self, id: VirtualResourceId) -> Option<TextureHandle> {
+    pub fn attachment_handle(&self, id: VirtualResourceId) -> Option<GpuTextureId> {
         match self.get(id)? {
             PhysicalResource::Texture {
                 sampled, attachment, ..
@@ -222,7 +217,7 @@ impl ResourceAllocations {
 
     /// Get the single-sample resolve target for a multisampled color
     /// attachment the render pass drawing it resolves.
-    pub fn resolve_target_handle(&self, id: VirtualResourceId) -> Option<TextureHandle> {
+    pub fn resolve_target_handle(&self, id: VirtualResourceId) -> Option<GpuTextureId> {
         match self.get(id)? {
             PhysicalResource::Texture {
                 sampled,
@@ -240,7 +235,7 @@ impl ResourceAllocations {
     /// it outlives the graph run, and return its multisampled attachment,
     /// which only lives within the run, to `pool`. `None` for a buffer or an
     /// imported texture, which the graph does not own.
-    pub(crate) fn take_texture(&mut self, id: VirtualResourceId, pool: &mut TexturePool) -> Option<TextureHandle> {
+    pub(crate) fn take_texture(&mut self, id: VirtualResourceId, pool: &mut TexturePool) -> Option<GpuTextureId> {
         let PhysicalResource::Texture {
             sampled, attachment, ..
         } = self.map.get(&id)?.clone()

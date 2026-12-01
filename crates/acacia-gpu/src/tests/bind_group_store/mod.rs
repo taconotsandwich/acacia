@@ -1,11 +1,12 @@
 use super::*;
-use crate::BufferUsages;
-use crate::api::{BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
-use crate::buffer_store::{BufferDescriptor, BufferStore};
 use crate::test_helpers::try_init_gpu;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    ShaderStages,
+};
 
-fn layout_descriptor() -> BindGroupLayoutDescriptor<'static> {
-    const ENTRIES: [BindGroupLayoutEntry; 1] = [BindGroupLayoutEntry {
+fn layout_descriptor() -> BindGroupLayoutDescriptor {
+    BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
         binding: 0,
         visibility: ShaderStages::VERTEX,
         ty: BindingType::Buffer {
@@ -14,11 +15,8 @@ fn layout_descriptor() -> BindGroupLayoutDescriptor<'static> {
             min_binding_size: None,
         },
         count: None,
-    }];
-    BindGroupLayoutDescriptor {
-        label: Some("test"),
-        entries: &ENTRIES,
-    }
+    }])
+    .with_label("test")
 }
 
 #[test]
@@ -28,21 +26,14 @@ fn create_bind_group_with_buffer() {
     let textures = TextureStore::new();
     let samplers = SamplerCache::new();
     let mut store = BindGroupStore::new();
-    let buffer = buffers.create(
-        &gpu,
-        &BufferDescriptor {
-            label: "uniform",
-            size: 64,
-            usage: BufferUsages::UNIFORM,
-        },
-    );
+    let buffer = buffers.create(&gpu, &BufferDescriptor::labeled("uniform", 64, BufferUsages::UNIFORM));
     let layout = store.create_layout(&gpu, &layout_descriptor());
     assert!(
         store
             .create_group(
                 &gpu,
                 layout,
-                &[BindGroupEntry::Buffer {
+                &[CachedBindGroupEntry::Buffer {
                     binding: 0,
                     handle: buffer,
                 }],
@@ -61,14 +52,7 @@ fn invalid_buffer_handle_returns_error() {
     let textures = TextureStore::new();
     let samplers = SamplerCache::new();
     let mut store = BindGroupStore::new();
-    let buffer = buffers.create(
-        &gpu,
-        &BufferDescriptor {
-            label: "temp",
-            size: 64,
-            usage: BufferUsages::UNIFORM,
-        },
-    );
+    let buffer = buffers.create(&gpu, &BufferDescriptor::labeled("temp", 64, BufferUsages::UNIFORM));
     buffers.destroy(buffer).unwrap();
     let layout = store.create_layout(&gpu, &layout_descriptor());
     assert!(
@@ -76,7 +60,7 @@ fn invalid_buffer_handle_returns_error() {
             .create_group(
                 &gpu,
                 layout,
-                &[BindGroupEntry::Buffer {
+                &[CachedBindGroupEntry::Buffer {
                     binding: 0,
                     handle: buffer,
                 }],

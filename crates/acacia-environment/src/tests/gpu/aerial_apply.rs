@@ -3,10 +3,17 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_core::{CompareFunction, ShaderBackend};
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    FragmentState, PipelineLayoutDescriptor, RenderPipelineDescriptor, ShaderModuleDescriptor, TexelCopyTextureInfo,
+    VertexState,
+};
 use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_material::{CameraUniformBuffer, CameraUniforms, PipelineTarget};
 use acacia_render::RenderGraph;
+use acacia_rhi::{
+    BufferDataLayout, ColorTargetState, ColorWrites, DepthStencilState, Extent3d, MultisampleState, Origin3d,
+    PrimitiveState, TextureAspect, TextureDimension, TextureFormat, TextureUsages,
+};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 use glam::{Mat4, Vec3};
@@ -172,15 +179,13 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                     let store = app.world.resource_mut::<TextureStore>();
                     let handle = store.create(
                         gpu,
-                        &acacia_gpu::TextureDescriptor {
-                            label: name,
+                        &acacia_rhi::TextureDescriptor::new(
                             size,
-                            format: TextureFormat::Rgba16Float,
-                            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-                            mip_level_count: 1,
-                            sample_count: 1,
-                            dimension: TextureDimension::D3,
-                        },
+                            TextureDimension::D3,
+                            TextureFormat::Rgba16Float,
+                            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                        )
+                        .with_label(name),
                     );
                     let bytes: Vec<u8> = values
                         .repeat(depth as usize)
@@ -195,7 +200,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                             aspect: TextureAspect::All,
                         },
                         &bytes,
-                        TexelCopyBufferLayout {
+                        BufferDataLayout {
                             offset: 0,
                             bytes_per_row: Some(8),
                             rows_per_image: Some(1),

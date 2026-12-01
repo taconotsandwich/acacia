@@ -11,15 +11,15 @@ fn names(graph: &RenderGraph, compiled: &CompiledGraph) -> Vec<String> {
 #[test]
 fn a_frame_graph_keeps_every_pass_though_nothing_reads_what_they_write() {
     let mut graph = RenderGraph::frame_scoped(64, 64);
-    graph.import_texture("shadow_atlas", TextureHandle::PLACEHOLDER);
+    graph.import_texture("shadow_atlas", GpuTextureId::PLACEHOLDER);
     graph.add_pass("local_shadows", |b| {
         b.write_to("shadow_atlas");
     });
     graph.add_compute_pass("transmittance_lut", |b| {
-        b.write_color_fixed("transmittance", acacia_gpu::TextureFormat::Rgba16Float, 8, 8);
+        b.write_color_fixed("transmittance", acacia_rhi::TextureFormat::Rgba16Float, 8, 8);
     });
     graph.add_compute_pass("upload", |_| {});
-    graph.import_texture("sky_cube", TextureHandle::PLACEHOLDER);
+    graph.import_texture("sky_cube", GpuTextureId::PLACEHOLDER);
     graph.add_pass("capture_sky", |b| {
         b.read("transmittance");
         b.write_to("sky_cube");

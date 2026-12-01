@@ -1,6 +1,6 @@
 //! The queue families AV1 decode and its readback run on.
 
-use acacia_gpu::VulkanInterop;
+use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::registry::Unsupported;
 use ash::vk;
 

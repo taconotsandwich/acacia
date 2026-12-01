@@ -91,7 +91,7 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
             } else {
                 assert_ne!(bits, 0);
                 // The handle came from this world's render texture registry.
-                let target: acacia_gpu::Handle<RenderTexture> = acacia_gpu::Handle::from_bits(bits);
+                let target: acacia_rhi::Handle<RenderTexture> = acacia_rhi::Handle::from_bits(bits).unwrap();
                 let registry = world.resource::<RenderTextureRegistry>();
                 let target = registry.get(target).unwrap();
                 assert_eq!((target.width, target.height), (96, 64));

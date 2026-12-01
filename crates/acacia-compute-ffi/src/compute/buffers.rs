@@ -1,8 +1,8 @@
 use acacia_ecs::World;
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry, ComputeBufferType};
-use acacia_gpu::handle::Handle;
 use acacia_gpu::readback::{ReadbackRegistry, ReadbackRequest};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
+use acacia_rhi::Handle;
 use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(handle: u64, data_ptr: *
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_data(h, data) {
             StatusCode::Ok
         } else {
@@ -121,7 +121,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(handle: u64, out_ptr: *m
     };
 
     match with_world_mut(|world| {
-        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if let Err(err) = sync_compute_buffer_to_cpu_in_world(world, h) {
             set_last_error(&format!("failed to synchronize compute buffer: {err}"));
             return StatusCode::InternalError;
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_compute_buffer_get_count(handle: u64, out_count: Out<'_
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get(h) {
             Some(entry) => {
                 out_count.write(entry.count as i32);
@@ -186,7 +186,7 @@ pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<
 
     match with_world(|world| {
         let reg = world.resource::<ComputeBufferRegistry>();
-        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get(h) {
             Some(entry) => {
                 out_stride.write(entry.stride as i32);
@@ -211,7 +211,7 @@ pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeBufferEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         let mut gpu_resources = take_compute_buffer_gpu_resources(world, false);
         let world = &mut *gpu_resources.world;
         let destroyed = {
@@ -250,7 +250,7 @@ pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle:
     }
 
     match with_world_mut(|world| {
-        let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle);
+        let buf_h: Handle<ComputeBufferEntry> = Handle::from_bits(buffer_handle).unwrap_or(Handle::PLACEHOLDER);
         if world.resource::<ComputeBufferRegistry>().get(buf_h).is_none() {
             set_last_error("invalid compute buffer handle");
             return StatusCode::InvalidArgument;
@@ -306,7 +306,7 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
         let gpu_resources = take_compute_buffer_gpu_resources(world, true);
         let world = &mut *gpu_resources.world;
         let reg = world.resource_mut::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.poll(h, gpu_resources.gpu.as_ref()) {
             Some(status) => {
                 out_status.write(status as u8);
@@ -343,7 +343,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
 
     match with_world(|world| {
         let reg = world.resource::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_data(h) {
             Some(data) => {
                 let _ = copy_truncating(out, data);
@@ -369,7 +369,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ReadbackRegistry>();
-        let h: Handle<ReadbackRequest> = Handle::from_bits(handle);
+        let h: Handle<ReadbackRequest> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.release(h) {
             StatusCode::Ok
         } else {

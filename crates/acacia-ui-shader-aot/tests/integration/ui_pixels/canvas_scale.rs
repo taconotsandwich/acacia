@@ -1,6 +1,7 @@
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetEvent, Handle};
+use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
@@ -53,7 +54,7 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                     let layer = list.layers.resolve_order().next().unwrap();
                     list.layers.set_boundary_clip(layer, clip);
                 }
-                let pixels = render_configured(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm, mode, |world| {
+                let pixels = render_configured(&gpu, list, acacia_rhi::TextureFormat::Rgba8Unorm, mode, |world| {
                     if let Some(entries) = world.get_resource_mut::<UiOverlayDrawList>() {
                         entries.entries[0].layout_size = layout_size;
                     }

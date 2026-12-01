@@ -100,16 +100,14 @@ impl PoolLayout {
 
 /// Storage-buffer usage shared by every pool buffer, so the pool key and the
 /// allocation agree. `COPY_SRC` lets tests and the alive readback copy out.
-fn storage_usage() -> acacia_gpu::api::BufferUsages {
-    acacia_gpu::api::BufferUsages::STORAGE
-        | acacia_gpu::api::BufferUsages::COPY_DST
-        | acacia_gpu::api::BufferUsages::COPY_SRC
+fn storage_usage() -> acacia_rhi::BufferUsages {
+    acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::COPY_SRC
 }
 
 /// Usage of the indirect-args buffer: drawn from, written by the compact
 /// kernel, copied out for the alive readback.
-fn indirect_usage() -> acacia_gpu::api::BufferUsages {
-    acacia_gpu::api::BufferUsages::INDIRECT | storage_usage()
+fn indirect_usage() -> acacia_rhi::BufferUsages {
+    acacia_rhi::BufferUsages::INDIRECT | storage_usage()
 }
 
 /// One particle pool's device buffers.
@@ -181,13 +179,13 @@ impl ParticlePool {
 pub(crate) struct PoolKey {
     /// Buffer size in bytes.
     pub size: u64,
-    /// `acacia_gpu::api::BufferUsages` bits.
+    /// `acacia_rhi::BufferUsages` bits.
     pub usage: u32,
 }
 
 impl PoolKey {
     /// Build a key from a size and usage flags.
-    pub(crate) fn new(size: u64, usage: acacia_gpu::api::BufferUsages) -> Self {
+    pub(crate) fn new(size: u64, usage: acacia_rhi::BufferUsages) -> Self {
         Self {
             size,
             usage: usage.bits(),
@@ -249,7 +247,7 @@ impl BufferPool {
         &mut self,
         gpu: &GpuDevice,
         size: u64,
-        usage: acacia_gpu::api::BufferUsages,
+        usage: acacia_rhi::BufferUsages,
         label: &str,
     ) -> Result<Arc<acacia_gpu::api::Buffer>, GpuError> {
         let key = PoolKey::new(size, usage);
@@ -257,20 +255,13 @@ impl BufferPool {
             self.warm_bytes = self.warm_bytes.saturating_sub(size);
             return Ok(pooled.buffer);
         }
-        Ok(Arc::new(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some(label),
-            size,
-            usage,
-        })?))
+        Ok(Arc::new(gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            label, size, usage,
+        ))?))
     }
 
     /// Return a buffer to the warm pool, keyed by `(size, usage)`.
-    pub(crate) fn release(
-        &mut self,
-        size: u64,
-        usage: acacia_gpu::api::BufferUsages,
-        buffer: Arc<acacia_gpu::api::Buffer>,
-    ) {
+    pub(crate) fn release(&mut self, size: u64, usage: acacia_rhi::BufferUsages, buffer: Arc<acacia_gpu::api::Buffer>) {
         let key = PoolKey::new(size, usage);
         self.warm
             .entry(key)

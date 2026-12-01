@@ -37,9 +37,9 @@ struct Scene {
 
 fn shader_library(gpu: &GpuDevice) -> ShaderVariantCache {
     let backend = match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
-        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
-        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_rhi::BackendId::METAL => ShaderBackend::Metal,
+        acacia_rhi::BackendId::VULKAN => ShaderBackend::Ash,
+        acacia_rhi::BackendId::WGPU => ShaderBackend::Wgpu,
         backend => panic!("unsupported renderer backend: {backend:?}"),
     };
     let shaders = acacia_shader_aot::build_shader_library(
@@ -120,7 +120,7 @@ impl Scene {
         app.world.register_component::<RenderLayers>("RenderLayers");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
-            .with_usage(acacia_gpu::TextureUsages::COPY_DST)
+            .with_usage(acacia_rhi::TextureUsages::COPY_DST)
             .create(gpu, app.world.resource_mut::<TextureStore>());
         app.add_resource(target.clone());
 
@@ -207,15 +207,15 @@ impl Scene {
                     texture: textures.texture(self.target.texture).unwrap(),
                     mip_level: 0,
                     origin: Default::default(),
-                    aspect: acacia_gpu::api::TextureAspect::All,
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 &[255, 0, 255, 255].repeat((SIZE * SIZE) as usize),
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(SIZE * 4),
                     rows_per_image: Some(SIZE),
                 },
-                acacia_gpu::api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: SIZE,
                     height: SIZE,
                     depth_or_array_layers: 1,

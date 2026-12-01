@@ -1,30 +1,27 @@
-use acacia_rhi::{BackendId, RhiError};
-
-use crate::api::{
-    Color, CommandEncoderDescriptor, Extent3d, LoadOp, Operations, RenderPassColorAttachment, RenderPassDescriptor,
-    StoreOp, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
+use acacia_rhi::{
+    AttachmentOps, BackendId, Color, Extent3d, LoadOp, RhiError, StoreOp, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureUsages, TextureViewDescriptor,
 };
+
+use crate::api::{CommandEncoderDescriptor, RenderPassColorAttachment, RenderPassDescriptor, Texture};
 use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
 use crate::{GpuDevice, GpuError, read_texture_rgba8};
 
 const WIDTH: u32 = 64;
 const HEIGHT: u32 = 32;
 
-fn frame() -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label: Some("shared frame"),
-        size: Extent3d {
+fn frame() -> TextureDescriptor {
+    TextureDescriptor::new(
+        Extent3d {
             width: WIDTH,
             height: HEIGHT,
             depth_or_array_layers: 1,
         },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    }
+        TextureDimension::D2,
+        TextureFormat::Rgba8Unorm,
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+    )
+    .with_label("shared frame")
 }
 
 fn clear(gpu: &GpuDevice, texture: &Texture, color: Color) {
@@ -39,7 +36,7 @@ fn clear(gpu: &GpuDevice, texture: &Texture, color: Color) {
                 view: &view,
                 depth_slice: None,
                 resolve_target: None,
-                ops: Operations {
+                ops: AttachmentOps {
                     load: LoadOp::Clear(color),
                     store: StoreOp::Store,
                 },

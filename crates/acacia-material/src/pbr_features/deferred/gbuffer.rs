@@ -1,8 +1,7 @@
 use acacia_core::FilterMode;
-use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, SamplerDescriptor,
-};
+use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource};
 use acacia_render::RenderResources;
+use acacia_rhi::SamplerDescriptor;
 
 pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout) -> Option<BindGroup> {
     let texture = |name: &str| {
@@ -18,14 +17,14 @@ pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout) ->
     let depth_id = resources.resource_names.get("depth")?;
     let depth_handle = resources.allocations.texture_handle(*depth_id)?;
     let depth_texture = resources.textures.texture(depth_handle).ok()?;
-    let depth = depth_texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-        aspect: acacia_gpu::api::TextureAspect::DepthOnly,
+    let depth = depth_texture.create_view(&acacia_rhi::TextureViewDescriptor {
+        aspect: acacia_rhi::TextureAspect::DepthOnly,
         ..Default::default()
     });
     let sampler = resources
         .gpu
         .create_sampler(&SamplerDescriptor {
-            label: Some("gbuffer_sampler"),
+            label: Some("gbuffer_sampler".into()),
             mag_filter: FilterMode::Nearest,
             min_filter: FilterMode::Nearest,
             ..Default::default()

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::Frustum;
-use acacia_gpu::BindGroupHandle;
+use acacia_gpu::GpuBindGroupId;
 use acacia_render3d::InstanceRange;
 
 use crate::draw::DrawCommand;
@@ -16,10 +16,10 @@ pub struct ShadowCasters {
 impl Resource for ShadowCasters {}
 
 struct ShadowCaster {
-    vertex_buffer: BufferHandle,
-    index_buffer: BufferHandle,
+    vertex_buffer: GpuBufferId,
+    index_buffer: GpuBufferId,
     index_count: u32,
-    model_bind_group: BindGroupHandle,
+    model_bind_group: GpuBindGroupId,
     instances: Option<InstanceRange>,
     bounds_center: Vec3,
     bounds_radius: f32,
@@ -88,7 +88,7 @@ pub(super) fn draw_shadow_casters(
         });
         pass.set_bind_group(1, model, &[]);
         pass.set_vertex_buffer(0, vertices.slice(..));
-        pass.set_index_buffer(indices.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(indices.slice(..), acacia_rhi::IndexFormat::Uint32);
         let instances = command.instances.map_or(0..1, |range| range.first..range.end());
         pass.draw_indexed(0..command.index_count, 0, instances);
     }

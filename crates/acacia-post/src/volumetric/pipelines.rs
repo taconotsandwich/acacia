@@ -49,13 +49,12 @@ struct VolumetricClusterParamsPipeline {
 
 impl VolumetricClusterParamsPipeline {
     fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("volumetric_cluster_params_bgl"),
-            entries: &[
-                compute_buffer_entry(0, BufferBindingType::Storage { read_only: true }),
-                compute_buffer_entry(1, BufferBindingType::Storage { read_only: false }),
-            ],
-        })?;
+        let layout_desc = BindGroupLayoutDescriptor::new(vec![
+            compute_buffer_entry(0, BufferBindingType::Storage { read_only: true }),
+            compute_buffer_entry(1, BufferBindingType::Storage { read_only: false }),
+        ])
+        .with_label("volumetric_cluster_params_bgl");
+        let layout = gpu.create_bind_group_layout(&layout_desc)?;
         let pipeline =
             volumetric_compute_pipeline(gpu, "volumetric_cluster_params", &[Some(&layout)], package)?;
         Ok(Self { layout, pipeline })
@@ -132,17 +131,15 @@ impl VolumetricScatterPipeline {
                 count: None,
             });
         }
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("volumetric_scatter_bgl"),
-            entries: &entries,
-        })?;
-        let environment_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("volumetric_environment"),
-            entries: &[
-                compute_buffer_entry(20, BufferBindingType::Uniform),
-                compute_buffer_entry(18, BufferBindingType::Uniform),
-            ],
-        })?;
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("volumetric_scatter_bgl"),
+        )?;
+        let env_desc = BindGroupLayoutDescriptor::new(vec![
+            compute_buffer_entry(20, BufferBindingType::Uniform),
+            compute_buffer_entry(18, BufferBindingType::Uniform),
+        ])
+        .with_label("volumetric_environment");
+        let environment_layout = gpu.create_bind_group_layout(&env_desc)?;
         let no_sky = gpu.create_buffer_init(&BufferInitDescriptor {
             label: Some("volumetric_no_sky"),
             contents: &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16],
@@ -151,16 +148,18 @@ impl VolumetricScatterPipeline {
         let pipeline = volumetric_compute_pipeline(gpu, "volumetric_scatter",
             &[Some(&layout), Some(&environment_layout)], package)?;
         let fallback = |dimension, layers| -> Result<TextureView, GpuError> {
-            Ok(gpu.create_texture(&TextureDescriptor {
-                label: Some("volumetric_scatter_no_shadow"),
-                size: Extent3d { width: 1, height: 1, depth_or_array_layers: layers },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: TextureFormat::Depth32Float,
-                usage: TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })?.create_view(&TextureViewDescriptor {
+            let desc = TextureDescriptor::new(
+                Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: layers,
+                },
+                TextureDimension::D2,
+                TextureFormat::Depth32Float,
+                TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label("volumetric_scatter_no_shadow");
+            Ok(gpu.create_texture(&desc)?.create_view(&TextureViewDescriptor {
                 dimension: Some(dimension),
                 ..Default::default()
             }))
@@ -171,10 +170,10 @@ impl VolumetricScatterPipeline {
         let no_shadow_uniforms = gpu.create_buffer_init(&BufferInitDescriptor {
             label: Some("volumetric_scatter_no_shadow_uniforms"),
             contents: &[0u8; SHADOW_UNIFORMS_BYTES],
-            usage: acacia_gpu::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })?;
         let shadow_sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("volumetric_scatter_shadow_sampler"),
+            label: Some("volumetric_scatter_shadow_sampler".into()),
             compare: Some(CompareFunction::LessEqual),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
@@ -202,9 +201,7 @@ struct VolumetricIntegratePipeline {
 
 impl VolumetricIntegratePipeline {
     fn build(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Self, GpuError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("volumetric_integrate_bgl"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![
                 compute_buffer_entry(0, BufferBindingType::Uniform),
                 compute_buffer_entry(1, BufferBindingType::Storage { read_only: true }),
                 BindGroupLayoutEntry {
@@ -216,9 +213,7 @@ impl VolumetricIntegratePipeline {
                         view_dimension: TextureViewDimension::D3,
                     },
                     count: None,
-                },
-            ],
-        })?;
+                },]).with_label("volumetric_integrate_bgl"))?;
         let pipeline = volumetric_compute_pipeline(gpu, "volumetric_integrate", &[Some(&layout)], package)?;
         Ok(Self { layout, pipeline })
     }

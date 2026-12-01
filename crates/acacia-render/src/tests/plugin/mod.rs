@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureFormat;
+use acacia_rhi::TextureFormat;
 
 #[test]
 fn the_render_core_keeps_the_target_settings_set_before_it() {

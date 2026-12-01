@@ -4,35 +4,34 @@
 use super::*;
 use crate::PassBuilder;
 use acacia_gpu::api::{
-    BufferDescriptor, CommandEncoderDescriptor, LoadOp, Operations, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, StoreOp, TexelCopyBufferInfo, TexelCopyTextureInfo, Texture, TextureViewDescriptor,
-    TextureViewDimension,
+    CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor, TexelCopyBufferInfo,
+    TexelCopyTextureInfo, Texture,
 };
-use acacia_gpu::{
-    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, GpuDevice, TexelCopyBufferLayout, TextureAspect,
-    TextureDimension, TextureFormat, TextureHandle, TextureUsages,
+use acacia_gpu::{GpuDevice, GpuTextureId};
+use acacia_rhi::{AttachmentOps, BufferDescriptor, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
+use acacia_rhi::{
+    BufferDataLayout, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, Extent3d, TextureAspect, TextureDimension,
+    TextureFormat, TextureUsages,
 };
 
 const SIZE: u32 = 4;
 const LAYERS: u32 = 3;
 
 /// A `SIZE` x `SIZE` depth texture of `layer_count` layers, every texel at 0.5.
-fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore, layer_count: u32) -> TextureHandle {
+fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore, layer_count: u32) -> GpuTextureId {
     let handle = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: "depth_array",
-            size: Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: layer_count,
             },
-            format: TextureFormat::Depth32Float,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Depth32Float,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label("depth_array"),
     );
     let texture = textures.texture(handle).unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -48,7 +47,7 @@ fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore, layer_count: u
         encoder.begin_render_pass(&RenderPassDescriptor {
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: &view,
-                depth_ops: Some(Operations {
+                depth_ops: Some(AttachmentOps {
                     load: LoadOp::Clear(0.5),
                     store: StoreOp::Store,
                 }),
@@ -66,11 +65,11 @@ fn half_depth_array(gpu: &GpuDevice, textures: &mut TextureStore, layer_count: u
 fn layer_depths(gpu: &GpuDevice, texture: &Texture, layer_count: u32) -> Vec<Vec<f32>> {
     let row = COPY_BYTES_PER_ROW_ALIGNMENT;
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("depth_array_readback"),
-            size: u64::from(row * SIZE * layer_count),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "depth_array_readback",
+            u64::from(row * SIZE * layer_count),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("depth_array_readback"),
@@ -84,7 +83,7 @@ fn layer_depths(gpu: &GpuDevice, texture: &Texture, layer_count: u32) -> Vec<Vec
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(row),
                 rows_per_image: Some(SIZE),

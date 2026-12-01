@@ -1,5 +1,5 @@
 use crate::render3d_bindings::render3d::fixture::Fixture;
-use acacia_gpu::pipeline_cache::{FragmentState, RenderPipelineDescriptor, VertexState};
+use acacia_gpu::pipeline_cache::{CachedFragmentState, CachedRenderPipelineDesc, CachedVertexState};
 use acacia_gpu::{GpuDevice, PipelineCache, ShaderModuleStore, api};
 use acacia_gpu_test_support::{gpu_or_skip, gpu_test_graphics_config};
 
@@ -8,10 +8,7 @@ fn equivalent_layouts_have_independent_ownership() {
     let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&gpu_test_graphics_config())) else {
         return;
     };
-    let desc = api::BindGroupLayoutDescriptor {
-        label: None,
-        entries: &[],
-    };
+    let desc = acacia_rhi::BindGroupLayoutDescriptor::new(vec![]);
     let first = gpu.create_bind_group_layout(&desc).unwrap();
     let clone = first.clone();
     let second = gpu.create_bind_group_layout(&desc).unwrap();
@@ -63,27 +60,24 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
     let shader_after = gpu.pipeline_cache().statistics();
     assert_eq!(shader_after.shader_builds, shader_before.shader_builds);
     assert_eq!(shader_after.shader_hits, shader_before.shader_hits + 2);
-    let layout_desc = api::BindGroupLayoutDescriptor {
-        label: None,
-        entries: &[],
-    };
+    let layout_desc = acacia_rhi::BindGroupLayoutDescriptor::new(vec![]);
     let first_layout = fixture.groups.create_layout(&gpu, &layout_desc);
     let second_layout = fixture.groups.create_layout(&gpu, &layout_desc);
     let pbr = &fixture.init.pbr_pipeline;
     let vertex = [acacia_mesh::SurfaceVertex::layout()];
     let targets: Vec<_> = [
-        api::TextureFormat::Rgba16Uint,
-        api::TextureFormat::Rgba16Uint,
-        api::TextureFormat::Rg16Uint,
-        api::TextureFormat::Rgba16Float,
-        api::TextureFormat::Rgba8Uint,
+        acacia_rhi::TextureFormat::Rgba16Uint,
+        acacia_rhi::TextureFormat::Rgba16Uint,
+        acacia_rhi::TextureFormat::Rg16Uint,
+        acacia_rhi::TextureFormat::Rgba16Float,
+        acacia_rhi::TextureFormat::Rgba8Uint,
     ]
     .into_iter()
     .map(|format| {
-        Some(api::ColorTargetState {
+        Some(acacia_rhi::ColorTargetState {
             format,
             blend: None,
-            write_mask: api::ColorWrites::ALL,
+            write_mask: acacia_rhi::ColorWrites::ALL,
         })
     })
     .collect();
@@ -93,22 +87,22 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
                 &gpu,
                 &shaders,
                 &fixture.groups,
-                &RenderPipelineDescriptor {
+                &CachedRenderPipelineDesc {
                     label: "lifetime",
                     layout: &[pbr.camera_bg_layout, scene, pbr.model_bg_layout, pbr.material_bg_layout],
-                    vertex: VertexState {
+                    vertex: CachedVertexState {
                         shader,
                         entry_point: "vs_main",
                         buffers: &vertex,
                     },
-                    fragment: Some(FragmentState {
+                    fragment: Some(CachedFragmentState {
                         shader,
                         entry_point: "fs_main",
                         targets: &targets,
                     }),
-                    primitive: api::PrimitiveState::default(),
+                    primitive: acacia_rhi::PrimitiveState::default(),
                     depth_stencil: None,
-                    multisample: api::MultisampleState::default(),
+                    multisample: acacia_rhi::MultisampleState::default(),
                 },
             )
             .unwrap()

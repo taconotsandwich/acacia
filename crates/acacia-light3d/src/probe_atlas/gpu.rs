@@ -1,5 +1,7 @@
-use acacia_gpu::api::{Buffer, BufferDescriptor};
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError};
+use acacia_gpu::api::Buffer;
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::BufferUsages;
 
 use super::ProbeVolumeAtlas;
 
@@ -16,11 +18,11 @@ impl ProbeVolumeAtlasGpu {
             gpu.limits().max_buffer_size,
         )?;
         let owner = Self {
-            buffer: gpu.create_buffer(&BufferDescriptor {
-                label: Some("probe_volume_atlas"),
+            buffer: gpu.create_buffer(&BufferDescriptor::labeled(
+                "probe_volume_atlas",
                 size,
-                usage: BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
-            })?,
+                BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            ))?,
         };
         owner.write(gpu, atlas)
     }

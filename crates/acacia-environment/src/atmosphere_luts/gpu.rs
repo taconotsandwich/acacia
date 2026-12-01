@@ -1,8 +1,18 @@
 use std::collections::BTreeSet;
 
 use acacia_core::FilterMode;
-use acacia_gpu::api::*;
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, FragmentState,
+    PipelineLayoutDescriptor, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    VertexState,
+};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    ColorTargetState, ColorWrites, Extent3d, MultisampleState, PrimitiveState, PrimitiveTopology, SamplerBindingType,
+    SamplerDescriptor, ShaderStages, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
+    TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::sky_view::GpuSkyView;
@@ -80,8 +90,8 @@ impl From<&AtmosphereMedium> for GpuAtmosphere {
 /// written for each view before the view's graph is built.
 pub(crate) struct LutGpu {
     pub(super) aerial: super::aerial::AerialGpu,
-    pub(crate) transmittance: TextureHandle,
-    pub(crate) multiscattering: TextureHandle,
+    pub(crate) transmittance: GpuTextureId,
+    pub(crate) multiscattering: GpuTextureId,
     pub(crate) params: Buffer,
     pub(super) view: Buffer,
     transmittance_pipeline: RenderPipeline,
@@ -103,26 +113,25 @@ impl LutGpu {
         let transmittance = create_lut(gpu, textures, "atmosphere transmittance", TRANSMITTANCE_SIZE);
         let multiscattering = create_lut(gpu, textures, "atmosphere multi-scattering", MULTISCATTERING_SIZE);
 
-        let transmittance_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("atmosphere transmittance"),
-            entries: &[uniform_entry(0)],
-        })?;
-        let multiscattering_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("atmosphere multi-scattering"),
-            entries: &[uniform_entry(0), table_entry(1), sampler_entry(2)],
-        })?;
-        let sky_view_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("atmosphere sky view"),
-            entries: &[
+        let transmittance_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![uniform_entry(0)]).with_label("atmosphere transmittance"),
+        )?;
+        let multiscattering_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![uniform_entry(0), table_entry(1), sampler_entry(2)])
+                .with_label("atmosphere multi-scattering"),
+        )?;
+        let sky_view_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 uniform_entry(0),
                 uniform_entry(1),
                 table_entry(2),
                 table_entry(3),
                 sampler_entry(4),
-            ],
-        })?;
+            ])
+            .with_label("atmosphere sky view"),
+        )?;
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("atmosphere tables"),
+            label: Some("atmosphere tables".into()),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             ..Default::default()
@@ -228,11 +237,11 @@ impl LutGpu {
 }
 
 fn uniform_buffer(gpu: &GpuDevice, label: &str, size: usize) -> Result<Buffer, GpuError> {
-    gpu.create_buffer(&BufferDescriptor {
-        label: Some(label),
-        size: size as u64,
-        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-    })
+    gpu.create_buffer(&BufferDescriptor::labeled(
+        label,
+        size as u64,
+        BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+    ))
 }
 
 pub(super) fn uniform_entry(binding: u32) -> BindGroupLayoutEntry {
@@ -270,18 +279,16 @@ pub(super) fn sampler_entry(binding: u32) -> BindGroupLayoutEntry {
     }
 }
 
-fn create_lut(gpu: &GpuDevice, textures: &mut TextureStore, label: &str, size: Extent3d) -> TextureHandle {
+fn create_lut(gpu: &GpuDevice, textures: &mut TextureStore, label: &str, size: Extent3d) -> GpuTextureId {
     textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label,
+        &acacia_rhi::TextureDescriptor::new(
             size,
-            format: LUT_FORMAT,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            LUT_FORMAT,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+        )
+        .with_label(label),
     )
 }
 

@@ -12,8 +12,8 @@ impl UiPathPipelines {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         view_layout: &acacia_gpu::api::BindGroupLayout,
-        target: acacia_gpu::api::TextureFormat,
-        depth: acacia_gpu::api::TextureFormat,
+        target: acacia_rhi::TextureFormat,
+        depth: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
         let package = fixed_package(shaders, "ui_path", target)?;
         let module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {

@@ -2,7 +2,7 @@ use super::*;
 use crate::cloth_data::ClothParticle;
 use acacia_core::Aabb3D;
 use acacia_ecs::{Phase, Schedule, World};
-use acacia_mesh::VertexFormat;
+use acacia_mesh::MeshVertexAttributes;
 use glam::Vec3;
 
 #[test]
@@ -257,7 +257,7 @@ fn cloth_vertex_bytes_always_match_pipeline_layout() {
         tangents: Vec::new(),
         indices: vec![0],
         bounds: Aabb3D::ZERO,
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
 
@@ -278,7 +278,7 @@ fn cloth_vertex_bytes_rebuild_deformed_normal_and_tangent_frames() {
         tangents: vec![[0.0, 1.0, 0.0, -1.0]; 3],
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     };
     let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
@@ -321,7 +321,7 @@ fn test_mesh() -> Mesh {
         tangents: vec![[1.0, 0.0, 0.0, 1.0]],
         indices: vec![0],
         bounds: Aabb3D::ZERO,
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }

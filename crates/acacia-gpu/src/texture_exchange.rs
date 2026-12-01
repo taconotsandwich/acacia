@@ -7,10 +7,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use crate::api::{Texture, TextureDescriptor, TextureView, TextureViewDescriptor};
+use acacia_rhi::{
+    Extent3d, SubmissionId, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
+};
+
+use crate::api::{Texture, TextureView};
 use crate::device::{GpuDevice, GpuDeviceId};
 use crate::error::GpuError;
-use crate::{Extent3d, MemoryIntent, SubmissionId, TextureDimension, TextureFormat, TextureUsages};
 
 /// The most slots an exchange holds: one shown, one sampled, one written.
 pub const MAX_TEXTURE_EXCHANGE_SLOTS: usize = 3;
@@ -301,22 +304,18 @@ impl TextureProducer {
         width: u32,
         height: u32,
     ) -> Result<SlotTarget, GpuError> {
-        let texture = self.gpu.create_texture_with_memory(
-            &TextureDescriptor {
-                label: Some(descriptor.label),
-                size: Extent3d {
+        let texture = self.gpu.create_texture(
+            &TextureDescriptor::new(
+                Extent3d {
                     width,
                     height,
                     depth_or_array_layers: 1,
                 },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: descriptor.format,
-                usage: descriptor.usage | TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            MemoryIntent::GpuOnly,
+                TextureDimension::D2,
+                descriptor.format,
+                descriptor.usage | TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label(descriptor.label),
         )?;
         let view = texture.create_view(&TextureViewDescriptor::default());
         Ok(SlotTarget { texture, view })

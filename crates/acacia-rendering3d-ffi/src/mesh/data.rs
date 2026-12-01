@@ -1,5 +1,5 @@
 use acacia_loader::AssetServer;
-use acacia_mesh::{Mesh, VertexFormat, bounds_from_positions, encode_mesh, generate_tangents};
+use acacia_mesh::{Mesh, MeshVertexAttributes, bounds_from_positions, encode_mesh, generate_tangents};
 use acacia_scripting_core::abi::{ArgError, IdIn, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
@@ -108,9 +108,9 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
     let has_normals = !normals.is_empty();
     let has_uvs = !uvs.is_empty();
     let vertex_format = match (has_normals, has_uvs) {
-        (true, true) => VertexFormat::PositionNormalUv,
-        (true, false) => VertexFormat::PositionNormal,
-        _ => VertexFormat::Position,
+        (true, true) => MeshVertexAttributes::PositionNormalUv,
+        (true, false) => MeshVertexAttributes::PositionNormal,
+        _ => MeshVertexAttributes::Position,
     };
 
     let tangents = if has_normals && has_uvs {

@@ -1,8 +1,8 @@
 use super::*;
-use crate::api::{TexelCopyTextureInfo, TextureDescriptor};
+use crate::api::TexelCopyTextureInfo;
 use crate::test_helpers::try_init_gpu;
-use crate::{
-    Extent3d, MemoryIntent, Origin3d, TexelCopyBufferLayout, TextureAspect, TextureDimension, TextureFormat,
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages,
 };
 
@@ -17,18 +17,14 @@ fn texture_with(gpu: &GpuDevice, format: TextureFormat, pixels: &[u8]) -> Textur
         depth_or_array_layers: 1,
     };
     let texture = gpu
-        .create_texture_with_memory(
-            &TextureDescriptor {
-                label: Some("readback source"),
+        .create_texture(
+            &TextureDescriptor::new(
                 size,
+                TextureDimension::D2,
                 format,
-                usage: TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                view_formats: &[],
-            },
-            MemoryIntent::GpuOnly,
+                TextureUsages::COPY_SRC | TextureUsages::COPY_DST,
+            )
+            .with_label("readback source"),
         )
         .unwrap();
     gpu.write_texture(
@@ -39,7 +35,7 @@ fn texture_with(gpu: &GpuDevice, format: TextureFormat, pixels: &[u8]) -> Textur
             aspect: TextureAspect::All,
         },
         pixels,
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(WIDTH * 4),
             rows_per_image: Some(HEIGHT),

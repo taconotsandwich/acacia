@@ -1,6 +1,5 @@
 use super::*;
-use crate::api::ShaderStage;
-use acacia_rhi::{PipelineConstantType, ShaderEntryPointId};
+use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage};
 use std::collections::BTreeMap;
 use std::sync::Weak;
 

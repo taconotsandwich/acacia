@@ -22,13 +22,14 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_core::ShaderBackend;
-use acacia_gpu::api::*;
+use acacia_gpu::api::Texture;
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureHandle, TexturePool,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
     TextureStore,
 };
 use acacia_render::RenderGraph;
 use acacia_render3d::{EnvironmentPasses, SkyEnvironmentUpdate};
+use acacia_rhi::Extent3d;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
@@ -127,7 +128,7 @@ fn render_with(app: &mut App, gpu: &GpuDevice, update: SkyEnvironmentUpdate) -> 
 }
 
 /// The RGB of each texel of a half-float table, row by row.
-fn read_table(app: &App, gpu: &GpuDevice, handle: TextureHandle, size: Extent3d) -> Vec<Vec3> {
+fn read_table(app: &App, gpu: &GpuDevice, handle: GpuTextureId, size: Extent3d) -> Vec<Vec3> {
     let textures = app.world.resource::<TextureStore>();
     read_texture(gpu, textures.texture(handle).expect("table texture"), 0, size)
 }

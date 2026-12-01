@@ -1,9 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{
-    Extent3d, GpuDevice, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureStore, TextureUsages,
-};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
+use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 
 use crate::RenderGraph;
 
@@ -54,7 +53,7 @@ struct FrameRenderState {
 #[derive(Debug, Clone)]
 pub struct FrameTarget {
     pub kind: FrameTargetKind,
-    pub texture: TextureHandle,
+    pub texture: GpuTextureId,
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
@@ -132,19 +131,18 @@ impl FrameTargetDescriptor {
     pub fn create(&self, gpu: &GpuDevice, textures: &mut TextureStore) -> FrameTarget {
         let texture = textures.create(
             gpu,
-            &TextureDescriptor {
-                label: &self.label,
-                size: Extent3d {
+            &TextureDescriptor::new(
+                Extent3d {
                     width: self.width,
                     height: self.height,
                     depth_or_array_layers: 1,
                 },
-                format: self.format,
-                usage: self.usage,
-                mip_level_count: 1,
-                sample_count: self.sample_count,
-                dimension: TextureDimension::D2,
-            },
+                TextureDimension::D2,
+                self.format,
+                self.usage,
+            )
+            .with_label(&self.label)
+            .with_sample_count(self.sample_count),
         );
 
         FrameTarget {
@@ -165,7 +163,7 @@ impl FrameTargetDescriptor {
 impl FrameTarget {
     pub fn imported(
         kind: FrameTargetKind,
-        texture: TextureHandle,
+        texture: GpuTextureId,
         width: u32,
         height: u32,
         format: TextureFormat,

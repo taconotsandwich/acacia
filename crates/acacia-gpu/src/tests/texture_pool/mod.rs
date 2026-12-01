@@ -1,21 +1,19 @@
 use super::*;
 use crate::test_helpers::try_init_gpu;
-use crate::{Extent3d, TextureUsages};
+use acacia_rhi::{Extent3d, TextureUsages};
 
-fn test_desc() -> TextureDescriptor<'static> {
-    TextureDescriptor {
-        label: "pool_test",
-        size: Extent3d {
+fn test_desc() -> TextureDescriptor {
+    TextureDescriptor::new(
+        Extent3d {
             width: 512,
             height: 512,
             depth_or_array_layers: 1,
         },
-        format: TextureFormat::Rgba8UnormSrgb,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-    }
+        TextureDimension::D2,
+        TextureFormat::Rgba8UnormSrgb,
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+    )
+    .with_label("pool_test")
 }
 
 #[test]

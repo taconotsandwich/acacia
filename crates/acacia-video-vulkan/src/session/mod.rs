@@ -13,7 +13,7 @@ use std::ptr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_gpu::VulkanInterop;
+use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::InterruptFlag;
 use ash::vk;
 use ash::vk::native::{

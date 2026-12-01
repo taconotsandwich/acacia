@@ -11,16 +11,16 @@ fn fill_rgba32(gpu: &GpuDevice, texture: &api::Texture, color: Vec3) {
             api::TexelCopyTextureInfo {
                 texture,
                 mip_level: mip,
-                origin: api::Origin3d::default(),
-                aspect: api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             bytemuck::cast_slice(&data),
-            api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(edge * 16),
                 rows_per_image: Some(edge),
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: edge,
                 height: edge,
                 depth_or_array_layers: 6,
@@ -33,25 +33,25 @@ fn fill_rgba32(gpu: &GpuDevice, texture: &api::Texture, color: Vec3) {
 fn rgba32_sky(gpu: &GpuDevice, color: Vec3) -> EnvironmentLighting {
     let mut environment = sky(gpu, Vec3::ZERO);
     let texture = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("reflection copy unfilterable HDR source"),
-            size: api::Extent3d {
-                width: PREFILTER_BASE_SIZE,
-                height: PREFILTER_BASE_SIZE,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: PREFILTER_MIP_COUNT,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: TextureFormat::Rgba32Float,
-            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: PREFILTER_BASE_SIZE,
+                    height: PREFILTER_BASE_SIZE,
+                    depth_or_array_layers: 6,
+                },
+                acacia_rhi::TextureDimension::D2,
+                TextureFormat::Rgba32Float,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            )
+            .with_label("reflection copy unfilterable HDR source")
+            .with_mip_level_count(PREFILTER_MIP_COUNT),
+        )
         .unwrap();
     fill_rgba32(gpu, &texture, color);
     environment.cube = IblPrefilteredEnv {
-        view: texture.create_view(&api::TextureViewDescriptor {
-            dimension: Some(api::TextureViewDimension::Cube),
+        view: texture.create_view(&acacia_rhi::TextureViewDescriptor {
+            dimension: Some(acacia_rhi::TextureViewDimension::Cube),
             ..Default::default()
         }),
         texture,

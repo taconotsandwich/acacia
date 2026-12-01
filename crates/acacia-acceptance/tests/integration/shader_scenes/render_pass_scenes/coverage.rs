@@ -3,9 +3,18 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineLayoutDescriptor,
+    RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, Extent3d,
+    MultisampleState, PrimitiveState, ShaderStages, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
+    TextureViewDescriptor, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
@@ -31,15 +40,14 @@ const SHADERS: &[ShaderVariantSet] = &[ShaderVariantSet {
 struct Coverage {
     layout: BindGroupLayout,
     pipeline: RenderPipeline,
-    target: TextureHandle,
+    target: GpuTextureId,
 }
 
 pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
     let shaders = build_shader_library(&[(ID, SHADERS)], &[acacia_shader_test_support::shader_backend(gpu)]).unwrap();
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some(ID),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -48,8 +56,9 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label(ID),
+        )
         .unwrap();
     let pipeline_layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -93,19 +102,17 @@ pub(super) fn assert_thirty_percent(app: &mut App, gpu: &GpuDevice) {
         .unwrap();
     let target = app.world.resource_mut::<TextureStore>().create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: ID,
-            size: Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            Extent3d {
                 width: WIDTH,
                 height: HEIGHT,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Uint,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Uint,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label(ID),
     );
     let pipeline_owner = app.world.resource_mut::<FeaturePipeline>();
     let at = pipeline_owner.feature_index("acacia::opaque_unlit").unwrap();

@@ -3,9 +3,9 @@ impl SpritePipelines {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         layouts: SpritePipelineLayouts<'_>,
-        color_format: acacia_gpu::api::TextureFormat,
+        color_format: acacia_rhi::TextureFormat,
         sample_count: u32,
-        depth_format: Option<acacia_gpu::api::TextureFormat>,
+        depth_format: Option<acacia_rhi::TextureFormat>,
         space: SpriteTargetSpace,
     ) -> Result<Self, ShaderError> {
         let pipeline = |shader: &acacia_gpu::api::ShaderModule,

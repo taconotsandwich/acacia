@@ -2,13 +2,14 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::MaterialPipelineKind;
 use acacia_ecs::{GlobalTransform3D, World};
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::TextureFormat};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
+use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
 
 use super::case::{self, Case, State};
@@ -17,7 +18,7 @@ use acacia_shader_test_support::loaded;
 
 // Retain the actual producer image through a side-effect read; no replacement
 // mask, diagnostic shader, or mask decoder is introduced.
-struct Witness(Arc<Mutex<Option<[TextureHandle; 3]>>>);
+struct Witness(Arc<Mutex<Option<[GpuTextureId; 3]>>>);
 impl RenderFeature for Witness {
     fn id(&self) -> &'static str {
         "test::thin_contact_witness"

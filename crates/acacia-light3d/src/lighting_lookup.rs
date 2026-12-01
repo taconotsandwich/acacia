@@ -3,14 +3,17 @@
 use std::collections::BTreeSet;
 
 use acacia_core::FilterMode;
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    ComputePassDescriptor, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler,
-    ShaderModuleDescriptor, Texture, TextureDescriptor, TextureView, TextureViewDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindingResource, ComputePassDescriptor, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor, Texture, TextureView,
 };
-use acacia_gpu::{
-    AddressMode, GpuDevice, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDimension,
+use acacia_rhi::{
+    AddressMode, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDimension,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, TextureDescriptor, TextureViewDescriptor,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -26,12 +29,12 @@ pub struct LightingLookup {
     pub texture: Texture,
     pub view: TextureView,
     pub sampler: Sampler,
-    pub(crate) extent: acacia_gpu::Extent3d,
+    pub(crate) extent: acacia_rhi::Extent3d,
     pub(crate) revision: u64,
 }
 
 impl LightingLookup {
-    pub fn extent(&self) -> acacia_gpu::Extent3d {
+    pub fn extent(&self) -> acacia_rhi::Extent3d {
         self.extent
     }
     pub fn revision(&self) -> u64 {
@@ -39,44 +42,43 @@ impl LightingLookup {
     }
 
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let texture = gpu.create_texture(&TextureDescriptor {
-            label: Some("lighting_lookup"),
-            size: acacia_gpu::Extent3d {
-                width: BRDF_LUT_SIZE,
-                height: BRDF_LUT_SIZE,
-                depth_or_array_layers: LOOKUP_LAYERS,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba16Float,
-            usage: TextureUsages::STORAGE_BINDING
-                | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_DST
-                | TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: BRDF_LUT_SIZE,
+                    height: BRDF_LUT_SIZE,
+                    depth_or_array_layers: LOOKUP_LAYERS,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba16Float,
+                TextureUsages::STORAGE_BINDING
+                    | TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::COPY_DST
+                    | TextureUsages::COPY_SRC,
+            )
+            .with_label("lighting_lookup"),
+        )?;
         gpu.write_texture(
             acacia_gpu::api::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,
-                origin: acacia_gpu::api::Origin3d { x: 0, y: 0, z: 1 },
-                aspect: acacia_gpu::api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d { x: 0, y: 0, z: 1 },
+                aspect: acacia_rhi::TextureAspect::All,
             },
             &ltc_layers(),
-            acacia_gpu::api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(BRDF_LUT_SIZE * TEXEL_BYTES as u32),
                 rows_per_image: Some(BRDF_LUT_SIZE),
             },
-            acacia_gpu::Extent3d {
+            acacia_rhi::Extent3d {
                 width: BRDF_LUT_SIZE,
                 height: BRDF_LUT_SIZE,
                 depth_or_array_layers: 2,
             },
         )?;
         let brdf = texture.create_view(&TextureViewDescriptor {
-            label: Some("lighting_lookup_brdf_target"),
+            label: Some("lighting_lookup_brdf_target".into()),
             dimension: Some(TextureViewDimension::D2),
             base_array_layer: 0,
             array_layer_count: Some(1),
@@ -84,13 +86,13 @@ impl LightingLookup {
         });
         integrate_brdf(gpu, shaders, &brdf)?;
         let view = texture.create_view(&TextureViewDescriptor {
-            label: Some("lighting_lookup"),
+            label: Some("lighting_lookup".into()),
             dimension: Some(TextureViewDimension::D2Array),
             array_layer_count: Some(LOOKUP_LAYERS),
             ..Default::default()
         });
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("lighting_lookup_sampler"),
+            label: Some("lighting_lookup_sampler".into()),
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,
@@ -102,7 +104,7 @@ impl LightingLookup {
             texture,
             view,
             sampler,
-            extent: acacia_gpu::Extent3d {
+            extent: acacia_rhi::Extent3d {
                 width: BRDF_LUT_SIZE,
                 height: BRDF_LUT_SIZE,
                 depth_or_array_layers: LOOKUP_LAYERS,
@@ -131,9 +133,8 @@ fn ltc_layers() -> Vec<u8> {
 /// The unchanged split-sum kernel writes its original D2 storage interface.
 fn integrate_brdf(gpu: &GpuDevice, shaders: &ShaderLibrary, view: &TextureView) -> Result<(), ShaderError> {
     let bind_group_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("ibl_brdf_lut_bgl"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::COMPUTE,
                 ty: BindingType::StorageTexture {
@@ -142,8 +143,9 @@ fn integrate_brdf(gpu: &GpuDevice, shaders: &ShaderLibrary, view: &TextureView) 
                     view_dimension: TextureViewDimension::D2,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("ibl_brdf_lut_bgl"),
+        )
         .map_err(ShaderError::Gpu)?;
     let bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {

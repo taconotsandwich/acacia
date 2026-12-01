@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::world::World;
-use acacia_gpu::{GpuDevice, TextureHandle};
+use acacia_gpu::{GpuDevice, GpuTextureId};
 use bytemuck::cast_slice;
 
 use crate::camera_selection::{Render2DView, active_render_camera2d};
@@ -26,14 +26,14 @@ use crate::render_feature::{CollectedFrame, CollectedSprite, SpriteCollectScratc
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::SpriteAlphaEncoding;
 
-/// `AssetId(Texture) → TextureHandle` map for sprite normal-map images that
+/// `AssetId(Texture) → GpuTextureId` map for sprite normal-map images that
 /// already have a GPU texture allocated.
 ///
 /// Populated by `upload_sprite_atlas_textures_system` as it walks rendered
 /// sprites, and directly by tests/tooling that drive the lit pass without a
 /// real importer. The frame-prep step consults this map to convert each
 /// sprite's authored `normal_map` `Handle<Texture>` into the GPU
-/// `TextureHandle` the render feature binds.
+/// `GpuTextureId` the render feature binds.
 ///
 /// Absent entries are not an error — the render feature falls back to the
 /// 1×1 neutral default normal stored on `SpriteRenderResources`.
@@ -41,7 +41,7 @@ use crate::sprite_asset::SpriteAlphaEncoding;
 pub struct SpriteNormalMapBindings {
     /// Asset-id-keyed map; the asset id is read from the sprite's
     /// `normal_map: Handle<Texture>` handle.
-    pub map: HashMap<AssetId, TextureHandle>,
+    pub map: HashMap<AssetId, GpuTextureId>,
 }
 
 impl Resource for SpriteNormalMapBindings {}
@@ -51,11 +51,11 @@ impl SpriteNormalMapBindings {
         Self { map: HashMap::new() }
     }
 
-    pub fn insert(&mut self, image_id: AssetId, texture: TextureHandle) {
+    pub fn insert(&mut self, image_id: AssetId, texture: GpuTextureId) {
         self.map.insert(image_id, texture);
     }
 
-    pub fn get(&self, image_id: AssetId) -> Option<TextureHandle> {
+    pub fn get(&self, image_id: AssetId) -> Option<GpuTextureId> {
         self.map.get(&image_id).copied()
     }
 }
@@ -165,12 +165,12 @@ impl Resource for SpritePreparedFrame {}
 
 pub struct PreparedAtlas {
     pub asset_id: AssetId,
-    pub texture: TextureHandle,
+    pub texture: GpuTextureId,
     pub alpha_mode: SpriteAlphaEncoding,
 }
 
 struct PreparedAtlasMeta {
-    texture: TextureHandle,
+    texture: GpuTextureId,
     alpha_mode: SpriteAlphaEncoding,
 }
 
@@ -265,11 +265,11 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
                     .get_resource::<GpuDevice>()
                     .expect("GPU was checked before sprite frame preparation");
                 let size_bytes = (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
-                gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-                    label: Some("acacia.render2d.instance_buffer"),
-                    size: size_bytes,
-                    usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
-                })
+                gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+                    "acacia.render2d.instance_buffer",
+                    size_bytes,
+                    acacia_rhi::BufferUsages::VERTEX | acacia_rhi::BufferUsages::COPY_DST,
+                ))
             };
             let Ok(new_buffer) = new_buffer else {
                 tracing::warn!("failed to allocate sprite instance buffer");
@@ -340,7 +340,7 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
 /// pure de-duplication — no entity walking.
 ///
 /// Sprites with no GPU texture yet (atlas asset loaded but texture not
-/// uploaded) are emitted with `texture = TextureHandle::PLACEHOLDER`; the
+/// uploaded) are emitted with `texture = GpuTextureId::PLACEHOLDER`; the
 /// render feature treats the placeholder as "skip this batch" via
 /// `TextureStore::view` returning `Err`.
 fn build_prepared_atlases(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -> Vec<PreparedAtlas> {
@@ -360,7 +360,7 @@ fn build_prepared_atlases_into(
     metadata.clear();
     for sprite in sprites {
         metadata.entry(sprite.atlas_asset).or_insert_with(|| PreparedAtlasMeta {
-            texture: sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER),
+            texture: sprite.atlas_texture.unwrap_or(GpuTextureId::PLACEHOLDER),
             alpha_mode: sprite.atlas_alpha_mode,
         });
     }
@@ -369,7 +369,7 @@ fn build_prepared_atlases_into(
         let entry = metadata.get(id);
         PreparedAtlas {
             asset_id: *id,
-            texture: entry.map(|e| e.texture).unwrap_or(TextureHandle::PLACEHOLDER),
+            texture: entry.map(|e| e.texture).unwrap_or(GpuTextureId::PLACEHOLDER),
             alpha_mode: entry
                 .map(|e| e.alpha_mode)
                 .unwrap_or(SpriteAlphaEncoding::Premultiplied),

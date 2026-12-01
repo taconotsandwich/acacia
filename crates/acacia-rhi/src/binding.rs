@@ -63,7 +63,7 @@ pub enum BindingType {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BindGroupLayoutEntry {
     pub binding: u32,
     pub visibility: ShaderStages,
@@ -71,10 +71,28 @@ pub struct BindGroupLayoutEntry {
     pub count: Option<u32>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BindGroupLayoutDescriptor {
     pub label: Option<String>,
     pub entries: Vec<BindGroupLayoutEntry>,
+}
+
+impl BindGroupLayoutDescriptor {
+    /// Creates an unlabeled bind group layout descriptor.
+    #[must_use]
+    pub fn new(entries: impl Into<Vec<BindGroupLayoutEntry>>) -> Self {
+        Self {
+            label: None,
+            entries: entries.into(),
+        }
+    }
+
+    /// Sets the debug label on this bind group layout descriptor.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

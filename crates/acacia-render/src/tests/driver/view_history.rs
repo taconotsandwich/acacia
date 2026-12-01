@@ -38,10 +38,10 @@ fn render_history_frame(
     let mut graph = RenderGraph::new(size, size);
     let target = FrameTarget::imported(
         crate::frame_target::FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         size,
         size,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     );
     let settings = RenderTargetSettings::default();
     let mut frame = RenderPipelineFrame {

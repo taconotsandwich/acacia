@@ -23,6 +23,7 @@ acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-light3d = { path = "../acacia-light3d" }
 acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }

@@ -1,9 +1,10 @@
 use super::*;
+use acacia_gpu::CachedBindGroupEntry;
 
 struct ModelBindGroupEntry {
-    buffer: BufferHandle,
-    bind_group: BindGroupHandle,
-    layout: BindGroupLayoutHandle,
+    buffer: GpuBufferId,
+    bind_group: GpuBindGroupId,
+    layout: GpuBindGroupLayoutId,
     upload_snapshot: crate::upload_snapshot::UploadSnapshot,
     motion: ModelMotion,
 }
@@ -78,7 +79,7 @@ pub struct ModelBindGroupUpdateResources<'a> {
     pub buffers: &'a mut BufferStore,
     pub uploads: &'a mut FrameUploadBatch,
     pub bind_groups: &'a mut BindGroupStore,
-    pub instances: BufferHandle,
+    pub instances: GpuBufferId,
 }
 
 /// Reusable per-entity model matrix GPU bindings.
@@ -88,7 +89,7 @@ pub struct ModelBindGroupUpdateResources<'a> {
 /// Shaders that bind only a `mat4x4<f32>` read the first.
 pub struct ModelBindGroupStore {
     entries: HashMap<Entity, ModelBindGroupEntry>,
-    instances: Option<BufferHandle>,
+    instances: Option<GpuBufferId>,
     frame: u64,
 }
 
@@ -113,9 +114,9 @@ impl ModelBindGroupStore {
         &mut self,
         entity: Entity,
         resources: ModelBindGroupUpdateResources<'_>,
-        layout: BindGroupLayoutHandle,
+        layout: GpuBindGroupLayoutId,
         model_matrix: &Mat4,
-    ) -> BindGroupHandle {
+    ) -> GpuBindGroupId {
         let ModelBindGroupUpdateResources {
             gpu,
             buffers,
@@ -196,7 +197,7 @@ impl ModelBindGroupStore {
         gpu: &GpuDevice,
         buffers: &BufferStore,
         bind_groups: &mut BindGroupStore,
-        instances: BufferHandle,
+        instances: GpuBufferId,
     ) -> Result<(), acacia_gpu::GpuError> {
         if self.instances == Some(instances) {
             return Ok(());
@@ -261,13 +262,11 @@ impl Default for ModelBindGroupStore {
 }
 
 /// Create the group-2 layout for a model matrix and shared instance records.
-pub fn create_model_bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> BindGroupLayoutHandle {
+pub fn create_model_bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
     bind_groups.create_layout(
         gpu,
-        &acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("model_matrix"),
-            entries: &acacia_render3d::MODEL_BIND_GROUP_LAYOUT_ENTRIES,
-        },
+        &acacia_rhi::BindGroupLayoutDescriptor::new(acacia_render3d::MODEL_BIND_GROUP_LAYOUT_ENTRIES.to_vec())
+            .with_label("model_matrix"),
     )
 }
 
@@ -277,10 +276,10 @@ pub fn create_model_bind_group(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     bind_groups: &mut BindGroupStore,
-    layout: BindGroupLayoutHandle,
+    layout: GpuBindGroupLayoutId,
     model_matrix: &Mat4,
-    instances: BufferHandle,
-) -> (BufferHandle, BindGroupHandle) {
+    instances: GpuBufferId,
+) -> (GpuBufferId, GpuBindGroupId) {
     let data = ModelMotion::new(*model_matrix, 0).matrices();
     create_model_binding(gpu, buffers, bind_groups, layout, &data, instances)
 }
@@ -289,15 +288,15 @@ fn create_model_binding(
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
     bind_groups: &mut BindGroupStore,
-    layout: BindGroupLayoutHandle,
+    layout: GpuBindGroupLayoutId,
     data: &[[f32; 16]; 2],
-    instances: BufferHandle,
-) -> (BufferHandle, BindGroupHandle) {
+    instances: GpuBufferId,
+) -> (GpuBufferId, GpuBindGroupId) {
     let buffer = buffers.create_init(
         gpu,
         "model_matrix",
         bytemuck::bytes_of(data),
-        acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
+        acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
     );
     let textures = TextureStore::new();
     let samplers = SamplerCache::new();
@@ -314,13 +313,13 @@ fn create_model_binding(
     (buffer, bind_group)
 }
 
-fn model_entries(model: BufferHandle, instances: BufferHandle) -> [BindGroupEntry; 2] {
+fn model_entries(model: GpuBufferId, instances: GpuBufferId) -> [CachedBindGroupEntry; 2] {
     [
-        BindGroupEntry::Buffer {
+        CachedBindGroupEntry::Buffer {
             binding: 0,
             handle: model,
         },
-        BindGroupEntry::Buffer {
+        CachedBindGroupEntry::Buffer {
             binding: 1,
             handle: instances,
         },

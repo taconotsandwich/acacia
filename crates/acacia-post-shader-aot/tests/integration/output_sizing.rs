@@ -4,20 +4,21 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, FragmentState, PipelineCompilationOptions,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
     TexelCopyTextureInfo, VertexState,
 };
-use acacia_gpu::{
-    Color, ColorWrites, Extent3d, GpuDevice, MultisampleState, Origin3d, PrimitiveState, ShaderStages,
-    TexelCopyBufferLayout, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
-    TexturePool, TextureSampleType, TextureStore, TextureUsages, TextureViewDimension,
-};
+use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool, TextureStore};
 use acacia_render::{
     CameraViewport, FrameTarget, FrameTargetDescriptor, FrameTargetKind, PipelineSlot, RenderCorePlugin, RenderFeature,
     RenderGraph, RenderOutputDescriptor, RenderPipeline, RenderResources, RenderTargetSettings, ResourceSizing,
     drive_render_pipeline,
+};
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState};
+use acacia_rhi::{
+    BufferDataLayout, Color, ColorWrites, Extent3d, MultisampleState, Origin3d, PrimitiveState, ShaderStages,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
+    TextureViewDimension,
 };
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
@@ -52,7 +53,7 @@ const TEST_SHADERS: &[ShaderVariantSet] = &[NATIVE];
 struct NativePipeline {
     pipeline: Arc<GpuPipeline>,
     layout: Arc<BindGroupLayout>,
-    reference: TextureHandle,
+    reference: GpuTextureId,
     viewport: CameraViewport,
 }
 impl Resource for NativePipeline {}
@@ -201,19 +202,17 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
     acacia_post::install_fullscreen_pipelines(&mut app.world);
     let reference = app.world.resource_mut::<TextureStore>().create(
         gpu,
-        &TextureDescriptor {
-            label: "output_sizing_reference",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: 9,
                 height: 7,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::TEXTURE_BINDING,
-            sample_count: 1,
-            mip_level_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING,
+        )
+        .with_label("output_sizing_reference"),
     );
     app.add_resource(pipeline(gpu, shaders, reference, viewport));
     let mut pipeline = RenderPipeline::new();
@@ -243,7 +242,7 @@ fn app(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32, scale: f32, 
             aspect: TextureAspect::All,
         },
         &vec![0; (SIZE * SIZE * 4) as usize],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
@@ -322,13 +321,12 @@ fn post_keeps_native_input_dimensions_while_scene_and_depth_stay_scaled() {
 fn pipeline(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
-    reference: TextureHandle,
+    reference: GpuTextureId,
     viewport: CameraViewport,
 ) -> NativePipeline {
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("output_sizing_native"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -337,8 +335,9 @@ fn pipeline(
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("output_sizing_native"),
+        )
         .unwrap();
     let shader = gpu
         .create_shader_module(&ShaderModuleDescriptor {

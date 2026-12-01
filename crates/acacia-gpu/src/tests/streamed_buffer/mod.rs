@@ -1,7 +1,10 @@
 use super::*;
-use crate::BackendId;
 use crate::api::CommandEncoderDescriptor;
 use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
+use acacia_rhi::{
+    BackendId, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages,
+    TransferStatistics,
+};
 
 /// Counters belong to a device, and the shared test device also counts the
 /// writes of every test running beside this one.
@@ -48,11 +51,11 @@ fn frames_in_flight_write_the_copies_the_gpu_is_done_with_in_place() {
     let Some(gpu) = counting_device() else { return };
     let streamed = StreamedBuffer::new("streamed", BufferUsages::COPY_SRC);
     let sink = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("streamed sink"),
-            size: 64,
-            usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "streamed sink",
+            64,
+            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let before = gpu.transfer_statistics();
     let frames: u8 = 8;
@@ -94,11 +97,11 @@ fn the_uses_of_one_submission_each_write_a_buffer_of_their_own() {
     let Some(gpu) = counting_device() else { return };
     let uses = StreamedBuffers::new("streamed uses", BufferUsages::COPY_SRC);
     let sink = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("streamed uses sink"),
-            size: 48,
-            usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "streamed uses sink",
+            48,
+            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let before = gpu.transfer_statistics();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -130,16 +133,12 @@ fn the_uses_of_one_submission_each_write_a_buffer_of_their_own() {
 
 #[test]
 fn a_copy_keeps_its_bind_group_until_it_grows() {
-    use crate::api::{
-        BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
-        BufferBindingType, ShaderStages,
-    };
+    use crate::api::{BindGroupDescriptor, BindGroupEntry};
 
     let Some(gpu) = counting_device() else { return };
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("streamed bound layout"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::COMPUTE,
                 ty: BindingType::Buffer {
@@ -148,8 +147,9 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("streamed bound layout"),
+        )
         .unwrap();
     let streamed = StreamedBuffer::new("streamed bound", BufferUsages::UNIFORM);
     let mut made = 0;
@@ -171,7 +171,7 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
     }
     let still = gpu.transfer_statistics().since(before);
     // Read-only reuse keeps the same copy and binding on every backend.
-    let writes = |counted: crate::TransferStatistics| counted.direct_buffer_writes + counted.staged_buffer_writes;
+    let writes = |counted: TransferStatistics| counted.direct_buffer_writes + counted.staged_buffer_writes;
     assert_eq!(writes(still), 1, "{still:?}");
     if tracked(&gpu) {
         assert_eq!(still.staged_buffer_writes, 0, "{still:?}");

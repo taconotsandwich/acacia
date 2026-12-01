@@ -25,14 +25,13 @@ fn make_camera() -> Camera3D {
 
 #[test]
 fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
-    let opaque: Arc<[acacia_gpu::RenderPipelineHandle]> = Arc::from([
-        acacia_gpu::RenderPipelineHandle::PLACEHOLDER,
-        acacia_gpu::RenderPipelineHandle::PLACEHOLDER,
+    let opaque: Arc<[acacia_gpu::GpuRenderPipelineId]> = Arc::from([
+        acacia_gpu::GpuRenderPipelineId::PLACEHOLDER,
+        acacia_gpu::GpuRenderPipelineId::PLACEHOLDER,
     ]);
-    let transparent: Arc<[acacia_gpu::RenderPipelineHandle]> =
-        Arc::from([acacia_gpu::RenderPipelineHandle::PLACEHOLDER]);
+    let transparent: Arc<[acacia_gpu::GpuRenderPipelineId]> = Arc::from([acacia_gpu::GpuRenderPipelineId::PLACEHOLDER]);
     let prepared = PreparedAuthoredDraw {
-        material_bind_group: BindGroupHandle::PLACEHOLDER,
+        material_bind_group: GpuBindGroupId::PLACEHOLDER,
         pipelines: AuthoredMaterialPipelines {
             opaque: opaque.clone(),
             transparent: transparent.clone(),
@@ -47,18 +46,18 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
             entity_index: 17,
             material_id: MaterialId(acacia_core::AssetId::NIL),
             gpu_mesh: GpuMesh {
-                vertex_buffer: acacia_gpu::BufferHandle::PLACEHOLDER,
-                index_buffer: acacia_gpu::BufferHandle::PLACEHOLDER,
+                vertex_buffer: acacia_gpu::GpuBufferId::PLACEHOLDER,
+                index_buffer: acacia_gpu::GpuBufferId::PLACEHOLDER,
                 vertex_count: 3,
                 index_count: 3,
-                vertex_format: acacia_mesh::VertexFormat::Position,
+                vertex_format: acacia_mesh::MeshVertexAttributes::Position,
                 has_lightmap_uvs: false,
             },
             vertex_buffer_override: None,
             model_matrix: Mat4::IDENTITY,
             bounds_center: Vec3::ZERO,
             bounds_radius: 1.0,
-            model_bind_group: BindGroupHandle::PLACEHOLDER,
+            model_bind_group: GpuBindGroupId::PLACEHOLDER,
             sort_layer: 2,
             sort_order: 3,
             camera_distance: 4.0,
@@ -278,7 +277,7 @@ fn active_camera_output_uses_solid_clear_color() {
     let output = active_camera_settings(&world);
     assert_eq!(
         output.color_clear,
-        Some(acacia_gpu::api::Color {
+        Some(acacia_rhi::Color {
             r: 0.2f32 as f64,
             g: 0.3f32 as f64,
             b: 0.4f32 as f64,
@@ -357,7 +356,7 @@ fn camera_output_viewport_uses_physical_target_size() {
     let settings = ActiveCameraSettings {
         viewport: CameraViewport::FULL,
         clear_mode: CameraClearMode::SolidColor,
-        color_clear: Some(acacia_gpu::api::Color::BLACK),
+        color_clear: Some(acacia_rhi::Color::BLACK),
         clear_depth: true,
         draws_sky: false,
         environment_effects: acacia_render::camera::EnvironmentEffects::ALL,

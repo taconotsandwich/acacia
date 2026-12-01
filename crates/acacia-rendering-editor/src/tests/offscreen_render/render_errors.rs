@@ -34,12 +34,12 @@ impl acacia_render::RenderFeature for FrameOutcomeFeature {
         graph.add_pass("frame_outcome_fixture", |builder| {
             builder.write_color(
                 acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-                acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+                acacia_rhi::TextureFormat::Rgba8UnormSrgb,
             );
         });
         if self.orphan {
             graph.add_pass("unused_fixture_pass", |builder| {
-                builder.write_color("unused_fixture_output", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+                builder.write_color("unused_fixture_output", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
             });
         }
     }
@@ -57,7 +57,7 @@ fn frame_outcome_app(gpu: &acacia_gpu::GpuDevice) -> App {
     app.add_resource(acacia_render::RenderGraph::new(16, 16));
     let target = FrameTargetDescriptor::game_view(16, 16)
         .with_debug_readback()
-        .with_usage(acacia_gpu::TextureUsages::COPY_DST)
+        .with_usage(acacia_rhi::TextureUsages::COPY_DST)
         .create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
     app
@@ -218,16 +218,16 @@ fn an_empty_pipeline_renders_a_cleared_frame_before_capture() {
             acacia_gpu::api::TexelCopyTextureInfo {
                 texture: textures.texture(target.texture).unwrap(),
                 mip_level: 0,
-                origin: acacia_gpu::api::Origin3d::default(),
-                aspect: acacia_gpu::api::TextureAspect::All,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
             },
             &[255, 0, 0, 255].repeat(16 * 16),
-            acacia_gpu::api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(16 * 4),
                 rows_per_image: Some(16),
             },
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 16,
                 height: 16,
                 depth_or_array_layers: 1,

@@ -47,20 +47,19 @@ fn assert_rgb(actual: [f32; 3], expected: [f32; 3], tolerance: f32, context: &st
 
 pub(super) fn colored_cube(gpu: &GpuDevice) -> api::Texture {
     let texture = gpu
-        .create_texture(&api::TextureDescriptor {
-            label: Some("sky_rotation_source_faces"),
-            size: api::Extent3d {
-                width: SOURCE_SIZE,
-                height: SOURCE_SIZE,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: api::TextureFormat::Rgba8Unorm,
-            usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: SOURCE_SIZE,
+                    height: SOURCE_SIZE,
+                    depth_or_array_layers: 6,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("sky_rotation_source_faces"),
+        )
         .unwrap();
     for (face, color) in FACE_COLORS.iter().enumerate() {
         let pixels = color.repeat((SOURCE_SIZE * SOURCE_SIZE) as usize);
@@ -68,20 +67,20 @@ pub(super) fn colored_cube(gpu: &GpuDevice) -> api::Texture {
             api::TexelCopyTextureInfo {
                 texture: &texture,
                 mip_level: 0,
-                origin: api::Origin3d {
+                origin: acacia_rhi::Origin3d {
                     x: 0,
                     y: 0,
                     z: face as u32,
                 },
-                aspect: api::TextureAspect::All,
+                aspect: acacia_rhi::TextureAspect::All,
             },
             &pixels,
-            api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(SOURCE_SIZE * 4),
                 rows_per_image: Some(SOURCE_SIZE),
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: SOURCE_SIZE,
                 height: SOURCE_SIZE,
                 depth_or_array_layers: 1,
@@ -96,7 +95,7 @@ pub(super) struct VisibleTarget {
     pub(super) color: api::Texture,
     pub(super) multisampled: Option<api::Texture>,
     pub(super) depth: api::Texture,
-    pub(super) format: api::TextureFormat,
+    pub(super) format: acacia_rhi::TextureFormat,
     pub(super) width: u32,
     pub(super) height: u32,
 }
@@ -104,34 +103,31 @@ pub(super) struct VisibleTarget {
 impl VisibleTarget {
     pub(super) fn new(gpu: &GpuDevice, settings: &RenderTargetSettings) -> Self {
         let (width, height) = settings.scaled_extent(64, 48);
-        let descriptor = api::TextureDescriptor {
-            label: Some("sky_rotation_visible"),
-            size: api::Extent3d {
+        let descriptor = acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format: settings.hdr_format,
-            usage: api::TextureUsages::RENDER_ATTACHMENT | api::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        };
+            acacia_rhi::TextureDimension::D2,
+            settings.hdr_format,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::COPY_SRC,
+        )
+        .with_label("sky_rotation_visible");
         let color = gpu.create_texture(&descriptor).unwrap();
         let multisampled = (settings.sample_count() > 1).then(|| {
-            gpu.create_texture(&api::TextureDescriptor {
+            gpu.create_texture(&acacia_rhi::TextureDescriptor {
                 sample_count: settings.sample_count(),
-                usage: api::TextureUsages::RENDER_ATTACHMENT,
-                ..descriptor
+                usage: acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
+                ..descriptor.clone()
             })
             .unwrap()
         });
         let depth = gpu
-            .create_texture(&api::TextureDescriptor {
+            .create_texture(&acacia_rhi::TextureDescriptor {
                 format: settings.depth_format,
                 sample_count: settings.sample_count(),
-                usage: api::TextureUsages::RENDER_ATTACHMENT,
+                usage: acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
                 ..descriptor
             })
             .unwrap();
@@ -162,9 +158,9 @@ impl VisibleTarget {
             view: &color,
             depth_slice: None,
             resolve_target: self.multisampled.as_ref().map(|_| &output),
-            ops: api::Operations {
-                load: api::LoadOp::Clear(api::Color::BLACK),
-                store: api::StoreOp::Store,
+            ops: acacia_rhi::AttachmentOps {
+                load: acacia_rhi::LoadOp::Clear(acacia_rhi::Color::BLACK),
+                store: acacia_rhi::StoreOp::Store,
             },
         })];
         let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
@@ -175,9 +171,9 @@ impl VisibleTarget {
                 color_attachments: &attachments,
                 depth_stencil_attachment: Some(api::RenderPassDepthStencilAttachment {
                     view: &depth,
-                    depth_ops: Some(api::Operations {
-                        load: api::LoadOp::Clear(1.0),
-                        store: api::StoreOp::Store,
+                    depth_ops: Some(acacia_rhi::AttachmentOps {
+                        load: acacia_rhi::LoadOp::Clear(1.0),
+                        store: acacia_rhi::StoreOp::Store,
                     }),
                     stencil_ops: None,
                 }),
@@ -194,11 +190,11 @@ impl VisibleTarget {
     /// The colour at the centre of the target, which is opaque.
     fn center(&self, gpu: &GpuDevice) -> [f32; 3] {
         let staging = gpu
-            .create_buffer(&api::BufferDescriptor {
-                label: Some("sky_visible_center"),
-                size: u64::from(acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT),
-                usage: api::BufferUsages::COPY_DST | api::BufferUsages::MAP_READ,
-            })
+            .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+                "sky_visible_center",
+                u64::from(acacia_rhi::COPY_BYTES_PER_ROW_ALIGNMENT),
+                acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::MAP_READ,
+            ))
             .unwrap();
         let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
             label: Some("sky_visible_center"),
@@ -207,22 +203,22 @@ impl VisibleTarget {
             api::TexelCopyTextureInfo {
                 texture: &self.color,
                 mip_level: 0,
-                origin: api::Origin3d {
+                origin: acacia_rhi::Origin3d {
                     x: self.width / 2,
                     y: self.height / 2,
                     z: 0,
                 },
-                aspect: api::TextureAspect::All,
+                aspect: acacia_rhi::TextureAspect::All,
             },
             api::TexelCopyBufferInfo {
                 buffer: &staging,
-                layout: api::TexelCopyBufferLayout {
+                layout: acacia_rhi::BufferDataLayout {
                     offset: 0,
-                    bytes_per_row: Some(acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT),
+                    bytes_per_row: Some(acacia_rhi::COPY_BYTES_PER_ROW_ALIGNMENT),
                     rows_per_image: Some(1),
                 },
             },
-            api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: 1,
                 height: 1,
                 depth_or_array_layers: 1,
@@ -231,10 +227,10 @@ impl VisibleTarget {
         let submission = gpu.submit(encoder.finish()).unwrap();
         let bytes = pollster::block_on(gpu.read_buffer(&staging, 0..staging.size(), Some(submission))).unwrap();
         let rgba: [f32; 4] = match self.format {
-            api::TextureFormat::Rgba16Float => {
+            acacia_rhi::TextureFormat::Rgba16Float => {
                 std::array::from_fn(|channel| half_to_float(&bytes[channel * 2..channel * 2 + 2]))
             }
-            api::TextureFormat::Rgba8Unorm => std::array::from_fn(|channel| f32::from(bytes[channel]) / 255.0),
+            acacia_rhi::TextureFormat::Rgba8Unorm => std::array::from_fn(|channel| f32::from(bytes[channel]) / 255.0),
             format => panic!("the visible sky target does not read {format:?}"),
         };
         assert_eq!(rgba[3], 1.0);
@@ -275,7 +271,7 @@ pub(super) fn camera_group(
         .create_buffer_init(&api::BufferInitDescriptor {
             label: Some("sky_rotation_camera"),
             contents: bytemuck::bytes_of(&uniforms),
-            usage: api::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })
         .unwrap();
     let layout = fixture.groups.get_layout(fixture.init.camera_ub.layout).unwrap();
@@ -302,8 +298,8 @@ fn half_to_float(bytes: &[u8]) -> f32 {
 pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
     let gpu = &fixture.gpu;
     let source = colored_cube(gpu);
-    let cube = source.create_view(&api::TextureViewDescriptor {
-        dimension: Some(api::TextureViewDimension::Cube),
+    let cube = source.create_view(&acacia_rhi::TextureViewDescriptor {
+        dimension: Some(acacia_rhi::TextureViewDimension::Cube),
         array_layer_count: Some(6),
         ..Default::default()
     });
@@ -316,7 +312,7 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let settings = RenderTargetSettings {
-                hdr_format: api::TextureFormat::Rgba8Unorm,
+                hdr_format: acacia_rhi::TextureFormat::Rgba8Unorm,
                 sample_count: samples,
                 render_scale: scale,
                 ..Default::default()
@@ -365,8 +361,8 @@ pub(super) fn cubemap_sky_turns_with_its_rotation(fixture: &Fixture) {
 pub(super) fn sky_is_drawn_in_pre_exposed_luminance(fixture: &Fixture) {
     let gpu = &fixture.gpu;
     let source = colored_cube(gpu);
-    let cube = source.create_view(&api::TextureViewDescriptor {
-        dimension: Some(api::TextureViewDimension::Cube),
+    let cube = source.create_view(&acacia_rhi::TextureViewDescriptor {
+        dimension: Some(acacia_rhi::TextureViewDimension::Cube),
         array_layer_count: Some(6),
         ..Default::default()
     });
@@ -376,7 +372,7 @@ pub(super) fn sky_is_drawn_in_pre_exposed_luminance(fixture: &Fixture) {
     for samples in [1, 4] {
         for scale in [1.0, 0.75] {
             let settings = RenderTargetSettings {
-                hdr_format: api::TextureFormat::Rgba16Float,
+                hdr_format: acacia_rhi::TextureFormat::Rgba16Float,
                 sample_count: samples,
                 render_scale: scale,
                 ..Default::default()

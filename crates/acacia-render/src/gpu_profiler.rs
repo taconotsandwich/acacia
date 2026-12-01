@@ -1,8 +1,9 @@
 use std::collections::VecDeque;
 
 use acacia_ecs::resource::Resource;
-use acacia_gpu::{GpuDevice, GpuError, SubmissionId, TimestampQueryPool};
+use acacia_gpu::{GpuDevice, GpuError, TimestampQueryPool};
 use acacia_profiler::GpuFrameTimings;
+use acacia_rhi::SubmissionId;
 
 use crate::TimestampFrame;
 
@@ -166,11 +167,11 @@ impl GpuProfiler {
                 self.dropped_frames = self.dropped_frames.saturating_add(1);
             }
             #[cfg(feature = "profiler-tracy-gpu")]
-            if let (Some(context), Some(frame)) = (self.tracy.as_mut(), self.frames[pending.slot].tracy.as_mut()) {
-                if !context.report(frame, &raw.values, raw.valid_bits) {
-                    tracing::warn!("GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled");
-                    self.tracy = None;
-                }
+            if let (Some(context), Some(frame)) = (self.tracy.as_mut(), self.frames[pending.slot].tracy.as_mut())
+                && !context.report(frame, &raw.values, raw.valid_bits)
+            {
+                tracing::warn!("GPU clock changed or timestamp order was ambiguous; Tracy GPU reporting disabled");
+                self.tracy = None;
             }
             self.release(pending.slot);
         }

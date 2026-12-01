@@ -3,27 +3,30 @@ use std::collections::{HashMap, HashSet};
 use acacia_ecs::Resource;
 use thiserror::Error;
 
-use crate::api::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages,
-    CommandEncoderDescriptor, ComputePassDescriptor, ShaderArtifactPackage, ShaderStage, ShaderStages,
-    TextureSampleType, TextureViewDimension,
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, Handle, ShaderStage,
+    ShaderStages, TextureSampleClass, TextureSampleType, TextureViewDimension,
 };
-use crate::bind_group_store::{BindGroupEntry, BindGroupStore};
+
+use crate::api::{CommandEncoderDescriptor, ComputePassDescriptor, ShaderArtifactPackage};
+use crate::bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 use crate::buffer_store::BufferStore;
 use crate::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::{BindGroupLayoutHandle, BufferHandle, Handle, TextureHandle};
-use crate::pipeline_cache::PipelineCache;
+use crate::handle::{
+    GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
+};
+use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
 use crate::runtime_texture::{RuntimeTexture, Tex2DRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 use crate::slot_map::SlotMap;
-use crate::{ComputePipelineDescriptor, SamplerCache, TextureStore};
+use crate::{SamplerCache, TextureStore};
 
 /// Data for a loaded compute shader.
 pub struct ComputeShaderEntry {
     pub package: ComputeShaderPackage,
-    pub module: Option<crate::ShaderModuleHandle>,
+    pub module: Option<GpuShaderModuleId>,
     pub kernels: Vec<ComputeKernel>,
     /// Uniform buffer: name -> (offset, size) for scalar parameters.
     pub uniforms: HashMap<String, (usize, usize)>,
@@ -42,7 +45,7 @@ pub struct ComputeShaderEntry {
     /// True when the CPU uniform data must be uploaded before dispatch.
     pub uniform_dirty: bool,
     /// GPU-side uniform buffer, created lazily when a dispatch needs it.
-    pub uniform_buffer: Option<BufferHandle>,
+    pub uniform_buffer: Option<GpuBufferId>,
 }
 
 pub type ComputeShaderHandle = Handle<ComputeShaderEntry>;
@@ -64,14 +67,7 @@ pub struct ComputeUniformLayout {
 pub struct ComputeTextureLayout {
     pub name: String,
     pub binding: u32,
-    pub sample_type: ComputeTextureSampleType,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ComputeTextureSampleType {
-    Float,
-    Uint,
-    Sint,
+    pub sample_type: TextureSampleClass,
 }
 
 pub struct ComputeKernel {
@@ -79,9 +75,9 @@ pub struct ComputeKernel {
     pub workgroup_size: [u32; 3],
     pub bindings: Vec<u32>,
     /// Bind group layout created lazily from parsed shader bindings.
-    pub bind_group_layout: Option<BindGroupLayoutHandle>,
+    pub bind_group_layout: Option<GpuBindGroupLayoutId>,
     /// Pipeline handle created lazily on first dispatch.
-    pub pipeline: Option<crate::ComputePipelineHandle>,
+    pub pipeline: Option<GpuComputePipelineId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,8 +95,7 @@ pub struct ComputeUniformField {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ComputeShaderPackage {
-    shader: ShaderArtifactPackage,
+pub struct ComputeShaderMetadata {
     kernels: Vec<ComputeKernelDescriptor>,
     uniforms: Vec<ComputeUniformField>,
     storage_buffers: Vec<ComputeStorageBufferLayout>,
@@ -109,10 +104,9 @@ pub struct ComputeShaderPackage {
     uniform_size: usize,
 }
 
-impl ComputeShaderPackage {
+impl ComputeShaderMetadata {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        shader: ShaderArtifactPackage,
         kernels: Vec<ComputeKernelDescriptor>,
         uniforms: Vec<ComputeUniformField>,
         storage_buffers: Vec<ComputeStorageBufferLayout>,
@@ -120,8 +114,7 @@ impl ComputeShaderPackage {
         textures: Vec<ComputeTextureLayout>,
         uniform_size: usize,
     ) -> Result<Self, ComputeShaderPackageError> {
-        validate_compute_package(
-            &shader,
+        validate_compute_metadata(
             &kernels,
             &uniforms,
             &storage_buffers,
@@ -130,7 +123,6 @@ impl ComputeShaderPackage {
             uniform_size,
         )?;
         Ok(Self {
-            shader,
             kernels,
             uniforms,
             storage_buffers,
@@ -140,12 +132,66 @@ impl ComputeShaderPackage {
         })
     }
 
+    pub fn kernels(&self) -> &[ComputeKernelDescriptor] {
+        &self.kernels
+    }
+
+    pub fn uniforms(&self) -> &[ComputeUniformField] {
+        &self.uniforms
+    }
+
+    pub fn storage_buffers(&self) -> &[ComputeStorageBufferLayout] {
+        &self.storage_buffers
+    }
+
+    pub fn uniform_buffers(&self) -> &[ComputeUniformLayout] {
+        &self.uniform_buffers
+    }
+
+    pub fn textures(&self) -> &[ComputeTextureLayout] {
+        &self.textures
+    }
+
+    pub fn uniform_size(&self) -> usize {
+        self.uniform_size
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComputeShaderPackage {
+    shader: ShaderArtifactPackage,
+    metadata: ComputeShaderMetadata,
+}
+
+impl ComputeShaderPackage {
+    pub fn new(
+        shader: ShaderArtifactPackage,
+        metadata: ComputeShaderMetadata,
+    ) -> Result<Self, ComputeShaderPackageError> {
+        for kernel in metadata.kernels() {
+            if !shader
+                .entries()
+                .iter()
+                .any(|entry| entry.stage == ShaderStage::Compute && entry.name == kernel.name)
+            {
+                return Err(ComputeShaderPackageError::MissingEntryPoint {
+                    name: kernel.name.clone(),
+                });
+            }
+        }
+        Ok(Self { shader, metadata })
+    }
+
     pub fn shader(&self) -> &ShaderArtifactPackage {
         &self.shader
     }
 
+    pub fn metadata(&self) -> &ComputeShaderMetadata {
+        &self.metadata
+    }
+
     pub fn kernels(&self) -> &[ComputeKernelDescriptor] {
-        &self.kernels
+        self.metadata.kernels()
     }
 }
 
@@ -163,6 +209,11 @@ pub enum ComputeShaderPackageError {
     DuplicateBinding { binding: u32 },
     #[error("compute binding '{name}' has an invalid declaration")]
     InvalidBinding { name: String },
+    #[error("compute texture '{name}' has unsupported sample type {sample_type:?}")]
+    UnsupportedTextureSampleType {
+        name: String,
+        sample_type: TextureSampleClass,
+    },
     #[error("compute kernel '{kernel}' references unknown binding {binding}")]
     UnknownKernelBinding { kernel: String, binding: u32 },
     #[error("compute uniform '{name}' is outside the {uniform_size}-byte uniform block")]
@@ -240,10 +291,11 @@ impl ComputeShaderRegistry {
     fn insert_entry(
         &mut self,
         package: ComputeShaderPackage,
-        module: Option<crate::ShaderModuleHandle>,
+        module: Option<GpuShaderModuleId>,
     ) -> ComputeShaderHandle {
-        let kernels = package
-            .kernels
+        let metadata = package.metadata();
+        let kernels = metadata
+            .kernels()
             .iter()
             .map(|kernel| ComputeKernel {
                 name: kernel.name.clone(),
@@ -253,15 +305,15 @@ impl ComputeShaderRegistry {
                 pipeline: None,
             })
             .collect();
-        let uniforms = package
-            .uniforms
+        let uniforms = metadata
+            .uniforms()
             .iter()
             .map(|field| (field.name.clone(), (field.offset, field.size)))
             .collect();
-        let storage_buffer_layouts = package.storage_buffers.clone();
-        let uniform_layouts = package.uniform_buffers.clone();
-        let texture_layouts = package.textures.clone();
-        let uniform_size = package.uniform_size;
+        let storage_buffer_layouts = metadata.storage_buffers().to_vec();
+        let uniform_layouts = metadata.uniform_buffers().to_vec();
+        let texture_layouts = metadata.textures().to_vec();
+        let uniform_size = metadata.uniform_size();
 
         let entry = ComputeShaderEntry {
             package,
@@ -437,8 +489,7 @@ impl Default for ComputeShaderRegistry {
 include!("compute_shader/dispatch.rs");
 
 #[allow(clippy::too_many_arguments)]
-fn validate_compute_package(
-    shader: &ShaderArtifactPackage,
+fn validate_compute_metadata(
     kernels: &[ComputeKernelDescriptor],
     uniforms: &[ComputeUniformField],
     storage_buffers: &[ComputeStorageBufferLayout],
@@ -457,13 +508,12 @@ fn validate_compute_package(
                 name: kernel.name.clone(),
             });
         }
-        if !shader
-            .entries()
-            .iter()
-            .any(|entry| entry.stage == ShaderStage::Compute && entry.name == kernel.name)
-        {
-            return Err(ComputeShaderPackageError::MissingEntryPoint {
-                name: kernel.name.clone(),
+    }
+    for texture in textures {
+        if texture.sample_type == TextureSampleClass::Depth {
+            return Err(ComputeShaderPackageError::UnsupportedTextureSampleType {
+                name: texture.name.clone(),
+                sample_type: texture.sample_type,
             });
         }
     }

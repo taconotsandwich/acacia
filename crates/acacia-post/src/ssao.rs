@@ -11,15 +11,19 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBindingType, ComputePass, ComputePipeline, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
-    TextureSampleType, TextureView, TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    TextureView,
 };
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, StorageTextureAccess,
+    TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_rhi::{BufferUsages, ShaderStages};
 use glam::Mat4;
 
 use crate::SsaoConfig;
@@ -160,7 +164,7 @@ impl RenderFeature for SsaoFeature {
         graph.add_compute_pass("ssao", move |b| {
             b.read("depth_linear");
             b.read("normal");
-            b.write_color_scaled("ao", acacia_gpu::TextureFormat::R32Float, 0.5);
+            b.write_color_scaled("ao", acacia_rhi::TextureFormat::R32Float, 0.5);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 // Resolve resource handles.
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
@@ -278,7 +282,7 @@ impl RenderFeature for SsaoFeature {
             graph.add_compute_pass("ssao_temporal", |b| {
                 b.read("ao");
                 b.read("depth_linear");
-                b.write_color_scaled("ao_accum", acacia_gpu::TextureFormat::R32Float, 0.5);
+                b.write_color_scaled("ao_accum", acacia_rhi::TextureFormat::R32Float, 0.5);
                 b.set_compute_execute_with_world(move |ctx, world, res| {
                     let Some(&ao_id) = res.resource_names.get("ao") else {
                         tracing::warn!("ssao_temporal: ao resource not found");
@@ -423,7 +427,7 @@ impl RenderFeature for SsaoFeature {
             if has_state {
                 b.read("depth_linear");
             }
-            b.write_color_scaled("ao_blurred", acacia_gpu::TextureFormat::R32Float, 0.5);
+            b.write_color_scaled("ao_blurred", acacia_rhi::TextureFormat::R32Float, 0.5);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(&ao_id) = res.resource_names.get(resolved_name) else {
                     tracing::warn!("ssao_blur: {resolved_name} resource not found");

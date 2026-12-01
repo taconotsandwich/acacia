@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::{Active, World};
 use acacia_gpu::{
-    GpuDevice, GpuError, TextureHandle, TextureStore,
+    GpuDevice, GpuError, GpuTextureId, TextureStore,
     api::{Texture, TextureView},
 };
 use acacia_render::CurrentRenderZones;
@@ -16,7 +16,7 @@ use crate::cloud_noise_upload::CloudNoiseState;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct CloudKey {
     pub params: GpuClouds,
-    pub weather: TextureHandle,
+    pub weather: GpuTextureId,
 }
 
 #[derive(Clone)]

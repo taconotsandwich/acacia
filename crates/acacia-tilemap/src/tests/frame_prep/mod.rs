@@ -47,7 +47,7 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
     let entity = acacia_core::Entity::new(7, 1);
     let tileset_asset = AssetId::new();
     let atlas_asset = AssetId::new();
-    let atlas_texture = Some(TextureHandle::PLACEHOLDER);
+    let atlas_texture = Some(GpuTextureId::PLACEHOLDER);
     let tilemap = make_tilemap(UVec2::new(16, 16), vec![cell(1); 16 * 16], 0, 0);
     let tileset = make_tileset(UVec2::new(16, 16));
     let tile_world_size = Vec2::new(1.0, 1.0);

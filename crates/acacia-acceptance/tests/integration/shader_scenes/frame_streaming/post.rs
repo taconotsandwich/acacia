@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_gpu::{BufferUsages, GpuDevice, TextureFormat, TextureHandle, TexturePool};
+use acacia_gpu::{GpuDevice, GpuTextureId, TexturePool};
 use acacia_material::{GpuLight3D, MAX_LIGHTS_3D};
 use acacia_post::{
     AntiAliasingFeature, BloomFeature, ColorGradingFeature, HiZBuildFeature, SsaoFeature, SsrFeature, TonemapFeature,
@@ -13,6 +13,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentViewHistory, FrameTargetKind, RenderTargetSettings, ViewHistoryStore, ViewKey, ViewShape, ViewTarget,
 };
+use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 
@@ -78,7 +79,7 @@ fn draw(
     frames: &mut Frames,
     world: &World,
     features: &[Box<dyn RenderFeature>],
-    target: TextureHandle,
+    target: GpuTextureId,
 ) {
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.add_pass("scene", |pass| {

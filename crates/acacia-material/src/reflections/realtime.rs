@@ -1,8 +1,9 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
-use acacia_gpu::{Handle as GpuHandle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
+use acacia_gpu::{RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
 use acacia_render::RenderPipelineFrame;
+use acacia_rhi::Handle as GpuHandle;
 use std::collections::HashMap;
 use std::task::Poll;
 
@@ -311,7 +312,7 @@ fn ensure_gpu(
     }
     let hdr_format = world
         .get_resource::<acacia_render::RenderTargetSettings>()
-        .map_or(api::TextureFormat::Rgba16Float, |settings| settings.hdr_format);
+        .map_or(acacia_rhi::TextureFormat::Rgba16Float, |settings| settings.hdr_format);
     let format = RenderTextureFormat::from_color_format(hdr_format)
         .ok_or_else(|| acacia_gpu::GpuError::Command("unsupported reflection capture color format".into()))?;
     let target_matches = match (
@@ -362,20 +363,19 @@ fn capture_probe(
     let entry = state.runtime.probes.get_mut(&entity).unwrap();
     if entry.raw.is_none() {
         entry.raw = Some(
-            gpu.create_texture(&api::TextureDescriptor {
-                label: Some("reflection_capture_cube"),
-                size: api::Extent3d {
-                    width: PREFILTER_BASE_SIZE,
-                    height: PREFILTER_BASE_SIZE,
-                    depth_or_array_layers: 6,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: api::TextureDimension::D2,
-                format: api::TextureFormat::Rgba16Float,
-                usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::STORAGE_BINDING,
-                view_formats: &[],
-            })
+            gpu.create_texture(
+                &acacia_rhi::TextureDescriptor::new(
+                    acacia_rhi::Extent3d {
+                        width: PREFILTER_BASE_SIZE,
+                        height: PREFILTER_BASE_SIZE,
+                        depth_or_array_layers: 6,
+                    },
+                    acacia_rhi::TextureDimension::D2,
+                    acacia_rhi::TextureFormat::Rgba16Float,
+                    acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::STORAGE_BINDING,
+                )
+                .with_label("reflection_capture_cube"),
+            )
             .map_err(|error| error.to_string())?,
         );
     }
@@ -399,13 +399,13 @@ fn capture_probe(
             .resource::<TextureStore>()
             .texture(texture)
             .map_err(|error| error.to_string())?
-            .create_view(&api::TextureViewDescriptor {
-                dimension: Some(api::TextureViewDimension::D2Array),
+            .create_view(&acacia_rhi::TextureViewDescriptor {
+                dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
                 array_layer_count: Some(1),
                 ..Default::default()
             });
-        let destination = raw.create_view(&api::TextureViewDescriptor {
-            dimension: Some(api::TextureViewDimension::D2Array),
+        let destination = raw.create_view(&acacia_rhi::TextureViewDescriptor {
+            dimension: Some(acacia_rhi::TextureViewDimension::D2Array),
             base_array_layer: face,
             array_layer_count: Some(1),
             ..Default::default()
@@ -429,8 +429,8 @@ fn capture_probe(
     }
     if entry.cycle.ready_to_filter() {
         let completed = IblPrefilteredEnv::new_empty(gpu).map_err(|error| error.to_string())?;
-        let source = raw.create_view(&api::TextureViewDescriptor {
-            dimension: Some(api::TextureViewDimension::Cube),
+        let source = raw.create_view(&acacia_rhi::TextureViewDescriptor {
+            dimension: Some(acacia_rhi::TextureViewDimension::Cube),
             ..Default::default()
         });
         let targets = filter

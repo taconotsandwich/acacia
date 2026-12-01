@@ -70,7 +70,7 @@ fn draw(gpu: &acacia_gpu::GpuDevice, mut fixture: World) -> Vec<u8> {
     render_configured(
         gpu,
         list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         |world| {
             world.insert_resource(entries);

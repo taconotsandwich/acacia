@@ -5,21 +5,26 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferDescriptor, ColorTargetState, CommandEncoderDescriptor, FragmentState,
-    Origin3d, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline,
-    RenderPipelineDescriptor, ShaderModuleDescriptor, TexelCopyBufferInfo, TexelCopyBufferLayout, TexelCopyTextureInfo,
-    TextureAspect, TextureSampleType, TextureViewDimension, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, CommandEncoderDescriptor, FragmentState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
+    ShaderModuleDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, ColorWrites, Extent3d,
-    GpuDevice, MultisampleState, PipelineCache, PrimitiveState, SamplerCache, ShaderStages, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureStore, TextureUsages,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
+    TextureStore,
 };
 use acacia_post::{BloomConfig, BloomFeature, ColorGradingConfig, ColorGradingFeature, ColorGradingMode};
 use acacia_render::feature::RenderFeature;
 use acacia_render::shader_registry::VARIANT_SETS as RENDER_SHADERS;
 use acacia_render::{RenderCorePlugin, RenderGraph, RenderTargetSettings, SCENE_COLOR_GRAPH_TEXTURE};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, BufferDescriptor, ColorTargetState,
+    Origin3d, TextureAspect, TextureSampleType, TextureViewDimension,
+};
+use acacia_rhi::{
+    BufferUsages, COPY_BYTES_PER_ROW_ALIGNMENT, ColorWrites, Extent3d, MultisampleState, PrimitiveState, ShaderStages,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::shader_backend;
@@ -104,9 +109,8 @@ fn hdr_app(gpu: &GpuDevice) -> (App, Arc<BindGroupLayout>, Arc<GpuPipeline>) {
         })
         .unwrap();
     let layout = Arc::new(
-        gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("post_filters_copy_bgl"),
-            entries: &[BindGroupLayoutEntry {
+        gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -115,8 +119,9 @@ fn hdr_app(gpu: &GpuDevice) -> (App, Arc<BindGroupLayout>, Arc<GpuPipeline>) {
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("post_filters_copy_bgl"),
+        )
         .unwrap(),
     );
     let pipeline_layout = gpu
@@ -170,25 +175,23 @@ fn create_hdr_texture(
     height: u32,
     label: &'static str,
     pixels: Option<&[[f32; 4]]>,
-) -> TextureHandle {
+) -> GpuTextureId {
     let handle = textures.create(
         gpu,
-        &TextureDescriptor {
-            label,
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba16Float,
-            usage: TextureUsages::RENDER_ATTACHMENT
+            TextureDimension::D2,
+            TextureFormat::Rgba16Float,
+            TextureUsages::RENDER_ATTACHMENT
                 | TextureUsages::COPY_SRC
                 | TextureUsages::COPY_DST
                 | TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+        )
+        .with_label(label),
     );
     if let Some(pixels) = pixels {
         let mut bytes = Vec::with_capacity(pixels.len() * 8);
@@ -206,7 +209,7 @@ fn create_hdr_texture(
                 aspect: TextureAspect::All,
             },
             &bytes,
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(width * 8),
                 rows_per_image: Some(height),
@@ -226,11 +229,11 @@ fn read_hdr_f32(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, width: u32,
     let row_bytes = width * 8;
     let padded = row_bytes.div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("post_filter_hdr_readback"),
-            size: u64::from(padded) * u64::from(height),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "post_filter_hdr_readback",
+            u64::from(padded) * u64::from(height),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("post_filter_hdr_readback"),
@@ -244,7 +247,7 @@ fn read_hdr_f32(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, width: u32,
         },
         TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(padded),
                 rows_per_image: Some(height),

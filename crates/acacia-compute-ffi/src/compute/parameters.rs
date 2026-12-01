@@ -1,5 +1,5 @@
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
-use acacia_gpu::handle::Handle;
+use acacia_rhi::Handle;
 use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -30,7 +30,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_float(h, name, value) {
             StatusCode::Ok
         } else {
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
     };
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_int(h, name, value) {
             StatusCode::Ok
         } else {
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_vector(h, name, [x, y, z, w]) {
             StatusCode::Ok
         } else {
@@ -147,7 +147,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_buffer_binding(h, name, buffer_handle) {
             StatusCode::Ok
         } else {
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_texture(
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_texture_binding(h, name, texture_handle) {
             StatusCode::Ok
         } else {

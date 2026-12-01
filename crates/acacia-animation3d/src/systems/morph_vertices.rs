@@ -1,4 +1,4 @@
-use acacia_mesh::{Mesh, SurfaceVertex, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes, SurfaceVertex};
 
 pub(super) fn build_morphed_vertex_bytes(
     mesh: &Mesh,
@@ -11,7 +11,7 @@ pub(super) fn build_morphed_vertex_bytes(
     }
     if matches!(
         mesh.vertex_format,
-        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
+        MeshVertexAttributes::PositionNormal | MeshVertexAttributes::PositionNormalUv
     ) && normal_deltas.len() != vertex_count
     {
         return None;
@@ -22,7 +22,7 @@ pub(super) fn build_morphed_vertex_bytes(
         .collect::<Vec<_>>();
     let normals = if matches!(
         mesh.vertex_format,
-        VertexFormat::PositionNormal | VertexFormat::PositionNormalUv
+        MeshVertexAttributes::PositionNormal | MeshVertexAttributes::PositionNormalUv
     ) {
         (0..vertex_count)
             .map(|index| {

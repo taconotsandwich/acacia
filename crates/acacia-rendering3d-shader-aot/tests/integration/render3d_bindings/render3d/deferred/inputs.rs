@@ -48,26 +48,26 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
         })
         .unwrap();
     let layout = gpu
-        .create_bind_group_layout(&api::BindGroupLayoutDescriptor {
-            label: Some("deferred_fixture_inputs"),
-            entries: &[api::BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: api::ShaderStages::FRAGMENT,
-                ty: api::BindingType::Buffer {
-                    ty: api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("deferred_fixture_inputs"),
+        )
         .unwrap();
     let values = colors.map(|color| color.map(|value| f32::from(value) / 255.0));
     let uniform = gpu
         .create_buffer_init(&api::BufferInitDescriptor {
             label: Some("deferred_fixture_inputs"),
             contents: bytemuck::bytes_of(&values),
-            usage: api::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })
         .unwrap();
     let group = gpu
@@ -88,15 +88,15 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
         })
         .unwrap();
     let formats = [
-        api::TextureFormat::Rgba16Uint,
-        api::TextureFormat::Rgba16Uint,
-        api::TextureFormat::Rg16Uint,
+        acacia_rhi::TextureFormat::Rgba16Uint,
+        acacia_rhi::TextureFormat::Rgba16Uint,
+        acacia_rhi::TextureFormat::Rg16Uint,
     ];
     let targets = formats.map(|format| {
-        Some(api::ColorTargetState {
+        Some(acacia_rhi::ColorTargetState {
             format,
             blend: None,
-            write_mask: api::ColorWrites::ALL,
+            write_mask: acacia_rhi::ColorWrites::ALL,
         })
     });
     let pipeline = gpu
@@ -123,20 +123,19 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
         })
         .unwrap();
     let views = formats.map(|format| {
-        gpu.create_texture(&api::TextureDescriptor {
-            label: Some("deferred_fixture_inputs"),
-            size: api::Extent3d {
-                width: geometry::SIZE,
-                height: geometry::SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: api::TextureDimension::D2,
-            format,
-            usage: api::TextureUsages::RENDER_ATTACHMENT | api::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        })
+        gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: geometry::SIZE,
+                    height: geometry::SIZE,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                format,
+                acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label("deferred_fixture_inputs"),
+        )
         .unwrap()
         .create_view(&Default::default())
     });
@@ -145,9 +144,9 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
             view,
             depth_slice: None,
             resolve_target: None,
-            ops: api::Operations {
-                load: api::LoadOp::Clear(api::Color::BLACK),
-                store: api::StoreOp::Store,
+            ops: acacia_rhi::AttachmentOps {
+                load: acacia_rhi::LoadOp::Clear(acacia_rhi::Color::BLACK),
+                store: acacia_rhi::StoreOp::Store,
             },
         })
     });

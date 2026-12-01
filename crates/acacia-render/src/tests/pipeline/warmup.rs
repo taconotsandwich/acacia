@@ -2,7 +2,8 @@ use super::*;
 use crate::{
     CurrentPipelineWarmTarget, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, PassKind, RenderTargetSettings,
 };
-use acacia_gpu::{TextureFormat, TextureHandle};
+use acacia_gpu::GpuTextureId;
+use acacia_rhi::TextureFormat;
 use std::sync::{Arc, Mutex};
 
 const HDR: TextureFormat = TextureFormat::Rgba16Float;
@@ -67,7 +68,7 @@ fn world() -> World {
     });
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Test,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         64,
         64,
         TextureFormat::Rgba8UnormSrgb,

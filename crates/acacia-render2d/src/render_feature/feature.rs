@@ -92,7 +92,7 @@ fn light2d_active(world: &World) -> bool {
 fn sprite_matches_batch(
     sprite: &CollectedSprite,
     atlas_asset: AssetId,
-    normal_texture: Option<TextureHandle>,
+    normal_texture: Option<GpuTextureId>,
     sort_key: u128,
     lit: bool,
 ) -> bool {
@@ -157,7 +157,7 @@ fn render2d_target_format(
     graph: &RenderGraph,
     settings: &RenderTargetSettings,
     target: &str,
-) -> acacia_gpu::api::TextureFormat {
+) -> acacia_rhi::TextureFormat {
     if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
         return acacia_render::graph_output_format(graph, world).unwrap_or(settings.hdr_format);
     }
@@ -312,7 +312,7 @@ impl RenderFeature for SpritesFeature {
             if lit {
                 // The lighting pass lays these over the camera's output, so
                 // they stay transparent where nothing draws.
-                let clear = acacia_gpu::api::Color::TRANSPARENT;
+                let clear = acacia_rhi::Color::TRANSPARENT;
                 builder.write_color_with_clear(target, format, clear);
                 builder.write_color_with_clear(
                     SPRITE_NORMAL_TARGET,

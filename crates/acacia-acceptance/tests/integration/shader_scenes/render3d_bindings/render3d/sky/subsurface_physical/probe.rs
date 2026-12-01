@@ -3,10 +3,21 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, CommandEncoderDescriptor, FragmentState,
+    PipelineLayoutDescriptor, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, Texture, VertexState,
+};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
+use acacia_rhi::{
+    AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, Color,
+    ColorTargetState, ColorWrites, Extent3d, LoadOp, MultisampleState, PrimitiveState, ShaderStages, StoreOp,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType, TextureUsages,
+    TextureViewDescriptor, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantSet, VariantKey};
 
 pub(super) const SIZE: u32 = 32;
@@ -114,10 +125,9 @@ impl Probe {
             count: None,
         });
         let layout = gpu
-            .create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some("subsurface_physical_probe"),
-                entries: &entries,
-            })
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("subsurface_physical_probe"),
+            )
             .unwrap();
         let pipeline_layout = gpu
             .create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -167,19 +177,17 @@ impl Probe {
         assert!(size > 0 && size * RECORDS <= 4096);
         let target = app.world.resource_mut::<TextureStore>().create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "subsurface_physical_probe",
-                size: Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                Extent3d {
                     width: size * RECORDS,
                     height: size,
                     depth_or_array_layers: 1,
                 },
-                format: TextureFormat::Rgba8Uint,
-                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-            },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Uint,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("subsurface_physical_probe"),
         );
         let source = Arc::new(Mutex::new(String::new()));
         let feature = Diagnostic {
@@ -196,7 +204,7 @@ impl Probe {
 }
 
 pub(super) struct Capture {
-    target: TextureHandle,
+    target: GpuTextureId,
     size: u32,
     source: Arc<Mutex<String>>,
 }
@@ -224,7 +232,7 @@ impl Capture {
 }
 struct Diagnostic {
     probe: Arc<Probe>,
-    target: TextureHandle,
+    target: GpuTextureId,
     size: u32,
     source: Arc<Mutex<String>>,
 }
@@ -336,9 +344,8 @@ pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height
         })
         .unwrap();
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("subsurface_normal_readback"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 3,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Texture {
@@ -347,8 +354,9 @@ pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height
                     multisampled: false,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("subsurface_normal_readback"),
+        )
         .unwrap();
     let pipeline_layout = gpu
         .create_pipeline_layout(&PipelineLayoutDescriptor {
@@ -396,20 +404,19 @@ pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height
         })
         .unwrap();
     let target = gpu
-        .create_texture(&TextureDescriptor {
-            label: Some("subsurface_normal_readback"),
-            size: Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba16Float,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })
+        .create_texture(
+            &TextureDescriptor::new(
+                Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba16Float,
+                TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+            )
+            .with_label("subsurface_normal_readback"),
+        )
         .unwrap();
     let view = target.create_view(&TextureViewDescriptor::default());
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
@@ -420,7 +427,7 @@ pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height
             view: &view,
             depth_slice: None,
             resolve_target: None,
-            ops: Operations {
+            ops: AttachmentOps {
                 load: LoadOp::Clear(Color::BLACK),
                 store: StoreOp::Store,
             },

@@ -3,7 +3,8 @@
 use std::path::Path;
 use std::sync::{Mutex, Once, OnceLock};
 
-use acacia_gpu::{DeviceClass, GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::DeviceClass;
 
 pub use acacia_gpu::test_helpers::{
     GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass,

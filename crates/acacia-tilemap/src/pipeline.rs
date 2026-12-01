@@ -18,13 +18,16 @@
 use std::collections::BTreeSet;
 
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor,
-    BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites, FragmentState, MultisampleState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderStages, TextureFormat, VertexState,
+    BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render2d::{RenderPassTarget2D, SPRITE_NORMAL_FORMAT, SpriteTargetSpace};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
+    BlendState, BufferBindingType, ColorTargetState, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology,
+    ShaderStages, TextureFormat,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 /// Compile the tilemap WGSL shader for the pass `target`.
@@ -46,9 +49,8 @@ pub fn compile_tilemap_shader(
 /// table, and per-tile quad-geometry table). Vertex-only since the fragment
 /// shader only samples the atlas.
 pub fn info_tiles_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.render2d.info_tiles_bgl"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::VERTEX,
@@ -99,8 +101,9 @@ pub fn info_tiles_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, 
                 },
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label("acacia.render2d.info_tiles_bgl"),
+    )
 }
 
 /// Premultiplied alpha blend state. Tilemap layers are always opaque per

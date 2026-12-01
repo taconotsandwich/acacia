@@ -3,10 +3,20 @@ mod temporal;
 use std::collections::BTreeSet;
 
 use acacia_core::{CompareFunction, FilterMode};
-use acacia_gpu::api::*;
-use acacia_gpu::{BufferHandle, GpuDevice, GpuError, TextureHandle};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, FragmentState, PipelineLayout, PipelineLayoutDescriptor, RenderPass, RenderPipeline,
+    RenderPipelineDescriptor, Sampler, ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
+};
+use acacia_gpu::{GpuBufferId, GpuDevice, GpuError, GpuTextureId};
 use acacia_material::PipelineTarget;
 use acacia_render::{RenderResources, RenderTargetSettings};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
+    BlendState, ColorTargetState, ColorWrites, DepthStencilState, MultisampleState, PrimitiveState, SamplerDescriptor,
+    ShaderStages, StorageTextureAccess, TextureAspect, TextureFormat, TextureSampleType, TextureViewDescriptor,
+    TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::inputs::{CloudInputs, sampler, uniform};
@@ -26,9 +36,8 @@ pub(super) struct CloudGpu {
 impl CloudGpu {
     pub fn new(gpu: &GpuDevice, library: &ShaderLibrary, settings: &RenderTargetSettings) -> Result<Self, ShaderError> {
         let inputs = CloudInputs::new(gpu)?;
-        let view = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud view"),
-            entries: &[
+        let view = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 uniform(0),
                 storage(1, TextureFormat::Rgba16Float),
                 sampled(2, TextureSampleType::Depth, ShaderStages::COMPUTE),
@@ -44,8 +53,9 @@ impl CloudGpu {
                     TextureSampleType::Float { filterable: false },
                     ShaderStages::COMPUTE,
                 ),
-            ],
-        })?;
+            ])
+            .with_label("cloud view"),
+        )?;
         let module = shader_module(gpu, library, "cloud_view")?;
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("cloud march"),
@@ -65,9 +75,8 @@ impl CloudGpu {
         let mut filtering = sampler(5);
         filtering.visibility = ShaderStages::FRAGMENT;
         let float = TextureSampleType::Float { filterable: true };
-        let composite_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud composite"),
-            entries: &[
+        let composite_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 camera,
                 sampled(1, float, ShaderStages::FRAGMENT),
                 sampled(2, float, ShaderStages::FRAGMENT),
@@ -78,8 +87,9 @@ impl CloudGpu {
                 ),
                 sampled(4, TextureSampleType::Depth, ShaderStages::FRAGMENT),
                 filtering,
-            ],
-        })?;
+            ])
+            .with_label("cloud composite"),
+        )?;
         let module = shader_module(gpu, library, "cloud_composite")?;
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("cloud composite"),
@@ -105,7 +115,7 @@ impl CloudGpu {
             )?);
         }
         let clamp = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("cloud background"),
+            label: Some("cloud background".into()),
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
             ..Default::default()
@@ -127,7 +137,7 @@ impl CloudGpu {
         &self,
         pass: &mut ComputePass<'_>,
         resources: &RenderResources<'_>,
-        camera: BufferHandle,
+        camera: GpuBufferId,
         inputs: &BindGroup,
         temporal: &super::temporal::TemporalPass,
     ) -> Result<(), GpuError> {
@@ -175,7 +185,7 @@ impl CloudGpu {
         &self,
         pass: &mut RenderPass<'_>,
         resources: &RenderResources<'_>,
-        camera: BufferHandle,
+        camera: GpuBufferId,
         fields: [&str; 4],
     ) -> Result<(), GpuError> {
         let views = [(1, fields[0]), (2, fields[1]), (3, fields[2]), (4, "depth")]
@@ -294,7 +304,7 @@ fn composite_pipeline(
     })
 }
 
-fn resource(resources: &RenderResources<'_>, name: &str) -> Result<TextureHandle, GpuError> {
+fn resource(resources: &RenderResources<'_>, name: &str) -> Result<GpuTextureId, GpuError> {
     resources
         .resource_names
         .get(name)

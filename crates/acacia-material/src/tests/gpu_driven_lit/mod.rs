@@ -8,7 +8,7 @@ fn default_lit_material_is_bindless_compatible() {
 #[test]
 fn runtime_texture_is_not_bindless_compatible() {
     let material = LitMaterial {
-        albedo_runtime_texture: Some(acacia_gpu::Handle::<acacia_gpu::RuntimeTexture>::PLACEHOLDER),
+        albedo_runtime_texture: Some(acacia_rhi::Handle::<acacia_gpu::RuntimeTexture>::PLACEHOLDER),
         ..Default::default()
     };
 

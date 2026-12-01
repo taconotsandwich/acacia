@@ -11,14 +11,18 @@ use std::collections::BTreeSet;
 
 use acacia_core::FilterMode;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, BufferInitDescriptor, ComputePass, ComputePipeline,
-    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, SamplerBindingType,
-    ShaderModuleDescriptor, Texture, TextureView, TextureViewDescriptor,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
+    ComputePass, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
+    Sampler, ShaderModuleDescriptor, Texture, TextureView,
 };
-use acacia_gpu::{
-    AddressMode, BufferUsages, GpuDevice, GpuError, SamplerDescriptor, ShaderStages, StorageTextureAccess,
-    TextureFormat, TextureSampleType, TextureViewDimension,
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    AddressMode, BufferUsages, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureFormat, TextureSampleType,
+    TextureViewDimension,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
+    TextureViewDescriptor,
 };
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
@@ -59,12 +63,11 @@ pub struct IblFilterTargets {
 
 impl IblFilter {
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("ibl_filter"),
-            entries: &layout_entries(),
-        })?;
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(layout_entries().to_vec()).with_label("ibl_filter"),
+        )?;
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("ibl_filter_source"),
+            label: Some("ibl_filter_source".into()),
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,
@@ -170,7 +173,7 @@ fn params_buffer(gpu: &GpuDevice, label: &str, face_size: u32, roughness: f32) -
 /// to store into.
 fn face_layers(texture: &Texture, mip: u32) -> TextureView {
     texture.create_view(&TextureViewDescriptor {
-        label: Some("ibl_filter_target"),
+        label: Some("ibl_filter_target".into()),
         format: Some(TextureFormat::Rgba16Float),
         dimension: Some(TextureViewDimension::D2Array),
         base_mip_level: mip,

@@ -21,7 +21,7 @@ fn non_debug_readback_targets_do_not_request_copy_src() {
 fn imported_frame_target_uses_graph_output_name() {
     let target = FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         0,
         0,
         TextureFormat::Rgba8UnormSrgb,
@@ -39,7 +39,7 @@ fn frame_targets_are_single_sample_present_targets() {
 
     let target = FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         1280,
         720,
         TextureFormat::Bgra8UnormSrgb,
@@ -49,7 +49,7 @@ fn frame_targets_are_single_sample_present_targets() {
 
 #[test]
 fn only_game_facing_kinds_show_the_screen_until_marked_off_screen() {
-    let target = |kind| FrameTarget::imported(kind, TextureHandle::PLACEHOLDER, 8, 8, TextureFormat::Rgba8UnormSrgb);
+    let target = |kind| FrameTarget::imported(kind, GpuTextureId::PLACEHOLDER, 8, 8, TextureFormat::Rgba8UnormSrgb);
     for (kind, shows) in [
         (FrameTargetKind::Swapchain, true),
         (FrameTargetKind::GameView, true),

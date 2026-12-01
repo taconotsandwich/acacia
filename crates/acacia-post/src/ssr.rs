@@ -10,17 +10,18 @@ use crate::ssr_temporal::{
 use crate::uniforms::{HiZParamsGpu, SsrParamsGpu, SsrTemporalParamsGpu};
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBindingType, ComputePass, ComputePipeline, ComputePipelineDescriptor,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor, StorageTextureAccess,
-    TextureSampleType, TextureView, TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    TextureView,
 };
-use acacia_gpu::{
-    BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer, StreamedBuffers,
-    TextureFormat,
-};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers, api::ShaderArtifactPackage};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, StorageTextureAccess,
+    TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_rhi::{BufferUsages, ShaderStages, TextureFormat};
 use glam::Mat4;
 use std::sync::Arc;
 

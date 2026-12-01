@@ -1,6 +1,14 @@
 use acacia_core::FilterMode;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
+    Sampler, Texture, TextureView,
+};
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    AddressMode, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor,
+    BufferUsages, SamplerBindingType, SamplerDescriptor, ShaderStages, TextureSampleType, TextureViewDescriptor,
+    TextureViewDimension,
+};
 
 use super::params::GpuClouds;
 
@@ -13,19 +21,19 @@ pub(crate) struct CloudInputs {
 
 impl CloudInputs {
     pub fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud inputs"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 uniform(0),
                 texture(1, TextureViewDimension::D3),
                 texture(2, TextureViewDimension::D3),
                 texture(3, TextureViewDimension::D2),
                 sampler(4),
                 uniform(5),
-            ],
-        })?;
+            ])
+            .with_label("cloud inputs"),
+        )?;
         let repeat = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("cloud repeat"),
+            label: Some("cloud repeat".into()),
             address_mode_u: AddressMode::Repeat,
             address_mode_v: AddressMode::Repeat,
             address_mode_w: AddressMode::Repeat,
@@ -33,16 +41,16 @@ impl CloudInputs {
             mag_filter: FilterMode::Linear,
             ..Default::default()
         })?;
-        let params = gpu.create_buffer(&BufferDescriptor {
-            label: Some("cloud parameters"),
-            size: std::mem::size_of::<GpuClouds>() as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
-        let empty_sky = gpu.create_buffer(&BufferDescriptor {
-            label: Some("cloud empty sky"),
-            size: (acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16) as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
+        let params = gpu.create_buffer(&BufferDescriptor::labeled(
+            "cloud parameters",
+            std::mem::size_of::<GpuClouds>() as u64,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        ))?;
+        let empty_sky = gpu.create_buffer(&BufferDescriptor::labeled(
+            "cloud empty sky",
+            (acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16) as u64,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        ))?;
         gpu.write_buffer(&empty_sky, 0, &[0; acacia_light3d::ENVIRONMENT_SH_COEFFICIENTS * 16])?;
         Ok(Self {
             layout,

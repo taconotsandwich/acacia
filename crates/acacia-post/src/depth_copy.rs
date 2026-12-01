@@ -3,13 +3,16 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
-    TextureAspect, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
+    BindGroupDescriptor, BindGroupEntry, BindingResource, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{ShaderStages, StorageTextureAccess, TextureFormat};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, TextureAspect, TextureSampleType,
+    TextureViewDescriptor, TextureViewDimension,
+};
+use acacia_rhi::{ShaderStages, StorageTextureAccess, TextureFormat};
 
 /// Copies the depth buffer's NDC depth into a sampleable `R32Float` texture.
 ///
@@ -74,7 +77,7 @@ impl RenderFeature for DepthCopyFeature {
                     return;
                 };
                 let source_view = source.create_view(&TextureViewDescriptor {
-                    label: Some("depth_copy_source_view"),
+                    label: Some("depth_copy_source_view".into()),
                     aspect: TextureAspect::DepthOnly,
                     ..Default::default()
                 });
@@ -87,9 +90,8 @@ impl RenderFeature for DepthCopyFeature {
                     tracing::warn!("depth_copy: baked shader package missing");
                     return;
                 };
-                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                    label: Some("depth_copy_bgl"),
-                    entries: &[
+                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(
+                    &BindGroupLayoutDescriptor::new(vec![
                         BindGroupLayoutEntry {
                             binding: 0,
                             visibility: ShaderStages::COMPUTE,
@@ -110,8 +112,9 @@ impl RenderFeature for DepthCopyFeature {
                             },
                             count: None,
                         },
-                    ],
-                }) else {
+                    ])
+                    .with_label("depth_copy_bgl"),
+                ) else {
                     return;
                 };
 

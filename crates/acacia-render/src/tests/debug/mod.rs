@@ -1,17 +1,17 @@
 use super::*;
 use crate::error::RenderGraphError;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 
 fn test_graph() -> RenderGraph {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("gbuffer", |b| {
-        b.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("lighting", |b| {
         b.read("albedo");
-        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        b.write_color("hdr", acacia_rhi::TextureFormat::Rgba16Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("hdr");
         b.write_to("swap");
@@ -34,12 +34,12 @@ fn to_dot_contains_pass_names() {
 fn compile_rejects_orphan_before_compiled_dot_export() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("live", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("dead", |b| {
-        b.write_color("unused", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("unused", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("out", |b| {
         b.read("color");
         b.write_to("swap");
@@ -64,12 +64,12 @@ fn pass_names_returns_all() {
 fn compile_rejects_orphan_before_compiled_pass_names() {
     let mut graph = RenderGraph::new(1920, 1080);
     graph.add_pass("alive", |b| {
-        b.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("dead_pass", |b| {
-        b.write_color("no_one_reads", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("no_one_reads", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("final_pass", |b| {
         b.read("color");
         b.write_to("swap");

@@ -47,13 +47,13 @@ struct SurfaceDraw {
 struct LayerTargets {
     prefix: &'static str,
     root: &'static str,
-    format: acacia_gpu::api::TextureFormat,
+    format: acacia_rhi::TextureFormat,
 }
 
 pub(super) fn add_ui_layer_passes(
     target: &'static str,
     root_target: &'static str,
-    format: acacia_gpu::api::TextureFormat,
+    format: acacia_rhi::TextureFormat,
     graph: &mut RenderGraph,
     plans: &Arc<Vec<UiLayerPlan>>,
     layers: &crate::UiLayerTree,
@@ -139,15 +139,15 @@ fn add_surface_pass(
         b.write_depth_region(
             &format!("{surface}_stencil"),
             crate::pipeline::UI_STENCIL_FORMAT,
-            acacia_gpu::Extent3d {
+            acacia_rhi::Extent3d {
                 width,
                 height,
                 depth_or_array_layers: 1,
             },
         );
         b.set_stencil(acacia_render::pass::StencilPassConfig {
-            load: acacia_gpu::LoadOp::Clear(0),
-            store: acacia_gpu::StoreOp::Discard,
+            load: acacia_rhi::LoadOp::Clear(0),
+            store: acacia_rhi::StoreOp::Discard,
         });
         b.set_execute_with_world(move |ctx, world, res| {
             draw_ui_layer(ctx, world, res, targets, &pass_plans, &pass_entry, draw);
@@ -174,7 +174,7 @@ fn add_ui_filter_passes(targets: LayerTargets, graph: &mut RenderGraph, plans: &
             if let Some(under) = &under {
                 b.read(under);
             }
-            b.write_color_fixed_with_clear(&to, targets.format, width, height, acacia_gpu::Color::TRANSPARENT);
+            b.write_color_fixed_with_clear(&to, targets.format, width, height, acacia_rhi::Color::TRANSPARENT);
             b.set_execute_with_world(move |ctx, world, res| {
                 draw_ui_layer_filter(ctx, world, res, targets, &pass_plans, index, stage);
             });

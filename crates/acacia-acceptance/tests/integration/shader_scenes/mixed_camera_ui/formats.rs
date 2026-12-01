@@ -12,7 +12,7 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             "ui_bgra_frame",
             64,
             64,
-            acacia_gpu::TextureFormat::Bgra8UnormSrgb,
+            acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         )
         .with_debug_readback()
         .create(&gpu, app.world.resource_mut::<acacia_gpu::TextureStore>());
@@ -90,8 +90,8 @@ fn ui_follows_the_output_when_the_frame_target_changes_format() {
     let (mut app, _, _) = ui_app(&gpu, true);
     show(&mut app, Canvas::Overlay, [64.0; 2], [24.0; 2], [16.0; 2]);
     for format in [
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
-        acacia_gpu::TextureFormat::Bgra8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Bgra8UnormSrgb,
     ] {
         let target = acacia_render::FrameTargetDescriptor::new(
             acacia_render::FrameTargetKind::Swapchain,

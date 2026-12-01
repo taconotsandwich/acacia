@@ -1,8 +1,10 @@
-use acacia_gpu::api::{Buffer, BufferDescriptor, CommandEncoderDescriptor};
-use acacia_gpu::{BufferUsages, GpuDevice};
+use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{Buffer, CommandEncoderDescriptor};
 use acacia_light3d::{
     ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu, ProbeVolumeData, ProbeVolumeSample,
 };
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::BufferUsages;
 use glam::{Quat, Vec3};
 
 fn baked(counts: [u32; 3], priority: i32, id: f32) -> (ProbeVolume, ProbeVolumeData) {
@@ -42,11 +44,11 @@ fn pack(volumes: &[(ProbeVolume, ProbeVolumeData)]) -> ProbeVolumeAtlas {
 
 fn bytes(gpu: &GpuDevice, source: &Buffer) -> Vec<u8> {
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("probe_atlas_readback"),
-            size: source.size(),
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "probe_atlas_readback",
+            source.size(),
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("probe_atlas_readback"),

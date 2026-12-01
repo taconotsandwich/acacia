@@ -229,20 +229,20 @@ fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
             acacia_gpu::api::TexelCopyTextureInfo {
                 texture,
                 mip_level: 0,
-                origin: acacia_gpu::api::Origin3d {
+                origin: acacia_rhi::Origin3d {
                     x: 0,
                     y: 0,
                     z: job.slot,
                 },
-                aspect: acacia_gpu::api::TextureAspect::All,
+                aspect: acacia_rhi::TextureAspect::All,
             },
             &job.pixels,
-            acacia_gpu::api::TexelCopyBufferLayout {
+            acacia_rhi::BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(res * 4),
                 rows_per_image: Some(res),
             },
-            acacia_gpu::api::Extent3d {
+            acacia_rhi::Extent3d {
                 width: res,
                 height: res,
                 depth_or_array_layers: 1,

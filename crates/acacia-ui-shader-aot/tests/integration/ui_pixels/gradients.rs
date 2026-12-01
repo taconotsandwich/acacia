@@ -1,4 +1,5 @@
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
+use acacia_rhi::TextureFormat;
 use acacia_ui_paint::{UiDrawList, UiGradientRamps, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render_configured};

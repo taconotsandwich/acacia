@@ -1,4 +1,4 @@
-use acacia_gpu::{BufferHandle, BufferStore, FrameUploadBatch, GpuError};
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuError};
 
 #[derive(Default)]
 pub(crate) struct UploadSnapshot {
@@ -31,7 +31,7 @@ impl UploadSnapshot {
         &mut self,
         uploads: &mut FrameUploadBatch,
         buffers: &BufferStore,
-        buffer: BufferHandle,
+        buffer: GpuBufferId,
         offset: u64,
         data: &[u8],
     ) -> Result<bool, GpuError> {

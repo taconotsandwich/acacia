@@ -60,7 +60,7 @@ impl Resource for VfxBillboardTarget {}
 pub(crate) fn billboard_color_format(
     world: &World,
     target: &str,
-) -> acacia_gpu::api::TextureFormat {
+) -> acacia_rhi::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
         .map(|settings| *settings)
@@ -69,8 +69,8 @@ pub(crate) fn billboard_color_format(
         let camera_format = world.get_resource::<acacia_render::CurrentRenderCamera>()
             .and_then(|camera| camera.target_texture)
             .and_then(|bits| {
-                let handle: acacia_gpu::Handle<acacia_gpu::RenderTexture> =
-                    acacia_gpu::Handle::from_bits(bits);
+                let handle: acacia_rhi::Handle<acacia_gpu::RenderTexture> =
+                    acacia_rhi::Handle::from_bits(bits).unwrap_or(acacia_rhi::Handle::PLACEHOLDER);
                 world.get_resource::<acacia_gpu::RenderTextureRegistry>()?
                     .get(handle).map(|target| target.format.color_format())
             });
@@ -201,53 +201,53 @@ pub const IDENTITY_INSTANCE: ParticleInstance3D = ParticleInstance3D {
     velocity: [0.0, 0.0, 0.0],
 };
 
-pub(crate) fn quad_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
-    const ATTRS: &[acacia_gpu::api::VertexAttribute] = &[
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x2,
+pub(crate) fn quad_vertex_buffer_layout() -> acacia_rhi::VertexBufferLayout {
+    const ATTRS: &[acacia_rhi::VertexAttribute] = &[
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x2,
             offset: 0,
             shader_location: 0,
         },
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x2,
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x2,
             offset: 8,
             shader_location: 1,
         },
     ];
-    acacia_gpu::api::VertexBufferLayout {
-        array_stride: std::mem::size_of::<VfxQuadVertex>() as u64,
-        step_mode: acacia_gpu::api::VertexStepMode::Vertex,
-        attributes: ATTRS,
-    }
+    acacia_rhi::VertexBufferLayout::new(
+        std::mem::size_of::<VfxQuadVertex>() as u64,
+        acacia_rhi::VertexStepMode::Vertex,
+        ATTRS.to_vec(),
+    )
 }
 
 /// Slot-0 layout for the geometry pipeline: the CPU-built
 /// [`VfxGeometryVertex`] stream shared by trail ribbons and instanced meshes.
 /// `@location(7)` for the vertex color keeps clear of the `2..=6` block the
 /// per-instance layout occupies at slot 1.
-pub(crate) fn geometry_vertex_buffer_layout() -> acacia_gpu::api::VertexBufferLayout<'static> {
-    const ATTRS: &[acacia_gpu::api::VertexAttribute] = &[
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x3,
+pub(crate) fn geometry_vertex_buffer_layout() -> acacia_rhi::VertexBufferLayout {
+    const ATTRS: &[acacia_rhi::VertexAttribute] = &[
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x3,
             offset: 0,
             shader_location: 0,
         },
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x2,
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x2,
             offset: 12,
             shader_location: 1,
         },
-        acacia_gpu::api::VertexAttribute {
-            format: acacia_gpu::api::VertexFormat::Float32x4,
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x4,
             offset: 20,
             shader_location: 7,
         },
     ];
-    acacia_gpu::api::VertexBufferLayout {
-        array_stride: std::mem::size_of::<VfxGeometryVertex>() as u64,
-        step_mode: acacia_gpu::api::VertexStepMode::Vertex,
-        attributes: ATTRS,
-    }
+    acacia_rhi::VertexBufferLayout::new(
+        std::mem::size_of::<VfxGeometryVertex>() as u64,
+        acacia_rhi::VertexStepMode::Vertex,
+        ATTRS.to_vec(),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -275,39 +275,34 @@ fn compile_billboard_shader(
 }
 
 fn view_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("acacia.particles.view_bgl"),
-        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+    gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: acacia_gpu::api::ShaderStages::VERTEX,
-            ty: acacia_gpu::api::BindingType::Buffer {
-                ty: acacia_gpu::api::BufferBindingType::Uniform,
+            visibility: acacia_rhi::ShaderStages::VERTEX,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })
+        }]).with_label("acacia.particles.view_bgl"))
 }
 
 /// The `@group(2)` layout: one emitter's [`VfxDrawUniform`], selected by a
 /// dynamic offset.
 fn draw_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("acacia.particles.draw_bgl"),
-        entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+    gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
-            visibility: acacia_gpu::api::ShaderStages::VERTEX,
-            ty: acacia_gpu::api::BindingType::Buffer {
-                ty: acacia_gpu::api::BufferBindingType::Uniform,
+            visibility: acacia_rhi::ShaderStages::VERTEX,
+            ty: acacia_rhi::BindingType::Buffer {
+                ty: acacia_rhi::BufferBindingType::Uniform,
                 has_dynamic_offset: true,
-                min_binding_size: acacia_gpu::api::BufferSize::new(
-                    std::mem::size_of::<VfxDrawUniform>() as u64,
-                ),
+                min_binding_size: {
+                    let size = std::mem::size_of::<VfxDrawUniform>() as u64;
+                    (size > 0).then_some(size)
+                },
             },
             count: None,
-        }],
-    })
+        }]).with_label("acacia.particles.draw_bgl"))
 }
 
 /// The particle texture + sampler bind-group layout, `@group(1)` of every
@@ -316,29 +311,24 @@ fn draw_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGroupL
 pub(crate) fn texture_bind_group_layout(
     gpu: &GpuDevice,
 ) -> Result<acacia_gpu::api::BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-        label: Some("acacia.particles.texture_bgl"),
-        entries: &[
-            acacia_gpu::api::BindGroupLayoutEntry {
+    gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Texture {
-                    sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                    view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Texture {
+                    sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                    view_dimension: acacia_rhi::TextureViewDimension::D2,
                     multisampled: false,
                 },
                 count: None,
             },
-            acacia_gpu::api::BindGroupLayoutEntry {
+            acacia_rhi::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                ty: acacia_gpu::api::BindingType::Sampler(
-                    acacia_gpu::api::SamplerBindingType::Filtering,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Sampler(
+                    acacia_rhi::SamplerBindingType::Filtering,
                 ),
                 count: None,
-            },
-        ],
-    })
+            },]).with_label("acacia.particles.texture_bgl"))
 }
 
 /// The blend modes every CPU particle pipeline is built for, indexed by
@@ -361,13 +351,13 @@ fn blend_slot(blend: BlendMode) -> usize {
 }
 
 fn blend_component(
-    src_factor: acacia_gpu::api::BlendFactor,
-    dst_factor: acacia_gpu::api::BlendFactor,
-) -> acacia_gpu::api::BlendComponent {
-    acacia_gpu::api::BlendComponent {
+    src_factor: acacia_rhi::BlendFactor,
+    dst_factor: acacia_rhi::BlendFactor,
+) -> acacia_rhi::BlendComponent {
+    acacia_rhi::BlendComponent {
         src_factor,
         dst_factor,
-        operation: acacia_gpu::api::BlendOperation::Add,
+        operation: acacia_rhi::BlendOperation::Add,
     }
 }
 
@@ -380,8 +370,8 @@ fn blend_component(
 ///   the tint, the texture is taken as already premultiplied.
 /// * `Multiply`: `dst * mix(1, src, a)`; `fs_multiply` outputs `src * a`, so a
 ///   transparent texel leaves the scene unchanged.
-fn blend_pipeline_state(blend: BlendMode) -> (acacia_gpu::api::BlendState, &'static str) {
-    use acacia_gpu::api::BlendFactor::{Dst, One, OneMinusSrcAlpha, SrcAlpha, Zero};
+fn blend_pipeline_state(blend: BlendMode) -> (acacia_rhi::BlendState, &'static str) {
+    use acacia_rhi::BlendFactor::{Dst, One, OneMinusSrcAlpha, SrcAlpha, Zero};
     let (color, alpha, entry) = match blend {
         BlendMode::Alpha => (
             blend_component(SrcAlpha, OneMinusSrcAlpha),
@@ -404,7 +394,7 @@ fn blend_pipeline_state(blend: BlendMode) -> (acacia_gpu::api::BlendState, &'sta
             "fs_multiply",
         ),
     };
-    (acacia_gpu::api::BlendState { color, alpha }, entry)
+    (acacia_rhi::BlendState { color, alpha }, entry)
 }
 
 /// The vertex stream a CPU particle pipeline draws.
@@ -430,8 +420,8 @@ struct ParticlePipelineInputs<'a> {
     view_bgl: &'a acacia_gpu::api::BindGroupLayout,
     texture_bgl: &'a acacia_gpu::api::BindGroupLayout,
     draw_bgl: &'a acacia_gpu::api::BindGroupLayout,
-    color_format: acacia_gpu::api::TextureFormat,
-    depth_format: acacia_gpu::api::TextureFormat,
+    color_format: acacia_rhi::TextureFormat,
+    depth_format: acacia_rhi::TextureFormat,
     sample_count: u32,
 }
 
@@ -508,7 +498,7 @@ fn create_particle_pipeline(
 struct ParticleStage<'a> {
     label: &'a str,
     vertex_entry: &'a str,
-    buffers: &'a [acacia_gpu::api::VertexBufferLayout<'a>],
+    buffers: &'a [acacia_rhi::VertexBufferLayout],
 }
 
 /// A particle pipeline: `stage` with `blend`'s fragment entry point and
@@ -534,10 +524,10 @@ fn build_particle_pipeline(
     } = *inputs;
     let (blend_state, fragment_entry) = blend_pipeline_state(blend);
 
-    let color_target = acacia_gpu::api::ColorTargetState {
+    let color_target = acacia_rhi::ColorTargetState {
         format: color_format,
         blend: Some(blend_state),
-        write_mask: acacia_gpu::api::ColorWrites::ALL,
+        write_mask: acacia_rhi::ColorWrites::ALL,
     };
 
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
@@ -558,21 +548,21 @@ fn build_particle_pipeline(
             targets: &[Some(color_target)],
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         }),
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-            ..acacia_gpu::api::PrimitiveState::default()
+        primitive: acacia_rhi::PrimitiveState {
+            topology: acacia_rhi::PrimitiveTopology::TriangleList,
+            ..acacia_rhi::PrimitiveState::default()
         },
         // Depth-test against the scene depth but do NOT write depth:
         // transparent particles must not occlude each other or later
         // transparent draws. Mirrors a standard transparent pass.
-        depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+        depth_stencil: Some(acacia_rhi::DepthStencilState {
             format: depth_format,
             depth_write_enabled: Some(false),
             depth_compare: Some(acacia_core::CompareFunction::LessEqual),
-            stencil: acacia_gpu::api::StencilState::default(),
-            bias: acacia_gpu::api::DepthBiasState::default(),
+            stencil: acacia_rhi::StencilState::default(),
+            bias: acacia_rhi::DepthBiasState::default(),
         }),
-        multisample: acacia_gpu::api::MultisampleState {
+        multisample: acacia_rhi::MultisampleState {
             count: sample_count,
             mask: !0,
             alpha_to_coverage_enabled: false,

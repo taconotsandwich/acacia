@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore,
-    FrameUploadBatch, GpuDevice, SamplerCache, TextureStore,
+    BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId,
+    GpuBufferId, GpuDevice, SamplerCache, TextureStore,
 };
 
 use crate::upload_snapshot::UploadSnapshot;
@@ -70,9 +70,9 @@ impl GpuLight3D {
 
 /// ECS resource holding the GPU storage buffer and bind group for the light array.
 pub struct LightBuffer3D {
-    pub buffer: BufferHandle,
-    pub bind_group: BindGroupHandle,
-    pub bind_group_layout: BindGroupLayoutHandle,
+    pub buffer: GpuBufferId,
+    pub bind_group: GpuBindGroupId,
+    pub bind_group_layout: GpuBindGroupLayoutId,
     pub count: u32,
     pub(crate) contact_count: u32,
     pub(crate) contact_indices: [[u32; 4]; 8],
@@ -83,11 +83,11 @@ impl Resource for LightBuffer3D {}
 
 impl LightBuffer3D {
     #[cfg(test)]
-    pub(crate) fn from_test_buffer(buffer: BufferHandle) -> Self {
+    pub(crate) fn from_test_buffer(buffer: GpuBufferId) -> Self {
         Self {
             buffer,
-            bind_group: BindGroupHandle::PLACEHOLDER,
-            bind_group_layout: BindGroupLayoutHandle::PLACEHOLDER,
+            bind_group: GpuBindGroupId::PLACEHOLDER,
+            bind_group_layout: GpuBindGroupLayoutId::PLACEHOLDER,
             count: 0,
             contact_count: 0,
             contact_indices: [[0; 4]; 8],
@@ -98,32 +98,28 @@ impl LightBuffer3D {
     pub fn new(gpu: &GpuDevice, buffers: &mut BufferStore, bind_groups: &mut BindGroupStore) -> Self {
         let buffer = buffers.create(
             gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "light_buffer",
-                size: BUFFER_SIZE,
-                // COPY_SRC lets tests and debug captures read back the lights
-                // the frame uploaded.
-                usage: acacia_gpu::api::BufferUsages::STORAGE
-                    | acacia_gpu::api::BufferUsages::COPY_DST
-                    | acacia_gpu::api::BufferUsages::COPY_SRC,
-            },
+            &acacia_rhi::BufferDescriptor::labeled(
+                "light_buffer",
+                BUFFER_SIZE,
+                acacia_rhi::BufferUsages::STORAGE
+                    | acacia_rhi::BufferUsages::COPY_DST
+                    | acacia_rhi::BufferUsages::COPY_SRC,
+            ),
         );
 
         let bind_group_layout = bind_groups.create_layout(
             gpu,
-            &acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("light_buffer"),
-                entries: &[acacia_gpu::api::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT | acacia_gpu::api::ShaderStages::COMPUTE,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            },
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT | acacia_rhi::ShaderStages::COMPUTE,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }])
+            .with_label("light_buffer"),
         );
 
         let textures = TextureStore::new();
@@ -132,7 +128,7 @@ impl LightBuffer3D {
             .create_group(
                 gpu,
                 bind_group_layout,
-                &[BindGroupEntry::Buffer {
+                &[CachedBindGroupEntry::Buffer {
                     binding: 0,
                     handle: buffer,
                 }],

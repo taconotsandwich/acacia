@@ -1,4 +1,7 @@
-use acacia_rhi::{BufferBindingType, RhiError, RhiResult, StorageTextureAccess, TextureFormat, TextureViewDimension};
+use acacia_rhi::{
+    BufferBindingType, RhiError, RhiResult, ShaderBindingArray, ShaderBindingType, ShaderTextureClass,
+    StorageTextureAccess, TextureFormat, TextureViewDimension,
+};
 
 use crate::{WgpuBackendAbi, formats::texture_format};
 
@@ -13,42 +16,6 @@ pub(crate) struct ShaderBinding {
     pub(crate) key: ShaderBindingKey,
     pub(crate) array: ShaderBindingArray,
     pub(crate) ty: ShaderBindingType,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShaderBindingArray {
-    None,
-    Fixed(u32),
-    Runtime,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShaderBindingType {
-    Buffer {
-        ty: BufferBindingType,
-        minimum_size: u64,
-    },
-    Sampler {
-        comparison: bool,
-    },
-    Texture {
-        class: ShaderTextureClass,
-        view_dimension: TextureViewDimension,
-        multisampled: bool,
-    },
-    StorageTexture {
-        access: StorageTextureAccess,
-        format: TextureFormat,
-        view_dimension: TextureViewDimension,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ShaderTextureClass {
-    Float,
-    Sint,
-    Uint,
-    Depth,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

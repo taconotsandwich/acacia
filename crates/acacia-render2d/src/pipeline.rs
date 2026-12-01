@@ -11,14 +11,16 @@ use std::collections::BTreeSet;
 
 use acacia_core::CompareFunction;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor,
-    BlendOperation, BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthStencilState, FragmentState,
-    MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PrimitiveState, PrimitiveTopology,
-    RenderPipeline, RenderPipelineDescriptor, SamplerBindingType, ShaderModule, ShaderModuleDescriptor, ShaderStages,
-    StencilState, TextureFormat, TextureSampleType, TextureViewDimension, VertexAttribute, VertexBufferLayout,
-    VertexFormat, VertexState, VertexStepMode,
+    BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
+    BlendState, BufferBindingType, ColorTargetState, ColorWrites, DepthStencilState, MultisampleState, PrimitiveState,
+    PrimitiveTopology, SamplerBindingType, ShaderStages, StencilState, TextureFormat, TextureSampleType,
+    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode,
+};
 #[cfg(feature = "shader-authoring")]
 use acacia_shader::ShaderVariantSet;
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
@@ -91,7 +93,7 @@ pub enum SpriteTargetSpace {
 }
 
 /// Vertex buffer layout for [`SpriteQuadVertex`].
-pub fn quad_vertex_buffer_layout() -> VertexBufferLayout<'static> {
+pub fn quad_vertex_buffer_layout() -> VertexBufferLayout {
     const ATTRS: &[VertexAttribute] = &[
         VertexAttribute {
             format: VertexFormat::Float32x2,
@@ -104,11 +106,11 @@ pub fn quad_vertex_buffer_layout() -> VertexBufferLayout<'static> {
             shader_location: 1,
         },
     ];
-    VertexBufferLayout {
-        array_stride: std::mem::size_of::<SpriteQuadVertex>() as u64,
-        step_mode: VertexStepMode::Vertex,
-        attributes: ATTRS,
-    }
+    VertexBufferLayout::new(
+        std::mem::size_of::<SpriteQuadVertex>() as u64,
+        VertexStepMode::Vertex,
+        ATTRS.to_vec(),
+    )
 }
 
 /// Resolve the baked sprite package for `color_format`, `alpha_mode` and the
@@ -162,9 +164,8 @@ pub fn compile_sprite_lit_shader(
 
 /// Bind group layout for group 0 (per-frame view uniform).
 pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.render2d.view_bgl"),
-        entries: &[BindGroupLayoutEntry {
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
             binding: 0,
             visibility: ShaderStages::VERTEX | ShaderStages::FRAGMENT,
             ty: BindingType::Buffer {
@@ -173,15 +174,15 @@ pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuErr
                 min_binding_size: None,
             },
             count: None,
-        }],
-    })
+        }])
+        .with_label("acacia.render2d.view_bgl"),
+    )
 }
 
 /// Bind group layout for group 1 (per-atlas texture + sampler).
 pub fn atlas_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.render2d.atlas_bgl"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
@@ -198,8 +199,9 @@ pub fn atlas_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuEr
                 ty: BindingType::Sampler(SamplerBindingType::Filtering),
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label("acacia.render2d.atlas_bgl"),
+    )
 }
 
 /// Bind group layout for group 2 (per-atlas normal-map texture + sampler).
@@ -207,9 +209,8 @@ pub fn atlas_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuEr
 /// variant. Only created when `LightPlugin2D` is installed; the unlit
 /// pipeline does not include this layout.
 pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.render2d.normal_bgl"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
@@ -226,8 +227,9 @@ pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuE
                 ty: BindingType::Sampler(SamplerBindingType::Filtering),
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label("acacia.render2d.normal_bgl"),
+    )
 }
 
 /// Color format used for the `sprite_normal` MRT attachment when the sprite
@@ -240,7 +242,7 @@ pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuE
 /// format that round-trips a signed-normalized 3-component normal with
 /// enough precision, and matches the existing 3D normal-buffer choice at
 /// `crates/acacia-material/src/pbr_features.rs:50`.
-pub const SPRITE_NORMAL_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Rgba16Float;
+pub const SPRITE_NORMAL_FORMAT: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// Blend state for the chosen `AlphaMode`. Mirrors the contract documented in
 /// the plan: premultiplied → `(One, OneMinusSrcAlpha)`; straight → `(SrcAlpha,

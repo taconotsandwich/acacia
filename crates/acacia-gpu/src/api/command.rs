@@ -2,22 +2,13 @@ use std::collections::HashSet;
 use std::num::NonZeroU32;
 use std::ops::Range;
 
-use super::{
-    BindGroup, Buffer, Color, ComputePipeline, Extent3d, Origin3d, QuerySet, RenderPipeline, Texture, TextureAspect,
-    TextureView,
-};
+use acacia_rhi::{AttachmentOps, BufferDataLayout, Color, Extent3d, Origin3d, TextureAspect};
 
-pub use acacia_rhi::{LoadOp, QueryType, StoreOp};
+use super::{BindGroup, Buffer, ComputePipeline, QuerySet, RenderPipeline, Texture, TextureView};
 
 mod pass;
 
 pub use pass::{ComputePass, RenderPass};
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Operations<T> {
-    pub load: LoadOp<T>,
-    pub store: StoreOp,
-}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CommandEncoderDescriptor<'a> {
@@ -43,14 +34,14 @@ pub struct RenderPassColorAttachment<'a> {
     pub view: &'a TextureView,
     pub depth_slice: Option<u32>,
     pub resolve_target: Option<&'a TextureView>,
-    pub ops: Operations<Color>,
+    pub ops: AttachmentOps<Color>,
 }
 
 #[derive(Debug, Clone, Copy)]
 pub struct RenderPassDepthStencilAttachment<'a> {
     pub view: &'a TextureView,
-    pub depth_ops: Option<Operations<f32>>,
-    pub stencil_ops: Option<Operations<u32>>,
+    pub depth_ops: Option<AttachmentOps<f32>>,
+    pub stencil_ops: Option<AttachmentOps<u32>>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -67,30 +58,6 @@ pub struct RenderPassDescriptor<'a> {
 pub struct ComputePassDescriptor<'a> {
     pub label: Option<&'a str>,
     pub timestamp_writes: Option<ComputePassTimestampWrites<'a>>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct QuerySetDescriptor<'a> {
-    pub label: Option<&'a str>,
-    pub ty: QueryType,
-    pub count: u32,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-pub struct TexelCopyBufferLayout {
-    pub offset: u64,
-    pub bytes_per_row: Option<u32>,
-    pub rows_per_image: Option<u32>,
-}
-
-impl TexelCopyBufferLayout {
-    pub(crate) fn to_rhi(self) -> acacia_rhi::BufferDataLayout {
-        acacia_rhi::BufferDataLayout {
-            offset: self.offset,
-            bytes_per_row: self.bytes_per_row,
-            rows_per_image: self.rows_per_image,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -115,14 +82,14 @@ impl TexelCopyTextureInfo<'_> {
 #[derive(Debug, Clone, Copy)]
 pub struct TexelCopyBufferInfo<'a> {
     pub buffer: &'a Buffer,
-    pub layout: TexelCopyBufferLayout,
+    pub layout: BufferDataLayout,
 }
 
 impl TexelCopyBufferInfo<'_> {
     fn to_rhi(self) -> acacia_rhi::BufferTextureCopyView {
         acacia_rhi::BufferTextureCopyView {
             buffer: self.buffer.raw(),
-            layout: self.layout.to_rhi(),
+            layout: self.layout,
         }
     }
 }
@@ -265,10 +232,7 @@ impl CommandEncoder {
                     acacia_rhi::ColorAttachment {
                         view: attachment.view.raw(),
                         resolve_target: attachment.resolve_target.map(TextureView::raw),
-                        ops: acacia_rhi::AttachmentOps {
-                            load: attachment.ops.load,
-                            store: attachment.ops.store,
-                        },
+                        ops: attachment.ops,
                     }
                 })
             })
@@ -278,14 +242,8 @@ impl CommandEncoder {
                 .depth_stencil_attachment
                 .map(|attachment| acacia_rhi::DepthStencilAttachment {
                     view: attachment.view.raw(),
-                    depth_ops: attachment.depth_ops.map(|ops| acacia_rhi::AttachmentOps {
-                        load: ops.load,
-                        store: ops.store,
-                    }),
-                    stencil_ops: attachment.stencil_ops.map(|ops| acacia_rhi::AttachmentOps {
-                        load: ops.load,
-                        store: ops.store,
-                    }),
+                    depth_ops: attachment.depth_ops,
+                    stencil_ops: attachment.stencil_ops,
                 });
         RenderPass {
             encoder: self,
@@ -361,13 +319,13 @@ impl CommandEncoder {
         &mut self,
         destination: TexelCopyTextureInfo<'_>,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) {
         self.resources.retain_texture(destination.texture);
         self.transfer(acacia_rhi::TransferCommand::WriteTexture {
             destination: destination.to_rhi(),
-            layout: layout.to_rhi(),
+            layout,
             size,
             data: data.to_vec().into(),
         });

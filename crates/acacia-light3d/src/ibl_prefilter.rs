@@ -2,11 +2,12 @@
 
 use acacia_core::FilterMode;
 use acacia_ecs::Resource;
-use acacia_gpu::api::{Sampler, Texture, TextureDescriptor, TextureView, TextureViewDescriptor};
-use acacia_gpu::{
-    AddressMode, GpuDevice, GpuError, SamplerDescriptor, TextureDimension, TextureFormat, TextureUsages,
-    TextureViewDimension,
+use acacia_gpu::api::{Sampler, Texture, TextureView};
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::{
+    AddressMode, SamplerDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDimension,
 };
+use acacia_rhi::{TextureDescriptor, TextureViewDescriptor};
 
 pub const PREFILTER_BASE_SIZE: u32 = 128;
 pub const PREFILTER_MIP_COUNT: u32 = 6;
@@ -25,29 +26,29 @@ impl Resource for IblPrefilteredEnv {}
 
 impl IblPrefilteredEnv {
     pub fn new_empty(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        let texture = gpu.create_texture(&TextureDescriptor {
-            label: Some("ibl_prefiltered_env"),
-            size: acacia_gpu::Extent3d {
-                width: PREFILTER_BASE_SIZE,
-                height: PREFILTER_BASE_SIZE,
-                depth_or_array_layers: 6,
-            },
-            mip_level_count: PREFILTER_MIP_COUNT,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba16Float,
-            usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: PREFILTER_BASE_SIZE,
+                    height: PREFILTER_BASE_SIZE,
+                    depth_or_array_layers: 6,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba16Float,
+                TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+            )
+            .with_label("ibl_prefiltered_env")
+            .with_mip_level_count(PREFILTER_MIP_COUNT),
+        )?;
         let view = texture.create_view(&TextureViewDescriptor {
-            label: Some("ibl_prefiltered_env_cube_view"),
+            label: Some("ibl_prefiltered_env_cube_view".into()),
             dimension: Some(TextureViewDimension::Cube),
             array_layer_count: Some(6),
             mip_level_count: Some(PREFILTER_MIP_COUNT),
             ..Default::default()
         });
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("ibl_prefiltered_env_sampler"),
+            label: Some("ibl_prefiltered_env_sampler".into()),
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,

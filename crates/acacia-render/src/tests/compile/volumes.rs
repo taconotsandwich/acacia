@@ -1,6 +1,6 @@
 use super::*;
 use crate::resource::{ResourceSizing, VirtualResourceDesc};
-use acacia_gpu::{TextureDimension, TextureFormat};
+use acacia_rhi::{TextureDimension, TextureFormat};
 
 #[test]
 fn volume_depth_and_dimension_invalidate_the_compiled_graph() {

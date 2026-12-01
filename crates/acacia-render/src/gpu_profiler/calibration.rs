@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
-use acacia_gpu::{BackendId, GpuDevice, TimestampQueryPool, api::CommandEncoderDescriptor};
+use acacia_gpu::{GpuDevice, TimestampQueryPool, api::CommandEncoderDescriptor};
 use acacia_profiler::tracy_gpu::TracyGpuContext;
+use acacia_rhi::BackendId;
 
 pub(super) fn calibrate(gpu: &GpuDevice, period_ns: f32) -> Option<TracyGpuContext> {
     // Tracy has no Metal context kind, and WGPU does not expose the native API

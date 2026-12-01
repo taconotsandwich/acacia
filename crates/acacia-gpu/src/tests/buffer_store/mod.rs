@@ -7,11 +7,7 @@ fn create_buffer() {
     let mut store = BufferStore::new();
     let handle = store.create(
         &gpu,
-        &BufferDescriptor {
-            label: "test",
-            size: 256,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        },
+        &BufferDescriptor::labeled("test", 256, BufferUsages::UNIFORM | BufferUsages::COPY_DST),
     );
     assert!(store.get(handle).is_ok());
 }
@@ -29,14 +25,7 @@ fn create_init_and_write() {
 fn destroy_and_stale_handle() {
     let Some(gpu) = try_init_gpu() else { return };
     let mut store = BufferStore::new();
-    let handle = store.create(
-        &gpu,
-        &BufferDescriptor {
-            label: "temp",
-            size: 64,
-            usage: BufferUsages::STORAGE,
-        },
-    );
+    let handle = store.create(&gpu, &BufferDescriptor::labeled("temp", 64, BufferUsages::STORAGE));
     store.destroy(handle).unwrap();
     assert!(store.get(handle).is_err());
 }

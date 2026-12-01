@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_gpu::BufferUsages;
 use acacia_render::PersistentBuffer;
+use acacia_rhi::BufferUsages;
 
 use super::LightClusterParamsGpu;
 

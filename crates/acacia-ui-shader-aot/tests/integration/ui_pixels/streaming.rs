@@ -1,8 +1,9 @@
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
-use acacia_gpu::{BackendId, GpuDevice, PipelineCache, TextureFormat, TextureHandle};
+use acacia_gpu::{GpuDevice, GpuTextureId, PipelineCache};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::{BackendId, TextureFormat};
 use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawList, UiEffect};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, modes, render, scene};
@@ -51,24 +52,22 @@ struct Frames {
 
 impl Frames {
     /// Submits one frame into a target of its own without waiting for it.
-    fn draw(&mut self, gpu: &GpuDevice, world: &World, feature: &dyn RenderFeature) -> TextureHandle {
+    fn draw(&mut self, gpu: &GpuDevice, world: &World, feature: &dyn RenderFeature) -> GpuTextureId {
         let output = self.textures.create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "ui_streaming_output",
-                size: acacia_gpu::Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
                     width: SIZE,
                     height: SIZE,
                     depth_or_array_layers: 1,
                 },
-                format: FORMAT,
-                usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
-                    | acacia_gpu::TextureUsages::COPY_SRC
-                    | acacia_gpu::TextureUsages::TEXTURE_BINDING,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: acacia_gpu::TextureDimension::D2,
-            },
+                acacia_rhi::TextureDimension::D2,
+                FORMAT,
+                acacia_rhi::TextureUsages::RENDER_ATTACHMENT
+                    | acacia_rhi::TextureUsages::COPY_SRC
+                    | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label("ui_streaming_output"),
         );
         let mut graph = RenderGraph::new(SIZE, SIZE);
         graph.import_texture("ldr", output);

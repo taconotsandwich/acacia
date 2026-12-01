@@ -95,7 +95,7 @@ impl RenderFeature for InstanceProbeFeature {
                                 resource: BindingResource::Buffer(BufferBinding {
                                     buffer: source,
                                     offset: 0,
-                                    size: acacia_gpu::api::BufferSize::new(bytes),
+                                    size: (bytes > 0).then_some(bytes),
                                 }),
                             },
                             whole(1, &readback.buffer),

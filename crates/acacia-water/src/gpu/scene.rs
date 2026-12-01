@@ -4,9 +4,16 @@
 use std::collections::BTreeSet;
 
 use acacia_core::FilterMode;
-use acacia_gpu::api::*;
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePass, ComputePipeline,
+    ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor,
+};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
 use acacia_render::RenderResources;
+use acacia_rhi::{
+    AddressMode, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, SamplerBindingType, SamplerDescriptor,
+    ShaderStages, StorageTextureAccess, TextureFormat, TextureSampleType, TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 /// The copy of the scene colour the water reads.
@@ -50,15 +57,15 @@ impl ScenePipelines {
             count: None,
         };
         let unfilterable = TextureSampleType::Float { filterable: false };
-        let copy_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("water scene copy"),
-            entries: &[
+        let copy_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 texture(0, ShaderStages::COMPUTE, unfilterable),
                 texture(1, ShaderStages::COMPUTE, TextureSampleType::Depth),
                 storage(2, SCENE_COLOR_FORMAT),
                 storage(3, SCENE_DEPTH_FORMAT),
-            ],
-        })?;
+            ])
+            .with_label("water scene copy"),
+        )?;
         let package = library.package(&VariantKey::new("water_scene", BTreeSet::new()))?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("water/scene.wgsl"),
@@ -77,9 +84,8 @@ impl ScenePipelines {
             compilation_options: PipelineCompilationOptions::default(),
             cache: None,
         })?;
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("water scene"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 texture(0, ShaderStages::FRAGMENT, TextureSampleType::Float { filterable: true }),
                 BindGroupLayoutEntry {
                     binding: 1,
@@ -88,10 +94,11 @@ impl ScenePipelines {
                     count: None,
                 },
                 texture(2, ShaderStages::FRAGMENT, unfilterable),
-            ],
-        })?;
+            ])
+            .with_label("water scene"),
+        )?;
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("water scene"),
+            label: Some("water scene".into()),
             address_mode_u: AddressMode::ClampToEdge,
             address_mode_v: AddressMode::ClampToEdge,
             address_mode_w: AddressMode::ClampToEdge,
@@ -152,7 +159,7 @@ impl ScenePipelines {
 }
 
 /// The texture the frame holds as `name`.
-fn texture(resources: &RenderResources<'_>, name: &str) -> Result<TextureHandle, GpuError> {
+fn texture(resources: &RenderResources<'_>, name: &str) -> Result<GpuTextureId, GpuError> {
     resources
         .resource_names
         .get(name)
@@ -163,7 +170,7 @@ fn texture(resources: &RenderResources<'_>, name: &str) -> Result<TextureHandle,
 fn view_entry<'a>(
     binding: u32,
     resources: &'a RenderResources<'_>,
-    handle: TextureHandle,
+    handle: GpuTextureId,
 ) -> Result<BindGroupEntry<'a>, GpuError> {
     Ok(BindGroupEntry {
         binding,

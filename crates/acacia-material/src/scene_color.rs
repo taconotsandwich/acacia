@@ -49,7 +49,7 @@ pub const SCENE_COLOR_MAX_MIPS: u32 = 6;
 /// `rgba16float`, which is a compile-time format. `cs_copy` reads the graph's
 /// hdr texture through a float sampled binding, so any float hdr format still
 /// seeds the pyramid correctly.
-const SCENE_COLOR_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Rgba16Float;
+const SCENE_COLOR_FORMAT: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// Number of pyramid levels for a given snapshot size: the natural full chain,
 /// capped at [`SCENE_COLOR_MAX_MIPS`].
@@ -122,43 +122,43 @@ impl SceneColorTarget {
 
         // COPY_SRC is included for test readback and debug capture; it does
         // not affect how the pyramid is built or sampled.
-        let texture = device.create_texture(&acacia_gpu::api::TextureDescriptor {
-            label: Some("scene_color_pyramid"),
-            size: acacia_gpu::api::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: mip_count,
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-            format: SCENE_COLOR_FORMAT,
-            usage: acacia_gpu::api::TextureUsages::STORAGE_BINDING
-                | acacia_gpu::api::TextureUsages::TEXTURE_BINDING
-                | acacia_gpu::api::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        })?;
+        let texture = device.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                SCENE_COLOR_FORMAT,
+                acacia_rhi::TextureUsages::STORAGE_BINDING
+                    | acacia_rhi::TextureUsages::TEXTURE_BINDING
+                    | acacia_rhi::TextureUsages::COPY_SRC,
+            )
+            .with_label("scene_color_pyramid")
+            .with_mip_level_count(mip_count),
+        )?;
 
         let mip_views: Vec<acacia_gpu::api::TextureView> = (0..mip_count)
             .map(|mip| {
-                texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("scene_color_mip"),
+                texture.create_view(&acacia_rhi::TextureViewDescriptor {
+                    label: Some("scene_color_mip".into()),
                     base_mip_level: mip,
                     mip_level_count: Some(1),
                     ..Default::default()
                 })
             })
             .collect();
-        let full_view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor {
-            label: Some("scene_color_full"),
+        let full_view = texture.create_view(&acacia_rhi::TextureViewDescriptor {
+            label: Some("scene_color_full".into()),
             ..Default::default()
         });
 
-        let sampler = device.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("scene_color_sampler"),
-            address_mode_u: acacia_gpu::api::AddressMode::ClampToEdge,
-            address_mode_v: acacia_gpu::api::AddressMode::ClampToEdge,
-            address_mode_w: acacia_gpu::api::AddressMode::ClampToEdge,
+        let sampler = device.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("scene_color_sampler".into()),
+            address_mode_u: acacia_rhi::AddressMode::ClampToEdge,
+            address_mode_v: acacia_rhi::AddressMode::ClampToEdge,
+            address_mode_w: acacia_rhi::AddressMode::ClampToEdge,
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             mipmap_filter: acacia_core::FilterMode::Linear,
@@ -197,7 +197,7 @@ impl SceneColorTarget {
         let params_buffer = device.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("scene_color_params"),
             contents: bytemuck::bytes_of(&params),
-            usage: acacia_gpu::api::BufferUsages::UNIFORM,
+            usage: acacia_rhi::BufferUsages::UNIFORM,
         })?;
 
         Ok(Self {
@@ -405,7 +405,7 @@ impl RenderFeature for SceneColorCopyFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         graph.add_compute_pass("scene_color_copy", |b| {
             let scene = b.read_scene_color();
-            b.write_buffer(SCENE_COLOR_READY, acacia_gpu::api::BufferUsages::STORAGE, 4);
+            b.write_buffer(SCENE_COLOR_READY, acacia_rhi::BufferUsages::STORAGE, 4);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let Some(draw_lists) = world.get_resource::<DrawLists>() else {
                     return;

@@ -35,7 +35,7 @@ fn sprite_batches_stop_at_sort_boundaries_for_contributor_interleaving() {
 
 #[test]
 fn a_3d_view_depth_tests_its_sprites_at_every_sample_count() {
-    use acacia_gpu::api::TextureFormat;
+    use acacia_rhi::TextureFormat;
     use acacia_render::{
         CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace,
     };

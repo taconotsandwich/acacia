@@ -5,10 +5,10 @@ use std::task::{Poll, Waker};
 use acacia_app::ColorSpace;
 use acacia_rhi::{
     CompositeAlphaMode, ObjectHandle, PresentMode, SharedSurfaceTarget, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, TextureUsages, WindowSurfaceTarget,
+    SurfaceDescriptor, TextureFormat, TextureUsages, WindowSurfaceTarget,
 };
 
-use crate::api::{Texture, TextureFormat};
+use crate::api::Texture;
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 

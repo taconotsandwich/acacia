@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::pass::PassKind;
 
 fn default_feature() -> GpuCullFeature {
@@ -141,7 +141,7 @@ fn upload_comes_before_cull_in_compiled_graph() {
     feature.build(&mut graph, &world);
 
     // Add a consumer so the passes are not dead-eliminated, plus an output.
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("consumer", |b| {
         b.read_buffer("indirect_args");
         b.read_buffer("visible_instances");
@@ -217,7 +217,7 @@ fn compile_rejects_unconsumed_cull_outputs() {
     feature.build(&mut graph, &world);
 
     // Set up an output that does NOT consume indirect_args or visible_instances.
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("unrelated", |b| {
         b.write_to("swap");
     });

@@ -16,6 +16,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-light3d = { path = "../acacia-light3d", default-features = false }
 acacia-line = { path = "../acacia-line", default-features = false }

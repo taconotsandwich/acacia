@@ -117,7 +117,7 @@ fn execute_single_dispatch(
             } else {
                 Vec::new()
             };
-            let desc = ComputePipelineDescriptor {
+            let desc = CachedComputePipelineDesc {
                 label: "compute_dispatch",
                 layout: &layout,
                 shader: plan.module,
@@ -185,10 +185,10 @@ fn execute_single_dispatch(
 }
 
 struct DispatchPlan {
-    module: crate::ShaderModuleHandle,
+    module: GpuShaderModuleId,
     kernel_name: String,
-    bind_group_layout: Option<BindGroupLayoutHandle>,
-    pipeline: Option<crate::ComputePipelineHandle>,
+    bind_group_layout: Option<GpuBindGroupLayoutId>,
+    pipeline: Option<GpuComputePipelineId>,
     storage_buffers: Vec<ResolvedStorageBuffer>,
     uniform_buffers: Vec<ResolvedUniformBuffer>,
     textures: Vec<ResolvedTexture>,
@@ -205,18 +205,19 @@ impl DispatchPlan {
 struct ResolvedStorageBuffer {
     binding: u32,
     read_only: bool,
-    buffer: BufferHandle,
+    buffer: GpuBufferId,
 }
 
 struct ResolvedUniformBuffer {
     binding: u32,
-    buffer: BufferHandle,
+    buffer: GpuBufferId,
 }
 
 struct ResolvedTexture {
     binding: u32,
-    sample_type: ComputeTextureSampleType,
-    texture: TextureHandle,
+    name: String,
+    sample_type: TextureSampleClass,
+    texture: GpuTextureId,
 }
 
 fn build_dispatch_plan(
@@ -254,7 +255,11 @@ fn build_dispatch_plan(
                 name: layout.name.clone(),
             });
         };
-        let handle: Handle<ComputeBufferEntry> = Handle::from_bits(*bits);
+        let Some(handle) = Handle::<ComputeBufferEntry>::from_bits(*bits) else {
+            return Err(ComputeDispatchError::InvalidBufferHandle {
+                name: layout.name.clone(),
+            });
+        };
         let Some(buffer) = compute_buffers.ensure_gpu_buffer(handle, gpu, buffer_store) else {
             return Err(ComputeDispatchError::InvalidBufferHandle {
                 name: layout.name.clone(),
@@ -294,7 +299,11 @@ fn build_dispatch_plan(
                 name: layout.name.clone(),
             });
         };
-        let handle: Handle<RuntimeTexture> = Handle::from_bits(*bits);
+        let Some(handle) = Handle::<RuntimeTexture>::from_bits(*bits) else {
+            return Err(ComputeDispatchError::InvalidTextureHandle {
+                name: layout.name.clone(),
+            });
+        };
         let Some(texture) = runtime_textures.ensure_gpu_texture(handle, gpu, texture_store) else {
             return Err(ComputeDispatchError::InvalidTextureHandle {
                 name: layout.name.clone(),
@@ -302,6 +311,7 @@ fn build_dispatch_plan(
         };
         textures.push(ResolvedTexture {
             binding: layout.binding,
+            name: layout.name.clone(),
             sample_type: layout.sample_type,
             texture,
         });
@@ -322,7 +332,7 @@ fn ensure_uniform_buffer(
     entry: &mut ComputeShaderEntry,
     gpu: &GpuDevice,
     buffer_store: &mut BufferStore,
-) -> Result<Option<BufferHandle>, ComputeDispatchError> {
+) -> Result<Option<GpuBufferId>, ComputeDispatchError> {
     if entry.uniform_layouts.is_empty() {
         return Ok(None);
     }
@@ -353,7 +363,7 @@ fn create_compute_bind_group_layout(
     bind_groups: &mut BindGroupStore,
     gpu: &GpuDevice,
     plan: &DispatchPlan,
-) -> Result<BindGroupLayoutHandle, ComputeDispatchError> {
+) -> Result<GpuBindGroupLayoutId, ComputeDispatchError> {
     let mut entries = Vec::with_capacity(
         plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len(),
     );
@@ -388,7 +398,7 @@ fn create_compute_bind_group_layout(
             binding: texture.binding,
             visibility: ShaderStages::COMPUTE,
             ty: BindingType::Texture {
-                sample_type: texture_sample_type(texture.sample_type),
+                sample_type: texture_sample_type(&texture.name, texture.sample_type)?,
                 view_dimension: TextureViewDimension::D2,
                 multisampled: false,
             },
@@ -399,52 +409,49 @@ fn create_compute_bind_group_layout(
     ensure_unique_bindings(entries.iter().map(|entry| entry.binding))?;
     Ok(bind_groups.create_layout(
         gpu,
-        &BindGroupLayoutDescriptor {
-            label: Some("compute_dispatch"),
-            entries: &entries,
-        },
+        &BindGroupLayoutDescriptor::new(entries).with_label("compute_dispatch"),
     ))
 }
 
 fn create_compute_bind_group(
     bind_groups: &mut BindGroupStore,
     gpu: &GpuDevice,
-    layout: BindGroupLayoutHandle,
+    layout: GpuBindGroupLayoutId,
     plan: &DispatchPlan,
     buffer_store: &BufferStore,
     texture_store: &TextureStore,
     sampler_cache: &SamplerCache,
-) -> Result<crate::BindGroupHandle, ComputeDispatchError> {
+) -> Result<GpuBindGroupId, ComputeDispatchError> {
     let mut entries = Vec::with_capacity(
         plan.storage_buffers.len() + plan.uniform_buffers.len() + plan.textures.len(),
     );
     for uniform in &plan.uniform_buffers {
-        entries.push(BindGroupEntry::Buffer {
+        entries.push(CachedBindGroupEntry::Buffer {
             binding: uniform.binding,
             handle: uniform.buffer,
         });
     }
     for storage in &plan.storage_buffers {
-        entries.push(BindGroupEntry::Buffer {
+        entries.push(CachedBindGroupEntry::Buffer {
             binding: storage.binding,
             handle: storage.buffer,
         });
     }
     for texture in &plan.textures {
-        entries.push(BindGroupEntry::TextureView {
+        entries.push(CachedBindGroupEntry::TextureView {
             binding: texture.binding,
             handle: texture.texture,
         });
     }
     entries.sort_by_key(|entry| match entry {
-        BindGroupEntry::Buffer { binding, .. }
-        | BindGroupEntry::TextureView { binding, .. }
-        | BindGroupEntry::Sampler { binding, .. } => *binding,
+        CachedBindGroupEntry::Buffer { binding, .. }
+        | CachedBindGroupEntry::TextureView { binding, .. }
+        | CachedBindGroupEntry::Sampler { binding, .. } => *binding,
     });
     ensure_unique_bindings(entries.iter().map(|entry| match entry {
-        BindGroupEntry::Buffer { binding, .. }
-        | BindGroupEntry::TextureView { binding, .. }
-        | BindGroupEntry::Sampler { binding, .. } => *binding,
+        CachedBindGroupEntry::Buffer { binding, .. }
+        | CachedBindGroupEntry::TextureView { binding, .. }
+        | CachedBindGroupEntry::Sampler { binding, .. } => *binding,
     }))?;
     bind_groups
         .create_group(
@@ -458,11 +465,15 @@ fn create_compute_bind_group(
         .map_err(ComputeDispatchError::Gpu)
 }
 
-fn texture_sample_type(sample_type: ComputeTextureSampleType) -> TextureSampleType {
+fn texture_sample_type(name: &str, sample_type: TextureSampleClass) -> Result<TextureSampleType, ComputeDispatchError> {
     match sample_type {
-        ComputeTextureSampleType::Float => TextureSampleType::Float { filterable: false },
-        ComputeTextureSampleType::Uint => TextureSampleType::Uint,
-        ComputeTextureSampleType::Sint => TextureSampleType::Sint,
+        TextureSampleClass::Float => Ok(TextureSampleType::Float { filterable: false }),
+        TextureSampleClass::Uint => Ok(TextureSampleType::Uint),
+        TextureSampleClass::Sint => Ok(TextureSampleType::Sint),
+        TextureSampleClass::Depth => Err(ComputeDispatchError::UnsupportedBinding {
+            name: name.to_string(),
+            reason: "depth textures cannot bind as non-filtering float compute textures".to_string(),
+        }),
     }
 }
 

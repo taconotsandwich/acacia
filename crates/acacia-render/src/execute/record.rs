@@ -2,11 +2,11 @@ use acacia_ecs::World;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureStore,
     api::{
-        CommandBuffer, CommandEncoderDescriptor, ComputePassDescriptor, LoadOp, Operations, RenderPassColorAttachment,
-        RenderPassDepthStencilAttachment, RenderPassDescriptor, StoreOp, TextureView, TextureViewDescriptor,
-        TextureViewDimension,
+        CommandBuffer, CommandEncoderDescriptor, ComputePassDescriptor, RenderPassColorAttachment,
+        RenderPassDepthStencilAttachment, RenderPassDescriptor, TextureView,
     },
 };
+use acacia_rhi::{AttachmentOps, LoadOp, StoreOp, TextureViewDescriptor, TextureViewDimension};
 use smallvec::SmallVec;
 
 use crate::allocator::{PhysicalResource, ResourceAllocations};
@@ -59,14 +59,14 @@ impl PassJob {
 struct ColorAttachmentPlan {
     view_index: usize,
     resolve_index: Option<usize>,
-    load: LoadOp<acacia_gpu::Color>,
+    load: LoadOp<acacia_rhi::Color>,
     store: StoreOp,
 }
 
 struct DepthAttachmentPlan {
     view_index: usize,
     load: LoadOp<f32>,
-    stencil_ops: Option<Operations<u32>>,
+    stencil_ops: Option<AttachmentOps<u32>>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -261,7 +261,7 @@ fn record_render_pass(
                 view: &attachment_views[plan.view_index],
                 depth_slice: None,
                 resolve_target: plan.resolve_index.map(|index| &attachment_views[index]),
-                ops: Operations {
+                ops: AttachmentOps {
                     load: plan.load,
                     store: plan.store,
                 },
@@ -300,7 +300,7 @@ fn record_render_pass(
         Some(DepthAttachmentPlan {
             view_index,
             load: graph.depth_load(pass_id, resource_id),
-            stencil_ops: pass_desc.stencil_config.as_ref().map(|config| Operations {
+            stencil_ops: pass_desc.stencil_config.as_ref().map(|config| AttachmentOps {
                 load: config.load,
                 store: config.store,
             }),
@@ -308,7 +308,7 @@ fn record_render_pass(
     });
     let depth_attachment = depth_plan.as_ref().map(|plan| RenderPassDepthStencilAttachment {
         view: &depth_views[plan.view_index],
-        depth_ops: Some(Operations {
+        depth_ops: Some(AttachmentOps {
             load: plan.load,
             store: StoreOp::Store,
         }),

@@ -195,17 +195,17 @@ impl Readback {
         let mut levels = Vec::new();
         for mip in 0..PREFILTER_MIP_COUNT {
             let edge = PREFILTER_BASE_SIZE >> mip;
-            let row = (edge * 8).div_ceil(acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT)
-                * acacia_gpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+            let row = (edge * 8).div_ceil(acacia_rhi::COPY_BYTES_PER_ROW_ALIGNMENT)
+                * acacia_rhi::COPY_BYTES_PER_ROW_ALIGNMENT;
             levels.push((mip, edge, row, size));
             size += u64::from(row) * u64::from(edge) * 6;
         }
         let staging = gpu
-            .create_buffer(&api::BufferDescriptor {
-                label: Some("reflection bake readback"),
+            .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+                "reflection bake readback",
                 size,
-                usage: api::BufferUsages::COPY_DST | api::BufferUsages::MAP_READ,
-            })
+                acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::MAP_READ,
+            ))
             .map_err(|error| error.to_string())?;
         let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
             label: Some("reflection bake readback"),
@@ -215,18 +215,18 @@ impl Readback {
                 api::TexelCopyTextureInfo {
                     texture: &image.texture,
                     mip_level: mip,
-                    origin: api::Origin3d::default(),
-                    aspect: api::TextureAspect::All,
+                    origin: acacia_rhi::Origin3d::default(),
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 api::TexelCopyBufferInfo {
                     buffer: &staging,
-                    layout: api::TexelCopyBufferLayout {
+                    layout: acacia_rhi::BufferDataLayout {
                         offset,
                         bytes_per_row: Some(row),
                         rows_per_image: Some(edge),
                     },
                 },
-                api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: edge,
                     height: edge,
                     depth_or_array_layers: 6,

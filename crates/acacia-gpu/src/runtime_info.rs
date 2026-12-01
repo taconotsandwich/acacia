@@ -1,6 +1,8 @@
 use acacia_ecs::Resource;
 
-use crate::{AdapterInfo, GpuDevice, LinkedBackend, SelectionAttempt, SelectionDiagnostics};
+use acacia_rhi::AdapterInfo;
+
+use crate::{GpuDevice, LinkedBackend, SelectionAttempt, SelectionDiagnostics};
 
 /// Immutable facts captured when Acacia selects and opens the graphics device.
 ///

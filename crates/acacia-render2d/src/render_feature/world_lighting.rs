@@ -1,11 +1,15 @@
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, GpuError, api::*};
+use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource};
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::RenderResources;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages, TextureSampleType,
+    TextureViewDimension,
+};
 
 pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.render2d.world_lighting"),
-        entries: &[
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
@@ -26,8 +30,9 @@ pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
                 },
                 count: None,
             },
-        ],
-    })
+        ])
+        .with_label("acacia.render2d.world_lighting"),
+    )
 }
 
 pub(crate) fn bind(world: &World, resources: &RenderResources<'_>, layout: &BindGroupLayout) -> Option<BindGroup> {

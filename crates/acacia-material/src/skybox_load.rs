@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acacia_core::AssetState;
 use acacia_core::TextureColorSpace;
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{BindGroupStore, GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{BindGroupStore, GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::RenderTargetSettings;
@@ -23,7 +23,7 @@ pub struct SkyboxLoadState {
     /// The last complete payload processed, including a rejected payload.
     applied_for: Option<SkyCubemapSource>,
     applied_images: Option<[Arc<Texture>; 6]>,
-    built_cubemap: Option<TextureHandle>,
+    built_cubemap: Option<GpuTextureId>,
     failed_faces: u8,
 }
 
@@ -134,9 +134,9 @@ pub fn load_skybox_cubemap(world: &mut World) {
             let cube_view = textures
                 .texture(cubemap)
                 .expect("cubemap texture just created")
-                .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                    label: Some("skybox_cube_view"),
-                    dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
+                .create_view(&acacia_rhi::TextureViewDescriptor {
+                    label: Some("skybox_cube_view".into()),
+                    dimension: Some(acacia_rhi::TextureViewDimension::Cube),
                     array_layer_count: Some(6),
                     ..Default::default()
                 });
@@ -208,7 +208,7 @@ fn clear_owned_sky(world: &mut World) {
     world.remove_resource::<SkyboxPipelineRes>();
     if world
         .get_resource::<Skybox>()
-        .is_some_and(|skybox| skybox.enabled || skybox.cubemap != TextureHandle::PLACEHOLDER)
+        .is_some_and(|skybox| skybox.enabled || skybox.cubemap != GpuTextureId::PLACEHOLDER)
     {
         world.insert_resource(Skybox::default());
     }
@@ -272,10 +272,10 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> 
 /// Create a 6-layer cube texture from validated face images and upload every
 /// face's mip chain. Returns `None` when the device lacks the compressed
 /// format the faces use.
-fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[&Texture; 6]) -> Option<TextureHandle> {
+fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[&Texture; 6]) -> Option<GpuTextureId> {
     let first = faces[0];
     let format = image_wgpu_format(first.format, TextureColorSpace::Srgb);
-    let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -285,20 +285,20 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
 
     let label = format!("skybox_cubemap_{}x{}", first.width, first.height);
     let texture = gpu
-        .create_texture(&acacia_gpu::api::TextureDescriptor {
-            label: Some(&label),
-            size: acacia_gpu::api::Extent3d {
-                width: first.width,
-                height: first.height,
-                depth_or_array_layers: 6,
-            },
-            format,
-            usage: required_usages,
-            mip_level_count: first.mip_count(),
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: first.width,
+                    height: first.height,
+                    depth_or_array_layers: 6,
+                },
+                acacia_rhi::TextureDimension::D2,
+                format,
+                required_usages,
+            )
+            .with_label(&label)
+            .with_mip_level_count(first.mip_count()),
+        )
         .ok()?;
     let handle = textures.import_external(&texture, format, texture.size(), 1);
 
@@ -311,7 +311,7 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
                 // block-aligned extent or wgpu rejects the copy; `physical_extent`
                 // is a no-op for uncompressed formats.
                 let (copy_width, copy_height) = face.format.physical_extent(mip.width, mip.height);
-                let extent = acacia_gpu::api::Extent3d {
+                let extent = acacia_rhi::Extent3d {
                     width: copy_width,
                     height: copy_height,
                     depth_or_array_layers: 1,
@@ -320,15 +320,15 @@ fn build_cubemap_texture(gpu: &GpuDevice, textures: &mut TextureStore, faces: &[
                     acacia_gpu::api::TexelCopyTextureInfo {
                         texture,
                         mip_level: level,
-                        origin: acacia_gpu::api::Origin3d {
+                        origin: acacia_rhi::Origin3d {
                             x: 0,
                             y: 0,
                             z: face_index as u32,
                         },
-                        aspect: acacia_gpu::api::TextureAspect::All,
+                        aspect: acacia_rhi::TextureAspect::All,
                     },
                     mip.data,
-                    acacia_gpu::api::TexelCopyBufferLayout {
+                    acacia_rhi::BufferDataLayout {
                         offset: 0,
                         bytes_per_row: Some(face.format.bytes_per_row(mip.width)),
                         rows_per_image: Some(face.format.rows_per_image(mip.height)),

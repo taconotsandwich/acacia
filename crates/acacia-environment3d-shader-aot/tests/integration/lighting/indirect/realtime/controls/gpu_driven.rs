@@ -68,10 +68,10 @@ fn generic_matrices(records: &[InstanceData], config: Config, phase: &str) {
 }
 
 fn check_gpu_driven_default(gpu: &GpuDevice) {
-    let required = acacia_gpu::api::GraphicsFeatures::MULTI_DRAW_INDIRECT
-        | acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+    let required = acacia_rhi::GraphicsFeatures::MULTI_DRAW_INDIRECT
+        | acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+        | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+        | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
     if !gpu.features().contains(required) {
         eprintln!("retained-default GPU-driven control: required batch capabilities unavailable");
         return;

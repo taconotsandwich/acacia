@@ -1,8 +1,8 @@
 fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
     let backend = match gpu.backend().id {
-        acacia_gpu::BackendId::METAL => acacia_core::ShaderBackend::Metal,
-        acacia_gpu::BackendId::VULKAN => acacia_core::ShaderBackend::Ash,
-        acacia_gpu::BackendId::WGPU => acacia_core::ShaderBackend::Wgpu,
+        acacia_rhi::BackendId::METAL => acacia_core::ShaderBackend::Metal,
+        acacia_rhi::BackendId::VULKAN => acacia_core::ShaderBackend::Ash,
+        acacia_rhi::BackendId::WGPU => acacia_core::ShaderBackend::Wgpu,
         backend => panic!("unsupported fixture backend: {backend:?}"),
     };
     let library = acacia_shader_aot::build_shader_library(

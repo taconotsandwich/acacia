@@ -21,11 +21,10 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Phase, Resource};
-use acacia_gpu::api::{
-    BindGroup, BindGroupLayout, BufferUsages, Sampler, SamplerDescriptor, ShaderModule, TextureFormat,
-};
+use acacia_gpu::api::{BindGroup, BindGroupLayout, Sampler, ShaderModule};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
 use acacia_render::target_settings::RenderTargetSettings;
+use acacia_rhi::{BufferUsages, SamplerDescriptor, TextureFormat};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::Zeroable;
 
@@ -134,7 +133,7 @@ impl TerrainRenderResources {
             settings.depth_format,
         )?;
         let linear_sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("acacia.terrain.linear_sampler"),
+            label: Some("acacia.terrain.linear_sampler".into()),
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             mipmap_filter: acacia_core::FilterMode::Linear,

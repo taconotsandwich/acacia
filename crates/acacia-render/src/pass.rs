@@ -1,5 +1,5 @@
 use crate::resource::VirtualResourceId;
-use acacia_gpu::{Color, Extent3d, LoadOp, StoreOp};
+use acacia_rhi::{Color, Extent3d, LoadOp, StoreOp};
 
 /// Index into `RenderGraph::passes`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::{AddressSpace, PowerClass};
+use acacia_rhi::{AddressSpace, PowerClass};
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 #[test]

@@ -13,7 +13,7 @@ fn add_volumetric_integrate_pass(
         builder.read_buffer("froxel_grid");
         builder.write_volume(
             "volumetric_volume",
-            acacia_gpu::TextureFormat::Rgba16Float,
+            acacia_rhi::TextureFormat::Rgba16Float,
             ResourceSizing::Fixed {
                 width: grid_size[0],
                 height: grid_size[1],

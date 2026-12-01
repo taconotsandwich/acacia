@@ -338,11 +338,11 @@ impl TerrainGpuStorage {
         // exists yet.
         let needs_realloc = self.slot_map_buffer.is_none() || self.slot_map_grid_size != grid_size;
         if needs_realloc {
-            self.slot_map_buffer = Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-                label: Some("acacia.terrain.slot_map"),
-                size: needed_bytes as u64,
-                usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            })?);
+            self.slot_map_buffer = Some(gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+                "acacia.terrain.slot_map",
+                needed_bytes as u64,
+                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+            ))?);
             self.slot_map_grid_size = grid_size;
             self.slot_map_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
         }
@@ -413,11 +413,11 @@ impl TerrainGpuStorage {
         if !needs_realloc {
             return Ok(false);
         }
-        let buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-            label: Some("acacia.terrain.hole_mask"),
-            size: needed_bytes,
-            usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-        })?;
+        let buffer = gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            "acacia.terrain.hole_mask",
+            needed_bytes,
+            acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+        ))?;
         // Zero-fill so every slot starts with "no holes". Subsequent
         // tile uploads overwrite the slot's word-range via
         // `write_hole_mask_slot`. Without this, an unloaded slot

@@ -4,9 +4,18 @@
 use std::collections::BTreeSet;
 
 use acacia_core::FilterMode;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, ComputePass,
+    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler,
+    ShaderModuleDescriptor, Texture, TextureView,
+};
 use acacia_gpu::{GpuDevice, GpuError, TextureStore};
 use acacia_light3d::{IblFilter, IblFilterTargets, IblPrefilteredEnv, PREFILTER_BASE_SIZE};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
+    Extent3d, SamplerBindingType, SamplerDescriptor, ShaderStages, StorageTextureAccess, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureSampleType, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::clouds::CloudCapture;
@@ -71,38 +80,37 @@ pub(super) struct CaptureGpu {
 impl CaptureGpu {
     /// The capture and the filtered lighting it produces.
     pub(super) fn new(gpu: &GpuDevice, library: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let atmosphere_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("environment capture atmosphere"),
-            entries: &[
+        let atmosphere_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 uniform_entry(0),
                 uniform_entry(1),
                 texture_entry(2, TextureViewDimension::D2),
                 texture_entry(3, TextureViewDimension::D2),
                 sampler_entry(4),
                 faces_entry(5),
-            ],
-        })?;
-        let cubemap_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("environment capture cubemap"),
-            entries: &[
+            ])
+            .with_label("environment capture atmosphere"),
+        )?;
+        let cubemap_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 uniform_entry(0),
                 texture_entry(1, TextureViewDimension::Cube),
                 sampler_entry(2),
                 faces_entry(3),
-            ],
-        })?;
-        let black_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("environment capture black"),
-            entries: &[faces_entry(3)],
-        })?;
+            ])
+            .with_label("environment capture cubemap"),
+        )?;
+        let black_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![faces_entry(3)]).with_label("environment capture black"),
+        )?;
         let tables_sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("environment capture tables"),
+            label: Some("environment capture tables".into()),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             ..Default::default()
         })?;
         let cubemap_sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("environment capture cubemap"),
+            label: Some("environment capture cubemap".into()),
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,
             mipmap_filter: FilterMode::Linear,
@@ -113,7 +121,7 @@ impl CaptureGpu {
         let faces = capture_faces(&cube);
         let clear_faces = capture_faces(&clear);
         let cube_view = cube.create_view(&TextureViewDescriptor {
-            label: Some("environment capture cube"),
+            label: Some("environment capture cube".into()),
             dimension: Some(TextureViewDimension::Cube),
             array_layer_count: Some(6),
             ..Default::default()
@@ -280,25 +288,24 @@ impl CaptureGpu {
 }
 
 fn capture_texture(gpu: &GpuDevice, label: &str) -> Result<Texture, GpuError> {
-    gpu.create_texture(&TextureDescriptor {
-        label: Some(label),
-        size: Extent3d {
-            width: CAPTURE_SIZE,
-            height: CAPTURE_SIZE,
-            depth_or_array_layers: 6,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format: TextureFormat::Rgba16Float,
-        usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &TextureDescriptor::new(
+            Extent3d {
+                width: CAPTURE_SIZE,
+                height: CAPTURE_SIZE,
+                depth_or_array_layers: 6,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba16Float,
+            TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+        )
+        .with_label(label),
+    )
 }
 
 fn capture_faces(cube: &Texture) -> TextureView {
     cube.create_view(&TextureViewDescriptor {
-        label: Some("environment capture faces"),
+        label: Some("environment capture faces".into()),
         dimension: Some(TextureViewDimension::D2Array),
         array_layer_count: Some(6),
         ..Default::default()
@@ -306,11 +313,11 @@ fn capture_faces(cube: &Texture) -> TextureView {
 }
 
 fn uniform_buffer(gpu: &GpuDevice, label: &str, size: usize) -> Result<Buffer, GpuError> {
-    gpu.create_buffer(&BufferDescriptor {
-        label: Some(label),
-        size: size as u64,
-        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-    })
+    gpu.create_buffer(&BufferDescriptor::labeled(
+        label,
+        size as u64,
+        BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+    ))
 }
 
 fn uniform_entry(binding: u32) -> BindGroupLayoutEntry {

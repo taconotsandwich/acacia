@@ -1,4 +1,4 @@
-use acacia_gpu::{DeviceClass, PhysicalDeviceId};
+use acacia_rhi::{DeviceClass, PhysicalDeviceId};
 use serde::{Deserialize, Serialize};
 
 use crate::{CapabilityProbeFacts, CapabilityProbeLease, QuadrantReadbackObservation, ResizeReadbackObservation};

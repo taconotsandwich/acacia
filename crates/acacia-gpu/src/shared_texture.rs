@@ -1,12 +1,8 @@
 //! Textures whose memory a device in another process maps.
 
-use acacia_rhi::{MemoryIntent, SharedTextureMemory, TextureHandle};
+use acacia_rhi::{SharedTextureMemory, TextureDescriptor, TextureHandle};
 
-use crate::{
-    api::{Texture, TextureDescriptor},
-    device::GpuDevice,
-    error::GpuError,
-};
+use crate::{api::Texture, device::GpuDevice, error::GpuError};
 
 impl GpuDevice {
     /// Creates a texture whose memory a device in another process can import, and that memory
@@ -17,12 +13,9 @@ impl GpuDevice {
     /// of it. A backend that cannot share textures answers [`acacia_rhi::RhiError::Unsupported`].
     pub fn create_shared_texture(
         &self,
-        descriptor: &TextureDescriptor<'_>,
+        descriptor: &TextureDescriptor,
     ) -> Result<(Texture, SharedTextureMemory), GpuError> {
-        let (raw, memory) = self.checked(
-            self.raw_device()
-                .create_shared_texture(&descriptor.to_rhi(MemoryIntent::GpuOnly)),
-        )?;
+        let (raw, memory) = self.checked(self.raw_device().create_shared_texture(descriptor))?;
         Ok((self.shared_texture(raw, descriptor), memory))
     }
 
@@ -30,17 +23,14 @@ impl GpuDevice {
     /// descriptor. Memory another adapter or driver exported is refused.
     pub fn import_shared_texture(
         &self,
-        descriptor: &TextureDescriptor<'_>,
+        descriptor: &TextureDescriptor,
         memory: SharedTextureMemory,
     ) -> Result<Texture, GpuError> {
-        let raw = self.checked(
-            self.raw_device()
-                .import_shared_texture(&descriptor.to_rhi(MemoryIntent::GpuOnly), memory),
-        )?;
+        let raw = self.checked(self.raw_device().import_shared_texture(descriptor, memory))?;
         Ok(self.shared_texture(raw, descriptor))
     }
 
-    fn shared_texture(&self, raw: TextureHandle, descriptor: &TextureDescriptor<'_>) -> Texture {
+    fn shared_texture(&self, raw: TextureHandle, descriptor: &TextureDescriptor) -> Texture {
         Texture::new(
             raw,
             self.raw_device().clone(),

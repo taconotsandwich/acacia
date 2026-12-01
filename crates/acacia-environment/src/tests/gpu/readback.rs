@@ -1,5 +1,8 @@
 use super::*;
 
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
+use acacia_rhi::{BufferDataLayout, BufferDescriptor, BufferUsages, Origin3d, TextureAspect, TextureFormat};
+
 pub(super) fn read_texture_rgba(gpu: &GpuDevice, texture: &Texture, mip_level: u32, size: Extent3d) -> Vec<Vec4> {
     let texel_bytes = match texture.format() {
         TextureFormat::Rgba16Float => 8,
@@ -30,11 +33,11 @@ pub(crate) fn read_texture_bytes(
 ) -> Vec<u8> {
     let row_bytes = (size.width * texel_bytes).div_ceil(256) * 256;
     let staging = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("environment readback"),
-            size: u64::from(row_bytes * size.height * size.depth_or_array_layers),
-            usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "environment readback",
+            u64::from(row_bytes * size.height * size.depth_or_array_layers),
+            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        ))
         .expect("readback buffer");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor::default());
     encoder.copy_texture_to_buffer(
@@ -46,7 +49,7 @@ pub(crate) fn read_texture_bytes(
         },
         TexelCopyBufferInfo {
             buffer: &staging,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(row_bytes),
                 rows_per_image: Some(size.height),

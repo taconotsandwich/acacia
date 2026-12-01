@@ -9,7 +9,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
-acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-rhi = { path = "../acacia-rhi" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true

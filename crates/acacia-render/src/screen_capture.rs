@@ -1,8 +1,7 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::Texture;
-use acacia_gpu::{
-    GpuDevice, ReadbackHandle, ReadbackRegistry, ReadbackStatus, TextureFormat, TextureStore, TextureUsages,
-};
+use acacia_gpu::{GpuDevice, ReadbackHandle, ReadbackRegistry, ReadbackStatus, TextureStore};
+use acacia_rhi::{TextureFormat, TextureUsages};
 
 use crate::frame_target::FrameTarget;
 

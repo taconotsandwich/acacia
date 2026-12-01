@@ -135,7 +135,7 @@ fn draw_at(gpu: &acacia_gpu::GpuDevice, markup: &str, scale_factor: f64) -> Vec<
     render_configured(
         gpu,
         list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         |world| {
             world.insert_resource(entries);
@@ -283,7 +283,7 @@ fn a_centred_planar_picture_starts_and_ends_on_one_column_on_every_row() {
     let pixels = render_configured(
         &gpu,
         list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         |world| {
             world.insert_resource(entries);

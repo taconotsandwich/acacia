@@ -1,5 +1,5 @@
 use super::*;
-use crate::VertexFormat;
+use crate::MeshVertexAttributes;
 use acacia_core::Aabb3D;
 use glam::Vec3;
 
@@ -13,7 +13,7 @@ fn dummy_mesh() -> Mesh {
         tangents: Vec::new(),
         indices: vec![0],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     }
 }
@@ -53,7 +53,7 @@ fn grid_mesh(n: usize) -> Mesh {
         tangents: Vec::new(),
         indices,
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
-        vertex_format: VertexFormat::PositionNormalUv,
+        vertex_format: MeshVertexAttributes::PositionNormalUv,
         lods: Vec::new(),
     }
 }
@@ -155,7 +155,7 @@ fn dummy_triangle() -> Mesh {
         tangents: Vec::new(),
         indices: vec![0, 1, 2],
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::new(1.0, 0.0, 1.0)),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     }
 }

@@ -9,16 +9,19 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use acacia_core::FilterMode;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferSize, ColorTargetState, Extent3d,
-    FragmentState, Origin3d, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline,
-    RenderPipelineDescriptor, Sampler, SamplerDescriptor, ShaderModule, ShaderModuleDescriptor, TexelCopyBufferLayout,
-    TexelCopyTextureInfo, Texture, TextureAspect, TextureDescriptor, TextureSampleType, TextureView,
-    TextureViewDescriptor, TextureViewDimension, VertexState,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, BufferBinding, FragmentState,
+    PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
+    Sampler, ShaderModule, ShaderModuleDescriptor, TexelCopyTextureInfo, Texture, TextureView, VertexState,
 };
-use acacia_gpu::{
-    AddressMode, BufferUsages, ColorWrites, GpuDevice, GpuDeviceId, GpuError, MultisampleState, PrimitiveState,
-    ShaderStages, StreamedBuffer, StreamedBuffers, TextureDimension, TextureFormat, TextureUsages,
+use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer, StreamedBuffers};
+use acacia_rhi::{
+    AddressMode, BufferUsages, ColorWrites, MultisampleState, PrimitiveState, ShaderStages, TextureDimension,
+    TextureFormat, TextureUsages,
+};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDataLayout,
+    ColorTargetState, Extent3d, Origin3d, SamplerDescriptor, TextureAspect, TextureDescriptor, TextureSampleType,
+    TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
@@ -134,7 +137,7 @@ impl FilterGpu {
         let (default_mask_texture, default_mask_view) = create_default_mask(gpu)?;
         let linear_sampler = gpu
             .create_sampler(&SamplerDescriptor {
-                label: Some("acacia_filter_linear_sampler"),
+                label: Some("acacia_filter_linear_sampler".into()),
                 address_mode_u: AddressMode::ClampToEdge,
                 address_mode_v: AddressMode::ClampToEdge,
                 address_mode_w: AddressMode::ClampToEdge,
@@ -424,7 +427,10 @@ pub fn record_shadow(
                     resource: BindingResource::Buffer(BufferBinding {
                         buffer: &uniform_buffer,
                         offset: 0,
-                        size: BufferSize::new(bytes.len() as u64),
+                        size: {
+                            let size = bytes.len() as u64;
+                            (size > 0).then_some(size)
+                        },
                     }),
                 },
             ],
@@ -639,7 +645,10 @@ fn record_two_tex_filter(
                     resource: BindingResource::Buffer(BufferBinding {
                         buffer: &uniform_buffer,
                         offset: 0,
-                        size: BufferSize::new(bytes.len() as u64),
+                        size: {
+                            let size = bytes.len() as u64;
+                            (size > 0).then_some(size)
+                        },
                     }),
                 },
             ],
@@ -745,20 +754,19 @@ fn load_shader_module(gpu: &GpuDevice, shaders: &ShaderVariantCache, name: &str)
 
 fn create_default_mask(gpu: &GpuDevice) -> Result<(Texture, TextureView), String> {
     let texture = gpu
-        .create_texture(&TextureDescriptor {
-            label: Some("acacia_filter_default_mask"),
-            size: Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &TextureDescriptor::new(
+                Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            )
+            .with_label("acacia_filter_default_mask"),
+        )
         .map_err(|error| format!("create default filter mask texture: {error}"))?;
     gpu.write_texture(
         TexelCopyTextureInfo {
@@ -768,7 +776,7 @@ fn create_default_mask(gpu: &GpuDevice) -> Result<(Texture, TextureView), String
             aspect: TextureAspect::All,
         },
         &[255, 255, 255, 255],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(4),
             rows_per_image: Some(1),
@@ -803,7 +811,7 @@ fn create_filter_bgl(gpu: &GpuDevice, label: &str, with_shadow_tex: bool) -> Res
     entries.push(BindGroupLayoutEntry {
         binding: sampler_binding,
         visibility: ShaderStages::FRAGMENT,
-        ty: BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+        ty: BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
         count: None,
     });
     entries.push(BindGroupLayoutEntry {
@@ -816,9 +824,6 @@ fn create_filter_bgl(gpu: &GpuDevice, label: &str, with_shadow_tex: bool) -> Res
         },
         count: None,
     });
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &entries,
-    })
-    .map_err(|error| format!("create filter bind group layout `{label}`: {error}"))
+    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label(label))
+        .map_err(|error| format!("create filter bind group layout `{label}`: {error}"))
 }

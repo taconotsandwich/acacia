@@ -19,8 +19,8 @@ impl UiPipelines {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        target_formats: &[acacia_gpu::api::TextureFormat],
-        depth_format: acacia_gpu::api::TextureFormat,
+        target_formats: &[acacia_rhi::TextureFormat],
+        depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
         let (&first, rest) = target_formats.split_first().expect("UI pipelines need a target format");
         let first = UiPipelineRes::new(gpu, shaders, first, depth_format)?;
@@ -37,7 +37,7 @@ impl UiPipelines {
         &self.sets[0]
     }
 
-    pub fn for_format(&self, format: acacia_gpu::api::TextureFormat) -> Option<&UiPipelineRes> {
+    pub fn for_format(&self, format: acacia_rhi::TextureFormat) -> Option<&UiPipelineRes> {
         self.sets.iter().find(|set| set.target_format == format)
     }
 
@@ -45,8 +45,8 @@ impl UiPipelines {
     /// `depth_format`.
     pub fn draw_into(
         &self,
-        target_formats: &[acacia_gpu::api::TextureFormat],
-        depth_format: acacia_gpu::api::TextureFormat,
+        target_formats: &[acacia_rhi::TextureFormat],
+        depth_format: acacia_rhi::TextureFormat,
     ) -> bool {
         self.sets.len() == target_formats.len()
             && target_formats.iter().all(|&format| self.for_format(format).is_some())

@@ -1,7 +1,5 @@
-use acacia_gpu::{
-    AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, GraphicsRuntimeInfo, LinkedBackend,
-    MemoryHeapInfo, QueueInfo, SelectionOutcome,
-};
+use acacia_gpu::{GraphicsRuntimeInfo, LinkedBackend, SelectionOutcome};
+use acacia_rhi::{AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, MemoryHeapInfo, QueueInfo};
 use acacia_scripting_core::abi::{copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
@@ -30,9 +28,9 @@ struct AdapterSnapshot<'a> {
     vendor_id: Option<u32>,
     device_id: Option<u32>,
     driver: Option<&'a str>,
-    device_class: acacia_gpu::DeviceClass,
-    address_space: FactSnapshot<acacia_gpu::AddressSpace>,
-    power_class: FactSnapshot<acacia_gpu::PowerClass>,
+    device_class: acacia_rhi::DeviceClass,
+    address_space: FactSnapshot<acacia_rhi::AddressSpace>,
+    power_class: FactSnapshot<acacia_rhi::PowerClass>,
     removable: FactSnapshot<bool>,
     headless: FactSnapshot<bool>,
     queues: Vec<QueueSnapshot>,
@@ -89,9 +87,9 @@ struct AttemptAdapterSnapshot<'a> {
     backend_id: u64,
     backend_adapter_index: u32,
     name: &'a str,
-    device_class: acacia_gpu::DeviceClass,
-    address_space: FactSnapshot<acacia_gpu::AddressSpace>,
-    power_class: FactSnapshot<acacia_gpu::PowerClass>,
+    device_class: acacia_rhi::DeviceClass,
+    address_space: FactSnapshot<acacia_rhi::AddressSpace>,
+    power_class: FactSnapshot<acacia_rhi::PowerClass>,
 }
 
 #[derive(Serialize)]

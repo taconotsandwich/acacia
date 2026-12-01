@@ -1,7 +1,7 @@
-use acacia_rhi::{SubmissionId, TimestampReadback, TimestampResults};
+use acacia_rhi::{GraphicsFeatures, QuerySetDescriptor, QueryType, SubmissionId, TimestampReadback, TimestampResults};
 
-use crate::api::{CommandEncoder, QuerySet, QuerySetDescriptor, QueryType};
-use crate::{GpuDevice, GpuError, GraphicsFeatures};
+use crate::api::{CommandEncoder, QuerySet};
+use crate::{GpuDevice, GpuError};
 
 /// Timestamp storage for one in-flight profiling frame. The caller must retain
 /// this pool and consume its results before recording another frame into it.
@@ -18,11 +18,10 @@ impl TimestampQueryPool {
         }
         Self::timestamp_period_ns(gpu)?;
         let query_set = gpu
-            .create_query_set(&QuerySetDescriptor {
-                label: Some("timestamp query pool"),
-                ty: QueryType::Timestamp,
-                count: capacity.checked_mul(2)?,
-            })
+            .create_query_set(
+                &QuerySetDescriptor::new(QueryType::Timestamp, capacity.checked_mul(2)?)
+                    .with_label("timestamp query pool"),
+            )
             .ok()?;
         Some(Self { query_set, capacity })
     }

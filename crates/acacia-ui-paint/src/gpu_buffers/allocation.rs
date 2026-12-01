@@ -104,22 +104,21 @@ impl UiGpuBuffers {
             return Ok(false);
         }
 
-        let texture = gpu.create_texture(&acacia_gpu::api::TextureDescriptor {
-            label: Some("ui_glyph_atlas"),
-            size: acacia_gpu::api::Extent3d {
-                width: atlas_width,
-                height: atlas_height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-            format: acacia_gpu::api::TextureFormat::R8Unorm,
-            usage: acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })?;
+        let texture = gpu.create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
+                    width: atlas_width,
+                    height: atlas_height,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::R8Unorm,
+                acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("ui_glyph_atlas"),
+        )?;
 
-        let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
+        let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
 
         self.atlas_texture = Some(texture);
         self.atlas_view = Some(view);

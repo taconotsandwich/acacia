@@ -1,7 +1,8 @@
 use super::*;
-use acacia_gpu::{BufferUsages, TextureFormat, TextureHandle};
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, RenderingPaths};
+use acacia_rhi::{BufferUsages, TextureFormat};
 use encase::ShaderSize;
 
 mod uniform_encoding;
@@ -48,7 +49,7 @@ fn finish(graph: &mut RenderGraph) {
         b.read("hdr");
         b.write_color("final_out", TextureFormat::Rgba8Unorm);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("final_out");
         b.write_to("swapchain");
@@ -226,7 +227,7 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
 
 fn fog_world() -> World {
     let mut world = World::new();
-    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::BufferHandle::PLACEHOLDER));
+    world.insert_resource(acacia_light3d::SceneLightBuffer(acacia_gpu::GpuBufferId::PLACEHOLDER));
     world.insert_resource(acacia_render3d::VolumetricMedium {
         density: 0.02,
         scattering: 0.5,

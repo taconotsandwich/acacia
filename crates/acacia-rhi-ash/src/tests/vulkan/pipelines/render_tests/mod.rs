@@ -1,7 +1,7 @@
 use acacia_rhi::{
     BufferBindingType, ColorTargetState, ColorWrites, FragmentState, GraphicsFeatures, ObjectHandle, PrimitiveTopology,
-    RenderPipelineDescriptor, RhiDevice, RhiError, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, TextureFormat,
-    VertexState, validation::ValidationResolver,
+    RenderPipelineDescriptor, RhiDevice, RhiError, ShaderAbiEntry, ShaderBindingArray, ShaderBindingType,
+    ShaderEntryPointId, ShaderStage, TextureFormat, VertexState, validation::ValidationResolver,
 };
 
 use crate::VulkanEntryPointExtension;
@@ -10,7 +10,7 @@ use crate::vulkan::live_device::live_adapter;
 use super::super::render_pipeline_validation::validate_render_shader_interfaces_for_test;
 use super::super::{
     shader_interfaces::{ShaderEntryInterface, ShaderLocationIo, ShaderNumericType},
-    shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType},
+    shader_reflection::{NativeShaderEntry, ShaderBinding, ShaderBindingKey},
     shaders::test_render_shader_descriptor,
 };
 

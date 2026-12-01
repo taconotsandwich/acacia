@@ -74,7 +74,7 @@ fn index_reuse_via_free_list() {
 #[test]
 fn out_of_bounds_index() {
     let map = SlotMap::<u32>::new("test");
-    let fake: Handle<u32> = Handle::new(999, 1);
+    let fake: Handle<u32> = Handle::from_parts(999, 1).unwrap();
     assert!(map.get(fake).is_err());
 }
 
@@ -92,17 +92,18 @@ fn a_handle_rebuilt_from_arbitrary_bits_finds_only_a_live_entry() {
     let live = map.insert(7);
     let stale = map.insert(8);
     map.remove(stale).unwrap();
-    assert_eq!(map.get(Handle::from_bits(live.to_bits())).unwrap(), &7);
-    for bits in [
-        stale.to_bits(),
-        live.to_bits() ^ (1 << 32),
-        Handle::<u32>::PLACEHOLDER.to_bits(),
-        u64::MAX,
+    assert_eq!(map.get(Handle::from_bits(live.to_bits()).unwrap()).unwrap(), &7);
+    assert!(Handle::<u32>::from_bits(Handle::<u32>::PLACEHOLDER.to_bits()).is_none());
+    assert!(Handle::<u32>::from_bits(live.to_bits() ^ (1 << 32)).is_none());
+    for forged in [
+        Handle::<u32>::from_bits(stale.to_bits()).unwrap(),
+        Handle::<u32>::from_bits(live.to_bits() ^ (1 << 33)).unwrap(),
+        Handle::<u32>::PLACEHOLDER,
+        Handle::<u32>::from_bits(u64::MAX).unwrap(),
     ] {
-        let forged = Handle::<u32>::from_bits(bits);
-        assert!(map.get(forged).is_err(), "{bits:#x} finds nothing");
-        assert!(map.get_mut(forged).is_err(), "{bits:#x} finds nothing");
-        assert!(map.remove(forged).is_err(), "{bits:#x} removes nothing");
+        assert!(map.get(forged).is_err(), "{forged:?} finds nothing");
+        assert!(map.get_mut(forged).is_err(), "{forged:?} finds nothing");
+        assert!(map.remove(forged).is_err(), "{forged:?} removes nothing");
     }
     assert_eq!(map.get(live).unwrap(), &7);
 }

@@ -2,14 +2,14 @@ use super::*;
 
 use acacia_app::App;
 use acacia_ecs::{Entity, World};
-use acacia_gpu::{BufferStore, TextureHandle, TextureStore};
+use acacia_gpu::{BufferStore, GpuTextureId, TextureStore};
 use acacia_light3d::{PointLight3D, ShadowState, SpotLight3D};
 use acacia_material::light_buffer::{GpuLight3D, LightBuffer3D};
 use acacia_material::shadow_feature::ShadowFeature;
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_render3d::Camera3D;
 
-fn map_handle(app: &App) -> TextureHandle {
+fn map_handle(app: &App) -> GpuTextureId {
     let mut output = RenderGraph::new(SIZE, SIZE);
     ShadowFeature.build(&mut output, &app.world);
     output

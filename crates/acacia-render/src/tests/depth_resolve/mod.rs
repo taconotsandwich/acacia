@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, Color, PipelineCache, SamplerCache, TextureFormat, TextureHandle,
-    TexturePool, TextureStore,
+    BindGroupStore, BufferPool, BufferStore, GpuTextureId, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
+use acacia_rhi::{Color, TextureFormat};
 
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
@@ -33,7 +33,7 @@ fn sampled_depth_graph(sample_count: u32) -> RenderGraph {
         b.read_depth("depth");
         b.write_color("c", TextureFormat::Rgba16Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("probe3", |b| {
         b.read("depth");
         b.read("c");
@@ -85,7 +85,7 @@ fn a_pass_sampling_the_depth_it_draws_over_resolves_it_first() {
         b.write_color("hdr", TextureFormat::Rgba16Float);
         b.write_depth("depth", TextureFormat::Depth32Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("lighting", |b| {
         b.read("hdr");
         b.read("depth");
@@ -108,7 +108,7 @@ fn motion_graph(sample_count: u32, sampled: &'static str) -> RenderGraph {
         b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
         b.read_depth("depth");
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("temporal", move |b| {
         b.read("hdr");
         b.read(sampled);
@@ -202,7 +202,7 @@ fn a_pass_sampling_a_multisampled_integer_target_resolves_it_first() {
         b.write_color("model", TextureFormat::Rgba8Uint);
         b.write_depth("depth", TextureFormat::Depth32Float);
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("lighting", |b| {
         b.read("albedo");
         b.read("model");
@@ -235,7 +235,7 @@ fn packed_alpha_uses_the_existing_nearest_sample_resolve() {
         b.write_depth("depth", TextureFormat::Depth32Float);
         b.set_packed_alpha("emissive", "model", "depth");
     });
-    graph.import_texture("swap", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swap", GpuTextureId::PLACEHOLDER);
     graph.add_pass("consumer", |b| {
         b.read("emissive");
         b.read("model");

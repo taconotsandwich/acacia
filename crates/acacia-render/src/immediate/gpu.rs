@@ -4,15 +4,18 @@ use std::sync::Mutex;
 use acacia_core::CompareFunction;
 use acacia_ecs::Resource;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType,
-    BufferBindingType, ColorTargetState, DepthStencilState, FragmentState, PipelineCompilationOptions, PipelineLayout,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, FragmentState, PipelineCompilationOptions, PipelineLayout,
     PipelineLayoutDescriptor, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, VertexBufferLayout, VertexState,
+    ShaderModuleDescriptor, VertexState,
 };
-use acacia_gpu::{
-    BlendState, BufferUsages, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, PrimitiveTopology,
-    ShaderArtifactPackage, ShaderStages, StencilState, StreamedBuffer, TextureFormat, TextureFormatFeatures,
-    TextureUsages, VertexAttribute, VertexFormat, VertexStepMode,
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, StreamedBuffer};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
+    DepthStencilState, VertexBufferLayout,
+};
+use acacia_rhi::{
+    BlendState, BufferUsages, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderStages,
+    StencilState, TextureFormat, TextureFormatFeatures, TextureUsages, VertexAttribute, VertexFormat, VertexStepMode,
 };
 
 use super::{ImmediateDrawLayer, ImmediatePrimitiveBatch, ImmediateVertex};
@@ -69,9 +72,8 @@ impl Resource for ImmediateDrawGpu {}
 
 impl ImmediateDrawGpu {
     pub fn new(gpu: &GpuDevice, shader: &ShaderArtifactPackage) -> Result<Self, GpuError> {
-        let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("acacia.immediate.view_layout"),
-            entries: &[BindGroupLayoutEntry {
+        let bind_group_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::VERTEX,
                 ty: BindingType::Buffer {
@@ -80,8 +82,9 @@ impl ImmediateDrawGpu {
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("acacia.immediate.view_layout"),
+        )?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.immediate.pipeline_layout"),
             bind_group_layouts: &[Some(&bind_group_layout)],
@@ -210,11 +213,11 @@ impl ImmediateDrawGpu {
                 shader_location: 1,
             },
         ];
-        let vertex_layout = VertexBufferLayout {
-            array_stride: std::mem::size_of::<ImmediateVertex>() as u64,
-            step_mode: VertexStepMode::Vertex,
-            attributes: &attributes,
-        };
+        let vertex_layout = VertexBufferLayout::new(
+            std::mem::size_of::<ImmediateVertex>() as u64,
+            VertexStepMode::Vertex,
+            attributes.to_vec(),
+        );
         let depth_stencil = key.depth_format.map(|format| DepthStencilState {
             format,
             depth_write_enabled: Some(false),

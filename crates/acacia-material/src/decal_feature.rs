@@ -33,7 +33,7 @@ pub struct DecalFeature {
 impl DecalFeature {
     pub fn new() -> Self {
         Self {
-            uniforms: StreamedBuffers::new("decal_uniform", acacia_gpu::api::BufferUsages::UNIFORM),
+            uniforms: StreamedBuffers::new("decal_uniform", acacia_rhi::BufferUsages::UNIFORM),
         }
     }
 }
@@ -136,11 +136,11 @@ impl RenderFeature for DecalFeature {
         codec::build(graph, world, true);
         graph.add_pass("decals", |b| {
             b.read("depth_linear");
-            b.write_color("decal_albedo", acacia_gpu::api::TextureFormat::Rgba8Unorm);
-            b.write_color("decal_normal", acacia_gpu::api::TextureFormat::Rgba16Float);
-            b.write_color("decal_mr", acacia_gpu::api::TextureFormat::Rg8Unorm);
+            b.write_color("decal_albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
+            b.write_color("decal_normal", acacia_rhi::TextureFormat::Rgba16Float);
+            b.write_color("decal_mr", acacia_rhi::TextureFormat::Rg8Unorm);
 
-            b.write_color("decal_normal_hit", acacia_gpu::api::TextureFormat::R8Uint);
+            b.write_color("decal_normal_hit", acacia_rhi::TextureFormat::R8Uint);
             b.set_execute_with_world(move |ctx, world, res| {
                 let decals = collect_decal_render_items(world);
                 if decals.is_empty() {

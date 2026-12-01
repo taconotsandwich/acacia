@@ -21,7 +21,7 @@ fn tonemap_params_carry_only_the_contrast() {
     assert_eq!(&params.encode()[4..], &[0; 12]);
 }
 
-const HDR: acacia_gpu::TextureFormat = acacia_gpu::TextureFormat::Rgba16Float;
+const HDR: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Rgba16Float;
 
 /// A scene drawn into `hdr`, then a lens pass that publishes its own scene
 /// colour, as depth of field does, which only the scene colour helper finds.
@@ -38,7 +38,7 @@ fn scene_through_a_lens() -> RenderGraph {
 
 /// Present `ldr` and return the passes that run, in order.
 fn passes_that_run(graph: &mut RenderGraph) -> Vec<String> {
-    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |b| {
         b.read("ldr");
         b.write_to("swapchain");

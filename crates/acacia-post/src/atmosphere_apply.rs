@@ -2,10 +2,11 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::*;
+use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
 use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_render3d::SceneCameraBuffer;
+use acacia_rhi::{TextureAspect, TextureFormat, TextureViewDescriptor};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 mod pipeline;

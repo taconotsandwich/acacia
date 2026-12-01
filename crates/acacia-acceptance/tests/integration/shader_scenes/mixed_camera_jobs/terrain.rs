@@ -9,12 +9,13 @@ use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::hierarchy::Parent;
-use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureFormat, TextureStore};
+use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{FrameTargetDescriptor, FrameTargetKind, RenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::rebuild_derived_tile_data;
 use acacia_terrain::{

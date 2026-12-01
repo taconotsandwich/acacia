@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_gpu::{GpuDevice, TextureFormat, TextureStore};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline, RenderTargetSettings,
@@ -14,6 +14,7 @@ use acacia_render::{
 use acacia_render2d::{
     Camera2D, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderResources, SpritesFeature, TextureAtlas,
 };
+use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
@@ -119,16 +120,16 @@ pub(super) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<Te
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(atlas_texture).unwrap(),
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d::default(),
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &texel.repeat((SIZE * SIZE) as usize),
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
         },
-        acacia_gpu::api::Extent3d {
+        acacia_rhi::Extent3d {
             width: SIZE,
             height: SIZE,
             depth_or_array_layers: 1,

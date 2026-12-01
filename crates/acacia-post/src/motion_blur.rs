@@ -5,13 +5,14 @@ mod gpu;
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, TextureFormat};
+use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderFeature, RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_render3d::{Camera3D, CameraEffects};
+use acacia_rhi::TextureFormat;
 use glam::Vec2;
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};

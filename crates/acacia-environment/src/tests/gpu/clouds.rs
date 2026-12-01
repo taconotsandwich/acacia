@@ -1,13 +1,14 @@
 use acacia_app::{App, Time};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::GlobalTransform3D;
-use acacia_gpu::{GpuDevice, TexturePool, TextureStore, api::Extent3d};
+use acacia_gpu::{GpuDevice, TexturePool, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
 use acacia_render::RenderGraph;
 use acacia_render3d::SceneCameraBuffer;
+use acacia_rhi::Extent3d;
 use glam::camera::rh::{proj::directx::orthographic, view::look_to_mat4};
 use glam::{Vec2, Vec3, Vec4};
 
@@ -88,7 +89,7 @@ fn transport(app: &mut App, gpu: &GpuDevice) -> Option<Vec4> {
     let mut graph = RenderGraph::frame_scoped(1, 1);
     graph.set_depth_clear(true);
     graph.add_pass("scene_depth", |builder| {
-        builder.write_depth("depth", acacia_gpu::api::TextureFormat::Depth32Float);
+        builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     cloud_render::build_march(&mut graph, &app.world, acacia_render3d::CloudQuality::Reference);
     if !graph.has_resource(cloud_render::TRANSPORT) {
@@ -275,19 +276,19 @@ pub(super) fn qualify(gpu: &GpuDevice) {
 }
 
 pub(super) fn qualify_ambient(gpu: &GpuDevice) {
-    use acacia_gpu::api::{BufferDescriptor, BufferUsages};
     use acacia_light3d::{EnvironmentLighting, IblPrefilteredEnv};
+    use acacia_rhi::{BufferDescriptor, BufferUsages};
     let (mut app, camera, cloud, _) = fixture(gpu);
     app.world
         .get_component_mut::<VolumetricClouds>(cloud)
         .unwrap()
         .scattering_albedo = 0.9;
     let sh = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("cloud ambient test"),
-            size: 9 * 16,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "cloud ambient test",
+            9 * 16,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut coefficients = [[0.0f32; 4]; 9];
     coefficients[0] = [0.2, 0.3, 0.5, 0.0];

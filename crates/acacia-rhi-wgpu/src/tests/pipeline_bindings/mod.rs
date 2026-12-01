@@ -1,12 +1,12 @@
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType, ShaderStage,
-    ShaderStages,
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
+    ShaderBindingArray, ShaderBindingType, ShaderStage, ShaderStages,
 };
 
 use crate::{
     pipeline_bindings::validate_shader_bindings,
     pipeline_shader::test_shader_stage,
-    shader_reflection::{ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderEntryInterface},
+    shader_reflection::{ShaderBinding, ShaderBindingKey, ShaderEntryInterface},
 };
 
 fn stage() -> crate::pipeline_shader::PreparedShaderStage {

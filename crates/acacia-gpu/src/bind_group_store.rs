@@ -1,21 +1,22 @@
 use acacia_ecs::Resource;
+use acacia_rhi::BindGroupLayoutDescriptor;
 
 use crate::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry as DeviceBindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindingResource, BufferBinding,
+    BindGroup, BindGroupDescriptor, BindGroupEntry as DeviceBindGroupEntry, BindGroupLayout, BindingResource,
+    BufferBinding,
 };
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
 use crate::error::GpuError;
-use crate::handle::{BindGroupHandle, BindGroupLayoutHandle, BufferHandle, SamplerHandle, TextureHandle};
+use crate::handle::{GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuSamplerId, GpuTextureId};
 use crate::sampler_cache::SamplerCache;
 use crate::slot_map::SlotMap;
 use crate::texture_store::TextureStore;
 
-pub enum BindGroupEntry {
-    Buffer { binding: u32, handle: BufferHandle },
-    TextureView { binding: u32, handle: TextureHandle },
-    Sampler { binding: u32, handle: SamplerHandle },
+pub enum CachedBindGroupEntry {
+    Buffer { binding: u32, handle: GpuBufferId },
+    TextureView { binding: u32, handle: GpuTextureId },
+    Sampler { binding: u32, handle: GpuSamplerId },
 }
 
 pub struct BindGroupStore {
@@ -33,7 +34,7 @@ impl BindGroupStore {
         }
     }
 
-    pub fn create_layout(&mut self, gpu: &GpuDevice, desc: &BindGroupLayoutDescriptor<'_>) -> BindGroupLayoutHandle {
+    pub fn create_layout(&mut self, gpu: &GpuDevice, desc: &BindGroupLayoutDescriptor) -> GpuBindGroupLayoutId {
         let layout = gpu
             .create_bind_group_layout(desc)
             .expect("validated Acacia bind-group layout");
@@ -43,12 +44,12 @@ impl BindGroupStore {
     pub fn create_group(
         &mut self,
         gpu: &GpuDevice,
-        layout: BindGroupLayoutHandle,
-        entries: &[BindGroupEntry],
+        layout: GpuBindGroupLayoutId,
+        entries: &[CachedBindGroupEntry],
         buffers: &BufferStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
-    ) -> Result<BindGroupHandle, GpuError> {
+    ) -> Result<GpuBindGroupId, GpuError> {
         let group = self.build_group(gpu, layout, entries, buffers, textures, samplers)?;
         Ok(self.groups.insert(group))
     }
@@ -58,10 +59,10 @@ impl BindGroupStore {
     #[allow(clippy::too_many_arguments)]
     pub fn replace_group(
         &mut self,
-        handle: BindGroupHandle,
+        handle: GpuBindGroupId,
         gpu: &GpuDevice,
-        layout: BindGroupLayoutHandle,
-        entries: &[BindGroupEntry],
+        layout: GpuBindGroupLayoutId,
+        entries: &[CachedBindGroupEntry],
         buffers: &BufferStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
@@ -75,8 +76,8 @@ impl BindGroupStore {
     fn build_group(
         &self,
         gpu: &GpuDevice,
-        layout: BindGroupLayoutHandle,
-        entries: &[BindGroupEntry],
+        layout: GpuBindGroupLayoutId,
+        entries: &[CachedBindGroupEntry],
         buffers: &BufferStore,
         textures: &TextureStore,
         samplers: &SamplerCache,
@@ -86,7 +87,7 @@ impl BindGroupStore {
             .iter()
             .map(|entry| {
                 let (binding, resource) = match entry {
-                    BindGroupEntry::Buffer { binding, handle } => (
+                    CachedBindGroupEntry::Buffer { binding, handle } => (
                         *binding,
                         BindingResource::Buffer(BufferBinding {
                             buffer: buffers.get(*handle)?,
@@ -94,10 +95,10 @@ impl BindGroupStore {
                             size: None,
                         }),
                     ),
-                    BindGroupEntry::TextureView { binding, handle } => {
+                    CachedBindGroupEntry::TextureView { binding, handle } => {
                         (*binding, BindingResource::TextureView(textures.view(*handle)?))
                     }
-                    BindGroupEntry::Sampler { binding, handle } => {
+                    CachedBindGroupEntry::Sampler { binding, handle } => {
                         (*binding, BindingResource::Sampler(samplers.get(*handle)?))
                     }
                 };
@@ -111,20 +112,20 @@ impl BindGroupStore {
         })
     }
 
-    pub fn get_layout(&self, handle: BindGroupLayoutHandle) -> Result<&BindGroupLayout, GpuError> {
+    pub fn get_layout(&self, handle: GpuBindGroupLayoutId) -> Result<&BindGroupLayout, GpuError> {
         self.layouts.get(handle)
     }
 
-    pub fn get_group(&self, handle: BindGroupHandle) -> Result<&BindGroup, GpuError> {
+    pub fn get_group(&self, handle: GpuBindGroupId) -> Result<&BindGroup, GpuError> {
         self.groups.get(handle)
     }
 
-    pub fn destroy_group(&mut self, handle: BindGroupHandle) -> Result<(), GpuError> {
+    pub fn destroy_group(&mut self, handle: GpuBindGroupId) -> Result<(), GpuError> {
         self.groups.remove(handle)?.destroy();
         Ok(())
     }
 
-    pub fn destroy_layout(&mut self, handle: BindGroupLayoutHandle) -> Result<(), GpuError> {
+    pub fn destroy_layout(&mut self, handle: GpuBindGroupLayoutId) -> Result<(), GpuError> {
         self.layouts.remove(handle)?.destroy();
         Ok(())
     }

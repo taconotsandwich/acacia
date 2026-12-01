@@ -152,7 +152,7 @@ pub(super) fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
     // Text samples the glyphs paint placed in the fixture's atlas, so the frame
     // draws with that atlas, and the fixture gets it back for its next paint.
     let atlas = world.remove_resource::<GlyphAtlas>().unwrap();
-    let (format, mode) = (acacia_gpu::TextureFormat::Rgba8Unorm, CanvasMode::Overlay);
+    let (format, mode) = (acacia_rhi::TextureFormat::Rgba8Unorm, CanvasMode::Overlay);
     let (mut frame, feature) = configured_world(gpu, list, format, mode, |world| {
         world.insert_resource(entries);
         world.insert_resource(atlas);
@@ -337,7 +337,7 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
     let pixels = render_configured(
         &gpu,
         list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
+        acacia_rhi::TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         |world| {
             world.insert_resource(entries);

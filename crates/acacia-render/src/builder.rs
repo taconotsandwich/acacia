@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, Color, Extent3d, TextureDimension, TextureFormat};
+use acacia_rhi::{BufferUsages, Color, Extent3d, TextureDimension, TextureFormat};
 
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;

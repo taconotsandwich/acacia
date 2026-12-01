@@ -70,7 +70,7 @@ fn imported_small_images_render_at_their_authored_size_after_remounting() {
         let mut fixture = gallery::authored("#image { left: 16px; top: 16px; }", "", false, SIZE);
         let list = fixture.remove_resource::<UiDrawList>().unwrap();
         let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
-        let format = acacia_gpu::TextureFormat::Rgba8Unorm;
+        let format = acacia_rhi::TextureFormat::Rgba8Unorm;
         let (mut world, feature) = configured_world(&gpu, list, format, CanvasMode::Overlay, |world| {
             world.insert_resource(entries);
             world.insert_resource(server);

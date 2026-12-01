@@ -53,7 +53,7 @@ fn effect_passes(world: &World) -> (bool, bool) {
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("opaque", |b| {
         b.write_color("hdr", HDR);
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     DepthOfFieldFeature::new().build(&mut graph, world);
     MotionBlurFeature::new().build(&mut graph, world);

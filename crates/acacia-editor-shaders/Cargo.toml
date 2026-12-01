@@ -163,6 +163,7 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 [dev-dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
+acacia-rhi = { path = "../acacia-rhi" }
 
 [build-dependencies]
 acacia-core = { path = "../acacia-core" }

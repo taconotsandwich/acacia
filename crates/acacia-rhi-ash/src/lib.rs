@@ -14,8 +14,5 @@ pub use vulkan::shader_interfaces::{
 };
 #[cfg(any(feature = "authoring", test))]
 pub use vulkan::shader_reflection::bake_ash_shader_reflection;
-pub use vulkan::shader_reflection::{
-    ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair, ShaderTextureClass,
-    VulkanEntryReflection,
-};
+pub use vulkan::shader_reflection::{ShaderBinding, ShaderBindingKey, ShaderSamplingPair, VulkanEntryReflection};
 pub use vulkan::{AshBackendFactory, VulkanInterop};

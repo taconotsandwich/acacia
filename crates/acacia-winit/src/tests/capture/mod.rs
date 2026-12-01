@@ -54,20 +54,19 @@ fn warmup_frames_present_normally_before_the_requested_gpu_readback() {
         return;
     };
     let texture = gpu
-        .create_texture(&acacia_gpu::api::TextureDescriptor {
-            label: Some("capture_frame_test"),
-            size: Extent3d {
-                width: 1,
-                height: 1,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: acacia_gpu::TextureDimension::D2,
-            format: TextureFormat::Rgba8Unorm,
-            usage: acacia_gpu::TextureUsages::COPY_SRC | acacia_gpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+        .create_texture(
+            &acacia_rhi::TextureDescriptor::new(
+                Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                acacia_rhi::TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureUsages::COPY_SRC | acacia_rhi::TextureUsages::COPY_DST,
+            )
+            .with_label("capture_frame_test"),
+        )
         .unwrap();
     gpu.write_texture(
         TexelCopyTextureInfo {
@@ -77,7 +76,7 @@ fn warmup_frames_present_normally_before_the_requested_gpu_readback() {
             aspect: TextureAspect::All,
         },
         &[17, 34, 51, 255],
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(4),
             rows_per_image: Some(1),

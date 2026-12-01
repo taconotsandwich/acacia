@@ -205,7 +205,7 @@ fn a_window_graph_builds_passes_only_for_its_own_canvases() {
     let overlay_passes = |world: &World| {
         let mut graph = RenderGraph::new(64, 64);
         graph.add_pass("tonemap", |builder| {
-            builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+            builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
         build_ui_overlay_pass("ldr", &mut graph, world);
         acacia_render::debug::pass_names(&graph)
@@ -239,7 +239,7 @@ fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
     let screen_camera_passes = |world: &World| {
         let mut graph = RenderGraph::new(64, 64);
         graph.add_pass("scene", |builder| {
-            builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+            builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
         UiScreenCameraTargetFeature::new("ldr", false).build(&mut graph, world);
         let names = acacia_render::debug::pass_names(&graph);

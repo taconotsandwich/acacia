@@ -3,9 +3,17 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, Entity, FilterMode};
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore, api::*};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
+    RenderPipeline, Sampler,
+};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
 use acacia_render2d::RenderPassTarget2D;
+use acacia_rhi::{
+    AddressMode, BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, SamplerDescriptor, TextureDimension,
+    TextureFormat, TextureUsages,
+};
 use acacia_shader::ShaderLibrary;
 
 use super::render_pipeline;
@@ -18,9 +26,9 @@ pub(super) struct ShapeRenderResources {
     pub texture_layout: BindGroupLayout,
     pub repeat: Sampler,
     pub clamp: Sampler,
-    pub neutral: TextureHandle,
+    pub neutral: GpuTextureId,
     pub shapes: HashMap<Entity, GpuShape>,
-    pub images: HashMap<(AssetId, bool), (Arc<Texture>, TextureHandle)>,
+    pub images: HashMap<(AssetId, bool), (Arc<Texture>, GpuTextureId)>,
     pipelines: Mutex<HashMap<Target, Option<RenderPipeline>>>,
 }
 
@@ -39,7 +47,7 @@ impl ShapeRenderResources {
         let texture_layout = acacia_render2d::atlas_bind_group_layout(gpu)?;
         let sampler = |address_mode| {
             gpu.create_sampler(&SamplerDescriptor {
-                label: Some("terrain2d.sampler"),
+                label: Some("terrain2d.sampler".into()),
                 address_mode_u: address_mode,
                 address_mode_v: address_mode,
                 mag_filter: FilterMode::Nearest,
@@ -50,25 +58,23 @@ impl ShapeRenderResources {
         };
         let neutral = textures.create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "terrain2d.neutral_normal",
-                size: Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                Extent3d {
                     width: 1,
                     height: 1,
                     depth_or_array_layers: 1,
                 },
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-            },
+                TextureDimension::D2,
+                TextureFormat::Rgba8Unorm,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            )
+            .with_label("terrain2d.neutral_normal"),
         );
         textures.write(
             gpu,
             neutral,
             &[128, 128, 255, 255],
-            TexelCopyBufferLayout {
+            BufferDataLayout {
                 offset: 0,
                 bytes_per_row: Some(4),
                 rows_per_image: Some(1),
@@ -120,7 +126,7 @@ impl ShapeRenderResources {
         &self,
         gpu: &GpuDevice,
         textures: &TextureStore,
-        texture: TextureHandle,
+        texture: GpuTextureId,
         repeat: bool,
     ) -> Result<BindGroup, GpuError> {
         gpu.create_bind_group(&BindGroupDescriptor {
@@ -154,8 +160,8 @@ pub(super) struct GpuPart {
     pub uniform_bytes: Vec<u8>,
     pub color: Option<BindGroup>,
     pub normal: Option<BindGroup>,
-    pub color_handle: Option<TextureHandle>,
-    pub normal_handle: Option<TextureHandle>,
+    pub color_handle: Option<GpuTextureId>,
+    pub normal_handle: Option<GpuTextureId>,
 }
 
 impl GpuPart {
@@ -190,11 +196,11 @@ impl GpuPart {
             contents: bytemuck::cast_slice(indices),
             usage: BufferUsages::INDEX,
         })?;
-        let uniform = gpu.create_buffer(&BufferDescriptor {
-            label: Some("terrain2d.uniform"),
-            size: 112,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
+        let uniform = gpu.create_buffer(&BufferDescriptor::labeled(
+            "terrain2d.uniform",
+            112,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        ))?;
         let uniform_bind_group = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("terrain2d.shape"),
             layout: &resources.shape_layout,

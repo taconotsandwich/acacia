@@ -53,16 +53,16 @@ impl UiGpuBuffers {
                     api::TexelCopyTextureInfo {
                         texture,
                         mip_level: 0,
-                        origin: api::Origin3d::default(),
-                        aspect: api::TextureAspect::All,
+                        origin: acacia_rhi::Origin3d::default(),
+                        aspect: acacia_rhi::TextureAspect::All,
                     },
                     bytes,
-                    api::TexelCopyBufferLayout {
+                    acacia_rhi::BufferDataLayout {
                         offset: 0,
                         bytes_per_row: Some(stride as u32),
                         rows_per_image: Some(texture.height()),
                     },
-                    api::Extent3d {
+                    acacia_rhi::Extent3d {
                         width: texture.width(),
                         height: texture.height(),
                         depth_or_array_layers: 1,
@@ -91,18 +91,18 @@ fn create_entry(
         plane_texture(gpu, width.div_ceil(2), height.div_ceil(2))?,
         plane_texture(gpu, width.div_ceil(2), height.div_ceil(2))?,
     ];
-    let view = texture.create_view(&api::TextureViewDescriptor::default());
-    let cb = chroma[0].create_view(&api::TextureViewDescriptor::default());
-    let cr = chroma[1].create_view(&api::TextureViewDescriptor::default());
+    let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
+    let cb = chroma[0].create_view(&acacia_rhi::TextureViewDescriptor::default());
+    let cr = chroma[1].create_view(&acacia_rhi::TextureViewDescriptor::default());
     // Rewritten whenever a frame arrives with another conversion, so it lives
     // where the CPU writes it in place.
-    let color = gpu.create_buffer_with_memory(
-        &api::BufferDescriptor {
-            label: Some("ui_planar_color"),
-            size: 160,
-            usage: api::BufferUsages::UNIFORM | api::BufferUsages::COPY_DST,
-        },
-        Some(acacia_gpu::MemoryIntent::CpuWriteOften),
+    let color = gpu.create_buffer(
+        &acacia_rhi::BufferDescriptor::labeled(
+            "ui_planar_color",
+            160,
+            acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+        )
+        .with_memory(acacia_rhi::MemoryIntent::CpuWriteOften),
     )?;
     let group = |sampler| {
         gpu.create_bind_group(&api::BindGroupDescriptor {
@@ -148,20 +148,19 @@ fn create_entry(
 }
 
 fn plane_texture(gpu: &GpuDevice, width: u32, height: u32) -> Result<api::Texture, GpuError> {
-    gpu.create_texture(&api::TextureDescriptor {
-        label: Some("ui_dynamic_plane"),
-        size: api::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: api::TextureDimension::D2,
-        format: api::TextureFormat::R8Unorm,
-        usage: api::TextureUsages::TEXTURE_BINDING | api::TextureUsages::COPY_DST,
-        view_formats: &[],
-    })
+    gpu.create_texture(
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::R8Unorm,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+        )
+        .with_label("ui_dynamic_plane"),
+    )
 }
 
 pub(super) fn color_uniform(planes: UiDynamicPlanarFrame<'_>) -> [f32; 40] {

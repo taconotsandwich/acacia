@@ -5,8 +5,10 @@ use std::pin::pin;
 use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Poll, Waker};
 
-use acacia_gpu::api::{Buffer, BufferDescriptor, CommandEncoder};
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError, SubmissionId};
+use acacia_gpu::api::{Buffer, CommandEncoder};
+use acacia_gpu::{GpuDevice, GpuError};
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::{BufferUsages, SubmissionId};
 
 use super::{HISTOGRAM_BYTES, LuminanceHistogram};
 
@@ -179,16 +181,16 @@ impl LuminanceMeter {
 impl Slot {
     fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
         Ok(Self {
-            histogram: gpu.create_buffer(&BufferDescriptor {
-                label: Some("luminance_histogram"),
-                size: HISTOGRAM_BYTES,
-                usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-            })?,
-            readback: gpu.create_buffer(&BufferDescriptor {
-                label: Some("luminance_histogram_readback"),
-                size: HISTOGRAM_BYTES,
-                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            })?,
+            histogram: gpu.create_buffer(&BufferDescriptor::labeled(
+                "luminance_histogram",
+                HISTOGRAM_BYTES,
+                BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+            ))?,
+            readback: gpu.create_buffer(&BufferDescriptor::labeled(
+                "luminance_histogram_readback",
+                HISTOGRAM_BYTES,
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            ))?,
             stage: Stage::Free,
         })
     }

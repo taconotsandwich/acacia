@@ -510,7 +510,7 @@ const UV_LAYER_ENTRY: &str = r#"			LayerElement:  {
 "#;
 
 /// The skinned wall with its UV layer removed. The importer bakes that as
-/// `VertexFormat::PositionNormal`, which carries no UVs and no tangents.
+/// `MeshVertexAttributes::PositionNormal`, which carries no UVs and no tangents.
 fn skinned_wall_fbx_without_uvs() -> String {
     let mut fbx = SKINNED_WALL_FBX.to_string();
     for block in [UV_LAYER_ELEMENT, UV_LAYER_ENTRY] {

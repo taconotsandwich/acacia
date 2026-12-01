@@ -4,8 +4,8 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::World;
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
-    PipelineCache, RenderPipelineHandle, SamplerCache, ShaderModuleHandle, ShaderModuleStore, TextureStore,
+    BindGroupStore, BufferStore, CachedBindGroupEntry, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
+    GpuRenderPipelineId, GpuShaderModuleId, PipelineCache, SamplerCache, ShaderModuleStore, TextureStore,
 };
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::MaterialId;
@@ -20,8 +20,8 @@ use super::{AuthoredMaterialAsset, AuthoredMaterialStore};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuthoredMaterialPipelines {
-    pub opaque: Arc<[RenderPipelineHandle]>,
-    pub transparent: Arc<[RenderPipelineHandle]>,
+    pub opaque: Arc<[GpuRenderPipelineId]>,
+    pub transparent: Arc<[GpuRenderPipelineId]>,
 }
 
 impl AuthoredMaterialPipelines {
@@ -35,7 +35,7 @@ impl AuthoredMaterialPipelines {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AuthoredMaterialGpu {
-    pub bind_group: BindGroupHandle,
+    pub bind_group: GpuBindGroupId,
     pub pipelines: AuthoredMaterialPipelines,
 }
 
@@ -44,8 +44,8 @@ struct ShaderGpuEntry {
     descriptor_digest: [u8; 32],
     /// The targets the pipelines are built for.
     target: PipelineTarget,
-    layout: BindGroupLayoutHandle,
-    module: ShaderModuleHandle,
+    layout: GpuBindGroupLayoutId,
+    module: GpuShaderModuleId,
     pipelines: AuthoredMaterialPipelines,
 }
 
@@ -67,7 +67,7 @@ struct InstanceGpuSignature {
 struct InstanceGpuEntry {
     shader_id: AssetId,
     signature: InstanceGpuSignature,
-    buffer: Option<BufferHandle>,
+    buffer: Option<GpuBufferId>,
     material: AuthoredMaterialGpu,
 }
 
@@ -106,9 +106,9 @@ impl AuthoredMaterialGpuStore {
         shader_cache: &mut ShaderVariantCache,
         shader_modules: &mut ShaderModuleStore,
         pipelines: &mut PipelineCache,
-        fixed_layouts: [BindGroupLayoutHandle; 3],
+        fixed_layouts: [GpuBindGroupLayoutId; 3],
         target: RenderTargetSettings,
-        white_texture: acacia_gpu::TextureHandle,
+        white_texture: acacia_gpu::GpuTextureId,
     ) -> Result<(), String> {
         if asset.instance.shader_descriptor_digest != asset.shader.descriptor_digest {
             return Err("material instance was baked against a different shader descriptor".into());
@@ -163,19 +163,19 @@ impl AuthoredMaterialGpuStore {
                 gpu,
                 "authored_material",
                 uniform_bytes,
-                acacia_gpu::BufferUsages::UNIFORM,
+                acacia_rhi::BufferUsages::UNIFORM,
             )
         });
 
         let mut entries = Vec::with_capacity(resolved.len() * 2 + usize::from(buffer.is_some()));
         if let Some(buffer) = buffer {
-            entries.push(BindGroupEntry::Buffer {
+            entries.push(CachedBindGroupEntry::Buffer {
                 binding: 0,
                 handle: buffer,
             });
         }
         for (texture, resolved) in asset.instance.textures.iter().zip(&resolved) {
-            entries.push(BindGroupEntry::TextureView {
+            entries.push(CachedBindGroupEntry::TextureView {
                 binding: texture.binding,
                 handle: resolved.texture,
             });
@@ -188,15 +188,15 @@ impl AuthoredMaterialGpuStore {
                 .zip(&resolved)
                 .find_map(|(texture, resolved)| (texture.sampler_binding == sampler.binding).then_some(resolved))
                 .ok_or_else(|| format!("material sampler '{}' has no resolved texture user", sampler.name))?;
-            entries.push(BindGroupEntry::Sampler {
+            entries.push(CachedBindGroupEntry::Sampler {
                 binding: sampler.binding,
                 handle: resolved.sampler,
             });
         }
         entries.sort_by_key(|entry| match entry {
-            BindGroupEntry::Buffer { binding, .. }
-            | BindGroupEntry::TextureView { binding, .. }
-            | BindGroupEntry::Sampler { binding, .. } => *binding,
+            CachedBindGroupEntry::Buffer { binding, .. }
+            | CachedBindGroupEntry::TextureView { binding, .. }
+            | CachedBindGroupEntry::Sampler { binding, .. } => *binding,
         });
         let bind_group = match bind_groups.create_group(gpu, shader_gpu.layout, &entries, buffers, textures, samplers) {
             Ok(bind_group) => bind_group,
@@ -233,7 +233,7 @@ impl AuthoredMaterialGpuStore {
         shader_cache: &mut ShaderVariantCache,
         shader_modules: &mut ShaderModuleStore,
         pipelines: &mut PipelineCache,
-        fixed_layouts: [BindGroupLayoutHandle; 3],
+        fixed_layouts: [GpuBindGroupLayoutId; 3],
         target: RenderTargetSettings,
     ) -> Result<ShaderGpuEntry, String> {
         if let Some(entry) = self.shaders.get(&shader_id).cloned() {
@@ -377,7 +377,7 @@ fn resolve_textures(
     textures: &mut TextureStore,
     material_textures: &mut MaterialBindGroupStore,
     samplers: &mut SamplerCache,
-    white_texture: acacia_gpu::TextureHandle,
+    white_texture: acacia_gpu::GpuTextureId,
 ) -> Result<Vec<crate::material::ResolvedTextureBinding>, String> {
     asset
         .instance

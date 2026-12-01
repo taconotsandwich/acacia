@@ -26,7 +26,7 @@ fn make_mesh_handle_with_bounds(
 ) -> acacia_loader::Handle<acacia_mesh::Mesh> {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, VertexFormat};
+    use acacia_mesh::{Mesh, MeshVertexAttributes};
 
     let mesh = Mesh {
         positions: Vec::new(),
@@ -36,7 +36,7 @@ fn make_mesh_handle_with_bounds(
         colors: Vec::new(),
         tangents: Vec::new(),
         indices: Vec::new(),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         bounds: Aabb3D::new(glam::Vec3::from_array(min), glam::Vec3::from_array(max)),
         lods: Vec::new(),
     };
@@ -128,15 +128,15 @@ fn run_lod_select(world: &mut acacia_ecs::World) {
 /// requested pixel size.
 #[cfg(test)]
 fn insert_frame_target(world: &mut acacia_ecs::World, width: u32, height: u32) {
-    use acacia_gpu::TextureHandle;
+    use acacia_gpu::GpuTextureId;
     use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
 
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         width,
         height,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     ));
 }
 
@@ -292,7 +292,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{LodLevel, Mesh, VertexFormat};
+    use acacia_mesh::{LodLevel, Mesh, MeshVertexAttributes};
 
     fn empty_level(threshold: f32) -> LodLevel {
         LodLevel {
@@ -305,7 +305,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
                 tangents: Vec::new(),
                 indices: Vec::new(),
                 bounds: Aabb3D::ZERO,
-                vertex_format: VertexFormat::Position,
+                vertex_format: MeshVertexAttributes::Position,
                 lods: Vec::new(),
             },
             screen_threshold: threshold,
@@ -323,7 +323,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
         tangents: Vec::new(),
         indices: vec![0],
         bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: vec![empty_level(0.4), empty_level(0.15), empty_level(0.05)],
     };
     let base_handle: Handle<Mesh> = Handle::new(base_id);
@@ -389,7 +389,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     use acacia_core::Aabb3D;
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, VertexFormat};
+    use acacia_mesh::{Mesh, MeshVertexAttributes};
 
     let mut world = World::new();
     world.register_component::<MeshFilter3D>("MeshFilter3D");
@@ -416,7 +416,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
         tangents: Vec::new(),
         indices: vec![0],
         bounds: Aabb3D::ZERO,
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         lods: Vec::new(),
     };
     let loaded: Handle<Mesh> = Handle::new(AssetId::new());

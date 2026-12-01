@@ -9,7 +9,7 @@ impl FrameUpload {
     fn new(
         gpu: &GpuDevice,
         label: &'static str,
-        usage: acacia_gpu::api::BufferUsages,
+        usage: acacia_rhi::BufferUsages,
         initial: &[u8],
     ) -> Result<Self, GpuError> {
         let stream = acacia_gpu::StreamedBuffer::new(label, usage);

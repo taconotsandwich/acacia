@@ -19,15 +19,19 @@ use std::sync::Mutex;
 use acacia_core::CompareFunction;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, ColorTargetState, CommandEncoder, DepthStencilState, FragmentState, LoadOp,
-    Operations, PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPassColorAttachment,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, CommandEncoder, FragmentState,
+    PipelineCompilationOptions, PipelineLayout, PipelineLayoutDescriptor, RenderPassColorAttachment,
     RenderPassDepthStencilAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, StoreOp, Texture, TextureViewDescriptor, VertexState,
+    ShaderModuleDescriptor, Texture, VertexState,
 };
-use acacia_gpu::{
-    Color, ColorWrites, GpuDevice, GpuError, MultisampleState, PrimitiveState, ShaderArtifactPackage, ShaderStages,
-    StencilState, TextureAspect, TextureFormat, TextureSampleType, TextureViewDimension,
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage};
+use acacia_rhi::{
+    AttachmentOps, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, DepthStencilState,
+    LoadOp, StoreOp, TextureViewDescriptor,
+};
+use acacia_rhi::{
+    Color, ColorWrites, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureAspect, TextureFormat,
+    TextureSampleType, TextureViewDimension,
 };
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
@@ -95,16 +99,19 @@ impl ResolveShader {
             texture(1, companion.unwrap_or(TextureSampleType::Uint)),
             texture(2, TextureSampleType::Uint),
         ];
-        let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("acacia.depth_resolve.layout"),
-            entries: &entries[..if material_alpha {
-                3
-            } else if companion.is_some() {
-                2
-            } else {
-                1
-            }],
-        })?;
+        let bind_group_layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(
+                entries[..if material_alpha {
+                    3
+                } else if companion.is_some() {
+                    2
+                } else {
+                    1
+                }]
+                    .to_vec(),
+            )
+            .with_label("acacia.depth_resolve.layout"),
+        )?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.depth_resolve.pipeline_layout"),
             bind_group_layouts: &[Some(&bind_group_layout)],
@@ -212,7 +219,7 @@ impl DepthResolveGpu {
                         view: target,
                         depth_slice: None,
                         resolve_target: None,
-                        ops: Operations {
+                        ops: AttachmentOps {
                             load: LoadOp::Clear(Color::TRANSPARENT),
                             store: StoreOp::Store,
                         },
@@ -224,7 +231,7 @@ impl DepthResolveGpu {
                 color_attachments: &color_attachments,
                 depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                     view: &depth_target,
-                    depth_ops: Some(Operations {
+                    depth_ops: Some(AttachmentOps {
                         load: LoadOp::Clear(1.0),
                         store: StoreOp::Store,
                     }),
@@ -260,12 +267,12 @@ impl DepthResolveGpu {
                 .record(gpu, encoder, depth, source, target, format, kind, model, layers);
         }
         let pipeline = self.pipeline(gpu, format, None)?;
-        let model = if format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float) {
+        let model = if format.sample_class(TextureAspect::All) == Some(acacia_rhi::TextureSampleClass::Float) {
             Some(model.ok_or_else(|| GpuError::Command("material alpha resolve needs its raw model source".into()))?)
         } else {
             None
         };
-        let resolve = if format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float) {
+        let resolve = if format.sample_class(TextureAspect::All) == Some(acacia_rhi::TextureSampleClass::Float) {
             &self.nearest_alpha
         } else {
             &self.companion
@@ -310,8 +317,8 @@ impl DepthResolveGpu {
                     depth_slice: None,
                     resolve_target: None,
                     // A float companion keeps the native RGB resolve and overwrites alpha alone.
-                    ops: Operations {
-                        load: if format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float)
+                    ops: AttachmentOps {
+                        load: if format.sample_class(TextureAspect::All) == Some(acacia_rhi::TextureSampleClass::Float)
                         {
                             LoadOp::Load
                         } else {
@@ -342,7 +349,7 @@ impl DepthResolveGpu {
         }
         let is_depth = format.has_depth_aspect();
         let resolve =
-            if !is_depth && format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float) {
+            if !is_depth && format.sample_class(TextureAspect::All) == Some(acacia_rhi::TextureSampleClass::Float) {
                 &self.nearest_alpha
             } else if !is_depth {
                 &self.companion
@@ -359,7 +366,7 @@ impl DepthResolveGpu {
                     format,
                     blend: None,
                     write_mask: if !is_depth
-                        && format.sample_class(TextureAspect::All) == Some(acacia_gpu::TextureSampleClass::Float)
+                        && format.sample_class(TextureAspect::All) == Some(acacia_rhi::TextureSampleClass::Float)
                     {
                         ColorWrites::ALPHA
                     } else {

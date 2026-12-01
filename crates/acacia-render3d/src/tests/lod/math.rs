@@ -204,9 +204,9 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use acacia_core::AssetId;
     use acacia_core::Aabb3D;
     use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
-    use acacia_gpu::TextureHandle;
+    use acacia_gpu::GpuTextureId;
     use acacia_loader::Handle;
-    use acacia_mesh::{Mesh, VertexFormat};
+    use acacia_mesh::{Mesh, MeshVertexAttributes};
     use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
     use glam::{Quat, Vec3};
 
@@ -219,7 +219,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
             colors: Vec::new(),
             tangents: Vec::new(),
             indices: Vec::new(),
-            vertex_format: VertexFormat::Position,
+            vertex_format: MeshVertexAttributes::Position,
             bounds: Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE),
             lods: Vec::new(),
         };
@@ -239,10 +239,10 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     world.insert_resource(LodConfig::default());
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
-        TextureHandle::PLACEHOLDER,
+        GpuTextureId::PLACEHOLDER,
         1920,
         1080,
-        acacia_gpu::TextureFormat::Rgba8UnormSrgb,
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
     ));
 
     let camera = world.spawn();

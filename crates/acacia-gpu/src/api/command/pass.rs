@@ -1,10 +1,9 @@
 use std::ops::Range;
 
 use super::CommandEncoder;
-use crate::api::{
-    BindGroup, Buffer, BufferSlice, Color, ComputePipeline, Extent3d, IndexFormat, RenderPipeline,
-    TexelCopyBufferLayout, TexelCopyTextureInfo,
-};
+use acacia_rhi::{BufferDataLayout, Color, Extent3d, IndexFormat};
+
+use crate::api::{BindGroup, Buffer, BufferSlice, ComputePipeline, RenderPipeline, TexelCopyTextureInfo};
 
 pub struct RenderPass<'a> {
     pub(super) encoder: &'a mut CommandEncoder,
@@ -24,7 +23,7 @@ impl RenderPass<'_> {
         &mut self,
         destination: TexelCopyTextureInfo<'_>,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) {
         self.encoder.write_texture(destination, data, layout, size);
@@ -172,7 +171,7 @@ impl ComputePass<'_> {
         &mut self,
         destination: TexelCopyTextureInfo<'_>,
         data: &[u8],
-        layout: TexelCopyBufferLayout,
+        layout: BufferDataLayout,
         size: Extent3d,
     ) {
         self.encoder.write_texture(destination, data, layout, size);

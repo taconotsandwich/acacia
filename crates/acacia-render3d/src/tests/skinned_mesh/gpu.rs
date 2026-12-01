@@ -1,11 +1,11 @@
 use super::*;
 use acacia_core::Aabb3D;
-use acacia_mesh::VertexFormat;
+use acacia_mesh::MeshVertexAttributes;
 use glam::Vec3;
 
-fn test_mesh(vertex_format: VertexFormat) -> Mesh {
-    let has_normals = !matches!(vertex_format, VertexFormat::Position);
-    let has_uvs = matches!(vertex_format, VertexFormat::PositionNormalUv);
+fn test_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
+    let has_normals = !matches!(vertex_format, MeshVertexAttributes::Position);
+    let has_uvs = matches!(vertex_format, MeshVertexAttributes::PositionNormalUv);
     let uvs = if has_uvs {
         vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]
     } else {
@@ -94,7 +94,7 @@ fn deformation_params_match_packed_word_offsets() {
 
 #[test]
 fn deformation_validation_rejects_mismatched_or_invalid_inputs() {
-    let mesh = test_mesh(VertexFormat::PositionNormalUv);
+    let mesh = test_mesh(MeshVertexAttributes::PositionNormalUv);
     let mut renderer = test_renderer();
     assert!(valid_deformation_inputs(&mesh, &renderer));
 

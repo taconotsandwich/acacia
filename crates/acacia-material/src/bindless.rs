@@ -134,10 +134,10 @@ impl BindlessTextures {
         // texture, so authored non-default per-material samplers are not honored
         // on the GPU-driven path; default-sampler content (the common case)
         // stays byte-identical between the two paths.
-        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("bindless_sampler"),
-            address_mode_u: acacia_gpu::api::AddressMode::Repeat,
-            address_mode_v: acacia_gpu::api::AddressMode::Repeat,
+        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("bindless_sampler".into()),
+            address_mode_u: acacia_rhi::AddressMode::Repeat,
+            address_mode_v: acacia_rhi::AddressMode::Repeat,
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             mipmap_filter: acacia_core::FilterMode::Linear,
@@ -177,7 +177,7 @@ impl BindlessTextures {
     ///
     /// Returns `false` if `slot` is out of range or the texture handle is
     /// unknown.
-    pub fn register(&mut self, slot: u32, texture: acacia_gpu::TextureHandle, textures: &TextureStore) -> bool {
+    pub fn register(&mut self, slot: u32, texture: acacia_gpu::GpuTextureId, textures: &TextureStore) -> bool {
         if slot >= self.capacity {
             return false;
         }
@@ -252,7 +252,7 @@ impl BindlessTextures {
         gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("bindless_material_params"),
             contents: bytemuck::cast_slice(params),
-            usage: acacia_gpu::api::BufferUsages::STORAGE,
+            usage: acacia_rhi::BufferUsages::STORAGE,
         })
     }
 

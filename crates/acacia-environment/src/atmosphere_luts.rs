@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Resource, World};
 use acacia_gpu::api::BindGroupLayout;
-use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, TextureHandle, TextureStore};
+use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuTextureId, TextureStore};
 use acacia_material::CameraUniformBuffer;
 use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_render3d::{AuthoredSkyCubemap, CloudQuality, EnvironmentPassBuilder, SkyEnvironmentUpdate};
@@ -192,7 +192,7 @@ impl AtmosphereLuts {
 
     /// The transmittance and multi-scattering textures, once made.
     #[cfg(test)]
-    pub(crate) fn textures(&self) -> Option<[TextureHandle; 2]> {
+    pub(crate) fn textures(&self) -> Option<[GpuTextureId; 2]> {
         let gpu = self.tables.gpu.as_ref()?;
         Some([gpu.transmittance, gpu.multiscattering])
     }
@@ -206,7 +206,7 @@ impl AtmosphereLuts {
 
 impl LutBuild {
     fn add_passes(self, graph: &mut RenderGraph) {
-        let handles: [(&str, TextureHandle); 2] = [
+        let handles: [(&str, GpuTextureId); 2] = [
             (TRANSMITTANCE_LUT, self.gpu.transmittance),
             (MULTISCATTERING_LUT, self.gpu.multiscattering),
         ];

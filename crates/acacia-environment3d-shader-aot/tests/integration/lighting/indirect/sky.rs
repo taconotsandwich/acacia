@@ -1,6 +1,7 @@
-use acacia_gpu::{BufferUsages, GpuDevice, api};
+use acacia_gpu::{GpuDevice, api};
 use acacia_light3d::EnvironmentLighting;
 use acacia_material::PbrMaterial;
+use acacia_rhi::BufferUsages;
 use glam::Vec3;
 
 use crate::lighting::direct::scene::{LitScene, configs, shader_library};

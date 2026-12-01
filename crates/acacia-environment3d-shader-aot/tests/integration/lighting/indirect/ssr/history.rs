@@ -6,13 +6,15 @@ use crate::lighting::direct::scene::{Config, LitScene, shader_library};
 use crate::lighting::indirect::reflection_assets::{ProbeAsset, packed_probes, solid};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
-use acacia_gpu::{BufferUsages, Extent3d, GpuDevice, Origin3d, TexelCopyBufferLayout, TextureAspect};
+use acacia_gpu::GpuDevice;
+use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
 use acacia_material::{DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
 use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::{BufferDataLayout, BufferUsages, Extent3d, Origin3d, TextureAspect};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_test_support::loaded;
 use glam::{Quat, Vec3, Vec4};
@@ -68,11 +70,11 @@ pub(super) fn read_texture_center(
         [width, height, 1]
     );
     let buffer = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("ssr_history_center_readback"),
-            size: 8,
-            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "ssr_history_center_readback",
+            8,
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+        ))
         .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("ssr_history_center_readback"),
@@ -90,7 +92,7 @@ pub(super) fn read_texture_center(
         },
         TexelCopyBufferInfo {
             buffer: &buffer,
-            layout: TexelCopyBufferLayout {
+            layout: BufferDataLayout {
                 offset: 0,
                 bytes_per_row: None,
                 rows_per_image: None,
@@ -379,7 +381,7 @@ fn check_without_environment(fixture: &mut HitScene, gpu: &GpuDevice) {
         .size();
     assert_eq!(
         lookup_size,
-        acacia_gpu::Extent3d {
+        acacia_rhi::Extent3d {
             width: 256,
             height: 256,
             depth_or_array_layers: 3,

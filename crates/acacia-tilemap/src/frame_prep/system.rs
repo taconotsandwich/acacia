@@ -113,7 +113,7 @@ pub(super) struct TilemapPreparedCacheKey {
     sort_order: i16,
     atlas_index: u32,
     atlas_asset: AssetId,
-    atlas_texture: Option<TextureHandle>,
+    atlas_texture: Option<GpuTextureId>,
     tile_uvs: TilemapLookupTableKey,
     tile_geom: TilemapGeometryTableKey,
 }
@@ -126,7 +126,7 @@ pub(super) fn tilemap_prepared_cache_key(
     range: TileRange,
     atlas_index: u32,
     atlas_asset: AssetId,
-    atlas_texture: Option<TextureHandle>,
+    atlas_texture: Option<GpuTextureId>,
     tile_uvs: TilemapLookupTableKey,
     tile_geom: TilemapGeometryTableKey,
 ) -> TilemapPreparedCacheKey {

@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::TextureFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, RenderTargetSettings, ScreenSize};
+use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList};
 use acacia_ui_paint::clip::ClipId;

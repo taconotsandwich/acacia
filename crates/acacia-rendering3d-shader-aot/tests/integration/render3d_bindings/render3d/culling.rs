@@ -49,19 +49,17 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
         }
         let output = fixture.textures.create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "culled_geometry_output",
-                size: api::Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
                     width: geometry::SIZE,
                     height: geometry::SIZE,
                     depth_or_array_layers: 1,
                 },
-                format: api::TextureFormat::Rgba8Unorm,
-                usage: api::TextureUsages::RENDER_ATTACHMENT | api::TextureUsages::COPY_SRC,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: api::TextureDimension::D2,
-            },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureUsages::RENDER_ATTACHMENT | acacia_rhi::TextureUsages::COPY_SRC,
+            )
+            .with_label("culled_geometry_output"),
         );
         let mut graph = RenderGraph::new(geometry::SIZE, geometry::SIZE);
         graph.import_texture("hdr", output);
@@ -75,8 +73,8 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
             builder.read_buffer("instance_data");
             builder.read_buffer("visible_instances");
             builder.read_buffer("indirect_args");
-            builder.write_color("hdr", api::TextureFormat::Rgba8Unorm);
-            builder.write_depth("depth", api::TextureFormat::Depth32Float);
+            builder.write_color("hdr", acacia_rhi::TextureFormat::Rgba8Unorm);
+            builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
             builder.set_execute_with_world(move |ctx, world, res| {
                 let pipeline = world.resource::<acacia_material::UnlitPipelineRes>();
                 let resolve = |name: &str| {
@@ -127,7 +125,10 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                 pass.set_bind_group(2, &draw, &[]);
                 pass.set_bind_group(3, material, &[]);
                 pass.set_vertex_buffer(0, res.buffers.get(vertices).unwrap().slice(..));
-                pass.set_index_buffer(res.buffers.get(indices).unwrap().slice(..), api::IndexFormat::Uint32);
+                pass.set_index_buffer(
+                    res.buffers.get(indices).unwrap().slice(..),
+                    acacia_rhi::IndexFormat::Uint32,
+                );
                 pass.draw_indexed_indirect(indirect, 0);
             });
         });

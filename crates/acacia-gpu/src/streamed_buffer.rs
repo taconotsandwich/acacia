@@ -1,7 +1,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::api::{BindGroup, Buffer, BufferDescriptor, BufferUsages};
-use crate::{FrameSlots, GpuDevice, GpuDeviceId, GpuError, MemoryIntent};
+use acacia_rhi::{BufferDescriptor, BufferUsages, MemoryIntent};
+
+use crate::api::{BindGroup, Buffer};
+use crate::{FrameSlots, GpuDevice, GpuDeviceId, GpuError};
 
 /// Copies of one streamed buffer kept at most: the one the CPU writes and two
 /// the GPU may still read.
@@ -202,14 +204,7 @@ fn create_copy(
 ) -> Result<Buffer, GpuError> {
     let needed = (needed as u64).max(4).next_multiple_of(4);
     let size = if old == 0 { needed } else { needed.max(old * 2) };
-    gpu.create_buffer_with_memory(
-        &BufferDescriptor {
-            label: Some(label),
-            size,
-            usage,
-        },
-        Some(MemoryIntent::CpuWriteOften),
-    )
+    gpu.create_buffer(&BufferDescriptor::labeled(label, size, usage).with_memory(MemoryIntent::CpuWriteOften))
 }
 
 #[cfg(test)]

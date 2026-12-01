@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::compute_shader::{ComputeDispatchQueue, ComputeShaderEntry, ComputeShaderRegistry, PendingDispatch};
-use acacia_gpu::handle::Handle;
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
+use acacia_rhi::Handle;
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -92,7 +92,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
         return Err("compute shader registry missing".to_string());
     }
 
-    let shader_handle: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+    let shader_handle: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
     let mut gpu_resources = take_compute_gpu_resources(world, true);
     let world = &mut *gpu_resources.world;
     let destroyed = {
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 
     match with_world(|world| {
         let reg = world.resource::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.find_kernel(h, name) {
             Some(idx) => {
                 out_index.write(idx as i32);
@@ -177,7 +177,7 @@ pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32,
     }
 
     match with_world_mut(|world| {
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle);
+        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
         if kernel_count == 0 {
             set_last_error("invalid shader handle");

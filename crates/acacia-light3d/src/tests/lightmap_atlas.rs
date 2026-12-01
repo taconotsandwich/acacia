@@ -37,7 +37,7 @@ fn page_allocation_checks_actual_dimensions_layers_and_nonfinite_data() {
     let layout = LightmapAtlasLayout::pack(&[&big], 4096, 4).unwrap();
     assert_eq!(
         layout.extent,
-        api::Extent3d {
+        acacia_rhi::Extent3d {
             width: 2048,
             height: 2304,
             depth_or_array_layers: 4,

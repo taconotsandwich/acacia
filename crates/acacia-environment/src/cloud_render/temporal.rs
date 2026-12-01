@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, GpuError, TextureHandle, api::Buffer, api::BufferDescriptor};
+use acacia_gpu::{GpuError, GpuTextureId, api::Buffer};
 use acacia_render::{CurrentViewHistory, RenderConvergence, RenderGraph, camera::CurrentRenderView};
 use acacia_render3d::CloudQuality;
+use acacia_rhi::{BufferDescriptor, BufferUsages};
 use glam::Mat4;
 
 use super::history::{CloudCompatibility, CloudFrame, CloudHistory, FIELDS, PreviousCloudFrame};
@@ -39,7 +40,7 @@ const _: () = {
 
 pub(super) struct TemporalPass {
     pub buffer: Buffer,
-    pub previous: Option<[TextureHandle; 4]>,
+    pub previous: Option<[GpuTextureId; 4]>,
     params: CloudTemporalParams,
     noise: Arc<[acacia_gpu::api::Texture; 2]>,
     convergence: Option<Arc<RenderConvergence>>,
@@ -143,11 +144,11 @@ impl TemporalPass {
             ],
             output_size: [width, height, 0, 0],
         };
-        let buffer = gpu.create_buffer(&BufferDescriptor {
-            label: Some("cloud temporal view"),
-            size: std::mem::size_of::<CloudTemporalParams>() as u64,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        })?;
+        let buffer = gpu.create_buffer(&BufferDescriptor::labeled(
+            "cloud temporal view",
+            std::mem::size_of::<CloudTemporalParams>() as u64,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        ))?;
         let previous = previous.map(|previous| previous.fields);
         if let Some(fields) = previous {
             for (name, handle) in PREVIOUS.into_iter().zip(fields) {
@@ -209,12 +210,7 @@ impl TemporalPass {
         Ok(())
     }
 
-    pub fn add_resolve(
-        self: Arc<Self>,
-        graph: &mut RenderGraph,
-        state: &CloudRender,
-        camera: acacia_gpu::BufferHandle,
-    ) {
+    pub fn add_resolve(self: Arc<Self>, graph: &mut RenderGraph, state: &CloudRender, camera: acacia_gpu::GpuBufferId) {
         let Some(frame) = self.frame else {
             return;
         };
@@ -235,9 +231,9 @@ impl TemporalPass {
             }
             for (index, name) in FIELDS.into_iter().enumerate() {
                 let format = if index < 2 {
-                    acacia_gpu::api::TextureFormat::Rgba16Float
+                    acacia_rhi::TextureFormat::Rgba16Float
                 } else {
-                    acacia_gpu::api::TextureFormat::Rgba32Float
+                    acacia_rhi::TextureFormat::Rgba32Float
                 };
                 builder.write_color_fixed(name, format, frame.size.0, frame.size.1);
             }

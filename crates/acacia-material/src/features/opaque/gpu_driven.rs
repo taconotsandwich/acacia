@@ -107,7 +107,7 @@ pub(super) fn draw_gpu_driven_unlit(
             pass.set_bind_group(3, mat_bg, &[]);
             pass.set_bind_group(2, &draw_group, &[]);
             pass.set_vertex_buffer(0, vb.slice(..));
-            pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+            pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
             match &batches {
                 Some(mb) => {
                     // ONE multi_draw_indexed_indirect over the K
@@ -194,7 +194,7 @@ pub(super) fn draw_gpu_driven_lit(
         pass.set_bind_group(2, &draw_group, &[]);
         pass.set_bind_group(3, bindless_bg, &[]);
         pass.set_vertex_buffer(0, vb.slice(..));
-        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
+        pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
         let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
         dispatch_indirect_draws(&mut dispatcher, supports_multi_draw, 0, mb.batch_count);
         lit_gpu_encoded = true;

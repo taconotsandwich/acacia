@@ -23,7 +23,7 @@ fn check_surface(app: &App, image: &[u8], entity: Entity, camera: Entity, scale:
     assert!(got.distance(want) < 0.012, "scene motion {got:?}, expected {want:?}");
 }
 
-fn second_motion(app: &App, gpu: &GpuDevice, output: TextureHandle) -> Vec<u8> {
+fn second_motion(app: &App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
     let textures = app.world.resource::<TextureStore>();
     pollster::block_on(acacia_gpu::read_texture_rgba8(
         gpu,
@@ -38,10 +38,10 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let required = acacia_gpu::api::GraphicsFeatures::MULTI_DRAW_INDIRECT
-        | acacia_gpu::api::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | acacia_gpu::api::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | acacia_gpu::api::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+    let required = acacia_rhi::GraphicsFeatures::MULTI_DRAW_INDIRECT
+        | acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
+        | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+        | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
     let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0), (4, 1.0), (1, 0.5), (4, 0.5)] {
         let (mut app, target, camera) =

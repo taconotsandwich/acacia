@@ -1,26 +1,27 @@
 use std::collections::HashMap;
 
 use acacia_ecs::Resource;
+use acacia_rhi::{BufferDescriptor, BufferUsages, MemoryIntent};
 
-use crate::BufferUsages;
-use crate::buffer_store::{BufferDescriptor, BufferStore};
+use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
-use crate::handle::BufferHandle;
+use crate::handle::GpuBufferId;
 
 #[derive(Hash, Eq, PartialEq, Clone)]
 struct PoolKey {
     size: u64,
     usage: BufferUsages,
+    memory: MemoryIntent,
 }
 
 struct PoolEntry {
-    handle: BufferHandle,
+    handle: GpuBufferId,
     idle_frames: u32,
 }
 
 pub struct BufferPool {
     available: HashMap<PoolKey, Vec<PoolEntry>>,
-    in_use: HashMap<BufferHandle, PoolKey>,
+    in_use: HashMap<GpuBufferId, PoolKey>,
 }
 
 impl Resource for BufferPool {}
@@ -33,10 +34,11 @@ impl BufferPool {
         }
     }
 
-    pub fn acquire(&mut self, buffers: &mut BufferStore, gpu: &GpuDevice, desc: &BufferDescriptor) -> BufferHandle {
+    pub fn acquire(&mut self, buffers: &mut BufferStore, gpu: &GpuDevice, desc: &BufferDescriptor) -> GpuBufferId {
         let key = PoolKey {
             size: desc.size,
             usage: desc.usage,
+            memory: desc.memory,
         };
 
         if let Some(entries) = self.available.get_mut(&key)
@@ -51,7 +53,7 @@ impl BufferPool {
         handle
     }
 
-    pub fn release(&mut self, handle: BufferHandle) {
+    pub fn release(&mut self, handle: GpuBufferId) {
         if let Some(key) = self.in_use.remove(&handle) {
             self.available
                 .entry(key)

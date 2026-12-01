@@ -42,7 +42,7 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         for registered in &registry.entries {
             let entry = view.entries.entry(registered.dimension).or_insert_with(|| VfxViewEntry {
                 buffer: acacia_gpu::StreamedBuffer::new(
-                    "acacia.particles.view_uniform", acacia_gpu::api::BufferUsages::UNIFORM,
+                    "acacia.particles.view_uniform", acacia_rhi::BufferUsages::UNIFORM,
                 ),
                 bind_group: None,
             });

@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
-    use acacia_gpu::BufferUsages;
+    use acacia_rhi::BufferUsages;
 
     let world = World::new();
     let mut graph = RenderGraph::new(64, 64);
@@ -45,8 +45,8 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
     }
 
     let mut deferred = RenderGraph::new(64, 64);
-    deferred.import_texture("albedo", acacia_gpu::TextureHandle::PLACEHOLDER);
-    deferred.import_texture("hdr", acacia_gpu::TextureHandle::PLACEHOLDER);
+    deferred.import_texture("albedo", acacia_gpu::GpuTextureId::PLACEHOLDER);
+    deferred.import_texture("hdr", acacia_gpu::GpuTextureId::PLACEHOLDER);
     TerrainForwardFeature.build(&mut deferred, &world);
     assert_eq!(deferred.pass_count(), 0, "deferred terrain remains in the G-buffer");
 }

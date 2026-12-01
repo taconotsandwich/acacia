@@ -7,7 +7,7 @@
 //! (camera-facing quad from a world-space center + size + rotation) happens in
 //! the shader; the CPU side only emits one instance per live particle.
 
-use acacia_gpu::api::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
+use acacia_rhi::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec4;
 
@@ -188,7 +188,7 @@ pub(crate) fn build_instances_into<V: ParticleVec>(
 
 /// wgpu vertex buffer layout for [`ParticleInstance3D`]. The shader binds it at
 /// vertex slot 1 (slot 0 is the shared unit-quad mesh, locations 0..1).
-pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
+pub fn vertex_buffer_layout() -> VertexBufferLayout {
     // Attribute locations 2..6 and 8 (slot-0 vertices use 0..1 and 7).
     const ATTRS: &[VertexAttribute] = &[
         // position -> @location(2)
@@ -229,11 +229,11 @@ pub fn vertex_buffer_layout() -> VertexBufferLayout<'static> {
         },
     ];
 
-    VertexBufferLayout {
-        array_stride: std::mem::size_of::<ParticleInstance3D>() as u64,
-        step_mode: VertexStepMode::Instance,
-        attributes: ATTRS,
-    }
+    VertexBufferLayout::new(
+        std::mem::size_of::<ParticleInstance3D>() as u64,
+        VertexStepMode::Instance,
+        ATTRS.to_vec(),
+    )
 }
 
 #[cfg(test)]

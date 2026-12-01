@@ -8,23 +8,23 @@ mod texture_resolution;
 
 /// Default material bind groups created during GPU pipeline initialization.
 pub struct DefaultMaterialBindGroups {
-    pub unlit: BindGroupHandle,
-    pub lit: BindGroupHandle,
-    pub pbr: BindGroupHandle,
-    pub stylized: BindGroupHandle,
-    pub unlit_layout: BindGroupLayoutHandle,
-    pub lit_layout: BindGroupLayoutHandle,
-    pub pbr_layout: BindGroupLayoutHandle,
-    pub stylized_layout: BindGroupLayoutHandle,
-    pub model_layout: BindGroupLayoutHandle,
-    pub white_texture: TextureHandle,
-    pub material_sampler: SamplerHandle,
+    pub unlit: GpuBindGroupId,
+    pub lit: GpuBindGroupId,
+    pub pbr: GpuBindGroupId,
+    pub stylized: GpuBindGroupId,
+    pub unlit_layout: GpuBindGroupLayoutId,
+    pub lit_layout: GpuBindGroupLayoutId,
+    pub pbr_layout: GpuBindGroupLayoutId,
+    pub stylized_layout: GpuBindGroupLayoutId,
+    pub model_layout: GpuBindGroupLayoutId,
+    pub white_texture: GpuTextureId,
+    pub material_sampler: GpuSamplerId,
 }
 
 impl Resource for DefaultMaterialBindGroups {}
 
 impl DefaultMaterialBindGroups {
-    pub fn for_pipeline(&self, pipeline: MaterialPipelineKind) -> BindGroupHandle {
+    pub fn for_pipeline(&self, pipeline: MaterialPipelineKind) -> GpuBindGroupId {
         match pipeline {
             MaterialPipelineKind::Unlit => self.unlit,
             MaterialPipelineKind::Lit => self.lit,
@@ -33,7 +33,7 @@ impl DefaultMaterialBindGroups {
         }
     }
 
-    pub fn layout_for_pipeline(&self, pipeline: MaterialPipelineKind) -> BindGroupLayoutHandle {
+    pub fn layout_for_pipeline(&self, pipeline: MaterialPipelineKind) -> GpuBindGroupLayoutId {
         match pipeline {
             MaterialPipelineKind::Unlit => self.unlit_layout,
             MaterialPipelineKind::Lit => self.lit_layout,
@@ -49,7 +49,7 @@ impl DefaultMaterialBindGroups {
 
 #[derive(Clone, Debug)]
 struct MaterialTextureEntry {
-    texture: TextureHandle,
+    texture: GpuTextureId,
     _source: Arc<Texture>,
 }
 
@@ -75,8 +75,8 @@ impl MaterialTextureKey {
 
 #[derive(Clone, Copy, Debug)]
 struct MaterialBindGroupEntry {
-    buffer: BufferHandle,
-    bind_group: BindGroupHandle,
+    buffer: GpuBufferId,
+    bind_group: GpuBindGroupId,
     signature: MaterialGpuSignature,
     last_used_frame: u64,
 }
@@ -120,9 +120,9 @@ impl MaterialBindGroupStore {
         textures: &mut TextureStore,
         runtime_textures: &mut Tex2DRegistry,
         samplers: &mut SamplerCache,
-        layout: BindGroupLayoutHandle,
-        white_texture: TextureHandle,
-    ) -> Option<BindGroupHandle> {
+        layout: GpuBindGroupLayoutId,
+        white_texture: GpuTextureId,
+    ) -> Option<GpuBindGroupId> {
         if material
             .as_any()
             .downcast_ref::<crate::PbrMaterial>()
@@ -170,7 +170,7 @@ impl MaterialBindGroupStore {
         &mut self,
         material_id: MaterialId,
         signature: &MaterialGpuSignature,
-    ) -> Option<BindGroupHandle> {
+    ) -> Option<GpuBindGroupId> {
         let frame = self.frame;
         self.entries
             .get_mut(&material_id)
@@ -230,7 +230,7 @@ impl MaterialBindGroupStore {
     /// `None` when the image is not yet uploaded/ready. Used by the GPU-driven
     /// unlit batch builder to register each material's albedo into the bindless
     /// array with the exact same texture the legacy group-3 bind group samples.
-    pub fn cached_base_texture(&self, albedo: &Handle<Texture>) -> Option<TextureHandle> {
+    pub fn cached_base_texture(&self, albedo: &Handle<Texture>) -> Option<GpuTextureId> {
         let image = albedo.get()?;
         if !image.is_data_complete() {
             return None;

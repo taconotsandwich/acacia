@@ -8,7 +8,7 @@ fn test_graph() -> RenderGraph {
 fn write_color_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color("albedo", acacia_gpu::TextureFormat::Rgba8Unorm);
+        builder.write_color("albedo", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     assert_eq!(graph.resource_count(), 1);
 }
@@ -17,7 +17,7 @@ fn write_color_creates_resource() {
 fn write_depth_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        builder.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
     assert_eq!(graph.resource_count(), 1);
 }
@@ -26,7 +26,7 @@ fn write_depth_creates_resource() {
 fn write_color_scaled_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color_scaled("bloom", acacia_gpu::TextureFormat::Rgba16Float, 0.5);
+        builder.write_color_scaled("bloom", acacia_rhi::TextureFormat::Rgba16Float, 0.5);
     });
     assert_eq!(graph.resource_count(), 1);
     match &graph.resources[0].desc {
@@ -41,7 +41,7 @@ fn write_color_scaled_creates_resource() {
 fn write_color_fixed_creates_resource() {
     let mut graph = test_graph();
     graph.add_pass("test", |builder| {
-        builder.write_color_fixed("shadow", acacia_gpu::TextureFormat::Depth32Float, 2048, 2048);
+        builder.write_color_fixed("shadow", acacia_rhi::TextureFormat::Depth32Float, 2048, 2048);
     });
     match &graph.resources[0].desc {
         VirtualResourceDesc::Texture { sizing, .. } => {
@@ -63,14 +63,14 @@ fn write_color_with_clear_records_the_clear_for_that_output_only() {
     graph.add_pass("test", |builder| {
         builder.write_color_with_clear(
             "sprite_color",
-            acacia_gpu::TextureFormat::Rgba16Float,
-            acacia_gpu::Color::TRANSPARENT,
+            acacia_rhi::TextureFormat::Rgba16Float,
+            acacia_rhi::Color::TRANSPARENT,
         );
-        builder.write_color("frame", acacia_gpu::TextureFormat::Rgba8Unorm);
+        builder.write_color("frame", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     assert_eq!(
         graph.passes[0].color_clear(VirtualResourceId(0)),
-        Some(acacia_gpu::Color::TRANSPARENT)
+        Some(acacia_rhi::Color::TRANSPARENT)
     );
     assert_eq!(graph.passes[0].color_clear(VirtualResourceId(1)), None);
 }
@@ -79,7 +79,7 @@ fn write_color_with_clear_records_the_clear_for_that_output_only() {
 fn read_links_resource_to_pass() {
     let mut graph = test_graph();
     graph.add_pass("writer", |builder| {
-        builder.write_color("color", acacia_gpu::TextureFormat::Rgba8Unorm);
+        builder.write_color("color", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
     graph.add_pass("reader", |builder| {
         builder.read("color");
@@ -104,12 +104,12 @@ fn try_read_reports_missing_resource() {
 fn write_buffer_creates_buffer_resource() {
     let mut graph = test_graph();
     graph.add_compute_pass("cluster", |builder| {
-        builder.write_buffer("clusters", acacia_gpu::BufferUsages::STORAGE, 4096);
+        builder.write_buffer("clusters", acacia_rhi::BufferUsages::STORAGE, 4096);
     });
     assert_eq!(graph.resource_count(), 1);
     match &graph.resources[0].desc {
         VirtualResourceDesc::Buffer { usage, size } => {
-            assert!(usage.contains(acacia_gpu::BufferUsages::STORAGE));
+            assert!(usage.contains(acacia_rhi::BufferUsages::STORAGE));
             assert_eq!(*size, 4096);
         }
         _ => panic!("expected Buffer"),
@@ -121,10 +121,10 @@ fn try_write_buffer_reports_duplicate_resource() {
     let mut graph = test_graph();
     graph.add_compute_pass("writer", |builder| {
         builder
-            .try_write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024)
+            .try_write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 1024)
             .expect("first write should succeed");
         let err = builder
-            .try_write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024)
+            .try_write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 1024)
             .expect_err("duplicate write should be an error");
         assert!(matches!(err, RenderGraphError::DuplicateResource(name) if name == "data"));
     });
@@ -134,7 +134,7 @@ fn try_write_buffer_reports_duplicate_resource() {
 fn read_buffer_links_resource() {
     let mut graph = test_graph();
     graph.add_compute_pass("writer", |builder| {
-        builder.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024);
+        builder.write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 1024);
     });
     graph.add_pass("reader", |builder| {
         builder.read_buffer("data");
@@ -146,7 +146,7 @@ fn read_buffer_links_resource() {
 #[test]
 fn write_to_existing_resource() {
     let mut graph = test_graph();
-    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
         builder.write_to("swapchain");
     });
@@ -168,10 +168,10 @@ fn try_write_to_reports_missing_resource() {
 fn write_color_to_existing_creates_ordering_dependency() {
     let mut graph = test_graph();
     graph.add_pass("tonemap", |builder| {
-        builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
     graph.add_pass("gizmos", |builder| {
-        builder.write_color("ldr", acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+        builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
     // gizmos should have an implicit read on ldr for ordering
     let gizmos_reads = &graph.passes[1].reads;
@@ -183,7 +183,7 @@ fn write_color_to_existing_creates_ordering_dependency() {
 #[test]
 fn write_to_cleared_preserves_writer_chain_without_reading() {
     let mut graph = test_graph();
-    graph.import_texture("swapchain", acacia_gpu::TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
         builder.write_to("swapchain");
     });
@@ -203,7 +203,7 @@ fn depth_array_windows_join_the_writer_chain_without_reading() {
         graph.add_pass(&format!("window_{base_layer}"), |builder| {
             builder.write_depth_array_window(
                 "point_cubes",
-                acacia_gpu::TextureFormat::Depth32Float,
+                acacia_rhi::TextureFormat::Depth32Float,
                 64,
                 12,
                 base_layer,
@@ -240,10 +240,10 @@ fn set_compute_execute_stores_compute_callback() {
 fn duplicate_buffer_name_panics() {
     let mut graph = test_graph();
     graph.add_compute_pass("a", |builder| {
-        builder.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 1024);
+        builder.write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 1024);
     });
     graph.add_compute_pass("b", |builder| {
-        builder.write_buffer("data", acacia_gpu::BufferUsages::STORAGE, 2048);
+        builder.write_buffer("data", acacia_rhi::BufferUsages::STORAGE, 2048);
     });
 }
 
@@ -261,7 +261,7 @@ fn a_depth_array_layer_joins_the_writer_chain_without_reading() {
     let mut graph = test_graph();
     for layer in [0, 1] {
         graph.add_pass(&format!("layer_{layer}"), |builder| {
-            builder.write_depth_array_layer("spots", acacia_gpu::TextureFormat::Depth32Float, 64, 2, layer);
+            builder.write_depth_array_layer("spots", acacia_rhi::TextureFormat::Depth32Float, 64, 2, layer);
         });
     }
     assert_eq!(graph.resources[0].writers, vec![PassId(0), PassId(1)]);
@@ -275,7 +275,7 @@ fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() 
     let mut graph = test_graph();
     for name in ["first", "whole_contribution"] {
         graph.add_pass(name, |builder| {
-            builder.write_depth_array("shared", acacia_gpu::TextureFormat::Depth32Float, 16, 2);
+            builder.write_depth_array("shared", acacia_rhi::TextureFormat::Depth32Float, 16, 2);
             if name == "first" {
                 builder.clear_depth_attachment();
             }
@@ -283,11 +283,11 @@ fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() 
         });
     }
     graph.add_pass("replace_layer", |builder| {
-        builder.write_depth_array_layer("shared", acacia_gpu::TextureFormat::Depth32Float, 16, 2, 0);
+        builder.write_depth_array_layer("shared", acacia_rhi::TextureFormat::Depth32Float, 16, 2, 0);
     });
     graph.add_pass("contribute_layer", |builder| {
         builder.read_depth("shared");
-        builder.write_depth_array_layer("shared", acacia_gpu::TextureFormat::Depth32Float, 16, 2, 1);
+        builder.write_depth_array_layer("shared", acacia_rhi::TextureFormat::Depth32Float, 16, 2, 1);
     });
     let resource = graph.resource_id("shared").unwrap();
     assert_eq!(
@@ -300,12 +300,12 @@ fn whole_array_and_layer_depth_writers_preserve_their_distinct_read_contracts() 
     assert_eq!(graph.passes[3].reads, vec![resource]);
     assert_eq!(graph.passes[2].depth_layer, Some(0));
     assert_eq!(graph.passes[3].depth_layer, Some(1));
-    assert_eq!(graph.depth_load(PassId(0), resource), acacia_gpu::LoadOp::Clear(1.0));
-    assert_eq!(graph.depth_load(PassId(1), resource), acacia_gpu::LoadOp::Load);
-    assert_eq!(graph.depth_load(PassId(2), resource), acacia_gpu::LoadOp::Clear(1.0));
-    assert_eq!(graph.depth_load(PassId(3), resource), acacia_gpu::LoadOp::Load);
+    assert_eq!(graph.depth_load(PassId(0), resource), acacia_rhi::LoadOp::Clear(1.0));
+    assert_eq!(graph.depth_load(PassId(1), resource), acacia_rhi::LoadOp::Load);
+    assert_eq!(graph.depth_load(PassId(2), resource), acacia_rhi::LoadOp::Clear(1.0));
+    assert_eq!(graph.depth_load(PassId(3), resource), acacia_rhi::LoadOp::Load);
     graph.passes[3].clear_depth = true;
-    assert_eq!(graph.depth_load(PassId(3), resource), acacia_gpu::LoadOp::Load);
+    assert_eq!(graph.depth_load(PassId(3), resource), acacia_rhi::LoadOp::Load);
     graph.set_output("shared");
     let compiled = graph
         .compile()

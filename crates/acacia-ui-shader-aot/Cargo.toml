@@ -23,6 +23,7 @@ acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
+acacia-rhi = { path = "../acacia-rhi" }
 acacia-image = { path = "../acacia-image" }
 acacia-import-support = { path = "../acacia-import-support", features = ["texture"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }

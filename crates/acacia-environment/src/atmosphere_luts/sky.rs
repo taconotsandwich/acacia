@@ -5,10 +5,17 @@ use std::collections::BTreeSet;
 
 use acacia_core::{CompareFunction, FilterMode};
 use acacia_ecs::World;
-use acacia_gpu::api::*;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineLayoutDescriptor,
+    RenderPass, RenderPipeline, RenderPipelineDescriptor, Sampler, ShaderModuleDescriptor, VertexState,
+};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_material::{CameraUniformBuffer, PipelineTarget};
 use acacia_render::{RenderResources, RenderTargetSettings};
+use acacia_rhi::{
+    AddressMode, BindGroupLayoutDescriptor, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState,
+    MultisampleState, PrimitiveState, PrimitiveTopology, SamplerDescriptor, StencilState, TextureFormat,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::SKY_VIEW_LUT;
@@ -31,19 +38,19 @@ impl SkyGpu {
         camera: &BindGroupLayout,
         settings: &RenderTargetSettings,
     ) -> Result<Self, ShaderError> {
-        let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("physical sky"),
-            entries: &[
+        let layout = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 uniform_entry(0),
                 uniform_entry(1),
                 table_entry(2),
                 table_entry(3),
                 sampler_entry(4),
-            ],
-        })?;
+            ])
+            .with_label("physical sky"),
+        )?;
         // The sky-view table's longitude wraps around u.
         let sampler = gpu.create_sampler(&SamplerDescriptor {
-            label: Some("physical sky"),
+            label: Some("physical sky".into()),
             address_mode_u: AddressMode::Repeat,
             mag_filter: FilterMode::Linear,
             min_filter: FilterMode::Linear,

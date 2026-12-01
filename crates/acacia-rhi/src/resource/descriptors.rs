@@ -6,7 +6,7 @@ use super::{
     TextureViewDimension,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BufferDescriptor {
     pub label: Option<String>,
     pub size: u64,
@@ -14,7 +14,45 @@ pub struct BufferDescriptor {
     pub memory: MemoryIntent,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+impl BufferDescriptor {
+    /// Creates a buffer descriptor, inferring [`MemoryIntent::CpuReadback`] when `MAP_READ` is set.
+    #[must_use]
+    pub fn new(size: u64, usage: BufferUsages) -> Self {
+        let memory = if usage.contains(BufferUsages::MAP_READ) {
+            MemoryIntent::CpuReadback
+        } else {
+            MemoryIntent::GpuOnly
+        };
+        Self {
+            label: None,
+            size,
+            usage,
+            memory,
+        }
+    }
+
+    /// Creates a labeled buffer descriptor using [`Self::new`] defaults.
+    #[must_use]
+    pub fn labeled(label: impl Into<String>, size: u64, usage: BufferUsages) -> Self {
+        Self::new(size, usage).with_label(label)
+    }
+
+    /// Sets the debug label on this buffer descriptor.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Overrides the memory placement intent on this buffer descriptor.
+    #[must_use]
+    pub const fn with_memory(mut self, memory: MemoryIntent) -> Self {
+        self.memory = memory;
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TextureDescriptor {
     pub label: Option<String>,
     pub size: Extent3d,
@@ -27,7 +65,60 @@ pub struct TextureDescriptor {
     pub view_formats: Vec<TextureFormat>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+impl TextureDescriptor {
+    /// Creates a GPU-only single-mip single-sample texture descriptor.
+    #[must_use]
+    pub fn new(size: Extent3d, dimension: TextureDimension, format: TextureFormat, usage: TextureUsages) -> Self {
+        Self {
+            label: None,
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension,
+            format,
+            usage,
+            memory: MemoryIntent::GpuOnly,
+            view_formats: Vec::new(),
+        }
+    }
+
+    /// Sets the debug label on this texture descriptor.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
+
+    /// Sets the mip level count on this texture descriptor.
+    #[must_use]
+    pub const fn with_mip_level_count(mut self, mip_level_count: u32) -> Self {
+        self.mip_level_count = mip_level_count;
+        self
+    }
+
+    /// Sets the MSAA sample count on this texture descriptor.
+    #[must_use]
+    pub const fn with_sample_count(mut self, sample_count: u32) -> Self {
+        self.sample_count = sample_count;
+        self
+    }
+
+    /// Overrides the memory placement intent on this texture descriptor.
+    #[must_use]
+    pub const fn with_memory(mut self, memory: MemoryIntent) -> Self {
+        self.memory = memory;
+        self
+    }
+
+    /// Sets compatible alternate view formats for this texture descriptor.
+    #[must_use]
+    pub fn with_view_formats(mut self, view_formats: impl Into<Vec<TextureFormat>>) -> Self {
+        self.view_formats = view_formats.into();
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TextureViewDescriptor {
     pub label: Option<String>,
     pub format: Option<TextureFormat>,
@@ -37,6 +128,15 @@ pub struct TextureViewDescriptor {
     pub mip_level_count: Option<u32>,
     pub base_array_layer: u32,
     pub array_layer_count: Option<u32>,
+}
+
+impl TextureViewDescriptor {
+    /// Sets the debug label on this texture view descriptor.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
 }
 
 impl Default for TextureViewDescriptor {
@@ -84,6 +184,15 @@ pub struct SamplerDescriptor {
     pub compare: Option<CompareFunction>,
     pub border_color: Option<SamplerBorderColor>,
     pub max_anisotropy: u16,
+}
+
+impl SamplerDescriptor {
+    /// Sets the debug label on this sampler descriptor.
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        self.label = Some(label.into());
+        self
+    }
 }
 
 impl Default for SamplerDescriptor {

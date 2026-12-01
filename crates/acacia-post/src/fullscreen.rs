@@ -53,44 +53,44 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
 
 impl FullscreenPipelineRes {
     pub fn new(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, ShaderError> {
-        let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-            label: Some("fullscreen_sampler"),
+        let sampler = gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+            label: Some("fullscreen_sampler".into()),
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
             ..Default::default()
         })?;
 
-        let tonemap_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("tonemap"),
-            entries: &[
-                acacia_gpu::api::BindGroupLayoutEntry {
+        let tonemap_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
                     count: None,
                 },
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 2,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Buffer {
-                        ty: acacia_gpu::api::BufferBindingType::Uniform,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Buffer {
+                        ty: acacia_rhi::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
                         min_binding_size: None,
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("tonemap"),
+        )?;
 
         let tonemap_package = crate::shader_package::library_fixed(shaders, "fullscreen_tonemap")?;
         let tonemap_shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -108,48 +108,48 @@ impl FullscreenPipelineRes {
             gpu,
             &tonemap_pipeline_layout,
             &tonemap_shader,
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
         )?;
         let tonemap_pipeline_bgra_srgb = Self::create_tonemap_pipeline(
             gpu,
             &tonemap_pipeline_layout,
             &tonemap_shader,
-            acacia_gpu::api::TextureFormat::Bgra8UnormSrgb,
+            acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         )?;
         let tonemap_pipeline_rgba_unorm = Self::create_tonemap_pipeline(
             gpu,
             &tonemap_pipeline_layout,
             &tonemap_shader,
-            acacia_gpu::api::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
         )?;
         let tonemap_pipeline_bgra_unorm = Self::create_tonemap_pipeline(
             gpu,
             &tonemap_pipeline_layout,
             &tonemap_shader,
-            acacia_gpu::api::TextureFormat::Bgra8Unorm,
+            acacia_rhi::TextureFormat::Bgra8Unorm,
         )?;
 
-        let composite_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("composite"),
-            entries: &[
-                acacia_gpu::api::BindGroupLayoutEntry {
+        let composite_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Texture {
-                        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: true },
-                        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Texture {
+                        sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                        view_dimension: acacia_rhi::TextureViewDimension::D2,
                         multisampled: false,
                     },
                     count: None,
                 },
-                acacia_gpu::api::BindGroupLayoutEntry {
+                acacia_rhi::BindGroupLayoutEntry {
                     binding: 1,
-                    visibility: acacia_gpu::api::ShaderStages::FRAGMENT,
-                    ty: acacia_gpu::api::BindingType::Sampler(acacia_gpu::api::SamplerBindingType::Filtering),
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("composite"),
+        )?;
 
         let composite_package = crate::shader_package::library_fixed(shaders, "post_composite")?;
         let composite_shader = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
@@ -176,31 +176,31 @@ impl FullscreenPipelineRes {
             gpu,
             &composite_pipeline_layout,
             &composite_shader,
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
         )?;
         let composite_pipeline_bgra_srgb = Self::create_composite_pipeline(
             gpu,
             &composite_pipeline_layout,
             &composite_shader,
-            acacia_gpu::api::TextureFormat::Bgra8UnormSrgb,
+            acacia_rhi::TextureFormat::Bgra8UnormSrgb,
         )?;
         let composite_pipeline_rgba_unorm = Self::create_composite_pipeline(
             gpu,
             &composite_pipeline_layout,
             &encoded_shader,
-            acacia_gpu::api::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
         )?;
         let composite_pipeline_bgra_unorm = Self::create_composite_pipeline(
             gpu,
             &composite_pipeline_layout,
             &encoded_shader,
-            acacia_gpu::api::TextureFormat::Bgra8Unorm,
+            acacia_rhi::TextureFormat::Bgra8Unorm,
         )?;
         let composite_pipeline_rgba16_float = Self::create_composite_pipeline(
             gpu,
             &composite_pipeline_layout,
             &composite_shader,
-            acacia_gpu::api::TextureFormat::Rgba16Float,
+            acacia_rhi::TextureFormat::Rgba16Float,
         )?;
 
         Ok(Self {
@@ -223,7 +223,7 @@ impl FullscreenPipelineRes {
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::PipelineLayout,
         shader: &acacia_gpu::api::ShaderModule,
-        format: acacia_gpu::api::TextureFormat,
+        format: acacia_rhi::TextureFormat,
     ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some("tonemap_pipeline"),
@@ -237,19 +237,19 @@ impl FullscreenPipelineRes {
             fragment: Some(acacia_gpu::api::FragmentState {
                 module: shader,
                 entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
+                targets: &[Some(acacia_rhi::ColorTargetState {
                     format,
                     blend: None,
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    write_mask: acacia_rhi::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            primitive: acacia_rhi::PrimitiveState {
+                topology: acacia_rhi::PrimitiveTopology::TriangleList,
                 ..Default::default()
             },
             depth_stencil: None,
-            multisample: acacia_gpu::api::MultisampleState::default(),
+            multisample: acacia_rhi::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
         })
@@ -259,7 +259,7 @@ impl FullscreenPipelineRes {
         gpu: &GpuDevice,
         layout: &acacia_gpu::api::PipelineLayout,
         shader: &acacia_gpu::api::ShaderModule,
-        format: acacia_gpu::api::TextureFormat,
+        format: acacia_rhi::TextureFormat,
     ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
             label: Some("composite_pipeline"),
@@ -273,19 +273,19 @@ impl FullscreenPipelineRes {
             fragment: Some(acacia_gpu::api::FragmentState {
                 module: shader,
                 entry_point: Some("fs_main"),
-                targets: &[Some(acacia_gpu::api::ColorTargetState {
+                targets: &[Some(acacia_rhi::ColorTargetState {
                     format,
                     blend: None,
-                    write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    write_mask: acacia_rhi::ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
-            primitive: acacia_gpu::api::PrimitiveState {
-                topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+            primitive: acacia_rhi::PrimitiveState {
+                topology: acacia_rhi::PrimitiveTopology::TriangleList,
                 ..Default::default()
             },
             depth_stencil: None,
-            multisample: acacia_gpu::api::MultisampleState::default(),
+            multisample: acacia_rhi::MultisampleState::default(),
             multiview_mask: None,
             cache: None,
         })
@@ -293,27 +293,24 @@ impl FullscreenPipelineRes {
 
     pub fn composite_pipeline_for(
         &self,
-        format: acacia_gpu::api::TextureFormat,
+        format: acacia_rhi::TextureFormat,
     ) -> Option<&acacia_gpu::api::RenderPipeline> {
         match format {
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb => Some(&self.composite_pipeline),
-            acacia_gpu::api::TextureFormat::Bgra8UnormSrgb => Some(&self.composite_pipeline_bgra_srgb),
-            acacia_gpu::api::TextureFormat::Rgba8Unorm => Some(&self.composite_pipeline_rgba_unorm),
-            acacia_gpu::api::TextureFormat::Bgra8Unorm => Some(&self.composite_pipeline_bgra_unorm),
-            acacia_gpu::api::TextureFormat::Rgba16Float => Some(&self.composite_pipeline_rgba16_float),
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb => Some(&self.composite_pipeline),
+            acacia_rhi::TextureFormat::Bgra8UnormSrgb => Some(&self.composite_pipeline_bgra_srgb),
+            acacia_rhi::TextureFormat::Rgba8Unorm => Some(&self.composite_pipeline_rgba_unorm),
+            acacia_rhi::TextureFormat::Bgra8Unorm => Some(&self.composite_pipeline_bgra_unorm),
+            acacia_rhi::TextureFormat::Rgba16Float => Some(&self.composite_pipeline_rgba16_float),
             _ => None,
         }
     }
 
-    pub fn tonemap_pipeline_for(
-        &self,
-        format: acacia_gpu::api::TextureFormat,
-    ) -> Option<&acacia_gpu::api::RenderPipeline> {
+    pub fn tonemap_pipeline_for(&self, format: acacia_rhi::TextureFormat) -> Option<&acacia_gpu::api::RenderPipeline> {
         match format {
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb => Some(&self.tonemap_pipeline),
-            acacia_gpu::api::TextureFormat::Bgra8UnormSrgb => Some(&self.tonemap_pipeline_bgra_srgb),
-            acacia_gpu::api::TextureFormat::Rgba8Unorm => Some(&self.tonemap_pipeline_rgba_unorm),
-            acacia_gpu::api::TextureFormat::Bgra8Unorm => Some(&self.tonemap_pipeline_bgra_unorm),
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb => Some(&self.tonemap_pipeline),
+            acacia_rhi::TextureFormat::Bgra8UnormSrgb => Some(&self.tonemap_pipeline_bgra_srgb),
+            acacia_rhi::TextureFormat::Rgba8Unorm => Some(&self.tonemap_pipeline_rgba_unorm),
+            acacia_rhi::TextureFormat::Bgra8Unorm => Some(&self.tonemap_pipeline_bgra_unorm),
             _ => None,
         }
     }

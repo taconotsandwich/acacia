@@ -5,9 +5,10 @@ use acacia_app::App;
 use acacia_core::Aabb2D;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::{Phase, World};
-use acacia_gpu::{GpuDevice, TextureFormat};
+use acacia_gpu::GpuDevice;
 use acacia_render::{CameraClearMode, RenderOutputDescriptor, RenderPipeline, drive_render_pipeline};
 use acacia_render2d::{Sprite, SpriteRenderer};
+use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;
 
@@ -159,7 +160,7 @@ fn a_2d_layer_drawn_into_hdr_keeps_its_colours_at_the_outputs_exposure() {
     assert_pixels(&pixels, &[(32, 32, grey(GREY as f32 / 255.0))]);
 }
 
-pub(super) struct CompositeLdrInput(pub(super) acacia_gpu::TextureHandle);
+pub(super) struct CompositeLdrInput(pub(super) acacia_gpu::GpuTextureId);
 
 impl acacia_render::RenderFeature for CompositeLdrInput {
     fn id(&self) -> &'static str {

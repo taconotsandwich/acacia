@@ -1,9 +1,10 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, Component, IncludeInactive, Resource};
-use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
+use acacia_gpu::{BufferStore, GpuBufferId, GpuDevice};
 use acacia_mesh::{Mesh, SurfaceVertex, generate_normals, generate_tangents};
 use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore};
+use acacia_rhi::BufferUsages;
 use std::collections::{HashMap, HashSet};
 
 use crate::cloth_data::ClothData;
@@ -74,7 +75,7 @@ impl ClothMeshOutput {
 
 #[derive(Clone, Copy, Debug)]
 struct ClothMeshGpuBuffer {
-    handle: BufferHandle,
+    handle: GpuBufferId,
     capacity: usize,
 }
 
@@ -91,7 +92,7 @@ impl ClothMeshGpuStore {
         Self::default()
     }
 
-    pub fn get(&self, entity: Entity) -> Option<BufferHandle> {
+    pub fn get(&self, entity: Entity) -> Option<GpuBufferId> {
         self.buffers.get(&entity).map(|entry| entry.handle)
     }
 

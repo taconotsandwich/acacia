@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::Resource;
 use acacia_ecs::World;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use bytemuck::cast_slice;
 
 use crate::frame_prep::{
@@ -39,7 +39,7 @@ pub struct TilemapGpuDraw {
 pub struct TilemapGpuPreparedFrame {
     draws: Vec<TilemapGpuDraw>,
     slots: Vec<TilemapGpuSlot>,
-    atlas_bind_groups: HashMap<TextureHandle, Arc<acacia_gpu::api::BindGroup>>,
+    atlas_bind_groups: HashMap<GpuTextureId, Arc<acacia_gpu::api::BindGroup>>,
     resource_key: Option<TilemapRenderResourceKey>,
 }
 
@@ -159,21 +159,11 @@ struct TilemapGpuSlot {
 impl TilemapGpuSlot {
     fn new() -> Self {
         Self {
-            info: GpuUploadBuffer::new(
-                acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            ),
-            tiles: GpuUploadBuffer::new(
-                acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            ),
-            tile_uvs: GpuUploadBuffer::new(
-                acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            ),
-            cell_coords: GpuUploadBuffer::new(
-                acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            ),
-            tile_geom: GpuUploadBuffer::new(
-                acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            ),
+            info: GpuUploadBuffer::new(acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST),
+            tiles: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
+            tile_uvs: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
+            cell_coords: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
+            tile_geom: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
             info_key: None,
             tiles_key: None,
             tile_uvs_key: None,
@@ -273,13 +263,13 @@ struct GpuUploadBuffer {
     buffer: Option<acacia_gpu::api::Buffer>,
     aligned_upload: Vec<u8>,
     capacity: u64,
-    usage: acacia_gpu::api::BufferUsages,
+    usage: acacia_rhi::BufferUsages,
     buffer_revision: u64,
     write_revision: u64,
 }
 
 impl GpuUploadBuffer {
-    fn new(usage: acacia_gpu::api::BufferUsages) -> Self {
+    fn new(usage: acacia_rhi::BufferUsages) -> Self {
         Self {
             buffer: None,
             aligned_upload: Vec::new(),
@@ -302,11 +292,7 @@ impl GpuUploadBuffer {
         let mut created = false;
         if self.buffer.is_none() || self.capacity < required {
             let capacity = next_buffer_capacity(required);
-            self.buffer = Some(gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
-                label: Some(label),
-                size: capacity,
-                usage: self.usage,
-            })?);
+            self.buffer = Some(gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(label, capacity, self.usage))?);
             self.capacity = capacity;
             self.buffer_revision += 1;
             created = true;

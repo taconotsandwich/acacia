@@ -19,10 +19,10 @@ pub(crate) struct GpuLayouts {
 
 fn layout_entry(
     binding: u32,
-    visibility: acacia_gpu::api::ShaderStages,
-    ty: acacia_gpu::api::BindingType,
-) -> acacia_gpu::api::BindGroupLayoutEntry {
-    acacia_gpu::api::BindGroupLayoutEntry {
+    visibility: acacia_rhi::ShaderStages,
+    ty: acacia_rhi::BindingType,
+) -> acacia_rhi::BindGroupLayoutEntry {
+    acacia_rhi::BindGroupLayoutEntry {
         binding,
         visibility,
         ty,
@@ -30,17 +30,17 @@ fn layout_entry(
     }
 }
 
-pub(crate) fn uniform_binding(dynamic: bool, size: Option<u64>) -> acacia_gpu::api::BindingType {
-    acacia_gpu::api::BindingType::Buffer {
-        ty: acacia_gpu::api::BufferBindingType::Uniform,
+pub(crate) fn uniform_binding(dynamic: bool, size: Option<u64>) -> acacia_rhi::BindingType {
+    acacia_rhi::BindingType::Buffer {
+        ty: acacia_rhi::BufferBindingType::Uniform,
         has_dynamic_offset: dynamic,
-        min_binding_size: size.and_then(acacia_gpu::api::BufferSize::new),
+        min_binding_size: size.filter(|&size| size > 0),
     }
 }
 
-pub(crate) fn storage_binding(read_only: bool) -> acacia_gpu::api::BindingType {
-    acacia_gpu::api::BindingType::Buffer {
-        ty: acacia_gpu::api::BufferBindingType::Storage { read_only },
+pub(crate) fn storage_binding(read_only: bool) -> acacia_rhi::BindingType {
+    acacia_rhi::BindingType::Buffer {
+        ty: acacia_rhi::BufferBindingType::Storage { read_only },
         has_dynamic_offset: false,
         min_binding_size: None,
     }
@@ -48,25 +48,23 @@ pub(crate) fn storage_binding(read_only: bool) -> acacia_gpu::api::BindingType {
 
 /// An unfilterable float texture read with `textureLoad` (curve rows, scene
 /// depth).
-pub(crate) fn texel_binding() -> acacia_gpu::api::BindingType {
-    acacia_gpu::api::BindingType::Texture {
-        sample_type: acacia_gpu::api::TextureSampleType::Float { filterable: false },
-        view_dimension: acacia_gpu::api::TextureViewDimension::D2,
+pub(crate) fn texel_binding() -> acacia_rhi::BindingType {
+    acacia_rhi::BindingType::Texture {
+        sample_type: acacia_rhi::TextureSampleType::Float { filterable: false },
+        view_dimension: acacia_rhi::TextureViewDimension::D2,
         multisampled: false,
     }
 }
 
 impl GpuLayouts {
     fn new(gpu: &GpuDevice) -> Result<Self, GpuError> {
-        use acacia_gpu::api::ShaderStages;
+        use acacia_rhi::ShaderStages;
         let compute = ShaderStages::COMPUTE;
         let step = Some(STEP_BINDING_SIZE);
         let program = Some(std::mem::size_of::<GpuProgram>() as u64);
-        let make = |label: &str, entries: &[acacia_gpu::api::BindGroupLayoutEntry]| {
-            gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some(label),
-                entries,
-            })
+        let make = |label: &str, entries: &[acacia_rhi::BindGroupLayoutEntry]| {
+            let desc = acacia_rhi::BindGroupLayoutDescriptor::new(entries.to_vec()).with_label(label);
+            gpu.create_bind_group_layout(&desc)
         };
         Ok(Self {
             spawn: make(

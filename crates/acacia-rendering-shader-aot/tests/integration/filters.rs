@@ -4,10 +4,11 @@
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_gpu::api::{Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo, TextureAspect};
+use acacia_core::ShaderBackend;
+use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, Extent3d, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TexturePool, TextureStore, TextureUsages,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, GpuTextureId, PipelineCache, SamplerCache, TexturePool,
+    TextureStore,
 };
 use acacia_render::filters::{
     BlurAxis, ColorMatrixSpec, FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, FilterUniforms,
@@ -15,8 +16,10 @@ use acacia_render::filters::{
 };
 use acacia_render::shader_registry::VARIANT_SETS;
 use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_rhi::{BufferDataLayout, Origin3d, TextureAspect};
+use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::shader_backend;
 
 const SIZE: u32 = 64;
@@ -38,25 +41,23 @@ fn create_rgba8_texture(
     textures: &mut TextureStore,
     label: &'static str,
     data: &[u8],
-) -> TextureHandle {
+) -> GpuTextureId {
     let handle = textures.create(
         gpu,
-        &TextureDescriptor {
-            label,
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT
                 | TextureUsages::COPY_SRC
                 | TextureUsages::COPY_DST
                 | TextureUsages::TEXTURE_BINDING,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+        )
+        .with_label(label),
     );
     let texture = textures.texture(handle).unwrap().clone();
     gpu.write_texture(
@@ -67,7 +68,7 @@ fn create_rgba8_texture(
             aspect: TextureAspect::All,
         },
         data,
-        TexelCopyBufferLayout {
+        BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
@@ -87,7 +88,7 @@ fn run_graph(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     mut graph: RenderGraph,
-    output: TextureHandle,
+    output: GpuTextureId,
 ) -> Vec<u8> {
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();

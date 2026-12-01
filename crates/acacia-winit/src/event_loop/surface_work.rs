@@ -34,10 +34,10 @@ pub(super) enum SurfaceRecovery {
 }
 
 impl SurfaceRecovery {
-    pub fn for_issue(issue: Option<acacia_gpu::SurfaceIssue>) -> Self {
+    pub fn for_issue(issue: Option<acacia_rhi::SurfaceIssue>) -> Self {
         match issue {
-            Some(acacia_gpu::SurfaceIssue::Outdated) => Self::Reconfigure,
-            Some(acacia_gpu::SurfaceIssue::Lost) => Self::Recreate,
+            Some(acacia_rhi::SurfaceIssue::Outdated) => Self::Reconfigure,
+            Some(acacia_rhi::SurfaceIssue::Lost) => Self::Recreate,
             _ => Self::Retry,
         }
     }

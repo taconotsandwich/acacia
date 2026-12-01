@@ -2,12 +2,13 @@ use std::f32::consts::PI;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::{GpuDevice, TextureStore, TextureUsages};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
     CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render3d::{Camera3D, Projection, RenderPlugin3D};
+use acacia_rhi::TextureUsages;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 use acacia_shader_test_support::{SIZE, shader_backend};
@@ -157,21 +158,21 @@ pub(crate) fn pixel(pixels: &[u8], x: u32) -> [u8; 4] {
 #[cfg(feature = "acacia-lighting2d")]
 pub(crate) fn atlas(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) -> Handle<TextureAtlas> {
     let textures = app.world.resource_mut::<TextureStore>();
-    let atlas_texture = acacia_shader_test_support::texture(gpu, textures, acacia_gpu::TextureFormat::Rgba8UnormSrgb);
+    let atlas_texture = acacia_shader_test_support::texture(gpu, textures, acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     gpu.write_texture(
         acacia_gpu::api::TexelCopyTextureInfo {
             texture: textures.texture(atlas_texture).unwrap(),
             mip_level: 0,
-            origin: acacia_gpu::api::Origin3d::default(),
-            aspect: acacia_gpu::api::TextureAspect::All,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::All,
         },
         &texel.repeat((SIZE * SIZE) as usize),
-        acacia_gpu::api::TexelCopyBufferLayout {
+        acacia_rhi::BufferDataLayout {
             offset: 0,
             bytes_per_row: Some(SIZE * 4),
             rows_per_image: Some(SIZE),
         },
-        acacia_gpu::api::Extent3d {
+        acacia_rhi::Extent3d {
             width: SIZE,
             height: SIZE,
             depth_or_array_layers: 1,

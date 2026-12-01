@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderStage, ShaderStages,
-    TextureSampleType, validation::ShaderBindingRequirement,
+    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderBindingArray,
+    ShaderBindingType, ShaderStage, ShaderStages, ShaderTextureClass, TextureSampleType,
+    validation::ShaderBindingRequirement,
 };
 
 use crate::{
     pipeline_shader::PreparedShaderStage,
-    shader_reflection::{
-        ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType, ShaderSamplingPair, ShaderTextureClass,
-    },
+    shader_reflection::{ShaderBinding, ShaderBindingKey, ShaderSamplingPair},
 };
 
 #[derive(Clone, Copy)]

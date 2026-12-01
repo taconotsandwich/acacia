@@ -1,11 +1,12 @@
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_ecs::{Entity, GlobalTransform3D};
-use acacia_gpu::{GpuDevice, TextureStore, TextureUsages};
+use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia_render::{
     CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
 use acacia_render3d::{Camera3D, RenderPlugin3D};
+use acacia_rhi::TextureUsages;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_groups::ShaderRegistry;
 use acacia_shader_test_support::{SIZE, shader_backend};

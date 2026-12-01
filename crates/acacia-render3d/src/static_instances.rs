@@ -14,13 +14,14 @@ use std::collections::BTreeMap;
 use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::Resource;
 use acacia_ecs::system::param::{Res, ResMut};
-use acacia_gpu::api::{BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages};
 use acacia_gpu::{
-    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferDescriptor, BufferHandle,
-    BufferStore, FrameUploadBatch, GpuDevice, GpuError, SamplerCache, TextureStore,
+    BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId,
+    GpuBufferId, GpuDevice, GpuError, SamplerCache, TextureStore,
 };
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::{BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages};
 use bytemuck::Zeroable;
 
 use crate::components::MaterialId;
@@ -93,7 +94,7 @@ pub struct StaticInstanceBatch {
 #[derive(Clone, Copy, Debug)]
 pub struct StaticInstanceDraw<'a> {
     pub owner: StaticInstanceOwner,
-    pub model_bind_group: BindGroupHandle,
+    pub model_bind_group: GpuBindGroupId,
     pub batch: &'a StaticInstanceBatch,
 }
 
@@ -103,8 +104,8 @@ struct PendingUpload {
 }
 
 struct EntryGpu {
-    buffer: BufferHandle,
-    bind_group: BindGroupHandle,
+    buffer: GpuBufferId,
+    bind_group: GpuBindGroupId,
     capacity: u32,
 }
 
@@ -118,8 +119,8 @@ struct Entry {
 }
 
 struct SharedGpu {
-    layout: BindGroupLayoutHandle,
-    identity_model: BufferHandle,
+    layout: GpuBindGroupLayoutId,
+    identity_model: GpuBufferId,
 }
 
 /// Resource holding every owner's static instances and their GPU buffers.
@@ -268,7 +269,7 @@ impl StaticInstanceBatches {
     }
 
     /// Use the model layout shared by the material pipelines.
-    pub fn initialize_gpu(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore, layout: BindGroupLayoutHandle) {
+    pub fn initialize_gpu(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore, layout: GpuBindGroupLayoutId) {
         if let Some(shared) = &self.shared {
             assert_eq!(shared.layout, layout, "static instances keep their model layout");
         } else {
@@ -311,7 +312,7 @@ impl StaticInstanceBatches {
     }
 }
 
-fn create_shared_gpu(gpu: &GpuDevice, buffers: &mut BufferStore, layout: BindGroupLayoutHandle) -> SharedGpu {
+fn create_shared_gpu(gpu: &GpuDevice, buffers: &mut BufferStore, layout: GpuBindGroupLayoutId) -> SharedGpu {
     let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
     let identity_model = buffers.create_init(
         gpu,
@@ -344,19 +345,19 @@ fn upload_entry(
     let capacity = needed.next_power_of_two();
     let buffer = buffers.create(
         gpu,
-        &BufferDescriptor {
-            label: "static_instances",
-            size: u64::from(capacity) * INSTANCE_DATA_SIZE,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-        },
+        &BufferDescriptor::labeled(
+            "static_instances",
+            u64::from(capacity) * INSTANCE_DATA_SIZE,
+            BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        ),
     );
     uploads.write(buffers, buffer, 0, bytemuck::cast_slice(records))?;
     let group_entries = [
-        BindGroupEntry::Buffer {
+        CachedBindGroupEntry::Buffer {
             binding: 0,
             handle: shared.identity_model,
         },
-        BindGroupEntry::Buffer {
+        CachedBindGroupEntry::Buffer {
             binding: 1,
             handle: buffer,
         },

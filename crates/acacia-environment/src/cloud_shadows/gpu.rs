@@ -1,7 +1,16 @@
 use std::collections::BTreeSet;
 
-use acacia_gpu::{GpuDevice, GpuError, api::*};
+use acacia_gpu::api::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, BufferInitDescriptor,
+    ComputePass, ComputePipeline, ComputePipelineDescriptor, PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    TextureView,
+};
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_light3d::GpuCloudShadow;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
+    StorageTextureAccess, TextureFormat, TextureViewDimension,
+};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use crate::cloud_render::{CloudField, inputs::CloudInputs};
@@ -30,9 +39,8 @@ pub(super) struct ShadowGpu {
 impl ShadowGpu {
     pub fn new(gpu: &GpuDevice, library: &ShaderLibrary) -> Result<Self, ShaderError> {
         let inputs = CloudInputs::new(gpu)?;
-        let grid = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("cloud shadow grid"),
-            entries: &[
+        let grid = gpu.create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::COMPUTE,
@@ -53,8 +61,9 @@ impl ShadowGpu {
                     },
                     count: None,
                 },
-            ],
-        })?;
+            ])
+            .with_label("cloud shadow grid"),
+        )?;
         let module = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("cloud shadow cache"),
             package: library.package(&VariantKey::new("cloud_shadow_cache", BTreeSet::new()))?,

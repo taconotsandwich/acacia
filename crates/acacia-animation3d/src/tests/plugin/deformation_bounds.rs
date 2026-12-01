@@ -3,7 +3,7 @@ use crate::morph::{MorphTarget, MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_core::Aabb3D;
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
-use acacia_mesh::{Mesh, VertexFormat};
+use acacia_mesh::{Mesh, MeshVertexAttributes};
 use acacia_render3d::{Camera3D, MeshFilter3D, SkinnedMeshRenderer3D, VisibilityBitset3D};
 
 fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
@@ -24,7 +24,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     app.world.insert(camera, Camera3D::default());
     app.world.insert(camera, GlobalTransform3D::identity());
     let mesh = loaded(Mesh {
-        vertex_format: VertexFormat::Position,
+        vertex_format: MeshVertexAttributes::Position,
         positions: vec![[0.0; 3]; 3],
         normals: Vec::new(),
         uvs: Vec::new(),

@@ -16,19 +16,17 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
         let mut textures = TextureStore::new();
         let cubemap = textures.create(
             gpu,
-            &acacia_gpu::TextureDescriptor {
-                label: "scene_sky_teardown_cubemap",
-                size: api::Extent3d {
+            &acacia_rhi::TextureDescriptor::new(
+                acacia_rhi::Extent3d {
                     width: 1,
                     height: 1,
                     depth_or_array_layers: 6,
                 },
-                format: api::TextureFormat::Rgba8Unorm,
-                usage: api::TextureUsages::COPY_DST | api::TextureUsages::TEXTURE_BINDING,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: api::TextureDimension::D2,
-            },
+                acacia_rhi::TextureDimension::D2,
+                acacia_rhi::TextureFormat::Rgba8Unorm,
+                acacia_rhi::TextureUsages::COPY_DST | acacia_rhi::TextureUsages::TEXTURE_BINDING,
+            )
+            .with_label("scene_sky_teardown_cubemap"),
         );
         assert!(textures.texture(cubemap).is_ok());
         let retained = textures.texture(cubemap).unwrap().clone();
@@ -58,16 +56,16 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
                 api::TexelCopyTextureInfo {
                     texture: &retained,
                     mip_level: 0,
-                    origin: api::Origin3d::default(),
-                    aspect: api::TextureAspect::All,
+                    origin: acacia_rhi::Origin3d::default(),
+                    aspect: acacia_rhi::TextureAspect::All,
                 },
                 &[255, 0, 0, 255],
-                api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(4),
                     rows_per_image: Some(1),
                 },
-                api::Extent3d {
+                acacia_rhi::Extent3d {
                     width: 1,
                     height: 1,
                     depth_or_array_layers: 1,
@@ -77,7 +75,7 @@ fn check_scene_sky_teardown(gpu: &GpuDevice) {
         gpu.wait_for(submission).unwrap();
         let skybox = world.resource::<Skybox>();
         assert!(!skybox.enabled);
-        assert_eq!(skybox.cubemap, TextureHandle::PLACEHOLDER);
+        assert_eq!(skybox.cubemap, GpuTextureId::PLACEHOLDER);
         drop(skybox);
         let state = world.resource::<SkyboxLoadState>();
         assert_eq!(state.applied_for, None);

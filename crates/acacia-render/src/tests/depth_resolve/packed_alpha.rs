@@ -183,7 +183,7 @@ fn conflicting_inputs_are_rejected_before_replacing_the_producer_relation() {
 #[test]
 fn imported_raw_inputs_are_rejected_before_metadata_is_written() {
     let mut graph = RenderGraph::new(16, 16);
-    graph.import_texture("model", TextureHandle::PLACEHOLDER);
+    graph.import_texture("model", GpuTextureId::PLACEHOLDER);
     let failure = catch_unwind(AssertUnwindSafe(|| {
         graph.add_pass("geometry", |b| {
             b.write_color("emissive", TextureFormat::Rgba16Float);

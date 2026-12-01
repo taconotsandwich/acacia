@@ -2,12 +2,12 @@
 //!
 //! `TextureAtlas.gpu_texture` is logically the bridge between a loaded
 //! [`acacia_image::Texture`] (the CPU-side pixel buffer the asset server hydrates
-//! into the atlas) and a wgpu [`TextureHandle`]. But the atlas asset is shared
+//! into the atlas) and a wgpu [`GpuTextureId`]. But the atlas asset is shared
 //! across the world through an `Arc<TextureAtlas>` (via [`acacia_loader::Handle`]),
 //! so we can't mutate the field after load.
 //!
 //! Instead we keep a side-table resource [`SpriteAtlasTextures`] mapped from
-//! `AssetId(TextureAtlas) → TextureHandle`. Each frame an exclusive
+//! `AssetId(TextureAtlas) → GpuTextureId`. Each frame an exclusive
 //! `Phase::PreRender` system walks every entity with a `SpriteRenderer`,
 //! resolves the atlas's [`Handle<Texture>`], and uploads pending images to the
 //! [`TextureStore`] as `Rgba8UnormSrgb`. The collect step in
@@ -22,7 +22,7 @@
 use acacia_app::{App, Plugin};
 use acacia_core::{AssetId, Resource, TextureColorSpace, TypedComponentTypeId};
 use acacia_ecs::Phase;
-use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
 use std::collections::HashMap;
@@ -37,7 +37,7 @@ use crate::sprite_asset::Sprite;
 /// [`upload_sprite_atlas_textures_system`] in `Phase::PreRender`.
 #[derive(Debug, Default)]
 pub struct SpriteAtlasTextures {
-    entries: HashMap<AssetId, TextureHandle>,
+    entries: HashMap<AssetId, GpuTextureId>,
 }
 
 impl Resource for SpriteAtlasTextures {}
@@ -60,14 +60,14 @@ impl SpriteAtlasTextures {
     /// Look up an uploaded atlas texture by asset id. Returns `None` if the
     /// atlas hasn't been uploaded yet (e.g. its `Texture` hasn't finished
     /// loading) or never went through this bridge.
-    pub fn get(&self, atlas_id: AssetId) -> Option<TextureHandle> {
+    pub fn get(&self, atlas_id: AssetId) -> Option<GpuTextureId> {
         self.entries.get(&atlas_id).copied()
     }
 
     /// Insert an uploaded texture handle for `atlas_id`. Used by upload
     /// systems outside this crate (e.g. `acacia_tilemap`'s tileset-atlas
     /// upload) that share the same side-table cache.
-    pub fn insert(&mut self, atlas_id: AssetId, handle: TextureHandle) {
+    pub fn insert(&mut self, atlas_id: AssetId, handle: GpuTextureId) {
         self.entries.insert(atlas_id, handle);
     }
 
@@ -96,45 +96,45 @@ impl SpriteAtlasTextures {
 /// past block boundaries at higher mip levels (e.g. a 1090x1806 mip in a
 /// BC7 chain). Uncompressed formats use 1x1 blocks, so the original
 /// dimensions pass through unchanged.
-fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_gpu::api::Extent3d {
+fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_rhi::Extent3d {
     let (block_w, block_h) = format.block_dimensions();
-    acacia_gpu::api::Extent3d {
+    acacia_rhi::Extent3d {
         width: mip_w.div_ceil(block_w) * block_w,
         height: mip_h.div_ceil(block_h) * block_h,
         depth_or_array_layers: 1,
     }
 }
 
-fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> acacia_gpu::api::TextureFormat {
+fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> acacia_rhi::TextureFormat {
     match (format, color_space) {
-        (ImageFormat::Rgba8, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
-        (ImageFormat::Rgba8, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Rgba8Unorm,
-        (ImageFormat::Bc7, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
-        (ImageFormat::Bc7, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
-        (ImageFormat::Astc4x4, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::UnormSrgb,
+        (ImageFormat::Rgba8, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        (ImageFormat::Rgba8, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Rgba8Unorm,
+        (ImageFormat::Bc7, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
+        (ImageFormat::Bc7, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Bc7RgbaUnorm,
+        (ImageFormat::Astc4x4, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Astc {
+            block: acacia_rhi::AstcBlock::B4x4,
+            channel: acacia_rhi::AstcChannel::UnormSrgb,
         },
-        (ImageFormat::Astc4x4, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Astc {
-            block: acacia_gpu::api::AstcBlock::B4x4,
-            channel: acacia_gpu::api::AstcChannel::Unorm,
+        (ImageFormat::Astc4x4, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Astc {
+            block: acacia_rhi::AstcBlock::B4x4,
+            channel: acacia_rhi::AstcChannel::Unorm,
         },
-        (ImageFormat::Etc2, TextureColorSpace::Srgb) => acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
-        (ImageFormat::Etc2, TextureColorSpace::Linear) => acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
+        (ImageFormat::Etc2, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
+        (ImageFormat::Etc2, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Etc2Rgba8Unorm,
     }
 }
 
 /// Upload an [`Texture`] to the GPU as a 2D texture. Returns the
-/// [`TextureHandle`] on success or `None` when the image data isn't yet
+/// [`GpuTextureId`] on success or `None` when the image data isn't yet
 /// ready (mip-level missing, format unsupported by adapter, write_mip
 /// failure). Exposed for cross-crate atlas uploads (e.g.
 /// `acacia_tilemap`'s tileset-atlas upload) that share the same
 /// [`SpriteAtlasTextures`] cache.
-pub fn upload_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<TextureHandle> {
+pub fn upload_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<GpuTextureId> {
     upload_image_inner(gpu, textures, image, TextureColorSpace::Srgb, "sprite_atlas")
 }
 
-pub fn upload_normal_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<TextureHandle> {
+pub fn upload_normal_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<GpuTextureId> {
     upload_image_inner(gpu, textures, image, TextureColorSpace::Linear, "sprite_normal")
 }
 
@@ -144,13 +144,13 @@ fn upload_image_inner(
     image: &Texture,
     color_space: TextureColorSpace,
     label_prefix: &str,
-) -> Option<TextureHandle> {
+) -> Option<GpuTextureId> {
     if !image.is_data_complete() {
         return None;
     }
 
     let texture_format = image_wgpu_format(image.format, color_space);
-    let required_usages = acacia_gpu::api::TextureUsages::TEXTURE_BINDING | acacia_gpu::api::TextureUsages::COPY_DST;
+    let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
     if !gpu
         .texture_format_capabilities(texture_format)
         .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
@@ -161,19 +161,18 @@ fn upload_image_inner(
     let label = format!("{label_prefix}_{}x{}", image.width, image.height);
     let handle = textures.create(
         gpu,
-        &acacia_gpu::TextureDescriptor {
-            label: &label,
-            size: acacia_gpu::api::Extent3d {
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
                 width: image.width,
                 height: image.height,
                 depth_or_array_layers: 1,
             },
-            format: texture_format,
-            usage: required_usages,
-            mip_level_count: image.mip_count(),
-            sample_count: 1,
-            dimension: acacia_gpu::api::TextureDimension::D2,
-        },
+            acacia_rhi::TextureDimension::D2,
+            texture_format,
+            required_usages,
+        )
+        .with_label(&label)
+        .with_mip_level_count(image.mip_count()),
     );
 
     for level in 0..image.mip_count() {
@@ -185,7 +184,7 @@ fn upload_image_inner(
                 handle,
                 level,
                 mip.data,
-                acacia_gpu::api::TexelCopyBufferLayout {
+                acacia_rhi::BufferDataLayout {
                     offset: 0,
                     bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
@@ -216,7 +215,7 @@ fn canonical_handle<T: acacia_core::Asset + 'static>(
 
 /// `Phase::PreRender` system: walk every entity with a `SpriteRenderer`,
 /// resolve each sprite's atlas, and upload its image to the GPU if not
-/// already cached. Idempotent — once an atlas has a `TextureHandle` in the
+/// already cached. Idempotent — once an atlas has a `GpuTextureId` in the
 /// cache, subsequent frames skip the upload.
 ///
 /// Runs as an exclusive system because it needs `&mut GpuDevice` (well,

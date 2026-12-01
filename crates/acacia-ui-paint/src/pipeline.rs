@@ -17,8 +17,8 @@ pub use formats::UiPipelines;
 pub use stencil::{UI_STENCIL_FORMAT, UiStencilPipelines};
 
 pub struct UiPipelineRes {
-    pub target_format: acacia_gpu::api::TextureFormat,
-    pub depth_format: acacia_gpu::api::TextureFormat,
+    pub target_format: acacia_rhi::TextureFormat,
+    pub depth_format: acacia_rhi::TextureFormat,
     pub view_matrix_stride: u32,
     pub rect_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_pipeline: acacia_gpu::api::RenderPipeline,
@@ -87,15 +87,15 @@ fn align_to(value: u64, alignment: u64) -> u64 {
 }
 
 fn depth_state(
-    format: acacia_gpu::api::TextureFormat,
+    format: acacia_rhi::TextureFormat,
     depth_compare: acacia_core::CompareFunction,
-) -> acacia_gpu::api::DepthStencilState {
-    acacia_gpu::api::DepthStencilState {
+) -> acacia_rhi::DepthStencilState {
+    acacia_rhi::DepthStencilState {
         format,
         depth_write_enabled: Some(false),
         depth_compare: Some(depth_compare),
-        stencil: acacia_gpu::api::StencilState::default(),
-        bias: acacia_gpu::api::DepthBiasState::default(),
+        stencil: acacia_rhi::StencilState::default(),
+        bias: acacia_rhi::DepthBiasState::default(),
     }
 }
 
@@ -112,9 +112,9 @@ fn create_composite_pipeline(
     layout: &acacia_gpu::api::PipelineLayout,
     module: &acacia_gpu::api::ShaderModule,
     (vertex_entry, fragment_entry): (&'static str, &'static str),
-    target_format: acacia_gpu::api::TextureFormat,
-    blend: Option<acacia_gpu::api::BlendState>,
-    depth_stencil: Option<acacia_gpu::api::DepthStencilState>,
+    target_format: acacia_rhi::TextureFormat,
+    blend: Option<acacia_rhi::BlendState>,
+    depth_stencil: Option<acacia_rhi::DepthStencilState>,
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some(label),
@@ -128,19 +128,19 @@ fn create_composite_pipeline(
         fragment: Some(acacia_gpu::api::FragmentState {
             module,
             entry_point: Some(fragment_entry),
-            targets: &[Some(acacia_gpu::api::ColorTargetState {
+            targets: &[Some(acacia_rhi::ColorTargetState {
                 format: target_format,
                 blend,
-                write_mask: acacia_gpu::api::ColorWrites::ALL,
+                write_mask: acacia_rhi::ColorWrites::ALL,
             })],
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         }),
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+        primitive: acacia_rhi::PrimitiveState {
+            topology: acacia_rhi::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
         depth_stencil,
-        multisample: acacia_gpu::api::MultisampleState::default(),
+        multisample: acacia_rhi::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
     })
@@ -151,8 +151,8 @@ fn create_ui_pipeline(
     label: &'static str,
     layout: &acacia_gpu::api::PipelineLayout,
     module: &acacia_gpu::api::ShaderModule,
-    target_format: acacia_gpu::api::TextureFormat,
-    depth_state: Option<acacia_gpu::api::DepthStencilState>,
+    target_format: acacia_rhi::TextureFormat,
+    depth_state: Option<acacia_rhi::DepthStencilState>,
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some(label),
@@ -166,19 +166,19 @@ fn create_ui_pipeline(
         fragment: Some(acacia_gpu::api::FragmentState {
             module,
             entry_point: Some("fs_main"),
-            targets: &[Some(acacia_gpu::api::ColorTargetState {
+            targets: &[Some(acacia_rhi::ColorTargetState {
                 format: target_format,
-                blend: Some(acacia_gpu::api::BlendState::ALPHA_BLENDING),
-                write_mask: acacia_gpu::api::ColorWrites::ALL,
+                blend: Some(acacia_rhi::BlendState::ALPHA_BLENDING),
+                write_mask: acacia_rhi::ColorWrites::ALL,
             })],
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         }),
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+        primitive: acacia_rhi::PrimitiveState {
+            topology: acacia_rhi::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
         depth_stencil: depth_state,
-        multisample: acacia_gpu::api::MultisampleState::default(),
+        multisample: acacia_rhi::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
     })
@@ -201,8 +201,8 @@ impl UiPipelineRes {
     pub fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        target_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        target_format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
         let shared = UiSharedBindings {
             view_bg_layout: layouts::view_bg_layout(gpu)?,
@@ -210,14 +210,14 @@ impl UiPipelineRes {
             composite_bg_layout: layouts::composite_bg_layout(gpu)?,
             clip_mask_bg_layout: layouts::clip_mask_bg_layout(gpu)?,
             planar_layout: planar::source_layout(gpu)?,
-            sampler: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                label: Some("ui_atlas_sampler"),
+            sampler: gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+                label: Some("ui_atlas_sampler".into()),
                 mag_filter: acacia_core::FilterMode::Linear,
                 min_filter: acacia_core::FilterMode::Linear,
                 ..Default::default()
             })?,
-            sampler_pixelated: gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
-                label: Some("ui_pixelated_sampler"),
+            sampler_pixelated: gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
+                label: Some("ui_pixelated_sampler".into()),
                 mag_filter: acacia_core::FilterMode::Nearest,
                 min_filter: acacia_core::FilterMode::Nearest,
                 ..Default::default()
@@ -232,7 +232,7 @@ impl UiPipelineRes {
         &self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
-        target_format: acacia_gpu::api::TextureFormat,
+        target_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
         let shared = UiSharedBindings {
             view_bg_layout: self.view_bg_layout.clone(),
@@ -250,8 +250,8 @@ impl UiPipelineRes {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         shared: UiSharedBindings,
-        target_format: acacia_gpu::api::TextureFormat,
-        depth_format: acacia_gpu::api::TextureFormat,
+        target_format: acacia_rhi::TextureFormat,
+        depth_format: acacia_rhi::TextureFormat,
     ) -> Result<Self, ShaderError> {
         let UiSharedBindings {
             view_bg_layout,
@@ -535,7 +535,7 @@ fn plain_package(shaders: &ShaderLibrary, name: &str) -> Result<acacia_gpu::Shad
 fn fixed_package(
     shaders: &ShaderLibrary,
     name: &str,
-    target_format: acacia_gpu::api::TextureFormat,
+    target_format: acacia_rhi::TextureFormat,
 ) -> Result<acacia_gpu::ShaderArtifactPackage, ShaderError> {
     let defines = if target_format.is_srgb() {
         BTreeSet::new()

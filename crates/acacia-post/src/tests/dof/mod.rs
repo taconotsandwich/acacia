@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::Entity;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::CameraSourceKind;
 use acacia_render::debug::{compiled_pass_names, pass_names};
 use acacia_render3d::Projection;
@@ -175,7 +175,7 @@ fn the_blur_lands_in_the_scene_colour_before_tone_mapping() {
         builder.read("hdr");
         builder.write_color("ldr", TextureFormat::Rgba8UnormSrgb);
     });
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("composite", |builder| {
         builder.read("ldr");
         builder.write_to("swapchain");

@@ -4,11 +4,19 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::CompareFunction;
+use acacia_gpu::api::{
+    BindGroupDescriptor, BindGroupEntry, BindingResource, FragmentState, PipelineLayoutDescriptor,
+    RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
+};
 use acacia_gpu::{
-    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache,
-    TextureDescriptor as StoredTextureDescriptor, TexturePool, TextureStore, api::*,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Color, ColorTargetState, ColorWrites,
+    DepthStencilState, Extent3d, MultisampleState, PrimitiveState, ShaderStages, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureSampleType, TextureUsages, TextureViewDimension,
+};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
 
 const SIZE: u32 = 8;
@@ -95,25 +103,27 @@ pub fn qualify(gpu: &GpuDevice) {
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
     app.add_plugin(RenderCorePlugin);
     let layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("subsurface_resolve_test"),
-            entries: &(0..4)
-                .map(|binding| BindGroupLayoutEntry {
-                    binding,
-                    visibility: ShaderStages::FRAGMENT,
-                    ty: BindingType::Texture {
-                        sample_type: if binding == 2 {
-                            TextureSampleType::Uint
-                        } else {
-                            TextureSampleType::Float { filterable: false }
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(
+                (0..4)
+                    .map(|binding| BindGroupLayoutEntry {
+                        binding,
+                        visibility: ShaderStages::FRAGMENT,
+                        ty: BindingType::Texture {
+                            sample_type: if binding == 2 {
+                                TextureSampleType::Uint
+                            } else {
+                                TextureSampleType::Float { filterable: false }
+                            },
+                            view_dimension: TextureViewDimension::D2,
+                            multisampled: binding == 3,
                         },
-                        view_dimension: TextureViewDimension::D2,
-                        multisampled: binding == 3,
-                    },
-                    count: None,
-                })
-                .collect::<Vec<_>>(),
-        })
+                        count: None,
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .with_label("subsurface_resolve_test"),
+        )
         .unwrap();
     let mut pipelines = Vec::new();
     for probe in [false, true] {
@@ -197,19 +207,17 @@ pub fn qualify(gpu: &GpuDevice) {
     let mut buffer_pool = BufferPool::new();
     let output = textures.create(
         gpu,
-        &StoredTextureDescriptor {
-            label: "subsurface_resolve_test",
-            size: Extent3d {
+        &TextureDescriptor::new(
+            Extent3d {
                 width: SIZE,
                 height: SIZE,
                 depth_or_array_layers: 1,
             },
-            format: TextureFormat::Rgba8Unorm,
-            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: TextureDimension::D2,
-        },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label("subsurface_resolve_test"),
     );
     let mut graph = RenderGraph::new(SIZE, SIZE);
     graph.set_sample_count(4);

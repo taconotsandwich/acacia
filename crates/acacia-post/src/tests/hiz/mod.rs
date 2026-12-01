@@ -1,5 +1,5 @@
 use super::*;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::PipelineSlot;
 
@@ -70,7 +70,7 @@ fn hiz_builds_compute_pass() {
 
     // Provide depth_linear that hiz_build reads
     graph.add_compute_pass("depth_copy", |b| {
-        b.write_color("depth_linear", acacia_gpu::TextureFormat::R32Float);
+        b.write_color("depth_linear", acacia_rhi::TextureFormat::R32Float);
     });
 
     HiZBuildFeature::new().build(&mut graph, &world);
@@ -85,7 +85,7 @@ fn hiz_appears_in_compiled_graph() {
 
     // Provide depth -> depth_copy -> depth_linear -> hiz_build
     graph.add_pass("gbuffer", |b| {
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
 
     super::super::DepthCopyFeature.build(&mut graph, &world);
@@ -94,10 +94,10 @@ fn hiz_appears_in_compiled_graph() {
     // Consumer that reads hiz_pyramid to keep it alive
     graph.add_pass("occlusion_cull", |b| {
         b.read_buffer("hiz_pyramid");
-        b.write_color("cull_result", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("cull_result", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("cull_result");
         b.write_to("swapchain");
@@ -120,7 +120,7 @@ fn full_depth_pipeline_pass_order() {
     let world = World::new();
 
     graph.add_pass("gbuffer", |b| {
-        b.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+        b.write_depth("depth", acacia_rhi::TextureFormat::Depth32Float);
     });
 
     super::super::DepthCopyFeature.build(&mut graph, &world);
@@ -130,10 +130,10 @@ fn full_depth_pipeline_pass_order() {
     graph.add_pass("consumer", |b| {
         b.read_buffer("hiz_pyramid");
         b.read("depth_linear");
-        b.write_color("out", acacia_gpu::TextureFormat::Rgba8Unorm);
+        b.write_color("out", acacia_rhi::TextureFormat::Rgba8Unorm);
     });
 
-    graph.import_texture("swapchain", TextureHandle::PLACEHOLDER);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
     graph.add_pass("blit", |b| {
         b.read("out");
         b.write_to("swapchain");

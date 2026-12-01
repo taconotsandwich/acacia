@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_gpu::{GpuDevice, TextureFormat, TextureHandle};
+use acacia_gpu::{GpuDevice, GpuTextureId};
 use acacia_material::{LitGpuCullFeature, LitGpuDrivenState, UnlitGpuCullFeature, UnlitGpuDrivenState};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::{InstanceBuffer, InstanceData};
+use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use bytemuck::Zeroable;
@@ -60,7 +61,7 @@ fn cull_world(gpu: &GpuDevice) -> World {
 }
 
 /// One frame: the cull `feature` builds, and a pass reads what it produces.
-fn draw(gpu: &GpuDevice, frames: &mut Frames, world: &World, feature: &dyn RenderFeature, target: TextureHandle) {
+fn draw(gpu: &GpuDevice, frames: &mut Frames, world: &World, feature: &dyn RenderFeature, target: GpuTextureId) {
     let mut graph = RenderGraph::new(SIZE, SIZE);
     feature.build(&mut graph, world);
     graph.import_texture("target", target);

@@ -5,17 +5,21 @@ use std::sync::Arc;
 
 use acacia_core::CompareFunction;
 use acacia_ecs::Resource;
+use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType,
-    BufferDescriptor, ColorTargetState, ComputePipeline, ComputePipelineDescriptor, DepthStencilState, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor,
-    ShaderModuleDescriptor, VertexState,
-};
-use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, MultisampleState, PrimitiveState, ShaderStages, StencilState,
-    TextureSampleType, TextureViewDimension,
+    BindGroupLayout, Buffer, ComputePipeline, ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, RenderPipeline as GpuPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor,
+    VertexState,
 };
 use acacia_render::RenderTargetSettings;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor,
+    ColorTargetState, DepthStencilState,
+};
+use acacia_rhi::{
+    BufferUsages, ColorWrites, MultisampleState, PrimitiveState, ShaderStages, StencilState, TextureSampleType,
+    TextureViewDimension,
+};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet, VariantKey};
 
 use super::PIXEL_BYTES;
@@ -103,9 +107,8 @@ pub(super) fn fog_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, settings: 
         .unwrap()
     };
     let scene_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("volumetric_fog_scene"),
-            entries: &[BindGroupLayoutEntry {
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::FRAGMENT,
                 ty: BindingType::Buffer {
@@ -114,8 +117,9 @@ pub(super) fn fog_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, settings: 
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })
+            }])
+            .with_label("volumetric_fog_scene"),
+        )
         .unwrap();
     let scene_module = module("volumetric_fog_scene");
     let scene = gpu
@@ -162,9 +166,8 @@ pub(super) fn fog_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, settings: 
         })
         .unwrap();
     let probe_layout = gpu
-        .create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("volumetric_fog_probe"),
-            entries: &[
+        .create_bind_group_layout(
+            &BindGroupLayoutDescriptor::new(vec![
                 BindGroupLayoutEntry {
                     binding: 0,
                     visibility: ShaderStages::COMPUTE,
@@ -185,8 +188,9 @@ pub(super) fn fog_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, settings: 
                     },
                     count: None,
                 },
-            ],
-        })
+            ])
+            .with_label("volumetric_fog_probe"),
+        )
         .unwrap();
     let probe_module = module("volumetric_fog_probe");
     let probe = gpu
@@ -207,11 +211,11 @@ pub(super) fn fog_pipelines(gpu: &GpuDevice, shaders: &ShaderLibrary, settings: 
         })
         .unwrap();
     let pixels = gpu
-        .create_buffer(&BufferDescriptor {
-            label: Some("volumetric_fog_pixels"),
-            size: PIXEL_BYTES,
-            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
-        })
+        .create_buffer(&BufferDescriptor::labeled(
+            "volumetric_fog_pixels",
+            PIXEL_BYTES,
+            BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+        ))
         .unwrap();
     FogPipelines {
         scene: Arc::new(scene),

@@ -7,7 +7,7 @@ use crate::material::{MaterialTextureBindings, PbrTextureBindings, ResolvedTextu
 
 mod texture_lifetime;
 
-fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedTextureBinding {
+fn resolved_binding(texture: GpuTextureId, sampler: GpuSamplerId) -> ResolvedTextureBinding {
     ResolvedTextureBinding {
         texture,
         sampler,
@@ -15,7 +15,7 @@ fn resolved_binding(texture: TextureHandle, sampler: SamplerHandle) -> ResolvedT
     }
 }
 
-fn pbr_bindings(textures: [TextureHandle; 10], samplers: [SamplerHandle; 10]) -> MaterialTextureBindings {
+fn pbr_bindings(textures: [GpuTextureId; 10], samplers: [GpuSamplerId; 10]) -> MaterialTextureBindings {
     let binding = |slot| resolved_binding(textures[slot], samplers[slot]);
     MaterialTextureBindings::Pbr(PbrTextureBindings {
         base: binding(0),
@@ -64,21 +64,21 @@ fn loaded_texture_instance_identity_changes_only_on_reload() {
 
 #[test]
 fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_group() {
-    let first_sampler = SamplerHandle::from_bits(1_u64 << 32);
-    let second_sampler = SamplerHandle::from_bits((1_u64 << 32) | 1);
-    let first_texture = TextureHandle::from_bits(1_u64 << 32);
-    let second_texture = TextureHandle::from_bits((1_u64 << 32) | 1);
+    let first_sampler = GpuSamplerId::from_bits(1_u64 << 32).unwrap();
+    let second_sampler = GpuSamplerId::from_bits((1_u64 << 32) | 1).unwrap();
+    let first_texture = GpuTextureId::from_bits(1_u64 << 32).unwrap();
+    let second_texture = GpuTextureId::from_bits((1_u64 << 32) | 1).unwrap();
     let initial_samplers = [first_sampler; 10];
     let initial_textures = [first_texture; 10];
     let initial_signature = pbr_signature(&pbr_bindings(initial_textures, initial_samplers));
 
     let material_id = MaterialId(AssetId::new());
-    let bind_group = BindGroupHandle::PLACEHOLDER;
+    let bind_group = GpuBindGroupId::PLACEHOLDER;
     let mut store = MaterialBindGroupStore::new();
     store.entries.insert(
         material_id,
         MaterialBindGroupEntry {
-            buffer: BufferHandle::PLACEHOLDER,
+            buffer: GpuBufferId::PLACEHOLDER,
             bind_group,
             signature: initial_signature,
             last_used_frame: 0,
@@ -146,14 +146,14 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     store.textures.insert(
         MaterialTextureKey::new(missing_texture_id, TextureColorSpace::Srgb, &stale_image),
         MaterialTextureEntry {
-            texture: TextureHandle::PLACEHOLDER,
+            texture: GpuTextureId::PLACEHOLDER,
             _source: Arc::clone(&stale_image),
         },
     );
     store.textures.insert(
         MaterialTextureKey::new(changed_texture_id, TextureColorSpace::Linear, &stale_image),
         MaterialTextureEntry {
-            texture: TextureHandle::PLACEHOLDER,
+            texture: GpuTextureId::PLACEHOLDER,
             _source: stale_image,
         },
     );
@@ -172,7 +172,7 @@ fn cleanup_stale_tracks_current_material_texture_instances() {
     store.textures.insert(
         MaterialTextureKey::new(changed_texture_id, TextureColorSpace::Linear, &current_image),
         MaterialTextureEntry {
-            texture: TextureHandle::PLACEHOLDER,
+            texture: GpuTextureId::PLACEHOLDER,
             _source: Arc::clone(&current_image),
         },
     );
@@ -214,48 +214,48 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
         (
             ImageFormat::Rgba8,
             TextureColorSpace::Srgb,
-            acacia_gpu::api::TextureFormat::Rgba8UnormSrgb,
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
         ),
         (
             ImageFormat::Rgba8,
             TextureColorSpace::Linear,
-            acacia_gpu::api::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
         ),
         (
             ImageFormat::Bc7,
             TextureColorSpace::Srgb,
-            acacia_gpu::api::TextureFormat::Bc7RgbaUnormSrgb,
+            acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
         ),
         (
             ImageFormat::Bc7,
             TextureColorSpace::Linear,
-            acacia_gpu::api::TextureFormat::Bc7RgbaUnorm,
+            acacia_rhi::TextureFormat::Bc7RgbaUnorm,
         ),
         (
             ImageFormat::Astc4x4,
             TextureColorSpace::Srgb,
-            acacia_gpu::api::TextureFormat::Astc {
-                block: acacia_gpu::api::AstcBlock::B4x4,
-                channel: acacia_gpu::api::AstcChannel::UnormSrgb,
+            acacia_rhi::TextureFormat::Astc {
+                block: acacia_rhi::AstcBlock::B4x4,
+                channel: acacia_rhi::AstcChannel::UnormSrgb,
             },
         ),
         (
             ImageFormat::Astc4x4,
             TextureColorSpace::Linear,
-            acacia_gpu::api::TextureFormat::Astc {
-                block: acacia_gpu::api::AstcBlock::B4x4,
-                channel: acacia_gpu::api::AstcChannel::Unorm,
+            acacia_rhi::TextureFormat::Astc {
+                block: acacia_rhi::AstcBlock::B4x4,
+                channel: acacia_rhi::AstcChannel::Unorm,
             },
         ),
         (
             ImageFormat::Etc2,
             TextureColorSpace::Srgb,
-            acacia_gpu::api::TextureFormat::Etc2Rgba8UnormSrgb,
+            acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
         ),
         (
             ImageFormat::Etc2,
             TextureColorSpace::Linear,
-            acacia_gpu::api::TextureFormat::Etc2Rgba8Unorm,
+            acacia_rhi::TextureFormat::Etc2Rgba8Unorm,
         ),
     ];
 
@@ -275,11 +275,11 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Rgba8, pbr[0]),
-        acacia_gpu::api::TextureFormat::Rgba8UnormSrgb
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb
     );
     assert_eq!(
         image_wgpu_format(ImageFormat::Rgba8, pbr[1]),
-        acacia_gpu::api::TextureFormat::Rgba8Unorm
+        acacia_rhi::TextureFormat::Rgba8Unorm
     );
 
     let stylized = texture_resolution::pipeline_texture_color_spaces(MaterialPipelineKind::Stylized);
@@ -297,8 +297,8 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
 #[test]
 fn texture_cache_distinguishes_color_spaces_for_same_asset() {
     let asset_id = AssetId::new();
-    let srgb_texture = TextureHandle::from_bits(1_u64 << 32);
-    let linear_texture = TextureHandle::from_bits((1_u64 << 32) | 1);
+    let srgb_texture = GpuTextureId::from_bits(1_u64 << 32).unwrap();
+    let linear_texture = GpuTextureId::from_bits((1_u64 << 32) | 1).unwrap();
     let source = Arc::new(Texture {
         width: 1,
         height: 1,

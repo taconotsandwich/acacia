@@ -19,9 +19,9 @@ use acacia_app::{
 };
 use acacia_core::{CursorLockMode, Rect};
 use acacia_ecs::{FixedTimestep, World};
+use acacia_gpu::TextureStore;
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::{Surface, SurfaceAlpha, SurfaceFrame};
-use acacia_gpu::{Extent3d, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::CursorState;
 use acacia_input_core::pointer::PointerOperation;
@@ -30,6 +30,7 @@ use acacia_input_core::provider::{PendingInputProviders, QueuedInputEvent};
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
+use acacia_rhi::{Extent3d, TextureUsages};
 use acacia_window::{
     CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, PointerId, PointerKind,
     WindowAccessibility, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,

@@ -19,8 +19,8 @@ pub struct ShadowDepthPipelineRes {
     pub(super) static_point_cube_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     pub(super) static_spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     pub light_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
-    pub model_bg_layout: BindGroupLayoutHandle,
-    pub shadow_uniform_buffer: BufferHandle,
+    pub model_bg_layout: GpuBindGroupLayoutId,
+    pub shadow_uniform_buffer: GpuBufferId,
     /// Multiview cascade depth pipeline, built with
     /// `multiview_mask = (1 << cascade_count) - 1`. `Some` whenever
     /// `config.cascade_count >= 1`; `ShadowFeature` only *uses* it when the
@@ -31,7 +31,7 @@ pub struct ShadowDepthPipelineRes {
     /// of `cascade_pipeline`).
     pub cascade_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// Uniform buffer holding `[mat4x4; MAX_CASCADES]` of cascade VPs.
-    pub cascade_vp_buffer: BufferHandle,
+    pub cascade_vp_buffer: GpuBufferId,
     /// Cascade count `cascade_pipeline` was built for (its multiview mask).
     pub cascade_count: u32,
     /// Per-layer resolution of the cascade depth array.
@@ -47,7 +47,7 @@ pub struct ShadowDepthPipelineRes {
     pub point_cube_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     /// Uniform buffer holding, per point light, six face VPs padded to the
     /// device's uniform-offset alignment (`point_cube_vp_stride` bytes each).
-    pub point_cube_vp_buffer: BufferHandle,
+    pub point_cube_vp_buffer: GpuBufferId,
     /// Per-light stride (bytes) within `point_cube_vp_buffer`.
     pub point_cube_vp_stride: u64,
     /// Per-face resolution of the point-cube depth array.
@@ -66,7 +66,7 @@ pub struct ShadowDepthPipelineRes {
     /// Uniform buffer holding, per spot multiview window, `SPOT_MULTIVIEW_VIEWS`
     /// VPs padded to the device's uniform-offset alignment (`spot_vp_stride`
     /// bytes each).
-    pub spot_vp_buffer: BufferHandle,
+    pub spot_vp_buffer: GpuBufferId,
     /// Per-window stride (bytes) within `spot_vp_buffer`.
     pub spot_vp_stride: u64,
     /// Per-layer resolution of the spot depth array.
@@ -88,22 +88,22 @@ impl ShadowDepthPipelineRes {
         shaders: &ShaderLibrary,
         buffers: &mut BufferStore,
         bind_groups: &BindGroupStore,
-        model_bg_layout: BindGroupLayoutHandle,
+        model_bg_layout: GpuBindGroupLayoutId,
         config: &ShadowConfig,
     ) -> Result<Self, ShaderError> {
-        let light_vp_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("shadow_light_vp"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+        let light_vp_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::VERTEX,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("shadow_light_vp"),
+        )?;
 
         let model_layout = bind_groups.get_layout(model_bg_layout).unwrap();
 
@@ -124,37 +124,37 @@ impl ShadowDepthPipelineRes {
 
         let shadow_uniform_buffer = buffers.create(
             gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "shadow_uniforms",
-                size: std::mem::size_of::<ShadowBuffer>() as u64,
-                usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
+            &acacia_rhi::BufferDescriptor::labeled(
+                "shadow_uniforms",
+                std::mem::size_of::<ShadowBuffer>() as u64,
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         );
 
         // --- Multiview cascade pipeline (one draw broadcast across cascade
         // array layers, indexed by `@builtin(view_index)`). ---
-        let cascade_vp_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("shadow_cascade_vp_array"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+        let cascade_vp_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::VERTEX,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("shadow_cascade_vp_array"),
+        )?;
 
         // Uniform array of cascade view-projections: [mat4x4<f32>; MAX_CASCADES].
         let cascade_vp_buffer = buffers.create(
             gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "shadow_cascade_vp_array",
-                size: (std::mem::size_of::<[[f32; 4]; 4]>() * MAX_CASCADES) as u64,
-                usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
+            &acacia_rhi::BufferDescriptor::labeled(
+                "shadow_cascade_vp_array",
+                (std::mem::size_of::<[[f32; 4]; 4]>() * MAX_CASCADES) as u64,
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         );
 
         let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
@@ -180,28 +180,28 @@ impl ShadowDepthPipelineRes {
 
         // --- Multiview point-cube pipeline (one draw broadcast across the six
         // cube faces of a point light, indexed by `@builtin(view_index)`). ---
-        let point_cube_vp_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("shadow_point_cube_vp"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+        let point_cube_vp_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::VERTEX,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("shadow_point_cube_vp"),
+        )?;
 
         let point_cube_vp_stride = point_cube_vp_stride(gpu);
         let point_cube_vp_buffer = buffers.create(
             gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "shadow_point_cube_vp",
-                size: point_cube_vp_stride * MAX_POINT_SHADOWS as u64,
-                usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
+            &acacia_rhi::BufferDescriptor::labeled(
+                "shadow_point_cube_vp",
+                point_cube_vp_stride * MAX_POINT_SHADOWS as u64,
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         );
         let point_cube_resolution = point_cube_resolution(config);
 
@@ -222,28 +222,28 @@ impl ShadowDepthPipelineRes {
 
         // --- Multiview spot pipeline (one draw broadcast across a window of spot
         // layers, indexed by `@builtin(view_index)`). ---
-        let spot_vp_bg_layout = gpu.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-            label: Some("shadow_spot_vp"),
-            entries: &[acacia_gpu::api::BindGroupLayoutEntry {
+        let spot_vp_bg_layout = gpu.create_bind_group_layout(
+            &acacia_rhi::BindGroupLayoutDescriptor::new(vec![acacia_rhi::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: acacia_gpu::api::ShaderStages::VERTEX,
-                ty: acacia_gpu::api::BindingType::Buffer {
-                    ty: acacia_gpu::api::BufferBindingType::Uniform,
+                visibility: acacia_rhi::ShaderStages::VERTEX,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
                 count: None,
-            }],
-        })?;
+            }])
+            .with_label("shadow_spot_vp"),
+        )?;
 
         let spot_vp_stride = spot_vp_stride(gpu);
         let spot_vp_buffer = buffers.create(
             gpu,
-            &acacia_gpu::BufferDescriptor {
-                label: "shadow_spot_vp",
-                size: spot_vp_stride * SPOT_MULTIVIEW_WINDOWS as u64,
-                usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            },
+            &acacia_rhi::BufferDescriptor::labeled(
+                "shadow_spot_vp",
+                spot_vp_stride * SPOT_MULTIVIEW_WINDOWS as u64,
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         );
         let spot_array_resolution = spot_array_resolution(config);
 
@@ -297,7 +297,7 @@ impl ShadowDepthPipelineRes {
             cascade_vp_snapshot: UploadSnapshot::default(),
             point_cube_vp_snapshots: (0..MAX_POINT_SHADOWS).map(|_| UploadSnapshot::default()).collect(),
             spot_vp_snapshots: (0..SPOT_MULTIVIEW_WINDOWS).map(|_| UploadSnapshot::default()).collect(),
-            tile_view_projections: StreamedBuffers::new("shadow_cascade_vp", acacia_gpu::api::BufferUsages::UNIFORM),
+            tile_view_projections: StreamedBuffers::new("shadow_cascade_vp", acacia_rhi::BufferUsages::UNIFORM),
         })
     }
 

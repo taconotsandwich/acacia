@@ -1,9 +1,9 @@
 use std::cell::Cell;
 
 use super::*;
-use crate::api::{BufferDescriptor, BufferUsages, CommandEncoderDescriptor};
+use crate::api::CommandEncoderDescriptor;
 use crate::test_helpers::try_init_gpu;
-use crate::{BackendId, MemoryIntent};
+use acacia_rhi::{BackendId, BufferDescriptor, BufferUsages, MemoryIntent};
 
 /// A slot whose GPU use the test decides.
 struct Slot {
@@ -78,18 +78,15 @@ fn a_buffer_is_idle_once_the_gpu_is_done_with_it() {
     let Some(gpu) = try_init_gpu() else { return };
     // A backend that does not track buffer use reports every buffer busy.
     let tracked = gpu.backend().id != BackendId::WGPU;
-    let descriptor = |usage| BufferDescriptor {
-        label: Some("frame slot"),
-        size: 256,
-        usage,
-    };
     let written = gpu
-        .create_buffer_with_memory(
-            &descriptor(BufferUsages::COPY_SRC | BufferUsages::COPY_DST),
-            Some(MemoryIntent::CpuWriteOften),
+        .create_buffer(
+            &BufferDescriptor::labeled("frame slot", 256, BufferUsages::COPY_SRC | BufferUsages::COPY_DST)
+                .with_memory(MemoryIntent::CpuWriteOften),
         )
         .unwrap();
-    let copied = gpu.create_buffer(&descriptor(BufferUsages::COPY_DST)).unwrap();
+    let copied = gpu
+        .create_buffer(&BufferDescriptor::labeled("frame slot", 256, BufferUsages::COPY_DST))
+        .unwrap();
     assert_eq!(gpu.buffer_idle(&written).unwrap(), tracked);
 
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {

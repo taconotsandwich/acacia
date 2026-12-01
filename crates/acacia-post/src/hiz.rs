@@ -4,13 +4,17 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType, BufferBindingType,
-    ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    ShaderModuleDescriptor, TextureSampleType, TextureViewDimension,
+    BindGroupLayout, BindingResource, ComputePipeline, ComputePipelineDescriptor, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffers};
+use acacia_gpu::{GpuDevice, GpuError, StreamedBuffers, api::ShaderArtifactPackage};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, TextureSampleType,
+    TextureViewDimension,
+};
+use acacia_rhi::{BufferUsages, ShaderStages};
 
 use crate::uniforms::HiZParamsGpu;
 
@@ -143,7 +147,7 @@ impl RenderFeature for HiZBuildFeature {
 
         graph.add_compute_pass("hiz_build", |b| {
             b.read("depth_linear");
-            b.write_buffer("hiz_pyramid", acacia_gpu::BufferUsages::STORAGE, buf_size);
+            b.write_buffer("hiz_pyramid", acacia_rhi::BufferUsages::STORAGE, buf_size);
             b.set_compute_execute(move |ctx, res| {
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
                     tracing::warn!("hiz_build: depth_linear resource not found");
@@ -253,9 +257,8 @@ fn build_hiz_pipelines(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
 ) -> Result<(BindGroupLayout, ComputePipeline, ComputePipeline), GpuError> {
-    let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("hiz_build_bgl"),
-        entries: &[
+    let layout = gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
             BindGroupLayoutEntry {
                 binding: 0,
                 visibility: ShaderStages::COMPUTE,
@@ -286,8 +289,9 @@ fn build_hiz_pipelines(
                 },
                 count: None,
             },
-        ],
-    })?;
+        ])
+        .with_label("hiz_build_bgl"),
+    )?;
 
     let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("hiz_build_layout"),

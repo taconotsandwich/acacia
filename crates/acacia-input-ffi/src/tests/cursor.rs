@@ -45,8 +45,8 @@ fn a_software_cursor_is_unsupported() {
 #[cfg(feature = "window")]
 mod window {
     use super::*;
-    use acacia_gpu::handle::Handle;
     use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+    use acacia_rhi::Handle;
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorImage};
 

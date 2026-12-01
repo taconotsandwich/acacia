@@ -16,7 +16,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 /// It is this crate's own rather than the engine's configured depth format,
 /// which is not required to have a stencil at all, and it is a format every
 /// WebGPU device is required to support.
-pub const UI_STENCIL_FORMAT: acacia_gpu::api::TextureFormat = acacia_gpu::api::TextureFormat::Depth24PlusStencil8;
+pub const UI_STENCIL_FORMAT: acacia_rhi::TextureFormat = acacia_rhi::TextureFormat::Depth24PlusStencil8;
 
 /// Everything a pass with a stencil attachment draws with.
 pub struct UiStencilPipelines {
@@ -36,7 +36,7 @@ pub struct UiStencilPipelines {
 /// What the stencil flavours are built from: the same modules and layouts the
 /// plain flavours use, since the only thing that differs is the state.
 pub(super) struct UiStencilInputs<'a> {
-    pub target_format: acacia_gpu::api::TextureFormat,
+    pub target_format: acacia_rhi::TextureFormat,
     pub rect: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
     pub text: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
     pub shadow: (&'a acacia_gpu::api::PipelineLayout, &'a acacia_gpu::api::ShaderModule),
@@ -52,10 +52,7 @@ impl UiStencilPipelines {
         let format = inputs.target_format;
         let test = test_state();
         let ignore = state(
-            face(
-                acacia_core::CompareFunction::Always,
-                acacia_gpu::api::StencilOperation::Keep,
-            ),
+            face(acacia_core::CompareFunction::Always, acacia_rhi::StencilOperation::Keep),
             0x00,
         );
         Ok(Self {
@@ -115,7 +112,7 @@ impl UiStencilPipelines {
                 state(
                     face(
                         acacia_core::CompareFunction::Always,
-                        acacia_gpu::api::StencilOperation::Replace,
+                        acacia_rhi::StencilOperation::Replace,
                     ),
                     0xff,
                 ),
@@ -130,7 +127,7 @@ impl UiStencilPipelines {
                 state(
                     face(
                         acacia_core::CompareFunction::Always,
-                        acacia_gpu::api::StencilOperation::Replace,
+                        acacia_rhi::StencilOperation::Replace,
                     ),
                     0xff,
                 ),
@@ -142,14 +139,11 @@ impl UiStencilPipelines {
 /// One face of a stencil test. Both faces are given the same one: a UI quad has
 /// no back to speak of, and the clip it is under does not depend on which way
 /// its triangles happen to wind.
-fn face(
-    compare: acacia_core::CompareFunction,
-    pass_op: acacia_gpu::api::StencilOperation,
-) -> acacia_gpu::api::StencilFaceState {
-    acacia_gpu::api::StencilFaceState {
+fn face(compare: acacia_core::CompareFunction, pass_op: acacia_rhi::StencilOperation) -> acacia_rhi::StencilFaceState {
+    acacia_rhi::StencilFaceState {
         compare,
-        fail_op: acacia_gpu::api::StencilOperation::Keep,
-        depth_fail_op: acacia_gpu::api::StencilOperation::Keep,
+        fail_op: acacia_rhi::StencilOperation::Keep,
+        depth_fail_op: acacia_rhi::StencilOperation::Keep,
         pass_op,
     }
 }
@@ -157,18 +151,18 @@ fn face(
 /// The attachment state a stencil pipeline carries. The depth half is along for
 /// the ride -- a stencil has nowhere else to live -- so it is read as always
 /// passing and never written.
-fn state(front: acacia_gpu::api::StencilFaceState, write_mask: u32) -> acacia_gpu::api::DepthStencilState {
-    acacia_gpu::api::DepthStencilState {
+fn state(front: acacia_rhi::StencilFaceState, write_mask: u32) -> acacia_rhi::DepthStencilState {
+    acacia_rhi::DepthStencilState {
         format: UI_STENCIL_FORMAT,
         depth_write_enabled: Some(false),
         depth_compare: Some(acacia_core::CompareFunction::Always),
-        stencil: acacia_gpu::api::StencilState {
+        stencil: acacia_rhi::StencilState {
             front,
             back: front,
             read_mask: 0xff,
             write_mask,
         },
-        bias: acacia_gpu::api::DepthBiasState::default(),
+        bias: acacia_rhi::DepthBiasState::default(),
     }
 }
 
@@ -180,8 +174,8 @@ fn create_mask_pipeline(
     layout: &acacia_gpu::api::PipelineLayout,
     module: &acacia_gpu::api::ShaderModule,
     (vertex_entry, fragment_entry): (&'static str, &'static str),
-    target_format: acacia_gpu::api::TextureFormat,
-    depth_stencil: acacia_gpu::api::DepthStencilState,
+    target_format: acacia_rhi::TextureFormat,
+    depth_stencil: acacia_rhi::DepthStencilState,
 ) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
         label: Some(label),
@@ -195,30 +189,27 @@ fn create_mask_pipeline(
         fragment: Some(acacia_gpu::api::FragmentState {
             module,
             entry_point: Some(fragment_entry),
-            targets: &[Some(acacia_gpu::api::ColorTargetState {
+            targets: &[Some(acacia_rhi::ColorTargetState {
                 format: target_format,
                 blend: None,
-                write_mask: acacia_gpu::api::ColorWrites::empty(),
+                write_mask: acacia_rhi::ColorWrites::empty(),
             })],
             compilation_options: acacia_gpu::api::PipelineCompilationOptions::default(),
         }),
-        primitive: acacia_gpu::api::PrimitiveState {
-            topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+        primitive: acacia_rhi::PrimitiveState {
+            topology: acacia_rhi::PrimitiveTopology::TriangleList,
             ..Default::default()
         },
         depth_stencil: Some(depth_stencil),
-        multisample: acacia_gpu::api::MultisampleState::default(),
+        multisample: acacia_rhi::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
     })
 }
 
-pub(super) fn test_state() -> acacia_gpu::api::DepthStencilState {
+pub(super) fn test_state() -> acacia_rhi::DepthStencilState {
     state(
-        face(
-            acacia_core::CompareFunction::Equal,
-            acacia_gpu::api::StencilOperation::Keep,
-        ),
+        face(acacia_core::CompareFunction::Equal, acacia_rhi::StencilOperation::Keep),
         0x00,
     )
 }

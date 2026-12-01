@@ -5,7 +5,7 @@
 use acacia_app::App;
 use acacia_binary::Table;
 use acacia_ecs::World;
-use acacia_gpu::TextureHandle;
+use acacia_gpu::GpuTextureId;
 use acacia_post::{CompositeFeature, FullscreenPipelineRes, install_fullscreen_pipelines};
 use acacia_render::config::{RenderFeatureConstructorRegistry, apply_authored_pipeline};
 use acacia_render::debug::compiled_pass_names;
@@ -68,7 +68,7 @@ fn two_d_composition_schedules_the_shared_post_passes() {
         .expect("2D painter must satisfy tonemap's hdr requirement");
 
     let mut graph = RenderGraph::new(64, 64);
-    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, TextureHandle::PLACEHOLDER);
+    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);
     pipeline.build_graph(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
@@ -106,7 +106,7 @@ fn authored_2d_chain_schedules_anti_aliasing_between_tonemap_and_composite() {
     );
 
     let mut graph = RenderGraph::new(64, 64);
-    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, TextureHandle::PLACEHOLDER);
+    graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);
     pipeline.build_graph(&mut graph, &app.world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
 
