@@ -29,6 +29,10 @@ impl Default for RefCountCleanupTick {
 
 impl Plugin for AssetLoaderPlugin {
     fn build(&self, app: &mut acacia_app::App) {
+        #[cfg(target_arch = "wasm32")]
+        acacia_inspection::register_linked_provider(acacia_inspection::InspectionProviderFactory(
+            crate::inspection::loader_inspection_provider,
+        ));
         let frame_demand = app.world.resource::<FrameDemand>().clone();
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());

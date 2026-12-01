@@ -17,6 +17,7 @@ use acacia_physics2d::node_descriptors::{
 };
 use acacia_physics2d::resources::{
     ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsWorlds2D,
+    register_physics2d_inspection,
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
 use acacia_physics2d::systems::{
@@ -76,6 +77,7 @@ impl Plugin for PhysicsPlugin2D {
         app.add_resource(PhysicsWritebackScratch2D::default());
 
         app.add_resource(CharacterMotionBuffer2D::new());
+        register_physics2d_inspection(&mut app.world);
         app.add_event::<CollisionEvent2D>();
         app.add_event::<TriggerEvent2D>();
         app.add_event::<JointBreakEvent2D>();

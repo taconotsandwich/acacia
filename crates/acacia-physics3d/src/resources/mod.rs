@@ -8,4 +8,4 @@ pub use config::PhysicsConfig3D;
 pub use debug::{DebugDrawBuffer3D, DebugDrawCommand3D, PhysicsDebugConfig3D, PhysicsDebugFlags3D};
 pub use force_buffer::{ForceBuffer3D, ForceEntry3D};
 pub use parent_transform_cache::PhysicsParentTransformCache3D;
-pub use world::PhysicsWorld3D;
+pub use world::{PhysicsWorld3D, register_physics3d_inspection};

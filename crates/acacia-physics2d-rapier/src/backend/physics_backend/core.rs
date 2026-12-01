@@ -159,6 +159,9 @@ macro_rules! physics_backend_core {
     fn body_count(&self) -> usize {
         self.core.body_count()
     }
+    fn sleeping_body_count(&self) -> usize {
+        self.core.sleeping_body_count()
+    }
     fn collider_count(&self) -> usize {
         self.core.collider_count()
     }

@@ -4,6 +4,7 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::components::Rigidbody2D;
 use crate::resources::{ForceBuffer2D, PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D, SimulationMode2D};
@@ -15,10 +16,12 @@ pub fn physics_step_2d(
     mut routing: ResMut<PhysicsRoutingCache2D>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,
     fixed_timestep: Option<Res<FixedTimestep>>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
     if config.simulation_mode == SimulationMode2D::Script {
         return;
     }
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Solve);
     routing.body_world.clear();
     routing.body_world.extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
     for entry in forces.drain_entries() {

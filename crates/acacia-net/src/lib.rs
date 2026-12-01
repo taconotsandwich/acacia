@@ -69,6 +69,8 @@
 #[forbid(unsafe_code)]
 pub mod core;
 #[forbid(unsafe_code)]
+pub mod inspection;
+#[forbid(unsafe_code)]
 pub mod plugins;
 
 // C ABI for the C# bridge. Off by default; the module rustdoc is the contract

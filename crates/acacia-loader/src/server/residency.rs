@@ -355,4 +355,56 @@ impl AssetServer {
 
         count
     }
+
+    /// Snapshot live handle states, eviction-pool cache stats, and resident memory.
+    pub fn inspection_snapshot(
+        &self,
+        config: Option<&crate::AssetMemoryConfig>,
+    ) -> crate::inspection::LoaderInspection {
+        let mut not_loaded = 0u64;
+        let mut loading = 0u64;
+        let mut loaded = 0u64;
+        let mut failed = 0u64;
+        let mut missing = 0u64;
+        let handles = self.handles.snapshot();
+        for (_, handle) in &handles {
+            match handle.state() {
+                acacia_core::AssetState::NotLoaded => not_loaded += 1,
+                acacia_core::AssetState::Loading => loading += 1,
+                acacia_core::AssetState::Loaded => loaded += 1,
+                acacia_core::AssetState::Failed => failed += 1,
+                acacia_core::AssetState::Missing => missing += 1,
+            }
+        }
+        let (cached_unreferenced, eviction_pool_bytes) = {
+            let pool = self
+                .eviction_pool
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            (pool.len() as u64, pool.total_bytes())
+        };
+        let memory = self.resident_memory();
+        crate::inspection::LoaderInspection {
+            total_handles: handles.len() as u64,
+            not_loaded,
+            loading,
+            loaded,
+            failed,
+            missing,
+            cached_unreferenced,
+            eviction_pool_bytes,
+            resident_total_bytes: memory.total_bytes(),
+            referenced_bytes: memory.referenced.bytes(),
+            referenced_allocations: memory.referenced.allocations,
+            unreferenced_bytes: memory.unreferenced.bytes(),
+            unreferenced_allocations: memory.unreferenced.allocations,
+            pinned_bytes: memory.pinned.bytes(),
+            pinned_allocations: memory.pinned.allocations,
+            retained_revisions_bytes: memory.retained_revisions.bytes(),
+            retained_revisions_allocations: memory.retained_revisions.allocations,
+            unknown_allocations: memory.unknown_allocations(),
+            budget_mb: config.map_or(0, |cfg| cfg.budget_mb),
+            unreferenced_pool_mb: config.map_or(0, |cfg| cfg.unreferenced_pool_mb),
+        }
+    }
 }

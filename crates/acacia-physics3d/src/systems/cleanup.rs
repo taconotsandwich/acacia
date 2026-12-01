@@ -1,7 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::query::filter::Without;
-use acacia_ecs::system::param::{Query, ResMut};
+use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Deactivated, IncludeInactive};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::components::{Collider3D, Rigidbody3D};
 use crate::resources::PhysicsWorld3D;
@@ -15,7 +16,9 @@ pub fn physics_cleanup(
     bare_colliders: Query<(Entity, &Collider3D), Active, Without<Rigidbody3D>>,
     deactivated_colliders: Query<Entity, IncludeInactive, Deactivated<Collider3D>>,
     mut physics_world: ResMut<PhysicsWorld3D>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim3, PhysicsPhase::Cleanup);
     let bodies = bodies.iter().map(|(entity, _rb)| entity);
     let bare_colliders = bare_colliders.iter().map(|(entity, _collider)| entity);
     physics_world.cleanup_dead(&mut bodies.chain(bare_colliders));

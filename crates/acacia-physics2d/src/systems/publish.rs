@@ -5,8 +5,9 @@
 
 use acacia_core::PhysicsEventPhase;
 use acacia_ecs::World;
-use acacia_ecs::system::param::{EventWriter, ResMut};
+use acacia_ecs::system::param::{EventWriter, Res, ResMut};
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape, entity_to_u64};
+use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use crate::resources::PhysicsWorlds2D;
@@ -76,7 +77,9 @@ pub fn physics_publish_events_2d(
     mut trigger_writer: EventWriter<TriggerEvent2D>,
     mut joint_break_writer: EventWriter<JointBreakEvent2D>,
     mut engine_events: Option<ResMut<EngineEventQueue>>,
+    inspection: Option<Res<PhysicsInspectionState>>,
 ) {
+    let _phase = PhysicsPhaseGuard::begin(inspection.as_deref(), PhysicsDimension::Dim2, PhysicsPhase::Publish);
     for (_, w) in worlds.iter_mut() {
         for ev in w.drain_collision_events_iter() {
             if let Some(queue) = engine_events.as_deref_mut() {
