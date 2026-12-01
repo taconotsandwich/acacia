@@ -248,6 +248,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'stati
         | "GCHandle"
         | "StatusCode"
         | "FfiColor"
+        | "ValueShape"
         | "FfiWindowDescriptor" => Some("acacia-core"),
         _ => None,
     }

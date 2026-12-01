@@ -1349,7 +1349,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, entity) == 8);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, callback_id) == 16);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, invoke) == 24);
-    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_kind) == 25);
+    assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_shape) == 25);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_x) == 28);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_y) == 32);
     assert!(std::mem::offset_of!(FfiTweenCompletedFfi, value_z) == 36);
@@ -1368,7 +1368,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenStartFfi, byte_offset) == 60);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, target) == 64);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, property) == 65);
-    assert!(std::mem::offset_of!(FfiTweenStartFfi, value_kind) == 66);
+    assert!(std::mem::offset_of!(FfiTweenStartFfi, value_shape) == 66);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, ease) == 67);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, cycle_mode) == 68);
     assert!(std::mem::offset_of!(FfiTweenStartFfi, clock) == 69);

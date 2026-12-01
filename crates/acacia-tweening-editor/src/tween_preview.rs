@@ -2,7 +2,8 @@
 //! targets drives, the bindings resolved against a world, and with the host
 //! feature the frames a World View draws with the tween sampled.
 
-use acacia_tween::{TweenValueKind, target::TransformProperty};
+use acacia_tween::target::TransformProperty;
+use acacia_value::ValueShape;
 
 pub mod bindings;
 #[cfg(feature = "host")]
@@ -22,7 +23,7 @@ pub enum TweenPreviewTarget {
     Component {
         component: String,
         field: String,
-        kind: TweenValueKind,
+        kind: ValueShape,
     },
     CameraFieldOfView,
     CameraOrthographicSize,
@@ -30,28 +31,28 @@ pub enum TweenPreviewTarget {
     AudioPitch,
     Material {
         parameter: String,
-        kind: TweenValueKind,
+        kind: ValueShape,
     },
     Ui {
         element: String,
         property: String,
-        kind: TweenValueKind,
+        kind: ValueShape,
     },
 }
 
 impl TweenPreviewTarget {
-    pub fn kind(&self) -> TweenValueKind {
+    pub fn kind(&self) -> ValueShape {
         use TransformProperty::*;
         match self {
             Self::Component { kind, .. } | Self::Material { kind, .. } | Self::Ui { kind, .. } => *kind,
             Self::CameraFieldOfView | Self::CameraOrthographicSize | Self::AudioVolume | Self::AudioPitch => {
-                TweenValueKind::Scalar
+                ValueShape::Float
             }
             Self::Transform(property) => match property {
-                LocalRotation2D | WorldRotation2D => TweenValueKind::Scalar,
-                LocalPosition2D | LocalScale2D | WorldPosition2D | WorldScale2D => TweenValueKind::Vector2,
-                LocalPosition3D | LocalScale3D | WorldPosition3D | WorldScale3D => TweenValueKind::Vector3,
-                LocalRotation3D | WorldRotation3D => TweenValueKind::Quaternion,
+                LocalRotation2D | WorldRotation2D => ValueShape::Float,
+                LocalPosition2D | LocalScale2D | WorldPosition2D | WorldScale2D => ValueShape::Vec2,
+                LocalPosition3D | LocalScale3D | WorldPosition3D | WorldScale3D => ValueShape::Vec3,
+                LocalRotation3D | WorldRotation3D => ValueShape::Quat,
             },
         }
     }
@@ -83,7 +84,7 @@ impl TweenPreviewTarget {
         }
     }
 
-    pub fn choices(kind: TweenValueKind) -> Vec<Self> {
+    pub fn choices(kind: ValueShape) -> Vec<Self> {
         use TransformProperty::*;
         let mut choices: Vec<_> = [
             LocalPosition2D,
@@ -108,7 +109,7 @@ impl TweenPreviewTarget {
             field: String::new(),
             kind,
         });
-        if kind == TweenValueKind::Scalar {
+        if kind == ValueShape::Float {
             choices.extend([
                 Self::CameraFieldOfView,
                 Self::CameraOrthographicSize,
@@ -116,10 +117,7 @@ impl TweenPreviewTarget {
                 Self::AudioPitch,
             ]);
         }
-        if matches!(
-            kind,
-            TweenValueKind::Scalar | TweenValueKind::Vector4 | TweenValueKind::Color
-        ) {
+        if matches!(kind, ValueShape::Float | ValueShape::Vec4 | ValueShape::Color) {
             choices.push(Self::Material {
                 parameter: String::new(),
                 kind,
@@ -127,7 +125,7 @@ impl TweenPreviewTarget {
         }
         if matches!(
             kind,
-            TweenValueKind::Scalar | TweenValueKind::Vector2 | TweenValueKind::Vector4 | TweenValueKind::Color
+            ValueShape::Float | ValueShape::Vec2 | ValueShape::Vec4 | ValueShape::Color
         ) {
             choices.push(Self::Ui {
                 element: String::new(),

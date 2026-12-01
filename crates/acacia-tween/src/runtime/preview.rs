@@ -10,7 +10,8 @@ use super::{
     playback::{NodeContent, Playback},
     target::ResolvedTarget,
 };
-use crate::{TweenBindings, TweenClip, TweenError, TweenValue};
+use crate::{TweenBindings, TweenClip, TweenError};
+use acacia_value::Value;
 
 pub struct PreviewLease {
     abandoned: AtomicBool,
@@ -31,7 +32,7 @@ impl PreviewLease {
 struct PreviewEntry {
     lease: Arc<PreviewLease>,
     playback: Playback,
-    originals: Vec<(ResolvedTarget, TweenValue)>,
+    originals: Vec<(ResolvedTarget, Value)>,
 }
 
 impl PreviewEntry {

@@ -1,11 +1,12 @@
 use super::{TweenRuntime, playback::NodeContent};
-use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, id::SlotId, value::TweenValue};
+use crate::{TweenClock, TweenOutcome, TweenUpdatePhase, id::SlotId};
 use acacia_ecs::World;
+use acacia_value::Value;
 
 pub(super) struct WriteRecord {
     owner: SlotId,
     node: usize,
-    value: TweenValue,
+    value: Value,
     depth: u32,
     order: usize,
 }
@@ -49,7 +50,7 @@ impl TweenRuntime {
                     self.writes.push(WriteRecord {
                         owner: id,
                         node,
-                        value: *value,
+                        value: value.clone(),
                         depth: target.hierarchy_depth(world)?,
                         order: self.writes.len(),
                     });

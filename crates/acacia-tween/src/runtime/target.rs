@@ -8,11 +8,8 @@ use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
 use std::sync::atomic::AtomicU32;
 
-use crate::{
-    lifecycle::TweenOutcome,
-    target::TargetBinding,
-    value::{TweenValue, TweenValueKind},
-};
+use crate::{lifecycle::TweenOutcome, target::TargetBinding, value_ops};
+use acacia_value::{Value, ValueShape};
 
 mod ownership;
 
@@ -29,31 +26,31 @@ fn source_is_guarded(source: &ResolvedTarget) -> bool {
 #[derive(Debug)]
 pub(crate) struct ResolvedTarget {
     pub binding: TargetBinding,
-    pub kind: TweenValueKind,
+    pub shape: ValueShape,
     access: TargetAccess,
     /// Scratch for walking a world-space target's parents. Only those allocate it.
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub ancestors: Option<Box<std::sync::Mutex<Vec<Entity>>>>,
 }
 
-/// Whether this 3D local transform property holds a usable value of this kind,
+/// Whether this 3D local transform property holds a usable value of this shape,
 /// read without the component's lock. False only means a full check must decide.
 #[inline]
 pub(super) fn local_transform_passes(
     world: &mut World,
     entity: Entity,
     property: crate::target::TransformProperty,
-    kind: TweenValueKind,
+    shape: ValueShape,
 ) -> bool {
     #[cfg(feature = "dimension-3d")]
     {
         use crate::target::TransformProperty::{LocalPosition3D, LocalRotation3D, LocalScale3D};
         let wanted = match property {
-            LocalPosition3D | LocalScale3D => TweenValueKind::Vector3,
-            LocalRotation3D => TweenValueKind::Quaternion,
+            LocalPosition3D | LocalScale3D => ValueShape::Vec3,
+            LocalRotation3D => ValueShape::Quat,
             _ => return false,
         };
-        if kind != wanted {
+        if shape != wanted {
             return false;
         }
         let Some(transform) = world.read_component::<LocalTransform3D>(entity) else {
@@ -67,7 +64,7 @@ pub(super) fn local_transform_passes(
     }
     #[cfg(not(feature = "dimension-3d"))]
     {
-        let _ = (world, entity, property, kind);
+        let _ = (world, entity, property, shape);
         false
     }
 }
@@ -76,38 +73,38 @@ impl ResolvedTarget {
     /// Inlined so a plain transform reaches its node part by part rather than
     /// being read back whole out of a returned `Result`.
     #[inline(always)]
-    pub fn new(world: &World, binding: TargetBinding, kind: TweenValueKind) -> Result<Self, crate::TweenError> {
+    pub fn new(world: &World, binding: TargetBinding, shape: ValueShape) -> Result<Self, crate::TweenError> {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         if matches!(binding, TargetBinding::Transform { property, .. } if property.is_local()) {
             return Ok(Self {
                 binding,
-                kind,
+                shape,
                 access: TargetAccess::Direct,
                 ancestors: None,
             });
         }
-        Self::resolve(world, binding, kind)
+        Self::resolve(world, binding, shape)
     }
 
-    fn resolve(world: &World, binding: TargetBinding, kind: TweenValueKind) -> Result<Self, crate::TweenError> {
+    fn resolve(world: &World, binding: TargetBinding, shape: ValueShape) -> Result<Self, crate::TweenError> {
         let access = match &binding {
             TargetBinding::Output(output) => {
-                if output.state.read().kind() != kind {
+                if output.state.read().shape() != shape {
                     return Err(crate::TweenError::TypeMismatch);
                 }
                 TargetAccess::Output(AtomicU32::new(u32::MAX))
             }
             TargetBinding::Channels {
                 source,
-                source_kind,
+                source_shape,
                 mask,
             } => {
-                let full = match source_kind {
-                    TweenValueKind::Vector2 => 3,
-                    TweenValueKind::Vector3 => 7,
+                let full = match source_shape {
+                    ValueShape::Vec2 => 3,
+                    ValueShape::Vec3 => 7,
                     _ => 0,
                 };
-                if kind != TweenValueKind::Scalar
+                if shape != ValueShape::Float
                     || full == 0
                     || *mask == 0
                     || mask & !full != 0
@@ -116,26 +113,26 @@ impl ResolvedTarget {
                 {
                     return Err(crate::TweenError::TypeMismatch);
                 }
-                TargetAccess::Source(Box::new(Self::new(world, (**source).clone(), *source_kind)?))
+                TargetAccess::Source(Box::new(Self::new(world, (**source).clone(), *source_shape)?))
             }
             TargetBinding::Component {
                 component, field_path, ..
-            } => TargetAccess::Field(crate::typed_binding::resolve(world, *component, field_path, kind)?),
+            } => TargetAccess::Field(crate::typed_binding::resolve(world, *component, field_path, shape)?),
             TargetBinding::Field {
                 component, byte_offset, ..
             } => TargetAccess::Field(crate::typed_binding::resolve_offset(
                 world,
                 *component,
                 *byte_offset,
-                kind,
+                shape,
             )?),
             TargetBinding::Adapter(target) => TargetAccess::Adapter(Box::new(crate::adapters::ResolvedAdapter::new(
                 world,
                 target,
-                if kind == TweenValueKind::Color {
-                    TweenValueKind::Vector4
+                if shape == ValueShape::Color && matches!(target, crate::adapters::AdapterTarget::Material { .. }) {
+                    ValueShape::Vec4
                 } else {
-                    kind
+                    shape
                 },
             )?)),
             _ => TargetAccess::Direct,
@@ -145,7 +142,7 @@ impl ResolvedTarget {
             matches!(binding, TargetBinding::Transform { property, .. } if !property.is_local()).then(Box::default);
         Ok(Self {
             binding,
-            kind,
+            shape,
             access,
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             ancestors,
@@ -167,7 +164,7 @@ impl ResolvedTarget {
         }
     }
 
-    pub(super) fn capture_restoration(&mut self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn capture_restoration(&mut self, world: &World) -> Result<Value, TweenOutcome> {
         if let TargetAccess::Adapter(adapter) = &mut self.access {
             adapter.capture_restoration(world);
         }
@@ -230,7 +227,7 @@ impl ResolvedTarget {
             },
             _ => self.binding.clone(),
         };
-        let mut target = Self::new(world, binding, self.kind)?;
+        let mut target = Self::new(world, binding, self.shape)?;
         if let TargetAccess::Adapter(adapter) = &mut target.access {
             adapter.restore_physical_field(world);
         }
@@ -271,7 +268,7 @@ impl ResolvedTarget {
     /// writing only part of it can break: a rotation's length, a color's range.
     #[inline(always)]
     pub(super) fn is_value_sensitive(&self) -> bool {
-        matches!(self.kind, TweenValueKind::Quaternion | TweenValueKind::Color)
+        matches!(self.shape, ValueShape::Quat | ValueShape::Color)
     }
 
     /// Whether this target writes a named field, which may be part of another
@@ -313,7 +310,12 @@ impl ResolvedTarget {
             return source.validate(world);
         }
         if let Some(adapter) = self.adapter() {
-            if self.kind == TweenValueKind::Color {
+            if self.shape == ValueShape::Color
+                && matches!(
+                    &self.binding,
+                    TargetBinding::Adapter(crate::adapters::AdapterTarget::Material { .. })
+                )
+            {
                 return self.read(world).map(|_| ());
             }
             return adapter.validate(world);
@@ -327,7 +329,7 @@ impl ResolvedTarget {
     #[inline]
     pub(super) fn validate_exclusive(&self, world: &mut World) -> Result<(), TweenOutcome> {
         if let TargetBinding::Transform { entity, property } = self.binding
-            && local_transform_passes(world, entity, property, self.kind)
+            && local_transform_passes(world, entity, property, self.shape)
         {
             return Ok(());
         }
@@ -339,30 +341,36 @@ impl ResolvedTarget {
     pub(super) fn local_transform(
         entity: Entity,
         property: crate::target::TransformProperty,
-        kind: TweenValueKind,
+        shape: ValueShape,
     ) -> Self {
         Self {
             binding: TargetBinding::Transform { entity, property },
-            kind,
+            shape,
             access: TargetAccess::Direct,
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             ancestors: None,
         }
     }
 
-    pub fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         let value = if let TargetBinding::Output(output) = &self.binding {
             Some(output.state.read())
         } else if let Some(adapter) = self.adapter() {
             let value = adapter.read(world)?;
-            if self.kind == TweenValueKind::Color {
-                TweenValue::from_components(self.kind as u8, value.components())
+            if self.shape == ValueShape::Color
+                && matches!(
+                    &self.binding,
+                    TargetBinding::Adapter(crate::adapters::AdapterTarget::Material { .. })
+                )
+            {
+                value_ops::from_components(self.shape, value_ops::components(&value))
             } else {
                 Some(value)
             }
         } else if let TargetBinding::Channels { mask, .. } = self.binding {
-            Some(TweenValue::F32(
-                self.source().expect("resolved source").read(world)?.components()[mask.trailing_zeros() as usize],
+            Some(Value::from_f32(
+                value_ops::components(&self.source().expect("resolved source").read(world)?)
+                    [mask.trailing_zeros() as usize],
             ))
         } else {
             if !world.is_alive(self.entity()) {
@@ -371,48 +379,56 @@ impl ResolvedTarget {
             self.read_value(world)
         };
         value
-            .and_then(TweenValue::validated)
-            .filter(|value| value.kind() == self.kind)
+            .and_then(value_ops::validated)
+            .filter(|value| value.shape() == self.shape)
             .ok_or(TweenOutcome::BindingInvalidated)
     }
 
-    pub fn accepts(&self, value: TweenValue) -> bool {
-        value.kind() == self.kind
-            && self
-                .adapter()
-                .is_none_or(|adapter| adapter.accepts(value.adapter_value()))
+    pub fn accepts(&self, value: Value) -> bool {
+        value.shape() == self.shape
+            && self.adapter().is_none_or(|adapter| {
+                let value = if matches!(
+                    &self.binding,
+                    TargetBinding::Adapter(crate::adapters::AdapterTarget::Material { .. })
+                ) {
+                    value_ops::adapter_value(&value)
+                } else {
+                    value
+                };
+                adapter.accepts(value)
+            })
     }
 
-    fn read_value(&self, world: &World) -> Option<TweenValue> {
+    fn read_value(&self, world: &World) -> Option<Value> {
         match &self.binding {
             TargetBinding::Component { entity, .. } => self.field()?.read(world, *entity),
             TargetBinding::Field { entity, .. } => self.field()?.read(world, *entity),
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => match property {
                 #[cfg(feature = "dimension-2d")]
-                TransformProperty::LocalPosition2D => Some(TweenValue::Vec2(
-                    world.get_component::<LocalTransform2D>(*entity)?.position,
-                )),
+                TransformProperty::LocalPosition2D => {
+                    Some(Value::Vec2(world.get_component::<LocalTransform2D>(*entity)?.position))
+                }
                 #[cfg(feature = "dimension-2d")]
-                TransformProperty::LocalRotation2D => Some(TweenValue::F32(
+                TransformProperty::LocalRotation2D => Some(Value::from_f32(
                     world.get_component::<LocalTransform2D>(*entity)?.rotation,
                 )),
                 #[cfg(feature = "dimension-2d")]
-                TransformProperty::LocalScale2D => Some(TweenValue::Vec2(
-                    world.get_component::<LocalTransform2D>(*entity)?.scale,
-                )),
+                TransformProperty::LocalScale2D => {
+                    Some(Value::Vec2(world.get_component::<LocalTransform2D>(*entity)?.scale))
+                }
                 #[cfg(feature = "dimension-3d")]
-                TransformProperty::LocalPosition3D => Some(TweenValue::Vec3(
-                    world.get_component::<LocalTransform3D>(*entity)?.position,
-                )),
+                TransformProperty::LocalPosition3D => {
+                    Some(Value::Vec3(world.get_component::<LocalTransform3D>(*entity)?.position))
+                }
                 #[cfg(feature = "dimension-3d")]
-                TransformProperty::LocalRotation3D => Some(TweenValue::Quat(
-                    world.get_component::<LocalTransform3D>(*entity)?.rotation,
-                )),
+                TransformProperty::LocalRotation3D => {
+                    Some(Value::Quat(world.get_component::<LocalTransform3D>(*entity)?.rotation))
+                }
                 #[cfg(feature = "dimension-3d")]
-                TransformProperty::LocalScale3D => Some(TweenValue::Vec3(
-                    world.get_component::<LocalTransform3D>(*entity)?.scale,
-                )),
+                TransformProperty::LocalScale3D => {
+                    Some(Value::Vec3(world.get_component::<LocalTransform3D>(*entity)?.scale))
+                }
                 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
                 _ => self.read_world(world, *entity, *property),
                 #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
@@ -436,11 +452,11 @@ impl ResolvedTarget {
         world: &mut World,
         outputs: &mut crate::output::queue::OutputQueue,
         owner: crate::TweenId,
-        value: &TweenValue,
+        value: &Value,
     ) -> Result<(), TweenOutcome> {
         measure_stage!(Writes);
         measure_count!(writes);
-        if value.kind() != self.kind {
+        if value.shape() != self.shape {
             return Err(TweenOutcome::BindingInvalidated);
         }
         if let (TargetBinding::Output(output), TargetAccess::Output(hint)) = (&self.binding, &self.access) {
@@ -454,17 +470,26 @@ impl ResolvedTarget {
         world: &mut World,
         outputs: &mut crate::output::queue::OutputQueue,
         owner: crate::TweenId,
-        value: &TweenValue,
+        value: &Value,
     ) -> Result<(), TweenOutcome> {
         if let Some(adapter) = self.adapter() {
-            return adapter.write(world, value.saturated().adapter_value());
+            let saturated = value_ops::saturated(value);
+            let value = if matches!(
+                &self.binding,
+                TargetBinding::Adapter(crate::adapters::AdapterTarget::Material { .. })
+            ) {
+                value_ops::adapter_value(&saturated)
+            } else {
+                saturated
+            };
+            return adapter.write(world, value);
         }
         if let TargetBinding::Channels { mask, .. } = self.binding {
-            let &TweenValue::F32(value) = value else {
+            let Some(value) = value.as_finite_f32() else {
                 return Err(TweenOutcome::BindingInvalidated);
             };
             let source = self.source().expect("resolved source");
-            let mut parts = source.read(world)?.components();
+            let mut parts = value_ops::components(&source.read(world)?);
             for (index, part) in parts.iter_mut().enumerate() {
                 if mask & (1 << index) != 0 {
                     *part = value;
@@ -474,7 +499,7 @@ impl ResolvedTarget {
                 world,
                 outputs,
                 owner,
-                &TweenValue::from_components(source.kind as u8, parts).ok_or(TweenOutcome::BindingInvalidated)?,
+                &value_ops::from_components(source.shape, parts).ok_or(TweenOutcome::BindingInvalidated)?,
             );
         }
         if self.write_value(world, value).is_some() {
@@ -487,40 +512,40 @@ impl ResolvedTarget {
         })
     }
 
-    fn write_value(&self, world: &mut World, value: &TweenValue) -> Option<()> {
+    fn write_value(&self, world: &mut World, value: &Value) -> Option<()> {
         match &self.binding {
             TargetBinding::Component { entity, .. } | TargetBinding::Field { entity, .. } => {
-                self.field()?.write(world, *entity, value.saturated())
+                self.field()?.write(world, *entity, value_ops::saturated(value))
             }
             #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
             TargetBinding::Transform { entity, property } => {
                 match (*property, value) {
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalPosition2D, &TweenValue::Vec2(v)) => {
+                    (TransformProperty::LocalPosition2D, &Value::Vec2(v)) => {
                         world.get_component_mut::<LocalTransform2D>(*entity)?.position = v
                     }
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalRotation2D, &TweenValue::F32(v)) => {
-                        world.get_component_mut::<LocalTransform2D>(*entity)?.rotation = v
+                    (TransformProperty::LocalRotation2D, Value::Float(v)) => {
+                        world.get_component_mut::<LocalTransform2D>(*entity)?.rotation = *v as f32
                     }
                     #[cfg(feature = "dimension-2d")]
-                    (TransformProperty::LocalScale2D, &TweenValue::Vec2(v)) => {
+                    (TransformProperty::LocalScale2D, &Value::Vec2(v)) => {
                         world.get_component_mut::<LocalTransform2D>(*entity)?.scale = v
                     }
                     #[cfg(feature = "dimension-3d")]
-                    (TransformProperty::LocalPosition3D, &TweenValue::Vec3(v)) => {
+                    (TransformProperty::LocalPosition3D, &Value::Vec3(v)) => {
                         world.get_component_mut::<LocalTransform3D>(*entity)?.position = v
                     }
                     #[cfg(feature = "dimension-3d")]
-                    (TransformProperty::LocalRotation3D, &TweenValue::Quat(v)) => {
+                    (TransformProperty::LocalRotation3D, &Value::Quat(v)) => {
                         world.get_component_mut::<LocalTransform3D>(*entity)?.rotation = v
                     }
                     #[cfg(feature = "dimension-3d")]
-                    (TransformProperty::LocalScale3D, &TweenValue::Vec3(v)) => {
+                    (TransformProperty::LocalScale3D, &Value::Vec3(v)) => {
                         world.get_component_mut::<LocalTransform3D>(*entity)?.scale = v
                     }
                     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-                    _ => return self.write_world(world, *entity, *property, *value),
+                    _ => return self.write_world(world, *entity, *property, value.clone()),
                     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
                     _ => return None,
                 }
@@ -536,7 +561,7 @@ impl ResolvedTarget {
     }
 
     fn byte_count(&self) -> usize {
-        self.kind.byte_count()
+        value_ops::byte_count(self.shape)
     }
 }
 

@@ -284,8 +284,8 @@ fn instantiate_node(
                 world,
                 bindings.target(target, *kind)?,
                 *kind,
-                *from,
-                *to,
+                from.as_ref(),
+                to,
                 *effect,
                 preview,
             )?;
@@ -293,8 +293,8 @@ fn instantiate_node(
                 target,
                 restore_target,
                 baseline,
-                from: *from,
-                to: *to,
+                from: from.clone(),
+                to: to.clone(),
                 effect: *effect,
             }
         }
@@ -322,14 +322,14 @@ fn instantiate_node(
 pub(in crate::runtime) fn resolve_leaf(
     world: &mut World,
     binding: crate::target::TargetBinding,
-    kind: crate::value::TweenValueKind,
-    from: Option<crate::TweenValue>,
-    to: crate::TweenValue,
+    shape: acacia_value::ValueShape,
+    from: Option<&acacia_value::Value>,
+    to: &acacia_value::Value,
     effect: Option<crate::effects::Effect>,
     preview: bool,
-) -> Result<(ResolvedTarget, Option<Box<ResolvedTarget>>, crate::TweenValue), TweenError> {
-    let target = ResolvedTarget::new(world, binding, kind)?;
-    if effect.is_none() && (!target.accepts(to) || from.is_some_and(|value| !target.accepts(value))) {
+) -> Result<(ResolvedTarget, Option<Box<ResolvedTarget>>, acacia_value::Value), TweenError> {
+    let target = ResolvedTarget::new(world, binding, shape)?;
+    if effect.is_none() && (!target.accepts(to.clone()) || from.is_some_and(|value| !target.accepts(value.clone()))) {
         return Err(TweenError::InvalidValue);
     }
     target
@@ -349,7 +349,7 @@ pub(in crate::runtime) fn resolve_leaf(
             .read(world)
             .map_err(|_| TweenError::MissingBinding)?
     } else {
-        to
+        to.clone()
     };
     Ok((target, restore_target, baseline))
 }

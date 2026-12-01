@@ -1,5 +1,53 @@
 //! C ABI for immutable definitions, retained playback leases, and callback delivery.
+use acacia_core::Color;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
+use acacia_value::{Value, ValueShape};
+use glam::{Quat, Vec2, Vec3, Vec4};
+
+pub(crate) fn value_shape(code: u8) -> Option<ValueShape> {
+    Some(match code {
+        2 => ValueShape::Float,
+        3 => ValueShape::Vec2,
+        4 => ValueShape::Vec3,
+        5 => ValueShape::Vec4,
+        6 => ValueShape::Quat,
+        7 => ValueShape::Color,
+        _ => return None,
+    })
+}
+
+pub(crate) fn value_from_components(shape_code: u8, [x, y, z, w]: [f32; 4]) -> Option<Value> {
+    if ![x, y, z, w].into_iter().all(f32::is_finite) {
+        return None;
+    }
+    let shape = value_shape(shape_code)?;
+    Some(match shape {
+        ValueShape::Float => Value::from_f32(x),
+        ValueShape::Vec2 => Value::Vec2(Vec2::new(x, y)),
+        ValueShape::Vec3 => Value::Vec3(Vec3::new(x, y, z)),
+        ValueShape::Vec4 => Value::Vec4(Vec4::new(x, y, z, w)),
+        ValueShape::Quat => {
+            let q = Quat::from_xyzw(x, y, z, w);
+            let scale = q.x.abs().max(q.y.abs()).max(q.z.abs()).max(q.w.abs());
+            if scale <= f32::MIN_POSITIVE {
+                return None;
+            }
+            let norm = (q / scale).normalize();
+            if !norm.is_finite() || norm.length_squared() <= 0.0 {
+                return None;
+            }
+            Value::Quat(norm)
+        }
+        ValueShape::Color => {
+            let value = Value::Color(Color::new(x, y, z, w));
+            if !value.is_valid() {
+                return None;
+            }
+            value
+        }
+        _ => return None,
+    })
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -9,7 +57,7 @@ pub struct TweenCompletedFfi {
     pub entity: u64,
     pub callback_id: u64,
     pub invoke: u8,
-    pub value_kind: u8,
+    pub value_shape: u8,
     pub value_x: f32,
     pub value_y: f32,
     pub value_z: f32,

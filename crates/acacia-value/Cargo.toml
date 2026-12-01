@@ -1,0 +1,20 @@
+[package]
+name = "acacia-value"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["std"]
+std = ["acacia-core/std", "glam/std", "serde/std"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core", default-features = false }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm", "serde"] }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

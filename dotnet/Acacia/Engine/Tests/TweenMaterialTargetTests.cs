@@ -65,9 +65,14 @@ public sealed class TweenMaterialTargetTests
                 .Join(TweenClip.To(TweenTargets.MaterialColor(builtin, "emissive_color"), new Color(1, 1, 1, 1), 1))
                 .With(Manual).Play();
             TweenPlugin.Advance(0.5);
-            Assert.Equal(new Color(0.5f, 0.5f, 0.5f, 0.5f), builtin.BaseColor);
+            Assert.Equal(0.735357f, builtin.BaseColor.R, 5);
+            Assert.Equal(0.735357f, builtin.BaseColor.G, 5);
+            Assert.Equal(0.735357f, builtin.BaseColor.B, 5);
+            Assert.Equal(0.5f, builtin.BaseColor.A);
             Assert.Equal(builtin.BaseColor, project.Tint);
-            Assert.Equal(new Vector3(0.5f), builtin.EmissiveColor);
+            Assert.Equal(0.735357f, builtin.EmissiveColor.X, 5);
+            Assert.Equal(0.735357f, builtin.EmissiveColor.Y, 5);
+            Assert.Equal(0.735357f, builtin.EmissiveColor.Z, 5);
         });
     }
 

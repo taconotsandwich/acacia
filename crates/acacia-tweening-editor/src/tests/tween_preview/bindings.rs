@@ -18,7 +18,7 @@ fn registered_component_bindings_use_typed_native_access_and_restore() {
         target: TweenPreviewTarget::Component {
             component: "Color".into(),
             field: "value".into(),
-            kind: TweenValueKind::Vector4,
+            kind: ValueShape::Vec4,
         },
     };
     let bindings = resolve_bindings(&world, std::slice::from_ref(&binding), |_| Some(entity)).unwrap();
@@ -44,7 +44,7 @@ fn registered_component_bindings_use_typed_native_access_and_restore() {
         target: TweenPreviewTarget::Component {
             component: "Color".into(),
             field: "value".into(),
-            kind: TweenValueKind::Quaternion,
+            kind: ValueShape::Quat,
         },
         ..binding
     };

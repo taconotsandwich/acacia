@@ -38972,18 +38972,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_binding_register")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_binding_register_native(uint component, IntPtr bytes, uint length, byte value_kind, uint offset);
+    private static partial StatusCode acacia_tween_binding_register_native(uint component, IntPtr bytes, uint length, byte value_shape, uint offset);
 
-    internal static StatusCode acacia_tween_binding_register(uint component, IntPtr bytes, uint length, byte value_kind, uint offset)
+    internal static StatusCode acacia_tween_binding_register(uint component, IntPtr bytes, uint length, byte value_shape, uint offset)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tween_binding_register_native(component, bytes, length, value_kind, offset);
+            return acacia_tween_binding_register_native(component, bytes, length, value_shape, offset);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tween_binding_register_native(component, bytes, length, value_kind, offset);
+            return acacia_tween_binding_register_native(component, bytes, length, value_shape, offset);
         }
         finally
         {
@@ -38995,18 +38995,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_binding_resolve")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_binding_resolve_native(uint component, IntPtr bytes, uint length, byte value_kind, IntPtr output);
+    private static partial StatusCode acacia_tween_binding_resolve_native(uint component, IntPtr bytes, uint length, byte value_shape, IntPtr output);
 
-    internal static StatusCode acacia_tween_binding_resolve(uint component, IntPtr bytes, uint length, byte value_kind, IntPtr output)
+    internal static StatusCode acacia_tween_binding_resolve(uint component, IntPtr bytes, uint length, byte value_shape, IntPtr output)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tween_binding_resolve_native(component, bytes, length, value_kind, output);
+            return acacia_tween_binding_resolve_native(component, bytes, length, value_shape, output);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tween_binding_resolve_native(component, bytes, length, value_kind, output);
+            return acacia_tween_binding_resolve_native(component, bytes, length, value_shape, output);
         }
         finally
         {
@@ -39943,18 +39943,18 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_output_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_output_create_native(byte kind, float x, float y, float z, float w, IntPtr lease, IntPtr id);
+    private static partial StatusCode acacia_tween_output_create_native(byte value_shape, float x, float y, float z, float w, IntPtr lease, IntPtr id);
 
-    internal static StatusCode acacia_tween_output_create(byte kind, float x, float y, float z, float w, IntPtr lease, IntPtr id)
+    internal static StatusCode acacia_tween_output_create(byte value_shape, float x, float y, float z, float w, IntPtr lease, IntPtr id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tween_output_create_native(kind, x, y, z, w, lease, id);
+            return acacia_tween_output_create_native(value_shape, x, y, z, w, lease, id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tween_output_create_native(kind, x, y, z, w, lease, id);
+            return acacia_tween_output_create_native(value_shape, x, y, z, w, lease, id);
         }
         finally
         {

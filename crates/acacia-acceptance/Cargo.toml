@@ -890,6 +890,7 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-value = { path = "../acacia-value" }
 acacia-console = { path = "../acacia-console" }
 criterion.workspace = true
 insta.workspace = true

@@ -2,8 +2,9 @@ use acacia_benchmark_support::{BenchmarkSamples, Instructions, criterion_case, c
 use acacia_ecs::{World, transform3d::LocalTransform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenCycleMode, TweenPlugin, TweenRepeat, TweenSettings, TweenTarget, TweenUpdatePhase,
-    TweenValue, runtime,
+    runtime,
 };
+use acacia_value::Value;
 use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec3};
 use std::hint::black_box;
@@ -73,14 +74,14 @@ fn suite(c: &mut Criterion<Instructions>) {
     criterion_case!(group, "tween.interpolate.vector3", |b| {
         b.iter(|| {
             black_box(
-                TweenValue::Vec3(black_box(Vec3::splat(offset)))
-                    .interpolate(black_box(TweenValue::Vec3(Vec3::ONE)), black_box(0.37)),
+                Value::Vec3(black_box(Vec3::splat(offset)))
+                    .interpolate(&black_box(Value::Vec3(Vec3::ONE)), black_box(0.37)),
             )
         });
     });
     criterion_case!(group, "tween.interpolate.quaternion", |b| {
-        let end = TweenValue::Quat(Quat::from_rotation_z(1. + offset));
-        b.iter(|| black_box(TweenValue::Quat(black_box(Quat::IDENTITY)).interpolate(black_box(end), black_box(0.37))));
+        let end = Value::Quat(Quat::from_rotation_z(1. + offset));
+        b.iter(|| black_box(Value::Quat(black_box(Quat::IDENTITY)).interpolate(black_box(&end), black_box(0.37))));
     });
     criterion_case!(group, "tween.component-write.position", |b| {
         let mut world = fixture(1, 0, offset);

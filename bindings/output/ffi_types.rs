@@ -187,6 +187,26 @@ pub struct FfiParticleSystemFinishedEvent {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiValueShape(pub u8);
+
+impl FfiValueShape {
+    pub const BOOL: Self = Self(0);
+    pub const INT: Self = Self(1);
+    pub const FLOAT: Self = Self(2);
+    pub const VEC2: Self = Self(3);
+    pub const VEC3: Self = Self(4);
+    pub const VEC4: Self = Self(5);
+    pub const QUAT: Self = Self(6);
+    pub const COLOR: Self = Self(7);
+    pub const LENGTH: Self = Self(8);
+    pub const ASSET: Self = Self(9);
+    pub const ID: Self = Self(10);
+    pub const STRING: Self = Self(11);
+    pub const LIST: Self = Self(12);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNodeSpawnOptions {
     pub parent: FfiEntity,

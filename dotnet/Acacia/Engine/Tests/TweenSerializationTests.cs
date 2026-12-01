@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests;
 
 public sealed class TweenSerializationTests
 {
-    private static byte[] Fixture => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip-v1.json"));
+    private static byte[] Fixture => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures/tween-clip-v2.json"));
 
     [Fact]
     public void DefinitionValidationDoesNotRequireAnActiveWorld()

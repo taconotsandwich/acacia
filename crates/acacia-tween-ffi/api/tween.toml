@@ -1,12 +1,3 @@
-[[types]]
-name = "TweenValueKind"
-kind = "enum"
-repr = "u8"
-generate_ffi = true
-rust_module = "tween"
-public = true
-variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion", "Color"]
-
 [[functions]]
 name = "acacia_tween_binding_register"
 returns = "StatusCode"
@@ -14,7 +5,7 @@ params = [
     { name = "component", type = "u32" },
     { name = "bytes", type = "*const u8" },
     { name = "length", type = "u32" },
-    { name = "value_kind", type = "u8" },
+    { name = "value_shape", type = "u8" },
     { name = "offset", type = "u32" },
 ]
 
@@ -25,7 +16,7 @@ params = [
     { name = "component", type = "u32" },
     { name = "bytes", type = "*const u8" },
     { name = "length", type = "u32" },
-    { name = "value_kind", type = "u8" },
+    { name = "value_shape", type = "u8" },
     { name = "output", type = "*mut u32" },
 ]
 
@@ -41,7 +32,7 @@ fields = [
     { name = "entity", type = "u64" },
     { name = "callback_id", type = "u64" },
     { name = "invoke", type = "u8" },
-    { name = "value_kind", type = "u8" },
+    { name = "value_shape", type = "u8" },
     { name = "value_x", type = "f32" },
     { name = "value_y", type = "f32" },
     { name = "value_z", type = "f32" },
@@ -108,7 +99,7 @@ fields = [
     { name = "byte_offset", type = "u32" },
     { name = "target", type = "u8" },
     { name = "property", type = "u8" },
-    { name = "value_kind", type = "u8" },
+    { name = "value_shape", type = "u8" },
     { name = "ease", type = "u8" },
     { name = "cycle_mode", type = "u8" },
     { name = "clock", type = "u8" },
@@ -495,7 +486,7 @@ params = [{ name = "definition", type = "*mut void" }]
 name = "acacia_tween_output_create"
 returns = "StatusCode"
 params = [
-    { name = "kind", type = "u8" },
+    { name = "value_shape", type = "u8" },
     { name = "x", type = "f32" },
     { name = "y", type = "f32" },
     { name = "z", type = "f32" },

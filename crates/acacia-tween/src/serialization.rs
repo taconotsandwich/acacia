@@ -11,7 +11,7 @@ impl TweenClip {
         let mut nodes = Vec::new();
         encode(self, -1, 0., 0, &mut nodes)?;
         let bytes =
-            serde_json::to_vec(&json!({"version":1, "nodes":nodes})).map_err(|_| TweenError::InvalidComposition)?;
+            serde_json::to_vec(&json!({"version":2, "nodes":nodes})).map_err(|_| TweenError::InvalidComposition)?;
         if bytes.len() > 16 * 1024 * 1024 {
             return Err(TweenError::InvalidComposition);
         }
@@ -46,7 +46,7 @@ fn encode(clip: &TweenClip, parent: i32, at: f64, depth: u8, nodes: &mut Vec<Val
     match &clip.node.content {
         ClipContent::To {
             target,
-            kind,
+            kind: _,
             from,
             to,
             duration,
@@ -55,10 +55,9 @@ fn encode(clip: &TweenClip, parent: i32, at: f64, depth: u8, nodes: &mut Vec<Val
             node["kind"] = json!(0);
             node["duration"] = json!(duration);
             node["target"] = encode_target(target)?;
-            node["value_kind"] = json!(*kind as u8);
-            node["to"] = json!(to.components());
+            node["to"] = json!(to);
             if let Some(from) = from {
-                node["from"] = json!(from.components());
+                node["from"] = json!(from);
             }
             if let Some(effect) = effect {
                 node["effect"] = match effect {
@@ -100,10 +99,10 @@ fn encode_target(target: &TargetBinding) -> Result<Value, TweenError> {
         TargetBinding::Named(name) => Ok(json!({"name":name.as_ref()})),
         TargetBinding::Channels {
             source,
-            source_kind,
+            source_shape,
             mask,
         } => Ok(json!({
-            "source":encode_target(source)?, "source_kind":*source_kind as u8, "mask":mask,
+            "source":encode_target(source)?, "source_shape":source_shape, "mask":mask,
         })),
         _ => Err(TweenError::InvalidComposition),
     }

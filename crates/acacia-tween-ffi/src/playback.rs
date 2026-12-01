@@ -11,7 +11,7 @@ use acacia_scripting_core::{
 use acacia_core::Entity;
 
 use acacia_tween::{
-    TweenError, TweenSettings, TweenValue,
+    TweenError, TweenSettings,
     handle::{PlaybackLease, TweenHandle},
     id::{SlotId, TweenId},
     lifecycle::TweenOutcome,
@@ -50,7 +50,7 @@ pub struct TweenStartFfi {
     /// and `byte_offset`, 2 only waits and reads no other destination field.
     pub target: u8,
     pub property: u8,
-    pub value_kind: u8,
+    pub value_shape: u8,
     pub ease: u8,
     pub cycle_mode: u8,
     pub clock: u8,
@@ -67,7 +67,7 @@ impl TweenStartFfi {
             if entity.generation() == 0 {
                 return Err(TweenError::MissingBinding);
             }
-            let to = TweenValue::from_components(self.value_kind, [self.to_x, self.to_y, self.to_z, self.to_w])
+            let to = crate::value_from_components(self.value_shape, [self.to_x, self.to_y, self.to_z, self.to_w])
                 .ok_or(TweenError::InvalidValue)?;
             Some((entity, to))
         };

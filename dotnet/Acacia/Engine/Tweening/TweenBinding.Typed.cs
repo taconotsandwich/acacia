@@ -18,20 +18,20 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>> where T : u
     public static unsafe TweenBinding<T> Resolve(uint componentType, string fieldPath)
     {
         ValidateName(componentType, fieldPath);
-        var kind = TweenTypedValue<T>.Kind;
+        var shape = TweenTypedValue<T>.Shape;
         byte[] name = Encoding.UTF8.GetBytes(fieldPath);
         uint offset = 0;
         fixed (byte* bytes = name)
         {
             var status = NativeMethods.acacia_tween_binding_resolve(componentType,
-                (IntPtr)bytes, (uint)name.Length, (byte)kind, (IntPtr)(&offset));
+                (IntPtr)bytes, (uint)name.Length, (byte)shape, (IntPtr)(&offset));
             if (status == StatusCode.ComponentNotFound && Ecs.GetComponentType(componentType) is { } owner)
             {
                 offset = ResolveOffset(owner, fieldPath);
                 TweenLease.Check(NativeMethods.acacia_tween_binding_register(componentType,
-                    (IntPtr)bytes, (uint)name.Length, (byte)kind, offset));
+                    (IntPtr)bytes, (uint)name.Length, (byte)shape, offset));
                 status = NativeMethods.acacia_tween_binding_resolve(componentType,
-                    (IntPtr)bytes, (uint)name.Length, (byte)kind, (IntPtr)(&offset));
+                    (IntPtr)bytes, (uint)name.Length, (byte)shape, (IntPtr)(&offset));
             }
             TweenLease.Check(status);
         }
@@ -44,7 +44,7 @@ public readonly struct TweenBinding<T> : IEquatable<TweenBinding<T>> where T : u
         byte[] name = Encoding.UTF8.GetBytes(fieldPath);
         fixed (byte* bytes = name)
             TweenLease.Check(NativeMethods.acacia_tween_binding_register(componentType,
-                (IntPtr)bytes, (uint)name.Length, (byte)TweenTypedValue<T>.Kind, byteOffset));
+                (IntPtr)bytes, (uint)name.Length, (byte)TweenTypedValue<T>.Shape, byteOffset));
         return Resolve(componentType, fieldPath);
     }
 

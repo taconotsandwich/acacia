@@ -153,6 +153,14 @@ fields = [
 
 
 [[types]]
+name = "ValueShape"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Bool", "Int", "Float", "Vec2", "Vec3", "Vec4", "Quat", "Color", "Length", "Asset", "Id", "String", "List"]
+
+[[types]]
 name = "NodeSpawnOptions"
 kind = "struct"
 csharp_name = "FfiNodeSpawnOptions"

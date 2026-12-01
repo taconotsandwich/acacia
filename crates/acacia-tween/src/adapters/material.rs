@@ -1,11 +1,12 @@
 mod authored;
 mod builtin;
 
-use crate::{TweenError, TweenOutcome, TweenTarget, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome, TweenTarget};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_material::{AuthoredMaterialStore, MaterialStore};
 use acacia_render3d::MaterialId;
+use acacia_value::{Value, ValueShape};
 
 fn binding(id: MaterialId, parameter: &str) -> Result<super::AdapterTarget, TweenError> {
     if id.0.uuid().is_nil() || parameter.trim().is_empty() {
@@ -51,7 +52,7 @@ impl MaterialTarget {
         lo: u64,
         hi: u64,
         parameter: &str,
-        kind: TweenValueKind,
+        shape: ValueShape,
     ) -> Result<Self, TweenError> {
         let id = MaterialId(AssetId::from_uuid(uuid::Uuid::from_u128(
             (u128::from(hi) << 64) | u128::from(lo),
@@ -62,23 +63,23 @@ impl MaterialTarget {
             .get_resource::<AuthoredMaterialStore>()
             .is_some_and(|s| s.contains(id));
         let access = match (builtin, authored) {
-            (true, false) => Access::Builtin(builtin::BuiltinTarget::resolve(world, id, parameter, kind)?),
-            (false, true) => Access::Authored(authored::AuthoredTarget::resolve(world, id, parameter, kind)?),
+            (true, false) => Access::Builtin(builtin::BuiltinTarget::resolve(world, id, parameter, shape)?),
+            (false, true) => Access::Authored(authored::AuthoredTarget::resolve(world, id, parameter, shape)?),
             (true, true) => return Err(TweenError::InvalidComposition),
             _ => return Err(TweenError::MissingBinding),
         };
         Ok(Self { id, access })
     }
 
-    pub(super) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         match &self.access {
             Access::Builtin(t) => t.read(world, self.id),
             Access::Authored(t) => t.read(world, self.id),
         }
     }
 
-    pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
-        if !self.accepts(value) {
+    pub(super) fn write(&self, world: &mut World, value: Value) -> Result<(), TweenOutcome> {
+        if !self.accepts(value.clone()) {
             return Err(TweenOutcome::BindingInvalidated);
         }
         match &self.access {
@@ -87,7 +88,7 @@ impl MaterialTarget {
         }
     }
 
-    pub(super) fn accepts(&self, value: TweenValue) -> bool {
+    pub(super) fn accepts(&self, value: Value) -> bool {
         match &self.access {
             Access::Builtin(t) => t.accepts(value),
             Access::Authored(t) => t.accepts(value),

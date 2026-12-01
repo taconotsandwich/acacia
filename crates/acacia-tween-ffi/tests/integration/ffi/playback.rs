@@ -8,7 +8,7 @@ use acacia_tween_ffi::{
 use core::{mem::MaybeUninit, ptr};
 
 fn delay() -> serde_json::Value {
-    serde_json::json!({"version":1,"nodes":[{"parent":-1,"at":0,"kind":1,"duration":1,
+    serde_json::json!({"version":2,"nodes":[{"parent":-1,"at":0,"kind":1,"duration":1,
         "settings":{"ease":0,"cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,
         "clock":2,"update_phase":0,"conflict":0}}]})
 }
@@ -57,7 +57,7 @@ fn malformed_wire_and_null_lease_operations_are_rejected_without_ownership_trans
     enter_world(&mut world, |_scope| {
         for mutate in [
             |v: &mut serde_json::Value| {
-                v["version"] = 2.into();
+                v["version"] = 1.into();
             },
             |v: &mut serde_json::Value| {
                 v["nodes"][0]["parent"] = 0.into();
@@ -99,15 +99,20 @@ fn malformed_channel_masks_and_value_types_are_rejected_before_playback() {
     let entity = world.spawn();
     world.add_component(entity, LocalTransform3D::identity());
     enter_world(&mut world, |_scope| {
-        for (mask, source_kind, value_kind) in [(0, 2, 0), (8, 2, 0), (5, 2, 0), (1, 0, 0), (1, 2, 2)] {
+        for (mask, source_shape, to) in [
+            (0, "vec3", serde_json::json!({"float": 10})),
+            (8, "vec3", serde_json::json!({"float": 10})),
+            (5, "vec3", serde_json::json!({"float": 10})),
+            (1, "float", serde_json::json!({"float": 10})),
+            (1, "vec3", serde_json::json!({"vec3": [10, 0, 0]})),
+        ] {
             let mut wire = delay();
             let node = &mut wire["nodes"][0];
             node["kind"] = 0.into();
-            node["value_kind"] = value_kind.into();
-            node["to"] = serde_json::json!([10, 0, 0, 0]);
+            node["to"] = to;
             node["target"] = serde_json::json!({
                 "source": {"entity": ffi_entity(entity).0, "transform": 1},
-                "source_kind": source_kind, "mask": mask,
+                "source_shape": source_shape, "mask": mask,
             });
             let bytes = serde_json::to_vec(&wire).unwrap();
             let mut id = TweenIdFfi::default();

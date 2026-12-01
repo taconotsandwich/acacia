@@ -144,10 +144,14 @@ pub(super) fn apply(document: &mut TweenDocument, key: &str, value: &str) -> Res
             document.set_field(index, "/settings/ease/keys", keys.into())
         }
         "/to" | "/from" => {
-            let count = match node["value_kind"].as_u64().expect("kind") {
-                0 => 1,
-                1 => 2,
-                2 => 3,
+            use acacia_value::{Value as TweenVal, ValueShape};
+            let shape = serde_json::from_value::<TweenVal>(node["to"].clone())
+                .expect("validated value")
+                .shape();
+            let count = match shape {
+                ValueShape::Float => 1,
+                ValueShape::Vec2 => 2,
+                ValueShape::Vec3 => 3,
                 _ => 4,
             };
             let components = value
@@ -157,9 +161,21 @@ pub(super) fn apply(document: &mut TweenDocument, key: &str, value: &str) -> Res
             if components.len() != count || components.iter().any(|v| !v.is_finite()) {
                 return Err(invalid("invalid tween value"));
             }
-            let mut result = [0.; 4];
-            result[..count].copy_from_slice(&components);
-            document.set_field(index, path, json!(result))
+            let updated = match shape {
+                ValueShape::Float => TweenVal::from_f32(components[0]),
+                ValueShape::Vec2 => TweenVal::Vec2(glam::Vec2::new(components[0], components[1])),
+                ValueShape::Vec3 => TweenVal::Vec3(glam::Vec3::new(components[0], components[1], components[2])),
+                ValueShape::Vec4 => TweenVal::Vec4(glam::Vec4::from_slice(&components)),
+                ValueShape::Quat => TweenVal::Quat(glam::Quat::from_slice(&components)),
+                ValueShape::Color => TweenVal::Color(acacia_core::Color::new(
+                    components[0],
+                    components[1],
+                    components[2],
+                    components[3],
+                )),
+                _ => return Err(invalid("invalid tween value")),
+            };
+            document.set_field(index, path, serde_json::to_value(&updated).map_err(invalid)?)
         }
         _ => {
             let old = node.pointer(path).ok_or_else(|| invalid("unknown tween field"))?;

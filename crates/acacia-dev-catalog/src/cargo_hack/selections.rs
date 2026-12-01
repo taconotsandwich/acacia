@@ -13,7 +13,8 @@ pub(super) fn bare(package: &str) -> Option<&'static [&'static str]> {
         | "acacia-engine-identity"
         | "acacia-ffi-abi"
         | "acacia-loader"
-        | "acacia-reflect" => Some(&[]),
+        | "acacia-reflect"
+        | "acacia-value" => Some(&[]),
         "acacia-binary" => Some(&["typed-payload-encoding"]),
         "acacia-app" | "acacia-ecs" => Some(&["dimension-2d", "dimension-3d"]),
         "acacia-node" => Some(&["dimension-2d", "dimension-3d", "node-references", "scripting"]),

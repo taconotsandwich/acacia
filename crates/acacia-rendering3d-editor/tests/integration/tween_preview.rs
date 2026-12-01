@@ -1,7 +1,9 @@
+use acacia_core::Color;
 use acacia_ecs::World;
-use acacia_tween::{TweenClip, TweenPreview, TweenTarget, TweenValueKind};
+use acacia_tween::{TweenClip, TweenPreview, TweenTarget};
 use acacia_tweening_editor::tween_preview::bindings::resolve_bindings;
 use acacia_tweening_editor::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
+use acacia_value::ValueShape;
 
 fn binding(name: &str, target: TweenPreviewTarget) -> TweenPreviewBinding {
     TweenPreviewBinding {
@@ -51,21 +53,21 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
                 "roughness",
                 TweenPreviewTarget::Material {
                     parameter: "roughness".into(),
-                    kind: TweenValueKind::Scalar,
+                    kind: ValueShape::Float,
                 },
             ),
             binding(
                 "color",
                 TweenPreviewTarget::Material {
                     parameter: "base_color".into(),
-                    kind: TweenValueKind::Color,
+                    kind: ValueShape::Color,
                 },
             ),
             binding(
                 "hdr",
                 TweenPreviewTarget::Material {
                     parameter: "emissive_color".into(),
-                    kind: TweenValueKind::Vector4,
+                    kind: ValueShape::Vec4,
                 },
             ),
         ],
@@ -78,7 +80,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
         .join(
             TweenClip::to(
                 TweenTarget::named("color").unwrap(),
-                acacia_tween::TweenColor::BLACK,
+                Color::BLACK,
                 1.,
                 Default::default(),
             )
@@ -158,7 +160,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
                 "roughness",
                 TweenPreviewTarget::Material {
                     parameter: "roughness".into(),
-                    kind: TweenValueKind::Scalar
+                    kind: ValueShape::Float
                 }
             )],
             |_| Some(node)

@@ -39,9 +39,9 @@ fn a_local_transform_start_rejects_a_value_of_the_wrong_kind() {
             &mut world,
             entity,
             TransformProperty::LocalPosition3D,
-            TweenValueKind::Scalar,
+            acacia_value::ValueShape::Float,
             None,
-            TweenValue::F32(1.),
+            acacia_value::Value::from_f32(1.),
             Default::default(),
             1.,
         )

@@ -23,17 +23,17 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
         // SAFETY: bounded, readable paths and aligned writable output.
         unsafe {
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 2, Out::from(&mut offset)),
+                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
                 StatusCode::Ok
             );
             assert_eq!(offset as usize, core::mem::offset_of!(LocalTransform3D, position));
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
+                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 6, Out::from(&mut offset)),
                 StatusCode::InvalidArgument
             );
             // Byte metadata cannot overwrite typed accessors.
             assert_eq!(
-                acacia_tween_binding_register(id.0 as u32, b"position".as_ptr(), 8, 2, offset),
+                acacia_tween_binding_register(id.0 as u32, b"position".as_ptr(), 8, 4, offset),
                 StatusCode::InvalidArgument
             );
         }
@@ -46,8 +46,7 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
             scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
             5.
         );
-        wire["nodes"][0]["value_kind"] = serde_json::json!(4);
-        wire["nodes"][0]["to"] = serde_json::json!([0, 0, 0, 1]);
+        wire["nodes"][0]["to"] = serde_json::json!({"quat": [0, 0, 0, 1]});
         assert!(matches!(Lease::play(&wire, 82), Err(StatusCode::InvalidArgument)));
         assert_eq!(lease.control(2, 0.), StatusCode::Ok);
         assert_eq!(drain().iter().filter(|r| r.callback_id == 81).count(), 1);
@@ -72,34 +71,34 @@ fn direct_field_registration_checks_boundaries_and_metadata() {
         // SAFETY: all nonnull pointers refer to the indicated readable/writable buffers.
         unsafe {
             assert_eq!(
-                acacia_tween_binding_register(id.0 as u32, b"value".as_ptr(), 5, 0, 4),
+                acacia_tween_binding_register(id.0 as u32, b"value".as_ptr(), 5, 2, 4),
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 0, Out::from(&mut output)),
+                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 2, Out::from(&mut output)),
                 StatusCode::Ok
             );
             assert_eq!(output, 4);
-            for (kind, offset) in [(4, 4), (0, 2), (0, 16), (255, 0), (0, u32::MAX)] {
+            for (kind, offset) in [(6, 4), (2, 2), (2, 16), (255, 0), (2, u32::MAX)] {
                 assert_eq!(
                     acacia_tween_binding_register(id.0 as u32, b"other".as_ptr(), 5, kind, offset),
                     StatusCode::InvalidArgument
                 );
             }
             assert_eq!(
-                acacia_tween_binding_register(id.0 as u32, [0xff].as_ptr(), 1, 0, 0),
+                acacia_tween_binding_register(id.0 as u32, [0xff].as_ptr(), 1, 2, 0),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, std::ptr::null(), 5, 0, Out::from(&mut output)),
+                acacia_tween_binding_resolve(id.0 as u32, std::ptr::null(), 5, 2, Out::from(&mut output)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 4097, 0, Out::from(&mut output)),
+                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 4097, 2, Out::from(&mut output)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 0, Out::null()),
+                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 2, Out::null()),
                 StatusCode::InvalidArgument
             );
         }

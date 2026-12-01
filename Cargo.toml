@@ -5,6 +5,7 @@ members = [
     "crates/acacia-engine-identity",
     "crates/acacia-core",
     "crates/acacia-inspection",
+    "crates/acacia-value",
     "crates/acacia-ffi-abi",
     "crates/acacia-reflect",
     "crates/acacia-derive",

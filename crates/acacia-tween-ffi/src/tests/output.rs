@@ -1,4 +1,5 @@
 use super::*;
+use acacia_value::{Value, ValueShape};
 #[test]
 fn output_abi_validates_values_and_rejects_released_ids() {
     let mut lease = core::ptr::null_mut();
@@ -6,7 +7,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
     {
         assert_eq!(
             acacia_tween_output_create(
-                5,
+                ValueShape::Color as u8,
                 2.,
                 0.,
                 0.,
@@ -19,7 +20,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
         assert!(lease.is_null());
         assert_eq!(
             acacia_tween_output_create(
-                0,
+                ValueShape::Float as u8,
                 f32::NAN,
                 0.,
                 0.,
@@ -31,7 +32,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
         );
         assert_eq!(
             acacia_tween_output_create(
-                4,
+                ValueShape::Quat as u8,
                 0.,
                 0.,
                 0.,
@@ -55,7 +56,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
         );
         assert_eq!(
             acacia_tween_output_create(
-                4,
+                ValueShape::Quat as u8,
                 0.,
                 0.,
                 0.,
@@ -66,10 +67,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
             StatusCode::Ok
         );
     }
-    assert_eq!(
-        registry::resolve(id).unwrap().read(),
-        TweenValue::Quat(glam::Quat::IDENTITY)
-    );
+    assert_eq!(registry::resolve(id).unwrap().read(), Value::Quat(glam::Quat::IDENTITY));
     // SAFETY: consumes the ownership just returned, with no concurrent users.
     unsafe {
         assert_eq!(acacia_tween_output_release(lease), StatusCode::Ok);
@@ -79,7 +77,7 @@ fn output_abi_validates_values_and_rejects_released_ids() {
 
 #[test]
 fn runtime_output_bindings_reject_duplicate_callback_ownership() {
-    let state = OutputState::new(TweenValue::F32(0.)).unwrap();
+    let state = OutputState::new(Value::from_f32(0.)).unwrap();
     registry::register(&state);
     let clip = acacia_tween::TweenClip::to(
         acacia_tween::TweenTarget::<f32>::named("x").unwrap(),

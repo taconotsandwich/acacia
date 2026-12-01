@@ -1,10 +1,11 @@
-use crate::{TweenError, TweenOutcome, TweenValue, TweenValueKind};
+use crate::{TweenError, TweenOutcome, value_ops};
 use acacia_ecs::World;
 use acacia_material::{
     AuthoredMaterialIdentity, AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideStore,
     AuthoredMaterialPropertyKind as PropertyKind, AuthoredMaterialStore, MaterialProperty, material_property_key,
 };
 use acacia_render3d::MaterialId;
+use acacia_value::{Value, ValueShape};
 
 #[derive(Debug)]
 pub(super) struct AuthoredTarget {
@@ -20,7 +21,7 @@ pub(super) struct AuthoredTarget {
 }
 
 impl AuthoredTarget {
-    pub(super) fn resolve(world: &World, id: MaterialId, name: &str, kind: TweenValueKind) -> Result<Self, TweenError> {
+    pub(super) fn resolve(world: &World, id: MaterialId, name: &str, shape: ValueShape) -> Result<Self, TweenError> {
         let store = world
             .get_resource::<AuthoredMaterialStore>()
             .ok_or(TweenError::MissingBinding)?;
@@ -32,10 +33,10 @@ impl AuthoredTarget {
             .find(|p| p.name() == name)
             .ok_or(TweenError::MissingBinding)?;
         let (property_kind, offset) = match property {
-            MaterialProperty::Float { offset, .. } if kind == TweenValueKind::Scalar => (PropertyKind::Float, *offset),
-            MaterialProperty::Color { offset, .. } if kind == TweenValueKind::Vector4 => (PropertyKind::Color, *offset),
-            MaterialProperty::Vec4 { offset, .. } if kind == TweenValueKind::Vector4 => (PropertyKind::Vec4, *offset),
-            MaterialProperty::Vec3 { offset, .. } if kind == TweenValueKind::Vector4 => (PropertyKind::Vec3, *offset),
+            MaterialProperty::Float { offset, .. } if shape == ValueShape::Float => (PropertyKind::Float, *offset),
+            MaterialProperty::Color { offset, .. } if shape == ValueShape::Vec4 => (PropertyKind::Color, *offset),
+            MaterialProperty::Vec4 { offset, .. } if shape == ValueShape::Vec4 => (PropertyKind::Vec4, *offset),
+            MaterialProperty::Vec3 { offset, .. } if shape == ValueShape::Vec4 => (PropertyKind::Vec3, *offset),
             _ => return Err(TweenError::TypeMismatch),
         };
         if offset % 4 != 0 {
@@ -88,13 +89,13 @@ impl AuthoredTarget {
     pub(super) fn range(&self) -> (u64, u64) {
         (self.offset, self.count as u64 * 4)
     }
-    pub(super) fn accepts(&self, value: TweenValue) -> bool {
-        value.validated().is_some()
-            && match value {
-                TweenValue::F32(_) => self.property_kind == PropertyKind::Float,
-                TweenValue::Vec4(v) => self.count == 4 || self.count == 3 && v.w == 1.,
-                _ => false,
-            }
+    pub(super) fn accepts(&self, value: Value) -> bool {
+        let valid = match value {
+            Value::Float(_) => self.property_kind == PropertyKind::Float,
+            Value::Vec4(v) => self.count == 4 || self.count == 3 && v.w == 1.,
+            _ => false,
+        };
+        valid && value_ops::validated(value).is_some()
     }
 
     fn has_override(&self, world: &World, id: MaterialId) -> bool {
@@ -115,7 +116,7 @@ impl AuthoredTarget {
         }
     }
 
-    pub(super) fn read(&self, world: &World, id: MaterialId) -> Result<TweenValue, TweenOutcome> {
+    pub(super) fn read(&self, world: &World, id: MaterialId) -> Result<Value, TweenOutcome> {
         let materials = world
             .get_resource::<AuthoredMaterialStore>()
             .ok_or(TweenOutcome::TargetDestroyed)?;
@@ -147,14 +148,14 @@ impl AuthoredTarget {
             parts[index] = f32::from_bits(*word);
         }
         let value = if self.count == 1 {
-            TweenValue::F32(parts[0])
+            Value::from_f32(parts[0])
         } else {
-            TweenValue::Vec4(parts.into())
+            Value::Vec4(parts.into())
         };
-        value.validated().ok_or(TweenOutcome::BindingInvalidated)
+        value_ops::validated(value).ok_or(TweenOutcome::BindingInvalidated)
     }
 
-    pub(super) fn write(&self, world: &mut World, id: MaterialId, value: TweenValue) -> Result<(), TweenOutcome> {
+    pub(super) fn write(&self, world: &mut World, id: MaterialId, value: Value) -> Result<(), TweenOutcome> {
         self.read(world, id)?;
         world
             .resource_scope::<AuthoredMaterialOverrideStore, _>(|world, overrides| {
@@ -168,7 +169,7 @@ impl AuthoredTarget {
                             .map_err(|_| TweenOutcome::BindingInvalidated)?;
                     }
                 } else {
-                    let words = value.components().map(f32::to_bits);
+                    let words = value_ops::components(&value).map(f32::to_bits);
                     overrides
                         .set_uniform(id, self.signature, self.key, self.property_kind, &words[..self.count])
                         .map_err(|_| TweenOutcome::BindingInvalidated)?;

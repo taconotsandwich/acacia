@@ -252,6 +252,7 @@ _lint-runtime *args:
         -p acacia-ui-style \
         -p acacia-ui-text \
         -p acacia-validation \
+        -p acacia-value \
         -p acacia-vfx \
         -p acacia-vfx-shader-aot \
         -p acacia-particles2d \

@@ -3,7 +3,7 @@ use super::outcomes::reported_outcome;
 use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
 use glam::Vec3;
 
-const FIXTURE: &[u8] = include_bytes!("../fixtures/clip_v1.json");
+const FIXTURE: &[u8] = include_bytes!("../fixtures/clip_v2.json");
 
 #[test]
 fn serialized_composition_preserves_join_anchor_and_is_reusable() {
@@ -35,7 +35,7 @@ fn live_destinations_and_delegates_are_not_serialized() {
 
 #[test]
 fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
-    for (field, value) in [("version", serde_json::json!(2)), ("extra", serde_json::json!(1))] {
+    for (field, value) in [("version", serde_json::json!(1)), ("extra", serde_json::json!(1))] {
         let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
         fixture[field] = value;
         assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
@@ -47,7 +47,7 @@ fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
         (
             1,
             "target",
-            serde_json::json!({"source":{"name":"position"},"source_kind":2,"mask":0}),
+            serde_json::json!({"source":{"name":"position"},"source_shape":"vec3","mask":0}),
         ),
     ] {
         let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();

@@ -26,7 +26,7 @@ impl TweenDocument {
                 nodes.push(item);
             }
         }
-        TweenClip::deserialize(&serde_json::to_vec(&serde_json::json!({"version":1,"nodes":nodes})).map_err(invalid)?)
+        TweenClip::deserialize(&serde_json::to_vec(&serde_json::json!({"version":2,"nodes":nodes})).map_err(invalid)?)
             .map_err(invalid)
     }
 

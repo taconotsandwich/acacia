@@ -46,8 +46,8 @@ fn inspector_edits_typed_values_bindings_and_round_trip_units() {
     apply(&mut doc, "/settings/update_phase", "Early update");
     apply(&mut doc, "/settings/conflict", "Coexist");
     assert_eq!(doc.clip().unwrap().duration(), 2.25);
-    assert_eq!(doc.nodes()[1]["from"], json!([1., 2., 3., 0.]));
-    assert_eq!(doc.nodes()[1]["to"], json!([4., 5., 6., 0.]));
+    assert_eq!(doc.nodes()[1]["from"], json!({"vec3": [1., 2., 3.]}));
+    assert_eq!(doc.nodes()[1]["to"], json!({"vec3": [4., 5., 6.]}));
     assert_eq!(doc.nodes()[1]["target"]["name"], "actor.position");
     apply(&mut doc, "@capture", "true");
     assert!(doc.nodes()[1]["from"].is_null());
@@ -69,7 +69,7 @@ fn inspector_preserves_custom_curves_when_inserting_keys() {
         let mut value = doc.nodes()[1].clone();
         value["parent"] = (-1).into();
         value["at"] = 0.into();
-        TweenClip::deserialize(&serde_json::to_vec(&json!({"version":1,"nodes":[value]})).unwrap())
+        TweenClip::deserialize(&serde_json::to_vec(&json!({"version":2,"nodes":[value]})).unwrap())
             .unwrap()
             .settings()
             .ease

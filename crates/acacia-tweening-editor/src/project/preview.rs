@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use acacia_editor::state::EditorState;
-use acacia_tween::{TweenClip, TweenValueKind};
+use acacia_tween::TweenClip;
+use acacia_value::{Value, ValueShape};
 
 use super::{EditorProjectError, TweenDocument, invalid, view};
 
@@ -9,7 +10,7 @@ pub(crate) struct TweenPreviewAsset {
     pub asset_id: String,
     pub revision: String,
     pub clip: TweenClip,
-    pub targets: BTreeMap<String, TweenValueKind>,
+    pub targets: BTreeMap<String, ValueShape>,
 }
 
 pub(crate) fn selected_tween_preview_asset(state: &EditorState) -> Result<TweenPreviewAsset, EditorProjectError> {
@@ -22,20 +23,17 @@ pub(crate) fn selected_tween_preview_asset(state: &EditorState) -> Result<TweenP
     })
 }
 
-fn targets(document: &TweenDocument) -> Result<BTreeMap<String, TweenValueKind>, EditorProjectError> {
+fn targets(document: &TweenDocument) -> Result<BTreeMap<String, ValueShape>, EditorProjectError> {
     let mut targets = BTreeMap::new();
     for node in document.nodes().iter().filter(|node| node["kind"] == 0) {
         let target = &node["target"];
         let source = target.get("source").unwrap_or(target);
-        let kind = target.get("source_kind").unwrap_or(&node["value_kind"]);
-        let kind = match kind.as_u64().expect("validated kind") {
-            0 => TweenValueKind::Scalar,
-            1 => TweenValueKind::Vector2,
-            2 => TweenValueKind::Vector3,
-            3 => TweenValueKind::Vector4,
-            4 => TweenValueKind::Quaternion,
-            5 => TweenValueKind::Color,
-            _ => unreachable!("validated kind"),
+        let kind = if let Some(source_shape) = target.get("source_shape") {
+            serde_json::from_value::<ValueShape>(source_shape.clone()).expect("validated source shape")
+        } else {
+            serde_json::from_value::<Value>(node["to"].clone())
+                .expect("validated value")
+                .shape()
         };
         let name = source["name"].as_str().expect("serializable target");
         if targets.insert(name.to_string(), kind).is_some_and(|old| old != kind) {

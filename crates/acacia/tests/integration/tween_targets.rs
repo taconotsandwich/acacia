@@ -2,7 +2,8 @@
 /// missing package feature forwarding edge.
 #[test]
 fn subsystem_packages_expose_their_tween_targets() {
-    use acacia::tweening::{TweenColor, TweenTarget};
+    use acacia::core::Color;
+    use acacia::tweening::TweenTarget;
     TweenTarget::<f32>::named("target").unwrap();
     #[cfg(feature = "acacia-audio")]
     {
@@ -15,12 +16,12 @@ fn subsystem_packages_expose_their_tween_targets() {
     {
         let _ = TweenTarget::camera_field_of_view;
         let _ = TweenTarget::material_float;
-        let _ = TweenTarget::<TweenColor>::material_color;
+        let _ = TweenTarget::<Color>::material_color;
     }
     #[cfg(feature = "acacia-ui")]
     {
         let _ = TweenTarget::ui_float;
         let _ = TweenTarget::ui_vector2;
-        let _ = TweenTarget::<TweenColor>::ui_color;
+        let _ = TweenTarget::<Color>::ui_color;
     }
 }

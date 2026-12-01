@@ -56,7 +56,7 @@ impl Fixture {
         payload.extend(0u32.to_le_bytes());
         for index in 0..children {
             payload.extend(((index + 1) as u32).to_le_bytes());
-            payload.push(2);
+            payload.push(4);
             payload.push(0);
             payload.extend(((u64::from(entity.generation()) << 32) | u64::from(entity.index())).to_le_bytes());
             payload.push(1);

@@ -14,7 +14,7 @@ internal enum TweenTransformProperty : byte
 internal sealed record TweenTargetBinding(
     EntityRef Entity, TweenTransformProperty? Transform = null,
     TweenBinding? Field = null, string? Name = null,
-    TweenTargetBinding? Source = null, TweenValueKind SourceKind = default, byte Mask = 0,
+    TweenTargetBinding? Source = null, ValueShape SourceShape = default, byte Mask = 0,
     uint Component = 0, string? FieldPath = null, TweenAdapterBinding? Adapter = null, TweenOutputBinding? Output = null)
 {
     internal bool IsConcrete => Name is null && (Source?.IsConcrete ?? true);
@@ -32,7 +32,7 @@ public readonly struct TweenTarget<T> where T : unmanaged
     internal TweenTargetBinding? Binding { get; }
     internal TweenTarget(TweenTargetBinding binding)
     {
-        _ = TweenTypedValue<T>.Kind;
+        _ = TweenTypedValue<T>.Shape;
         Binding = binding;
     }
 
@@ -71,7 +71,7 @@ public static partial class TweenTargets
     private static TweenTarget<float> Channels<T>(TweenTarget<T> target, byte mask) where T : unmanaged
     {
         if (target.Binding is null) throw TweenErrors.Create(TweenError.MissingBinding, "A channel target needs a valid vector source.", nameof(target));
-        return new(new(default, Source: target.Binding, SourceKind: TweenTypedValue<T>.Kind, Mask: mask));
+        return new(new(default, Source: target.Binding, SourceShape: TweenTypedValue<T>.Shape, Mask: mask));
     }
 
     public static TweenTarget<Vector2> LocalPosition2D(EntityRef entity) => Transform<Vector2>(entity, TweenTransformProperty.LocalPosition2D);
@@ -108,12 +108,12 @@ public static partial class TweenTargets
 
 internal static class TweenTypedValue<T> where T : unmanaged
 {
-    internal static TweenValueKind Kind => typeof(T) == typeof(float) ? TweenValueKind.Scalar
-        : typeof(T) == typeof(Vector2) ? TweenValueKind.Vector2
-        : typeof(T) == typeof(Vector3) ? TweenValueKind.Vector3
-        : typeof(T) == typeof(Vector4) ? TweenValueKind.Vector4
-        : typeof(T) == typeof(Color) ? TweenValueKind.Color
-        : typeof(T) == typeof(Quaternion) ? TweenValueKind.Quaternion
+    internal static ValueShape Shape => typeof(T) == typeof(float) ? ValueShape.Float
+        : typeof(T) == typeof(Vector2) ? ValueShape.Vec2
+        : typeof(T) == typeof(Vector3) ? ValueShape.Vec3
+        : typeof(T) == typeof(Vector4) ? ValueShape.Vec4
+        : typeof(T) == typeof(Color) ? ValueShape.Color
+        : typeof(T) == typeof(Quaternion) ? ValueShape.Quat
         : throw TweenErrors.Create(TweenError.TypeMismatch, $"{typeof(T).Name} is not a supported tween value type.");
 
     internal static Vector4 Pack(T value)
@@ -125,13 +125,13 @@ internal static class TweenTypedValue<T> where T : unmanaged
             TweenGuards.RequireVector4(rgba, nameof(value));
             return rgba;
         }
-        Vector4 packed = Kind switch
+        Vector4 packed = Shape switch
         {
-            TweenValueKind.Scalar => new(Unsafe.As<T, float>(ref value), 0, 0, 0),
-            TweenValueKind.Vector2 => new(Unsafe.As<T, Vector2>(ref value), 0, 0),
-            TweenValueKind.Vector3 => new(Unsafe.As<T, Vector3>(ref value), 0),
-            TweenValueKind.Vector4 => Unsafe.As<T, Vector4>(ref value),
-            TweenValueKind.Quaternion => PackQuaternion(Unsafe.As<T, Quaternion>(ref value)),
+            ValueShape.Float => new(Unsafe.As<T, float>(ref value), 0, 0, 0),
+            ValueShape.Vec2 => new(Unsafe.As<T, Vector2>(ref value), 0, 0),
+            ValueShape.Vec3 => new(Unsafe.As<T, Vector3>(ref value), 0),
+            ValueShape.Vec4 => Unsafe.As<T, Vector4>(ref value),
+            ValueShape.Quat => PackQuaternion(Unsafe.As<T, Quaternion>(ref value)),
             _ => throw TweenErrors.Create(TweenError.TypeMismatch),
         };
         TweenGuards.RequireVector4(packed, nameof(value));

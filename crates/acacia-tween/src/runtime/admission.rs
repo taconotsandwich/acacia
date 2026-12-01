@@ -5,11 +5,12 @@ use super::{
     target::{ResolvedTarget, local_transform_passes},
 };
 use crate::{
-    TweenBindings, TweenClip, TweenError, TweenHandle, TweenSettings, TweenValue, TweenValueKind,
-    capacity::CallbackReservation, clip::ClipContent, id::TweenId, target::TransformProperty,
+    TweenBindings, TweenClip, TweenError, TweenHandle, TweenSettings, capacity::CallbackReservation, clip::ClipContent,
+    id::TweenId, target::TransformProperty,
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_value::{Value, ValueShape};
 
 fn runtime(world: &mut World) -> &mut TweenRuntime {
     world
@@ -155,7 +156,7 @@ pub(crate) fn play_node(
             ..
         } => {
             let (mut target, mut restore_target, baseline) =
-                playback::resolve_leaf(world, target, kind, from, to, effect, false)?;
+                playback::resolve_leaf(world, target, kind, from.as_ref(), &to, effect, false)?;
             let counts = RootCounts {
                 is_sequence: false,
                 markers: 0,
@@ -226,9 +227,9 @@ pub(crate) fn play_local_transform(
     world: &mut World,
     entity: Entity,
     property: TransformProperty,
-    kind: TweenValueKind,
-    from: Option<TweenValue>,
-    to: TweenValue,
+    kind: ValueShape,
+    from: Option<Value>,
+    to: Value,
     settings: TweenSettings,
     duration: f64,
 ) -> Result<TweenHandle, TweenError> {
@@ -251,7 +252,7 @@ pub(crate) fn play_local_transform(
         }
         live = runtime(world);
     }
-    if from.is_some_and(|from| from.kind() != kind) || to.kind() != kind {
+    if from.as_ref().is_some_and(|from| from.shape() != kind) || to.shape() != kind {
         return Err(TweenError::InvalidValue);
     }
     let counts = RootCounts {
@@ -275,7 +276,7 @@ pub(crate) fn play_local_transform(
             target: ResolvedTarget::local_transform(entity, property, kind),
             restore_target: None,
             // Claiming the leaf captures its real baseline.
-            baseline: to,
+            baseline: to.clone(),
             from,
             to,
             effect: None,

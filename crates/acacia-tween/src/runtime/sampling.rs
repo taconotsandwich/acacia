@@ -3,11 +3,14 @@ use super::{
     target::ResolvedTarget,
 };
 use crate::{
-    TweenCycleMode, TweenOutcome, TweenValue,
+    TweenCycleMode, TweenOutcome,
     output::queue::OutputQueue,
     time::{remainder, sample_cycles},
+    value_ops,
 };
+use acacia_core::Color;
 use acacia_ecs::World;
+use acacia_value::Value;
 
 impl Playback {
     #[inline(always)]
@@ -61,7 +64,7 @@ impl Playback {
         writes.clear();
         let result = self
             .sample_values_for(elapsed, endpoint, start, |index, target, value| {
-                writes.push((index, *value, target.hierarchy_depth(world)?, writes.len()));
+                writes.push((index, value.clone(), target.hierarchy_depth(world)?, writes.len()));
                 Ok(())
             })
             .and_then(|()| {
@@ -80,7 +83,7 @@ impl Playback {
     pub(super) fn sample_values(
         &mut self,
         elapsed: f64,
-        visit: impl FnMut(usize, &ResolvedTarget, &TweenValue) -> Result<(), TweenOutcome>,
+        visit: impl FnMut(usize, &ResolvedTarget, &Value) -> Result<(), TweenOutcome>,
     ) -> Result<(), TweenOutcome> {
         self.sample_values_for(elapsed, None, None, visit)
     }
@@ -91,7 +94,7 @@ impl Playback {
         elapsed: f64,
         endpoint: Option<usize>,
         start: Option<usize>,
-        mut visit: impl FnMut(usize, &ResolvedTarget, &TweenValue) -> Result<(), TweenOutcome>,
+        mut visit: impl FnMut(usize, &ResolvedTarget, &Value) -> Result<(), TweenOutcome>,
     ) -> Result<(), TweenOutcome> {
         for (index, node) in self.nodes.iter().enumerate() {
             let scale = if node.parent.is_none() {
@@ -185,11 +188,19 @@ impl Playback {
                     let Some(offset) = child.offsets.iter().find(|offset| offset.group == index) else {
                         continue;
                     };
-                    if let (Some(from), NodeContent::Leaf { target, .. }) = (offset.from, &child.content) {
+                    if let (Some(from), NodeContent::Leaf { target, .. }) = (&offset.from, &child.content) {
                         if offset.to.is_none() && node.settings.repeat.mode == TweenCycleMode::Incremental {
                             continue;
                         }
-                        let value = self.apply_group_offsets(leaf, from, Some(index))?;
+                        let value = if let Value::Color(c) = from {
+                            let lin = self.apply_color_group_offsets(leaf, c.to_linear(), Some(index))?;
+                            if !lin.is_finite() {
+                                return Err(TweenOutcome::BindingInvalidated);
+                            }
+                            Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)))
+                        } else {
+                            self.apply_group_offsets(leaf, from.clone(), Some(index))?
+                        };
                         visit(leaf, target, &value)?;
                     }
                 }
@@ -211,22 +222,60 @@ impl Playback {
                 } else {
                     ease(time.fraction)
                 };
-                let mut value = *from;
-                match effect {
-                    Some(_) if time.fraction == 0.0 || time.fraction == 1.0 => {}
-                    Some(effect) => {
-                        value = effect
-                            .sample(*from, *to, progress, node.duration)
-                            .ok_or(TweenOutcome::BindingInvalidated)?;
-                    }
-                    None => {
-                        if !value.interpolate_to(to, progress) {
+                if let (None, Value::Color(a), Value::Color(b)) = (effect, from, to) {
+                    let has_incremental = node.settings.repeat.mode == TweenCycleMode::Incremental && time.cycle != 0;
+                    let has_group_offset = !node.offsets.is_empty();
+                    let value = if !has_incremental && !has_group_offset && progress == 0.0 {
+                        from.clone()
+                    } else if !has_incremental && !has_group_offset && progress == 1.0 {
+                        to.clone()
+                    } else {
+                        let a_lin = a.to_linear();
+                        let b_lin = b.to_linear();
+                        let mut lin = a_lin + (b_lin - a_lin) * progress;
+                        if has_incremental {
+                            lin += (b_lin - a_lin) * (time.cycle as f32);
+                        }
+                        if has_group_offset {
+                            lin = self.apply_color_group_offsets(index, lin, None)?;
+                        }
+                        if !lin.is_finite() {
                             return Err(TweenOutcome::BindingInvalidated);
                         }
+                        Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)))
+                    };
+                    visit(index, target, &value)?;
+                    continue;
+                }
+                let mut value = match effect {
+                    Some(_) if time.fraction == 0.0 || time.fraction == 1.0 => from.clone(),
+                    Some(effect) => effect
+                        .sample(from, to, progress, node.duration)
+                        .ok_or(TweenOutcome::BindingInvalidated)?,
+                    None => {
+                        if from.shape() != to.shape() {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                        let sampled = from.interpolate(to, progress);
+                        if !sampled.is_finite() {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                        sampled
                     }
+                };
+                if let (Some(_), Value::Color(sampled)) = (effect, &value)
+                    && !node.offsets.is_empty()
+                {
+                    let lin = self.apply_color_group_offsets(index, sampled.to_linear(), None)?;
+                    if !lin.is_finite() {
+                        return Err(TweenOutcome::BindingInvalidated);
+                    }
+                    value = Value::Color(Color::from_linear(lin.clamp(glam::Vec4::ZERO, glam::Vec4::ONE)));
+                    visit(index, target, &value)?;
+                    continue;
                 }
                 if effect.is_none() && node.settings.repeat.mode == TweenCycleMode::Incremental {
-                    value = incremental(value, *from, *to, time.cycle).ok_or(TweenOutcome::BindingInvalidated)?;
+                    value = incremental(value, from, to, time.cycle).ok_or(TweenOutcome::BindingInvalidated)?;
                 }
                 if !node.offsets.is_empty() {
                     value = self.apply_group_offsets(index, value, None)?;
@@ -237,12 +286,12 @@ impl Playback {
         Ok(())
     }
 
-    fn apply_group_offsets(
+    fn apply_color_group_offsets(
         &self,
         leaf: usize,
-        mut value: TweenValue,
+        mut lin: glam::Vec4,
         through: Option<usize>,
-    ) -> Result<TweenValue, TweenOutcome> {
+    ) -> Result<glam::Vec4, TweenOutcome> {
         for offset in &self.nodes[leaf].offsets {
             if self.nodes[offset.group].settings.repeat.mode != TweenCycleMode::Incremental {
                 continue;
@@ -250,7 +299,29 @@ impl Playback {
             if through.is_some_and(|group| offset.group > group) {
                 continue;
             }
-            if let (Some(from), Some(to), Some(time)) = (offset.from, offset.to, self.times[offset.group]) {
+            if let (Some(Value::Color(ga)), Some(Value::Color(gb)), Some(time)) =
+                (&offset.from, &offset.to, self.times[offset.group])
+            {
+                lin += (gb.to_linear() - ga.to_linear()) * (time.cycle as f32);
+            }
+        }
+        Ok(lin)
+    }
+
+    fn apply_group_offsets(
+        &self,
+        leaf: usize,
+        mut value: Value,
+        through: Option<usize>,
+    ) -> Result<Value, TweenOutcome> {
+        for offset in &self.nodes[leaf].offsets {
+            if self.nodes[offset.group].settings.repeat.mode != TweenCycleMode::Incremental {
+                continue;
+            }
+            if through.is_some_and(|group| offset.group > group) {
+                continue;
+            }
+            if let (Some(from), Some(to), Some(time)) = (&offset.from, &offset.to, self.times[offset.group]) {
                 value = incremental(value, from, to, time.cycle).ok_or(TweenOutcome::BindingInvalidated)?;
             }
         }
@@ -258,19 +329,25 @@ impl Playback {
     }
 }
 
-pub(super) fn incremental(value: TweenValue, from: TweenValue, to: TweenValue, cycle: u64) -> Option<TweenValue> {
+pub(super) fn incremental(value: Value, from: &Value, to: &Value, cycle: u64) -> Option<Value> {
     let count = cycle as f32;
     let result = match (value, from, to) {
-        (TweenValue::F32(v), TweenValue::F32(a), TweenValue::F32(b)) => TweenValue::F32(v + (b - a) * count),
-        (TweenValue::Vec2(v), TweenValue::Vec2(a), TweenValue::Vec2(b)) => TweenValue::Vec2(v + (b - a) * count),
-        (TweenValue::Vec3(v), TweenValue::Vec3(a), TweenValue::Vec3(b)) => TweenValue::Vec3(v + (b - a) * count),
-        (TweenValue::Vec4(v), TweenValue::Vec4(a), TweenValue::Vec4(b)) => TweenValue::Vec4(v + (b - a) * count),
-        (TweenValue::Color(v), TweenValue::Color(a), TweenValue::Color(b)) => TweenValue::Color(v + (b - a) * count),
-        (TweenValue::Quat(v), TweenValue::Quat(a), TweenValue::Quat(b)) => {
-            let (axis, angle) = (a.inverse() * b).to_axis_angle();
-            TweenValue::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))
+        (Value::Float(v), Value::Float(a), Value::Float(b)) => {
+            Value::from_f32((v as f32) + (*b as f32 - *a as f32) * count)
+        }
+        (Value::Vec2(v), Value::Vec2(a), Value::Vec2(b)) => Value::Vec2(v + (*b - *a) * count),
+        (Value::Vec3(v), Value::Vec3(a), Value::Vec3(b)) => Value::Vec3(v + (*b - *a) * count),
+        (Value::Vec4(v), Value::Vec4(a), Value::Vec4(b)) => Value::Vec4(v + (*b - *a) * count),
+        (Value::Color(v), Value::Color(a), Value::Color(b)) => {
+            let lin =
+                (v.to_linear() + (b.to_linear() - a.to_linear()) * count).clamp(glam::Vec4::ZERO, glam::Vec4::ONE);
+            Value::Color(Color::from_linear(lin))
+        }
+        (Value::Quat(v), Value::Quat(a), Value::Quat(b)) => {
+            let (axis, angle) = (a.inverse() * *b).to_axis_angle();
+            Value::Quat(v * glam::Quat::from_axis_angle(axis, angle * count))
         }
         _ => return None,
     };
-    result.validated()
+    value_ops::validated(result)
 }

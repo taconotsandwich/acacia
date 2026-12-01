@@ -130,7 +130,7 @@ fn edited_capture_graph_plays_through_the_native_evaluator() {
     let mut doc = document(&clip);
     doc.set_field(0, "/settings/clock", (TweenClock::Manual as u8).into())
         .unwrap();
-    doc.set_field(3, "/to/0", 30.into()).unwrap();
+    doc.set_field(3, "/to/float", 30.into()).unwrap();
     let mut world = acacia_ecs::World::new();
     let values = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let capture = values.clone();
@@ -196,7 +196,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
             .unwrap();
     assert!(edit.has_effect());
     assert_eq!(
-        document(&TweenClip::deserialize(&std::fs::read(&file).unwrap()).unwrap()).nodes()[2]["to"][0],
+        document(&TweenClip::deserialize(&std::fs::read(&file).unwrap()).unwrap()).nodes()[2]["to"]["float"],
         15.
     );
     edit.undo(&service).unwrap();

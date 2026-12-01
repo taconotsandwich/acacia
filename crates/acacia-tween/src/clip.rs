@@ -9,8 +9,9 @@ use crate::{
     error::{TweenError, validate_time},
     settings::TweenSettings,
     target::{TargetBinding, TweenTarget, TweenType},
-    value::{TweenValue, TweenValueKind},
+    value_ops,
 };
+use acacia_value::{Value, ValueShape};
 
 pub(crate) type NativeCallback = Arc<dyn Fn(&mut World) + Send + Sync>;
 
@@ -43,9 +44,9 @@ pub(crate) struct Placement {
 pub(crate) enum ClipContent {
     To {
         target: TargetBinding,
-        kind: TweenValueKind,
-        from: Option<TweenValue>,
-        to: TweenValue,
+        kind: ValueShape,
+        from: Option<Value>,
+        to: Value,
         duration: f64,
         effect: Option<crate::effects::Effect>,
     },
@@ -70,14 +71,14 @@ impl ClipContent {
     #[inline(always)]
     pub(crate) fn animation<T: TweenType>(
         target: TweenTarget<T>,
-        from: Option<TweenValue>,
+        from: Option<Value>,
         to: T,
         duration: f64,
         settings: &TweenSettings,
     ) -> Result<Self, TweenError> {
         Ok(Self::To {
             target: target.binding,
-            kind: T::KIND,
+            kind: T::SHAPE,
             from,
             to: Self::animation_end(to, duration, settings)?,
             duration,
@@ -91,10 +92,10 @@ impl ClipContent {
         to: T,
         duration: f64,
         settings: &TweenSettings,
-    ) -> Result<TweenValue, TweenError> {
+    ) -> Result<Value, TweenError> {
         validate_time(duration)?;
         settings.validate(duration)?;
-        to.into_value().validated().ok_or(TweenError::InvalidValue)
+        value_ops::validated(to.into_value()).ok_or(TweenError::InvalidValue)
     }
 }
 
@@ -152,13 +153,13 @@ impl TweenClip {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<Self, TweenError> {
-        let from = from.into_value().validated().ok_or(TweenError::InvalidValue)?;
+        let from = value_ops::validated(from.into_value()).ok_or(TweenError::InvalidValue)?;
         Self::animation(target, Some(from), to, duration, settings)
     }
 
     fn animation<T: TweenType>(
         target: TweenTarget<T>,
-        from: Option<TweenValue>,
+        from: Option<Value>,
         to: T,
         duration: f64,
         settings: TweenSettings,

@@ -17,7 +17,7 @@ fn preview_bindings_use_source_type_for_axes_and_deduplicate_names() {
     let doc = TweenDocument::read(&clip.serialize().unwrap()).unwrap();
     assert_eq!(
         targets(&doc).unwrap(),
-        BTreeMap::from([("position".into(), TweenValueKind::Vector3)])
+        BTreeMap::from([("position".into(), ValueShape::Vec3)])
     );
     let invalid = clip
         .append(

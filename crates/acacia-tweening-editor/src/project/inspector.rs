@@ -2,6 +2,7 @@ use std::path::Path;
 
 use acacia_editor::project::{resolve_asset_source_file, source_path_from_registry_path};
 use acacia_editor::state::InspectorField;
+use acacia_value::ValueShape;
 use serde_json::Value;
 
 use super::{TweenDocument, invalid};
@@ -64,15 +65,17 @@ fn fields(document: &TweenDocument) -> Vec<InspectorField> {
                 target::fields(&mut fields, node);
                 fields.value("Duration (s)", "/duration", &node["duration"]);
                 fields.boolean("Capture start on activation", "@capture", node["from"].is_null());
-                let kind = node["value_kind"].as_u64().expect("value kind");
+                let shape = serde_json::from_value::<acacia_value::Value>(node["to"].clone())
+                    .expect("validated value")
+                    .shape();
                 if !node["from"].is_null() {
-                    fields.vector("From", "/from", &node["from"], kind);
+                    fields.vector("From", "/from", &node["from"], shape);
                 }
                 fields.vector(
                     if node["effect"].is_null() { "To" } else { "Amplitude" },
                     "/to",
                     &node["to"],
-                    kind,
+                    shape,
                 );
                 fields.options(
                     "Effect",
@@ -103,12 +106,12 @@ fn fields(document: &TweenDocument) -> Vec<InspectorField> {
 
 pub(super) fn label(index: usize, node: &Value) -> String {
     let kind = match node["kind"].as_u64() {
-        Some(0) => match node["value_kind"].as_u64() {
-            Some(0) => "Float",
-            Some(1) => "Vector2",
-            Some(2) => "Vector3",
-            Some(3) => "Vector4",
-            Some(4) => "Quaternion",
+        Some(0) => match serde_json::from_value::<acacia_value::Value>(node["to"].clone()).map(|v| v.shape()) {
+            Ok(ValueShape::Float) => "Float",
+            Ok(ValueShape::Vec2) => "Vector2",
+            Ok(ValueShape::Vec3) => "Vector3",
+            Ok(ValueShape::Vec4) => "Vector4",
+            Ok(ValueShape::Quat) => "Quaternion",
             _ => "Color",
         },
         Some(1) => "Delay",
@@ -154,27 +157,26 @@ impl Fields<'_> {
         self.options(name, path, labels[value.as_u64().expect("enum value") as usize], labels);
     }
 
-    fn vector(&mut self, name: &str, path: &str, value: &Value, kind: u64) {
-        let count = match kind {
-            0 => 1,
-            1 => 2,
-            2 => 3,
-            _ => 4,
+    fn vector(&mut self, name: &str, path: &str, value: &Value, shape: ValueShape) {
+        let parsed = serde_json::from_value::<acacia_value::Value>(value.clone()).expect("validated value");
+        let components = match parsed {
+            acacia_value::Value::Float(v) => v.to_string(),
+            acacia_value::Value::Vec2(v) => format!("{}, {}", v.x, v.y),
+            acacia_value::Value::Vec3(v) => format!("{}, {}, {}", v.x, v.y, v.z),
+            acacia_value::Value::Vec4(v) => format!("{}, {}, {}, {}", v.x, v.y, v.z, v.w),
+            acacia_value::Value::Quat(q) => format!("{}, {}, {}, {}", q.x, q.y, q.z, q.w),
+            acacia_value::Value::Color(c) => format!("{}, {}, {}, {}", c.r, c.g, c.b, c.a),
+            _ => String::new(),
         };
-        let components = value.as_array().expect("components")[..count]
-            .iter()
-            .map(Value::to_string)
-            .collect::<Vec<_>>()
-            .join(", ");
         self.row(
             name,
             path,
             components,
-            match kind {
-                0 => "text",
-                1 => "vec2",
-                2 => "vec3",
-                3 => "vec4",
+            match shape {
+                ValueShape::Float => "text",
+                ValueShape::Vec2 => "vec2",
+                ValueShape::Vec3 => "vec3",
+                ValueShape::Vec4 => "vec4",
                 _ => "quat",
             },
         );

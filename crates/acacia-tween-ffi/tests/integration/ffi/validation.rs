@@ -22,7 +22,7 @@ fn malformed_times_values_and_types_never_claim_native_ownership() {
                 v["nodes"][0]["settings"]["cycles"] = 0.into();
             },
             |v: &mut serde_json::Value| {
-                v["nodes"][0]["value_kind"] = 99.into();
+                v["nodes"][0]["to"] = serde_json::json!({"bogus": 1});
             },
             |v: &mut serde_json::Value| {
                 v["nodes"][0]["to"] = serde_json::Value::Null;
@@ -61,16 +61,15 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
     enter_world(&mut world, |scope| {
         let mut wire = position(entity);
         wire["nodes"][0]["target"]["transform"] = 3.into();
-        wire["nodes"][0]["value_kind"] = 4.into();
-        wire["nodes"][0]["from"] = serde_json::json!([0, 0, 0, f32::MAX]);
-        wire["nodes"][0]["to"] = serde_json::json!([0, 0, 0, 1]);
+        wire["nodes"][0]["from"] = serde_json::json!({"quat": [0, 0, 0, f32::MAX]});
+        wire["nodes"][0]["to"] = serde_json::json!({"quat": [0, 0, 0, 1]});
         let lease = Lease::play(&wire, 1).unwrap();
         assert_eq!(lease.control(5, 0.0), StatusCode::Ok);
         assert_eq!(
             scope.with_mut(|world| world.get_component::<LocalTransform3D>(entity).unwrap().rotation),
             glam::Quat::IDENTITY
         );
-        wire["nodes"][0]["from"] = serde_json::json!([0, 0, 0, 0]);
+        wire["nodes"][0]["from"] = serde_json::json!({"quat": [0, 0, 0, 0]});
         assert!(Lease::play(&wire, 2).is_err());
         assert_eq!(
             scope.with_mut(|world| world.resource::<TweenRuntime>().active_count()),
@@ -101,7 +100,7 @@ fn native_effect_wire_validates_type_and_parameters() {
     world.add_component(e, LocalTransform3D::default());
     enter_world(&mut world, |scope| {
         let mut wire = position(e);
-        wire["nodes"][0]["to"] = serde_json::json!([2, 0, 0, 0]);
+        wire["nodes"][0]["to"] = serde_json::json!({"vec3": [2, 0, 0]});
         wire["nodes"][0]["effect"] = serde_json::json!({"kind":1,"frequency":1,"damping":0});
         let lease = Lease::play(&wire, 90).unwrap();
         assert_eq!(lease.control(5, 0.25), StatusCode::Ok);
@@ -124,9 +123,8 @@ fn native_effect_wire_validates_type_and_parameters() {
             assert!(matches!(Lease::play(&wire, 91), Err(StatusCode::InvalidArgument)));
         }
         wire["nodes"][0]["effect"] = serde_json::json!({"kind":1,"frequency":1,"damping":0});
-        wire["nodes"][0]["value_kind"] = serde_json::json!(4);
         wire["nodes"][0]["target"] = serde_json::json!({"entity":ffi_entity(e).0,"transform":3});
-        wire["nodes"][0]["to"] = serde_json::json!([0, 0, 0, 1]);
+        wire["nodes"][0]["to"] = serde_json::json!({"quat": [0, 0, 0, 1]});
         assert!(matches!(Lease::play(&wire, 91), Err(StatusCode::InvalidArgument)));
     })
     .unwrap();

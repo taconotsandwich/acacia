@@ -13,7 +13,7 @@ fn indexed_binding_resolves_a_symbolic_source_inside_channel_targets() {
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
-    bytes.push(2);
+    bytes.push(4);
     bytes.push(0);
     bytes.extend((1u64 << 32).to_le_bytes());
     bytes.push(1);
@@ -35,7 +35,7 @@ fn bounded_transport_rejects_truncation_wrong_indices_and_trailing_bytes() {
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
-    bytes.push(0); // index, scalar kind
+    bytes.push(2); // index, Float ValueShape
     bytes.push(0);
     bytes.extend((1u64 << 32).to_le_bytes());
     bytes.push(2); // local rotation 2d
@@ -47,7 +47,7 @@ fn bounded_transport_rejects_truncation_wrong_indices_and_trailing_bytes() {
     invalid[12] = 4;
     assert!(decode(&invalid, &clip).is_err());
     let mut invalid = bytes.clone();
-    invalid[16] = 2;
+    invalid[16] = 3;
     assert!(matches!(decode(&invalid, &clip), Err(TweenError::TypeMismatch)));
     bytes.push(0);
     assert!(decode(&bytes, &clip).is_err());

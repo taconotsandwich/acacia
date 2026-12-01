@@ -8,9 +8,10 @@ use super::{
     warp::TimeWarp,
 };
 use crate::{
-    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, TweenValue, clip::ClipContent,
-    error::validate_time, target::TargetBinding, value::TweenValueKind,
+    TweenError, TweenHandle, TweenSettings, TweenTarget, TweenType, clip::ClipContent, error::validate_time,
+    target::TargetBinding,
 };
+use acacia_value::{Value, ValueShape};
 
 /// A sequence to play once, built with [`crate::Tween::sequence`]. A
 /// [`crate::TweenClip`] stays replayable by keeping every child as a shared clip of
@@ -54,7 +55,7 @@ impl<'w> OneShotSequence<'w> {
     ) -> Result<Self, TweenError> {
         let to = ClipContent::animation_end(to, duration, &settings)?;
         let at = self.nodes[0].duration;
-        self.place_leaf(at, target.binding, T::KIND, to, settings, duration)?;
+        self.place_leaf(at, target.binding, T::SHAPE, to, settings, duration)?;
         self.join_at = at;
         Ok(self)
     }
@@ -68,7 +69,7 @@ impl<'w> OneShotSequence<'w> {
         settings: TweenSettings,
     ) -> Result<Self, TweenError> {
         let to = ClipContent::animation_end(to, duration, &settings)?;
-        self.place_leaf(self.join_at, target.binding, T::KIND, to, settings, duration)?;
+        self.place_leaf(self.join_at, target.binding, T::SHAPE, to, settings, duration)?;
         Ok(self)
     }
 
@@ -107,13 +108,13 @@ impl<'w> OneShotSequence<'w> {
         &mut self,
         at: f64,
         target: TargetBinding,
-        kind: TweenValueKind,
-        to: TweenValue,
+        kind: ValueShape,
+        to: Value,
         settings: TweenSettings,
         duration: f64,
     ) -> Result<(), TweenError> {
         self.extend_root(at, &settings, duration)?;
-        let (target, restore_target, baseline) = resolve_leaf(self.world, target, kind, None, to, None, false)?;
+        let (target, restore_target, baseline) = resolve_leaf(self.world, target, kind, None, &to, None, false)?;
         self.place(
             NodeContent::Leaf {
                 target,

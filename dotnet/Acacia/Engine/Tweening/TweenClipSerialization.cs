@@ -32,11 +32,14 @@ internal static class TweenClipSerialization
             double duration = kind == TweenClip.ContentKind.Sequence
                 ? placements.Select(p => p.At + p.Clip.Duration).DefaultIfEmpty().Max()
                 : node.GetProperty("duration").GetDouble();
+            ValueShape valueShape = default;
+            Vector4 toValue = node.TryGetProperty("to", out var to) ? ReadValue(to, out valueShape) : default;
+            Vector4? fromValue = node.TryGetProperty("from", out var from) ? ReadValue(from, out _) : null;
             clips[i] = new(kind, duration, settings,
                 target: node.TryGetProperty("target", out var target) ? ReadTarget(target) : null,
-                valueKind: node.TryGetProperty("value_kind", out var valueKind) ? (TweenValueKind)valueKind.GetByte() : default,
-                from: node.TryGetProperty("from", out var from) ? ReadValue(from) : null,
-                to: node.TryGetProperty("to", out var to) ? ReadValue(to) : default,
+                valueShape: valueShape,
+                from: fromValue,
+                to: toValue,
                 callbackName: node.TryGetProperty("callback_name", out var callback) ? callback.GetString() : null,
                 children: new TweenPlacements(placements),
                 joinAt: node.TryGetProperty("join_at", out var join) ? join.GetDouble() : 0,
@@ -45,14 +48,58 @@ internal static class TweenClipSerialization
         return clips[0];
     }
 
-    private static Vector4 ReadValue(JsonElement value) => new(
-        value[0].GetSingle(), value[1].GetSingle(), value[2].GetSingle(), value[3].GetSingle());
+    private static Vector4 ReadValue(JsonElement value, out ValueShape shape)
+    {
+        foreach (var prop in value.EnumerateObject())
+        {
+            switch (prop.Name)
+            {
+                case "float":
+                    shape = ValueShape.Float;
+                    return new(prop.Value.GetSingle(), 0, 0, 0);
+                case "vec2":
+                    shape = ValueShape.Vec2;
+                    return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), 0, 0);
+                case "vec3":
+                    shape = ValueShape.Vec3;
+                    return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), prop.Value[2].GetSingle(), 0);
+                case "vec4":
+                    shape = ValueShape.Vec4;
+                    return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), prop.Value[2].GetSingle(), prop.Value[3].GetSingle());
+                case "quat":
+                    shape = ValueShape.Quat;
+                    return new(prop.Value[0].GetSingle(), prop.Value[1].GetSingle(), prop.Value[2].GetSingle(), prop.Value[3].GetSingle());
+                case "color":
+                    shape = ValueShape.Color;
+                    return new(
+                        prop.Value.GetProperty("r").GetSingle(),
+                        prop.Value.GetProperty("g").GetSingle(),
+                        prop.Value.GetProperty("b").GetSingle(),
+                        prop.Value.GetProperty("a").GetSingle());
+            }
+        }
+        throw TweenErrors.Create(TweenError.InvalidValue);
+    }
+
+    private static ValueShape ParseShape(string name) => name switch
+    {
+        "float" => ValueShape.Float,
+        "vec2" => ValueShape.Vec2,
+        "vec3" => ValueShape.Vec3,
+        "vec4" => ValueShape.Vec4,
+        "quat" => ValueShape.Quat,
+        "color" => ValueShape.Color,
+        _ => throw TweenErrors.Create(TweenError.TypeMismatch),
+    };
 
     private static TweenTargetBinding ReadTarget(JsonElement target)
     {
         if (target.TryGetProperty("name", out var name)) return new(default, Name: name.GetString());
-        return new(default, Source: ReadTarget(target.GetProperty("source")),
-            SourceKind: (TweenValueKind)target.GetProperty("source_kind").GetByte(), Mask: target.GetProperty("mask").GetByte());
+        return new(
+            default,
+            Source: ReadTarget(target.GetProperty("source")),
+            SourceShape: ParseShape(target.GetProperty("source_shape").GetString()!),
+            Mask: target.GetProperty("mask").GetByte());
     }
 
     private static TweenEffect ReadEffect(JsonElement value) => new(

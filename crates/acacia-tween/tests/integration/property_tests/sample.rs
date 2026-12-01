@@ -1,6 +1,7 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
-use acacia_tween::{TweenClip, TweenSettings, TweenTarget, TweenType, TweenValue};
+use acacia_tween::{TweenClip, TweenSettings, TweenTarget, TweenType};
+use acacia_value::Value;
 
 // Test cases use one compact descriptor; every sample runs the real clip evaluator.
 pub(super) enum TweenProperty {
@@ -43,35 +44,35 @@ pub(super) fn write_interpolated_value(
     world: &mut World,
     entity: Entity,
     property: &TweenProperty,
-    from: &TweenValue,
-    to: &TweenValue,
+    from: &Value,
+    to: &Value,
     t: f32,
 ) -> bool {
-    match (property, *from, *to) {
-        (TweenProperty::Position, TweenValue::Vec3(a), TweenValue::Vec3(b)) => {
+    match (property, from, to) {
+        (TweenProperty::Position, &Value::Vec3(a), &Value::Vec3(b)) => {
             sample(world, TweenTarget::local_position_3d(entity), a, b, t)
         }
-        (TweenProperty::Scale, TweenValue::Vec3(a), TweenValue::Vec3(b)) => {
+        (TweenProperty::Scale, &Value::Vec3(a), &Value::Vec3(b)) => {
             sample(world, TweenTarget::local_scale_3d(entity), a, b, t)
         }
-        (TweenProperty::Rotation, TweenValue::Quat(a), TweenValue::Quat(b)) => {
+        (TweenProperty::Rotation, &Value::Quat(a), &Value::Quat(b)) => {
             sample(world, TweenTarget::local_rotation_3d(entity), a, b, t)
         }
-        (TweenProperty::UniformScale, TweenValue::F32(a), TweenValue::F32(b)) => {
-            sample(world, TweenTarget::uniform_scale_3d(entity), a, b, t)
+        (TweenProperty::UniformScale, &Value::Float(a), &Value::Float(b)) => {
+            sample(world, TweenTarget::uniform_scale_3d(entity), a as f32, b as f32, t)
         }
         (
             TweenProperty::Float {
                 component_type,
                 byte_offset,
             },
-            TweenValue::F32(a),
-            TweenValue::F32(b),
+            &Value::Float(a),
+            &Value::Float(b),
         ) => sample(
             world,
             TweenTarget::field(entity, *component_type, *byte_offset),
-            a,
-            b,
+            a as f32,
+            b as f32,
             t,
         ),
         (
@@ -79,8 +80,8 @@ pub(super) fn write_interpolated_value(
                 component_type,
                 byte_offset,
             },
-            TweenValue::Vec4(a),
-            TweenValue::Vec4(b),
+            &Value::Vec4(a),
+            &Value::Vec4(b),
         ) => sample(
             world,
             TweenTarget::field(entity, *component_type, *byte_offset),
