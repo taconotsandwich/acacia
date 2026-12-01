@@ -164,7 +164,6 @@ pub(super) struct BloomPipelines {
     pub(super) texture_params_layout: BindGroupLayout,
     pub(super) combine_layout: BindGroupLayout,
     pub(super) prefilter_pipeline: RenderPipeline,
-    pub(super) blur_pipeline: RenderPipeline,
     pub(super) combine_pipeline: RenderPipeline,
 }
 
@@ -188,14 +187,6 @@ impl BloomPipelines {
             hdr_format,
             "fs_prefilter",
         )?;
-        let blur_pipeline = render_pipeline(
-            gpu,
-            &shader_module,
-            "bloom_blur_pipeline",
-            &texture_params_layout,
-            hdr_format,
-            "fs_blur",
-        )?;
         let combine_pipeline = render_pipeline(
             gpu,
             &shader_module,
@@ -208,7 +199,6 @@ impl BloomPipelines {
             texture_params_layout,
             combine_layout,
             prefilter_pipeline,
-            blur_pipeline,
             combine_pipeline,
         })
     }

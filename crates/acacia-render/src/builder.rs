@@ -53,6 +53,21 @@ impl<'g> PassBuilder<'g> {
         self.write_color_sized(name, format, ResourceSizing::Fixed { width, height });
     }
 
+    /// Declare a fixed-dimension color output clearing to `clear` on load.
+    pub fn write_color_fixed_with_clear(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        width: u32,
+        height: u32,
+        clear: Color,
+    ) {
+        let res_id = self.write_color_impl(name, format, ResourceSizing::Fixed { width, height });
+        self.graph.passes[self.pass_id.0 as usize]
+            .color_clears
+            .push((res_id, clear));
+    }
+
     /// Declare a volume texture written by a compute pass.
     pub fn write_volume(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing, depth: u32) {
         assert!(

@@ -174,7 +174,7 @@ fn add_ui_filter_passes(targets: LayerTargets, graph: &mut RenderGraph, plans: &
             if let Some(under) = &under {
                 b.read(under);
             }
-            b.write_color_fixed(&to, targets.format, width, height);
+            b.write_color_fixed_with_clear(&to, targets.format, width, height, acacia_gpu::Color::TRANSPARENT);
             b.set_execute_with_world(move |ctx, world, res| {
                 draw_ui_layer_filter(ctx, world, res, targets, &pass_plans, index, stage);
             });
@@ -296,72 +296,88 @@ fn draw_ui_layer_filter(
     index: usize,
     stage: usize,
 ) {
+    use acacia_render::filters::{
+        BlurAxis, ColorMatrixSpec, FilterGpu, FilterMask, FilterMaskMode, FilterRegion, SeparableBlurSpec, ShadowSpec,
+        record_color_matrix, record_separable_blur, record_shadow,
+    };
+
     let Some(plan) = plans.get(index) else {
         return;
     };
-    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
-        return;
-    };
-    let Some(pipeline_res) = pipelines.for_format(targets.format) else {
+    let Some(filters) = world.get_resource::<FilterGpu>() else {
         return;
     };
     let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
         return;
     };
     let source = ui_layer_filter_name(targets.prefix, plan, stage);
-    let Some(mut view) = graph_texture_view(res, &source) else {
+    let Some(view) = graph_texture_view(res, &source) else {
         return;
     };
-    let slot = plan.uniform_base + stage + 1;
-    let (uniform, pipeline, aux) = match &plan.passes[stage] {
-        UiEffectPass::Blur { axis, sigma } => (
-            UiCompositeUniform::blur(
-                plan.content,
-                plan.surface,
-                *axis,
-                *sigma
-                    * plan.raster_scale[match axis {
-                        crate::UiBlurAxis::Across => 0,
-                        crate::UiBlurAxis::Down => 1,
-                    }],
-            ),
-            &pipeline_res.layer.blur,
-            None,
-        ),
-        UiEffectPass::Color(effect) => {
-            let mut uniform = UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect);
-            // The pass covers the whole surface, not only the layer's corner.
-            let surface = [
-                plan.surface.0 as f32 / plan.raster_scale[0],
-                plan.surface.1 as f32 / plan.raster_scale[1],
-            ];
-            let mask = mask_view(&gpu_buffers, effect, &mut uniform, plan, surface);
-            (uniform, &pipeline_res.layer.filter, mask)
+    let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
+    let result = match &plan.passes[stage] {
+        UiEffectPass::Blur { axis, sigma } => {
+            let blur_axis = match axis {
+                crate::UiBlurAxis::Across => BlurAxis::Horizontal,
+                crate::UiBlurAxis::Down => BlurAxis::Vertical,
+            };
+            let scale = plan.raster_scale[match axis {
+                crate::UiBlurAxis::Across => 0,
+                crate::UiBlurAxis::Down => 1,
+            }];
+            let spec = SeparableBlurSpec::ui_layer(blur_axis, plan.content, plan.surface, *sigma * scale);
+            record_separable_blur(ctx, res.gpu, &filters, &slot, targets.format, 1, view, None, &spec)
         }
-        // The shadow's coverage is the stage just written, so it goes where a
-        // mask would; what lands on top is the stage before the blur.
+        UiEffectPass::Color(effect) => {
+            let extent = [
+                plan.content.0 as f32 / plan.raster_scale[0],
+                plan.content.1 as f32 / plan.raster_scale[1],
+            ];
+            let mask_uv = mask_uv_bounds(plan, extent);
+            let mask = effect.mask.as_ref().and_then(|(source, mode)| {
+                let mask_view = gpu_buffers.image_source_view(source)?;
+                let mode = match mode {
+                    crate::layer::UiMaskMode::Alpha => FilterMaskMode::Alpha,
+                    crate::layer::UiMaskMode::Luminance => FilterMaskMode::Luminance,
+                };
+                Some(FilterMask {
+                    view: mask_view,
+                    uv_bounds: mask_uv,
+                    mode,
+                })
+            });
+            let spec = ColorMatrixSpec::ui_layer(
+                effect.color,
+                effect.alpha,
+                FilterRegion::sub_surface(plan.content, plan.surface),
+            );
+            record_color_matrix(ctx, res.gpu, &filters, &slot, targets.format, 1, view, mask, &spec)
+        }
+        // The shadow's coverage is the stage just written; what lands on top is
+        // the stage before the blur.
         UiEffectPass::Shadow { offset, color, source } => {
-            let Some(under) = graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source)) else {
+            let Some(above) = graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source)) else {
                 return;
             };
-            let coverage = view;
-            view = under;
             let offset = [offset[0] * plan.raster_scale[0], offset[1] * plan.raster_scale[1]];
-            (
-                UiCompositeUniform::shadow(plan.content, plan.surface, offset, *color),
-                &pipeline_res.layer.shadow,
-                Some(coverage),
+            let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, *color);
+            record_shadow(
+                ctx,
+                res.gpu,
+                &filters,
+                &slot,
+                targets.format,
+                1,
+                above,
+                view,
+                None,
+                &spec,
             )
         }
     };
-    let pass = ctx.pass();
-    gpu_buffers.record_composite_at(pass, slot, &uniform);
-    let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, aux) else {
-        return;
-    };
-    pass.set_pipeline(pipeline);
-    pass.set_bind_group(0, &bind_group, &[]);
-    pass.draw(0..6, 0..1);
+    if let Err(error) = result {
+        tracing::warn!("ui layer filter pass failed: {error}");
+    }
 }
 
 /// Put one layer's surface back into whatever composites it, with the effect it
@@ -488,6 +504,16 @@ pub(super) fn composite_ui_layer(
 /// the layer's bounds, and the mask is read over the layer's mask bounds.
 /// A mask whose pixels have not arrived leaves the layer as it is, rather than
 /// hiding what it covers until they do.
+fn mask_uv_bounds(plan: &UiLayerPlan, extent: [f32; 2]) -> [f32; 4] {
+    let mut mask_uv = [0.0; 4];
+    for (axis, extent) in extent.into_iter().enumerate() {
+        let mask_extent = plan.mask_bounds[axis + 2].max(f32::MIN_POSITIVE);
+        mask_uv[axis] = (plan.bounds[axis] - plan.mask_bounds[axis]) / mask_extent;
+        mask_uv[axis + 2] = mask_uv[axis] + extent / mask_extent;
+    }
+    mask_uv
+}
+
 fn mask_view<'a>(
     gpu_buffers: &'a UiGpuBuffers,
     effect: &UiLayerComposite,
@@ -495,11 +521,7 @@ fn mask_view<'a>(
     plan: &UiLayerPlan,
     extent: [f32; 2],
 ) -> Option<&'a acacia_gpu::api::TextureView> {
-    for (axis, extent) in extent.into_iter().enumerate() {
-        let mask_extent = plan.mask_bounds[axis + 2].max(f32::MIN_POSITIVE);
-        uniform.mask_uv[axis] = (plan.bounds[axis] - plan.mask_bounds[axis]) / mask_extent;
-        uniform.mask_uv[axis + 2] = uniform.mask_uv[axis] + extent / mask_extent;
-    }
+    uniform.mask_uv = mask_uv_bounds(plan, extent);
     let mask = effect
         .mask
         .as_ref()

@@ -40,7 +40,6 @@
 use acacia_shader::ShaderVariantSet;
 
 const ANTI_ALIASING: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/anti_aliasing.wgsl"));
-const COLOR_GRADING: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/color_grading.wgsl"));
 const DEPTH_COPY: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_copy.wgsl"));
 const DEPTH_OF_FIELD: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/depth_of_field.wgsl"));
 const EXPOSURE_HISTOGRAM: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/post/exposure_histogram.wgsl"));
@@ -96,13 +95,6 @@ const ANTI_ALIASING_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "anti_aliasing",
     root_path: "shaders/post/anti_aliasing.wgsl",
     root_source: ANTI_ALIASING,
-    includes: &[],
-    define_sets: &[&[]],
-};
-const COLOR_GRADING_VARIANTS: ShaderVariantSet = ShaderVariantSet {
-    name: "color_grading",
-    root_path: "shaders/post/color_grading.wgsl",
-    root_source: COLOR_GRADING,
     includes: &[],
     define_sets: &[&[]],
 };
@@ -354,12 +346,12 @@ const SSR_F32_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
-/// The shared post effects' shader surface: bloom, color grading,
-/// anti-aliasing, tone mapping and composite. Dimension-neutral, so a 2D-only
-/// player that carries the `acacia-post` package bakes exactly these.
+/// The shared post effects' shader surface: bloom, anti-aliasing, tone
+/// mapping and composite (color grading uses `acacia-render`'s shared filters).
+/// Dimension-neutral, so a 2D-only player that carries `acacia-post` bakes
+/// exactly these.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
     ANTI_ALIASING_VARIANTS,
-    COLOR_GRADING_VARIANTS,
     FULLSCREEN_TONEMAP_VARIANTS,
     POST_COMPOSITE_VARIANTS,
     BLOOM_F16_VARIANTS,
@@ -394,7 +386,6 @@ pub const POST3D_VARIANT_SETS: &[ShaderVariantSet] = &[
 /// Every shader variant set acacia-post can feed to the GPU.
 pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     ANTI_ALIASING_VARIANTS,
-    COLOR_GRADING_VARIANTS,
     FULLSCREEN_TONEMAP_VARIANTS,
     POST_COMPOSITE_VARIANTS,
     DEPTH_COPY_VARIANTS,

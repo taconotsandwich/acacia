@@ -1860,5 +1860,4 @@ shaders/pbr/shading/reflections.wgsl	-	4
 shaders/post/ssao.wgsl	-	1
 shaders/post/volumetric_scatter.wgsl	-	1
 shaders/skybox/skybox.wgsl	-	1
-shaders/ui/ui_composite.wgsl	-	1
 shaders/water/surface.wgsl	-	2

@@ -78,6 +78,7 @@ fn bloom_and_grading_carry_the_published_scene_color_to_the_tone_map() {
             "lighting",
             "lens",
             "bloom_prefilter",
+            "bloom_blur_x",
             "bloom_blur",
             "bloom_combine",
             "color_grading",

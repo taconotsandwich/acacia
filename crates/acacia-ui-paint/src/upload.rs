@@ -128,6 +128,7 @@ fn ui_pipeline_target_formats(
 }
 
 pub fn ui_gpu_upload_system(world: &mut World) {
+    acacia_render::prepare_filter_gpu(world);
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .map(|settings| *settings)

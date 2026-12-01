@@ -9,20 +9,20 @@ use acacia_shader_test_support::{binding_at, find_reflection};
 const REGISTRIES: &[CrateRegistry] = &[("acacia-post", acacia_post::shader_registry::VARIANT_SETS)];
 
 #[test]
-fn color_grading_msl_contains_its_entry_points() {
+fn bloom_msl_contains_shared_entry_points_without_blur() {
     let report = emit_registries(REGISTRIES, &[EmitTarget::Msl]).unwrap();
     let artifact = report
         .artifacts
         .iter()
-        .find(|a| a.set_name == "color_grading")
-        .expect("color_grading must be in the corpus");
+        .find(|a| a.set_name == "bloom_f32")
+        .expect("bloom_f32 must be in the corpus");
     assert_eq!(artifact.crate_name, "acacia-post");
 
     let names: BTreeSet<&str> = artifact.entry_points.iter().map(|ep| ep.name.as_str()).collect();
     assert_eq!(
         names,
-        BTreeSet::from(["vs_main", "fs_grade", "fs_copy"]),
-        "color_grading WGSL entry points"
+        BTreeSet::from(["vs_main", "fs_prefilter", "fs_combine"]),
+        "bloom WGSL entry points after moving blur to acacia-render"
     );
     assert!(
         artifact

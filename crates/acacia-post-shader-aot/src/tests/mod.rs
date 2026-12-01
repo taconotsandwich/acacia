@@ -44,7 +44,6 @@ fn post_package_selects_the_shared_effects_without_the_3d_passes() {
         "anti_aliasing",
         "bloom_f16",
         "bloom_f32",
-        "color_grading",
         "fullscreen_tonemap",
         "post_composite",
     ])));
@@ -87,7 +86,6 @@ fn depth_consuming_passes_require_the_3d_render_path() {
             "anti_aliasing",
             "bloom_f16",
             "bloom_f32",
-            "color_grading",
             "fullscreen_tonemap",
             "post_composite"
         ])

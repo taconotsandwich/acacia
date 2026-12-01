@@ -1,7 +1,7 @@
 use super::*;
 use acacia_gpu::TextureHandle;
 use acacia_render::debug::compiled_pass_names;
-use encase::ShaderSize;
+use acacia_render::filters::{ColorMatrixAlphaMode, ColorMatrixUniform};
 
 #[test]
 fn color_grading_requires_and_produces_hdr() {
@@ -90,5 +90,10 @@ fn color_grading_passes_survive_when_hdr_is_consumed() {
 
 #[test]
 fn color_grading_gpu_param_layout_is_uniform_aligned() {
-    assert_eq!(ColorGradingParamsGpu::SHADER_SIZE.get(), 32);
+    assert_eq!(std::mem::size_of::<ColorMatrixUniform>() % 16, 0);
+    let spec = ColorMatrixSpec::color_grading(1.0, 0.5, -0.25, 1.5, 0.8);
+    assert_eq!(spec.alpha_mode, ColorMatrixAlphaMode::HdrStraight);
+    assert!((spec.rows[0][0] - 2.0 * 1.06 * 1.5).abs() < 1e-6);
+    assert!((spec.rows[0][3] - 0.18 * (1.0 - 1.5)).abs() < 1e-6);
+    assert_eq!(spec.saturation, 0.8);
 }

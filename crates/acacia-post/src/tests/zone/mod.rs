@@ -179,6 +179,7 @@ fn a_zone_switches_bloom_and_grading_off_once_it_reaches_half_weight() {
         [
             "lighting",
             "bloom_prefilter",
+            "bloom_blur_x",
             "bloom_blur",
             "bloom_combine",
             "color_grading",

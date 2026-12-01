@@ -34,6 +34,7 @@ const NO_LIGHTS: [u8; 16] = [0; 16];
 fn post_world(gpu: &GpuDevice) -> World {
     let shaders = build_shader_library(
         &[
+            ("acacia-render", acacia_render::shader_registry::SHARED_VARIANT_SETS),
             ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
             ("acacia-post/post3d", acacia_post::shader_registry::POST3D_VARIANT_SETS),
         ],

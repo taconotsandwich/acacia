@@ -16,6 +16,7 @@ pub mod driver;
 pub mod error;
 pub mod execute;
 pub mod feature;
+pub mod filters;
 mod frame_passes;
 pub mod frame_target;
 mod frame_views;
@@ -64,6 +65,11 @@ pub use driver::{
 };
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
+pub use filters::{
+    BlurAxis, BlurBorderMode, ColorMatrixAlphaMode, ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterMask,
+    FilterMaskMode, FilterMaskResource, FilterRegion, FilterTarget, FilterUniformSlot, FilterUniforms,
+    SeparableBlurSpec, ShadowSpec, prepare_filter_gpu,
+};
 pub use frame_passes::frame_schedules_feature;
 pub use frame_target::{
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, graph_output_format,

@@ -1,27 +1,18 @@
 //! HDR color grading feature.
 //!
 //! The feature applies exposure, contrast, saturation, temperature, and tint to
-//! a new HDR target consumed by downstream tonemapping.
-
-use std::sync::Arc;
+//! a new HDR target consumed by downstream tonemapping, backed by the shared
+//! [`acacia_render::filters`] color-matrix pass.
 
 use acacia_ecs::World;
-use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-    BindingResource, BindingType, Buffer, BufferBindingType, ColorTargetState, FilterMode, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    SamplerBindingType, SamplerDescriptor, ShaderModuleDescriptor, TextureSampleType, TextureView,
-    TextureViewDimension, VertexState,
-};
-use acacia_gpu::{
-    BufferUsages, ColorWrites, GpuDevice, GpuError, MipmapFilterMode, MultisampleState, PrimitiveState,
-    PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer, TextureFormat,
-};
+use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
+use acacia_render::filters::{
+    ColorMatrixSpec, FilterGpu, FilterGpuCell, FilterKind, FilterUniformSlot, record_color_matrix,
+};
 use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_shader::ShaderVariantCache;
 
-use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
-use crate::uniforms::ColorGradingParamsGpu;
 use crate::zone::{ColorGradingOverride, in_view};
 
 /// Color grading operating mode.
@@ -77,43 +68,11 @@ impl ColorGradingSettings {
     }
 }
 
-/// Build-once GPU pipeline for the color-grading pass.
-///
-/// The pipeline (with its shader module and bind group layout) is created on the
-/// first frame and reused thereafter; only the per-frame sampler, uniform
-/// buffer, and bind group are rebuilt each frame. The shader has no `f16`
-/// variant, so the bundle is keyed solely on the HDR target format.
-struct ColorGradingPipeline {
-    layout: BindGroupLayout,
-    pipeline: RenderPipeline,
-}
-
-impl ColorGradingPipeline {
-    fn build(
-        gpu: &GpuDevice,
-        shader_package: &ShaderArtifactPackage,
-        hdr_format: TextureFormat,
-    ) -> Result<Self, GpuError> {
-        let layout = texture_params_layout(gpu, "color_grading_bgl")?;
-        let pipeline = render_pipeline(
-            gpu,
-            "color_grading_pipeline",
-            &layout,
-            hdr_format,
-            "fs_grade",
-            shader_package,
-        )?;
-        Ok(Self { layout, pipeline })
-    }
-}
-
 /// HDR color grading render feature that produces `color_graded_hdr`.
 pub struct ColorGradingFeature {
     config: ColorGradingConfig,
-    /// Build-once cache for the color-grading pipeline. Keyed on the HDR target
-    /// format (the shader has no `f16` variant).
-    pipeline: Arc<PostPipelineCell<ColorGradingPipeline>>,
-    params: StreamedBuffer,
+    filter_gpu: FilterGpuCell,
+    params: FilterUniformSlot,
 }
 
 impl ColorGradingFeature {
@@ -124,8 +83,8 @@ impl ColorGradingFeature {
     pub fn with_config(config: ColorGradingConfig) -> Self {
         Self {
             config,
-            pipeline: PostPipelineCell::new(),
-            params: StreamedBuffer::new("color_grading_params", BufferUsages::UNIFORM),
+            filter_gpu: FilterGpuCell::new(),
+            params: FilterUniformSlot::new("color_grading_params"),
         }
     }
 
@@ -183,11 +142,12 @@ impl RenderFeature for ColorGradingFeature {
             .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
-        let shader_package = crate::shader_package::fixed(world, "color_grading")
-            .ok_or_else(|| "baked color-grading shader package is missing".to_string())?;
-        color_grading_pipeline(&self.pipeline, &gpu, hdr_format, &shader_package)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
+            return Err("baked shared filter shader packages are missing".to_string());
+        };
+        let filters = FilterGpu::resolve(Some(world), &self.filter_gpu, &gpu, &shaders)?;
+        filters.pipeline(&gpu, FilterKind::ColorMatrix, hdr_format, 1)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -205,15 +165,14 @@ impl RenderFeature for ColorGradingFeature {
             .unwrap_or_default()
             .hdr_format;
         let settings = ColorGradingSettings::from_config(config);
-        let shader_package = crate::shader_package::fixed(world, "color_grading");
 
-        let cell = Arc::clone(&self.pipeline);
-        let params_stream = self.params.clone();
+        let cell = self.filter_gpu.clone();
+        let params_slot = self.params.clone();
         graph.add_pass("color_grading", move |b| {
             let input = b.read_scene_color();
             b.write_color_matching("color_graded_hdr", hdr_format, &input);
             b.publish_scene_color("color_graded_hdr");
-            b.set_execute(move |ctx, res| {
+            b.set_execute_with_world(move |ctx, world, res| {
                 let Some(&hdr_id) = res.resource_names.get(input.as_str()) else {
                     tracing::warn!("color_grading: input resource {input} not found");
                     return;
@@ -226,48 +185,34 @@ impl RenderFeature for ColorGradingFeature {
                     tracing::warn!("color_grading: input texture {input} view failed");
                     return;
                 };
-
-                let device = res.gpu;
-                let Some(shader_package) = shader_package.as_ref() else {
-                    tracing::warn!("color_grading: baked shader package missing");
+                let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
+                    tracing::warn!("color_grading: ShaderVariantCache missing");
                     return;
                 };
-                let Ok(pipeline) = color_grading_pipeline(&cell, device, hdr_format, shader_package) else {
+                let Ok(filters) = FilterGpu::resolve(Some(world), &cell, res.gpu, &shaders) else {
+                    tracing::warn!("color_grading: shared filter shaders unavailable");
                     return;
                 };
-                let Ok(sampler) = linear_sampler(device, "color_grading_sampler") else {
-                    return;
-                };
-                let params = ColorGradingParamsGpu {
-                    post_exposure: settings.post_exposure,
-                    contrast: settings.contrast,
-                    saturation: settings.saturation,
-                    temperature: settings.temperature,
-                    tint: settings.tint,
-                    _pad0: 0.0,
-                    _pad1: 0.0,
-                    _pad2: 0.0,
-                };
-                let Ok(params_buffer) = params_stream.write(device, &params.encode(), |buffer, bytes| {
-                    ctx.write_buffer(buffer, 0, bytes);
-                }) else {
-                    return;
-                };
-                let Ok(bind_group) = texture_params_bind_group(
-                    device,
-                    "color_grading_bg",
-                    &pipeline.layout,
+                let spec = ColorMatrixSpec::color_grading(
+                    settings.post_exposure,
+                    settings.temperature,
+                    settings.tint,
+                    settings.contrast,
+                    settings.saturation,
+                );
+                if let Err(error) = record_color_matrix(
+                    ctx,
+                    res.gpu,
+                    &filters,
+                    &params_slot,
+                    hdr_format,
+                    1,
                     hdr_view,
-                    &sampler,
-                    &params_buffer,
-                ) else {
-                    return;
-                };
-
-                let pass = ctx.pass();
-                pass.set_pipeline(&pipeline.pipeline);
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.draw(0..3, 0..1);
+                    None,
+                    &spec,
+                ) {
+                    tracing::warn!("color_grading failed: {error}");
+                }
             });
         });
     }
@@ -275,144 +220,6 @@ impl RenderFeature for ColorGradingFeature {
     fn is_active(&self) -> bool {
         self.config.mode != ColorGradingMode::Off
     }
-}
-
-fn color_grading_pipeline(
-    cell: &PostPipelineCell<ColorGradingPipeline>,
-    gpu: &GpuDevice,
-    hdr_format: TextureFormat,
-    shader_package: &ShaderArtifactPackage,
-) -> Result<Arc<ColorGradingPipeline>, GpuError> {
-    cell.get_or_try_build(
-        PostPipelineKey {
-            device: gpu.id(),
-            supports_f16: gpu.supports_f16(),
-            target_format: hdr_format,
-            sample_count: 1,
-        },
-        || ColorGradingPipeline::build(gpu, shader_package, hdr_format),
-    )
-}
-
-fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuError> {
-    gpu.create_sampler(&SamplerDescriptor {
-        label: Some(label),
-        mag_filter: FilterMode::Linear,
-        min_filter: FilterMode::Linear,
-        mipmap_filter: MipmapFilterMode::Linear,
-        ..Default::default()
-    })
-}
-
-fn texture_params_layout(gpu: &GpuDevice, label: &'static str) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some(label),
-        entries: &[
-            BindGroupLayoutEntry {
-                binding: 0,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Float { filterable: true },
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 1,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 2,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ],
-    })
-}
-
-fn texture_params_bind_group<'a>(
-    gpu: &GpuDevice,
-    label: &'static str,
-    layout: &'a BindGroupLayout,
-    texture_view: &'a TextureView,
-    sampler: &'a Sampler,
-    params_buffer: &'a Buffer,
-) -> Result<BindGroup, GpuError> {
-    gpu.create_bind_group(&BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[
-            BindGroupEntry {
-                binding: 0,
-                resource: BindingResource::TextureView(texture_view),
-            },
-            BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::Sampler(sampler),
-            },
-            BindGroupEntry {
-                binding: 2,
-                resource: params_buffer.as_entire_binding(),
-            },
-        ],
-    })
-}
-
-fn render_pipeline(
-    gpu: &GpuDevice,
-    label: &'static str,
-    bind_group_layout: &BindGroupLayout,
-    target_format: TextureFormat,
-    fragment_entry: &'static str,
-    shader_package: &ShaderArtifactPackage,
-) -> Result<RenderPipeline, GpuError> {
-    let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
-        label: Some("color_grading_shader"),
-        package: shader_package,
-    })?;
-    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &[Some(bind_group_layout)],
-        immediate_size: 0,
-    })?;
-    let targets = [Some(ColorTargetState {
-        format: target_format,
-        blend: None,
-        write_mask: ColorWrites::ALL,
-    })];
-
-    gpu.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&pipeline_layout),
-        vertex: VertexState {
-            module: &shader_module,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: PipelineCompilationOptions::default(),
-        },
-        primitive: PrimitiveState {
-            topology: PrimitiveTopology::TriangleList,
-            ..Default::default()
-        },
-        depth_stencil: None,
-        multisample: MultisampleState::default(),
-        fragment: Some(FragmentState {
-            module: &shader_module,
-            entry_point: Some(fragment_entry),
-            targets: &targets,
-            compilation_options: PipelineCompilationOptions::default(),
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
 }
 
 #[cfg(test)]

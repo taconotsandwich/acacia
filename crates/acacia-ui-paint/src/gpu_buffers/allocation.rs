@@ -13,6 +13,7 @@ impl UiGpuBuffers {
             text_atlas_bg: None,
             sources: HashMap::new(),
             bound_text_layout: None,
+            filter_uniforms: acacia_render::FilterUniforms::new("ui_layer_filter_uniforms"),
         }
     }
 
