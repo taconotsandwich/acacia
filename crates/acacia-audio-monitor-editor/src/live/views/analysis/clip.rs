@@ -9,15 +9,13 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState,
-    AudioClipLoadType, AudioPlugin, AudioState, LoudnessInspection, SpectrumInspection, SpectrumOptions,
-    SpectrumSnapshot,
+    AudioClip, AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisState, AudioClipLoadType, AudioPlugin,
+    AudioState, LoudnessInspection, SpectrumInspection, SpectrumOptions, SpectrumSnapshot,
 };
-use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::live::views::Mailbox;
-use acacia_audio_session_editor::output::codec_of;
+use acacia_audio_session_editor::output::load_single_clip;
 
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -152,31 +150,12 @@ fn hold_most(most: &mut Option<SpectrumInspection>, reading: SpectrumInspection)
 /// its metadata stays in memory: the analysis reads the file. The clip lives as
 /// long as the audio it was opened with, so the two go together.
 fn open(path: &Path) -> Result<(App, AudioClip), String> {
-    let codec = codec_of(path)?;
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(AudioPlugin::without_output());
     let clip = {
         let state = app.world.resource::<AudioState>();
-        let banks = state.banks();
-        let bank = banks.create(BANK).map_err(|error| error.to_string())?;
-        banks
-            .load_clip(
-                bank,
-                CLIP,
-                StreamSource::Path(Arc::from(path)),
-                AudioBankLoadOptions {
-                    codec,
-                    load_type: AudioClipLoadType::Streaming,
-                    max_frames: SCAN_FRAMES,
-                },
-            )
-            .map_err(|error| error.to_string())?;
-        banks
-            .asset::<AudioClip>(bank, CLIP)
-            .map_err(|error| error.to_string())?
-            .get()
-            .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())?
+        load_single_clip(&state, BANK, CLIP, path, AudioClipLoadType::Streaming, SCAN_FRAMES)?
     };
     Ok((app, AudioClip::clone(&clip)))
 }

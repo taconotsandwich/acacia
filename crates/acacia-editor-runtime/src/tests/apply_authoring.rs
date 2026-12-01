@@ -165,7 +165,7 @@ fn authored_scripts_require_compiled_script_output() {
 #[test]
 fn authored_scripts_reject_incomplete_compiled_metadata() {
     let project = tempfile::tempdir().unwrap();
-    let scripts_dir = project.path().join(SCRIPTS_DIR);
+    let scripts_dir = acacia_paths::editor_scripts_native_dir(project.path());
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(scripts_dir.join("Game.runtimeconfig.json"), "{}").unwrap();
 

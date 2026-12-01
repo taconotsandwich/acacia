@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use acacia_audio::AudioDeviceInfo;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorGui, EditorWindow, UiAction};
+use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, FormAudioPanel, PanelHost, form_action};
 
 use super::output::{
     OutputChoice, OutputEntry, OutputHost, RESTART_TEXT, SystemOutputHost, Trial, actual_text, buffering_text,
@@ -188,27 +188,26 @@ impl AudioPanel for OutputPanel {
         Ok(())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(text) = action_text(&action)? {
-            match id.as_str() {
-                DEVICE => self.entry.device = Some(text),
-                BACKEND => self.entry.backend = Some(text),
-                FALLBACK => self.entry.fallback = Some(text),
-                SAMPLE_RATE => self.entry.sample_rate = Some(text),
-                BUFFER_SIZE => self.entry.buffer_size = Some(text),
-                _ => {}
-            }
-            return Ok(());
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for OutputPanel {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, text: String) -> Result<bool, String> {
+        match id {
+            DEVICE => self.entry.device = Some(text),
+            BACKEND => self.entry.backend = Some(text),
+            FALLBACK => self.entry.fallback = Some(text),
+            SAMPLE_RATE => self.entry.sample_rate = Some(text),
+            BUFFER_SIZE => self.entry.buffer_size = Some(text),
+            _ => {}
         }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        if let Err(message) = self.command(host, &id) {
-            host.document.report(Diagnostic::error(None, message));
-        }
-        self.present(host)
+        Ok(false)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        self.command(host, id)
     }
 }
 

@@ -1,3 +1,4 @@
+use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec3};
 
@@ -18,10 +19,15 @@ fn each_position_draws_from_the_node_and_offers_a_handle() {
     let fields = positions(&[[0.0, 2.0, 0.0], [0.0, 0.0, 3.0]]);
     let gizmo = gizmo::of(EMITTER, &fields, pose).unwrap();
 
-    assert_eq!(gizmo.segments.len(), 2);
-    assert!(gizmo.segments.iter().all(|line| line.from == Vec3::X));
-    assert_eq!(gizmo.segments[0].to, Vec3::new(1.0, 2.0, 0.0));
-    assert_eq!(gizmo.segments[1].to, Vec3::new(1.0, 0.0, 3.0));
+    assert_eq!(gizmo.shapes.len(), 2);
+    assert!(
+        gizmo
+            .shapes
+            .iter()
+            .all(|shape| matches!(shape, ToolShape::Line { from, .. } if *from == Vec3::X.to_array()))
+    );
+    assert!(matches!(gizmo.shapes[0], ToolShape::Line { to, .. } if to == [1.0, 2.0, 0.0]));
+    assert!(matches!(gizmo.shapes[1], ToolShape::Line { to, .. } if to == [1.0, 0.0, 3.0]));
     assert_eq!(handle(&gizmo, "Positions[1]").at, Vec3::new(1.0, 0.0, 3.0));
 }
 
@@ -46,7 +52,7 @@ fn positions_turn_with_the_node_and_a_drag_gives_them_back_in_its_space() {
 fn an_emitter_with_no_list_offers_nothing_to_drag() {
     let gizmo = gizmo::of(EMITTER, &Fields::default(), at(Vec3::X)).unwrap();
     assert!(gizmo.handles.is_empty());
-    assert!(gizmo.segments.is_empty());
+    assert!(gizmo.shapes.is_empty());
 }
 
 #[test]

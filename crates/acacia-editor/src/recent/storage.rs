@@ -1,8 +1,11 @@
 use std::path::Path;
 
+use acacia_project::manifest::{
+    ProjectDirectoryStatus, dedupe_preserving_order, prepend_recent_unique, validate_project_directory,
+};
 use serde::{Deserialize, Serialize};
 
-use super::{MAX_RECENTS, RecentProjectEntry, RecentProjectStatus};
+use super::{MAX_RECENTS, RecentProjectEntry};
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(super) struct RecentProjectsFile {
@@ -14,25 +17,23 @@ pub(super) fn load_recent_projects_from_path(path: &Path) -> Vec<RecentProjectEn
     std::fs::read_to_string(path)
         .ok()
         .and_then(|content| toml::from_str::<RecentProjectsFile>(&content).ok())
-        .map(|file| normalize_entries(file.projects))
+        .map(|file| dedupe_preserving_order(file.projects, Some(MAX_RECENTS), |entry| entry.path.clone()))
         .unwrap_or_default()
 }
 
 pub(super) fn record_recent_project_at_path(path: &Path, name: &str, project_dir: &Path) -> std::io::Result<()> {
     let canonical_dir = project_dir.canonicalize()?;
     let project_path = canonical_dir.display().to_string();
-    let mut projects = load_recent_projects_from_path(path)
-        .into_iter()
-        .filter(|entry| entry.path != project_path)
-        .collect::<Vec<_>>();
-    projects.insert(
-        0,
+    let mut projects = load_recent_projects_from_path(path);
+    prepend_recent_unique(
+        &mut projects,
         RecentProjectEntry {
             name: name.to_string(),
             path: project_path,
         },
+        MAX_RECENTS,
+        |existing, inserted| existing.path == inserted.path,
     );
-    projects.truncate(MAX_RECENTS);
 
     write_recent_projects_to_path(path, projects)
 }
@@ -59,7 +60,7 @@ pub(super) fn remove_recent_project_at_path(path: &Path, project_dir: &Path) -> 
 pub(super) fn prune_unavailable_recent_projects_at_path(path: &Path) -> std::io::Result<Vec<RecentProjectEntry>> {
     let projects = load_recent_projects_from_path(path)
         .into_iter()
-        .filter(|entry| validate_recent_project_at_path(Path::new(&entry.path)) == RecentProjectStatus::Valid)
+        .filter(|entry| validate_project_directory(Path::new(&entry.path)) == ProjectDirectoryStatus::Valid)
         .collect::<Vec<_>>();
     write_recent_projects_to_path(path, projects.clone())?;
     Ok(projects)
@@ -74,21 +75,6 @@ pub(super) fn write_recent_projects_to_path(path: &Path, projects: Vec<RecentPro
     std::fs::write(path, content)
 }
 
-pub(super) fn validate_recent_project_at_path(project_dir: &Path) -> RecentProjectStatus {
-    if !project_dir.is_dir() {
-        return RecentProjectStatus::DirectoryMissing;
-    }
-
-    if !project_dir.join("acacia.toml").is_file() {
-        return RecentProjectStatus::ManifestMissing;
-    }
-
-    match acacia_project::manifest::ProjectManifest::load(project_dir) {
-        Ok(_) => RecentProjectStatus::Valid,
-        Err(_) => RecentProjectStatus::ManifestInvalid,
-    }
-}
-
 fn removable_project_paths(project_dir: &Path) -> Vec<String> {
     let mut paths = Vec::new();
     paths.push(project_dir.display().to_string());
@@ -99,23 +85,6 @@ fn removable_project_paths(project_dir: &Path) -> Vec<String> {
         }
     }
     paths
-}
-
-fn normalize_entries(projects: Vec<RecentProjectEntry>) -> Vec<RecentProjectEntry> {
-    let mut normalized = Vec::new();
-    for project in projects {
-        if normalized
-            .iter()
-            .any(|entry: &RecentProjectEntry| entry.path == project.path)
-        {
-            continue;
-        }
-        normalized.push(project);
-        if normalized.len() == MAX_RECENTS {
-            break;
-        }
-    }
-    normalized
 }
 
 #[cfg(test)]

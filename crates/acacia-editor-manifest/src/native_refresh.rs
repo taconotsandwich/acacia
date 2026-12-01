@@ -11,8 +11,6 @@ use acacia_script_manifest::{SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
 use super::native_manifest;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 
-const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
-
 /// What a [`refresh_native_script_manifest`] call did.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativeScriptManifestRefresh {
@@ -45,7 +43,7 @@ pub fn refresh_native_script_manifest(project_root: &Path) -> Result<NativeScrip
             ));
         }
     };
-    let scripts_dir = project_root.join(SCRIPTS_DIR);
+    let scripts_dir = acacia_paths::editor_scripts_native_dir(project_root);
     // Only crates declare scripts; a built library has none.
     let crates = manifest
         .native_plugins
@@ -114,8 +112,8 @@ pub fn refresh_native_script_manifest(project_root: &Path) -> Result<NativeScrip
 
 fn remove_stale_manifest(scripts_dir: &Path) -> Result<(), String> {
     for (file_name, kind) in [
-        (native_manifest::FILE_NAME, "behavior"),
-        (native_manifest::DATA_FILE_NAME, "data"),
+        (acacia_api_manifest::NATIVE_BEHAVIOR_MANIFEST_FILE, "behavior"),
+        (acacia_api_manifest::NATIVE_DATA_MANIFEST_FILE, "data"),
     ] {
         let path = scripts_dir.join(file_name);
         match std::fs::remove_file(&path) {

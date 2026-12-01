@@ -2,7 +2,7 @@ use crate::host::NavBakeRequest;
 use crate::session::{EditorJobId, EditorSession};
 use crate::state::EditorPanelSnapshot;
 use acacia_editor_protocol::routes::PackageRoute;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 pub struct PackageRouteHandler {
     pub package: &'static str,
@@ -62,6 +62,37 @@ pub trait LiveRouteServices {
     /// Tell the editor code about a change by its event's wire kind. `false`
     /// for a kind no package raises.
     fn raise_event(&self, kind: &str) -> bool;
+}
+
+impl dyn LiveRouteServices + '_ {
+    /// Forward a managed-tool query `callback` through `self`, refreshing the
+    /// viewport afterwards when `request_frame` is true.
+    pub fn query_managed_tool(
+        &self,
+        callback: &str,
+        request: &EditorHostRequest,
+        request_frame: bool,
+    ) -> EditorHostResponse {
+        match self.managed_tool_query(callback, request) {
+            Ok(value) => {
+                if request_frame {
+                    self.request_viewport_frame();
+                }
+                EditorHostResponse::success(Some(value))
+            }
+            Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
+        }
+    }
+
+    /// Raise a package wire event `kind`, optionally requesting a viewport
+    /// frame, and acknowledge the notification.
+    pub fn notify_tool_event(&self, kind: &str, request_frame: bool) -> EditorHostResponse {
+        self.raise_event(kind);
+        if request_frame {
+            self.request_viewport_frame();
+        }
+        EditorHostResponse::success(None)
+    }
 }
 
 /// A package's routes as a running editor answers them, with its live

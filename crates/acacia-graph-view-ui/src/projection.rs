@@ -221,14 +221,13 @@ pub(crate) fn key(id: GraphViewElementId) -> UiSelectionKey {
     UiSelectionKey::Text(value)
 }
 
-pub(crate) fn screen_point(point: [f32; 2], state: &GraphViewState) -> [f32; 2] {
-    [
-        point[0] * state.zoom() + state.pan()[0],
-        point[1] * state.zoom() + state.pan()[1] + TOP_BAR_HEIGHT,
-    ]
-}
+pub(crate) const PORT_METRICS: acacia_graph_view::geometry::GraphNodeBoxMetrics =
+    acacia_graph_view::geometry::GraphNodeBoxMetrics::new(
+        NODE_HEADER_HEIGHT,
+        NODE_HEADER_HEIGHT + 0.5 * PORT_ROW_HEIGHT,
+        PORT_ROW_HEIGHT,
+    );
 
 pub(crate) fn screen_position_size(position: [f32; 2], size: [f32; 2], state: &GraphViewState) -> [f32; 4] {
-    let point = screen_point(position, state);
-    [point[0], point[1], size[0] * state.zoom(), size[1] * state.zoom()]
+    state.canvas_transform(TOP_BAR_HEIGHT).screen_rect(position, size)
 }

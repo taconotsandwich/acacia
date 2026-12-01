@@ -1,14 +1,13 @@
 //! The audio window: the hub that creates the package's documents and the
 //! deck that shows them.
 
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use acacia_audio_authoring_editor::{delivery, event, sync};
 use acacia_audio_media_editor::media;
 use acacia_audio_mixer_editor::mixer::AudioMixerWindow;
 use acacia_audio_monitor_editor::{live, remote};
-use acacia_audio_session_editor::document::{self, DocumentDeck, create_asset};
+use acacia_audio_session_editor::document::{self, DocumentDeck};
 use acacia_audio_session_editor::live::{LiveLink, LiveStatus};
 use acacia_audio_spatial_editor::spatial;
 
@@ -78,8 +77,8 @@ impl EditorWindow for AudioWindow {
     }
 
     fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
-        let gui = self.gui.clone().ok_or("The audio window has no GUI")?;
-        self.deck.open_asset(&gui, asset, path)
+        self.deck
+            .open_asset_for(self.gui.as_ref(), "The audio window has no GUI", asset, path)
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
@@ -91,9 +90,7 @@ impl EditorWindow for AudioWindow {
     }
 
     fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_changes()?;
-        window.properties_mut()?.has_unsaved_changes = self.deck.is_dirty();
-        Ok(())
+        self.deck.save_and_mark(window)
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
@@ -121,8 +118,7 @@ impl AudioWindow {
         template: fn(&str) -> String,
     ) -> Result<(), String> {
         let name = self.new_name.trim().to_string();
-        let (id, path) = create_asset(&name, &template(&name), label)?;
-        self.deck.open_asset(gui, &id, &path)
+        self.deck.create_and_open(gui, &name, &template(&name), label)
     }
 }
 
@@ -166,7 +162,7 @@ fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
 
 /// A hub button that opens the window `W`, or brings it forward.
 fn hub_opens<W: EditorWindow>(gui: &EditorGui<AudioWindow>, id: &str) -> Result<(), String> {
-    hub_button(gui, id, |_, _| EditorWindows::open::<W>().map(|_| ()))
+    DocumentDeck::on_open_window::<AudioWindow, W>(gui, id, HUB_STATUS)
 }
 
 /// A hub button whose failure shows in the hub's status line.
@@ -175,15 +171,5 @@ fn hub_button(
     id: &str,
     run: fn(&mut AudioWindow, &EditorGui<AudioWindow>) -> Result<(), String>,
 ) -> Result<(), String> {
-    gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        let message = run(window, gui).err().unwrap_or_default();
-        let presentation = gui.presentation()?;
-        if let Some(status) = presentation.find_element(HUB_STATUS)? {
-            presentation.set_text(status, &message)?;
-        }
-        Ok(())
-    })
+    DocumentDeck::on_hub_button(gui, id, HUB_STATUS, run)
 }

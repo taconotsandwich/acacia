@@ -13,10 +13,10 @@ use glam::Vec3;
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
-    ViewportViewMode,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
 use acacia_editor_host::world_view::{FrameOverride, WorldView};
+use acacia_editor_protocol::viewport::{ToolShape, ToolView};
 
 macro_rules! drive_world_view {
     ($view:expr, $body:expr) => {{

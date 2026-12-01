@@ -6,6 +6,7 @@ pub mod assets;
 pub mod build;
 pub mod callback;
 pub mod events;
+pub mod field_path;
 pub mod routes;
 pub mod startup;
 pub mod viewport;
@@ -41,6 +42,16 @@ pub fn install_editor_registry(registry: EditorRegistry) {
         EDITOR_REGISTRY.set(registry).is_ok(),
         "editor registry is already installed"
     );
+}
+
+/// Install an [`EditorRegistry`] built by `build` once per process if none is
+/// installed yet.
+pub fn ensure_editor_registry_with(build: impl FnOnce(&mut EditorRegistry)) {
+    EDITOR_REGISTRY.get_or_init(|| {
+        let mut registry = EditorRegistry::default();
+        build(&mut registry);
+        registry
+    });
 }
 
 pub fn editor_registry() -> &'static EditorRegistry {
@@ -313,13 +324,19 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
         r#"{"value":null,"error":{"kind":"HostFailure","message":"Failed to encode editor response."},"message":"","refreshHints":[]}"#.to_string()
     })
 }
+
+/// Joins non-empty provider or callback failure messages with newlines.
+pub fn join_failures(failures: Vec<String>) -> Result<(), String> {
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("\n"))
+    }
+}
+
 pub mod agentic;
 
 #[cfg(test)]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let registry = EditorRegistry::default();
-        install_editor_registry(registry);
-    });
+    ensure_editor_registry_with(|_| {});
 }

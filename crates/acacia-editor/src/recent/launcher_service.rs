@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use acacia_project::manifest::ProjectManifest;
+use acacia_project::manifest::{
+    ProjectDirectoryStatus, ProjectManifest, ProjectPathError, normalize_project_dir_input, validate_project_directory,
+};
 
 use crate::{
     file_stamp::{FileStamp, read_if_changed},
@@ -12,17 +14,9 @@ use super::{
     RecentProjectEntry,
     storage::{
         load_recent_projects_from_path, prune_unavailable_recent_projects_at_path, record_recent_project_at_path,
-        remove_recent_project_at_path, validate_recent_project_at_path, write_recent_projects_to_path,
+        remove_recent_project_at_path, write_recent_projects_to_path,
     },
 };
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum RecentProjectStatus {
-    Valid,
-    DirectoryMissing,
-    ManifestMissing,
-    ManifestInvalid,
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LauncherProjectAction {
@@ -104,7 +98,7 @@ impl LauncherService {
         read_if_changed(path, stamp, load_recent_projects_from_path)
     }
 
-    pub fn validate_project_path(&self, path: impl AsRef<Path>) -> RecentProjectStatus {
+    pub fn validate_project_path(&self, path: impl AsRef<Path>) -> ProjectDirectoryStatus {
         validate_project_path(path)
     }
 
@@ -248,21 +242,10 @@ impl LauncherService {
 }
 
 fn launcher_project_dir(path: &Path) -> Result<PathBuf, LauncherServiceError> {
-    if path.as_os_str().is_empty() {
-        return Err(LauncherServiceError::EmptyPath);
-    }
-
-    if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
-        let parent = path
-            .parent()
-            .ok_or_else(|| LauncherServiceError::InvalidPath(path.display().to_string()))?;
-        if parent.as_os_str().is_empty() {
-            return Err(LauncherServiceError::InvalidPath(path.display().to_string()));
-        }
-        return Ok(parent.to_path_buf());
-    }
-
-    Ok(path.to_path_buf())
+    normalize_project_dir_input(path).map_err(|error| match error {
+        ProjectPathError::Empty => LauncherServiceError::EmptyPath,
+        ProjectPathError::Invalid => LauncherServiceError::InvalidPath(path.display().to_string()),
+    })
 }
 
 #[cfg(test)]
@@ -274,9 +257,9 @@ mod tests;
 /// The check reads only `path` and the disk, so the snapshot query path can run
 /// it with no editor session behind it. [`LauncherService::validate_project_path`]
 /// is the same call.
-pub fn validate_project_path(path: impl AsRef<Path>) -> RecentProjectStatus {
+pub fn validate_project_path(path: impl AsRef<Path>) -> ProjectDirectoryStatus {
     let Ok(project_dir) = launcher_project_dir(path.as_ref()) else {
-        return RecentProjectStatus::DirectoryMissing;
+        return ProjectDirectoryStatus::DirectoryMissing;
     };
-    validate_recent_project_at_path(&project_dir)
+    validate_project_directory(&project_dir)
 }

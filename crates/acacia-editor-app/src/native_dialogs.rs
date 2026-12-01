@@ -1,13 +1,6 @@
-use std::{
-    future::Future,
-    path::PathBuf,
-    pin::Pin,
-    sync::Mutex,
-    task::{Context, Poll},
-};
+use std::path::PathBuf;
 
 use acacia_app::{App, FrameDemand};
-use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
     activity_actions::TraceExport,
@@ -18,7 +11,7 @@ use acacia_editor_host::{
     session_thread::SessionHandle,
 };
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCloseRequests, WindowCommands, native_dialogs::ActiveNativeDialog};
 
 mod projects;
 mod rebuild;
@@ -50,9 +43,7 @@ enum DialogResponse {
     Rebuild(RebuildDecision),
 }
 
-#[derive(Default)]
-struct NativeDialogs(Mutex<Option<PendingDialog>>);
-impl Resource for NativeDialogs {}
+type NativeDialogs = ActiveNativeDialog<PendingDialog>;
 
 pub fn install(app: &mut App) {
     app.add_resource(EditorPlatform {
@@ -81,11 +72,11 @@ fn update(world: &mut World) {
     // The editor script reads what a dialog answer or a request changed on the
     // next frame, so either one asks for it.
     let mut changed = false;
-    let mut pending = world.resource_mut::<NativeDialogs>().0.get_mut().unwrap().take();
+    let mut pending = world.resource_mut::<NativeDialogs>().take();
     if let Some(dialog) = &mut pending {
         // The answer arrives on another thread; it wakes the host for the
         // frame that takes it in.
-        if let Poll::Ready(response) = dialog.future.as_mut().poll(&mut Context::from_waker(&demand.waker())) {
+        if let Some(response) = dialog.dialog.poll(&demand) {
             changed = true;
             let dialog = pending.take().unwrap();
             match (dialog.kind, response) {
@@ -245,7 +236,7 @@ fn update(world: &mut World) {
         };
     }
     world.resource_mut::<EditorPlatform>().dialog_open = pending.is_some();
-    *world.resource_mut::<NativeDialogs>().0.get_mut().unwrap() = pending;
+    world.resource_mut::<NativeDialogs>().set(pending);
     if changed {
         demand.request_frame();
     }

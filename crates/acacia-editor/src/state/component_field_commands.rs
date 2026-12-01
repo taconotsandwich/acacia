@@ -8,27 +8,29 @@ use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_to_range;
 use super::field_path::{
-    ComponentArrayOp, FieldPathSeg, array_at_path, default_value_for_type, parse_field_path, resolve_leaf_type,
-    set_field_path_value,
+    ComponentArrayOp, array_at_path, default_value_for_type, resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
-use super::{EditorState, EditorStateError};
+use super::reference_field_commands::ReferenceFieldOwner;
+use super::{EditorState, EditorStateError, Node};
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 impl EditorState {
+    pub(super) fn selected_node_id_or_warn(&mut self, message: &str) -> Result<String, EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(message, "inspector"));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        Ok(self.selected_node_id.clone())
+    }
+
     pub fn set_selected_node_component_field(
         &mut self,
         component: &str,
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before editing components.",
-                "inspector",
-            ));
-            return Err(EditorStateError::NoSelectedNode);
-        }
-        let node_id = self.selected_node_id.clone();
+        let node_id = self.selected_node_id_or_warn("Select a node before editing components.")?;
         self.set_node_component_field(&node_id, component, field, value)
     }
 
@@ -103,13 +105,7 @@ impl EditorState {
             return self.set_instance_override_field(&meta, component, field, text);
         }
 
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let index = self.resolve_world_node_index(node_id)?;
 
         let parsed = {
             let descriptor = self
@@ -150,16 +146,25 @@ impl EditorState {
         if let Some(stored) = next_node.components.get(component) {
             validate_tags(Path::new(&self.project_path), component, stored)?;
         }
-        next_node.refresh_inspector_fields();
+        self.commit_world_owner_field_edit(index, next_node, component, field)
+    }
 
+    pub(super) fn commit_world_owner_field_edit(
+        &mut self,
+        index: usize,
+        mut next_node: Node,
+        owner: &str,
+        field: &str,
+    ) -> Result<(), EditorStateError> {
+        next_node.refresh_inspector_fields();
         let label_name = self.nodes[index].label_for_status();
         let mut after = self.current_world_state();
         after.nodes[index] = next_node;
-        after.viewport_status = format!("Edited {label_name} {component}.");
+        after.viewport_status = format!("Edited {label_name} {owner}.");
 
         self.execute_command(EditorCommand::World {
             transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {component}.{field}"),
+            label: format!("Edit {label_name} {owner}.{field}"),
             before: self.current_world_state(),
             after,
         });
@@ -176,14 +181,7 @@ impl EditorState {
         path: &str,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
-        if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before editing components.",
-                "inspector",
-            ));
-            return Err(EditorStateError::NoSelectedNode);
-        }
-        let node_id = self.selected_node_id.clone();
+        let node_id = self.selected_node_id_or_warn("Select a node before editing components.")?;
         self.mutate_node_component_array(&node_id, component, path, op)
     }
 
@@ -247,58 +245,41 @@ impl EditorState {
                 "array editing on node instances is not supported yet",
             ));
         }
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
+        let index = self.resolve_world_node_index(node_id)?;
 
         let mut next_node = self.nodes[index].clone();
         {
             let table = ensure_component_table(&mut next_node.components, component);
             let array = array_at_path(table, &segments)
                 .map_err(|message| invalid_component_input(component, path, "", message))?;
-            match op {
-                ComponentArrayOp::Insert => array.push(default_value_for_type(&element_ty)),
-                ComponentArrayOp::Remove(i) => {
-                    if i >= array.len() {
-                        return Err(invalid_component_input(
-                            component,
-                            path,
-                            "",
-                            "array index out of bounds",
-                        ));
-                    }
-                    array.remove(i);
-                }
-                ComponentArrayOp::Move { from, to } => {
-                    if from >= array.len() || to >= array.len() {
-                        return Err(invalid_component_input(
-                            component,
-                            path,
-                            "",
-                            "array index out of bounds",
-                        ));
-                    }
-                    let value = array.remove(from);
-                    array.insert(to, value);
-                }
-            }
+            apply_owner_array_op(array, &element_ty, ReferenceFieldOwner::Component(component), path, op)?;
         }
-        next_node.refresh_inspector_fields();
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.viewport_status = format!("Edited {label_name} {component}.");
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} {component}.{path}"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.commit_world_owner_field_edit(index, next_node, component, path)
     }
+}
+
+pub(super) fn apply_owner_array_op(
+    array: &mut Vec<acacia_binary::Value>,
+    element_ty: &FieldType,
+    owner: ReferenceFieldOwner<'_>,
+    path: &str,
+    op: ComponentArrayOp,
+) -> Result<(), EditorStateError> {
+    match op {
+        ComponentArrayOp::Insert => array.push(default_value_for_type(element_ty)),
+        ComponentArrayOp::Remove(i) => {
+            if i >= array.len() {
+                return Err(owner.invalid(path, "", "array index out of bounds"));
+            }
+            array.remove(i);
+        }
+        ComponentArrayOp::Move { from, to } => {
+            if from >= array.len() || to >= array.len() {
+                return Err(owner.invalid(path, "", "array index out of bounds"));
+            }
+            let value = array.remove(from);
+            array.insert(to, value);
+        }
+    }
+    Ok(())
 }

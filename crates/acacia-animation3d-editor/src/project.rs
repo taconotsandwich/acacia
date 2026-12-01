@@ -7,6 +7,7 @@ use acacia_editor::project::EditorProjectError;
 
 mod animation;
 mod clip_preview;
+mod draft;
 mod montage;
 mod motion_database;
 pub(crate) mod registration;

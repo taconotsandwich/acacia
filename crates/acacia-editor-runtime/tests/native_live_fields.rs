@@ -5,10 +5,7 @@ use acacia_node::NodeFile;
 use acacia_script_rs::{Awake, ScriptCtx, Start, Update, script};
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
 
 #[script]

@@ -3,6 +3,7 @@
 //! follows the pointer as a preview and is written on release, because an
 //! undo group cannot span pointer events.
 
+use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse, editor_tool};
 use glam::Vec3;
 
@@ -110,18 +111,20 @@ impl EditorTool for SpatialTool {
         let Some(selected) = scene::selected()? else {
             return Ok(());
         };
-        let mut segments: Vec<Segment> = Vec::new();
+        let mut handle_segments: Vec<Segment> = Vec::new();
         for gizmo in self.gizmos(&selected) {
-            segments.extend(gizmo.segments);
+            for shape in gizmo.shapes {
+                draw_shape(draw, shape)?;
+            }
             for handle in gizmo.handles {
-                cross(handle.at, self.eye, HANDLE_COLOR, &mut segments);
+                cross(handle.at, self.eye, HANDLE_COLOR, &mut handle_segments);
             }
         }
         let holds_source = |attached: &scene::Attached| attached.component == source::SOURCE;
         if selected.attached.iter().any(holds_source) {
-            segments.extend(paths::from_source(selected.pose.position)?);
+            handle_segments.extend(paths::from_source(selected.pose.position)?);
         }
-        for segment in segments {
+        for segment in handle_segments {
             draw.line(segment.from.to_array(), segment.to.to_array(), segment.color, true)?;
         }
         Ok(())
@@ -130,5 +133,45 @@ impl EditorTool for SpatialTool {
     fn on_will_be_deactivated(&mut self) -> Result<(), String> {
         self.grab = None;
         Ok(())
+    }
+}
+
+fn draw_shape(draw: &mut ToolDrawContext, shape: ToolShape) -> Result<(), String> {
+    match shape {
+        ToolShape::Line {
+            from,
+            to,
+            color,
+            overlay,
+        } => draw.line(from, to, color, overlay),
+        ToolShape::WireBox {
+            center,
+            rotation: Some(rotation),
+            size,
+            color,
+            overlay,
+        } => draw.oriented_wire_box(center, rotation, size, color, overlay),
+        ToolShape::WireBox {
+            center,
+            rotation: None,
+            size,
+            color,
+            overlay,
+        } => draw.wire_box(center, size, color, overlay),
+        ToolShape::WireSphere {
+            center,
+            rotation,
+            radius,
+            color,
+            overlay,
+        } => draw.wire_sphere(center, rotation, radius, color, overlay),
+        ToolShape::WireDisc {
+            center,
+            normal,
+            radius,
+            color,
+            overlay,
+        } => draw.wire_disc(center, normal, radius, color, overlay),
+        _ => Ok(()),
     }
 }

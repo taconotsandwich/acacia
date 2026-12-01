@@ -243,47 +243,47 @@ impl ScriptManifestJson {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FieldKind {
     /// `bool`.
-    Bool,
+    Bool = 0,
     /// `i8`.
-    I8,
+    I8 = 1,
     /// `i16`.
-    I16,
+    I16 = 2,
     /// `i32`.
-    I32,
+    I32 = 3,
     /// `i64`.
-    I64,
+    I64 = 4,
     /// `u8`.
-    U8,
+    U8 = 5,
     /// `u16`.
-    U16,
+    U16 = 6,
     /// `u32`.
-    U32,
+    U32 = 7,
     /// `u64`.
-    U64,
+    U64 = 8,
     /// `f32`.
-    F32,
+    F32 = 9,
     /// `f64`.
-    F64,
+    F64 = 10,
     /// `char`.
-    Char,
+    Char = 11,
     /// A UTF-8 string.
-    String,
+    String = 12,
     /// A two-component vector.
-    Vec2,
+    Vec2 = 13,
     /// A three-component vector.
-    Vec3,
+    Vec3 = 14,
     /// A four-component vector.
-    Vec4,
+    Vec4 = 15,
     /// A quaternion.
-    Quat,
+    Quat = 16,
     /// A reference to another node.
-    NodeRef,
+    NodeRef = 17,
     /// A reference to an asset of the field's declared asset type.
-    AssetRef,
+    AssetRef = 18,
     /// A `#[serializable]` struct, its members in [`FieldJson::fields`].
-    Table,
+    Table = 19,
     /// A `#[serializable]` unit enum, its members in [`FieldJson::variants`].
-    Enum,
+    Enum = 20,
 }
 
 impl FieldKind {

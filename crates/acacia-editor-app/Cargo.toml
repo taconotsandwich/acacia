@@ -80,7 +80,7 @@ acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-ui-style = { path = "../acacia-ui-style" }
-acacia-window = { path = "../acacia-window" }
+acacia-window = { path = "../acacia-window", features = ["editor-native-dialogs"] }
 rfd = "=0.17.2"
 opener = { version = "=0.9.0", features = ["reveal"] }
 toml = { workspace = true }

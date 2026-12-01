@@ -1,9 +1,10 @@
 use crate::{
-    EditorContext, EditorGui, UiAction,
+    EditorContext, EditorGui,
     gui::{GuiOwner, GuiState, Surface},
     session::catch_callback,
 };
 use acacia_script_rs::editor::EditorDeclaration;
+use acacia_ui_api::presentation::UiActionEvent;
 use std::{cell::RefCell, rc::Rc};
 
 mod registry;
@@ -59,7 +60,7 @@ pub trait PanelInstance {
     fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String>;
     fn visible(&self) -> bool;
     fn leave(&mut self) -> Result<(), String>;
-    fn action(&mut self, action: UiAction<'_>) -> Result<(), String>;
+    fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String>;
     fn clear(&mut self);
 }
 
@@ -87,7 +88,7 @@ impl<T: EditorOverlay> PanelInstance for Overlay<T> {
     fn leave(&mut self) -> Result<(), String> {
         self.value.on_will_be_destroyed()
     }
-    fn action(&mut self, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui
             .as_ref()
             .ok_or("The overlay has no GUI")?
@@ -112,7 +113,7 @@ impl<T: SettingsPage> PanelInstance for Page<T> {
     fn leave(&mut self) -> Result<(), String> {
         self.value.on_deactivate()
     }
-    fn action(&mut self, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui
             .as_ref()
             .ok_or("The settings page has no GUI")?

@@ -12,14 +12,7 @@ use acacia_editor::session::{EditorCommandResult, EditorSession};
 /// How far past the last trajectory time a new one looks.
 const TRAJECTORY_STEP: f32 = 0.2;
 
-fn number(value: &str) -> Result<f32, String> {
-    value
-        .trim()
-        .parse::<f32>()
-        .ok()
-        .filter(|value| value.is_finite())
-        .ok_or_else(|| "Enter a finite number.".into())
-}
+use super::super::parse_finite_f32 as number;
 
 fn weight<'a>(weights: &'a mut FeatureWeights, id: &str) -> Option<&'a mut f32> {
     Some(match id {

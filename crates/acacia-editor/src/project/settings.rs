@@ -5,7 +5,8 @@ use acacia_app::{PlayerConfig, SettingsFieldDef, SettingsFieldType, SettingsProv
 use crate::settings_fields::{
     default_settings_value, indexed_csv_len, normalize_scalar_value, parse_qualified_field_key, settings_field_at,
 };
-use crate::state::{ComponentArrayOp, EditorState, FieldPathSeg, parse_field_path};
+use crate::state::{ComponentArrayOp, EditorState};
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 
 use super::document_edit::{DocumentEditOp, apply_document_edit, array_len};
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};

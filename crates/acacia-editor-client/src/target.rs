@@ -1,6 +1,6 @@
 use crate::EditorClient;
+use acacia_editor_protocol::agentic::{sessions_dir, SessionRegistration};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -27,24 +27,25 @@ pub struct Target {
 }
 
 impl Target {
-    pub(crate) fn validate(&self, value: &Value) -> Result<(), String> {
-        if value["mode"] != self.mode.as_str() {
+    pub(crate) fn validate(&self, record: &SessionRegistration) -> Result<(), String> {
+        if record.mode != self.mode.as_str() {
             return Err(format!(
-                "Expected a {} host; endpoint reports {}",
+                "Expected a {} host; endpoint reports {:?}",
                 self.mode.as_str(),
-                value["mode"]
+                record.mode
             ));
         }
         if let Some(expected) = &self.session {
-            if value["session"].as_str() != Some(expected) {
+            if record.session != *expected {
                 return Err("The selected editor session changed; select its new identity explicitly".into());
             }
         }
         if let Some(project) = &self.project {
-            let actual = value["project"]
-                .as_str()
+            let actual = record
+                .project
+                .as_deref()
                 .ok_or("The selected session has no open project")?;
-            if canonical(project)? != canonical(Path::new(actual))? {
+            if canonical(project)? != canonical(actual)? {
                 return Err("The selected editor session has a different project open".into());
             }
         }
@@ -83,7 +84,7 @@ pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, S
         .project
         .as_ref()
         .ok_or("Select an editor with --project or --socket")?;
-    let directory = project.join(".acacia/editor/sessions");
+    let directory = sessions_dir(project);
     let entries = match std::fs::read_dir(&directory) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -95,7 +96,7 @@ pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, S
         if path.extension().is_none_or(|ext| ext != "json") {
             continue;
         }
-        let record: Value = match std::fs::read(&path)
+        let record: SessionRegistration = match std::fs::read(&path)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         {
@@ -105,10 +106,10 @@ pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, S
         if target.validate(&record).is_err() {
             continue;
         }
-        let Some(socket) = record["socket"].as_str() else {
+        let Some(socket) = record.socket else {
             continue;
         };
-        let mut candidate = EditorClient::targeted(socket.into(), target.clone());
+        let mut candidate = EditorClient::targeted(socket, target.clone());
         if tokio::time::timeout(
             std::time::Duration::from_secs(2),
             candidate.invoke("agentic.session", serde_json::json!({})),

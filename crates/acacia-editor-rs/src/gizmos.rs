@@ -1,16 +1,16 @@
 use std::cell::{Cell, RefCell};
 
+use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
 use acacia_script_rs::{
     __private::{self, AuthoredScriptFields, Table, encode_table},
     editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
 };
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 pub use acacia_script_rs::editor::GizmoTarget;
 
 thread_local! {
-    static DRAWING: Cell<*const RefCell<Vec<Value>>> = const { Cell::new(std::ptr::null()) };
+    static DRAWING: Cell<*const RefCell<Vec<GizmoShape>>> = const { Cell::new(std::ptr::null()) };
 }
 
 pub struct EditorGizmos;
@@ -19,17 +19,29 @@ impl EditorGizmos {
     pub fn draw_line(from: [f32; 3], to: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
         finite(from)?;
         finite(to)?;
-        add(json!({"kind": "line", "from": from, "to": to, "color": color_or_white(color)?}))
+        add(GizmoShape::Line {
+            from,
+            to,
+            color: color_or_white(color)?,
+        })
     }
     pub fn draw_wire_cube(center: [f32; 3], size: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
         finite(center)?;
         finite(size)?;
-        add(json!({"kind": "wireCube", "center": center, "size": size, "color": color_or_white(color)?}))
+        add(GizmoShape::WireCube {
+            center,
+            size,
+            color: color_or_white(color)?,
+        })
     }
     pub fn draw_wire_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), String> {
         finite(center)?;
         finite([radius])?;
-        add(json!({"kind": "wireSphere", "center": center, "radius": radius, "color": color_or_white(color)?}))
+        add(GizmoShape::WireSphere {
+            center,
+            radius,
+            color: color_or_white(color)?,
+        })
     }
     /// A `size` box around `center` turned by `rotation`, a quaternion as
     /// x, y, z, w.
@@ -42,9 +54,12 @@ impl EditorGizmos {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite(size)?;
-        add(
-            json!({"kind": "wireBox", "center": center, "rotation": rotation, "size": size, "color": color_or_white(color)?}),
-        )
+        add(GizmoShape::WireBox {
+            center,
+            rotation,
+            size,
+            color: color_or_white(color)?,
+        })
     }
     /// A circle of `radius` around `center` in the plane facing `normal`.
     pub fn draw_wire_disc(
@@ -56,9 +71,12 @@ impl EditorGizmos {
         finite(center)?;
         non_zero(normal, "normal")?;
         finite([radius])?;
-        add(
-            json!({"kind": "wireDisc", "center": center, "normal": normal, "radius": radius, "color": color_or_white(color)?}),
-        )
+        add(GizmoShape::WireDisc {
+            center,
+            normal,
+            radius,
+            color: color_or_white(color)?,
+        })
     }
     /// A `size` rectangle around `center` in the local XY plane of
     /// `rotation`, facing its +Z.
@@ -71,14 +89,20 @@ impl EditorGizmos {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite(size)?;
-        add(
-            json!({"kind": "wireRect", "center": center, "rotation": rotation, "size": size, "color": color_or_white(color)?}),
-        )
+        add(GizmoShape::WireRect {
+            center,
+            rotation,
+            size,
+            color: color_or_white(color)?,
+        })
     }
     /// A marker of fixed screen size at `position`.
     pub fn draw_point(position: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
         finite(position)?;
-        add(json!({"kind": "point", "position": position, "color": color_or_white(color)?}))
+        add(GizmoShape::Point {
+            position,
+            color: color_or_white(color)?,
+        })
     }
 }
 
@@ -105,7 +129,7 @@ fn color_or_white(color: Option<[f32; 4]>) -> Result<[f32; 4], String> {
     Ok(color)
 }
 
-fn add(shape: Value) -> Result<(), String> {
+fn add(shape: GizmoShape) -> Result<(), String> {
     DRAWING.with(|drawing| {
         // SAFETY: Only collect() sets this pointer. Its private scope owns the
         // box on this thread and restores the previous pointer before dropping.
@@ -117,8 +141,8 @@ fn add(shape: Value) -> Result<(), String> {
 }
 
 struct DrawScope {
-    previous: *const RefCell<Vec<Value>>,
-    drawing: Box<RefCell<Vec<Value>>>,
+    previous: *const RefCell<Vec<GizmoShape>>,
+    drawing: Box<RefCell<Vec<GizmoShape>>>,
 }
 impl Drop for DrawScope {
     fn drop(&mut self) {
@@ -126,8 +150,8 @@ impl Drop for DrawScope {
     }
 }
 
-fn collect(draw: impl FnOnce() -> Result<(), String>) -> Result<Vec<Value>, String> {
-    let drawing = Box::<RefCell<Vec<Value>>>::default();
+fn collect(draw: impl FnOnce() -> Result<(), String>) -> Result<Vec<GizmoShape>, String> {
+    let drawing = Box::<RefCell<Vec<GizmoShape>>>::default();
     let previous = DRAWING.with(|slot| slot.replace(&*drawing));
     let scope = DrawScope { previous, drawing };
     super::session::catch_callback(|| {
@@ -137,31 +161,8 @@ fn collect(draw: impl FnOnce() -> Result<(), String>) -> Result<Vec<Value>, Stri
     Ok(scope.drawing.take())
 }
 
-#[derive(Deserialize)]
-struct Batch {
-    component: String,
-    targets: Vec<Target>,
-    runs: Vec<Run>,
-}
-#[derive(Deserialize)]
-struct Target {
-    node: String,
-    selected: bool,
-    position: [f32; 3],
-    rotation: [f32; 4],
-    scale: [f32; 3],
-    fields: Value,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Run {
-    type_name: String,
-    method: String,
-    targets: Vec<usize>,
-}
-
 pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Value) -> Result<Value, String> {
-    let batch: Batch = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+    let batch: GizmoBatch = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
     let mut shapes = Vec::new();
     let mut errors = Vec::new();
     for run in batch.runs {
@@ -219,7 +220,7 @@ pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Valu
             }
         }
     }
-    Ok(json!({"shapes": shapes, "errors": errors}))
+    serde_json::to_value(GizmoBatchResult { shapes, errors }).map_err(|error| error.to_string())
 }
 
 fn fields(value: &Value) -> Result<AuthoredScriptFields, String> {

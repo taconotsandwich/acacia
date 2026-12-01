@@ -8,14 +8,14 @@ publish = false
 name = "acacia_script_manifest"
 path = "src/lib.rs"
 
+# The document and nothing else: no engine dependency, so a consumer that only
+# reads what an image published about its scripts links none of the script
+# runtime.
 [features]
 default = ["json"]
 std = ["serde/std"]
 json = ["std", "dep:acacia-scripting-tools", "dep:serde_json", "dep:thiserror"]
 
-# The document and nothing else: no engine dependency, so a consumer that only
-# reads what an image published about its scripts links none of the script
-# runtime.
 [dependencies]
 acacia-scripting-tools = { path = "../acacia-scripting-tools", optional = true }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }

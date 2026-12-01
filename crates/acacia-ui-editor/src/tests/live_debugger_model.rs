@@ -21,138 +21,189 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-#[derive(Debug)]
+type BackendJob = Box<dyn FnOnce(&mut RuntimePlayBackend, &str) + Send>;
+
+struct WorkerState {
+    tx: Option<std::sync::mpsc::Sender<BackendJob>>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
 struct HeadlessUiPlayBackend {
-    inner: RuntimePlayBackend,
-    hud_asset_id: String,
+    // Keep RuntimePlayBackend on one dedicated worker thread so this test backend remains Send
+    // even when workspace feature unification enables `acacia-editor-runtime/project-tests`.
+    state: std::sync::Mutex<WorkerState>,
+}
+
+impl std::fmt::Debug for HeadlessUiPlayBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HeadlessUiPlayBackend").finish_non_exhaustive()
+    }
+}
+
+impl Drop for HeadlessUiPlayBackend {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.state.lock() {
+            drop(guard.tx.take());
+            if let Some(handle) = guard.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
 }
 
 impl HeadlessUiPlayBackend {
     fn new(hud_asset_id: String) -> Self {
+        let (tx, rx) = std::sync::mpsc::channel::<BackendJob>();
+        let handle = std::thread::spawn(move || {
+            let mut inner = RuntimePlayBackend::new(&[]).with_linked_inspection_providers();
+            while let Ok(job) = rx.recv() {
+                job(&mut inner, &hud_asset_id);
+            }
+        });
         Self {
-            inner: RuntimePlayBackend::new(&[]).with_linked_inspection_providers(),
-            hud_asset_id,
+            state: std::sync::Mutex::new(WorkerState {
+                tx: Some(tx),
+                handle: Some(handle),
+            }),
         }
     }
+
+    fn call<R: Send + 'static>(&self, op: impl FnOnce(&mut RuntimePlayBackend, &str) -> R + Send + 'static) -> R {
+        let (reply_tx, reply_rx) = std::sync::mpsc::sync_channel(1);
+        let guard = self.state.lock().expect("headless UI play backend lock poisoned");
+        let tx = guard.tx.as_ref().expect("headless UI play backend already dropped");
+        tx.send(Box::new(move |inner, hud_asset_id| {
+            let _ = reply_tx.send(op(inner, hud_asset_id));
+        }))
+        .expect("headless UI play backend worker stopped");
+        drop(guard);
+        reply_rx.recv().expect("headless UI play backend reply dropped")
+    }
+}
+
+fn enter_headless_ui(
+    inner: &mut RuntimePlayBackend,
+    hud_asset_id: &str,
+    project_root: &Path,
+) -> Result<PlayStepResult, PlayError> {
+    let manifest_path = project_root.join("acacia.toml");
+    let orig_manifest = std::fs::read_to_string(&manifest_path)
+        .map_err(|err| PlayError::backend(format!("read acacia.toml: {err}")))?;
+    let mut doc: toml_edit::DocumentMut = orig_manifest
+        .parse()
+        .map_err(|err| PlayError::backend(format!("parse acacia.toml: {err}")))?;
+    doc["engine"]["packages"] = toml_edit::value(toml_edit::Array::new());
+    std::fs::write(&manifest_path, doc.to_string())
+        .map_err(|err| PlayError::backend(format!("write temp acacia.toml: {err}")))?;
+    let settings_dir = project_root.join("settings");
+    if settings_dir.exists() {
+        let _ = std::fs::remove_dir_all(&settings_dir);
+    }
+    let step_res = inner.enter(&minimal_world(), project_root);
+    let _ = std::fs::write(&manifest_path, orig_manifest);
+    let step = step_res?;
+    let play = inner.play_session_mut().ok_or(PlayError::NotActive)?;
+    let app = play.app_mut();
+    app.add_plugin(acacia_ui::UiPlugin);
+    let deserialize = app
+        .world
+        .resource::<NodeComponentRegistry>()
+        .get_by_name("UICanvas")
+        .ok_or_else(|| PlayError::backend("missing UICanvas descriptor"))?
+        .deserialize_fn
+        .clone();
+    let mut table = acacia_binary::Table::new();
+    table.insert("Document".into(), acacia_binary::Value::String(hud_asset_id.to_owned()));
+    table.insert(
+        "RenderMode".into(),
+        acacia_binary::Value::String("ScreenSpaceOverlay".into()),
+    );
+    table.insert(
+        "ReferenceResolution".into(),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(800.0),
+            acacia_binary::Value::Float(600.0),
+        ]),
+    );
+    table.insert("MatchWidthOrHeight".into(), acacia_binary::Value::Float(0.5));
+    table.insert("PixelsPerUnit".into(), acacia_binary::Value::Float(100.0));
+    table.insert(
+        "WorldSize".into(),
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Float(1.0), acacia_binary::Value::Float(1.0)]),
+    );
+    let asset_uuid =
+        Uuid::parse_str(hud_asset_id).map_err(|err| PlayError::backend(format!("invalid hud asset id: {err}")))?;
+    let asset_id = acacia_core::AssetId::from_uuid(asset_uuid);
+    let markup = std::fs::read_to_string(project_root.join("assets/ui/hud.html"))
+        .map_err(|err| PlayError::backend(format!("read hud markup: {err}")))?;
+    let authoring_manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
+        .map_err(|err| PlayError::backend(format!("ui authoring manifest: {err}")))?;
+    let compiled = acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", &markup, &authoring_manifest)
+        .map_err(|err| PlayError::backend(format!("compile hud.html: {err}")))?;
+    app.world
+        .resource_mut::<acacia_ui_mount::UiDocumentAssets>()
+        .insert(asset_id, compiled);
+    let entity = app.world.spawn();
+    app.world.assign_id(entity);
+    deserialize(&mut app.world, entity, &acacia_binary::Value::Table(table))
+        .map_err(|err| PlayError::backend(format!("headless UICanvas deserialize failed: {err}")))?;
+    Ok(step)
 }
 
 impl PlayModeBackend for HeadlessUiPlayBackend {
     fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
-        self.inner.set_viewport(viewport)
+        self.call(move |inner, _| inner.set_viewport(viewport))
     }
 
     fn enter(&mut self, _world: &NodeFile, project_root: &Path) -> Result<PlayStepResult, PlayError> {
-        let manifest_path = project_root.join("acacia.toml");
-        let orig_manifest = std::fs::read_to_string(&manifest_path)
-            .map_err(|err| PlayError::backend(format!("read acacia.toml: {err}")))?;
-        let mut doc: toml_edit::DocumentMut = orig_manifest
-            .parse()
-            .map_err(|err| PlayError::backend(format!("parse acacia.toml: {err}")))?;
-        doc["engine"]["packages"] = toml_edit::value(toml_edit::Array::new());
-        std::fs::write(&manifest_path, doc.to_string())
-            .map_err(|err| PlayError::backend(format!("write temp acacia.toml: {err}")))?;
-        let settings_dir = project_root.join("settings");
-        if settings_dir.exists() {
-            let _ = std::fs::remove_dir_all(&settings_dir);
-        }
-        let step_res = self.inner.enter(&minimal_world(), project_root);
-        let _ = std::fs::write(&manifest_path, orig_manifest);
-        let step = step_res?;
-        let play = self.inner.play_session_mut().ok_or(PlayError::NotActive)?;
-        let app = play.app_mut();
-        app.add_plugin(acacia_ui::UiPlugin);
-        let deserialize = app
-            .world
-            .resource::<NodeComponentRegistry>()
-            .get_by_name("UICanvas")
-            .ok_or_else(|| PlayError::backend("missing UICanvas descriptor"))?
-            .deserialize_fn
-            .clone();
-        let mut table = acacia_binary::Table::new();
-        table.insert(
-            "Document".into(),
-            acacia_binary::Value::String(self.hud_asset_id.clone()),
-        );
-        table.insert(
-            "RenderMode".into(),
-            acacia_binary::Value::String("ScreenSpaceOverlay".into()),
-        );
-        table.insert(
-            "ReferenceResolution".into(),
-            acacia_binary::Value::Array(vec![
-                acacia_binary::Value::Float(800.0),
-                acacia_binary::Value::Float(600.0),
-            ]),
-        );
-        table.insert("MatchWidthOrHeight".into(), acacia_binary::Value::Float(0.5));
-        table.insert("PixelsPerUnit".into(), acacia_binary::Value::Float(100.0));
-        table.insert(
-            "WorldSize".into(),
-            acacia_binary::Value::Array(vec![acacia_binary::Value::Float(1.0), acacia_binary::Value::Float(1.0)]),
-        );
-        let asset_uuid = Uuid::parse_str(&self.hud_asset_id)
-            .map_err(|err| PlayError::backend(format!("invalid hud asset id: {err}")))?;
-        let asset_id = acacia_core::AssetId::from_uuid(asset_uuid);
-        let markup = std::fs::read_to_string(project_root.join("assets/ui/hud.html"))
-            .map_err(|err| PlayError::backend(format!("read hud markup: {err}")))?;
-        let authoring_manifest = acacia_ui_compiler::assemble_authoring_manifest(&[])
-            .map_err(|err| PlayError::backend(format!("ui authoring manifest: {err}")))?;
-        let compiled = acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", &markup, &authoring_manifest)
-            .map_err(|err| PlayError::backend(format!("compile hud.html: {err}")))?;
-        app.world
-            .resource_mut::<acacia_ui_mount::UiDocumentAssets>()
-            .insert(asset_id, compiled);
-        let entity = app.world.spawn();
-        app.world.assign_id(entity);
-        deserialize(&mut app.world, entity, &acacia_binary::Value::Table(table))
-            .map_err(|err| PlayError::backend(format!("headless UICanvas deserialize failed: {err}")))?;
-        Ok(step)
+        let project_root = project_root.to_path_buf();
+        self.call(move |inner, hud_asset_id| enter_headless_ui(inner, hud_asset_id, &project_root))
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
-        self.inner.step(frames)
+        self.call(move |inner, _| inner.step(frames))
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
-        self.inner.exit()
+        self.call(|inner, _| inner.exit())
     }
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
-        self.inner.snapshot()
+        self.call(|inner, _| inner.snapshot())
     }
 
     fn inspection_session(&self) -> Option<PlaySessionId> {
-        self.inner.inspection_session()
+        self.call(|inner, _| inner.inspection_session())
     }
 
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.inner.inspect(request)
+        self.call(move |inner, _| inner.inspect(request))
     }
 
     fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
-        self.inner.inspection_command(request)
+        self.call(move |inner, _| inner.inspection_command(request))
     }
 
     fn is_active(&self) -> bool {
-        self.inner.is_active()
+        self.call(|inner, _| inner.is_active())
     }
 
     fn scripts_loaded(&self) -> bool {
-        self.inner.scripts_loaded()
+        self.call(|inner, _| inner.scripts_loaded())
     }
 }
 
 impl InspectionTransport for HeadlessUiPlayBackend {
     fn session(&self) -> Option<PlaySessionId> {
-        InspectionTransport::session(&self.inner)
+        self.call(|inner, _| InspectionTransport::session(inner))
     }
 
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
-        InspectionTransport::capture(&mut self.inner, request)
+        self.call(move |inner, _| InspectionTransport::capture(inner, request))
     }
 
     fn command(&mut self, request: InspectionRequest) -> InspectionReply {
-        InspectionTransport::command(&mut self.inner, request)
+        self.call(move |inner, _| InspectionTransport::command(inner, request))
     }
 }
 

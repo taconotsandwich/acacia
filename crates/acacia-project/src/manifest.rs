@@ -1,5 +1,5 @@
-use std::collections::HashMap;
-use std::path::{Component, Path};
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Component, Path, PathBuf};
 
 use acacia_core::AssetId;
 use acacia_engine_packages::{EnginePackageError, ResolvedEnginePackages, resolve_engine_packages};
@@ -52,6 +52,94 @@ pub enum ManifestError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("project name must use lowercase letters and digits separated by single hyphens, like 'project-name'")]
 pub struct InvalidProjectName;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectDirectoryStatus {
+    Valid,
+    DirectoryMissing,
+    ManifestMissing,
+    ManifestInvalid,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectPathError {
+    Empty,
+    Invalid,
+}
+
+pub fn default_projects_root(home_dir: Option<&Path>) -> PathBuf {
+    home_dir
+        .map(|home| home.join("Documents").join("Acacia"))
+        .unwrap_or_else(|| PathBuf::from("Documents/Acacia"))
+}
+
+pub fn expand_user_path(path: &Path, home_dir: Option<&Path>) -> Option<PathBuf> {
+    let text = path.to_string_lossy();
+    if text == "~" {
+        return home_dir.map(Path::to_path_buf);
+    }
+    if let Some(rest) = text.strip_prefix("~/") {
+        return home_dir.map(|home| home.join(rest));
+    }
+    Some(path.to_path_buf())
+}
+
+pub fn normalize_project_dir_input(path: &Path) -> Result<PathBuf, ProjectPathError> {
+    if path.as_os_str().is_empty() {
+        return Err(ProjectPathError::Empty);
+    }
+    if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
+        let parent = path.parent().ok_or(ProjectPathError::Invalid)?;
+        if parent.as_os_str().is_empty() {
+            return Err(ProjectPathError::Invalid);
+        }
+        return Ok(parent.to_path_buf());
+    }
+    Ok(path.to_path_buf())
+}
+
+pub fn validate_project_directory(project_dir: &Path) -> ProjectDirectoryStatus {
+    if !project_dir.is_dir() {
+        return ProjectDirectoryStatus::DirectoryMissing;
+    }
+    if !project_dir.join("acacia.toml").is_file() {
+        return ProjectDirectoryStatus::ManifestMissing;
+    }
+    match ProjectManifest::load(project_dir) {
+        Ok(_) => ProjectDirectoryStatus::Valid,
+        Err(_) => ProjectDirectoryStatus::ManifestInvalid,
+    }
+}
+
+pub fn prepend_recent_unique<T>(
+    entries: &mut Vec<T>,
+    entry: T,
+    max_entries: usize,
+    mut same: impl FnMut(&T, &T) -> bool,
+) {
+    entries.retain(|existing| !same(existing, &entry));
+    entries.insert(0, entry);
+    entries.truncate(max_entries);
+}
+
+pub fn dedupe_preserving_order<T, K: Ord>(
+    entries: Vec<T>,
+    max_entries: Option<usize>,
+    mut key: impl FnMut(&T) -> K,
+) -> Vec<T> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for entry in entries {
+        if !seen.insert(key(&entry)) {
+            continue;
+        }
+        out.push(entry);
+        if max_entries.is_some_and(|limit| out.len() >= limit) {
+            break;
+        }
+    }
+    out
+}
 
 pub fn validate_project_name(name: &str) -> Result<(), InvalidProjectName> {
     if name.split('-').all(|part| {

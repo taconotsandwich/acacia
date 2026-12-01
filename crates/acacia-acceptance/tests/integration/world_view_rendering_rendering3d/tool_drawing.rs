@@ -1,5 +1,5 @@
 use acacia_ecs::{Phase, Res, ResMut, Resource};
-use acacia_editor_host::viewport_contract::ToolShape;
+use acacia_editor_protocol::viewport::ToolShape;
 use acacia_mesh::cube_mesh;
 use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue, ImmediateVertex};
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -21,7 +21,7 @@ fn a_tool_mesh_draws_in_the_world_view() {
     let (origin, direction) = renderer.ray_at(64.0, 64.0);
     let at = Vec3::from(origin) + Vec3::from(direction) * 4.0;
     renderer.set_tool_shapes(vec![ToolShape::Mesh {
-        mesh,
+        mesh: mesh.to_string(),
         world: Mat4::from_translation(at).to_cols_array(),
         tint: [1.0, 0.0, 1.0, 1.0],
     }]);
@@ -66,7 +66,7 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
         Mat4::from_scale_rotation_translation(Vec3::splat(2.0), Quat::from_rotation_y(0.5), Vec3::new(1.0, 2.0, 3.0));
     let tint = [0.25, 0.5, 1.0, 0.75];
     renderer.set_tool_shapes(vec![ToolShape::Mesh {
-        mesh,
+        mesh: mesh.to_string(),
         world: world.to_cols_array(),
         tint,
     }]);

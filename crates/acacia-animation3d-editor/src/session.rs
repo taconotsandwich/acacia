@@ -5,11 +5,13 @@
 
 use acacia_editor::presentation::animation::AnimationSelection;
 use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
+use acacia_editor::session::edit_context::ASSET_EDIT_REFRESH_HINTS;
 use acacia_editor::session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 
 use crate::project;
 
 mod clip_preview;
+mod draft;
 #[cfg(feature = "graph")]
 mod ik;
 #[cfg(any(feature = "graph", feature = "animation2d"))]
@@ -195,25 +197,22 @@ fn commit_animation_edit(
     outcome: Result<AssetFilesystemOperation, EditorProjectError>,
     error_prefix: &str,
 ) -> EditorCommandResult {
-    match outcome {
-        Ok(operation) => {
-            let label = operation.label.clone();
-            let refresh_hints = vec![
-                EditorRefreshHint::World,
-                EditorRefreshHint::Assets,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::Console,
-                EditorRefreshHint::History,
-            ];
-            if operation.has_effect() {
-                session.edit_context().record(operation);
-                EditorCommandResult::succeeded(format!("{label}."), "animation", refresh_hints)
-            } else {
-                EditorCommandResult::no_op(format!("{label} had no effect."), "animation", refresh_hints)
-            }
-        }
-        Err(err) => session.edit_context().report(error_prefix, "animation", err),
-    }
+    session
+        .edit_context()
+        .commit_with(
+            outcome.map(|operation| (operation, ())),
+            "animation",
+            &ASSET_EDIT_REFRESH_HINTS,
+            |operation, ()| {
+                (
+                    format!("{}.", operation.label),
+                    format!("{} had no effect.", operation.label),
+                )
+            },
+            |_, ()| {},
+            |session, err| session.edit_context().report(error_prefix, "animation", err),
+        )
+        .0
 }
 
 fn animation_edit_rejected() -> EditorCommandResult {

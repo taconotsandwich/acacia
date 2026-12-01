@@ -1,5 +1,5 @@
 use acacia_editor_protocol::viewport::{
-    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse, ToolShape,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -310,7 +310,7 @@ fn paint_stroke_writes_on_release_and_undo_reloads_the_previous_cells() {
             .services
             .extension_tool_shapes()
             .iter()
-            .filter(|shape| matches!(shape, acacia_editor_host::viewport_contract::ToolShape::Mesh { .. }))
+            .filter(|shape| matches!(shape, ToolShape::Mesh { .. }))
             .count(),
         2,
         "stroke ghosts remain until reimport reloads the tool"

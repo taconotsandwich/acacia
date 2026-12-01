@@ -80,13 +80,6 @@ pub type AccessName = &'static str;
 /// => an *exclusive* script.
 pub type AccessList = &'static [AccessName];
 
-/// The editor-facing *kind* of an authored `#[field]`: the compact tag the
-/// derive stamps into each [`FieldMeta`] so the host can recover the field's
-/// editor type without reparsing the Rust type. `#[repr(u32)]` because the
-/// discriminant is the stable number editor-facing manifests write.
-///
-/// One variant per supported [`crate::fields::FieldValue`] type. The narrow
-/// integers (`i8`/`i16`/`u8`/`u16`) are distinct here so the manifest is exact,
 /// One authored `#[field]`'s metadata: its authored key, its referenced asset
 /// catalog type when applicable, its element [`FieldKind`], its arity and its
 /// inspector attributes. The derive emits a `static [FieldMeta; N]` per

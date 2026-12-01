@@ -1,13 +1,12 @@
 use std::collections::HashMap;
 
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
-use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document};
+use acacia_editor::project::{is_timeline_type, open_project_dir_from_state, read_data_document, timeline_number};
 use acacia_editor::state::{EditorState, TimelineSampleEdit, TimelineSampleValue, normalize_active_components};
 use acacia_node::NodeFile;
 use glam::{Quat, Vec3};
 
 use super::descriptor::{TimelineTrackDescriptor, timeline_track_descriptor};
-use super::timeline_number;
 
 /// A clip parsed for sampling: its placement on the lane plus the value curve.
 struct TimelineSampleClip<V> {

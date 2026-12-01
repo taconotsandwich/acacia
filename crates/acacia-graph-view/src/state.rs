@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::DiagnosticSeverity;
 
+use crate::geometry::{GraphCanvasTransform, GraphViewport};
 use crate::{GraphView, GraphViewElementId};
 
 const MIN_ZOOM: f32 = 0.05;
@@ -129,42 +130,33 @@ pub enum GraphViewSelectionMode {
 }
 
 /// Presentation-only state. It cannot alter the asset's nodes, ports, or edges.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct GraphViewState {
-    pan: [f32; 2],
-    zoom: f32,
+    viewport: GraphViewport,
     hovered: Option<GraphViewElementId>,
     selection: BTreeSet<GraphViewElementId>,
     telemetry: BTreeMap<GraphViewElementId, GraphViewTelemetry>,
 }
 
-impl Default for GraphViewState {
-    fn default() -> Self {
-        Self {
-            pan: [0.0, 0.0],
-            zoom: 1.0,
-            hovered: None,
-            selection: BTreeSet::new(),
-            telemetry: BTreeMap::new(),
-        }
-    }
-}
-
 impl GraphViewState {
+    pub const fn canvas_transform(&self, top_inset: f32) -> GraphCanvasTransform {
+        self.viewport.canvas_transform(top_inset)
+    }
+
     pub const fn pan(&self) -> [f32; 2] {
-        self.pan
+        self.viewport.pan
     }
 
     pub fn set_pan(&mut self, pan: [f32; 2]) -> Result<(), GraphViewStateError> {
         if !pan.iter().all(|component| component.is_finite()) {
             return Err(GraphViewStateError::InvalidPan);
         }
-        self.pan = pan;
+        self.viewport.pan = pan;
         Ok(())
     }
 
     pub const fn zoom(&self) -> f32 {
-        self.zoom
+        self.viewport.zoom
     }
 
     pub fn set_zoom(&mut self, zoom: f32) -> Result<(), GraphViewStateError> {
@@ -175,7 +167,7 @@ impl GraphViewState {
                 maximum: MAX_ZOOM,
             });
         }
-        self.zoom = zoom;
+        self.viewport.zoom = zoom;
         Ok(())
     }
 

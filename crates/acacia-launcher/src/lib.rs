@@ -330,18 +330,20 @@ struct LauncherStateFile {
 }
 
 fn normalize_records(records: Vec<ProjectRecord>) -> Result<Vec<ProjectRecord>, LauncherError> {
-    let mut seen = BTreeSet::new();
-    let mut normalized = Vec::new();
-    for record in records {
-        let path = expand_user_path(&record.path)?;
-        if seen.insert(path.clone()) {
-            normalized.push(ProjectRecord {
-                path,
+    let expanded = records
+        .into_iter()
+        .map(|record| {
+            Ok(ProjectRecord {
+                path: expand_user_path(&record.path)?,
                 last_opened_unix: record.last_opened_unix,
-            });
-        }
-    }
-    Ok(normalized)
+            })
+        })
+        .collect::<Result<Vec<_>, LauncherError>>()?;
+    Ok(acacia_project::manifest::dedupe_preserving_order(
+        expanded,
+        None,
+        |record| record.path.clone(),
+    ))
 }
 
 mod launch;

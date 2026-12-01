@@ -336,11 +336,7 @@ impl EditorCode for ExtensionEditorCode {
             hook.name().into(),
             false,
         )?;
-        if failures.is_empty() {
-            Ok(())
-        } else {
-            Err(failures.join("\n"))
-        }
+        acacia_editor_protocol::join_failures(failures)
     }
 
     fn raise(&self, event: &EditorEvent) -> Result<(), String> {
@@ -355,11 +351,7 @@ impl EditorCode for ExtensionEditorCode {
             serde_json::from_str(&event.to_json()).map_err(|error| error.to_string())?,
             false,
         )?;
-        if failures.is_empty() {
-            Ok(())
-        } else {
-            Err(failures.join("\n"))
-        }
+        acacia_editor_protocol::join_failures(failures)
     }
 
     fn disabled_commands(&self) -> Result<Vec<String>, String> {

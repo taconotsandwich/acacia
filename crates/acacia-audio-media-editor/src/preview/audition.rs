@@ -8,16 +8,15 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use acacia_audio_session_editor::output::{PreviewOutput, codec_of};
+use acacia_audio_session_editor::output::{PreviewOutput, load_single_clip};
 use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode,
-    AudioState, PlayOptions, TimeStretchOptions, VoiceId, VoiceState,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioState, PlayOptions,
+    TimeStretchOptions, VoiceId, VoiceState,
 };
-use acacia_audio_codec::stream::source::StreamSource;
 
 /// The most frames to scan for the length of a stream that does not say.
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -231,30 +230,10 @@ pub(super) struct Engine {
 impl Engine {
     /// An engine with the clip loaded, playing nothing yet.
     fn load(file: &Path, output: PreviewOutput) -> Result<(App, Arc<AudioClip>), String> {
-        let codec = codec_of(file)?;
         let app = output.engine(AudioConfig::default());
-
         let clip = {
             let state = app.world.resource::<AudioState>();
-            let banks = state.banks();
-            let bank = banks.create(BANK).map_err(|error| error.to_string())?;
-            banks
-                .load_clip(
-                    bank,
-                    CLIP,
-                    StreamSource::Path(Arc::from(file)),
-                    AudioBankLoadOptions {
-                        codec,
-                        load_type: AudioClipLoadType::Streaming,
-                        max_frames: SCAN_FRAMES,
-                    },
-                )
-                .map_err(|error| error.to_string())?;
-            banks
-                .asset::<AudioClip>(bank, CLIP)
-                .map_err(|error| error.to_string())?
-                .get()
-                .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())?
+            load_single_clip(&state, BANK, CLIP, file, AudioClipLoadType::Streaming, SCAN_FRAMES)?
         };
         Ok((app, clip))
     }

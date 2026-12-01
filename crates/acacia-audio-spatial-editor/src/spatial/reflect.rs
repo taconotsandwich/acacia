@@ -4,7 +4,7 @@
 use std::str::FromStr;
 
 use acacia_audio::AudioReflectSettings;
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use serde::{Deserialize, Serialize};
 
@@ -106,7 +106,7 @@ impl AudioPanel for ReflectPanel {
         host.set_text(LEVEL, &settings.level_db.to_string())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
         if let Some(text) = action_text(&action)? {
             return edit(host, &id, &text);

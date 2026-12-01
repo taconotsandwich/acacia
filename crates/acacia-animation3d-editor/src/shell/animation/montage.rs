@@ -1,5 +1,4 @@
 use acacia_curve::Ease;
-use std::collections::BTreeMap;
 
 use crate::{
     montage_authoring::{
@@ -8,31 +7,27 @@ use crate::{
     },
     presentation::montage::{preview_status, stamp},
 };
-use acacia_core::{Asset, AssetId};
-use acacia_editor::{
-    session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint},
-    state::EditorPanelSnapshot,
-};
+use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
+
+use super::{
+    DraftFieldAction, DraftFieldTracker, asset_path_label, is_editable_acaciadata_selected, run_preview_action,
+};
 
 mod commands;
 
 #[derive(Clone, Default)]
 pub(super) struct MontagePanel {
-    stamp: String,
-    /// What each field holds while it is being typed in, and the draft it was
-    /// typed against. A field in a row is named `id#row`.
-    drafts: BTreeMap<String, (String, String)>,
-    name: String,
+    fields: DraftFieldTracker,
 }
 
 impl MontagePanel {
     pub(super) fn cancel(&mut self) {
-        self.drafts.clear();
+        self.fields.cancel();
     }
 
     pub(super) fn publish(
@@ -43,13 +38,8 @@ impl MontagePanel {
         collections: &mut UiCollectionRows,
     ) {
         let view = snapshot.extensions.get::<MontageEditorSnapshot>();
-        self.stamp = view.map(stamp).unwrap_or_default();
-        let selected = snapshot.assets.iter().any(|asset| {
-            asset.id == snapshot.selected_asset_id
-                && asset.kind == Montage::TYPE_NAME
-                && !asset.path.contains('#')
-                && asset.path.ends_with(".acaciadata")
-        });
+        self.fields.set_stamp(view.map(stamp).unwrap_or_default());
+        let selected = is_editable_acaciadata_selected::<Montage>(snapshot);
         for (key, value) in [
             ("montage-open", view.is_some()),
             ("montage-closed", view.is_none()),
@@ -63,7 +53,7 @@ impl MontagePanel {
         ] {
             flag(commands, document, key, value);
         }
-        text(commands, document, "montage-create-name", &self.name);
+        text(commands, document, "montage-create-name", self.fields.name());
         let Some(view) = view else {
             collections.publish(commands, document, "montage-sections", Vec::new());
             collections.publish(commands, document, "montage-events", Vec::new());
@@ -94,7 +84,7 @@ impl MontagePanel {
             ("montage-trigger", descriptor.blend_out_trigger.to_string()),
             ("montage-time", preview.map_or(0.0, |preview| preview.time).to_string()),
         ] {
-            let value = self.shown(key, value);
+            let value = self.fields.shown(key, value);
             text(commands, document, key, &value);
         }
         for (key, value) in [
@@ -196,12 +186,19 @@ impl MontagePanel {
                     UiCollectionRow::new(key.clone())
                         .text("owner", section.name.clone())
                         .text("kind", if event.start == event.end { "Marker" } else { "Event" })
-                        .text("name", self.shown_row("montage-event-name", &key, event.name.clone()))
+                        .text(
+                            "name",
+                            self.fields.shown_row("montage-event-name", &key, event.name.clone()),
+                        )
                         .text(
                             "start",
-                            self.shown_row("montage-event-start", &key, event.start.to_string()),
+                            self.fields
+                                .shown_row("montage-event-start", &key, event.start.to_string()),
                         )
-                        .text("end", self.shown_row("montage-event-end", &key, event.end.to_string()))
+                        .text(
+                            "end",
+                            self.fields.shown_row("montage-event-end", &key, event.end.to_string()),
+                        )
                 })
                 .collect(),
         );
@@ -214,37 +211,33 @@ impl MontagePanel {
         section: &MontageSectionDescriptor,
     ) -> UiCollectionRow {
         let key = index.to_string();
-        let asset_label = |id: AssetId| {
-            let id = id.to_string();
-            snapshot
-                .assets
-                .iter()
-                .find(|asset| asset.id == id)
-                .map_or(id.clone(), |asset| asset.path.clone())
-        };
         UiCollectionRow::new(key.clone())
             .text(
                 "name",
-                self.shown_row("montage-section-name", &key, section.name.clone()),
+                self.fields
+                    .shown_row("montage-section-name", &key, section.name.clone()),
             )
             .text(
                 "start",
-                self.shown_row("montage-section-start", &key, section.clip_start.to_string()),
+                self.fields
+                    .shown_row("montage-section-start", &key, section.clip_start.to_string()),
             )
             .text(
                 "end",
-                self.shown_row("montage-section-end", &key, section.clip_end.to_string()),
+                self.fields
+                    .shown_row("montage-section-end", &key, section.clip_end.to_string()),
             )
             .text(
                 "rate",
-                self.shown_row("montage-section-rate", &key, section.speed.to_string()),
+                self.fields
+                    .shown_row("montage-section-rate", &key, section.speed.to_string()),
             )
-            .text("clip", asset_label(section.clip.clip_id))
+            .text("clip", asset_path_label(snapshot, section.clip.clip_id))
             .text(
                 "map",
                 section.clip.retarget_map.map_or_else(
                     || "No retarget map".to_owned(),
-                    |map| format!("Retarget: {}", asset_label(map)),
+                    |map| format!("Retarget: {}", asset_path_label(snapshot, map)),
                 ),
             )
             .text(
@@ -256,73 +249,25 @@ impl MontagePanel {
             )
     }
 
-    fn shown(&self, key: &str, value: String) -> String {
-        self.drafts.get(key).map_or(value, |draft| draft.0.clone())
-    }
-
-    fn shown_row(&self, id: &str, row: &str, value: String) -> String {
-        self.shown(&format!("{id}#{row}"), value)
-    }
-
     pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let id = event.authored_id();
         if !id.starts_with("montage-") {
             return None;
         }
         if id == "montage-create-name" {
-            if event.what() == (UiEventId::Change, UiEventPhase::End) {
-                self.name = event.text()?.to_owned();
-            }
-            return Some(Ok(()));
+            return self.fields.handle_create_name(event);
         }
         let row = event.item_text_key().map(str::to_owned);
         let field = row.as_ref().map_or_else(|| id.to_owned(), |row| format!("{id}#{row}"));
-        // A field holds a draft from the first keystroke, so one only visited edits nothing.
-        if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
-            return Some(Ok(()));
-        }
-        if event.what() == (UiEventId::Change, UiEventPhase::End) {
-            if let Some(value) = event.text() {
-                let draft = self
-                    .drafts
-                    .entry(field)
-                    .or_insert_with(|| (String::new(), self.stamp.clone()));
-                draft.0 = value.to_owned();
-            }
-            return Some(Ok(()));
-        }
-        if matches!(
-            event.what(),
-            (UiEventId::Submit, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
-        ) {
-            self.drafts.remove(&field);
-            return Some(Ok(()));
-        }
-        let (value, expected) = if matches!(
-            event.what(),
-            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End)
-        ) {
-            self.drafts.remove(&field)?
-        } else if event.what() == (UiEventId::Command, UiEventPhase::End) {
-            (String::new(), self.stamp.clone())
-        } else {
-            return None;
+        let (value, expected) = match self.fields.handle_field_event(event, &field, false)? {
+            DraftFieldAction::Pending => return Some(Ok(())),
+            DraftFieldAction::Commit { value, expected } => (value, expected),
         };
         let id = id.to_owned();
-        let name = self.name.clone();
-        let result = session.command(move |session| {
-            match commands::command(session, &expected, &id, row.as_deref(), &value, &name) {
-                Ok(result) => result,
-                Err(message) => EditorCommandResult::failed(
-                    message,
-                    "montage",
-                    EditorCommandErrorKind::Validation,
-                    vec![EditorRefreshHint::Inspector],
-                ),
-            }
-        })?;
-        session.with_services(|services| services.render().request_asset_preview(3));
-        Some(acacia_editor_ui::actions::result(result))
+        let name = self.fields.name().to_owned();
+        run_preview_action(session, "montage", false, move |session| {
+            commands::command(session, &expected, &id, row.as_deref(), &value, &name)
+        })
     }
 }
 

@@ -46,7 +46,8 @@ pub(crate) fn answer_off_thread(
     }
     Some(response(match request.api.as_str() {
         "agentic.observe" => decode(request).and_then(|args| board.observe(args, project.as_deref())),
-        "agentic.session" => Ok(board.session(project)),
+        "agentic.session" => serde_json::to_value(board.session(project))
+            .map_err(|error| AgenticError::new("internal_error", error.to_string())),
         _ => decode::<RunArguments>(request).and_then(|args| {
             let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
@@ -187,9 +188,12 @@ fn descriptors(
 }
 
 fn list(services: &EditorServices, args: ListArguments) -> Result<Value, AgenticError> {
-    let limit = args.limit.unwrap_or(100);
-    if !(1..=500).contains(&limit) {
-        return Err(AgenticError::new("invalid_arguments", "limit must be 1–500"));
+    let limit = args.limit.unwrap_or(DEFAULT_LIST_LIMIT);
+    if !(1..=MAX_LIST_LIMIT).contains(&limit) {
+        return Err(AgenticError::new(
+            "invalid_arguments",
+            format!("limit must be 1–{MAX_LIST_LIMIT}"),
+        ));
     }
     let tools = descriptors(services)?;
     let tools: Vec<_> = tools

@@ -3,7 +3,9 @@
 use std::io::ErrorKind;
 use std::path::Path;
 
-use crate::project::{DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE};
+use acacia_api_manifest::NATIVE_DATA_MANIFEST_FILE;
+
+use crate::project::DATA_MANIFEST_FILE;
 
 use super::{DataAssetManifest, DataManifestError, DataTypeSchema, json};
 

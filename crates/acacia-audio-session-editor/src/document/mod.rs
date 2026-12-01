@@ -22,7 +22,9 @@ pub use check::{
 pub use check::{checked_path, project_buses};
 pub use deck::{CHROME_ACTIONS, DocumentDeck};
 pub use host::{FieldEdit, UndoGroup};
-pub use panel::{AudioPanel, PanelHost, PanelRegistration, action_text, panels_for};
+pub use panel::{
+    AudioPanel, FormAudioPanel, FormInputs, PanelHost, PanelRegistration, action_text, form_action, panels_for,
+};
 pub use session::{DocumentSession, DocumentSource, SyncOutcome, create_asset};
 pub use stage::{document_table, merge_document};
 

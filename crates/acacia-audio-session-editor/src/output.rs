@@ -4,7 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
-use acacia_audio::{AudioBackend, AudioCodec, AudioConfig, AudioOutputMode, AudioPlugin, switch_audio_output_mode};
+use acacia_audio::{
+    AudioBackend, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
+    AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
+};
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 use acacia_loader::AssetLoaderPlugin;
@@ -96,4 +100,47 @@ pub fn codec_of(file: &Path) -> Result<AudioCodec, String> {
         "mp3" => Ok(AudioCodec::Mp3),
         _ => Err(format!("'.{extension}' is not a sound file this editor plays.")),
     }
+}
+
+/// Loads a single clip into an existing `bank` on `state` from `file`.
+pub fn load_clip_into_bank(
+    state: &AudioState,
+    bank: AudioBankId,
+    asset: &str,
+    file: &Path,
+    load_type: AudioClipLoadType,
+    max_frames: u64,
+) -> Result<Arc<AudioClip>, String> {
+    let codec = codec_of(file)?;
+    let banks = state.banks();
+    banks
+        .load_clip(
+            bank,
+            asset,
+            StreamSource::Path(Arc::from(file)),
+            AudioBankLoadOptions {
+                codec,
+                load_type,
+                max_frames,
+            },
+        )
+        .map_err(|error| error.to_string())?;
+    banks
+        .asset::<AudioClip>(bank, asset)
+        .map_err(|error| error.to_string())?
+        .get()
+        .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())
+}
+
+/// Creates a dedicated bank named `bank_name` and loads a single clip from `file`.
+pub fn load_single_clip(
+    state: &AudioState,
+    bank_name: &str,
+    asset: &str,
+    file: &Path,
+    load_type: AudioClipLoadType,
+    max_frames: u64,
+) -> Result<Arc<AudioClip>, String> {
+    let bank = state.banks().create(bank_name).map_err(|error| error.to_string())?;
+    load_clip_into_bank(state, bank, asset, file, load_type, max_frames)
 }

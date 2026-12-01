@@ -24,7 +24,7 @@ pub(crate) use scripts::{
 pub(crate) use snapshot::{asset_value, console_entry_value, snapshot_value, world_node_value_with_children};
 
 use crate::{
-    recent::{LauncherProjectResult, LauncherServiceError, RecentProjectEntry, RecentProjectStatus},
+    recent::{LauncherProjectResult, LauncherServiceError, RecentProjectEntry},
     session::EditorJobSnapshot,
     state::EditorPanelSnapshot,
 };
@@ -134,15 +134,16 @@ pub(crate) fn launcher_settings_value() -> EditorHostValue {
 }
 
 pub(crate) fn launcher_project_status_value(
-    status: RecentProjectStatus,
+    status: acacia_project::manifest::ProjectDirectoryStatus,
     name: String,
     engine_version: String,
 ) -> EditorHostValue {
+    use acacia_project::manifest::ProjectDirectoryStatus;
     let (kind, message) = match status {
-        RecentProjectStatus::Valid => ("Valid", "Project is valid."),
-        RecentProjectStatus::DirectoryMissing => ("DirectoryMissing", "Project directory is missing."),
-        RecentProjectStatus::ManifestMissing => ("ManifestMissing", "Project manifest is missing."),
-        RecentProjectStatus::ManifestInvalid => ("ManifestInvalid", "Project manifest is invalid."),
+        ProjectDirectoryStatus::Valid => ("Valid", "Project is valid."),
+        ProjectDirectoryStatus::DirectoryMissing => ("DirectoryMissing", "Project directory is missing."),
+        ProjectDirectoryStatus::ManifestMissing => ("ManifestMissing", "Project manifest is missing."),
+        ProjectDirectoryStatus::ManifestInvalid => ("ManifestInvalid", "Project manifest is invalid."),
     };
     object([
         ("kind", kind.into()),

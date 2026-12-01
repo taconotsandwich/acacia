@@ -284,56 +284,58 @@ impl EditorState {
         Ok(())
     }
 
-    pub(in crate::state) fn sweep_unreachable_references(&self, node: &mut crate::state::Node) -> Result<(), String> {
-        let mut roots = VecDeque::new();
-        for component in node.components.keys() {
-            if component == DISABLED_COMPONENT_KEY {
+    fn enqueue_owner_references(
+        &self,
+        node: &crate::state::Node,
+        kind: DescriptorOwnerKind,
+        roots: &mut VecDeque<u64>,
+    ) -> Result<(), String> {
+        for key in kind.owner_map(node).keys() {
+            if kind == DescriptorOwnerKind::Component && key == DISABLED_COMPONENT_KEY {
                 continue;
             }
-            let Some(descriptor) = self.find_component_descriptor(component) else {
+            let (owner, descriptor, missing_msg) = match kind {
+                DescriptorOwnerKind::Component => (
+                    ReferenceFieldOwner::Component(key),
+                    self.find_component_descriptor(key),
+                    "has no descriptor; reference reachability is unknown",
+                ),
+                DescriptorOwnerKind::Script => (
+                    ReferenceFieldOwner::Script(key),
+                    self.find_script_behavior(key).map(|behavior| &behavior.descriptor),
+                    "has no behavior descriptor; reference reachability is unknown",
+                ),
+            };
+            let Some(descriptor) = descriptor else {
                 if node.refs.is_empty() {
                     continue;
                 }
                 return Err(format!(
-                    "component {component:?} has no descriptor; reference reachability is unknown"
+                    "{} {key:?} {missing_msg}",
+                    match kind {
+                        DescriptorOwnerKind::Component => "component",
+                        DescriptorOwnerKind::Script => "script",
+                    }
                 ));
             };
             if !descriptor.fields.iter().any(|field| field.ty.contains_reference()) {
                 continue;
             }
             let roles = self
-                .component_reference_roles(node, component)
+                .owner_reference_roles(node, owner)
                 .map_err(|error| error.to_string())?;
             for role in roles {
-                self.validate_editor_reference_role(ReferenceFieldOwner::Component(component), &role)?;
-                enqueue_editor_reference_root(node, &role, &mut roots)?;
+                self.validate_editor_reference_role(owner, &role)?;
+                enqueue_editor_reference_root(node, &role, roots)?;
             }
         }
-        for script in node.scripts.keys() {
-            let Some(behavior) = self.find_script_behavior(script) else {
-                if node.refs.is_empty() {
-                    continue;
-                }
-                return Err(format!(
-                    "script {script:?} has no behavior descriptor; reference reachability is unknown"
-                ));
-            };
-            if !behavior
-                .descriptor
-                .fields
-                .iter()
-                .any(|field| field.ty.contains_reference())
-            {
-                continue;
-            }
-            let roles = self
-                .script_reference_roles(node, script)
-                .map_err(|error| error.to_string())?;
-            for role in roles {
-                self.validate_editor_reference_role(ReferenceFieldOwner::Script(script), &role)?;
-                enqueue_editor_reference_root(node, &role, &mut roots)?;
-            }
-        }
+        Ok(())
+    }
+
+    pub(in crate::state) fn sweep_unreachable_references(&self, node: &mut crate::state::Node) -> Result<(), String> {
+        let mut roots = VecDeque::new();
+        self.enqueue_owner_references(node, DescriptorOwnerKind::Component, &mut roots)?;
+        self.enqueue_owner_references(node, DescriptorOwnerKind::Script, &mut roots)?;
         if roots.is_empty() {
             node.refs = SerializedReferenceTable::new();
             return Ok(());

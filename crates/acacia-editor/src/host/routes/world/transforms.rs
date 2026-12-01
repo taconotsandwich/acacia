@@ -1,9 +1,27 @@
 use crate::host::{
-    command_response, f32_arg, object_field, quat_arg, queries::world as snapshot_queries, string_arg, vec2_arg,
-    vec3_arg,
+    command_response, f32_arg, object_arg, quat_arg, queries::world as snapshot_queries, string_arg, vec2_arg, vec3_arg,
 };
-use crate::session::EditorSession;
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+use crate::session::{EditorCommandResult, EditorSession};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
+use std::collections::BTreeMap;
+
+fn parse_node_transform_route(
+    request: &EditorHostRequest,
+    apply: impl FnOnce(&str, &BTreeMap<String, EditorHostValue>) -> Result<EditorCommandResult, EditorHostResponse>,
+) -> EditorHostResponse {
+    let node_id = match string_arg(request, "node") {
+        Ok(node_id) => node_id,
+        Err(response) => return response,
+    };
+    let transform = match object_arg(request, "transform") {
+        Ok(transform) => transform,
+        Err(response) => return response,
+    };
+    match apply(&node_id, transform) {
+        Ok(result) => command_response(result, None),
+        Err(response) => response,
+    }
+}
 
 impl EditorSession {
     /// Delegates to the snapshot answer so the session surface and the
@@ -17,54 +35,20 @@ impl EditorSession {
     }
 
     pub(super) fn set_node_transform_2d_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let Some(transform) = request.arguments.get("transform").and_then(object_field) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires object argument 'transform'.", request.api),
-            );
-        };
-        let position = match vec2_arg(request, Some(transform), "position") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        let rotation = match f32_arg(request, Some(transform), "rotation") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        let scale = match vec2_arg(request, Some(transform), "scale") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        command_response(self.set_node_transform_2d(&node_id, position, rotation, scale), None)
+        parse_node_transform_route(request, |node_id, transform| {
+            let position = vec2_arg(request, Some(transform), "position")?;
+            let rotation = f32_arg(request, Some(transform), "rotation")?;
+            let scale = vec2_arg(request, Some(transform), "scale")?;
+            Ok(self.set_node_transform_2d(node_id, position, rotation, scale))
+        })
     }
 
     pub(super) fn set_node_transform_3d_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let node_id = match string_arg(request, "node") {
-            Ok(node_id) => node_id,
-            Err(response) => return response,
-        };
-        let Some(transform) = request.arguments.get("transform").and_then(object_field) else {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires object argument 'transform'.", request.api),
-            );
-        };
-        let position = match vec3_arg(request, Some(transform), "position") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        let rotation = match quat_arg(request, Some(transform), "rotation") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        let scale = match vec3_arg(request, Some(transform), "scale") {
-            Ok(value) => value,
-            Err(response) => return response,
-        };
-        command_response(self.set_node_transform_3d(&node_id, position, rotation, scale), None)
+        parse_node_transform_route(request, |node_id, transform| {
+            let position = vec3_arg(request, Some(transform), "position")?;
+            let rotation = quat_arg(request, Some(transform), "rotation")?;
+            let scale = vec3_arg(request, Some(transform), "scale")?;
+            Ok(self.set_node_transform_3d(node_id, position, rotation, scale))
+        })
     }
 }

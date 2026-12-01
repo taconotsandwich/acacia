@@ -16,14 +16,13 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode,
-    AudioState, Fade, PlayOptions, VoiceId, VoiceState,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioInspection, AudioMixer, AudioOutputMode, AudioState, Fade,
+    PlayOptions, VoiceId, VoiceState,
 };
-use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_rs::{EditorContext, EditorEventKind};
 
 use acacia_audio_session_editor::document::host;
-use acacia_audio_session_editor::output::{PreviewOutput, codec_of, preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, load_single_clip, preview_output};
 
 const BANK: &str = "timeline-scrub";
 const CLIP: &str = "clip";
@@ -349,29 +348,17 @@ pub(super) struct OpenSound {
 
 impl OpenSound {
     pub(super) fn open(file: &Path, output: PreviewOutput) -> Result<Self, String> {
-        let codec = codec_of(file)?;
         let mut app = output.engine(AudioConfig::default());
         let clip = {
             let state = app.world.resource::<AudioState>();
-            let banks = state.banks();
-            let bank = banks.create(BANK).map_err(|error| error.to_string())?;
-            banks
-                .load_clip(
-                    bank,
-                    CLIP,
-                    StreamSource::Path(Arc::from(file)),
-                    AudioBankLoadOptions {
-                        codec,
-                        load_type: AudioClipLoadType::Streaming,
-                        max_frames: u64::from(u32::MAX),
-                    },
-                )
-                .map_err(|error| error.to_string())?;
-            banks
-                .asset::<AudioClip>(bank, CLIP)
-                .map_err(|error| error.to_string())?
-                .get()
-                .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())?
+            load_single_clip(
+                &state,
+                BANK,
+                CLIP,
+                file,
+                AudioClipLoadType::Streaming,
+                u64::from(u32::MAX),
+            )?
         };
         output.open(&mut app).map_err(|error| error.to_string())?;
         let now = Instant::now();

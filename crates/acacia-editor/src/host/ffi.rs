@@ -37,13 +37,21 @@ impl AcaciaEditorHostBuffer {
 /// The response bytes handed out and not yet freed, by buffer id.
 static RESPONSES: Mutex<HandleTable<Box<[u8]>>> = Mutex::new(HandleTable::new());
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
+/// Construct an editor host handle after ensuring an editor registry is
+/// installed when none has been registered yet.
+pub fn create_editor_host(
+    register: impl FnOnce(&mut acacia_editor_protocol::EditorRegistry),
+) -> *mut AcaciaEditorHostHandle {
+    acacia_editor_protocol::ensure_editor_registry_with(register);
     Box::into_raw(Box::new(AcaciaEditorHostHandle {
         host: EditorHost::new(),
         session: EditorSession::new(),
     }))
+}
+
+#[cfg(test)]
+pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
+    create_editor_host(crate::host::tests::package_routes::register)
 }
 
 /// Destroy an editor host handle created by `acacia_editor_host_create`.

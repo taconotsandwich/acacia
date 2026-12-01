@@ -1,6 +1,7 @@
 //! World-space wireframes shared by gizmo drawers and the built-in authoring
 //! guides. Each shape hands its segments to `segment` in a fixed order.
 
+use acacia_editor_protocol::viewport::ToolShape;
 use glam::{Quat, Vec2, Vec3};
 
 /// Segments drawn for each circle.
@@ -18,8 +19,51 @@ pub fn wire_disc(center: Vec3, normal: Vec3, radius: f32, segment: &mut impl FnM
 
 /// Three great circles of `radius` around `center`, one per world plane.
 pub fn wire_sphere(center: Vec3, radius: f32, segment: &mut impl FnMut(Vec3, Vec3)) {
-    for (u, v) in [(Vec3::X, Vec3::Y), (Vec3::X, Vec3::Z), (Vec3::Y, Vec3::Z)] {
+    wire_sphere_oriented(center, Quat::IDENTITY, radius, segment);
+}
+
+/// Three great circles of `radius` around `center`, turned by `rotation`.
+pub fn wire_sphere_oriented(center: Vec3, rotation: Quat, radius: f32, segment: &mut impl FnMut(Vec3, Vec3)) {
+    let [x, y, z] = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| rotation * axis);
+    for (u, v) in [(x, y), (x, z), (y, z)] {
         circle(center, u, v, radius, segment);
+    }
+}
+
+fn rotation_or_identity(rotation: Option<[f32; 4]>) -> Quat {
+    rotation
+        .map(Quat::from_array)
+        .filter(|q| q.is_finite() && q.length_squared() > 0.0)
+        .map_or(Quat::IDENTITY, Quat::normalize)
+}
+
+/// Emits world-space wireframe line segments for wireframe `ToolShape` variants.
+pub fn tool_shape_wireframe(shape: &ToolShape, segment: &mut impl FnMut(Vec3, Vec3)) {
+    match *shape {
+        ToolShape::Line { from, to, .. } => segment(Vec3::from_array(from), Vec3::from_array(to)),
+        ToolShape::WireBox {
+            center, rotation, size, ..
+        } => wire_box(
+            Vec3::from_array(center),
+            rotation_or_identity(rotation),
+            Vec3::from_array(size),
+            segment,
+        ),
+        ToolShape::WireSphere {
+            center,
+            rotation,
+            radius,
+            ..
+        } => wire_sphere_oriented(
+            Vec3::from_array(center),
+            rotation_or_identity(rotation),
+            radius,
+            segment,
+        ),
+        ToolShape::WireDisc {
+            center, normal, radius, ..
+        } => wire_disc(Vec3::from_array(center), Vec3::from_array(normal), radius, segment),
+        _ => {}
     }
 }
 

@@ -415,7 +415,6 @@ crates/acacia-editor-app/src/tests/editor_ui_documents.rs	-	3
 crates/acacia-editor-app/tests/integration/main.rs	-	3
 crates/acacia-editor-app/tests/integration/photometric_exposure.rs	-	1
 crates/acacia-editor-build/src/tests/mod.rs	-	1
-crates/acacia-editor-cli/src/interface.rs	-	2
 crates/acacia-editor-cli/src/tests/editor/mod.rs	-	3
 crates/acacia-editor-client/src/tests/proxy/mod.rs	-	4
 crates/acacia-editor-host/src/agentic/events.rs	-	6
@@ -423,7 +422,6 @@ crates/acacia-editor-host/src/agentic/jobs/builtin.rs	-	7
 crates/acacia-editor-host/src/agentic/output.rs	-	1
 crates/acacia-editor-host/src/editor_services/build_pipeline.rs	-	1
 crates/acacia-editor-host/src/editor_services/extensions.rs	-	2
-crates/acacia-editor-host/src/editor_services/tools/invocations.rs	-	1
 crates/acacia-editor-host/src/editor_services/windows/provider.rs	-	1
 crates/acacia-editor-host/src/live_routes/game_view.rs	-	1
 crates/acacia-editor-host/src/managed_editor.rs	-	1
@@ -466,7 +464,6 @@ crates/acacia-editor-host/src/tests/viewport_input/tool_fixture.cs	-	1
 crates/acacia-editor-host/src/tests/viewport_world/canonicalize/mod.rs	-	1
 crates/acacia-editor-host/src/viewport_input/interaction.rs	-	1
 crates/acacia-editor-mcp/src/server.rs	-	1
-crates/acacia-editor-mcp/src/tools.rs	-	5
 crates/acacia-editor-mcp/tests/integration/http_access.rs	-	1
 crates/acacia-editor-mcp/tests/integration/main.rs	-	2
 crates/acacia-editor-mcp/tests/integration/support/mod.rs	-	2
@@ -486,7 +483,6 @@ crates/acacia-editor-protocol/src/routes/registry/packages.rs	-	5
 crates/acacia-editor-protocol/src/routes/registry/undo.rs	-	10
 crates/acacia-editor-protocol/src/routes/registry/world.rs	-	25
 crates/acacia-editor-protocol/src/routes/registry/world_document.rs	-	10
-crates/acacia-editor-rs/src/gizmos.rs	-	3
 crates/acacia-editor-rs/src/inspectors/registry.rs	-	1
 crates/acacia-editor-rs/src/panels.rs	-	1
 crates/acacia-editor-rs/src/panels/registry.rs	-	1

@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::scripts::{BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
+use super::scripts::BEHAVIOR_MANIFEST_FILE;
+use acacia_paths::editor_scripts_native_dir;
 
 /// Project-relative inputs the script build consumes, each either a tree to walk
 /// or a single file.
@@ -73,7 +74,7 @@ pub fn built_script_assembly(project_dir: &Path) -> Result<Option<PathBuf>, supe
         Err(acacia_project::scaffold::EntryProjectError::NoCsproj(_)) => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    let assembly = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR).join(format!(
+    let assembly = editor_scripts_native_dir(project_dir).join(format!(
         "{}.dll",
         acacia_project::scaffold::csproj_assembly_name(&csproj)
     ));
@@ -90,7 +91,7 @@ pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
     let Some((newest_source, source_modified)) = newest_script_source(project_dir) else {
         return ScriptBuildState::NoSources;
     };
-    let manifest = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR).join(BEHAVIOR_MANIFEST_FILE);
+    let manifest = editor_scripts_native_dir(project_dir).join(BEHAVIOR_MANIFEST_FILE);
     let Some(built) = modified_time(&manifest) else {
         return ScriptBuildState::NeverBuilt;
     };

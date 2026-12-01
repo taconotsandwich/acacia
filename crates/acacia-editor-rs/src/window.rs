@@ -1,8 +1,9 @@
 use crate::session::catch_callback;
 use crate::{
     EditorContext,
-    gui::{EditorGui, GuiState, UiAction},
+    gui::{EditorGui, GuiState},
 };
+use acacia_ui_api::presentation::UiActionEvent;
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, Ref, RefCell, RefMut},
@@ -182,7 +183,7 @@ impl WindowHandle {
 pub trait WindowInstance {
     fn invoke(&mut self, callback: &str) -> Result<(), String>;
     fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String>;
-    fn action(&mut self, action: UiAction<'_>) -> Result<(), String>;
+    fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String>;
     fn capture(&mut self) -> Result<Vec<u8>, String>;
     fn restore(&mut self, value: &[u8]) -> Result<(), String>;
     fn close_message(&self) -> String;
@@ -217,7 +218,7 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
     fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String> {
         self.value.on_asset_opened(self.gui.window(), asset, path)
     }
-    fn action(&mut self, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)
     }
     fn capture(&mut self) -> Result<Vec<u8>, String> {

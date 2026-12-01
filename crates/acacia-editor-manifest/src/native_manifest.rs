@@ -6,62 +6,17 @@ use acacia_api_desc::{
     ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, DescriptorRef,
     DescriptorValue, FieldAttribute, FieldDescriptor, FieldType, FieldVisibility,
 };
+use acacia_api_manifest::{
+    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeBehaviorEntry,
+    NativeBehaviorManifest, NativeDataEntry, NativeDataManifest,
+};
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
 use serde::Serialize;
 
-const SCHEMA_VERSION: u32 = 1;
 /// The descriptor key prefix of a Rust script or inspector attribute:
 /// `script://Rust/<crate>::<Type>`. C# ones sit under `script://GameAssembly/`,
 /// so the two never collide.
 const SCRIPT_KEY_PREFIX: &str = "script://Rust/";
-pub(super) const FILE_NAME: &str = "native_behavior_manifest.json";
-pub(super) const DATA_FILE_NAME: &str = "native_data_manifest.json";
-
-#[derive(Serialize)]
-#[serde(deny_unknown_fields)]
-struct NativeBehaviorManifest {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
-    behaviors: Vec<NativeBehaviorEntry>,
-}
-
-#[derive(Serialize)]
-#[serde(deny_unknown_fields)]
-struct NativeBehaviorEntry {
-    #[serde(rename = "fullName")]
-    full_name: String,
-    name: String,
-    #[serde(rename = "typeId")]
-    type_id: u64,
-    #[serde(rename = "callbackMask")]
-    callback_mask: u16,
-    /// The script's former `<crate>::<Type>` names; omitted when it has none.
-    #[serde(rename = "formerNames", skip_serializing_if = "Vec::is_empty")]
-    former_names: Vec<String>,
-    /// The script's whole component descriptor, the same shape a C# script's
-    /// descriptor manifest carries: presentation, classification, dimension
-    /// and fields.
-    descriptor: ComponentDescriptor,
-}
-
-#[derive(Serialize)]
-#[serde(deny_unknown_fields)]
-struct NativeDataManifest {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
-    types: Vec<NativeDataEntry>,
-}
-
-#[derive(Serialize)]
-#[serde(deny_unknown_fields)]
-struct NativeDataEntry {
-    #[serde(rename = "fullName")]
-    full_name: String,
-    name: String,
-    #[serde(rename = "typeId")]
-    type_id: u64,
-    fields: Vec<FieldDescriptor>,
-}
 
 /// Write both manifests from the script manifests `documents` publish.
 ///
@@ -81,6 +36,24 @@ pub fn write_documents(documents: &[ScriptManifestJson], scripts_dir: &Path) -> 
     write_data_manifest(types, scripts_dir)
 }
 
+fn write_manifest_file<T: Serialize>(
+    kind: &str,
+    file_name: &str,
+    manifest: &T,
+    scripts_dir: &Path,
+) -> Result<(), String> {
+    let json =
+        serde_json::to_string_pretty(manifest).map_err(|error| format!("serialize native {kind} manifest: {error}"))?;
+    std::fs::create_dir_all(scripts_dir).map_err(|error| {
+        format!(
+            "create native {kind} manifest directory {}: {error}",
+            scripts_dir.display()
+        )
+    })?;
+    let path = scripts_dir.join(file_name);
+    std::fs::write(&path, json).map_err(|error| format!("write native {kind} manifest {}: {error}", path.display()))
+}
+
 fn write_behavior_manifest(mut behaviors: Vec<NativeBehaviorEntry>, scripts_dir: &Path) -> Result<(), String> {
     behaviors.sort_by(|left, right| {
         left.full_name
@@ -88,19 +61,10 @@ fn write_behavior_manifest(mut behaviors: Vec<NativeBehaviorEntry>, scripts_dir:
             .then(left.type_id.cmp(&right.type_id))
     });
     let manifest = NativeBehaviorManifest {
-        schema_version: SCHEMA_VERSION,
+        schema_version: NATIVE_MANIFEST_SCHEMA_V1,
         behaviors,
     };
-    let json = serde_json::to_string_pretty(&manifest)
-        .map_err(|error| format!("serialize native behavior manifest: {error}"))?;
-    std::fs::create_dir_all(scripts_dir).map_err(|error| {
-        format!(
-            "create native behavior manifest directory {}: {error}",
-            scripts_dir.display()
-        )
-    })?;
-    let path = scripts_dir.join(FILE_NAME);
-    std::fs::write(&path, json).map_err(|error| format!("write native behavior manifest {}: {error}", path.display()))
+    write_manifest_file("behavior", NATIVE_BEHAVIOR_MANIFEST_FILE, &manifest, scripts_dir)
 }
 
 fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> Result<(), String> {
@@ -110,19 +74,10 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
             .then(left.type_id.cmp(&right.type_id))
     });
     let manifest = NativeDataManifest {
-        schema_version: SCHEMA_VERSION,
+        schema_version: NATIVE_MANIFEST_SCHEMA_V1,
         types,
     };
-    let json =
-        serde_json::to_string_pretty(&manifest).map_err(|error| format!("serialize native data manifest: {error}"))?;
-    std::fs::create_dir_all(scripts_dir).map_err(|error| {
-        format!(
-            "create native data manifest directory {}: {error}",
-            scripts_dir.display()
-        )
-    })?;
-    let path = scripts_dir.join(DATA_FILE_NAME);
-    std::fs::write(&path, json).map_err(|error| format!("write native data manifest {}: {error}", path.display()))
+    write_manifest_file("data", NATIVE_DATA_MANIFEST_FILE, &manifest, scripts_dir)
 }
 
 fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String> {

@@ -17,11 +17,11 @@ use crate::motion_database_authoring::{
 };
 use acacia_editor::state::EditorState;
 
-use super::retarget::{load_imported, read_imported_bytes};
-use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
-    open_project_dir_from_state, resolve_asset_source_file,
+use super::draft::{
+    DraftSourceRevision, commit_draft_source_edit, load_imported, open_draft_source, prepare_animation_draft_creation,
+    read_imported as read_imported_asset, write_and_import_draft,
 };
+use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError, open_project_dir_from_state};
 
 const DEFAULT_SAMPLE_RATE: f32 = 30.0;
 const DEFAULT_TRAJECTORY_TIMES: [f32; 3] = [0.2, 0.4, 0.6];
@@ -30,25 +30,13 @@ pub(crate) fn open_motion_database_source(
     state: &EditorState,
     asset_id: AssetId,
 ) -> Result<(PathBuf, MotionDatabaseDocument), MotionDatabaseAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
-    let entry = store
-        .registry()
-        .lookup(asset_id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let path = editable_source_path(&project_dir, entry.path())?;
-    let document = MotionDatabaseDocument::parse(&std::fs::read(&path)?)?;
-    Ok((path, document))
-}
-
-fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, MotionDatabaseAuthoringError> {
-    if source.contains('#') || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata") {
-        return Err(MotionDatabaseAuthoringError::Source(
-            "only authored .acaciadata motion databases are editable".into(),
-        ));
-    }
-    resolve_asset_source_file(project, source)?
-        .ok_or_else(|| EditorProjectError::InvalidAssetPath(source.into()).into())
+    open_draft_source(
+        state,
+        asset_id,
+        "only authored .acaciadata motion databases are editable",
+        MotionDatabaseAuthoringError::Source,
+        MotionDatabaseDocument::parse,
+    )
 }
 
 /// A new database searches one imported clip on its own skeleton, by trajectory
@@ -59,16 +47,13 @@ pub(crate) fn create_motion_database_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MotionDatabaseAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/animations/{stem}.acaciadata");
-    let path = project_dir.join(&relative_path);
-    if path.exists() {
-        let path = path.display().to_string();
-        return Err(EditorProjectError::AssetPathExists(path).into());
-    }
-    let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
-    let imported: AnimationClip3D = read_imported(&store, service.target(), clip)?;
+    let (path, relative_path, imported): (PathBuf, String, AnimationClip3D) = prepare_animation_draft_creation(
+        state,
+        service.target(),
+        name,
+        clip,
+        MotionDatabaseAuthoringError::Incompatible,
+    )?;
     let document = MotionDatabaseDocument::new(MotionDatabaseSource::new(
         imported.skeleton_id,
         MotionDatabaseBuildConfig {
@@ -82,14 +67,7 @@ pub(crate) fn create_motion_database_asset(
             retarget: None,
         }],
     ))?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&path, document.source_bytes())?;
-    import_project_asset(service, state, &relative_path, false).map_err(|error| {
-        let _ = std::fs::remove_file(&path);
-        error.into()
-    })
+    write_and_import_draft(service, state, &path, &relative_path, document.source_bytes())
 }
 
 /// A clip plays through a map from the skeleton the map converts from.
@@ -268,10 +246,7 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, MotionDatabaseAuthoringError> {
-    use MotionDatabaseAuthoringError::Incompatible;
-    let bytes = read_imported_bytes::<T, _>(store, target, id, Incompatible)?;
-    acacia_animation3d::asset_codec::decode(&bytes)
-        .map_err(|error| Incompatible(format!("cannot decode asset {id}: {error}")))
+    read_imported_asset(store, target, id, MotionDatabaseAuthoringError::Incompatible)
 }
 
 /// Journaled like any asset edit, and refused if the source moved on from the
@@ -289,28 +264,17 @@ pub(crate) fn commit_motion_database_edit(
     if let Some(problem) = check.diagnostics.into_iter().next() {
         return Err(MotionDatabaseAuthoringError::Incompatible(problem.message));
     }
-    let text = std::str::from_utf8(candidate.source_bytes())
-        .map_err(|error| MotionDatabaseAuthoringError::Source(error.to_string()))?
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|error| MotionDatabaseAuthoringError::Source(error.to_string()))?;
-    let document = AssetDocument::open(state, &asset_id.to_string())?;
-    if document.source_file() != expected_path {
-        return Err(MotionDatabaseAuthoringError::ExternalSourceChange);
-    }
-    let stem = expected_path
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| asset_id.to_string());
-    let saved = acacia_asset::hash_bytes(saved_bytes);
-    let operation = document.edit(
+    commit_draft_source_edit(
         service,
         state,
-        format!("Edit motion database {stem}"),
-        Some(&saved),
-        |source| {
-            *source = text;
-            Ok(())
+        DraftSourceRevision {
+            asset_id,
+            expected_path,
+            saved_bytes,
+            candidate_bytes: candidate.source_bytes(),
         },
-    )?;
-    Ok(operation)
+        "Edit motion database",
+        MotionDatabaseAuthoringError::ExternalSourceChange,
+        MotionDatabaseAuthoringError::Source,
+    )
 }

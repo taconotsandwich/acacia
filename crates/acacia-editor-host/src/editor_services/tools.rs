@@ -6,8 +6,7 @@ use acacia_editor::state::ConsoleEntry;
 use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
-use crate::viewport_contract::ToolShape;
-use acacia_editor_protocol::viewport::ToolPointerButton;
+use acacia_editor_protocol::viewport::{ToolPointerButton, ToolShape};
 
 mod invocations;
 

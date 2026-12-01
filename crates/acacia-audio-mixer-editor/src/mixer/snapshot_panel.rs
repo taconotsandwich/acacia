@@ -3,16 +3,13 @@
 //! Weights are what an activation is at, which a snapshot's file does not hold:
 //! the page takes them for the audition and writes none.
 
-use std::collections::HashMap;
-
 use acacia_audio::SnapshotData;
-use acacia_editor_rs::UiAction;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, MIXER_SETTINGS_PATH, PanelHost, action_text, host,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, MIXER_SETTINGS_PATH, PanelHost, form_action, host,
 };
 
 use super::snapshot_mix::{
@@ -91,7 +88,7 @@ fn other_layers(text: &str) -> Result<Vec<Layer>, String> {
 
 #[derive(Default)]
 struct SnapshotMixPanel {
-    typed: HashMap<String, String>,
+    inputs: FormInputs,
     /// The text last auditioned and what came of it: what it says of any other
     /// text is no longer known.
     auditioned: Option<(String, String)>,
@@ -99,21 +96,15 @@ struct SnapshotMixPanel {
 
 impl SnapshotMixPanel {
     fn typed(&self, id: &str) -> &str {
-        self.typed.get(id).map_or("", |value| value.trim())
+        self.inputs.typed(id)
     }
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
-        let value = self.typed(id);
-        value.parse().map_err(|_| format!("'{value}' is not a {what}."))
+        self.inputs.parse_usize(id, what)
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
-        let value = self.typed(id);
-        value
-            .parse()
-            .ok()
-            .filter(|number: &f64| number.is_finite())
-            .ok_or_else(|| format!("'{value}' is not a number."))
+        self.inputs.parse_f64_as(id, "a number")
     }
 
     /// The labelled text a command leaves the document with.
@@ -189,19 +180,18 @@ impl AudioPanel for SnapshotMixPanel {
         host.set_text(RESULT, result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(value) = action_text(&action)? {
-            self.typed.insert(id, value);
-            return Ok(());
-        }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        if let Err(message) = self.command(host.document, &id) {
-            host.document.report(Diagnostic::error(None, message));
-        }
-        self.present(host)
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for SnapshotMixPanel {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+        self.inputs.insert(id.to_owned(), value);
+        Ok(false)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        self.command(host.document, id)
     }
 }

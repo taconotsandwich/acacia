@@ -21,8 +21,7 @@ use acacia_editor::{
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{TexelCopyTextureInfo, Texture};
 use acacia_node::NodeFile;
-use acacia_rhi::TextureDescriptor;
-use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDimension};
+use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect};
 
 use crate::viewport_world::shared_test_gpu;
 use acacia_editor_host::{
@@ -77,7 +76,11 @@ impl SessionGpu {
             .take()
             .filter(|shared| shared.descriptor == ring.descriptor())
             .ok_or_else(|| PlayError::FramesNotShared("no textures for the ring".to_owned()))?;
-        let descriptor = slot_descriptor(ring.descriptor());
+        let descriptor = crate::frame_slots::slot_descriptor(
+            ring.descriptor().texture_size(),
+            ring.descriptor().texture_format(),
+            FRAME_SLOT_USAGE,
+        );
         self.slots = shared
             .memories
             .into_iter()
@@ -127,24 +130,17 @@ impl SessionGpu {
     }
 }
 
-/// The texture behind each slot of a ring on the GPU, as the Game View
-/// makes it.
-fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor {
-    TextureDescriptor::new(
-        descriptor.texture_size(),
-        TextureDimension::D2,
-        descriptor.texture_format(),
-        FRAME_SLOT_USAGE,
-    )
-    .with_label("play frame slot")
-}
-
 /// Whether the renderers' device shares textures at all; where it does not,
 /// Play presents through memory.
 pub(crate) fn shares_textures() -> bool {
+    let descriptor = FrameDescriptor::new(0, 1, 1).unwrap();
     shared_test_gpu()
         .expect("the renderers run on a GPU")
-        .create_shared_texture(&slot_descriptor(FrameDescriptor::new(0, 1, 1).unwrap()))
+        .create_shared_texture(&crate::frame_slots::slot_descriptor(
+            descriptor.texture_size(),
+            descriptor.texture_format(),
+            FRAME_SLOT_USAGE,
+        ))
         .is_ok()
 }
 

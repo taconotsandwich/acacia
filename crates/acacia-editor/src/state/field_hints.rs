@@ -8,7 +8,7 @@ use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_binary::Value;
 
 use super::InspectorField;
-use super::field_path::FieldPathSeg;
+use acacia_editor_protocol::field_path::FieldPathSeg;
 
 /// What a field's descriptor attributes ask of its Inspector rows beyond
 /// their label and place.

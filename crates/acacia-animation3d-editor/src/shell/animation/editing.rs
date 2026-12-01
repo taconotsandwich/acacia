@@ -1,8 +1,9 @@
 use crate::session::{AnimationEditing, AnimationKeys, SpriteFrames, SpritePreviewing};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
-use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEvent};
+use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
+use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_controls::field::FieldEvent;
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
@@ -87,46 +88,19 @@ struct Field {
 }
 
 #[derive(Clone)]
-struct Draft {
-    source: UiElementId,
+struct Target {
     kind: Kind,
-    value: String,
-    bound: String,
     stamp: String,
-    state: FieldEdit,
-}
-
-impl Draft {
-    fn transition(&mut self, event: FieldEvent) -> acacia_ui_controls::field::FieldEffect {
-        self.state.transition(
-            event,
-            &FieldContext {
-                text: &self.value,
-                bound: &self.bound,
-                target: &self.stamp,
-                focused: event != FieldEvent::Blur,
-                commit_on_blur: true,
-                clear_on_accept: false,
-                rejected: false,
-            },
-        )
-    }
 }
 
 #[derive(Clone, Default)]
 pub(super) struct Editing {
-    draft: Option<Draft>,
-    replacements: Vec<(UiElementId, String)>,
-    clear_focus: Option<u64>,
+    fields: ShellFieldSession<Target>,
 }
 
 impl Editing {
     pub(super) fn cancel(&mut self, snapshot: &EditorPanelSnapshot) -> bool {
-        let Some(draft) = self.draft.take() else {
-            return false;
-        };
-        self.replacements.push((draft.source, draft.kind.field(snapshot).value));
-        true
+        self.fields.cancel_with(|target| target.kind.field(snapshot).value)
     }
 
     pub(super) fn publish(
@@ -135,9 +109,9 @@ impl Editing {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
     ) {
-        if self.draft.as_ref().is_some_and(|draft| {
-            let field = draft.kind.field(snapshot);
-            !field.editable || field.stamp != draft.stamp
+        if self.fields.draft.as_ref().is_some_and(|draft| {
+            let field = draft.target.kind.field(snapshot);
+            !field.editable || field.stamp != draft.target.stamp
         }) {
             self.cancel(snapshot);
         }
@@ -151,21 +125,15 @@ impl Editing {
         ] {
             let field = kind.field(snapshot);
             let value = self
+                .fields
                 .draft
                 .as_ref()
-                .filter(|draft| draft.kind == kind)
+                .filter(|draft| draft.target.kind == kind)
                 .map_or(field.value.as_str(), |draft| draft.value.as_str());
             text(commands, document, id, value);
             flag(commands, document, &format!("{id}-editable"), field.editable);
         }
-        for (element, value) in self.replacements.drain(..) {
-            commands.declare_access(element);
-            commands.set_text(element, &value);
-            commands.release_access(element);
-        }
-        if let Some(window) = self.clear_focus.take() {
-            commands.clear_focus(window);
-        }
+        self.fields.publish(commands);
     }
 
     pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
@@ -175,14 +143,14 @@ impl Editing {
             if !field.editable {
                 return Some(Ok(()));
             }
-            let draft = self.draft.get_or_insert_with(|| Draft {
-                source: event.source(),
+            let target = Target {
                 kind,
-                value: field.value.clone(),
-                bound: field.value,
                 stamp: field.stamp,
-                state: FieldEdit::default(),
-            });
+            };
+            let draft = self
+                .fields
+                .draft
+                .get_or_insert_with(|| ShellFieldDraft::new(event.source(), target, field.value.clone(), field.value));
             if draft.source != event.source() {
                 return Some(Ok(()));
             }
@@ -192,45 +160,28 @@ impl Editing {
                 draft.value = event.text()?.to_owned();
                 FieldEvent::Edit
             };
-            draft.transition(next);
+            let stamp = draft.target.stamp.clone();
+            draft.transition(&stamp, true, next);
             return Some(Ok(()));
         }
-        if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
-            return None;
-        }
-        let transition = match event.what() {
-            (UiEventId::Submit, UiEventPhase::End) => FieldEvent::Accept,
-            (UiEventId::Focus, UiEventPhase::End) => FieldEvent::Blur,
-            (UiEventId::Submit, UiEventPhase::Cancel) => FieldEvent::Cancel,
-            (UiEventId::Mount, UiEventPhase::End) => {
-                self.draft = None;
-                return Some(Ok(()));
-            }
-            _ => return None,
+        let draft = match self.fields.finish_event(event, |target| target.stamp.clone())? {
+            ShellFieldOutcome::Handled => return Some(Ok(())),
+            ShellFieldOutcome::Commit(draft) => draft,
         };
-        let mut draft = self.draft.take().unwrap();
-        let dirty = draft.state.dirty;
-        let effect = draft.transition(transition);
-        if let Some(value) = effect.replacement {
-            self.replacements.push((draft.source, value));
-        }
-        if transition == FieldEvent::Cancel {
-            self.clear_focus = Some(event.window());
-        }
-        if !effect.commit || !dirty {
-            return Some(Ok(()));
-        }
+        let stamp = draft.target.stamp;
+        let value = draft.value;
         let result = session.command(move |session| match kind {
-            Kind::SampleRate => session.edit_animation_sample_rate(&draft.stamp, &draft.value),
-            Kind::Duration => session.edit_animation_key_duration(&draft.stamp, &draft.value),
-            Kind::KeyTime => session.edit_animation_key_time(&draft.stamp, &draft.value),
-            Kind::KeyValue => session.edit_animation_key_value(&draft.stamp, &draft.value),
-            Kind::RepeatCount => session.edit_animation_repeat_count(&draft.stamp, &draft.value),
-            Kind::PreviewSpeed => session.set_animation_preview_speed(&draft.stamp, &draft.value),
+            Kind::SampleRate => session.edit_animation_sample_rate(&stamp, &value),
+            Kind::Duration => session.edit_animation_key_duration(&stamp, &value),
+            Kind::KeyTime => session.edit_animation_key_time(&stamp, &value),
+            Kind::KeyValue => session.edit_animation_key_value(&stamp, &value),
+            Kind::RepeatCount => session.edit_animation_repeat_count(&stamp, &value),
+            Kind::PreviewSpeed => session.set_animation_preview_speed(&stamp, &value),
         })?;
         let result = acacia_editor_ui::actions::result(result);
         if result.is_err() {
-            self.replacements
+            self.fields
+                .replacements
                 .push((event.source(), kind.field(&session.read().snapshot).value));
         }
         Some(result)

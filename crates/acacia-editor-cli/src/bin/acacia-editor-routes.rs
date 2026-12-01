@@ -12,9 +12,7 @@ const EDITOR_ROUTES: &str = "dotnet/Acacia/Editor/EditorRoutes.g.cs";
 const REGENERATE: &str = "cargo run -p acacia-editor-cli --bin acacia-editor-routes --locked";
 
 fn main() {
-    let mut registry = acacia_editor_protocol::EditorRegistry::default();
-    package_editors::register(&mut registry);
-    acacia_editor_protocol::install_editor_registry(registry);
+    acacia_editor_protocol::ensure_editor_registry_with(package_editors::register);
     let args: Vec<String> = std::env::args().skip(1).collect();
     let expected = emit_editor_routes::emit(route_ids());
     match args.as_slice() {

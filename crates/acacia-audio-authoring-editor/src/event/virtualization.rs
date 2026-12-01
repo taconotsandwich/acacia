@@ -3,7 +3,7 @@
 
 use acacia_audio::AudioEventDefinition;
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -114,7 +114,7 @@ impl AudioPanel for VirtualPanel {
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             edit_event(host, |event| apply_threshold(event, &text))?;

@@ -15,11 +15,11 @@ use acacia_loader::AssetServer;
 use crate::montage_authoring::{MontageAuthoringError, MontageDocument, MontagePlayer, preview_server};
 use acacia_editor::state::EditorState;
 
-use super::retarget::{load_imported, read_imported_bytes};
-use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
-    open_project_dir_from_state, resolve_asset_source_file,
+use super::draft::{
+    DraftSourceRevision, commit_draft_source_edit, load_imported as load_imported_asset, open_draft_source,
+    prepare_animation_draft_creation, read_imported as read_imported_asset, write_and_import_draft,
 };
+use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError, open_project_dir_from_state};
 
 const DEFAULT_SLOT: &str = "default";
 const FIRST_SECTION: &str = "Main";
@@ -32,25 +32,13 @@ pub(crate) fn open_montage_source(
     state: &EditorState,
     asset_id: AssetId,
 ) -> Result<(PathBuf, MontageDocument), MontageAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
-    let entry = store
-        .registry()
-        .lookup(asset_id)
-        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
-    let path = editable_source_path(&project_dir, entry.path())?;
-    let document = MontageDocument::parse(&std::fs::read(&path)?)?;
-    Ok((path, document))
-}
-
-fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, MontageAuthoringError> {
-    if source.contains('#') || Path::new(source).extension().and_then(|ext| ext.to_str()) != Some("acaciadata") {
-        return Err(MontageAuthoringError::Source(
-            "only authored .acaciadata montages are editable".into(),
-        ));
-    }
-    resolve_asset_source_file(project, source)?
-        .ok_or_else(|| EditorProjectError::InvalidAssetPath(source.into()).into())
+    open_draft_source(
+        state,
+        asset_id,
+        "only authored .acaciadata montages are editable",
+        MontageAuthoringError::Source,
+        MontageDocument::parse,
+    )
 }
 
 /// A new montage plays all of one imported clip once.
@@ -60,16 +48,8 @@ pub(crate) fn create_montage_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MontageAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/animations/{stem}.acaciadata");
-    let path = project_dir.join(&relative_path);
-    if path.exists() {
-        let path = path.display().to_string();
-        return Err(EditorProjectError::AssetPathExists(path).into());
-    }
-    let store = ProjectImportStore::open(&project_dir).map_err(EditorProjectError::from)?;
-    let imported: AnimationClip3D = read_imported(&store, service.target(), clip)?;
+    let (path, relative_path, imported): (PathBuf, String, AnimationClip3D) =
+        prepare_animation_draft_creation(state, service.target(), name, clip, MontageAuthoringError::Source)?;
     let document = MontageDocument::new(MontageDescriptor {
         slot: DEFAULT_SLOT.into(),
         root_motion: false,
@@ -90,18 +70,9 @@ pub(crate) fn create_montage_asset(
             events: Vec::new(),
         }],
     })?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&path, document.source_bytes())?;
-    import_project_asset(service, state, &relative_path, false).map_err(|error| {
-        let _ = std::fs::remove_file(&path);
-        error.into()
-    })
+    write_and_import_draft(service, state, &path, &relative_path, document.source_bytes())
 }
 
-/// Compile a draft against the imported clips and load what it plays, so what
-/// previews is what applies. All of it comes from one committed generation.
 pub(crate) fn read_montage_player(
     project: &Path,
     target: &ImportTarget,
@@ -154,9 +125,7 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, MontageAuthoringError> {
-    let bytes = read_imported_bytes::<T, _>(store, target, id, MontageAuthoringError::Source)?;
-    acacia_animation3d::asset_codec::decode(&bytes)
-        .map_err(|error| MontageAuthoringError::Source(format!("cannot decode asset {id}: {error}")))
+    read_imported_asset(store, target, id, MontageAuthoringError::Source)
 }
 
 fn load<T: Asset>(
@@ -165,11 +134,11 @@ fn load<T: Asset>(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<(), MontageAuthoringError> {
-    load_imported::<T, _>(server, store, target, id, MontageAuthoringError::Source)
+    load_imported_asset::<T, _>(server, store, target, id, MontageAuthoringError::Source)
 }
 
-/// Journaled like any asset edit, and refused if the source moved on from the
-/// revision the draft was made against.
+/// Compile a draft against the imported clips and load what it plays, so what
+/// previews is what applies. All of it comes from one committed generation.
 pub(crate) fn commit_montage_edit(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -180,22 +149,17 @@ pub(crate) fn commit_montage_edit(
 ) -> Result<AssetFilesystemOperation, MontageAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
     read_montage_player(&project_dir, service.target(), candidate)?;
-    let text = std::str::from_utf8(candidate.source_bytes())
-        .map_err(|error| MontageAuthoringError::Source(error.to_string()))?
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|error| MontageAuthoringError::Source(error.to_string()))?;
-    let document = AssetDocument::open(state, &asset_id.to_string())?;
-    if document.source_file() != expected_path {
-        return Err(MontageAuthoringError::ExternalSourceChange);
-    }
-    let stem = expected_path
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_else(|| asset_id.to_string());
-    let saved = acacia_asset::hash_bytes(saved_bytes);
-    let operation = document.edit(service, state, format!("Edit montage {stem}"), Some(&saved), |source| {
-        *source = text;
-        Ok(())
-    })?;
-    Ok(operation)
+    commit_draft_source_edit(
+        service,
+        state,
+        DraftSourceRevision {
+            asset_id,
+            expected_path,
+            saved_bytes,
+            candidate_bytes: candidate.source_bytes(),
+        },
+        "Edit montage",
+        MontageAuthoringError::ExternalSourceChange,
+        MontageAuthoringError::Source,
+    )
 }

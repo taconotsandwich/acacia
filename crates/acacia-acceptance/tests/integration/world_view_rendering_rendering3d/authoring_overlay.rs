@@ -1,4 +1,5 @@
-use acacia_editor_host::viewport_contract::{GizmoLine, GizmoPoint, ToolShape};
+use acacia_editor_host::viewport_contract::{GizmoLine, GizmoPoint};
+use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::PointLight3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;

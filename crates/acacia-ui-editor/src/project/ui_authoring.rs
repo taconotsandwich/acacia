@@ -70,6 +70,25 @@ pub(super) fn rewrite_document<T>(
     )
 }
 
+fn rewrite_unit_document(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    asset_id: &str,
+    label: String,
+    report: String,
+    edit: impl FnOnce(&std::path::Path, &str) -> Result<String, UiAuthoringError>,
+) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+    let description = AssetSourceDescription { label, report };
+    let (operation, ()) = rewrite_document(
+        service,
+        state,
+        asset_id,
+        |_: &()| description,
+        |file, markup| Ok((edit(file, markup)?, ())),
+    )?;
+    Ok(operation)
+}
+
 pub fn edit_ui_document_element_field_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -78,22 +97,22 @@ pub fn edit_ui_document_element_field_journaled(
     field: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, UiAuthoringError> {
-    let (operation, ()) = rewrite_document(
+    rewrite_unit_document(
         service,
         state,
         asset_id,
-        |_: &()| AssetSourceDescription {
-            label: format!("Edit UI document {asset_id}.{element_id}.{field}"),
-            report: format!("Edited UI element {element_id}.{field}."),
-        },
+        format!("Edit UI document {asset_id}.{element_id}.{field}"),
+        format!("Edited UI element {element_id}.{field}."),
         |file, markup| {
-            Ok((
-                crate::ui_document::edit_ui_element_field(Some(file), markup, element_id, field, value)?,
-                (),
-            ))
+            Ok(crate::ui_document::edit_ui_element_field(
+                Some(file),
+                markup,
+                element_id,
+                field,
+                value,
+            )?)
         },
-    )?;
-    Ok(operation)
+    )
 }
 pub fn insert_ui_document_element_template_journaled(
     service: &ProjectImportService,
@@ -128,22 +147,22 @@ pub fn move_ui_document_element_journaled(
     target_id: &str,
     position: InsertPosition,
 ) -> Result<AssetFilesystemOperation, UiAuthoringError> {
-    let (operation, ()) = rewrite_document(
+    rewrite_unit_document(
         service,
         state,
         asset_id,
-        |_: &()| AssetSourceDescription {
-            label: format!("Move UI document {asset_id}.{element_id}"),
-            report: format!("Moved UI element {element_id}."),
-        },
+        format!("Move UI document {asset_id}.{element_id}"),
+        format!("Moved UI element {element_id}."),
         |file, markup| {
-            Ok((
-                crate::ui_document::move_ui_element(Some(file), markup, element_id, target_id, position)?,
-                (),
-            ))
+            Ok(crate::ui_document::move_ui_element(
+                Some(file),
+                markup,
+                element_id,
+                target_id,
+                position,
+            )?)
         },
-    )?;
-    Ok(operation)
+    )
 }
 pub fn delete_ui_document_element_journaled(
     service: &ProjectImportService,
@@ -151,22 +170,14 @@ pub fn delete_ui_document_element_journaled(
     asset_id: &str,
     element_id: &str,
 ) -> Result<AssetFilesystemOperation, UiAuthoringError> {
-    let (operation, ()) = rewrite_document(
+    rewrite_unit_document(
         service,
         state,
         asset_id,
-        |_: &()| AssetSourceDescription {
-            label: format!("Delete UI document {asset_id}.{element_id}"),
-            report: format!("Deleted UI element {element_id}."),
-        },
-        |file, markup| {
-            Ok((
-                crate::ui_document::delete_ui_element(Some(file), markup, element_id)?,
-                (),
-            ))
-        },
-    )?;
-    Ok(operation)
+        format!("Delete UI document {asset_id}.{element_id}"),
+        format!("Deleted UI element {element_id}."),
+        |file, markup| Ok(crate::ui_document::delete_ui_element(Some(file), markup, element_id)?),
+    )
 }
 pub fn duplicate_ui_document_element_journaled(
     service: &ProjectImportService,
@@ -198,22 +209,21 @@ pub fn rename_ui_document_element_id_journaled(
     element_id: &str,
     new_html_id: &str,
 ) -> Result<AssetFilesystemOperation, UiAuthoringError> {
-    let (operation, ()) = rewrite_document(
+    rewrite_unit_document(
         service,
         state,
         asset_id,
-        |_: &()| AssetSourceDescription {
-            label: format!("Rename UI document {asset_id}.{element_id} id"),
-            report: format!("Renamed UI element {element_id} id."),
-        },
+        format!("Rename UI document {asset_id}.{element_id} id"),
+        format!("Renamed UI element {element_id} id."),
         |file, markup| {
-            Ok((
-                crate::ui_document::rename_ui_element_html_id(Some(file), markup, element_id, new_html_id)?,
-                (),
-            ))
+            Ok(crate::ui_document::rename_ui_element_html_id(
+                Some(file),
+                markup,
+                element_id,
+                new_html_id,
+            )?)
         },
-    )?;
-    Ok(operation)
+    )
 }
 pub fn prepare_ui_document_authoring_ids_journaled(
     service: &ProjectImportService,

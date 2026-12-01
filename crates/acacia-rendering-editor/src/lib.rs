@@ -12,6 +12,8 @@ pub mod viewport_world;
 #[doc(hidden)]
 pub mod world_view_factory;
 
+#[cfg(any(feature = "runtime", feature = "host"))]
+mod frame_slots;
 #[cfg(feature = "runtime")]
 #[doc(hidden)]
 pub mod gpu;
@@ -22,8 +24,6 @@ pub mod graphics;
 mod offscreen_render;
 #[cfg(feature = "runtime")]
 mod present;
-#[cfg(feature = "runtime")]
-mod render_preview;
 
 #[cfg(all(test, feature = "runtime"))]
 mod tests;
@@ -58,10 +58,5 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 #[cfg(all(test, feature = "host"))]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(register);
 }

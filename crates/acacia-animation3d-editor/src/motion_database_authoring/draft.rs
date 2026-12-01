@@ -1,12 +1,20 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use acacia_core::AssetId;
+
+use crate::authoring_draft::{AssetDraft, DraftDocument, finite_non_negative_time};
 
 use super::preview::{MotionDatabasePlayer, MotionDatabasePreviewSnapshot, MotionSearchSettings};
 use super::{
     MotionDatabaseAuthoringError, MotionDatabaseDiagnostic, MotionDatabaseDocument, MotionDatabaseSource,
     MotionDatabaseSubject,
 };
+
+impl DraftDocument for MotionDatabaseDocument {
+    fn source_bytes(&self) -> &[u8] {
+        Self::source_bytes(self)
+    }
+}
 
 /// A bone of the database's skeleton, as a pose bone row can name it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,13 +53,7 @@ pub struct MotionDatabaseEditorSnapshot {
 /// edit shows its effect at the moment being looked at.
 #[derive(Debug)]
 pub struct MotionDatabaseEditorSession {
-    asset_id: AssetId,
-    source_path: PathBuf,
-    saved: MotionDatabaseDocument,
-    document: MotionDatabaseDocument,
-    undo: Vec<MotionDatabaseDocument>,
-    redo: Vec<MotionDatabaseDocument>,
-    revision: u64,
+    draft: AssetDraft<MotionDatabaseDocument>,
     diagnostics: Vec<MotionDatabaseDiagnostic>,
     bones: Vec<MotionDatabaseBone>,
     settings: MotionSearchSettings,
@@ -64,13 +66,7 @@ pub struct MotionDatabaseEditorSession {
 impl MotionDatabaseEditorSession {
     pub fn new(asset_id: AssetId, path: PathBuf, document: MotionDatabaseDocument) -> Self {
         Self {
-            asset_id,
-            source_path: path,
-            saved: document.clone(),
-            document,
-            undo: Vec::new(),
-            redo: Vec::new(),
-            revision: 0,
+            draft: AssetDraft::new(asset_id, path, document),
             diagnostics: Vec::new(),
             bones: Vec::new(),
             settings: MotionSearchSettings::default(),
@@ -82,35 +78,35 @@ impl MotionDatabaseEditorSession {
     }
 
     pub fn asset_id(&self) -> AssetId {
-        self.asset_id
+        self.draft.asset_id()
     }
 
-    pub fn source_path(&self) -> &Path {
-        &self.source_path
+    pub fn source_path(&self) -> &std::path::Path {
+        self.draft.source_path()
     }
 
     pub fn saved_bytes(&self) -> &[u8] {
-        self.saved.source_bytes()
+        self.draft.saved_bytes()
     }
 
     pub fn document(&self) -> &MotionDatabaseDocument {
-        &self.document
+        self.draft.document()
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.saved_bytes() != self.document.source_bytes()
+        self.draft.is_dirty()
     }
 
     pub fn snapshot(&self) -> MotionDatabaseEditorSnapshot {
         MotionDatabaseEditorSnapshot {
-            asset_id: self.asset_id,
-            source_path: self.source_path.clone(),
-            source_sha256: acacia_asset::hash_bytes(self.document.source_bytes()).to_string(),
-            revision: self.revision,
-            source: self.document.source().clone(),
-            dirty: self.is_dirty(),
-            can_undo: !self.undo.is_empty(),
-            can_redo: !self.redo.is_empty(),
+            asset_id: self.draft.asset_id(),
+            source_path: self.draft.source_path().to_path_buf(),
+            source_sha256: self.draft.source_sha256(),
+            revision: self.draft.revision(),
+            source: self.draft.document().source().clone(),
+            dirty: self.draft.is_dirty(),
+            can_undo: self.draft.can_undo(),
+            can_redo: self.draft.can_redo(),
             diagnostics: self.diagnostics.clone(),
             bones: self.bones.clone(),
             settings: self.settings.clone(),
@@ -119,51 +115,34 @@ impl MotionDatabaseEditorSession {
     }
 
     pub fn replace_draft(&mut self, document: MotionDatabaseDocument) -> bool {
-        if document.source_bytes() == self.document.source_bytes() {
-            return false;
-        }
-        self.undo.push(std::mem::replace(&mut self.document, document));
-        self.redo.clear();
-        true
+        self.draft.replace_draft(document)
     }
 
     pub fn undo(&mut self) -> bool {
-        let Some(previous) = self.undo.pop() else {
-            return false;
-        };
-        self.redo.push(std::mem::replace(&mut self.document, previous));
-        true
+        self.draft.undo()
     }
 
     pub fn redo(&mut self) -> bool {
-        let Some(next) = self.redo.pop() else {
-            return false;
-        };
-        self.undo.push(std::mem::replace(&mut self.document, next));
-        true
+        self.draft.redo()
     }
 
     /// Called only after source and import publication both succeeded.
     pub fn mark_applied(&mut self) {
-        self.saved = self.document.clone();
-        self.undo.clear();
-        self.redo.clear();
+        self.draft.mark_applied();
     }
 
     /// Replace a whole source from disk, keeping what the preview is looking at.
     pub fn reload(&mut self, path: PathBuf, document: MotionDatabaseDocument) {
-        *self = Self {
-            settings: self.settings.clone(),
-            time: self.time,
-            revision: self.revision,
-            preview_revision: self.preview_revision,
-            ..Self::new(self.asset_id, path, document)
-        };
+        self.draft.reset_keeping_revision(path, document);
+        self.diagnostics.clear();
+        self.bones.clear();
+        self.player = None;
+        self.preview = Err("The draft has not been checked.".into());
     }
 
     /// What the current draft bakes to, or why it cannot be asked.
     pub fn set_checked(&mut self, check: Result<MotionDatabaseCheck, MotionDatabaseAuthoringError>) {
-        self.revision = self.revision.saturating_add(1);
+        self.draft.bump_revision();
         let check = check.unwrap_or_else(|error| MotionDatabaseCheck {
             diagnostics: vec![MotionDatabaseDiagnostic {
                 subject: MotionDatabaseSubject::Config,
@@ -182,7 +161,7 @@ impl MotionDatabaseEditorSession {
 
     pub fn scrub_preview(&mut self, time: f32) -> Result<(), MotionDatabaseAuthoringError> {
         self.require_player()?;
-        self.time = if time.is_finite() { time.max(0.0) } else { 0.0 };
+        self.time = finite_non_negative_time(time);
         self.show();
         Ok(())
     }

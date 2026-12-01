@@ -1,4 +1,4 @@
-use super::view::timeline_number;
+use acacia_editor::project::timeline_number;
 use acacia_editor::state::{AnimationKeyView, AnimationLaneView};
 
 pub(super) fn push_authored_event_lanes(lanes: &mut Vec<AnimationLaneView>, table: &acacia_binary::Table) {

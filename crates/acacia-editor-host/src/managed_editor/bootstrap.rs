@@ -181,15 +181,12 @@ pub(super) fn read_error(runtime: &acacia_script_cs::hosting::runtime::CoreClrRu
             Ok(read) => read,
             Err(error) => return format!("Could not read managed error: {error}"),
         };
-    // SAFETY: with a null buffer and no capacity the reader writes nothing.
-    let size = unsafe { read(std::ptr::null_mut(), 0) };
-    if !(1..=16 * 1024 * 1024).contains(&size) {
-        return "No valid managed error buffer was provided".into();
+    // SAFETY: `ReadStartupError` follows the two-phase reader ABI.
+    match unsafe { acacia_editor_protocol::callback::read_bytes(|buffer, capacity| read(buffer, capacity)) } {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        Err(acacia_editor_protocol::callback::ExchangeError::ChangedDuringCopy(_)) => {
+            "Managed error changed during transfer".into()
+        }
+        Err(_) => "No valid managed error buffer was provided".into(),
     }
-    let mut bytes = vec![0; size as usize];
-    // SAFETY: `bytes` holds `size` writable bytes, the capacity passed.
-    if unsafe { read(bytes.as_mut_ptr(), size) } != size {
-        return "Managed error changed during transfer".into();
-    }
-    String::from_utf8_lossy(&bytes).into_owned()
 }

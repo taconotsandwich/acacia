@@ -5,13 +5,14 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use acacia_editor_rs::ui::presentation::{UiActionEvent, UiCollectionField, UiCollectionRecord};
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_editor_rs::{CollectionField, CollectionRecord};
-use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, UiAction};
+
+use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows};
 use acacia_editor_rs::{UiPresentation, WindowHandle};
 
 use super::check::Diagnostic;
-use super::panel::{AudioPanel, PanelHost, PanelRegistration, panels_for};
+use super::panel::{AudioPanel, PanelHost, PanelRegistration, action_text, panels_for};
 use super::session::{DocumentSession, SyncOutcome};
 
 const TITLE: &str = "audio-doc-title";
@@ -63,6 +64,76 @@ pub struct DocumentDeck {
 }
 
 impl DocumentDeck {
+    /// Binds an editable text field `id` to store typed strings via `write`.
+    pub fn bind_text<T: EditorWindow>(gui: &EditorGui<T>, id: &str, write: fn(&mut T, String)) -> Result<(), String> {
+        gui.on_action(id, move |window, _, action| {
+            if let Some(text) = action_text(&action)? {
+                write(window, text);
+            }
+            Ok(())
+        })
+    }
+
+    /// Binds a hub button `id`, showing any returned error in `status_id`.
+    pub fn on_hub_button<T: EditorWindow>(
+        gui: &EditorGui<T>,
+        id: &str,
+        status_id: &'static str,
+        run: fn(&mut T, &EditorGui<T>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        gui.on_action(id, move |window, gui, action| {
+            if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+                return Ok(());
+            }
+            let message = run(window, gui).err().unwrap_or_default();
+            let presentation = gui.presentation()?;
+            if let Some(status) = presentation.find_element(status_id)? {
+                presentation.set_text(status, &message)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Binds a hub button `id` that opens window `W`, reporting errors in `status_id`.
+    pub fn on_open_window<T: EditorWindow, W: EditorWindow>(
+        gui: &EditorGui<T>,
+        id: &str,
+        status_id: &'static str,
+    ) -> Result<(), String> {
+        Self::on_hub_button(gui, id, status_id, |_, _| EditorWindows::open::<W>().map(|_| ()))
+    }
+
+    /// Creates a new document asset via [`super::session::create_asset`] and opens it in `self`.
+    pub fn create_and_open(
+        &mut self,
+        gui: &EditorGui<impl EditorWindow>,
+        name: &str,
+        text: &str,
+        label: &str,
+    ) -> Result<(), String> {
+        let (id, path) = super::session::create_asset(name, text, label)?;
+        self.open_asset(gui, &id, &path)
+    }
+
+    /// Opens `asset` using a stored optional GUI, reporting `missing_gui` when absent.
+    pub fn open_asset_for<T: EditorWindow>(
+        &mut self,
+        gui: Option<&EditorGui<T>>,
+        missing_gui: &str,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), String> {
+        let gui = gui.ok_or(missing_gui)?;
+        self.open_asset(gui, asset, path)
+    }
+
+    /// Saves changes and updates the window's dirty flag.
+    pub fn save_and_mark(&mut self, window: &WindowHandle) -> Result<(), String> {
+        self.save_changes()?;
+        window.properties_mut()?.has_unsaved_changes = self.is_dirty();
+        Ok(())
+    }
+
     /// Route the chrome's actions, and those of every registered panel, to
     /// the deck `deck` finds on the window. Call once from `create_gui`.
     pub fn attach<T: EditorWindow>(
@@ -376,7 +447,7 @@ impl DocumentDeck {
         gui.request_repaint()
     }
 
-    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiAction<'_>) {
+    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiActionEvent<'_>) {
         // A document mounts between callbacks, and its controls can answer before
         // the next update: presenting after an action would take back what it set.
         if self.pending {
@@ -413,7 +484,7 @@ fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted
     let records: Vec<_> = panels
         .iter()
         .enumerate()
-        .map(|(index, panel)| CollectionRecord::new(index as i64, vec![CollectionField::new("title", panel.title)]))
+        .map(|(index, panel)| UiCollectionRecord::new(index as i64, vec![UiCollectionField::new("title", panel.title)]))
         .collect();
     presentation.replace_collection(PANELS, &records)?;
     let current = panels

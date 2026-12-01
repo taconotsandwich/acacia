@@ -4,7 +4,7 @@ use std::path::Path;
 use acacia_project::manifest::ProjectManifest;
 
 use acacia_editor::host::command_response;
-use acacia_editor::host::route_args::{optional_string_arg, string_arg};
+use acacia_editor::host::route_args::{optional_string_arg, string_arg, string_args};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 const UI_PACKAGE: &str = "acacia-ui";
@@ -94,20 +94,8 @@ impl UiRoutes for EditorSession {
     }
 
     fn set_ui_document_element_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
-            Err(response) => return response,
-        };
-        let element = match string_arg(request, "element") {
-            Ok(element) => element,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
+        let [asset, element, field, value] = match string_args(request, ["asset", "element", "field", "value"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(
@@ -117,20 +105,8 @@ impl UiRoutes for EditorSession {
     }
 
     fn set_ui_document_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
-            Err(response) => return response,
-        };
-        let href = match string_arg(request, "href") {
-            Ok(href) => href,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
+        let [asset, href, field, value] = match string_args(request, ["asset", "href", "field", "value"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(
@@ -140,20 +116,8 @@ impl UiRoutes for EditorSession {
     }
 
     fn set_ui_document_style_property_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
-            Err(response) => return response,
-        };
-        let element = match string_arg(request, "element") {
-            Ok(element) => element,
-            Err(response) => return response,
-        };
-        let property = match string_arg(request, "property") {
-            Ok(property) => property,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
+        let [asset, element, property, value] = match string_args(request, ["asset", "element", "property", "value"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(
@@ -163,15 +127,11 @@ impl UiRoutes for EditorSession {
     }
 
     fn insert_ui_document_element_template_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
+        let [asset, template] = match string_args(request, ["asset", "template"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         let parent = optional_string_arg(request, "parent").unwrap_or_default();
-        let template = match string_arg(request, "template") {
-            Ok(template) => template,
-            Err(response) => return response,
-        };
         let (result, inserted_id) = self.insert_ui_document_template(&asset, &parent, &template);
         command_response(result, inserted_id.map(EditorHostValue::String))
     }
@@ -184,16 +144,8 @@ impl UiRoutes for EditorSession {
         command_response(self.prepare_ui_document_authoring_ids(&asset), None)
     }
     fn set_css_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
+        let [asset, field, value] = match string_args(request, ["asset", "field", "value"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(self.set_css_stylesheet_field(&asset, &field, &value), None)

@@ -91,6 +91,15 @@ impl WorldViewAssetStatus {
         stats.asset_failed += self.failed;
         stats.asset_missing += self.missing;
     }
+
+    /// Count handles of type `T` for `ids` when `world` has an `AssetServer`,
+    /// or count every entry as missing otherwise.
+    pub fn count_handles_or_missing<T: acacia_core::Asset>(&mut self, world: &World, ids: &HashSet<AssetId>) {
+        match world.get_resource::<acacia_loader::AssetServer>() {
+            Some(server) => self.count_handles::<T>(&server, ids),
+            None => self.missing += ids.len(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -206,6 +215,87 @@ pub fn resolve_world_view_asset<A: acacia_core::Asset>(
 pub fn keep_world_view_hit(best: &mut Option<(WorldViewPickOrder, Entity)>, key: WorldViewPickOrder, entity: Entity) {
     if best.is_none_or(|best| (key, entity) > best) {
         *best = Some((key, entity));
+    }
+}
+
+/// Insert `id` into `ids` unless it is nil.
+pub fn push_world_view_asset_id(ids: &mut HashSet<AssetId>, id: AssetId) {
+    if id != AssetId::NIL {
+        ids.insert(id);
+    }
+}
+
+/// Collect every non-nil asset id returned by `asset_id` across all components
+/// `C` in `world`, including inactive instances.
+pub fn collect_world_view_asset_ids<C: acacia_ecs::Component>(
+    world: &World,
+    mut asset_id: impl FnMut(&C) -> AssetId,
+) -> HashSet<AssetId> {
+    let mut ids = HashSet::new();
+    world.for_each_instance::<C>(acacia_ecs::IncludeInactive, |_, component| {
+        push_world_view_asset_id(&mut ids, asset_id(component));
+    });
+    ids
+}
+
+/// Queue asset loads in `world`'s `AssetServer` (if present) for every id in `ids`.
+pub fn preload_world_view_assets<A: acacia_core::Asset>(world: &World, ids: impl IntoIterator<Item = AssetId>) {
+    if let Some(server) = world.get_resource::<acacia_loader::AssetServer>() {
+        for id in ids {
+            server.load::<A>(id);
+        }
+    }
+}
+
+/// Collect component asset references, populate `set_count`, and tally handle
+/// states into a [`WorldViewAssetStatus`].
+pub fn single_world_view_asset_status<C: acacia_ecs::Component, A: acacia_core::Asset>(
+    world: &World,
+    asset_id: impl FnMut(&C) -> AssetId,
+    set_count: impl FnOnce(&mut WorldViewAssetStatus, usize),
+) -> WorldViewAssetStatus {
+    let ids = collect_world_view_asset_ids::<C>(world, asset_id);
+    let mut status = WorldViewAssetStatus::default();
+    set_count(&mut status, ids.len());
+    status.count_handles_or_missing::<A>(world, &ids);
+    status
+}
+
+/// Register a per-frame 2D output counter resource reset in `PreRender` and fed
+/// from the 2D sprite render output preparers.
+pub fn install_2d_output_counters<C: acacia_core::Resource + Default>(
+    app: &mut acacia_app::App,
+    reset: fn(&mut World),
+    collect: fn(&mut World),
+) {
+    app.add_resource(C::default());
+    app.add_exclusive_system(acacia_ecs::Phase::PreRender, reset);
+    let mut preparers = app
+        .world
+        .remove_resource::<acacia_render::RenderOutputPreparers>()
+        .unwrap_or_default();
+    preparers.register(&["acacia::sprites", "acacia::world_sprites"], collect);
+    app.world.insert_resource(preparers);
+}
+
+/// Increment `catalog_hits` and `loaded` for `handle` against `server`.
+pub fn tally_world_view_asset_handle<A: acacia_core::Asset>(
+    server: Option<&acacia_loader::AssetServer>,
+    handle: &acacia_loader::Handle<A>,
+    catalog_hits: &mut usize,
+    loaded: &mut usize,
+) {
+    let id = handle.id();
+    if server.is_some_and(|server| server.has_catalog_entry(id)) {
+        *catalog_hits += 1;
+    }
+    let is_loaded = handle.get().is_some()
+        || server
+            .and_then(|server| server.get_handle::<A>(id))
+            .and_then(|handle| handle.get())
+            .is_some();
+    if is_loaded {
+        *loaded += 1;
     }
 }
 

@@ -266,12 +266,14 @@ pub fn normalize_scalar_value(field: &SettingsFieldDef, value: &str) -> Result<a
 /// list of records, names: a list's element or a record's field.
 pub(crate) fn settings_field_at<'a>(
     mut field: &'a SettingsFieldDef,
-    segments: &[crate::state::FieldPathSeg],
+    segments: &[acacia_editor_protocol::field_path::FieldPathSeg],
 ) -> Option<&'a SettingsFieldDef> {
     for segment in segments {
         field = match (&field.field_type, segment) {
-            (SettingsFieldType::List { element }, crate::state::FieldPathSeg::Index(_)) => element,
-            (SettingsFieldType::Record { fields }, crate::state::FieldPathSeg::Key(key)) => {
+            (SettingsFieldType::List { element }, acacia_editor_protocol::field_path::FieldPathSeg::Index(_)) => {
+                element
+            }
+            (SettingsFieldType::Record { fields }, acacia_editor_protocol::field_path::FieldPathSeg::Key(key)) => {
                 fields.iter().find(|field| &field.key == key)?
             }
             _ => return None,

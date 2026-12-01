@@ -1,6 +1,7 @@
-use acacia_input_core::Key;
+use acacia_editor_protocol::viewport::ToolShape;
 #[cfg(feature = "plugin")]
-use serde::Deserialize;
+use acacia_editor_protocol::viewport::ToolView;
+use acacia_input_core::Key;
 
 pub use acacia_editor_protocol::viewport::{
     ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
@@ -19,7 +20,7 @@ pub struct ToolKeyEvent {
 pub struct ToolDrawContext {
     view_projection: glam::Mat4,
     size: [f32; 2],
-    shapes: Vec<serde_json::Value>,
+    shapes: Vec<ToolShape>,
 }
 
 impl ToolDrawContext {
@@ -27,13 +28,8 @@ impl ToolDrawContext {
     /// view-projection and the viewport's size in logical pixels.
     #[cfg(feature = "plugin")]
     pub(crate) fn new(view: &serde_json::Value) -> Result<Self, String> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct View {
-            view_projection: [f32; 16],
-            size: [f32; 2],
-        }
-        let view = View::deserialize(view).map_err(|error| format!("Invalid tool view: {error}"))?;
+        let view: ToolView =
+            serde_json::from_value(view.clone()).map_err(|error| format!("Invalid tool view: {error}"))?;
         Ok(Self {
             view_projection: glam::Mat4::from_cols_array(&view.view_projection),
             size: view.size,
@@ -43,9 +39,12 @@ impl ToolDrawContext {
 
     pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), String> {
         finite(from.iter().chain(&to).chain(&color))?;
-        self.push(serde_json::json!({
-            "kind": "line", "from": from, "to": to, "color": color, "overlay": overlay
-        }))
+        self.push(ToolShape::Line {
+            from,
+            to,
+            color,
+            overlay,
+        })
     }
 
     pub fn triangle(
@@ -57,17 +56,95 @@ impl ToolDrawContext {
         overlay: bool,
     ) -> Result<(), String> {
         finite(a.iter().chain(&b).chain(&c).chain(&color))?;
-        self.push(serde_json::json!({
-            "kind": "triangle", "a": a, "b": b, "c": c, "color": color, "overlay": overlay
-        }))
+        self.push(ToolShape::Triangle {
+            a,
+            b,
+            c,
+            color,
+            overlay,
+        })
     }
 
     /// The edges of the box `size` across around `center`.
     pub fn wire_box(&mut self, center: [f32; 3], size: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), String> {
         finite(center.iter().chain(&size).chain(&color))?;
-        self.push(serde_json::json!({
-            "kind": "wireBox", "center": center, "size": size, "color": color, "overlay": overlay
-        }))
+        self.push(ToolShape::WireBox {
+            center,
+            rotation: None,
+            size,
+            color,
+            overlay,
+        })
+    }
+
+    /// The edges of a `size` box around `center` turned by `rotation`, a
+    /// quaternion as x, y, z, w.
+    pub fn oriented_wire_box(
+        &mut self,
+        center: [f32; 3],
+        rotation: [f32; 4],
+        size: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), String> {
+        finite(center.iter().chain(&rotation).chain(&size).chain(&color))?;
+        non_zero(&rotation, "rotation")?;
+        self.push(ToolShape::WireBox {
+            center,
+            rotation: Some(rotation),
+            size,
+            color,
+            overlay,
+        })
+    }
+
+    /// Three circles of `radius` around `center`, optionally turned by
+    /// `rotation`, a quaternion as x, y, z, w.
+    pub fn wire_sphere(
+        &mut self,
+        center: [f32; 3],
+        rotation: Option<[f32; 4]>,
+        radius: f32,
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), String> {
+        finite(
+            center
+                .iter()
+                .chain(rotation.iter().flatten())
+                .chain(&[radius])
+                .chain(&color),
+        )?;
+        if let Some(rotation) = &rotation {
+            non_zero(rotation, "rotation")?;
+        }
+        self.push(ToolShape::WireSphere {
+            center,
+            rotation,
+            radius,
+            color,
+            overlay,
+        })
+    }
+
+    /// A circle of `radius` around `center` in the plane facing `normal`.
+    pub fn wire_disc(
+        &mut self,
+        center: [f32; 3],
+        normal: [f32; 3],
+        radius: f32,
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), String> {
+        finite(center.iter().chain(&normal).chain(&[radius]).chain(&color))?;
+        non_zero(&normal, "normal")?;
+        self.push(ToolShape::WireDisc {
+            center,
+            normal,
+            radius,
+            color,
+            overlay,
+        })
     }
 
     /// The imported mesh `mesh`'s triangles placed by `world`, filled with
@@ -78,25 +155,25 @@ impl ToolDrawContext {
         }
         let world = world.to_cols_array();
         finite(world.iter().chain(&tint))?;
-        self.push(serde_json::json!({"kind": "mesh", "mesh": mesh, "world": world, "tint": tint}))
+        self.push(ToolShape::Mesh {
+            mesh: mesh.to_string(),
+            world,
+            tint,
+        })
     }
 
     /// A square `pixels` logical pixels across, centred on `at`, at any distance.
     pub fn screen_square(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), String> {
         screen_size(pixels)?;
         finite(at.iter().chain(&color))?;
-        self.push(serde_json::json!({
-            "kind": "screenSquare", "at": at, "pixels": pixels, "color": color
-        }))
+        self.push(ToolShape::ScreenSquare { at, pixels, color })
     }
 
     /// A disc `pixels` logical pixels across, centred on `at`, at any distance.
     pub fn screen_disc(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), String> {
         screen_size(pixels)?;
         finite(at.iter().chain(&color))?;
-        self.push(serde_json::json!({
-            "kind": "screenDisc", "at": at, "pixels": pixels, "color": color
-        }))
+        self.push(ToolShape::ScreenDisc { at, pixels, color })
     }
 
     /// The world length one logical pixel of the viewport covers at `at`; 0
@@ -115,14 +192,14 @@ impl ToolDrawContext {
         Ok(if distance.is_finite() { distance } else { 0.0 })
     }
 
-    fn push(&mut self, shape: serde_json::Value) -> Result<(), String> {
+    fn push(&mut self, shape: ToolShape) -> Result<(), String> {
         self.shapes.push(shape);
         Ok(())
     }
 
     #[cfg(feature = "plugin")]
     pub(crate) fn finish(self) -> serde_json::Value {
-        self.shapes.into()
+        serde_json::to_value(self.shapes).unwrap_or_else(|_| serde_json::Value::Array(Vec::new()))
     }
 }
 
@@ -131,6 +208,13 @@ fn finite<'a>(mut values: impl Iterator<Item = &'a f32>) -> Result<(), String> {
         return Err("Tool drawing coordinates and colors must be finite".into());
     }
     Ok(())
+}
+
+fn non_zero(values: &[f32], name: &str) -> Result<(), String> {
+    if values.iter().any(|value| *value != 0.0) {
+        return Ok(());
+    }
+    Err(format!("A tool {name} must not be zero"))
 }
 
 fn screen_size(pixels: f32) -> Result<(), String> {

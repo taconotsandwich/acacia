@@ -33,8 +33,9 @@ use acacia_editor_host::{
     managed_editor::fixture::managed_editor_dir,
     render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST,
     viewport_input::{WorldPointer, WorldPointerPhase},
+    world_view::geometry::tool_shape_wireframe,
 };
-use acacia_editor_protocol::viewport::ToolModifiers;
+use acacia_editor_protocol::viewport::{ToolModifiers, ToolShape};
 use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
 use serde_json::{Value, json};
 
@@ -123,8 +124,25 @@ impl LinkedEditors for AimedEditors {
         }
         let result = self.linked.call(operation, arguments)?;
         if operation == "drawTool" {
-            *self.aim.drawn.lock().unwrap() =
-                serde_json::from_value(result.clone()).map_err(|error| error.to_string())?;
+            let shapes: Vec<ToolShape> = serde_json::from_value(result.clone()).map_err(|error| error.to_string())?;
+            let mut lines = Vec::new();
+            for shape in &shapes {
+                let color = match *shape {
+                    ToolShape::Line { color, .. }
+                    | ToolShape::WireBox { color, .. }
+                    | ToolShape::WireSphere { color, .. }
+                    | ToolShape::WireDisc { color, .. } => color,
+                    _ => continue,
+                };
+                tool_shape_wireframe(shape, &mut |from, to| {
+                    lines.push(Line {
+                        from: from.to_array(),
+                        to: to.to_array(),
+                        color,
+                    });
+                });
+            }
+            *self.aim.drawn.lock().unwrap() = lines;
         }
         Ok(result)
     }

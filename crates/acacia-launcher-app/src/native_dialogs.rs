@@ -1,17 +1,10 @@
-use std::{
-    future::Future,
-    path::PathBuf,
-    pin::Pin,
-    sync::Mutex,
-    task::{Context, Poll},
-};
+use std::path::PathBuf;
 
 use acacia_app::{App, FrameDemand};
-use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_launcher::presentation::ProjectRemoval;
 use acacia_launcher_ui::state::{DeleteRequest, FolderTarget, LauncherState};
-use acacia_window::{NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID};
+use acacia_window::native_dialogs::{ActiveNativeDialog, FileDialogAction, PendingNativeDialog};
 use rfd::{MessageButtons, MessageDialogResult};
 
 #[cfg(test)]
@@ -27,15 +20,7 @@ enum Answer {
     Delete(DeleteRequest, Option<ProjectRemoval>),
 }
 
-type AnswerFuture = Pin<Box<dyn Future<Output = Answer> + Send>>;
-
-struct PendingDialog {
-    answer: AnswerFuture,
-    _parent: Option<NativeWindowHandle>,
-}
-#[derive(Default)]
-struct NativeDialog(Mutex<Option<PendingDialog>>);
-impl Resource for NativeDialog {}
+type NativeDialog = ActiveNativeDialog<PendingNativeDialog<Answer>>;
 
 pub fn install(app: &mut App) {
     app.add_resource(NativeDialog::default());
@@ -43,54 +28,46 @@ pub fn install(app: &mut App) {
 }
 
 fn update(world: &mut World) {
-    if world.resource_mut::<NativeDialog>().0.get_mut().unwrap().is_none() {
-        let parent = world
-            .get_resource::<NativeWindowHandles>()
-            .and_then(|handles| handles.get(PRIMARY_WINDOW_ID));
+    if world.resource_mut::<NativeDialog>().get_mut().is_none() {
         let state = world.resource_mut::<LauncherState>();
-        let answer: Option<AnswerFuture> = if let Some(target) = state.folder_request.take() {
+        let dialog = if let Some(target) = state.folder_request.take() {
             let root = state.controller.project_root().to_owned();
-            let mut dialog = rfd::AsyncFileDialog::new();
-            if let Some(parent) = &parent {
-                dialog = dialog.set_parent(parent.as_ref());
-            }
+            let mut picker = rfd::AsyncFileDialog::new();
             if root.is_dir() {
-                dialog = dialog.set_directory(root);
+                picker = picker.set_directory(root);
             }
-            let picker = dialog.pick_folder();
-            Some(Box::pin(async move {
-                Answer::Folder(target, picker.await.map(|path| path.path().to_owned()))
-            }))
+            Some(PendingNativeDialog::file(
+                world,
+                picker,
+                FileDialogAction::Folder,
+                move |path| Answer::Folder(target, path),
+            ))
         } else if let Some(request) = state.delete_request.take() {
-            let mut dialog = rfd::AsyncMessageDialog::new()
+            let prompt = rfd::AsyncMessageDialog::new()
                 .set_level(rfd::MessageLevel::Warning)
                 .set_title("Delete Project")
                 .set_buttons(delete_buttons(&request))
                 .set_description(&request.message);
-            if let Some(parent) = &parent {
-                dialog = dialog.set_parent(parent.as_ref());
-            }
-            Some(Box::pin(async move {
-                Answer::Delete(request, removal(dialog.show().await))
+            Some(PendingNativeDialog::message(world, prompt, move |response| {
+                Answer::Delete(request, removal(response))
             }))
         } else {
             None
         };
-        if let Some(answer) = answer {
-            *world.resource_mut::<NativeDialog>().0.get_mut().unwrap() = Some(PendingDialog {
-                answer,
-                _parent: parent,
-            });
+        if let Some(dialog) = dialog {
+            world.resource_mut::<NativeDialog>().set(Some(dialog));
         }
     }
     // The dialog wakes the host when the user answers it, and the script
     // that shows the answer runs on the frame after this one.
     let demand = world.resource::<FrameDemand>().clone();
-    let state = world.resource_mut::<NativeDialog>().0.get_mut().unwrap();
-    if let Some(pending) = state.as_mut()
-        && let Poll::Ready(answer) = pending.answer.as_mut().poll(&mut Context::from_waker(&demand.waker()))
-    {
-        *state = None;
+    let answer = world
+        .resource_mut::<NativeDialog>()
+        .get_mut()
+        .as_mut()
+        .and_then(|pending| pending.poll(&demand));
+    if let Some(answer) = answer {
+        world.resource_mut::<NativeDialog>().set(None);
         let launcher = world.resource_mut::<LauncherState>();
         match answer {
             Answer::Folder(target, path) => launcher.folder_result(target, path),

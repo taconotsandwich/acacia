@@ -1,20 +1,10 @@
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerEvent, ToolPointerPhase, ToolResponse};
+use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerEvent, ToolResponse, ToolShape, ToolView};
 use serde_json::{Value, json};
 
 use super::{EditorServices, ExtensionProvider, managed_editor};
-use crate::viewport_contract::{ToolShape, ToolView};
-
-fn modifiers(value: ToolModifiers) -> Value {
-    json!({"shift": value.shift, "control": value.control, "alt": value.alt, "meta": value.meta})
-}
 
 fn response(value: Value) -> Result<ToolResponse, String> {
-    match value.as_str() {
-        Some("ignored") => Ok(ToolResponse::Ignored),
-        Some("handled") => Ok(ToolResponse::Handled),
-        Some("captured") => Ok(ToolResponse::Captured),
-        _ => Err("The Rust editor tool returned an invalid response".into()),
-    }
+    serde_json::from_value(value).map_err(|_| "The Rust editor tool returned an invalid response".into())
 }
 
 fn invoke_tool_pointer(
@@ -25,13 +15,10 @@ fn invoke_tool_pointer(
     let provider = services.extension_invocations.borrow().tool(id)?;
     match provider {
         ExtensionProvider::CoreClr => managed_editor::tool_pointer(pointer).map_err(|error| error.to_string()),
-        provider => response(services.call_rust_editor(provider, "toolPointer", json!({
-            "phase": match pointer.phase { ToolPointerPhase::Down => "down", ToolPointerPhase::Move => "move", ToolPointerPhase::Drag => "drag", ToolPointerPhase::Up => "up" },
-            "button": pointer.button,
-            "position": pointer.position, "rayOrigin": pointer.ray_origin, "rayDirection": pointer.ray_direction,
-            "viewProjection": pointer.view_projection, "viewSize": pointer.view_size,
-            "modifiers": modifiers(pointer.modifiers),
-        }))?),
+        provider => {
+            let payload = serde_json::to_value(pointer).map_err(|error| error.to_string())?;
+            response(services.call_rust_editor(provider, "toolPointer", payload)?)
+        }
     }
 }
 
@@ -80,11 +67,10 @@ impl EditorServices {
             ExtensionProvider::CoreClr => {
                 managed_editor::tool_key(key, pressed, keys).map_err(|error| error.to_string())
             }
-            provider => response(self.call_rust_editor(
-                provider,
-                "toolKey",
-                json!({"key": key, "pressed": pressed, "modifiers": modifiers(keys)}),
-            )?),
+            provider => {
+                let modifiers = serde_json::to_value(keys).map_err(|error| error.to_string())?;
+                response(services_call_key(self, provider, key, pressed, modifiers)?)
+            }
         }
     }
 
@@ -99,4 +85,18 @@ impl EditorServices {
             }
         }
     }
+}
+
+fn services_call_key(
+    services: &EditorServices,
+    provider: ExtensionProvider,
+    key: &str,
+    pressed: bool,
+    modifiers: Value,
+) -> Result<Value, String> {
+    services.call_rust_editor(
+        provider,
+        "toolKey",
+        json!({"key": key, "pressed": pressed, "modifiers": modifiers}),
+    )
 }

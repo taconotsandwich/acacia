@@ -185,14 +185,7 @@ impl EditorSession {
     }
 
     fn component_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
-        let message = format!("Component edit blocked: {err}");
-        self.workspace.state.report_error(&message, "inspector");
-        EditorCommandResult::failed(
-            message,
-            "inspector",
-            EditorCommandErrorKind::State,
-            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-        )
+        self.node_owner_result(Err(err), "", "Component edit blocked")
     }
 
     /// Insert / remove / reorder an element of an array field on the selected
@@ -207,7 +200,11 @@ impl EditorSession {
             .workspace
             .state
             .mutate_selected_node_component_array(component, path, op);
-        self.component_array_result(component, path, result)
+        self.node_owner_result(
+            result,
+            format!("Edited {component}.{path} array."),
+            "Array edit blocked",
+        )
     }
 
     /// Insert / remove / reorder an element of an array field on the named node's
@@ -224,36 +221,10 @@ impl EditorSession {
             .workspace
             .state
             .mutate_node_component_array(node_id, component, path, op);
-        self.component_array_result(component, path, result)
-    }
-
-    fn component_array_result(
-        &mut self,
-        component: &str,
-        path: &str,
-        result: Result<(), EditorStateError>,
-    ) -> EditorCommandResult {
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited {component}.{path} array."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Array edit blocked: {err}");
-                self.workspace.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
-        }
+        self.node_owner_result(
+            result,
+            format!("Edited {component}.{path} array."),
+            "Array edit blocked",
+        )
     }
 }

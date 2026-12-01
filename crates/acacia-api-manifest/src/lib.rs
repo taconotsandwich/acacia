@@ -12,6 +12,13 @@
 use std::collections::HashMap;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorError, DescriptorId, DescriptorKey};
+pub mod native;
+
+pub use native::{
+    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeBehaviorEntry,
+    NativeBehaviorManifest, NativeDataEntry, NativeDataManifest,
+};
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]

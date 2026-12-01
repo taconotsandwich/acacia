@@ -6,13 +6,12 @@
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
+use acacia_editor_play::PlayError;
 use acacia_editor_play::frame_handles::{FRAME_SLOT_USAGE, SharedFrameSlots};
 use acacia_editor_play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
-use acacia_editor_play::{FrameDescriptor, PlayError};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture};
-use acacia_rhi::TextureDescriptor;
-use acacia_rhi::{Extent3d, Origin3d, SubmissionId, TextureAspect, TextureDimension};
+use acacia_rhi::{Extent3d, Origin3d, SubmissionId, TextureAspect};
 
 /// The slot textures of one ring, and the thread that publishes the frames
 /// copied into them.
@@ -43,7 +42,11 @@ impl GpuSlots {
                 shared.memories.len()
             )));
         }
-        let descriptor = slot_descriptor(ring.descriptor());
+        let descriptor = crate::frame_slots::slot_descriptor(
+            ring.descriptor().texture_size(),
+            ring.descriptor().texture_format(),
+            FRAME_SLOT_USAGE,
+        );
         let textures = shared
             .memories
             .into_iter()
@@ -97,18 +100,6 @@ impl GpuSlots {
     pub(super) fn flush(&self) {
         self.publisher.flush();
     }
-}
-
-/// The texture behind each slot of a `width` x `height` ring that keeps its
-/// frames on the GPU. The editor makes its textures with the same.
-fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor {
-    TextureDescriptor::new(
-        descriptor.texture_size(),
-        TextureDimension::D2,
-        descriptor.texture_format(),
-        FRAME_SLOT_USAGE,
-    )
-    .with_label("play frame slot")
 }
 
 fn whole(texture: &Texture) -> TexelCopyTextureInfo<'_> {

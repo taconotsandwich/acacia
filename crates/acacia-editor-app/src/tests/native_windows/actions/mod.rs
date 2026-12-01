@@ -79,8 +79,8 @@ fn floating_tab_drop_translates_displays_and_redocks_once() {
             .iter()
             .enumerate()
             .find_map(|(index, leaf)| {
-                let x = leaf.rect.x + leaf.rect.w / 2.0;
-                let y = leaf.rect.y + leaf.rect.h / 2.0;
+                let x = leaf.rect.x + leaf.rect.width / 2.0;
+                let y = leaf.rect.y + leaf.rect.height / 2.0;
                 dock.hover_zone_for_panel(index, "assets", x, y).map(|_| [x, y + 60.0])
             })
             .expect("compatible assets drop target")

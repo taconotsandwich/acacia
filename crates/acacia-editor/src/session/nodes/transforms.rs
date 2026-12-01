@@ -3,6 +3,13 @@ use crate::{
     state::EditorStateError,
 };
 
+const TRANSFORM_COMMIT_HINTS: [EditorRefreshHint; 4] = [
+    EditorRefreshHint::World,
+    EditorRefreshHint::Inspector,
+    EditorRefreshHint::Console,
+    EditorRefreshHint::History,
+];
+
 impl EditorSession {
     pub fn set_node_transform(
         &mut self,
@@ -11,23 +18,16 @@ impl EditorSession {
         rotation: [f32; 4],
         scale: [f32; 3],
     ) -> EditorCommandResult {
-        match self
+        let result = self
             .workspace
             .state
-            .set_node_transform(node_id, position, rotation, scale)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited node {node_id} transform."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.transform_command_failure(err),
-        }
+            .set_node_transform(node_id, position, rotation, scale);
+        self.transform_result(
+            result,
+            format!("Edited node {node_id} transform."),
+            "Transform edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
     }
 
     pub fn set_node_transform_2d(
@@ -37,23 +37,16 @@ impl EditorSession {
         rotation: f32,
         scale: [f32; 2],
     ) -> EditorCommandResult {
-        match self
+        let result = self
             .workspace
             .state
-            .set_node_transform_2d(node_id, position, rotation, scale)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited node {node_id} transform."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.transform_command_failure(err),
-        }
+            .set_node_transform_2d(node_id, position, rotation, scale);
+        self.transform_result(
+            result,
+            format!("Edited node {node_id} transform."),
+            "Transform edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
     }
 
     pub fn set_node_transform_3d(
@@ -63,23 +56,16 @@ impl EditorSession {
         rotation: [f32; 4],
         scale: [f32; 3],
     ) -> EditorCommandResult {
-        match self
+        let result = self
             .workspace
             .state
-            .set_node_transform_3d(node_id, position, rotation, scale)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited node {node_id} transform."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.transform_command_failure(err),
-        }
+            .set_node_transform_3d(node_id, position, rotation, scale);
+        self.transform_result(
+            result,
+            format!("Edited node {node_id} transform."),
+            "Transform edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
     }
 
     pub fn set_node_transform_preview(
@@ -89,18 +75,16 @@ impl EditorSession {
         rotation: [f32; 4],
         scale: [f32; 3],
     ) -> EditorCommandResult {
-        match self
+        let result = self
             .workspace
             .state
-            .set_node_transform_preview(node_id, position, rotation, scale)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                String::new(),
-                "inspector",
-                vec![EditorRefreshHint::World, EditorRefreshHint::Inspector],
-            ),
-            Err(err) => self.transform_command_failure(err),
-        }
+            .set_node_transform_preview(node_id, position, rotation, scale);
+        self.transform_result(
+            result,
+            String::new(),
+            "Transform edit blocked",
+            &[EditorRefreshHint::World, EditorRefreshHint::Inspector],
+        )
     }
 
     pub fn commit_node_transform(
@@ -110,23 +94,16 @@ impl EditorSession {
         start_rotation: [f32; 4],
         start_scale: [f32; 3],
     ) -> EditorCommandResult {
-        match self
+        let result = self
             .workspace
             .state
-            .commit_node_transform(node_id, start_position, start_rotation, start_scale)
-        {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited node {node_id} transform."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.transform_command_failure(err),
-        }
+            .commit_node_transform(node_id, start_position, start_rotation, start_scale);
+        self.transform_result(
+            result,
+            format!("Edited node {node_id} transform."),
+            "Transform edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
     }
 
     pub fn flush_selected_node_inspector(
@@ -144,19 +121,45 @@ impl EditorSession {
             .workspace
             .state
             .flush_selected_node_inspector(name, position, rotation, scale);
+        self.transform_result(
+            result,
+            "Flushed selected node inspector.",
+            "Pending inspector edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
+    }
+
+    pub fn set_selected_node_transform_field(&mut self, field: &str, value: &str) -> EditorCommandResult {
+        let result = self.workspace.state.set_selected_node_transform_field(field, value);
+        self.transform_result(
+            result,
+            format!("Edited transform {field}."),
+            "Transform edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
+    }
+
+    pub fn set_node_transform_field(&mut self, node_id: &str, field: &str, value: &str) -> EditorCommandResult {
+        let result = self.workspace.state.set_node_transform_field(node_id, field, value);
+        self.transform_result(
+            result,
+            format!("Edited transform {field}."),
+            "Transform edit blocked",
+            &TRANSFORM_COMMIT_HINTS,
+        )
+    }
+
+    fn transform_result(
+        &mut self,
+        result: Result<(), EditorStateError>,
+        success_message: impl Into<String>,
+        error_prefix: &str,
+        success_hints: &[EditorRefreshHint],
+    ) -> EditorCommandResult {
         match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                "Flushed selected node inspector.",
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
+            Ok(()) => EditorCommandResult::succeeded(success_message, "inspector", success_hints.to_vec()),
             Err(err) => {
-                let message = format!("Pending inspector edit blocked: {err}");
+                let message = format!("{error_prefix}: {err}");
                 self.workspace.state.report_error(&message, "inspector");
                 EditorCommandResult::failed(
                     message,
@@ -166,54 +169,5 @@ impl EditorSession {
                 )
             }
         }
-    }
-
-    pub fn set_selected_node_transform_field(&mut self, field: &str, value: &str) -> EditorCommandResult {
-        match self.workspace.state.set_selected_node_transform_field(field, value) {
-            Ok(()) => self.transform_field_success(field),
-            Err(err) => self.transform_field_failure(err),
-        }
-    }
-
-    pub fn set_node_transform_field(&mut self, node_id: &str, field: &str, value: &str) -> EditorCommandResult {
-        match self.workspace.state.set_node_transform_field(node_id, field, value) {
-            Ok(()) => self.transform_field_success(field),
-            Err(err) => self.transform_field_failure(err),
-        }
-    }
-
-    fn transform_command_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
-        let message = format!("Transform edit blocked: {err}");
-        self.workspace.state.report_error(&message, "inspector");
-        EditorCommandResult::failed(
-            message,
-            "inspector",
-            EditorCommandErrorKind::State,
-            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-        )
-    }
-
-    fn transform_field_success(&self, field: &str) -> EditorCommandResult {
-        EditorCommandResult::succeeded(
-            format!("Edited transform {field}."),
-            "inspector",
-            vec![
-                EditorRefreshHint::World,
-                EditorRefreshHint::Inspector,
-                EditorRefreshHint::Console,
-                EditorRefreshHint::History,
-            ],
-        )
-    }
-
-    fn transform_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
-        let message = format!("Transform edit blocked: {err}");
-        self.workspace.state.report_error(&message, "inspector");
-        EditorCommandResult::failed(
-            message,
-            "inspector",
-            EditorCommandErrorKind::State,
-            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-        )
     }
 }

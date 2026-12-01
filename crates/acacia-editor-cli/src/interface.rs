@@ -1,6 +1,9 @@
 use crate::error::EditorCliError as Error;
 use acacia_editor_client::{HostMode, Target, resolve_target};
-use acacia_editor_protocol::agentic::{AgenticJob, AgenticJobStatus, MAX_MESSAGE_BYTES};
+use acacia_editor_protocol::agentic::{
+    AgenticJob, AgenticJobStatus, DEFAULT_LIST_LIMIT, DEFAULT_OBSERVE_LIMIT, DEFAULT_RUN_MAX_BYTES, ListArguments,
+    MAX_MESSAGE_BYTES, ObserveArguments, RunArguments,
+};
 use clap::{Args, Subcommand};
 use serde_json::{Value, json};
 use std::{
@@ -40,7 +43,7 @@ enum Operation {
         schema: bool,
         #[arg(long, default_value_t = 0)]
         offset: usize,
-        #[arg(long, default_value_t = 100)]
+        #[arg(long, default_value_t = DEFAULT_LIST_LIMIT)]
         limit: usize,
     },
     /// Invoke an operation or a sequential batch, stopping at the first error,
@@ -53,7 +56,7 @@ enum Operation {
         args: Option<String>,
         #[arg(long)]
         batch: Option<String>,
-        #[arg(long, default_value_t = 65536)]
+        #[arg(long, default_value_t = DEFAULT_RUN_MAX_BYTES)]
         max_bytes: usize,
         /// Run the steps in one tick as one undo step, all of them or none.
         #[arg(long)]
@@ -80,7 +83,7 @@ enum Operation {
         cursor: Option<String>,
         #[arg(long)]
         once: bool,
-        #[arg(long, default_value_t = 64)]
+        #[arg(long, default_value_t = DEFAULT_OBSERVE_LIMIT)]
         limit: usize,
         /// Include the retained status and result of this invocation.
         #[arg(long)]
@@ -187,12 +190,15 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             offset,
             limit,
         } => {
-            let args = if schema {
-                json!({"operation":query,"schema":true,"offset":offset,"limit":limit})
-            } else {
-                json!({"query":query,"offset":offset,"limit":limit})
+            let args = ListArguments {
+                query: (!schema).then_some(query.clone()).flatten(),
+                operation: schema.then_some(query).flatten(),
+                schema,
+                offset,
+                limit: Some(limit),
             };
-            output(client.invoke("agentic.list", args).await?)
+            let value = serde_json::to_value(args).map_err(|error| error.to_string())?;
+            output(client.invoke("agentic.list", value).await?)
         }
         Operation::Run {
             operation,
@@ -204,25 +210,37 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             detach,
             idle_timeout: _,
         } => {
-            let mut arguments = if let Some(batch) = batch {
-                json!({"batch":read_json(&batch)?,"maxBytes":max_bytes})
-            } else {
-                json!({"operation":operation,"args":args.as_deref().map(read_json).transpose()?.unwrap_or_else(|| json!({})),"maxBytes":max_bytes})
-            };
-            arguments["atomic"] = json!(atomic);
-            arguments["expectRevision"] = json!(expect_revision);
+            let parsed_args = args.as_deref().map(read_json).transpose()?;
             let stop = operation.as_deref() == Some("session.stop");
             if stop && mode != HostMode::Headless {
                 return Err("session.stop belongs to editor headless".into());
             }
-            if stop && arguments["args"] != json!({}) {
+            if stop && parsed_args.as_ref().is_some_and(|value| *value != json!({})) {
                 return Err("session.stop takes no operation arguments".into());
             }
+            let run_args = RunArguments {
+                operation: if batch.is_none() { operation.clone() } else { None },
+                args: if batch.is_none() {
+                    Some(parsed_args.unwrap_or_else(|| json!({})))
+                } else {
+                    None
+                },
+                batch: batch
+                    .as_deref()
+                    .map(|source| serde_json::from_value(read_json(source)?).map_err(|error| error.to_string()))
+                    .transpose()?,
+                max_bytes: Some(max_bytes),
+                atomic,
+                expect_revision,
+                read_only: false,
+            };
+            let payload = if stop {
+                json!({})
+            } else {
+                serde_json::to_value(run_args).map_err(|error| error.to_string())?
+            };
             let response = client
-                .invoke(
-                    if stop { "agentic.stop" } else { "agentic.run" },
-                    if stop { json!({}) } else { arguments },
-                )
+                .invoke(if stop { "agentic.stop" } else { "agentic.run" }, payload)
                 .await?;
             // jobs.cancel answers with the state of the job it stopped, which is
             // not this command's own to wait for.
@@ -252,8 +270,16 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             job_id,
         } => {
             loop {
+                let observe = ObserveArguments {
+                    job_id: job_id.clone(),
+                    topic: Some(topic.clone()),
+                    cursor: cursor.clone(),
+                    limit: Some(limit),
+                    wait_ms: Some(if once { 0 } else { 1000 }),
+                };
+                let observe_value = serde_json::to_value(observe).map_err(|error| error.to_string())?;
                 let response = tokio::select! {
-                    result = client.invoke("agentic.observe", json!({"topic":topic,"jobId":job_id,"cursor":cursor,"limit":limit,"waitMs":if once {0} else {1000}})) => result?,
+                    result = client.invoke("agentic.observe", observe_value) => result?,
                     result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
                 };
                 let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;

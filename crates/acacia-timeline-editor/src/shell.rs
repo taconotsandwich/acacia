@@ -11,7 +11,7 @@ use acacia_editor_ui::{
 use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
 use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
-use acacia_window::{WindowId, WindowInputFrames};
+use acacia_window::WindowInputFrames;
 
 use crate::session::{TimelineGestures, TimelineKeys, TimelineScrub};
 
@@ -97,18 +97,9 @@ impl Timeline {
         self.bounds = bounds;
         let cancelled = self.capture.as_ref().is_some_and(|capture| {
             changed
-                || snapshot
-                    .element(capture.source)
-                    .is_none_or(|element| !element.visible.get())
+                || acacia_editor_ui::presentation::element_hidden(snapshot, capture.source)
                 || session.read().snapshot.timeline_selection.context != capture.context
-                // The drag outlives its window's focus, as Slint's press does:
-                // the platform still reports the release to this window.
-                || frames.get(WindowId(capture.window)).is_none_or(|frame| {
-                    frame
-                        .key_transitions()
-                        .iter()
-                        .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
-                })
+                || acacia_editor_ui::presentation::escape_pressed(frames, capture.window, true)
         });
         let result = if cancelled
             || (self.tween.is_previewing()

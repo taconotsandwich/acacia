@@ -4,11 +4,11 @@
 
 use std::time::Duration;
 
-use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, Value, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
 pub mod model;
 
-use crate::inspector_lines::{on_click, paint, section};
+use crate::inspector_lines::{InspectorModel, InspectorRoutes, InspectorWindowCore, header_lines, on_click, section};
 use model::{BehaviorInspection, InspectorRow};
 
 acacia_editor_rs::package_asset!("behavior-inspector.html");
@@ -20,36 +20,27 @@ const CONDITION_LINES: usize = 12;
 const ROW_LINES: usize = 32;
 const HISTORY_LINES: usize = 32;
 
+impl InspectorModel for BehaviorInspection {
+    fn report_error(&mut self, error: String) {
+        self.report(error);
+    }
+}
+
 #[derive(Default)]
 pub struct BehaviorInspector {
-    inspection: BehaviorInspection,
-    gui: Option<EditorGui<Self>>,
-    /// The text every element shows, so an unchanged answer draws nothing.
-    painted: Vec<(String, String)>,
+    core: InspectorWindowCore<Self, BehaviorInspection>,
 }
 
 impl BehaviorInspector {
     fn with_routes(
         &mut self,
-        act: impl FnOnce(&mut BehaviorInspection, &dyn Fn(&str, Value) -> Result<Value, String>) -> Result<(), String>,
+        act: impl FnOnce(&mut BehaviorInspection, InspectorRoutes<'_>) -> Result<(), String>,
     ) -> Result<(), String> {
-        let context = EditorContext::current()?;
-        let routes = |route: &str, arguments: Value| context.invoke(route, arguments);
-        if let Err(error) = act(&mut self.inspection, &routes) {
-            self.inspection.report(error);
-        }
-        match &self.gui {
-            Some(gui) => paint(gui, self.lines(), &mut self.painted),
-            None => Ok(()),
-        }
+        self.core.with_routes(act, Self::lines)
     }
 
-    fn lines(&self) -> Vec<(String, String)> {
-        let inspection = &self.inspection;
-        let mut lines = vec![
-            ("status".to_owned(), inspection.status().to_owned()),
-            ("notice".to_owned(), inspection.notice().to_owned()),
-        ];
+    fn lines(inspection: &BehaviorInspection) -> Vec<(String, String)> {
+        let mut lines = header_lines(inspection.status(), inspection.notice());
         section(&mut lines, "condition", CONDITION_LINES, inspection.conditions());
         section(&mut lines, "row", ROW_LINES, inspection.rows());
         section(&mut lines, "history", HISTORY_LINES, inspection.history());
@@ -60,8 +51,7 @@ impl BehaviorInspector {
 #[editor_window(id = "acacia.behavior.inspector", title = "Behavior Inspector", dock = "Right")]
 impl EditorWindow for BehaviorInspector {
     fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
-        window.properties_mut()?.set_update_interval(REFRESH)?;
-        Ok(())
+        InspectorWindowCore::<Self, BehaviorInspection>::on_enable(window, REFRESH)
     }
 
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
@@ -81,8 +71,7 @@ impl EditorWindow for BehaviorInspector {
                 window.with_routes(|inspection, routes| select(inspection, routes, Line::History(index)))
             })?;
         }
-        self.gui = Some(gui.clone());
-        self.painted.clear();
+        self.core.set_gui(gui);
         Ok(())
     }
 
@@ -96,11 +85,7 @@ enum Line {
     History(usize),
 }
 
-fn select(
-    inspection: &mut BehaviorInspection,
-    routes: &dyn Fn(&str, Value) -> Result<Value, String>,
-    line: Line,
-) -> Result<(), String> {
+fn select(inspection: &mut BehaviorInspection, routes: InspectorRoutes<'_>, line: Line) -> Result<(), String> {
     let row: Option<InspectorRow> = match line {
         Line::Row(index) => inspection.rows().get(index).cloned(),
         Line::History(index) => inspection.history().get(index).cloned(),

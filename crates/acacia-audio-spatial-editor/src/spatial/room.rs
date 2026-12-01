@@ -2,11 +2,12 @@
 //! the node's position and rotation, as `world_bounds` moves them.
 
 use acacia_audio::ReverbZoneBounds;
+use acacia_editor_protocol::viewport::ToolShape;
 use glam::Vec3;
 
 use super::{
     fields::Fields,
-    geometry::{Color, Pose, wire_box, wire_sphere},
+    geometry::{Color, Pose},
     gizmo::Gizmo,
     handle::{Drag, Handle},
 };
@@ -84,7 +85,13 @@ fn bounds(component: &'static str, fields: &Fields, pose: Pose, color: Color) ->
             half_extents, rotation, ..
         } => {
             let rotation = pose.rotation * rotation;
-            wire_box(center, half_extents, rotation, color, &mut gizmo.segments);
+            gizmo.shapes.push(ToolShape::WireBox {
+                center: center.to_array(),
+                rotation: Some(rotation.to_array()),
+                size: (half_extents * 2.0).to_array(),
+                color,
+                overlay: true,
+            });
             for (index, axis) in Vec3::AXES.into_iter().enumerate() {
                 let axis = rotation * axis;
                 gizmo.handles.push(Handle {
@@ -102,7 +109,13 @@ fn bounds(component: &'static str, fields: &Fields, pose: Pose, color: Color) ->
             }
         }
         ReverbZoneBounds::Sphere { radius, .. } => {
-            wire_sphere(center, pose, radius, color, &mut gizmo.segments);
+            gizmo.shapes.push(ToolShape::WireSphere {
+                center: center.to_array(),
+                rotation: Some(pose.rotation.to_array()),
+                radius,
+                color,
+                overlay: true,
+            });
             let axis = pose.direction(Vec3::X);
             gizmo.handles.push(Handle {
                 component,

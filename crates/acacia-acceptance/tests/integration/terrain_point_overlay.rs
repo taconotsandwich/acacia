@@ -17,7 +17,6 @@ use acacia_editor_host::{
     viewport_input::{WorldPointer, WorldPointerPhase},
 };
 use acacia_editor_protocol::viewport::ToolModifiers;
-use acacia_editor_protocol::viewport::ToolModifiers;
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;

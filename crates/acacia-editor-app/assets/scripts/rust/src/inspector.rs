@@ -323,14 +323,7 @@ impl Inspector {
         } else if let Some(popup) = self.picker_popup.take() {
             commands.close_popup(popup);
         }
-        for (element, value) in self.replacements.drain(..) {
-            commands.declare_access(element);
-            commands.set_text(element, &value);
-            commands.release_access(element);
-        }
-        if let Some(window) = self.clear_focus.take() {
-            commands.clear_focus(window);
-        }
+        crate::shell_field::publish_pending_edits(commands, &mut self.replacements, &mut self.clear_focus);
         self.panel = Some(panel);
     }
 

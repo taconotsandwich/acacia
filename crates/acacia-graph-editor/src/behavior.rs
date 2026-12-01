@@ -10,9 +10,6 @@ use acacia_graph::{
     ConnectionDecision, ConnectionEnd, GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider,
 };
 
-/// Where the editor's script build leaves the weaver's metadata.
-const SCRIPT_OUTPUT_DIR: &str = "builds/editor/debug/scripts-native";
-
 #[derive(Default)]
 pub struct BehaviorGraph;
 
@@ -22,7 +19,7 @@ fn domain() -> BehaviorGraphSchema {
         .and_then(|context| {
             context
                 .project_root()
-                .map(|root| BehaviorTaskCatalog::load(&root.join(SCRIPT_OUTPUT_DIR)))
+                .map(|root| BehaviorTaskCatalog::load(&acacia_paths::editor_scripts_native_dir(root)))
         })
         .unwrap_or_else(BehaviorTaskCatalog::absent);
     BehaviorGraphSchema::new(catalog)

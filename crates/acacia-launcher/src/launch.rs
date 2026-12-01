@@ -90,17 +90,8 @@ pub fn launch_project(
 /// when the launcher was opened from the desktop, whose `PATH` leaves it out,
 /// since plugin and script builds run `cargo` and `rustc` from `PATH`.
 pub(crate) fn editor_command(plan: &EditorLaunchPlan, graphics: GraphicsBackendPreference) -> Command {
-    let mut command = Command::new(&plan.executable);
-    command
-        .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
-        .env("ACACIA_GRAPHICS_BACKEND", graphics.name());
-    if let Some(path) = acacia_engine_identity::toolchain::path_with_cargo(
-        std::env::var_os("PATH").as_deref(),
-        std::env::var_os("CARGO_HOME").as_deref(),
-        std::env::home_dir().as_deref(),
-    ) {
-        command.env("PATH", path);
-    }
+    let mut command = acacia_project::toolchain::editor_process_command(&plan.executable, &plan.project_path);
+    command.env("ACACIA_GRAPHICS_BACKEND", graphics.name());
     command
 }
 
@@ -242,7 +233,7 @@ pub(super) fn apply_editor_manifest_support(
     if !project.valid {
         return project;
     }
-    let missing = missing_editor_packages_for_enabled(manifest, &project.engine_packages);
+    let missing = manifest.missing_packages_for_ids(&project.engine_packages);
     if !missing.is_empty() {
         project.valid = false;
         project.status = format!(
@@ -269,14 +260,6 @@ fn ensure_editor_build_supports_project(executable: &Path, project_path: &Path) 
             missing: missing.join(", "),
         })
     }
-}
-
-fn missing_editor_packages_for_enabled(manifest: &EditorPackageBuildManifest, enabled: &[String]) -> Vec<String> {
-    enabled
-        .iter()
-        .filter(|package| !manifest.enabled.iter().any(|enabled| enabled == *package))
-        .cloned()
-        .collect()
 }
 
 pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {

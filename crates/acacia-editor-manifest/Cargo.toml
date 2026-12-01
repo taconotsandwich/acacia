@@ -205,6 +205,8 @@ acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset" }
+acacia-paths = { path = "../acacia-paths" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }

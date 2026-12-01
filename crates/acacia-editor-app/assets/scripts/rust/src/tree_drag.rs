@@ -107,13 +107,8 @@ impl TreeDrag {
         // tree drops its drag on Escape. Neither drops it when its window loses
         // focus: Slint keeps the press, and the platform still reports the
         // release to this window.
-        let cancelled = frames.get(WindowId(capture.window)).is_none_or(|frame| {
-            capture.tree == Tree::Structure
-                && frame
-                    .key_transitions()
-                    .iter()
-                    .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
-        });
+        let cancelled = frames.get(WindowId(capture.window)).is_none()
+            || (capture.tree == Tree::Structure && crate::presentation::escape_pressed(frames, capture.window, true));
         // A press outlives a filter that forbids dragging, because its
         // release still selects the row.
         let disabled = !capture.tree.enabled(&model) && self.gesture.phase == Phase::Dragging;

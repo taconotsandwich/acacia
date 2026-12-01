@@ -5,12 +5,7 @@ use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_runtime::RuntimePlayBackend;
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        acacia_persistence_editor::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(acacia_persistence_editor::register);
 }
 
 #[test]

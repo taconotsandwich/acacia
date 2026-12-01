@@ -1,8 +1,8 @@
 use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage,
-    UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyValue,
+    UiPropertyValueData, UiValueData,
 };
 use acacia_ui_script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
@@ -276,17 +276,10 @@ impl GameView {
             ]
         });
         for (axis, name) in ["left", "top", "width", "height"].into_iter().enumerate() {
-            let property = acacia_ui_style::longhand_id(name).unwrap();
             if let Some(rect) = rect {
-                commands.set(
-                    frame,
-                    property,
-                    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(
-                        rect[axis],
-                    ))),
-                );
+                crate::presentation::set_px(commands, frame, name, rect[axis]);
             } else {
-                commands.clear(frame, property);
+                commands.clear(frame, acacia_ui_style::longhand_id(name).unwrap());
             }
         }
     }

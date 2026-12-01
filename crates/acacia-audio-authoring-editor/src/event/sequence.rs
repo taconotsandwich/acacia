@@ -3,7 +3,7 @@
 
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
-use acacia_editor_rs::UiAction;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
@@ -98,7 +98,7 @@ impl AudioPanel for SequencePanel {
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         let text = action_text(&action)?;
         let clicked = matches!(id, MODE_OFF | MODE_STEP | MODE_CONTINUOUS)

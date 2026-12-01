@@ -38,12 +38,9 @@ mod package_extensions;
 mod tool;
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        acacia_tilemap_editor::register(&mut registry);
-        tool::register(&mut registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        acacia_tilemap_editor::register(registry);
+        tool::register(registry);
         registry.add(TEST_WORLD_VIEW);
-        acacia_editor_protocol::install_editor_registry(registry);
     });
 }

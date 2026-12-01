@@ -1,9 +1,10 @@
 use std::f32::consts::FRAC_PI_2;
 
+use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec3};
 
-use super::{all_on_sphere, at, double, fields, handle, near, ray_through};
+use super::{at, double, fields, handle, near, ray_through};
 use crate::spatial::{
     fields::Fields,
     geometry::{Pose, Ray},
@@ -54,7 +55,11 @@ fn a_sphere_room_draws_around_its_center_and_offers_its_radius() {
     ]);
     let gizmo = room::room(&sphere, at(Vec3::X));
     let center = Vec3::new(1.0, 2.0, 0.0);
-    assert!(all_on_sphere(&gizmo.segments, center, 5.0));
+    assert!(matches!(
+        gizmo.shapes.as_slice(),
+        [ToolShape::WireSphere { center: drawn, radius, .. }]
+            if near(Vec3::from_array(*drawn), center) && (*radius - 5.0).abs() < 1e-3
+    ));
     let radius = handle(&gizmo, "BoundsRadius");
     assert!(near(radius.at, center + Vec3::X * 5.0));
     assert_eq!(
@@ -71,9 +76,11 @@ fn a_sphere_room_draws_around_its_center_and_offers_its_radius() {
 #[test]
 fn a_box_room_draws_twelve_edges_and_offers_each_extent() {
     let gizmo = room::room(&a_box(), at(Vec3::ZERO));
-    assert_eq!(gizmo.segments.len(), 12);
-    let corner = Vec3::new(3.0, 3.0, 4.0);
-    assert!(gizmo.segments.iter().any(|edge| near(edge.to, corner)));
+    assert!(matches!(
+        gizmo.shapes.as_slice(),
+        [ToolShape::WireBox { center, size, .. }]
+            if near(Vec3::from_array(*center), Vec3::X) && near(Vec3::from_array(*size), Vec3::new(4.0, 6.0, 8.0))
+    ));
     assert!(near(extent(&gizmo, 1).at, Vec3::new(1.0, 3.0, 0.0)));
     assert_eq!(
         value(extent(&gizmo, 1), ray_through(Vec3::new(1.0, 7.0, 0.0))),
@@ -125,7 +132,11 @@ fn a_center_moves_across_the_plane_facing_the_pointer_in_the_nodes_space() {
 #[test]
 fn bounds_with_no_size_draw_what_the_runtime_reads() {
     let sphere = room::room(&Fields::default(), at(Vec3::ZERO));
-    assert!(all_on_sphere(&sphere.segments, Vec3::ZERO, 10.0));
+    assert!(matches!(
+        sphere.shapes.as_slice(),
+        [ToolShape::WireSphere { center, radius, .. }]
+            if near(Vec3::from_array(*center), Vec3::ZERO) && (*radius - 10.0).abs() < 1e-3
+    ));
     let unsized_box = fields([("BoundsShape", shape("Box"))]);
     let gizmo = room::room(&unsized_box, at(Vec3::ZERO));
     assert!(near(extent(&gizmo, 2).at, Vec3::Z * 5.0));
@@ -140,6 +151,15 @@ fn a_portal_draws_its_bounds_dimmer_as_it_closes() {
     let open = portal(1.0);
     let closed = portal(0.0);
     assert_eq!(open.handles, closed.handles);
-    assert!(open.segments[0].color[0] > closed.segments[0].color[0]);
+    let (
+        ToolShape::WireSphere { color: open_color, .. },
+        ToolShape::WireSphere {
+            color: closed_color, ..
+        },
+    ) = (&open.shapes[0], &closed.shapes[0])
+    else {
+        panic!("expected portal sphere shapes");
+    };
+    assert!(open_color[0] > closed_color[0]);
     assert!(gizmo::of(ROOM, &Fields::default(), at(Vec3::ZERO)).is_some());
 }

@@ -3,7 +3,7 @@ use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 pub mod css_stylesheet;
 pub mod ui_document;
 pub(crate) fn ui_document(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> AssetStructurePanel {
-    let mut panel = panel_for(asset, AssetStructureKind::Package("UI Document"));
+    let mut panel = AssetStructurePanel::for_asset(asset, AssetStructureKind::Package("UI Document"));
     let outline = match crate::authoring_source::read_ui_document_outline(&snapshot.project_path, asset) {
         Ok(outline) => outline,
         Err(message) => {
@@ -29,7 +29,7 @@ pub(crate) fn ui_document(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) ->
 }
 
 pub(crate) fn css_stylesheet(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> AssetStructurePanel {
-    let mut panel = panel_for(asset, AssetStructureKind::Package("CSS Stylesheet"));
+    let mut panel = AssetStructurePanel::for_asset(asset, AssetStructureKind::Package("CSS Stylesheet"));
     let css = match crate::authoring_source::read_css_asset_source(&snapshot.project_path, asset) {
         Ok((_, css)) => css,
         Err(message) => {
@@ -47,13 +47,4 @@ pub(crate) fn css_stylesheet(snapshot: &EditorPanelSnapshot, asset: &AssetEntry)
         panel.status = "CSS stylesheet contains no rules.".into();
     }
     panel
-}
-
-fn panel_for(asset: &AssetEntry, kind: AssetStructureKind) -> AssetStructurePanel {
-    AssetStructurePanel {
-        asset_id: asset.id.clone(),
-        name: asset.name.clone(),
-        kind,
-        ..AssetStructurePanel::default()
-    }
 }

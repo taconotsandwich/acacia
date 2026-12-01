@@ -1,5 +1,4 @@
 use super::*;
-use acacia_editor_host::viewport_contract::ToolShape;
 
 impl TileTools {
     fn box_mode(&self, mode: u8, axis: CellAxis, level: i32) {

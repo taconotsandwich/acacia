@@ -74,20 +74,13 @@ fn dispatch_live(
 ) -> Option<EditorHostResponse> {
     let operation = Terrain2DRoute::from_operation(route.operation)?;
     match operation {
-        Terrain2DRoute::ShapeToolSelectionChanged => {
-            services.raise_event(POINT_SELECTION_CHANGED);
-            Some(EditorHostResponse::success(None))
-        }
+        Terrain2DRoute::ShapeToolSelectionChanged => Some(services.notify_tool_event(POINT_SELECTION_CHANGED, false)),
         Terrain2DRoute::ShapeToolGetState | Terrain2DRoute::ShapeToolSetSelectedPoint => {
-            Some(match services.managed_tool_query(SHAPE_TOOL, request) {
-                Ok(value) => {
-                    if operation == Terrain2DRoute::ShapeToolSetSelectedPoint {
-                        services.request_viewport_frame();
-                    }
-                    EditorHostResponse::success(Some(value))
-                }
-                Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
-            })
+            Some(services.query_managed_tool(
+                SHAPE_TOOL,
+                request,
+                operation == Terrain2DRoute::ShapeToolSetSelectedPoint,
+            ))
         }
         _ => None,
     }

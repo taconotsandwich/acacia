@@ -1,7 +1,12 @@
 use acacia_editor_rs::{
-    BindingWrite, CollectionChange, CollectionField, CollectionKey, CollectionRecord, EditorGui,
-    EditorWindow, StyleValue, UiPresentation, editor_window,
-    ui::{UiEventId, UiEventPhase},
+    EditorGui, EditorWindow, UiPresentation, editor_window,
+    ui::{
+        UiEventId, UiEventPhase,
+        presentation::{
+            UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord,
+            UiPropertyValue,
+        },
+    },
 };
 
 const ROWS: &str = "rows";
@@ -10,12 +15,12 @@ fn width() -> acacia_editor_rs::ui::UiPropertyId {
     acacia_ui_style::longhand_id("width").expect("width is a longhand")
 }
 
-fn label(value: &str) -> CollectionField {
-    CollectionField::new("label", value)
+fn label(value: &str) -> UiCollectionField {
+    UiCollectionField::new("label", value)
 }
 
-fn row(key: impl Into<CollectionKey>, value: &str) -> CollectionRecord {
-    CollectionRecord::new(key, vec![label(value)])
+fn row(key: impl Into<UiCollectionKey>, value: &str) -> UiCollectionRecord {
+    UiCollectionRecord::new(key, vec![label(value)])
 }
 
 fn element(ui: &UiPresentation, id: &str) -> Result<acacia_editor_rs::ui::UiElementId, String> {
@@ -44,11 +49,11 @@ impl EditorWindow for PresentationProbe {
             let gain = element(&ui, "probe-gain")?;
             let mute = element(&ui, "probe-mute")?;
             let status = element(&ui, "probe-status")?;
-            let mut took = ui.set(note, width(), &StyleValue::Pixels(137.0))?;
+            let mut took = ui.set(note, width(), &UiPropertyValue::Pixels(137.0))?;
             took &= ui.set_class(note, "tall", true)?;
             took &= ui.set_state(note, ui.resolve_state("armed")?, true)?;
             took &= ui.set_binding("caption", "managed title")?;
-            took &= ui.apply_bindings(&[BindingWrite::new("detail", "managed detail")])?;
+            took &= ui.apply_bindings(&[UiBindingWrite::new("detail", "managed detail")])?;
             took &= ui.replace_collection(
                 ROWS,
                 &[
@@ -60,19 +65,19 @@ impl EditorWindow for PresentationProbe {
             took &= ui.apply_collection_diff(
                 ROWS,
                 &[
-                    CollectionChange::Insert {
+                    UiCollectionChange::Insert {
                         record: row("inserted", "row inserted"),
                         after: Some(1_i64.into()),
                     },
-                    CollectionChange::Update {
+                    UiCollectionChange::Update {
                         key: 2_i64.into(),
                         fields: vec![label("row 2 updated")],
                     },
-                    CollectionChange::Move {
+                    UiCollectionChange::Move {
                         key: 3_i64.into(),
                         after: None,
                     },
-                    CollectionChange::Remove(1_i64.into()),
+                    UiCollectionChange::Remove(1_i64.into()),
                 ],
             )?;
             took &= ui.set_number(gain, 0.25)?;
@@ -94,7 +99,7 @@ impl EditorWindow for PresentationProbe {
             ui.set_class(note, "tall", false)?;
             ui.set_state(note, ui.resolve_state("armed")?, false)?;
             ui.set_visible(gain, false)?;
-            ui.apply_collection_diff(ROWS, &[CollectionChange::Clear])?;
+            ui.apply_collection_diff(ROWS, &[UiCollectionChange::Clear])?;
             Ok(())
         })?;
         gui.on_action("probe-refused", |_, gui, action| {
@@ -103,16 +108,16 @@ impl EditorWindow for PresentationProbe {
             }
             let ui = gui.presentation()?;
             let note = element(&ui, "probe-note")?;
-            ui.set(note, width(), &StyleValue::Number(7.0))?;
+            ui.set(note, width(), &UiPropertyValue::Number(7.0))?;
             ui.replace_collection(ROWS, &[row(1_i64, "kept")])?;
             ui.apply_collection_diff(
                 ROWS,
                 &[
-                    CollectionChange::Update {
+                    UiCollectionChange::Update {
                         key: 1_i64.into(),
                         fields: vec![label("lost")],
                     },
-                    CollectionChange::Remove(99_i64.into()),
+                    UiCollectionChange::Remove(99_i64.into()),
                 ],
             )?;
             Ok(())

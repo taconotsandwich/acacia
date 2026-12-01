@@ -7,6 +7,170 @@ pub use catalog::route_descriptor;
 
 pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_BATCH: usize = 128;
+pub const DEFAULT_LIST_LIMIT: usize = 100;
+pub const MAX_LIST_LIMIT: usize = 500;
+pub const MIN_RUN_MAX_BYTES: usize = 1024;
+pub const DEFAULT_RUN_MAX_BYTES: usize = 65_536;
+pub const MAX_RUN_MAX_BYTES: usize = 8 * 1024 * 1024;
+pub const DEFAULT_OBSERVE_LIMIT: usize = 64;
+pub const MAX_OBSERVE_LIMIT: usize = 128;
+pub const MAX_OBSERVE_WAIT_MS: u64 = 30_000;
+pub const SESSIONS_DIR: &str = ".acacia/editor/sessions";
+
+pub fn sessions_dir(project: &std::path::Path) -> std::path::PathBuf {
+    project.join(SESSIONS_DIR)
+}
+
+pub fn session_record_path(project: &std::path::Path, session: &str) -> std::path::PathBuf {
+    sessions_dir(project).join(format!("{session}.json"))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SessionRegistration {
+    pub session: String,
+    pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
+    #[serde(default)]
+    pub project: Option<std::path::PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub socket: Option<std::path::PathBuf>,
+}
+
+pub struct AgenticToolDefinition {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub schema: Value,
+}
+
+pub fn editor_tool_definitions() -> [AgenticToolDefinition; 3] {
+    let call = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "operation": {"type": "string", "description": "Loaded operation name from editor.list."},
+            "args": {"type": "object", "description": "Typed operation arguments."}
+        },
+        "required": ["operation"],
+        "additionalProperties": false
+    });
+    let list_schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "Search name and description."},
+            "operation": {"type": "string", "description": "Exact operation to describe."},
+            "schema": {"type": "boolean", "description": "Include schemas; defaults to false."},
+            "offset": {"type": "integer", "minimum": 0, "description": "Offset from nextOffset."},
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_LIST_LIMIT,
+                "description": format!("Maximum descriptors, default {DEFAULT_LIST_LIMIT}.")
+            }
+        },
+        "additionalProperties": false
+    });
+    let run_schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "operation": {"type": "string", "description": "Loaded operation name."},
+            "args": {"type": "object", "description": "Typed arguments."},
+            "batch": {
+                "type": "array",
+                "items": call,
+                "minItems": 1,
+                "maxItems": MAX_BATCH,
+                "description": "Sequential calls instead of operation and args."
+            },
+            "maxBytes": {
+                "type": "integer",
+                "minimum": MIN_RUN_MAX_BYTES,
+                "maximum": MAX_RUN_MAX_BYTES,
+                "description": format!(
+                    "Text budget, default {DEFAULT_RUN_MAX_BYTES} bytes; images have a separate 8 MiB allowance."
+                )
+            },
+            "atomic": {
+                "type": "boolean",
+                "description": concat!(
+                    "Run every step in one tick as one undo step, and take them all back if one fails. ",
+                    "Jobs, tools that await and operations that cannot be undone are refused."
+                )
+            },
+            "expectRevision": {
+                "type": "integer",
+                "minimum": 0,
+                "description": concat!(
+                    "Start only if the world is at this revision, the one session.status and world.changed report; ",
+                    "otherwise fail with code conflict."
+                )
+            }
+        },
+        "oneOf": [
+            {"required": ["operation"], "not": {"required": ["batch"]}},
+            {"required": ["batch"], "not": {"anyOf": [{"required": ["operation"]}, {"required": ["args"]}]}}
+        ],
+        "additionalProperties": false
+    });
+    let observe_schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "jobId": {
+                "type": "string",
+                "description": concat!(
+                    "Session-qualified invocation ID returned by editor.run; ",
+                    "terminal results are retained within bounded session history."
+                )
+            },
+            "topic": {"type": "string", "description": "Exact event topic, or * for all events."},
+            "cursor": {"type": "string", "description": "Cursor from the previous page."},
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_OBSERVE_LIMIT,
+                "description": format!("Maximum events, default {DEFAULT_OBSERVE_LIMIT}.")
+            },
+            "waitMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": MAX_OBSERVE_WAIT_MS,
+                "description": "Wait up to this many milliseconds for events."
+            }
+        },
+        "additionalProperties": false
+    });
+    [
+        AgenticToolDefinition {
+            name: "editor.list",
+            description: concat!(
+                "Search the selected host's loaded operations. Request one operation with schema=true ",
+                "for typed inputs and outputs. Results are paginated."
+            ),
+            schema: list_schema,
+        },
+        AgenticToolDefinition {
+            name: "editor.run",
+            description: concat!(
+                "Submit one operation or an ordered batch and return its jobId immediately. Observe that job ",
+                "until its status is terminal: succeeded, failed, cancelled, abandoned or interrupted. ",
+                "jobs.cancel, jobs.artifact and session.status answer at once instead. Batches await each step ",
+                "and stop on the first failure; previous edits remain applied unless atomic is set. A truncated ",
+                "result names an artifact to read with jobs.artifact; never replay an edit with an uncertain outcome."
+            ),
+            schema: run_schema,
+        },
+        AgenticToolDefinition {
+            name: "editor.observe",
+            description: concat!(
+                "Read bounded session events. Carry cursor forward; gap=true means events were evicted. ",
+                "A cursor from another session is rejected. Pass jobId to read retained status and results, ",
+                "including after reconnecting or after the session has ended. Cancel through editor.run with ",
+                "operation jobs.cancel."
+            ),
+            schema: observe_schema,
+        },
+    ]
+}
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

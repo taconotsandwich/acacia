@@ -7,7 +7,8 @@ use acacia_editor::recent::{LauncherProjectResult, LauncherServiceError};
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, routes::LauncherRoute};
 
-const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 1] = ["ACACIA_EDITOR_WORLD_FILE"];
+#[cfg(test)]
+pub(crate) use acacia_project::toolchain::PROCESS_LOCAL_STARTUP_ENVIRONMENT;
 
 pub mod workflow;
 
@@ -133,12 +134,7 @@ impl ProjectWindowCoordinator {
     }
 
     fn command_for_project(&self, project_root: &Path) -> Command {
-        let mut command = Command::new(&self.editor_executable);
-        command.env("ACACIA_EDITOR_PROJECT", project_root);
-        for key in PROCESS_LOCAL_STARTUP_ENVIRONMENT {
-            command.env_remove(key);
-        }
-        command
+        acacia_project::toolchain::editor_process_command(&self.editor_executable, project_root)
     }
 }
 

@@ -2,6 +2,7 @@
 //! timeline clip takes. The importer refuses a curve with no keys, so a lane
 //! keeps its last one.
 
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 use acacia_import::ProjectImportService;
 use toml_edit::{DocumentMut, Item};
 
@@ -28,15 +29,11 @@ fn lane_kind(curve_path: &str) -> Option<CurveValueKind> {
 /// The item at a lane's `tracks[0].translations` style of path.
 fn item_at<'a>(document: &'a mut DocumentMut, path: &str) -> Option<&'a mut Item> {
     let mut item = document.as_item_mut();
-    for segment in path.split('.') {
-        let (name, index) = match segment.split_once('[') {
-            Some((name, index)) => (name, Some(index.strip_suffix(']')?.parse::<usize>().ok()?)),
-            None => (segment, None),
+    for segment in parse_field_path(path)? {
+        item = match segment {
+            FieldPathSeg::Key(name) => item.get_mut(name.as_str())?,
+            FieldPathSeg::Index(index) => item.get_mut(index)?,
         };
-        item = item.get_mut(name)?;
-        if let Some(index) = index {
-            item = item.get_mut(index)?;
-        }
     }
     Some(item)
 }

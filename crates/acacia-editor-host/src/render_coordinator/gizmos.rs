@@ -8,99 +8,13 @@
 use std::collections::HashSet;
 
 use acacia_editor::state::{EditorPanelSnapshot, Node};
+use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoBatchTarget, GizmoRun, GizmoShape};
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 use glam::{Mat4, Quat, Vec2, Vec3};
-use serde::{Deserialize, Serialize};
 
 use crate::managed_editor::ExtensionProvider;
 use crate::viewport_contract::{GizmoLine, GizmoPoint};
 use crate::world_view::geometry;
-
-/// The drawers of one script type and the nodes they draw for.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GizmoBatch {
-    pub component: String,
-    pub targets: Vec<GizmoBatchTarget>,
-    pub runs: Vec<GizmoRun>,
-}
-
-/// One node carrying the batch's script: its world transform and the
-/// script's authored fields.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GizmoBatchTarget {
-    pub node: String,
-    pub selected: bool,
-    pub position: [f32; 3],
-    pub rotation: [f32; 4],
-    pub scale: [f32; 3],
-    pub fields: serde_json::Value,
-}
-
-/// One drawer and the batch targets it runs for, by index.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GizmoRun {
-    pub type_name: String,
-    pub method: String,
-    pub targets: Vec<usize>,
-}
-
-/// What a batch's drawers drew, and why any of them failed.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
-pub struct GizmoBatchResult {
-    #[serde(default)]
-    pub shapes: Vec<GizmoShape>,
-    #[serde(default)]
-    pub errors: Vec<String>,
-}
-
-/// A shape in world space; `color` is straight RGBA in 0..1 and `rotation`
-/// a quaternion as x, y, z, w.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum GizmoShape {
-    Line {
-        from: [f32; 3],
-        to: [f32; 3],
-        color: [f32; 4],
-    },
-    /// An axis-aligned box.
-    WireCube {
-        center: [f32; 3],
-        size: [f32; 3],
-        color: [f32; 4],
-    },
-    /// A box turned by `rotation`.
-    WireBox {
-        center: [f32; 3],
-        rotation: [f32; 4],
-        size: [f32; 3],
-        color: [f32; 4],
-    },
-    WireSphere {
-        center: [f32; 3],
-        radius: f32,
-        color: [f32; 4],
-    },
-    /// A circle in the plane facing `normal`.
-    WireDisc {
-        center: [f32; 3],
-        normal: [f32; 3],
-        radius: f32,
-        color: [f32; 4],
-    },
-    /// A rectangle in the local XY plane of `rotation`, facing its +Z.
-    WireRect {
-        center: [f32; 3],
-        rotation: [f32; 4],
-        size: [f32; 2],
-        color: [f32; 4],
-    },
-    /// A marker of fixed screen size at `position`.
-    Point { position: [f32; 3], color: [f32; 4] },
-}
 
 /// Runs a batch's drawers in the code that declared them.
 pub trait GizmoDrawing {

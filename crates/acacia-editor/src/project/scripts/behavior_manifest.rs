@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use acacia_api_desc::ComponentDescriptor;
+use acacia_api_manifest::{NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeBehaviorManifest};
+use acacia_paths::editor_scripts_native_dir;
 use serde::Deserialize;
 
 use crate::state::{ConsoleLevel, NodeDimension, ScriptBehaviorEntry};
@@ -8,10 +9,7 @@ use crate::state::{ConsoleLevel, NodeDimension, ScriptBehaviorEntry};
 use super::super::EditorProjectError;
 use super::super::paths::display_relative;
 use super::field_descriptors::{DescriptorManifestStatus, load_script_descriptors};
-use super::{
-    BEHAVIOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR, MANAGED_BEHAVIOR_SCHEMA_V1, NATIVE_BEHAVIOR_MANIFEST_FILE,
-    NATIVE_BEHAVIOR_SCHEMA_V1, load_optional_script_field_map,
-};
+use super::{BEHAVIOR_MANIFEST_FILE, MANAGED_BEHAVIOR_SCHEMA_V1, load_optional_script_field_map};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +40,7 @@ struct BehaviorManifestEntry {
 pub(in crate::project) fn load_script_behavior_manifest(
     project_dir: &Path,
 ) -> Result<(Vec<ScriptBehaviorEntry>, DescriptorManifestStatus), EditorProjectError> {
-    let manifest_path = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR).join(BEHAVIOR_MANIFEST_FILE);
+    let manifest_path = editor_scripts_native_dir(project_dir).join(BEHAVIOR_MANIFEST_FILE);
     if !manifest_path.exists() {
         return Err(EditorProjectError::BehaviorManifestUnavailable(format!(
             "{}; run Build Scripts to generate compiled script discovery",
@@ -119,34 +117,6 @@ pub(in crate::project) fn load_script_behavior_manifest(
     Ok((behaviors, descriptor_status))
 }
 
-/// The editor's mirror of the native behaviour manifest
-/// `acacia-editor-manifest` writes. Kept local; the two meet at this JSON
-/// shape. Each behaviour embeds its whole descriptor inline, so there is no
-/// sibling descriptor manifest to join.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NativeBehaviorManifestFile {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
-    behaviors: Vec<NativeBehaviorManifestEntry>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NativeBehaviorManifestEntry {
-    #[serde(rename = "fullName")]
-    full_name: String,
-    name: String,
-    #[serde(rename = "typeId")]
-    type_id: u64,
-    #[serde(rename = "callbackMask")]
-    callback_mask: u16,
-    /// The script's former `<crate>::<Type>` names; omitted when it has none.
-    #[serde(rename = "formerNames", default)]
-    former_names: Vec<String>,
-    descriptor: ComponentDescriptor,
-}
-
 /// Load the native (Rust) script behaviours from `native_behavior_manifest.json`,
 /// if present.
 ///
@@ -166,9 +136,7 @@ struct NativeBehaviorManifestEntry {
 /// fields are self-describing in the manifest (the derive baked them in), so
 /// there is no separate compiled artifact to reconcile against.
 pub(crate) fn load_native_script_behaviors(project_dir: &Path) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
-    let manifest_path = project_dir
-        .join(EDITOR_SCRIPT_OUTPUT_DIR)
-        .join(NATIVE_BEHAVIOR_MANIFEST_FILE);
+    let manifest_path = editor_scripts_native_dir(project_dir).join(NATIVE_BEHAVIOR_MANIFEST_FILE);
     if !manifest_path.exists() {
         return Ok(Vec::new());
     }
@@ -183,10 +151,10 @@ pub(crate) fn load_native_script_behaviors(project_dir: &Path) -> Result<Vec<Scr
 /// filesystem fixture. Rejects an unsupported schema version or an invalid
 /// descriptor rather than silently accepting a shape the editor cannot render.
 pub(in crate::project) fn parse_native_script_behaviors(text: &str) -> Result<Vec<ScriptBehaviorEntry>, String> {
-    let parsed: NativeBehaviorManifestFile = serde_json::from_str(text).map_err(|err| err.to_string())?;
-    if parsed.schema_version != NATIVE_BEHAVIOR_SCHEMA_V1 {
+    let parsed: NativeBehaviorManifest = serde_json::from_str(text).map_err(|err| err.to_string())?;
+    if parsed.schema_version != NATIVE_MANIFEST_SCHEMA_V1 {
         return Err(format!(
-            "native behavior manifest: unsupported version {}; expected {NATIVE_BEHAVIOR_SCHEMA_V1}",
+            "native behavior manifest: unsupported version {}; expected {NATIVE_MANIFEST_SCHEMA_V1}",
             parsed.schema_version
         ));
     }

@@ -14,9 +14,11 @@ mod routes;
 #[path = "host/values.rs"]
 mod values;
 
+#[cfg(test)]
+pub use ffi::acacia_editor_host_create;
 pub use ffi::{
-    AcaciaEditorHostBuffer, AcaciaEditorHostHandle, acacia_editor_host_create, acacia_editor_host_destroy,
-    acacia_editor_host_dispatch_json, acacia_editor_host_free_buffer,
+    AcaciaEditorHostBuffer, AcaciaEditorHostHandle, acacia_editor_host_destroy, acacia_editor_host_dispatch_json,
+    acacia_editor_host_free_buffer, create_editor_host,
 };
 pub use launcher_project_command::LauncherProjectCommand;
 pub(crate) use route_args::*;

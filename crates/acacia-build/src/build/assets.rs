@@ -410,7 +410,7 @@ fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, 
     let output_dir = if ctx.target == crate::platform::TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
     } else {
-        ctx.build_dir.join("scripts-native")
+        ctx.build_dir.join(acacia_paths::SCRIPTS_NATIVE_SUBDIR)
     };
     let field_map_path = output_dir.join("field_map.bin");
     let behavior_path = output_dir.join("behavior_manifest.json");

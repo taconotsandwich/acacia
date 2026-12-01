@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::UiElementId;
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 /// A combo field's option list, which opens under the field as Slint's
@@ -50,11 +50,7 @@ impl ComboList {
         }
         let height = (count as f32 * 24.0 + 2.0).min(260.0);
         for (name, value) in [("width", width.max(120.0)), ("height", height)] {
-            commands.set(
-                popup,
-                acacia_ui_style::longhand_id(name).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(value))),
-            );
+            crate::presentation::set_px(commands, popup, name, value);
         }
         commands.set_class(field, "picker-open", true);
         commands.open_popup(popup, Some(field));

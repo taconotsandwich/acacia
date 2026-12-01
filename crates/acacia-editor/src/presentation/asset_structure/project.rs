@@ -4,7 +4,7 @@ use crate::presentation::hierarchy::{flatten_hierarchy, hierarchy_issue_summarie
 use crate::state::{AssetEntry, EditorPanelSnapshot, editor_diagnostics_for_nodes};
 
 pub(super) fn node_asset(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> AssetStructurePanel {
-    let mut panel = panel_for(asset, AssetStructureKind::NodeAsset);
+    let mut panel = AssetStructurePanel::for_asset(asset, AssetStructureKind::NodeAsset);
     let nodes = match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => nodes,
         Err(message) => {
@@ -40,13 +40,4 @@ pub(super) fn node_asset(snapshot: &EditorPanelSnapshot, asset: &AssetEntry) -> 
         panel.status = "Node asset contains no local nodes.".into();
     }
     panel
-}
-
-fn panel_for(asset: &AssetEntry, kind: AssetStructureKind) -> AssetStructurePanel {
-    AssetStructurePanel {
-        asset_id: asset.id.clone(),
-        name: asset.name.clone(),
-        kind,
-        ..AssetStructurePanel::default()
-    }
 }

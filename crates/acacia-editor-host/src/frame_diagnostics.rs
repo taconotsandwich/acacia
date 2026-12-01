@@ -1,30 +1,5 @@
 use crate::viewport_contract::ViewportDebugStats;
 
-/// Non-blank flag + mean luminance (0..=1) of a tightly packed RGBA8 buffer, used
-/// by smoke mode to report whether the viewport rendered visible content.
-pub fn summarize(pixels: &[u8]) -> (bool, f32) {
-    if pixels.len() < 4 {
-        return (false, 0.0);
-    }
-    let first = &pixels[0..3];
-    let mut non_blank = false;
-    let mut luma_sum = 0.0f64;
-    let mut count = 0u64;
-    for px in pixels.as_chunks::<4>().0 {
-        if &px[0..3] != first {
-            non_blank = true;
-        }
-        luma_sum += 0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64;
-        count += 1;
-    }
-    let mean = if count > 0 {
-        (luma_sum / count as f64) / 255.0
-    } else {
-        0.0
-    };
-    (non_blank, mean as f32)
-}
-
 /// Read the center pixel's RGBA from a tightly packed RGBA8 buffer.
 pub fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
     let cx = width / 2;
@@ -60,7 +35,7 @@ pub fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Strin
 pub fn encode_frame(rgba: &[u8], width: u32, height: u32) -> Result<serde_json::Value, String> {
     use base64::Engine as _;
     let png = encode_png(rgba, width, height)?;
-    let (non_blank, mean_luma) = summarize(rgba);
+    let (non_blank, mean_luma) = acacia_editor::play::summarize_rgba8(rgba);
     Ok(serde_json::json!({
         "width": width, "height": height,
         "nonBlank": non_blank, "meanLuma": mean_luma,

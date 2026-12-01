@@ -6,19 +6,18 @@ use super::node_validation::{transform_2d_from_transform_3d, validate_node_trans
 use super::{EditorState, EditorStateError, Node, NodeDimension};
 
 impl EditorState {
-    pub fn set_node_transform(
+    fn edit_node_transform_with(
         &mut self,
         node_id: &str,
-        position: [f32; 3],
-        rotation: [f32; 4],
-        scale: [f32; 3],
+        build_next: impl FnOnce(&Self, &Node) -> Result<Node, EditorStateError>,
+        unchanged: impl FnOnce(&Node, &Node) -> bool,
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
             if let Some(meta) = self.expansion.get(node_id).cloned() {
                 let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
                     return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
                 };
-                let next_node = self.transformed_node(&node, position, rotation, scale)?;
+                let next_node = build_next(self, &node)?;
                 return self.apply_instance_transform_override(&meta, &next_node, "Edited");
             }
             self.console_entries.push(ConsoleEntry::warn(
@@ -28,13 +27,8 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
-        let next_node = self.transformed_node_at(index, position, rotation, scale)?;
-
-        if next_node.position == self.nodes[index].position
-            && next_node.rotation == self.nodes[index].rotation
-            && next_node.scale == self.nodes[index].scale
-            && next_node.transform_2d == self.nodes[index].transform_2d
-        {
+        let next_node = build_next(self, &self.nodes[index])?;
+        if unchanged(&next_node, &self.nodes[index]) {
             return Ok(());
         }
 
@@ -51,6 +45,25 @@ impl EditorState {
             after,
         });
         Ok(())
+    }
+
+    pub fn set_node_transform(
+        &mut self,
+        node_id: &str,
+        position: [f32; 3],
+        rotation: [f32; 4],
+        scale: [f32; 3],
+    ) -> Result<(), EditorStateError> {
+        self.edit_node_transform_with(
+            node_id,
+            |state, node| state.transformed_node(node, position, rotation, scale),
+            |next, current| {
+                next.position == current.position
+                    && next.rotation == current.rotation
+                    && next.scale == current.scale
+                    && next.transform_2d == current.transform_2d
+            },
+        )
     }
 
     pub fn set_node_transform_2d(
@@ -60,39 +73,11 @@ impl EditorState {
         rotation: f32,
         scale: [f32; 2],
     ) -> Result<(), EditorStateError> {
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
-                    return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-                };
-                let next_node = self.transformed_node_2d(&node, position, rotation, scale)?;
-                return self.apply_instance_transform_override(&meta, &next_node, "Edited");
-            }
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-
-        let next_node = self.transformed_node_2d(&self.nodes[index], position, rotation, scale)?;
-        if next_node.transform_2d == self.nodes[index].transform_2d {
-            return Ok(());
-        }
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Edited {label_name} transform.");
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} transform"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.edit_node_transform_with(
+            node_id,
+            |state, node| state.transformed_node_2d(node, position, rotation, scale),
+            |next, current| next.transform_2d == current.transform_2d,
+        )
     }
 
     pub fn set_node_transform_3d(
@@ -102,43 +87,13 @@ impl EditorState {
         rotation: [f32; 4],
         scale: [f32; 3],
     ) -> Result<(), EditorStateError> {
-        let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            if let Some(meta) = self.expansion.get(node_id).cloned() {
-                let Some(node) = self.expanded_nodes.iter().find(|node| node.id == node_id).cloned() else {
-                    return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-                };
-                let next_node = self.transformed_node_3d(&node, position, rotation, scale)?;
-                return self.apply_instance_transform_override(&meta, &next_node, "Edited");
-            }
-            self.console_entries.push(ConsoleEntry::warn(
-                format!("Node '{node_id}' no longer exists."),
-                "inspector",
-            ));
-            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
-        };
-
-        let next_node = self.transformed_node_3d(&self.nodes[index], position, rotation, scale)?;
-
-        if next_node.position == self.nodes[index].position
-            && next_node.rotation == self.nodes[index].rotation
-            && next_node.scale == self.nodes[index].scale
-        {
-            return Ok(());
-        }
-
-        let label_name = self.nodes[index].label_for_status();
-        let mut after = self.current_world_state();
-        after.nodes[index] = next_node;
-        after.selection = SelectionState::node(node_id.to_string());
-        after.viewport_status = format!("Edited {label_name} transform.");
-
-        self.execute_command(EditorCommand::World {
-            transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Edit {label_name} transform"),
-            before: self.current_world_state(),
-            after,
-        });
-        Ok(())
+        self.edit_node_transform_with(
+            node_id,
+            |state, node| state.transformed_node_3d(node, position, rotation, scale),
+            |next, current| {
+                next.position == current.position && next.rotation == current.rotation && next.scale == current.scale
+            },
+        )
     }
 
     pub fn set_node_transform_preview(

@@ -3,8 +3,9 @@
 
 use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget, ParameterKind};
 use acacia_audio_effects::CurveShape;
+use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{CurveEdit, CurveEditKind, UiAction};
+use acacia_editor_rs::{CurveEdit, CurveEditKind};
 
 use crate::curve::{CurveOutcome, parameter_axis};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -400,7 +401,7 @@ impl AudioPanel for AutomationPanel {
         self.show(host, true)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);

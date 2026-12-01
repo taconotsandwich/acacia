@@ -1,6 +1,9 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
-use crate::{EditorGui, StyleValue, UiAction, UiPresentation};
-use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
+use crate::{EditorGui, UiPresentation};
+use acacia_ui_api::{
+    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
+    presentation::{UiActionEvent, UiPropertyValue},
+};
 use std::rc::Rc;
 
 /// One pooled handle as last written: where it stands, and whether selected.
@@ -82,8 +85,8 @@ impl<D: CurveDomain> CurveEditor<D> {
                         ui.set_visible(element, true)?;
                     }
                     if sent.is_none_or(|(at, _)| at != [x, y]) {
-                        ui.set(element, left, &StyleValue::Pixels(x - half))?;
-                        ui.set(element, top, &StyleValue::Pixels(y - half))?;
+                        ui.set(element, left, &UiPropertyValue::Pixels(x - half))?;
+                        ui.set(element, top, &UiPropertyValue::Pixels(y - half))?;
                     }
                     if sent.is_none_or(|(_, was)| was != chosen) {
                         ui.set_class(element, "selected", chosen)?;
@@ -207,7 +210,7 @@ enum Gesture<I> {
 
 fn gesture<D: CurveDomain>(
     editor: &mut CurveEditor<D>,
-    action: UiAction<'_>,
+    action: UiActionEvent<'_>,
     press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
 ) -> Gesture<D::Interpolation> {
     let what = action.event.what();
@@ -249,7 +252,7 @@ fn gesture<D: CurveDomain>(
 }
 
 /// Follow a press on the surface itself: its travel slides the view.
-fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UiAction<'_>) -> bool {
+fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UiActionEvent<'_>) -> bool {
     match action.event.what() {
         (UiEventId::Press, UiEventPhase::Start) => editor.panning = true,
         (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {

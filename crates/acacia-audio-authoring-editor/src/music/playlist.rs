@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
 use acacia_audio_event_model::{playlist::MusicPlaylist, playlist::PlaylistItem};
+use acacia_editor_rs::ui::presentation::{UiActionEvent, UiCollectionField, UiCollectionRecord};
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{CollectionField, CollectionRecord, UiAction};
 
 use crate::event::instrument_kind;
 use acacia_audio_session_editor::audio_panel;
@@ -329,11 +329,11 @@ impl PlaylistPanel {
             .enumerate()
             .map(|(key, row)| {
                 let class = if row.path == self.selected { "picked" } else { "" };
-                CollectionRecord::new(
+                UiCollectionRecord::new(
                     key as i64,
                     vec![
-                        CollectionField::new("label", row.label),
-                        CollectionField::new("class", class),
+                        UiCollectionField::new("label", row.label),
+                        UiCollectionField::new("class", class),
                     ],
                 )
             })
@@ -373,7 +373,7 @@ impl PlaylistPanel {
         self.show(host)
     }
 
-    fn pick(&mut self, host: &mut PanelHost<'_>, action: &UiAction<'_>) -> Result<(), String> {
+    fn pick(&mut self, host: &mut PanelHost<'_>, action: &UiActionEvent<'_>) -> Result<(), String> {
         let event: AudioEventDefinition = host.document.read()?;
         let row = action
             .event
@@ -394,7 +394,7 @@ impl AudioPanel for PlaylistPanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiAction<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?;
         let selected = self.selected.clone();
         if let Some(text) = action_text(&action)? {

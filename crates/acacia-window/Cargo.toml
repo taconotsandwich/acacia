@@ -12,6 +12,7 @@ publish = false
 default = []
 server = []
 input-injection = ["dep:acacia-input"]
+editor-native-dialogs = ["dep:rfd"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -23,6 +24,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 raw-window-handle.workspace = true
+rfd = { version = "=0.17.2", optional = true }
 serde.workspace = true
 
 [dev-dependencies]

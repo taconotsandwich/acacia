@@ -1,3 +1,4 @@
+use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
 use std::time::Duration;
 
 use super::*;
@@ -22,7 +23,7 @@ fn write_source(project: &Path, relative: &str, modified: SystemTime) {
 
 fn write_build_manifest(project: &Path, modified: SystemTime) {
     write_at(
-        &project.join(EDITOR_SCRIPT_OUTPUT_DIR).join(BEHAVIOR_MANIFEST_FILE),
+        &project.join(EDITOR_SCRIPTS_NATIVE_DIR).join(BEHAVIOR_MANIFEST_FILE),
         r#"{"schemaVersion":1,"behaviors":[]}"#,
         modified,
     );
@@ -187,15 +188,15 @@ fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
             epoch(2),
         );
         write_at(
-            &root.join(EDITOR_SCRIPT_OUTPUT_DIR).join(format!("{assembly}.dll")),
+            &root.join(EDITOR_SCRIPTS_NATIVE_DIR).join(format!("{assembly}.dll")),
             "built assembly fixture",
             epoch(3),
         );
     }
     assert_eq!(
         built_script_assembly(root).unwrap(),
-        Some(root.join(EDITOR_SCRIPT_OUTPUT_DIR).join("Chosen.Game.dll"))
+        Some(root.join(EDITOR_SCRIPTS_NATIVE_DIR).join("Chosen.Game.dll"))
     );
-    std::fs::remove_file(root.join(EDITOR_SCRIPT_OUTPUT_DIR).join("Chosen.Game.dll")).unwrap();
+    std::fs::remove_file(root.join(EDITOR_SCRIPTS_NATIVE_DIR).join("Chosen.Game.dll")).unwrap();
     assert_eq!(built_script_assembly(root).unwrap(), None);
 }

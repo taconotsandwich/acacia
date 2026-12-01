@@ -23,12 +23,9 @@ mod timeline_tracks;
 mod tween;
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        acacia_timeline_editor::register(&mut registry);
-        acacia_tweening_editor::register(&mut registry);
-        acacia_editor_ui::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        acacia_timeline_editor::register(registry);
+        acacia_tweening_editor::register(registry);
+        acacia_editor_ui::register(registry);
     });
 }

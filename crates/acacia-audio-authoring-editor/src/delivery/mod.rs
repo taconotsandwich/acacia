@@ -16,10 +16,9 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     output::register_audio_panel(registry);
 }
 
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use acacia_audio_session_editor::document::{DocumentDeck, action_text, create_asset};
+use acacia_audio_session_editor::document::DocumentDeck;
 
 acacia_editor_rs::package_asset!("delivery/delivery.html");
 
@@ -48,18 +47,8 @@ impl EditorWindow for AudioDeliveryWindow {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
         self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
-        gui.on_action(NEW_NAME, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
-                window.new_name = text;
-            }
-            Ok(())
-        })?;
-        gui.on_action(NEW_REFERENCE, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
-                window.new_reference = text;
-            }
-            Ok(())
-        })?;
+        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)?;
+        DocumentDeck::bind_text(gui, NEW_REFERENCE, |window, text| window.new_reference = text)?;
         create_button(gui, "delivery-new-profile", "New Conversion Profile", |window| {
             Ok(conversion::conversion_template(window.new_name.trim()))
         })?;
@@ -72,8 +61,8 @@ impl EditorWindow for AudioDeliveryWindow {
     }
 
     fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
-        let gui = self.gui.clone().ok_or("The delivery window has no GUI")?;
-        self.deck.open_asset(&gui, asset, path)
+        self.deck
+            .open_asset_for(self.gui.as_ref(), "The delivery window has no GUI", asset, path)
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
@@ -84,9 +73,7 @@ impl EditorWindow for AudioDeliveryWindow {
     }
 
     fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_changes()?;
-        window.properties_mut()?.has_unsaved_changes = self.deck.is_dirty();
-        Ok(())
+        self.deck.save_and_mark(window)
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
@@ -102,13 +89,16 @@ fn create_button(
     template: fn(&AudioDeliveryWindow) -> Result<String, String>,
 ) -> Result<(), String> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+        if action.event.what()
+            != (
+                acacia_editor_rs::ui::UiEventId::Click,
+                acacia_editor_rs::ui::UiEventPhase::End,
+            )
+        {
             return Ok(());
         }
         let name = window.new_name.trim().to_owned();
-        let created = template(window)
-            .and_then(|text| create_asset(&name, &text, label))
-            .and_then(|(id, path)| window.deck.open_asset(gui, &id, &path));
+        let created = template(window).and_then(|text| window.deck.create_and_open(gui, &name, &text, label));
         let presentation = gui.presentation()?;
         if let Some(status) = presentation.find_element(STATUS)? {
             presentation.set_text(status, &created.err().unwrap_or_default())?;

@@ -81,7 +81,7 @@ const DATA_MANIFEST_FIXTURE: &str = r#"{
 /// `load_data_asset_manifest` finds it. Pass `None` to skip writing (simulates
 /// a never-built project).
 fn write_data_manifest(project_dir: &Path, json: Option<&str>) {
-    let out_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let out_dir = project_dir.join(EDITOR_SCRIPTS_NATIVE_DIR);
     std::fs::create_dir_all(&out_dir).unwrap();
     if let Some(json) = json {
         std::fs::write(out_dir.join(crate::data_fields::DATA_MANIFEST_FILE), json).unwrap();

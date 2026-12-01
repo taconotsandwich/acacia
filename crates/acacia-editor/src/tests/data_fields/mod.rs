@@ -3,7 +3,7 @@ use std::path::Path;
 use acacia_api_desc::FieldType;
 
 use super::*;
-use crate::project::{NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1};
+use acacia_api_manifest::{NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1};
 
 const WEAPON_MANIFEST: &str = r#"{
     "schemaVersion": 1,
@@ -36,7 +36,7 @@ const WEAPON_MANIFEST: &str = r#"{
 
 fn native_manifest(full_name: &str, name: &str) -> String {
     serde_json::json!({
-        "schemaVersion": NATIVE_DATA_MANIFEST_SCHEMA_V1,
+        "schemaVersion": NATIVE_MANIFEST_SCHEMA_V1,
         "types": [{
             "fullName": full_name,
             "name": name,

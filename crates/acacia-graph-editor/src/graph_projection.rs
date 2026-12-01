@@ -418,20 +418,25 @@ fn collect_port_geometry(
     let mut input_index = 0usize;
     let mut output_index = 0usize;
     for port in ports {
-        let (x, row) = match port.direction {
+        let (on_right, row) = match port.direction {
             PortDirection::Input => {
                 let row = input_index;
                 input_index += 1;
-                (layout.x, row)
+                (false, row)
             }
             PortDirection::Output => {
                 let row = output_index;
                 output_index += 1;
-                (layout.x + layout.width, row)
+                (true, row)
             }
         };
-        let y = layout.y + NODE_HEADER_HEIGHT + 20.0 + row as f32 * PORT_ROW_HEIGHT;
-        let anchor = [x, y];
+        let metrics = acacia_graph_view::geometry::GraphNodeBoxMetrics::new(
+            NODE_HEADER_HEIGHT,
+            NODE_HEADER_HEIGHT + 20.0,
+            PORT_ROW_HEIGHT,
+        );
+        let anchor = metrics.port_anchor([layout.x, layout.y], [layout.width, layout.height], on_right, Some(row));
+        let [x, y] = anchor;
         let rect = Rect {
             x: x - 6.0,
             y: y - 6.0,

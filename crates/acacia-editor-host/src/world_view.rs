@@ -15,9 +15,9 @@ use glam::Vec3;
 
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{
-    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ToolShape, ToolView, ViewportDebugStats,
-    ViewportViewMode,
+    GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
+use acacia_editor_protocol::viewport::{ToolShape, ToolView};
 
 pub mod canonicalize;
 #[cfg(any(test, feature = "test-support"))]

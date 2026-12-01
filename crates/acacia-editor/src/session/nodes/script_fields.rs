@@ -1,5 +1,5 @@
 use crate::{
-    session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
+    session::{EditorCommandResult, EditorRefreshHint, EditorSession},
     state::{ComponentArrayOp, EditorStateError},
 };
 
@@ -96,14 +96,7 @@ impl EditorSession {
     }
 
     fn script_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
-        let message = format!("Script edit blocked: {err}");
-        self.workspace.state.report_error(&message, "inspector");
-        EditorCommandResult::failed(
-            message,
-            "inspector",
-            EditorCommandErrorKind::State,
-            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-        )
+        self.node_owner_result(Err(err), "", "Script edit blocked")
     }
 
     /// Insert / remove / reorder an element of an array field on the selected
@@ -119,7 +112,7 @@ impl EditorSession {
                 .workspace
                 .state
                 .mutate_selected_node_script_array(script, path, op);
-            session.script_array_result(script, path, result)
+            session.node_owner_result(result, format!("Edited {script}.{path} array."), "Script edit blocked")
         })
     }
 
@@ -137,28 +130,7 @@ impl EditorSession {
                 .workspace
                 .state
                 .mutate_node_script_array(node_id, script, path, op);
-            session.script_array_result(script, path, result)
+            session.node_owner_result(result, format!("Edited {script}.{path} array."), "Script edit blocked")
         })
-    }
-
-    fn script_array_result(
-        &mut self,
-        script: &str,
-        path: &str,
-        result: Result<(), EditorStateError>,
-    ) -> EditorCommandResult {
-        match result {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited {script}.{path} array."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => self.script_field_failure(err),
-        }
     }
 }

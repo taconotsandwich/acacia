@@ -7,9 +7,9 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -121,19 +121,7 @@ pub(super) struct Published {
     pub(super) commands: Vec<(LiveCommandId, LiveCommandState)>,
 }
 
-/// Held only long enough to swap values, on either side.
-#[derive(Default)]
-pub(super) struct Mailbox(Mutex<Published>);
-
-impl Mailbox {
-    pub(super) fn with(&self, write: impl FnOnce(&mut Published)) {
-        write(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner));
-    }
-
-    fn take(&self) -> Published {
-        std::mem::take(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-}
+pub(super) type Mailbox = crate::Mailbox<Published>;
 
 pub struct LiveClient {
     edits: Sender<QueuedEdit>,
@@ -178,7 +166,7 @@ impl LiveClient {
 
     /// Take in what the socket thread has heard. Never waits on the game.
     pub fn update(&mut self) {
-        let published = self.mailbox.take();
+        let published = self.mailbox.take_default();
         if let Some(status) = published.status {
             self.status = status;
         }

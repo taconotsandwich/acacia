@@ -133,8 +133,10 @@ impl ReferenceTarget for MotionDatabaseReference {
 
     fn commit(&self, session: &SessionHandle, value: &str) -> Result<(), String> {
         let (slot, stamp, value) = (self.slot, self.stamp.clone(), value.to_owned());
-        super::run(session, move |session| slot.commit(session, &stamp, &value))
-            .unwrap_or_else(|| Err("Editor session has stopped.".into()))
+        super::super::run_preview_action(session, "motion-database", true, move |session| {
+            slot.commit(session, &stamp, &value)
+        })
+        .unwrap_or_else(|| Err("Editor session has stopped.".into()))
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {

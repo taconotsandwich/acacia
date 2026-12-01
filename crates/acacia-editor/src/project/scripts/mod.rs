@@ -23,29 +23,12 @@ pub(super) use behavior_manifest::{load_script_behavior_manifest, script_manifes
 pub(super) use field_descriptors::{DescriptorManifestStatus, load_script_descriptors, parse_script_descriptors};
 pub(super) use field_descriptors::{descriptor_status_console, report_descriptor_manifest_status};
 
-pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "builds/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
 /// The managed C# data-asset manifest, written by `Acacia.Weaver --metadata`
 /// from the source generator's baked data schema.
 pub const DATA_MANIFEST_FILE: &str = "data_manifest.json";
 /// The managed data manifest schema the editor understands.
 pub(crate) const DATA_MANIFEST_SCHEMA_V1: u32 = 1;
-/// The native (Rust) script behaviour manifest, written by the runtime's
-/// `native_play_plugins` load path beside the C# manifests.
-/// Unlike the C# split of behaviour + descriptor manifests, this one file carries
-/// each Rust script's behaviour row *and* its fields inline (each an
-/// [`acacia_api_desc::FieldDescriptor`]), because a Rust script's field metadata
-/// is already baked into the plugin by the derive - there is nothing to split.
-pub(super) const NATIVE_BEHAVIOR_MANIFEST_FILE: &str = "native_behavior_manifest.json";
-/// The native manifest schema the editor understands. Mirrors the runtime's
-/// `NATIVE_BEHAVIOR_SCHEMA_V1`; a new shape must define a new contract.
-const NATIVE_BEHAVIOR_SCHEMA_V1: u32 = 1;
-/// The native (Rust) data-asset manifest, written by the editor runtime from
-/// the data registries exposed by loaded project plugins.
-pub(crate) const NATIVE_DATA_MANIFEST_FILE: &str = "native_data_manifest.json";
-/// The native data manifest schema the editor understands. Mirrors the editor
-/// runtime writer's schema pin; a new shape must define a new contract.
-pub(crate) const NATIVE_DATA_MANIFEST_SCHEMA_V1: u32 = 1;
 const MANAGED_BEHAVIOR_SCHEMA_V1: u32 = 1;
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
 /// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds
@@ -58,7 +41,7 @@ pub(super) const DESCRIPTOR_MANIFEST_FILE: &str = "descriptor_manifest.json";
 pub(super) fn load_optional_script_field_map(
     project_dir: &Path,
 ) -> Result<Option<FieldMapResource>, EditorProjectError> {
-    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_dir = acacia_paths::editor_scripts_native_dir(project_dir);
     if !scripts_dir.join("field_map.bin").exists() && !scripts_dir.join(BEHAVIOR_MANIFEST_FILE).exists() {
         return Ok(None);
     }

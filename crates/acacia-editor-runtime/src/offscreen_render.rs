@@ -15,7 +15,7 @@ use acacia_script_fields::field_map::load_named_field_map;
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
 
 use super::presenter::{self, PlayAdapter};
-use super::{OwnedApp, SCRIPTS_DIR, imported_assets, play_ui, project_config, world_node};
+use super::{OwnedApp, imported_assets, play_ui, project_config, world_node};
 
 fn with_offscreen_app<T>(app: App, operation: impl FnOnce(&mut App) -> Result<T, PlayError>) -> Result<T, PlayError> {
     let mut app = OwnedApp::new(app);
@@ -74,7 +74,7 @@ fn load_world(
         .apply_renderers(app)
         .map_err(|error| PlayError::backend(format!("failed to merge the project's camera renderers: {error}")))?;
 
-    let scripts_dir = project_root.join(SCRIPTS_DIR);
+    let scripts_dir = acacia_paths::editor_scripts_native_dir(project_root);
     let field_map = if scripts_dir.join("field_map.bin").exists() || scripts_dir.join("behavior_manifest.json").exists()
     {
         Some(load_named_field_map(&scripts_dir).map_err(|err| {

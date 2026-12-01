@@ -1,12 +1,9 @@
 use std::{cell::Cell, ptr::NonNull, rc::Rc};
 
+use acacia_editor_protocol::callback::{MAX_MESSAGE_BYTES, valid_exchange_buffers};
 use serde_json::{Value, json};
 
-use crate::{
-    EditorPluginSession,
-    native::{HostDispatch, MAX_MESSAGE_BYTES},
-    plugins::PluginScope,
-};
+use crate::{EditorPluginSession, native::HostDispatch, plugins::PluginScope};
 
 thread_local! {
     // Owning Rust TLS destructors pin a loaded image until thread exit.
@@ -59,13 +56,7 @@ pub unsafe fn dispatch(
     capacity: i32,
     host: Option<HostDispatch>,
 ) -> i32 {
-    if length < 0
-        || capacity < 0
-        || length as usize > MAX_MESSAGE_BYTES
-        || capacity as usize > MAX_MESSAGE_BYTES
-        || (length > 0 && request.is_null())
-        || (capacity > 0 && output.is_null())
-    {
+    if !valid_exchange_buffers(request, length, output, capacity) {
         return -1;
     }
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

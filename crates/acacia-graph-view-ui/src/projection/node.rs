@@ -1,4 +1,4 @@
-use super::{NODE_HEADER_HEIGHT, PORT_ROW_HEIGHT, ProjectedRecord, screen_position_size, style};
+use super::{NODE_HEADER_HEIGHT, PORT_METRICS, PORT_ROW_HEIGHT, ProjectedRecord, screen_position_size, style};
 use acacia_core::PortDirection;
 use acacia_graph_view::{GraphViewElementId, GraphViewNode, GraphViewState, GraphViewTelemetry};
 
@@ -49,7 +49,7 @@ pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<Proje
         record.styles.push(style::length(
             "port",
             "top",
-            (NODE_HEADER_HEIGHT + row as f32 * PORT_ROW_HEIGHT) * state.zoom(),
+            PORT_METRICS.port_band_top(row) * state.zoom(),
         ));
         record
             .styles

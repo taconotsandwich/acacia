@@ -8,11 +8,12 @@ use std::rc::Rc;
 use super::*;
 use crate::managed_editor::ExtensionProvider;
 use crate::render_coordinator::VisibleRenderers;
-use crate::render_coordinator::gizmos::{ExtensionGizmos, GizmoBatch, GizmoBatchResult, GizmoDrawing, GizmoShape};
+use crate::render_coordinator::gizmos::{ExtensionGizmos, GizmoDrawing};
 use crate::viewport_contract::GizmoLine;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::state::{EditorState, Node};
 use acacia_editor::test_play_backend::Backend;
+use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 
 const TURRET: &str = "Game.Turret";

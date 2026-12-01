@@ -3,7 +3,7 @@ use crate::{
     asset_tree::normalize_folder_arg,
     host::{
         asset_by_path, asset_folder_path, asset_refresh_options_arg, asset_refresh_outcome_value, command_response,
-        list_string_arg, string_arg,
+        list_string_arg, string_arg, string_args,
     },
     session::{EditorCommandResult, EditorCommandStatus},
 };
@@ -63,36 +63,16 @@ impl EditorSession {
     }
 
     pub(super) fn set_asset_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let id = match string_arg(request, "id") {
-            Ok(id) => id,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
+        let [id, field, value] = match string_args(request, ["id", "field", "value"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(self.set_asset_field(&id, &field, &value), None)
     }
 
     pub(super) fn set_node_asset_node_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let asset = match string_arg(request, "asset") {
-            Ok(asset) => asset,
-            Err(response) => return response,
-        };
-        let node = match string_arg(request, "node") {
-            Ok(node) => node,
-            Err(response) => return response,
-        };
-        let field = match string_arg(request, "field") {
-            Ok(field) => field,
-            Err(response) => return response,
-        };
-        let value = match string_arg(request, "value") {
-            Ok(value) => value,
+        let [asset, node, field, value] = match string_args(request, ["asset", "node", "field", "value"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(self.set_node_asset_node_field(&asset, &node, &field, &value), None)
@@ -108,24 +88,16 @@ impl EditorSession {
     }
 
     pub(super) fn rename_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let id = match string_arg(request, "id") {
-            Ok(id) => id,
-            Err(response) => return response,
-        };
-        let new_name = match string_arg(request, "newName") {
-            Ok(new_name) => new_name,
+        let [id, new_name] = match string_args(request, ["id", "newName"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(self.rename_asset(&id, &new_name), None)
     }
 
     pub(super) fn move_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let id = match string_arg(request, "id") {
-            Ok(id) => id,
-            Err(response) => return response,
-        };
-        let target_folder = match string_arg(request, "targetFolder") {
-            Ok(target_folder) => target_folder,
+        let [id, target_folder] = match string_args(request, ["id", "targetFolder"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(self.move_asset(&id, &target_folder), None)
@@ -140,12 +112,8 @@ impl EditorSession {
     }
 
     pub(super) fn create_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let parent = match string_arg(request, "parent") {
-            Ok(parent) => parent,
-            Err(response) => return response,
-        };
-        let name = match string_arg(request, "name") {
-            Ok(name) => name,
+        let [parent, name] = match string_args(request, ["parent", "name"]) {
+            Ok(args) => args,
             Err(response) => return response,
         };
         command_response(self.create_asset_folder(&parent, &name), None)

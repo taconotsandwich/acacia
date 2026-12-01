@@ -6,7 +6,8 @@ use acacia_api_manifest::DescriptorManifest;
 
 use crate::state::{ConsoleLevel, EditorState, MANAGED_SCRIPT_KEY_PREFIX};
 
-use super::{DESCRIPTOR_MANIFEST_FILE, EDITOR_SCRIPT_OUTPUT_DIR};
+use super::DESCRIPTOR_MANIFEST_FILE;
+use acacia_paths::editor_scripts_native_dir;
 
 /// How the sibling `descriptor_manifest.json` load went. Tracked alongside the
 /// harvested descriptors so the caller can emit one clear console message:
@@ -28,9 +29,7 @@ pub(in crate::project) enum DescriptorManifestStatus {
 pub(in crate::project) fn load_script_descriptors(
     project_dir: &Path,
 ) -> (HashMap<String, ComponentDescriptor>, DescriptorManifestStatus) {
-    let manifest_path = project_dir
-        .join(EDITOR_SCRIPT_OUTPUT_DIR)
-        .join(DESCRIPTOR_MANIFEST_FILE);
+    let manifest_path = editor_scripts_native_dir(project_dir).join(DESCRIPTOR_MANIFEST_FILE);
     if !manifest_path.exists() {
         return (HashMap::new(), DescriptorManifestStatus::Absent);
     }

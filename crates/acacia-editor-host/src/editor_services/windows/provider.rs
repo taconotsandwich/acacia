@@ -3,15 +3,6 @@ use crate::managed_editor::{ExtensionInvocations, ManagedWindowSnapshot};
 use serde_json::{Value, json};
 
 impl EditorServices {
-    fn window_providers(&self) -> Vec<ExtensionProvider> {
-        let mut providers = vec![];
-        if self.extension_invocations.borrow().uses_coreclr() {
-            providers.push(ExtensionProvider::CoreClr);
-        }
-        providers.extend(self.rust_providers());
-        providers
-    }
-
     pub(super) fn window_operation(&self, id: &str, operation: &str) -> Result<(), String> {
         match self.extension_window_provider(id)? {
             ExtensionProvider::CoreClr => match operation {
@@ -73,7 +64,7 @@ impl EditorServices {
     }
     pub(super) fn update_provider_windows(&self, now: f64) -> Result<bool, String> {
         let mut updated = false;
-        for provider in self.window_providers() {
+        for provider in self.extension_providers() {
             updated |= match provider {
                 ExtensionProvider::CoreClr => managed_editor::update_windows(now).map_err(|error| error.to_string())?,
                 provider => self
@@ -85,7 +76,7 @@ impl EditorServices {
         Ok(updated)
     }
     pub(super) fn focus_provider_windows(&self, previous: Option<&str>, current: Option<&str>) -> Result<(), String> {
-        for provider in self.window_providers() {
+        for provider in self.extension_providers() {
             let owns = |id: &&str| self.extension_window_provider(id) == Ok(provider);
             let previous = previous.filter(owns);
             let current = current.filter(owns);
@@ -105,7 +96,7 @@ impl EditorServices {
         Ok(())
     }
     pub(super) fn visibility_provider_windows(&self, ids: &[String]) -> Result<(), String> {
-        for provider in self.window_providers() {
+        for provider in self.extension_providers() {
             let ids: Vec<_> = ids
                 .iter()
                 .filter(|id| self.extension_window_provider(id) == Ok(provider))
@@ -128,7 +119,7 @@ impl EditorServices {
         canvases: &BTreeMap<String, acacia_core::Entity>,
     ) -> Result<(), String> {
         let _scope = self.extension_scope();
-        for provider in self.window_providers() {
+        for provider in self.extension_providers() {
             let canvases: BTreeMap<_, _> = canvases
                 .iter()
                 .filter(|(id, _)| {
@@ -172,7 +163,7 @@ impl EditorServices {
     pub(super) fn provider_window_snapshot(&self) -> Result<(ManagedWindowSnapshot, ExtensionInvocations), String> {
         let mut merged = ManagedWindowSnapshot::default();
         let mut invocations = self.extension_invocations.borrow().clone();
-        for provider in self.window_providers() {
+        for provider in self.extension_providers() {
             let snapshot = match provider {
                 ExtensionProvider::CoreClr => managed_editor::window_snapshot().map_err(|error| error.to_string())?,
                 provider => serde_json::from_value::<ManagedWindowSnapshot>(self.call_rust_editor(

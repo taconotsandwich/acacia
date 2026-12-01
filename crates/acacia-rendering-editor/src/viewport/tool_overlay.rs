@@ -1,14 +1,14 @@
 use std::f32::consts::TAU;
 
 use acacia_core::AssetId;
-use acacia_editor_host::world_view::view_3d::WorldView3d;
+use acacia_editor_host::world_view::{geometry::tool_shape_wireframe, view_3d::WorldView3d};
+use acacia_editor_protocol::viewport::{ToolShape, ToolView};
 use acacia_render::{ImmediateDrawLayer, ImmediateDrawQueue};
 use glam::{Mat4, Vec3};
 
 use super::assets::read_imported_output;
 use super::drawing::{OverlayMarks, project_world_point_exact};
 use super::{ViewportRenderer, WorldViewImportStore};
-use acacia_editor_host::viewport_contract::{ToolShape, ToolView};
 
 /// The segments a screen disc is filled with.
 const DISC_SEGMENTS: usize = 24;
@@ -82,15 +82,28 @@ impl ViewportRenderer {
                     }
                 }
                 ToolShape::WireBox {
-                    center,
-                    size,
+                    center: _,
+                    rotation: _,
+                    size: _,
                     color,
                     overlay: true,
-                } => {
-                    for [from, to] in box_edges(center, size) {
-                        line(marks, screen(from), screen(to), color);
-                    }
                 }
+                | ToolShape::WireSphere {
+                    center: _,
+                    rotation: _,
+                    radius: _,
+                    color,
+                    overlay: true,
+                }
+                | ToolShape::WireDisc {
+                    center: _,
+                    normal: _,
+                    radius: _,
+                    color,
+                    overlay: true,
+                } => tool_shape_wireframe(shape, &mut |from, to| {
+                    line(marks, screen(from.to_array()), screen(to.to_array()), color);
+                }),
                 ToolShape::ScreenSquare { at, pixels, color } => {
                     if let Some([x, y]) = screen(at) {
                         let half = pixels * scale * 0.5;
@@ -155,6 +168,7 @@ impl ViewportRenderer {
                     overlay: false,
                 } => queue.push_triangle_to(layer, a, b, c, color),
                 ToolShape::WireBox {
+                    rotation: None,
                     center,
                     size,
                     color,
@@ -163,7 +177,24 @@ impl ViewportRenderer {
                     let (center, half) = (Vec3::from(center), Vec3::from(size) * 0.5);
                     queue.push_wire_box_to(layer, (center - half).to_array(), (center + half).to_array(), color);
                 }
-                ToolShape::Mesh { mesh, world, tint } => {
+                ToolShape::WireBox {
+                    rotation: Some(_),
+                    color,
+                    overlay: false,
+                    ..
+                }
+                | ToolShape::WireSphere {
+                    color, overlay: false, ..
+                }
+                | ToolShape::WireDisc {
+                    color, overlay: false, ..
+                } => tool_shape_wireframe(shape, &mut |from, to| {
+                    queue.push_line_to(layer, from.to_array(), to.to_array(), color);
+                }),
+                ToolShape::Mesh { ref mesh, world, tint } => {
+                    let Ok(mesh) = mesh.parse::<AssetId>() else {
+                        continue;
+                    };
                     let cached = tool_meshes
                         .entry(mesh)
                         .or_insert_with(|| read_tool_mesh(view_3d.as_deref(), import_store.as_ref(), mesh));
@@ -214,24 +245,4 @@ fn line(marks: &mut OverlayMarks, from: Option<[f32; 2]>, to: Option<[f32; 2]>, 
 
 fn rgba(color: [f32; 4]) -> [u8; 4] {
     color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
-}
-
-/// The twelve edges of the box `size` across around `center`.
-fn box_edges(center: [f32; 3], size: [f32; 3]) -> [[[f32; 3]; 2]; 12] {
-    let (center, half) = (Vec3::from(center), Vec3::from(size) * 0.5);
-    let corner = |index: usize| {
-        let sign = |bit: usize| if index & bit == 0 { -1.0 } else { 1.0 };
-        (center + half * Vec3::new(sign(1), sign(2), sign(4))).to_array()
-    };
-    let mut edges = [[[0.0; 3]; 2]; 12];
-    let mut next = 0;
-    for from in 0..8 {
-        for bit in [1, 2, 4] {
-            if from & bit == 0 {
-                edges[next] = [corner(from), corner(from | bit)];
-                next += 1;
-            }
-        }
-    }
-    edges
 }

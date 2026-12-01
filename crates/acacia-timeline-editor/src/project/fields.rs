@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_editor::project::{
     AssetFilesystemOperation, CurveKeyEdit, CurveRules, EditorProjectError, apply_key_edit, key_value_text,
+    timeline_number_f64,
 };
 use acacia_editor::state::{EditorState, TimelineFieldView, TimelineKeyView, TimelineMarkerView};
 use acacia_import::ProjectImportService;
@@ -16,7 +17,6 @@ use super::schema::{
     CLIP_START, CLIP_TIMING, CURVE_FIELDS, FieldKind, FieldRule, MARKER_FIELDS, TRACK_FIELDS, TrackTarget,
     control_slot_kind, track_schema,
 };
-use super::timeline_number_f64;
 
 /// What a field edit addresses.
 #[derive(Clone, Debug, PartialEq, Eq)]

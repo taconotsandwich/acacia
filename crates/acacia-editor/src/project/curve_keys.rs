@@ -339,6 +339,21 @@ pub fn write_keys(curve: &mut dyn TableLike, keys: &[(f64, Value)]) {
     curve.insert("keyframes", Item::Value(Value::Array(array)));
 }
 
+/// Decodes a numeric timeline or clip value stored as either a float or integer
+/// in an `acacia_binary::Value`.
+pub fn timeline_number_f64(value: Option<&acacia_binary::Value>) -> f64 {
+    value
+        .and_then(acacia_binary::Value::as_float)
+        .or_else(|| value.and_then(acacia_binary::Value::as_integer).map(|v| v as f64))
+        .unwrap_or(0.0)
+}
+
+/// `f32` view of [`timeline_number_f64`], for panel lane layouts where coordinates
+/// are 32-bit floats while the inspector formats directly from the `f64`.
+pub fn timeline_number(value: Option<&acacia_binary::Value>) -> f32 {
+    timeline_number_f64(value) as f32
+}
+
 #[cfg(test)]
 #[path = "../tests/project/curve_keys.rs"]
 mod tests;

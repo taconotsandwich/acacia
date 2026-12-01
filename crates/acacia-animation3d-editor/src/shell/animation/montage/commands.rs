@@ -25,14 +25,7 @@ fn next_curve(curve: Ease) -> Ease {
     }
 }
 
-fn number(value: &str) -> Result<f32, String> {
-    value
-        .trim()
-        .parse::<f32>()
-        .ok()
-        .filter(|value| value.is_finite())
-        .ok_or_else(|| "Enter a finite number.".into())
-}
+use super::super::parse_finite_f32 as number;
 
 /// The asset after `current` among those of `kind`, by position in the browser.
 fn next_asset(snapshot: &EditorPanelSnapshot, kind: &str, current: Option<AssetId>) -> Result<Option<AssetId>, String> {

@@ -68,6 +68,7 @@ fn parse(text: &str) -> Result<Vec<Point>, String> {
         Some("Linear") => CurveInterpolation::Linear,
         Some("Step") => CurveInterpolation::Step,
         Some("CubicSpline") => CurveInterpolation::CubicSpline,
+        Some("CubicHermite") => CurveInterpolation::CubicHermite,
         other => return Err(format!("Unknown curve mode {other:?}")),
     };
     lines
@@ -86,6 +87,7 @@ fn format(points: &[Point]) -> String {
         CurveInterpolation::Linear => "Linear",
         CurveInterpolation::Step => "Step",
         CurveInterpolation::CubicSpline => "CubicSpline",
+        CurveInterpolation::CubicHermite => "CubicHermite",
     };
     let mut text = format!("{mode}\n");
     for point in points {

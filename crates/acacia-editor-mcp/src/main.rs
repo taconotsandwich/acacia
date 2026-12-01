@@ -246,8 +246,5 @@ fn parse_http_address(address: &str) -> Result<SocketAddr, String> {
 mod tests;
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }

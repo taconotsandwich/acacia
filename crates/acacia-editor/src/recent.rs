@@ -15,8 +15,7 @@ mod launcher_service;
 mod storage;
 
 pub use launcher_service::{
-    LauncherProjectAction, LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectStatus,
-    validate_project_path,
+    LauncherProjectAction, LauncherProjectResult, LauncherService, LauncherServiceError, validate_project_path,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

@@ -1,6 +1,6 @@
 use acacia_asset::{ImportRecord, ImportTarget, ManifestOutput, ProjectImportStore, hash_bytes};
 use acacia_core::AssetId;
-use acacia_editor_host::frame_diagnostics::summarize;
+use acacia_editor::play::summarize_rgba8 as summarize;
 use acacia_editor_host::model_thumbnails::THUMBNAIL_RENDER_SIZE;
 use acacia_mesh::{cube_mesh, encode_mesh};
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};

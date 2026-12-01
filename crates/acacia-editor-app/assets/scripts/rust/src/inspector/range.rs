@@ -8,8 +8,7 @@ use std::collections::BTreeMap;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
 use acacia_ui_api::{
-    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPointerButton, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, UiValueData,
+    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId, UiValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
@@ -223,9 +222,7 @@ impl Ranges {
             commands.set(
                 element,
                 acacia_ui_style::longhand_id(if part == "fill" { "width" } else { "left" }).unwrap(),
-                UiPropertyValue::new(UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(
-                    fraction * 100.0,
-                ))),
+                crate::presentation::percent_value(fraction * 100.0),
             );
             true
         });

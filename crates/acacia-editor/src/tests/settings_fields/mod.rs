@@ -23,10 +23,10 @@ fn an_indexed_key_is_a_field_path() {
     let key = indexed_field_key("layer_names", 7);
     assert_eq!(key, "layer_names[7]");
     assert_eq!(
-        crate::state::parse_field_path(&key),
+        acacia_editor_protocol::field_path::parse_field_path(&key),
         Some(vec![
-            crate::state::FieldPathSeg::Key("layer_names".to_string()),
-            crate::state::FieldPathSeg::Index(7),
+            acacia_editor_protocol::field_path::FieldPathSeg::Key("layer_names".to_string()),
+            acacia_editor_protocol::field_path::FieldPathSeg::Index(7),
         ])
     );
 }
