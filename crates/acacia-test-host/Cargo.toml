@@ -48,6 +48,7 @@ wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-ui-input = { path = "../acacia-ui-input" }
 acacia-ui-script = { path = "../acacia-ui-script" }
 pollster.workspace = true

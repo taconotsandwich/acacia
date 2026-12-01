@@ -345,4 +345,5 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
     }
     world.insert_resource(state);
     world.insert_resource(scratch);
+    crate::events::flush_video_events_if_queue_present(world);
 }

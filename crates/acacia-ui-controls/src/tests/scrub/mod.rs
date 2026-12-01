@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn maps_pointer_through_scale() {
     assert_eq!(linear_value(50.0, 0.0, 10.0, 0.0, 100.0), 5.0);

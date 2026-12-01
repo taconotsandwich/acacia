@@ -148,3 +148,25 @@ pub(super) fn push_replication_bridge_inbound(
 // reentrant FFI on the current thread; `NetworkSession` itself uses internal
 // `Arc<Mutex<>>`s so cross-thread access (background driver thread vs
 // engine thread) is sound.
+
+pub(super) fn flush_net_events_to_engine_queue() -> Result<(), u32> {
+    let events = match with_world(|world| {
+        world.get_resource::<NetworkSession>().map(|net| {
+            let events = net.runtime.drain_events();
+            crate::core::plugin::dispatch_events_to_session_and_queue(Some(&net), &events, None);
+            events
+        })
+    }) {
+        Some(Some(events)) => events,
+        Some(None) => return Err(net_status::NetMissing),
+        None => return Err(net_status::WorldUnavailable),
+    };
+    if events.is_empty() {
+        return Ok(());
+    }
+    let _ =
+        acacia_scripting_core::ffi::access::write_resource_optional::<acacia_events::EngineEventQueue, _>(|queue| {
+            crate::core::plugin::dispatch_events_to_session_and_queue(None, &events, Some(queue));
+        });
+    Ok(())
+}

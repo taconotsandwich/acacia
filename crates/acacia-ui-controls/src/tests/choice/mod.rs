@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn a_choice_is_consumed_once_and_never_retargets() {
     let mut session = ChoiceSession::default();

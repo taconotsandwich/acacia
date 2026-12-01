@@ -218,18 +218,35 @@ impl crate::AudioState {
         self.concurrency.lock().diagnostics()
     }
 
-    /// Drain engine-wide concurrency decisions. The event update drains the same
-    /// Rust queue into ECS; managed delivery has its own independent queue.
+    /// Drain engine-wide concurrency decisions from the unified DSP bridge queue.
     pub fn drain_concurrency_notices(&mut self) -> impl Iterator<Item = ConcurrencyDecision> {
         self.concurrency
             .lock()
             .decisions
-            .drain_rust()
+            .drain()
             .map(|notice| match notice {
                 AudioNotice::ConcurrencyDecision(decision) => decision,
                 _ => unreachable!("concurrency decision queue"),
             })
             .collect::<Vec<_>>()
             .into_iter()
+    }
+
+    /// Drain engine-wide concurrency decisions into the unified [`acacia_events::EngineEventQueue`].
+    pub fn flush_concurrency_to_engine_queue(&mut self, queue: &mut acacia_events::EngineEventQueue) -> usize {
+        let mut count = 0;
+        for decision in self.drain_concurrency_notices() {
+            let rate = decision.sample_rate;
+            if crate::event::notices::publish_notice_to_engine_queue(
+                queue,
+                &AudioNotice::ConcurrencyDecision(decision),
+                rate,
+                None,
+                false,
+            ) {
+                count += 1;
+            }
+        }
+        count
     }
 }

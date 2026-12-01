@@ -3,7 +3,6 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::action_stream::UiActionStream;
 use crate::test_support::{color_value, integer_value, keyword_value, number_value, px_value};
 use crate::{UiBindingId, UiEventId, UiEventPhase, UiFocusDirection, UiSelectionKey};
 

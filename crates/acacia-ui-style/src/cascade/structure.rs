@@ -1,5 +1,4 @@
 use crate::{DomAccess, Stylesheet};
-
 /// Individual selector answers that depend on child lists or sibling order.
 /// Kept separately even within a grouped rule: a changed matching specificity
 /// can change the cascade while the rule still matches.

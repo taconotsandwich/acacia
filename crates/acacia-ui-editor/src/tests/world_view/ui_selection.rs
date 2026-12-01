@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn preview_click_selects_authored_element_in_overlay_mode() {
     let mut renderer = ContributionView::new(320, 240);

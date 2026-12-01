@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn insert_element_before_sibling_matches_indentation() {
     let fragment = r#"<button data-acacia-id="pause" class="primary">Pause</button>"#;

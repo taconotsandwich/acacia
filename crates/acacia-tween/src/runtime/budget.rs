@@ -1,6 +1,14 @@
 use acacia_ecs::world::World;
+use acacia_events::{EngineEventQueue, EventBlock, EventId, FfiEngineEvent};
 
 use super::TweenRuntime;
+
+pub(crate) fn is_tween_bridge_notification(record: &FfiEngineEvent) -> bool {
+    matches!(
+        EventId(record.event_id),
+        EventId::TWEEN_CALLBACK | EventId::TWEEN_OUTPUT | EventId::TWEEN_RELEASE | EventId::TWEEN_OBSERVER
+    )
+}
 
 /// Notifications held in the queues other resources own.
 #[derive(Clone, Copy)]
@@ -11,17 +19,17 @@ pub(super) struct ExternalPending {
 impl ExternalPending {
     pub(super) fn of(world: &World) -> Self {
         Self {
-            queued: world
-                .get_resource::<crate::CompletionQueueFfi>()
-                .map_or(0, |q| q.pending.len()),
+            queued: world.get_resource::<EngineEventQueue>().map_or(0, |q| {
+                q.unread_count_matching(EventBlock::TWEEN_MASK, is_tween_bridge_notification)
+            }),
         }
     }
 
     pub(super) fn of_exclusive(world: &mut World) -> Self {
         Self {
-            queued: world
-                .get_resource_mut::<crate::CompletionQueueFfi>()
-                .map_or(0, |q| q.pending.len()),
+            queued: world.get_resource_mut::<EngineEventQueue>().map_or(0, |q| {
+                q.unread_count_matching(EventBlock::TWEEN_MASK, is_tween_bridge_notification)
+            }),
         }
     }
 }
@@ -43,11 +51,8 @@ impl QueueReservation {
             .events()
             .send_queue::<crate::TweenTerminated>()
             .reserve(self.events);
-        if let Some(queue) = world.get_resource_mut::<crate::CompletionQueueFfi>() {
-            queue
-                .pending
-                .reserve(self.completions.saturating_sub(queue.pending.len()));
-        }
+        EngineEventQueue::ensure_mut(world)
+            .reserve_records(self.events.saturating_mul(2).saturating_add(self.completions));
     }
 }
 

@@ -5,7 +5,7 @@ use {
     acacia_ui_api::{UiEventId, UiEventPhase},
     acacia_ui_core::CompiledUiDocument,
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiActionRecord, UiActionStream,
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiActionQueueExt, UiActionRecord,
         UiDocumentStore,
     },
 };
@@ -65,7 +65,7 @@ impl HeadlessCanvas {
             ..WindowState::default()
         });
         world.insert_resource(UiDocumentStore::new());
-        world.insert_resource(UiActionStream::new());
+        world.insert_resource(acacia_events::EngineEventQueue::new());
         world.insert_resource(WindowInputFrames::default());
         let entity = world.spawn();
         world
@@ -136,9 +136,9 @@ impl HeadlessCanvas {
     pub fn clear_events(&mut self) -> Result<(), String> {
         self.cursor = self
             .world
-            .get_resource::<UiActionStream>()
+            .get_resource::<acacia_events::EngineEventQueue>()
             .ok_or_else(|| "headless UI action stream is absent".to_owned())?
-            .next_cursor();
+            .ui_next_cursor();
         Ok(())
     }
 
@@ -172,8 +172,8 @@ impl HeadlessCanvas {
     fn actions(&self) -> Result<Vec<UiActionRecord>, String> {
         let stream = self
             .world
-            .get_resource::<UiActionStream>()
+            .get_resource::<acacia_events::EngineEventQueue>()
             .ok_or_else(|| "headless UI action stream is absent".to_owned())?;
-        Ok(stream.iter().cloned().collect())
+        Ok(stream.ui_actions())
     }
 }

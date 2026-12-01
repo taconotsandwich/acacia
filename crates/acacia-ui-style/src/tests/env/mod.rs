@@ -1,5 +1,4 @@
 use super::*;
-
 /// A surface whose insets are `top`, `right`, `bottom` and `left`.
 fn insets(top: f32, right: f32, bottom: f32, left: f32) -> SafeArea {
     SafeArea {

@@ -1,5 +1,4 @@
 use crate::clip::ClipShape;
-
 /// One clip shape; polygon vertices live in the frame's shared storage buffer.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]

@@ -44,7 +44,7 @@ fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressur
 }
 
 /// The pointer facts one published action carries.
-fn pointer_facts(record: &acacia_ui_mount::action_stream::UiActionRecord) -> acacia_ui_api::UiPointerFacts {
+fn pointer_facts(record: &acacia_ui_mount::action_events::UiActionRecord) -> acacia_ui_api::UiPointerFacts {
     match record.event.payload.data() {
         Ok(UiActionPayloadData::Pointer(facts)) => facts,
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),
@@ -53,8 +53,9 @@ fn pointer_facts(record: &acacia_ui_mount::action_stream::UiActionRecord) -> aca
 
 /// The node the first action of `kind` targets, and the facts it carries.
 fn action_for(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
-    let stream = world.resource::<UiActionStream>();
-    let record = stream
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.ui_actions();
+    let record = actions
         .iter()
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published"));
@@ -195,7 +196,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
         world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        world.resource_mut::<UiActionStream>().begin_frame();
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
         report(
             &mut world,
             WindowEventKind::PointerButton {
@@ -206,9 +207,9 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             },
         );
         ui_input_system(&mut world);
-        let stream = world.resource::<UiActionStream>();
-        let up = stream
-            .current_frame_actions()
+        let stream = world.resource::<acacia_events::EngineEventQueue>();
+        let frame_actions = stream.current_frame_ui_actions();
+        let up = frame_actions
             .iter()
             .filter(|record| record.event.what() == (UiEventId::Press, UiEventPhase::End))
             .collect::<Vec<_>>();
@@ -219,7 +220,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
         assert_eq!(facts.pointer_type, public_kind);
         assert_eq!(
             stream
-                .current_frame_actions()
+                .current_frame_ui_actions()
                 .iter()
                 .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
                 .count(),
@@ -229,11 +230,11 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
         world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        world.resource_mut::<UiActionStream>().begin_frame();
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
         ui_input_system(&mut world);
         assert!(world
-            .resource::<UiActionStream>()
-            .current_frame_actions()
+            .resource::<acacia_events::EngineEventQueue>()
+            .current_frame_ui_actions()
             .iter()
             .all(|record| !matches!(
                 record.event.what(),
@@ -263,7 +264,7 @@ fn press_drift_release(
     pointer_frame(world, press, &["LeftButton"]);
     pointer_frame(world, release, &["LeftButton"]);
     let over = canvas(world, entity).hovered_node;
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(world, release, &[]);
     over
 }
@@ -360,7 +361,7 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
         world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        world.resource_mut::<UiActionStream>().begin_frame();
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
         ingest(
             &mut world,
             WindowEventKind::PointerMoved {
@@ -390,7 +391,7 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
         world
             .resource_mut::<acacia_window::WindowInputFrames>()
             .begin_frame();
-        world.resource_mut::<UiActionStream>().begin_frame();
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
         ingest(
             &mut world,
             WindowEventKind::PointerButton {

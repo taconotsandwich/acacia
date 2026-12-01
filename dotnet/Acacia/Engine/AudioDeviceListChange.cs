@@ -36,28 +36,31 @@ public sealed record AudioDeviceListChange(
         left.Kind == right.Kind && left.Id == right.Id;
 }
 
-public static unsafe partial class AudioDevices
+public static partial class AudioDevices
 {
-    internal static AudioDeviceListChange ReadChange(uint index)
+    internal static AudioDeviceListChange DecodeListChange(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        FfiAudioDeviceListChange value;
-        AudioInterop.Check(NativeMethods.acacia_audio_device_change_get(index, (IntPtr)(&value)), "Audio device change read failed");
-        return new AudioDeviceListChange(value.PreviousGeneration, value.Generation,
-            ReadChangedList(index, 0, value.PreviousCount), ReadChangedList(index, 1, value.CurrentCount));
+        var reader = new ArenaSpanReader(payload);
+        var previous = ReadDeviceList(ref reader, checked((int)evt.U320));
+        var current = ReadDeviceList(ref reader, checked((int)evt.U321));
+        return new AudioDeviceListChange(evt.U64Aux, evt.SubjectU64, previous, current);
     }
 
-    private static IReadOnlyList<AudioDeviceInfo> ReadChangedList(uint change, byte side, uint count)
+    private static IReadOnlyList<AudioDeviceInfo> ReadDeviceList(ref ArenaSpanReader reader, int count)
     {
-        var devices = new AudioDeviceInfo[checked((int)count)];
-        for (uint index = 0; index < count; index++)
+        if (count == 0)
+            return Array.Empty<AudioDeviceInfo>();
+        var devices = new AudioDeviceInfo[count];
+        for (int index = 0; index < count; index++)
         {
-            FfiAudioDeviceInfo value;
-            AudioInterop.Check(NativeMethods.acacia_audio_device_change_get_device(change, side, index, (IntPtr)(&value)), "Audio device change entry read failed");
-            string id = AudioInterop.ReadText(index, (entry, buffer, capacity) =>
-                NativeMethods.acacia_audio_device_change_get_device_text(change, side, entry, 0, buffer, capacity));
-            string name = AudioInterop.ReadText(index, (entry, buffer, capacity) =>
-                NativeMethods.acacia_audio_device_change_get_device_text(change, side, entry, 1, buffer, capacity));
-            devices[index] = Decode(value, id, name);
+            byte kind = reader.ReadU8();
+            byte isDefault = reader.ReadU8();
+            byte backend = reader.ReadU8();
+            ushort channels = reader.ReadU16();
+            uint sampleRate = reader.ReadU32();
+            string id = reader.ReadString();
+            string name = reader.ReadString();
+            devices[index] = DecodeDeviceInfo(kind, isDefault, backend, channels, sampleRate, id, name);
         }
         return Array.AsReadOnly(devices);
     }

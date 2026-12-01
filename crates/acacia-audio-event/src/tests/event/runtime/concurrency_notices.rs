@@ -150,7 +150,7 @@ fn a_later_group_veto_reports_only_rejection_and_event_limits_have_their_own_sco
 }
 
 #[test]
-fn notice_queues_are_bounded_and_rust_draining_does_not_consume_managed_delivery() {
+fn notice_queue_is_bounded_and_publishes_all_retained_decisions_to_engine_queue() {
     let mut h = Harness::new(16);
     let event = create(&mut h, "pending", &["unknown"]);
     for _ in 0..4097 {
@@ -158,19 +158,28 @@ fn notice_queues_are_bounded_and_rust_draining_does_not_consume_managed_delivery
     }
     let diagnostics = h.audio.concurrency_diagnostics();
     assert_eq!(diagnostics.rejected, 4097);
-    assert_eq!(diagnostics.dropped_notices, 2);
-    assert_eq!(h.events.dropped_notices(), 2);
-    assert_eq!(h.audio.drain_concurrency_notices().count(), 4096);
-    let mut managed = 0;
-    while let Some(notice) = h.events.poll_managed_notice() {
-        assert!(matches!(
-            notice,
-            AudioNotice::ConcurrencyDecision(ConcurrencyDecision {
-                reason: ConcurrencyReason::UnknownGroup,
-                ..
-            })
+    assert_eq!(diagnostics.dropped_notices, 1);
+    assert_eq!(h.events.dropped_notices(), 1);
+    let mut queue = acacia_events::EngineEventQueue::new();
+    let drained: Vec<_> = h.audio.drain_concurrency_notices().collect();
+    assert_eq!(drained.len(), 4096);
+    for decision in drained {
+        assert_eq!(decision.reason, ConcurrencyReason::UnknownGroup);
+        assert!(h.events.publish_notice_to_engine_queue(
+            &mut queue,
+            &AudioNotice::ConcurrencyDecision(decision),
+            48_000,
         ));
-        managed += 1;
     }
-    assert_eq!(managed, 4096);
+    let mut batch = [acacia_events::FfiEngineEvent::default(); 4096];
+    let info = queue.read_batch(
+        acacia_events::EventDrainQuery {
+            domain_mask: acacia_events::EventBlock::AUDIO_MASK,
+            flags: acacia_events::DRAIN_FLAG_ADVANCE_CURSOR,
+            ..Default::default()
+        },
+        &mut batch,
+        &mut vec![0u8; 128 * 1024],
+    );
+    assert_eq!(info.read_count, 4096);
 }

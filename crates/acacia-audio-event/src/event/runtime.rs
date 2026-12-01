@@ -328,20 +328,37 @@ impl AudioEvents {
         self.instance(id).map_or(0.0, EventInstance::timeline_position)
     }
     pub fn drain_notices(&mut self) -> impl Iterator<Item = AudioNotice> + '_ {
-        let shared: Vec<_> = self.concurrency.lock().decisions.drain_rust().collect();
-        self.notices.drain_rust().chain(shared)
+        let shared: Vec<_> = self.concurrency.lock().decisions.drain().collect();
+        self.notices.drain().chain(shared)
     }
-    /// Queue a notice for managed scripts only; see `Notices::push_managed`.
-    pub fn push_managed_notice(&mut self, notice: AudioNotice) {
-        self.notices.push_managed(notice);
-    }
-    pub fn poll_managed_notice(&mut self) -> Option<AudioNotice> {
-        self.poll_managed_entry().map(|stored| stored.notice)
-    }
-    pub fn poll_managed_entry(&mut self) -> Option<acacia_audio_device::event::notices::StoredNotice> {
-        self.notices
-            .poll_managed_entry()
-            .or_else(|| self.concurrency.lock().decisions.poll_managed_entry())
+
+    /// Encodes one [`AudioNotice`] produced or observed with this controller
+    /// into the unified [`acacia_events::EngineEventQueue`].
+    pub fn publish_notice_to_engine_queue(
+        &self,
+        queue: &mut acacia_events::EngineEventQueue,
+        notice: &AudioNotice,
+        sample_rate: u32,
+    ) -> bool {
+        let marker_info = match notice {
+            AudioNotice::Marker { event, marker, .. } => self
+                .marker(*event, *marker)
+                .map(|def| (def.name.as_str(), def.position_seconds)),
+            _ => None,
+        };
+        let event_released = match notice {
+            AudioNotice::ProgrammerRequest { event, .. } | AudioNotice::EventStopped { event } => {
+                self.instance(*event).is_none_or(|instance| instance.is_released())
+            }
+            _ => false,
+        };
+        acacia_audio_device::notices::publish_notice_to_engine_queue(
+            queue,
+            notice,
+            sample_rate,
+            marker_info,
+            event_released,
+        )
     }
     pub fn dropped_notices(&self) -> u64 {
         self.notices

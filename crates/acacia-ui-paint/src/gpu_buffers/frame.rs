@@ -1,5 +1,4 @@
 use super::*;
-
 /// What the UI writes anew every frame -- the views, the instances and path
 /// vertices, the composites and the clip shapes -- and the groups that bind
 /// them.

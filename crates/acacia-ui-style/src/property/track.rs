@@ -1,6 +1,5 @@
-use serde::{Deserialize, Serialize};
-
 use super::LengthPercentage;
+use serde::{Deserialize, Serialize};
 
 // Taffy's explicit grid extent. Reject larger templates instead of truncating them.
 pub const MAX_GRID_TRACKS: usize = 10_000;

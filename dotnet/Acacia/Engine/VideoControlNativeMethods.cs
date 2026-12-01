@@ -92,4 +92,8 @@ internal static partial class NativeMethods
     [LibraryImport(BindgenLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial StatusCode acacia_video_clear_source(ulong surface);
+
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_video_surface_token(ulong entity, IntPtr id, int idLen);
 }

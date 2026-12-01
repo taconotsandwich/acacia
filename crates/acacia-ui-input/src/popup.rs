@@ -232,7 +232,7 @@ impl PressWitness {
 /// them while a dialog with a menu open inside it loses only the menu.
 pub(super) fn dismiss(
     store: &mut UiDocumentStore,
-    stream: &mut Option<&mut UiActionStream>,
+    stream: &mut Option<&mut UiActionSink<'_>>,
     stack: &PopupStack,
     presses: &PressWitness,
     keyboard: &KeyboardFrame,
@@ -268,7 +268,7 @@ pub(super) fn dismiss(
 /// Close one popup, say why it closed, and settle the focus it was holding.
 fn close(
     store: &mut UiDocumentStore,
-    stream: &mut Option<&mut UiActionStream>,
+    stream: &mut Option<&mut UiActionSink<'_>>,
     frame: PopupFrame,
     modifiers: UiActionModifiers,
     reason: UiPopupReason,
@@ -310,7 +310,7 @@ pub(super) struct Pointing {
 /// the same rules as a popup a command opened.
 pub(super) fn triggers(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     witness: &mut PressWitness,
     canvas: acacia_core::Entity,
     pointing: Pointing,
@@ -332,7 +332,7 @@ pub(super) fn triggers(
 /// control being pressed stays and nothing it is dragged over raises its own.
 fn tooltips(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     pointing: Pointing,
     modifiers: UiActionModifiers,
@@ -446,7 +446,7 @@ fn steps_up(view: MountedDom<'_>, ancestor: u32, node: u32) -> Option<usize> {
 /// disagreeing about what was asked.
 fn context_menu(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     witness: &mut PressWitness,
     canvas: acacia_core::Entity,
     pointing: Pointing,
@@ -522,7 +522,7 @@ fn context_menu_for(state: &MountedUiInstance, target: u32) -> Option<u32> {
 /// says what happened, and then it goes.
 pub(super) fn submit_or_cancel(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
     target: u32,

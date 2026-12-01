@@ -13,8 +13,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 /// out of a batch message that owns its own bytes.
 fn dragged_text(world: &World, kind: (UiEventId, UiEventPhase)) -> Option<String> {
     let bytes = world
-        .resource::<UiActionStream>()
-        .read(acacia_ui_api::UiActionCursor::new(0), None)
+        .resource::<acacia_events::EngineEventQueue>()
+        .read_ui_actions(acacia_ui_api::UiActionCursor::new(0), None)
         .expect("the retained stream reads");
     let message = acacia_ui_api::UiMessage::parse(&bytes).expect("the batch parses");
     let batch = message

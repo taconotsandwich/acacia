@@ -1,5 +1,6 @@
 use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use acacia_ui_api::UiCollectionId;
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::test_support::systems::table::{MARKUP, fill, key, record};
 use acacia_ui_mount::{MountedUiInstance, UiSelectionKey};
 
@@ -52,10 +53,11 @@ pub fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
         acacia_ui_mount::presentation_collection(state, UiCollectionId::from_name("rows")),
         Ok(source)
     );
-    let stream = world.resource::<acacia_ui_mount::UiActionStream>();
+    let queue = world.resource::<acacia_events::EngineEventQueue>();
     assert!(
-        stream
-            .iter_with_arena()
+        queue
+            .ui_actions_with_arena()
+            .into_iter()
             .any(|(record, _)| record.event.changed() == Some(acacia_ui_api::UiPropertyId::VALUE))
     );
 }

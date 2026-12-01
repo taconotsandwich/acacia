@@ -26,6 +26,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-input-macros = { path = "../acacia-input-macros", optional = true }
 tracing.workspace = true

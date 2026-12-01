@@ -58,7 +58,7 @@ struct Report {
 /// activation behind a completed drag.
 pub(super) fn recognize(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
 ) -> Option<UiPointerId> {
     if state.drag == DragState::Resting {
@@ -131,7 +131,7 @@ fn press(state: &mut MountedUiInstance, frame: &RoutedFrame<'_>) {
 /// Recognize the drag once the press has travelled past the slop, reporting
 /// whether it opened this frame. A press that lifts first, or whose source
 /// stops accepting input, was never a drag and is forgotten silently.
-fn start(state: &mut MountedUiInstance, stream: Option<&mut UiActionStream>, frame: &RoutedFrame<'_>) -> bool {
+fn start(state: &mut MountedUiInstance, stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>) -> bool {
     let DragState::Pressed {
         pointer,
         source,
@@ -177,7 +177,7 @@ fn start(state: &mut MountedUiInstance, stream: Option<&mut UiActionStream>, fra
 /// each boundary it crosses. Answers the target it is over now.
 fn retarget(
     state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     pointer: &PointerFrame,
     source: u32,
@@ -219,7 +219,7 @@ fn retarget(
 /// so the source always learns the drag is over.
 fn finish(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     pointer: &PointerFrame,
     source: u32,
@@ -269,7 +269,7 @@ fn is_addressable(state: &MountedUiInstance, node: u32) -> bool {
 /// learns the drag left it before the source learns the drag is off.
 fn cancel(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     source: u32,
     target: Option<u32>,
@@ -299,7 +299,7 @@ fn cancel(
 }
 
 /// Publish one drag action, carrying the value its source holds.
-fn publish(stream: Option<&mut UiActionStream>, frame: &RoutedFrame<'_>, state: &MountedUiInstance, report: Report) {
+fn publish(stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>, state: &MountedUiInstance, report: Report) {
     let Some(stream) = stream else {
         return;
     };
@@ -326,7 +326,7 @@ fn publish(stream: Option<&mut UiActionStream>, frame: &RoutedFrame<'_>, state: 
 
 /// What the drag carries: the value its source holds, as text. A source
 /// holding no value carries none rather than something invented for it.
-fn dragged_value(stream: &mut UiActionStream, state: &MountedUiInstance, source: u32) -> UiValue {
+fn dragged_value(stream: &mut UiActionSink<'_>, state: &MountedUiInstance, source: u32) -> UiValue {
     let Some(text) = state.value_at(source, "value") else {
         return UiValue::none();
     };

@@ -271,28 +271,13 @@ impl NetDriver {
 
     pub(super) fn push_event(&self, ev: NetEvent) {
         let ev = bound_event_detail(ev);
-        #[cfg(feature = "script-bridge")]
-        let engine_event = ev.clone();
-        #[cfg(not(feature = "script-bridge"))]
-        let engine_event = ev;
         let engine_dropped = push_bounded_event(
             &self.shared.event_buffer,
             crate::core::net::ENGINE_EVENT_QUEUE_CAPACITY,
-            engine_event,
+            ev,
         );
         if engine_dropped {
             self.shared.engine_events_dropped.fetch_add(1, Ordering::Relaxed);
-        }
-        #[cfg(feature = "script-bridge")]
-        {
-            let ffi_dropped = push_bounded_event(
-                &self.shared.ffi_event_buffer,
-                crate::core::net::FFI_EVENT_QUEUE_CAPACITY,
-                ev,
-            );
-            if ffi_dropped {
-                self.shared.ffi_events_dropped.fetch_add(1, Ordering::Relaxed);
-            }
         }
     }
 

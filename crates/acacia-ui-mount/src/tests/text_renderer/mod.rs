@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn authoring_round_trip_and_invalid_settings_share_component_validation() {
     let original = TextRenderer {

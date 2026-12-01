@@ -454,12 +454,7 @@ pub extern "C" fn acacia_audio_input_get_monitor_drift(session: u64, out: Out<'_
 
 /// The managed code of a permission state, `AudioInputPermission` in C#.
 pub fn permission_code(state: AudioInputPermission) -> u8 {
-    match state {
-        AudioInputPermission::Undetermined => 0,
-        AudioInputPermission::Pending => 1,
-        AudioInputPermission::Granted => 2,
-        AudioInputPermission::Denied => 3,
-    }
+    state.code()
 }
 
 #[cfg(test)]

@@ -2,6 +2,7 @@
 //! about a movement, and that an element no one listens to publishes nothing.
 
 use super::*;
+use crate::action_events::UiActionQueueExt;
 use acacia_core::Entity;
 use acacia_ui_api::{UiActionId, UiPropertyValue, UiPropertyValueData};
 
@@ -44,13 +45,13 @@ pub fn frame(world: &mut World, secs: f32) -> Vec<Heard> {
     world
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(secs);
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_style_resolution_system(world);
     ui_animation_system(world);
     ui_transition_system(world);
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| matches!(record.event.event, UiEventId::Transition | UiEventId::Animation))
         .map(|record| {

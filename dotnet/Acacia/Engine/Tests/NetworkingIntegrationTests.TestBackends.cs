@@ -26,7 +26,7 @@ namespace Acacia.Engine.Tests;
 
 public sealed partial class NetworkingIntegrationTests {
 
-    private sealed class StopFailsOnceBackend : INetBackend
+    private sealed class StopFailsOnceBackend : INetBackend, IManagedNetEventSource
     {
         private readonly byte _eventKind;
         private bool _eventPending = true;
@@ -81,17 +81,15 @@ public sealed partial class NetworkingIntegrationTests {
             ulong targetConn,
             ReadOnlySpan<byte> payload) => 0;
 
-        public int DrainEvents(Span<FfiNetEvent> destination)
+        public int DrainEvents(Span<NetLifecycleEvent> destination)
         {
             if (!_eventPending || destination.IsEmpty)
                 return 0;
-            destination[0] = new FfiNetEvent
-            {
-                Kind = _eventKind,
-                HasConn = 1,
-                DisconnectReason = 1,
-                Conn = 1,
-            };
+            destination[0] = new NetLifecycleEvent(
+                (NetLifecycleEventKind)_eventKind,
+                new ClientId(1),
+                HasConnection: true,
+                DisconnectReason: 1);
             _eventPending = false;
             return 1;
         }
@@ -313,9 +311,9 @@ public sealed partial class NetworkingIntegrationTests {
         }
     }
 
-    private sealed class EcsIrFakeBackend : INetBackend
+    private sealed class EcsIrFakeBackend : INetBackend, IManagedNetEventSource
     {
-        private readonly Queue<FfiNetEvent> _events = new();
+        private readonly Queue<NetLifecycleEvent> _events = new();
         private readonly Dictionary<ulong, Queue<(ulong Peer, byte[] Payload)>> _inboxes = new();
         private readonly HashSet<ClientId> _connections = new();
 
@@ -336,24 +334,21 @@ public sealed partial class NetworkingIntegrationTests {
         internal void QueueConnected(ulong peer)
         {
             _connections.Add(new ClientId(peer));
-            _events.Enqueue(new FfiNetEvent
-            {
-                Kind = 0,
-                HasConn = 1,
-                Conn = peer,
-            });
+            _events.Enqueue(new NetLifecycleEvent(
+                NetLifecycleEventKind.Connected,
+                new ClientId(peer),
+                HasConnection: true,
+                DisconnectReason: 0));
         }
 
         internal void QueueDisconnected(ulong peer)
         {
             _connections.Remove(new ClientId(peer));
-            _events.Enqueue(new FfiNetEvent
-            {
-                Kind = 1,
-                HasConn = 1,
-                DisconnectReason = 1,
-                Conn = peer,
-            });
+            _events.Enqueue(new NetLifecycleEvent(
+                NetLifecycleEventKind.Disconnected,
+                new ClientId(peer),
+                HasConnection: true,
+                DisconnectReason: 1));
         }
 
         internal void AddConnectionWithoutEvent(ulong peer)
@@ -442,7 +437,7 @@ public sealed partial class NetworkingIntegrationTests {
             ulong targetConn,
             ReadOnlySpan<byte> payload) => 0;
 
-        public int DrainEvents(Span<FfiNetEvent> destination)
+        public int DrainEvents(Span<NetLifecycleEvent> destination)
         {
             int written = 0;
             while (written < destination.Length && _events.Count != 0)

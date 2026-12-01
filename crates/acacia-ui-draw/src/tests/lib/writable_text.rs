@@ -1,5 +1,4 @@
 use super::*;
-
 fn write(world: &mut World, entity: acacia_core::Entity, value: &str) {
     let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("label").unwrap();

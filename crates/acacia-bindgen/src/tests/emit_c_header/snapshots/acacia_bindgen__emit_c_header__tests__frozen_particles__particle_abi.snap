@@ -4,12 +4,6 @@ expression: render(&model)
 ---
 # Functions
 
-fn acacia_particle_collision2d_events_read(out_events: *mut ParticleCollisionEvent, out_capacity: i32) -> i32  [EventBuffer]
-fn acacia_particle_collision3d_events_read(out_events: *mut ParticleCollisionEvent, out_capacity: i32) -> i32  [EventBuffer]
-fn acacia_particle_death2d_events_read(out_events: *mut ParticleDeathEvent, out_capacity: i32) -> i32  [EventBuffer]
-fn acacia_particle_death3d_events_read(out_events: *mut ParticleDeathEvent, out_capacity: i32) -> i32  [EventBuffer]
-fn acacia_particle_finished2d_events_read(out_events: *mut ParticleSystemFinishedEvent, out_capacity: i32) -> i32  [EventBuffer]
-fn acacia_particle_finished3d_events_read(out_events: *mut ParticleSystemFinishedEvent, out_capacity: i32) -> i32  [EventBuffer]
 fn acacia_particle_system2d_clear(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_emit(entity: Entity, backend: u8, count: u32) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_emit_with(entity: Entity, backend: u8, count: u32, params: *const ParticleEmitParams) -> StatusCode  [CommandWrite]
@@ -69,22 +63,6 @@ struct Particle (size 60, align 4) {
     @ 56 angular_velocity: f32
 }
 
-struct ParticleCollisionEvent (size 48, align 8) {
-    @  0 emitter: Entity
-    @  8 collided_entity: Entity
-    @ 16 position: Vec3
-    @ 28 normal: Vec3
-    @ 40 dimension: u8
-}
-
-struct ParticleDeathEvent (size 40, align 8) {
-    @  0 emitter: Entity
-    @  8 position: Vec3
-    @ 20 velocity: Vec3
-    @ 32 lifetime: f32
-    @ 36 dimension: u8
-}
-
 struct ParticleEmitParams (size 60, align 4) {
     @  0 position: Vec3
     @ 12 velocity: Vec3
@@ -114,11 +92,6 @@ struct ParticleSystem (size 40, align 8) {
     @ 36 seed_mode: u8
     @ 37 auto_play: u8
     @ 38 finished_action: u8
-}
-
-struct ParticleSystemFinishedEvent (size 16, align 8) {
-    @  0 emitter: Entity
-    @  8 dimension: u8
 }
 
 struct ParticleSystemStatus (size 16, align 4) {

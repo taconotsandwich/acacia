@@ -43,9 +43,7 @@ use crate::QuicLocalDevelopmentIdentity;
 use crate::core::channel::ChannelKind;
 use crate::core::error::DisconnectReason;
 use crate::core::message::MessageTypeId;
-#[cfg(test)]
-use crate::core::net::NetEvent;
-use crate::core::net::{ConnectionId, FFI_EVENT_QUEUE_CAPACITY, NetStats, SessionRole, SessionState};
+use crate::core::net::{ConnectionId, NetStats, SessionRole, SessionState, disconnect_reason_code};
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 mod authority;
@@ -58,7 +56,6 @@ pub use clock::{FfiNetworkTime, acacia_net_time};
 mod retain;
 pub use retain::retain_managed_exports;
 mod ecs_ir;
-mod events;
 mod identity;
 mod interest;
 mod messaging;
@@ -87,7 +84,6 @@ pub use ecs_ir::{
     acacia_net_ecs_ir_peer_connected, acacia_net_ecs_ir_peer_disconnected, acacia_net_ecs_ir_push_inbound,
     acacia_net_ecs_ir_set_session,
 };
-pub use events::acacia_net_drain_events;
 pub use identity::{
     FfiNetworkIdentity, acacia_net_entity_find, acacia_net_entity_identity, acacia_net_entity_set_owner,
     acacia_net_peer_disconnect, acacia_net_peer_ready,
@@ -220,23 +216,7 @@ impl From<ChannelKind> for FfiChannelKind {
     }
 }
 
-/// FFI-safe `NetEvent` variant tag. C# polls events via
-/// `acacia_net_drain_events`; each entry has a `kind` (this enum) plus a
-/// connection id and a string-context out-pointer.
-#[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum FfiNetEventKind {
-    /// `(kind=0, conn=<engine id>, has_conn=1, addr_*=<peer>, reason_tag=0)`.
-    Connected = 0,
-    /// `(kind=1, conn=<engine id>, has_conn=1, reason_tag=<see FfiDisconnectReason>)`.
-    Disconnected = 1,
-    /// `(kind=2, conn=<engine id or 0>, has_conn=0 or 1, reason_tag=0)`.
-    /// Error text is carried by the record's bounded `detail` field.
-    Error = 2,
-}
-
-/// FFI tag for `DisconnectReason`. The string context for
-/// `Lost`/`AuthRejected` is carried by the same event record.
+/// Wire discriminant for `DisconnectReason` in [`acacia_events::EngineEventQueue`].
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FfiDisconnectReason {
@@ -248,81 +228,14 @@ pub enum FfiDisconnectReason {
 
 impl From<&DisconnectReason> for FfiDisconnectReason {
     fn from(r: &DisconnectReason) -> Self {
-        match r {
-            DisconnectReason::LocalClose => Self::LocalClose,
-            DisconnectReason::RemoteClose => Self::RemoteClose,
-            DisconnectReason::Lost(_) => Self::Lost,
-            DisconnectReason::AuthRejected(_) => Self::AuthRejected,
+        match disconnect_reason_code(r) {
+            0 => Self::LocalClose,
+            1 => Self::RemoteClose,
+            2 => Self::Lost,
+            _ => Self::AuthRejected,
         }
     }
 }
-
-/// Maximum UTF-8 bytes stored inline for one event's disconnect/error detail.
-pub const FFI_NET_EVENT_DETAIL_CAPACITY: usize = 240;
-
-/// Maximum pending event records retained for managed destructive polling.
-pub const FFI_NET_EVENT_QUEUE_CAPACITY: usize = FFI_EVENT_QUEUE_CAPACITY;
-
-/// FFI-safe `NetEvent` record. The original 40-byte prefix is preserved and
-/// a self-contained bounded detail payload is appended. `detail_len` bytes
-/// are valid UTF-8. When `detail_truncated == 1`, the original string was
-/// longer than the inline field; truncation always occurs on a UTF-8 codepoint
-/// boundary.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiNetEvent {
-    /// One of [`FfiNetEventKind`].
-    pub kind: u8,
-    /// `1` if `conn` is meaningful, `0` otherwise (true for the
-    /// `Error` variant when the runtime did not associate the error with
-    /// a specific connection).
-    pub has_conn: u8,
-    /// One of [`FfiDisconnectReason`]. Only meaningful when
-    /// `kind == Disconnected`.
-    pub disconnect_reason: u8,
-    /// Padding so the next field aligns on a 4-byte boundary. Always 0.
-    pub _pad0: u8,
-    /// Connection id. Layout-compatible with [`FfiConnectionId`].
-    pub conn: u64,
-    /// IPv4-mapped IPv6 peer address. Only meaningful for `Connected`;
-    /// otherwise zero. Stored in network-byte-order, big-endian, so a
-    /// C# `IPAddress.IPv6Loopback` round-trip is straightforward.
-    pub addr_v6: [u8; 16],
-    /// Peer port. Only meaningful for `Connected`; otherwise zero.
-    pub addr_port: u16,
-    /// Padding so the struct's total size is a multiple of 8.
-    pub _pad1: [u8; 6],
-    /// Number of initialized UTF-8 bytes in `detail`.
-    pub detail_len: u16,
-    /// `1` when detail was truncated to the fixed field, otherwise `0`.
-    pub detail_truncated: u8,
-    /// Explicit padding keeps the appended byte array at offset 48.
-    pub _pad2: [u8; 5],
-    /// Per-event disconnect/error context. Never reads from the TLS error
-    /// slot, so every record in a burst retains its own detail.
-    pub detail: [u8; FFI_NET_EVENT_DETAIL_CAPACITY],
-}
-
-impl Default for FfiNetEvent {
-    fn default() -> Self {
-        Self {
-            kind: 0,
-            has_conn: 0,
-            disconnect_reason: 0,
-            _pad0: 0,
-            conn: 0,
-            addr_v6: [0; 16],
-            addr_port: 0,
-            _pad1: [0; 6],
-            detail_len: 0,
-            detail_truncated: 0,
-            _pad2: [0; 5],
-            detail: [0; FFI_NET_EVENT_DETAIL_CAPACITY],
-        }
-    }
-}
-
-const _: () = assert_size_align::<FfiNetEvent>(288, 8);
 
 /// FFI role discriminants for [`FfiSessionStatus::role`].
 #[repr(u8)]
@@ -380,10 +293,9 @@ pub struct FfiSessionStatus {
     pub _pad0: [u8; 6],
     pub generation: u64,
     pub engine_events_dropped: u64,
-    pub ffi_events_dropped: u64,
 }
 
-const _: () = assert_size_align::<FfiSessionStatus>(32, 8);
+const _: () = assert_size_align::<FfiSessionStatus>(24, 8);
 
 /// FFI-safe snapshot of the runtime network counters. Counters are monotonic
 /// until the world-owned network session is rebuilt.

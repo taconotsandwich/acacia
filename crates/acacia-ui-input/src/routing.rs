@@ -83,7 +83,10 @@ fn finish_step(
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
     let resources = world.resources();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue
+        .as_deref_mut()
+        .map(acacia_ui_mount::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -98,7 +101,7 @@ fn finish_step(
     }
     focus::settle::settle_window_owner(
         &mut store,
-        stream.as_deref_mut(),
+        stream.as_mut(),
         answer.window,
         canvases,
         answer.focus_took,

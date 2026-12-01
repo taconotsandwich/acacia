@@ -110,6 +110,13 @@ fn tick(world: &mut World) {
         |_| panic!("programmer event has no child"),
         |_| panic!("no snapshot instrument"),
     );
+    if let Some(mut queue) = world.get_resource_mut::<acacia_events::EngineEventQueue>() {
+        let rate = beat.sample_rate();
+        let notices: Vec<_> = events.drain_notices().collect();
+        for notice in notices {
+            events.publish_notice_to_engine_queue(&mut queue, &notice, rate);
+        }
+    }
     world.insert_resource(events);
     world.insert_resource(audio);
     world.insert_resource(mixer);
@@ -121,6 +128,7 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
     let (mut world, rx) = audio_world();
     let events = AudioEvents::new(&world.resource::<AudioState>(), 2, 17).unwrap();
     world.insert_resource(events);
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     let id = enter_world(&mut world, |scope| {
         let definition = asset();
         assert_eq!(
@@ -139,8 +147,30 @@ fn event_creation_owns_definition_and_programmer_clip_until_released_playback_fi
         id
     })
     .expect("no world is bound");
+    let requested = enter_world(&mut world, |_| {
+        let mut batch = [acacia_events::FfiEngineEvent::default(); 8];
+        let mut info = acacia_events::FfiEngineEventBatchInfo::default();
+        // SAFETY: `batch` holds 8 writable FfiEngineEvent slots.
+        unsafe {
+            acacia_scripting_core::ffi::events::acacia_events_drain(
+                acacia_events::EventBlock::AUDIO_MASK,
+                0,
+                0,
+                acacia_events::DRAIN_FLAG_ADVANCE_CURSOR,
+                batch.as_mut_ptr(),
+                8,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut info),
+            );
+        }
+        batch[..info.read_count as usize].to_vec()
+    })
+    .unwrap();
     assert!(
-        matches!(world.resource_mut::<AudioEvents>().poll_managed_notice(), Some(AudioNotice::ProgrammerRequest { event, .. }) if event == AudioEventId(id))
+        requested
+            .iter()
+            .any(|e| { e.event_id == acacia_events::EventId::AUDIO_PROGRAMMER_REQUEST.0 && e.u32_0 == id })
     );
     enter_world(&mut world, |scope| {
         assert!(rx.is_empty());

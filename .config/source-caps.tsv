@@ -148,7 +148,6 @@ crates/acacia-audio-capture/src/tests/stream_replay_memory.rs	-	1
 crates/acacia-audio-core/src/tests/resample/filter/mod.rs	-	1
 crates/acacia-audio-core/src/tests/resample_quality.rs	-	2
 crates/acacia-audio-device/src/tests/command_capture.rs	-	1
-crates/acacia-audio-device/src/tests/event/notices.rs	-	1
 crates/acacia-audio-device/src/tests/midi/sampler_seek.rs	-	1
 crates/acacia-audio-device/src/tests/mixer/state/fixed_capacity.rs	-	1
 crates/acacia-audio-device/src/tests/mixer/state/playhead.rs	-	3
@@ -170,7 +169,7 @@ crates/acacia-audio-event/src/tests/plugin/process_recovery.rs	-	1
 crates/acacia-audio-event/src/workloads/codec_seek.rs	-	1
 crates/acacia-audio-ffi/src/tests/catalog.rs	-	1
 crates/acacia-audio-ffi/tests/integration/effects.rs	-	1
-crates/acacia-audio-ffi/tests/integration/events.rs	-	2
+crates/acacia-audio-ffi/tests/integration/events.rs	-	1
 crates/acacia-audio-ffi/tests/integration/oscillator.rs	-	2
 crates/acacia-audio-ffi/tests/integration/placement.rs	-	2
 crates/acacia-audio-ffi/tests/integration/routing.rs	-	1
@@ -866,7 +865,7 @@ crates/acacia-ui-input/src/tests/test_support/panels.rs	-	2
 crates/acacia-ui-input/src/tests/test_support/popup_authored.rs	-	1
 crates/acacia-ui-input/src/tests/test_support/popup_tooltip.rs	-	3
 crates/acacia-ui-input/src/tests/test_support/shortcuts.rs	-	1
-crates/acacia-ui-mount/src/tests/presentation/focus.rs	-	3
+crates/acacia-ui-mount/src/tests/presentation/focus.rs	-	2
 crates/acacia-ui-mount/src/tests/presentation/mod.rs	-	2
 crates/acacia-ui-mount/src/tests/presentation/text_ranges.rs	-	1
 crates/acacia-ui-mount/src/tests/presentation/text_selection.rs	-	1
@@ -1067,14 +1066,13 @@ dotnet/Acacia/Engine/AudioCommandCapture.cs	-	2
 dotnet/Acacia/Engine/AudioCommandReplay.Analysis.cs	-	5
 dotnet/Acacia/Engine/AudioCommandReplay.Recordings.cs	-	3
 dotnet/Acacia/Engine/AudioCommandReplay.cs	-	3
-dotnet/Acacia/Engine/AudioConcurrency.cs	-	8
+dotnet/Acacia/Engine/AudioConcurrency.cs	-	5
 dotnet/Acacia/Engine/AudioDelivery.cs	-	1
-dotnet/Acacia/Engine/AudioDeviceListChange.cs	-	2
 dotnet/Acacia/Engine/AudioDevices.cs	-	8
 dotnet/Acacia/Engine/AudioDiagnostics.cs	-	1
 dotnet/Acacia/Engine/AudioEffect.cs	-	4
 dotnet/Acacia/Engine/AudioEffectParameters.cs	-	6
-dotnet/Acacia/Engine/AudioEventDispatcher.cs	-	23
+dotnet/Acacia/Engine/AudioEventDispatcher.cs	-	18
 dotnet/Acacia/Engine/AudioEventInstance.cs	-	49
 dotnet/Acacia/Engine/AudioEventInstanceEffects.cs	-	12
 dotnet/Acacia/Engine/AudioEvents.cs	-	8
@@ -1319,8 +1317,6 @@ dotnet/Acacia/Engine/RevoluteJoint3D.cs	-	1
 dotnet/Acacia/Engine/Rigidbody2D.cs	-	23
 dotnet/Acacia/Engine/Rigidbody3D.cs	-	15
 dotnet/Acacia/Engine/RuntimeReferenceGuards.cs	-	7
-dotnet/Acacia/Engine/SchemeChangedDispatcher.cs	-	2
-dotnet/Acacia/Engine/ScriptBridge.Runtime.cs	-	2
 dotnet/Acacia/Engine/ScriptDispatchPacket.cs	-	1
 dotnet/Acacia/Engine/ScriptOwnerCache.Batches.cs	-	1
 dotnet/Acacia/Engine/ScriptOwnerCache.Fetch.cs	-	1
@@ -1381,7 +1377,7 @@ dotnet/Acacia/Engine/Tests/AudioCommandReplayResultsTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioConcurrencyTests.cs	-	7
 dotnet/Acacia/Engine/Tests/AudioDeviceListChangeTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioEventApiTests.cs	-	11
-dotnet/Acacia/Engine/Tests/AudioEventDispatcherTests.cs	-	28
+dotnet/Acacia/Engine/Tests/AudioEventDispatcherTests.cs	-	25
 dotnet/Acacia/Engine/Tests/AudioFileRecordingTests.cs	-	9
 dotnet/Acacia/Engine/Tests/AudioGranularTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioInputTests.cs	-	20
@@ -1660,7 +1656,7 @@ dotnet/Acacia/Engine/UI/TextRenderer.cs	-	7
 dotnet/Acacia/Engine/UI/UIActionBatchDecoder.cs	-	2
 dotnet/Acacia/Engine/UI/UICanvas.cs	-	3
 dotnet/Acacia/Engine/UI/UICollectionRecord.cs	-	2
-dotnet/Acacia/Engine/UI/UIPresentation.cs	-	6
+dotnet/Acacia/Engine/UI/UIPresentation.cs	-	4
 dotnet/Acacia/Engine/UI/UIPresentationCollections.cs	-	3
 dotnet/Acacia/Engine/UI/UIPresentationScroll.cs	-	1
 dotnet/Acacia/Engine/UI/UIPresentationTree.cs	-	1

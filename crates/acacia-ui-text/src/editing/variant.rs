@@ -1,5 +1,4 @@
 use std::ops::Range;
-
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Validate a decimal editing draft, including an unfinished sign or exponent.

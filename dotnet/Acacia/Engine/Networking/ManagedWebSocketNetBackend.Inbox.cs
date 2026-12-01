@@ -109,7 +109,9 @@ internal sealed partial class ManagedWebSocketNetBackend
         return true;
     }
 
-    private bool TryQueueEventLocked(FfiNetEvent netEvent)
+    internal const int MaxEventDetailBytes = 240;
+
+    private bool TryQueueEventLocked(NetLifecycleEvent netEvent)
     {
         if (!_acceptQueuedWork)
             return false;
@@ -122,25 +124,23 @@ internal sealed partial class ManagedWebSocketNetBackend
         return true;
     }
 
-    private static unsafe FfiNetEvent CreateEvent(
+    private static NetLifecycleEvent CreateEvent(
         byte kind,
         ClientId conn,
         bool hasConn,
         DisconnectReason reason,
         string detail = "")
     {
-        FfiNetEvent netEvent = new()
-        {
-            Kind = kind,
-            HasConn = hasConn ? (byte)1 : (byte)0,
-            DisconnectReason = EncodeDisconnect(reason),
-            Conn = conn.Raw,
-        };
         if (detail.Length == 0)
-            return netEvent;
+        {
+            return new NetLifecycleEvent(
+                (NetLifecycleEventKind)kind,
+                conn,
+                hasConn,
+                EncodeDisconnect(reason));
+        }
 
-        byte* detailPtr = netEvent.Detail;
-        Span<byte> destination = new(detailPtr, 240);
+        Span<byte> destination = stackalloc byte[MaxEventDetailBytes];
         Encoder encoder = Encoding.UTF8.GetEncoder();
         encoder.Convert(
             detail.AsSpan(),
@@ -149,9 +149,14 @@ internal sealed partial class ManagedWebSocketNetBackend
             out _,
             out int bytesUsed,
             out bool completed);
-        netEvent.DetailLen = (ushort)bytesUsed;
-        netEvent.DetailTruncated = completed ? (byte)0 : (byte)1;
-        return netEvent;
+        string bounded = Encoding.UTF8.GetString(destination[..bytesUsed]);
+        return new NetLifecycleEvent(
+            (NetLifecycleEventKind)kind,
+            conn,
+            hasConn,
+            EncodeDisconnect(reason),
+            bounded,
+            !completed);
     }
 
     private IncomingEnqueueResult TryEnqueueIncoming(

@@ -89,7 +89,7 @@ pub(super) fn answering_canvas(store: &UiDocumentStore, canvases: &[Entity]) -> 
 /// and sliders additionally keep arrows for editing and stepping.
 pub(super) fn apply(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     window: WindowId,
     modifiers: UiActionModifiers,
     navigation: Navigation,

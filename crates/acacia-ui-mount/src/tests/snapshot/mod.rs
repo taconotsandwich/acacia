@@ -1,9 +1,8 @@
-use std::sync::Arc;
-
 use super::{capture, restore};
 use crate::{
     MountedUiInstance, UiBindingValue, UiCollectionChange, UiCollectionId, UiCollectionRecord, UiSelectionKey,
 };
+use std::sync::Arc;
 
 const MARKUP: &str = r#"<html><head><ui-template name="row">
     <div id="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div>

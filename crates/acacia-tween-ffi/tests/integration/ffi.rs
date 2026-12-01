@@ -92,34 +92,54 @@ impl Drop for Lease {
     }
 }
 
-fn drain() -> Vec<acacia_tween_ffi::TweenCompletedFfi> {
-    use acacia_tween_ffi::{TweenCompletedFfi, acacia_tween_dispatch, acacia_tween_drain_completions};
+struct TweenCompletedRecord {
+    callback_id: u64,
+    invoke: u8,
+}
+
+fn drain() -> Vec<TweenCompletedRecord> {
+    use acacia_events::{DRAIN_FLAG_ADVANCE_CURSOR, EventBlock, EventId, FfiEngineEvent, FfiEngineEventBatchInfo};
+    use acacia_scripting_core::ffi::events::acacia_events_drain;
+    use acacia_tween_ffi::acacia_tween_dispatch;
+
     assert_eq!(acacia_tween_dispatch(), StatusCode::Ok);
-    let mut records = vec![
-        TweenCompletedFfi {
-            tween_id_index: 0,
-            tween_id_generation: 0,
-            entity: 0,
-            callback_id: 0,
-            invoke: 0,
-            value_shape: 0,
-            value_x: 0.,
-            value_y: 0.,
-            value_z: 0.,
-            value_w: 0.,
-        };
-        16
-    ];
-    let mut count = 0;
-    // SAFETY: the vector and count provide writable storage of the advertised size.
+    let mut events = vec![FfiEngineEvent::default(); 64];
+    let mut info = FfiEngineEventBatchInfo::default();
+    // SAFETY: valid writable slice of FfiEngineEvent and aligned Out info storage.
     unsafe {
         assert_eq!(
-            acacia_tween_drain_completions(records.as_mut_ptr(), 16, Out::from(&mut count)),
+            acacia_events_drain(
+                EventBlock::TWEEN_MASK,
+                0,
+                0,
+                DRAIN_FLAG_ADVANCE_CURSOR,
+                events.as_mut_ptr(),
+                events.len() as i32,
+                std::ptr::null_mut(),
+                0,
+                Out::from(&mut info),
+            ),
             StatusCode::Ok
         );
     }
-    records.truncate(count as usize);
-    records
+    events.truncate(info.read_count as usize);
+    events
+        .into_iter()
+        .filter(|e| {
+            matches!(
+                EventId(e.event_id),
+                EventId::TWEEN_CALLBACK | EventId::TWEEN_OUTPUT | EventId::TWEEN_RELEASE | EventId::TWEEN_OBSERVER
+            )
+        })
+        .map(|e| TweenCompletedRecord {
+            callback_id: e.subject_u64,
+            invoke: if EventId(e.event_id) == EventId::TWEEN_OUTPUT {
+                5
+            } else {
+                e.u32_0 as u8
+            },
+        })
+        .collect()
 }
 
 /// The domain FFI contract: the export table is complete by construction, so

@@ -1,5 +1,4 @@
 use super::*;
-
 use crate::preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 
 #[test]

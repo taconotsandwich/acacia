@@ -123,3 +123,115 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
     );
     assert!(err.contains("C#"), "the error must name the foreign language: {err}");
 }
+
+#[test]
+fn event_access_registry_resolves_all_registered_domains() {
+    use std::any::TypeId;
+
+    let events = crate::rust_scripts::wiring::build_event_access_registry();
+
+    let engine = events.resolve("EngineEvent").expect("EngineEvent must be registered");
+    assert_eq!(engine.type_id(), TypeId::of::<acacia_events::EngineEvent>());
+    assert_eq!(engine.size(), size_of::<acacia_events::EngineEvent>());
+
+    let quit = events
+        .resolve("ApplicationQuitEvent")
+        .expect("ApplicationQuitEvent must resolve");
+    assert_eq!(quit.type_id(), TypeId::of::<acacia_app::app::ApplicationQuitEvent>());
+    let focus = events
+        .resolve("ApplicationFocusEvent")
+        .expect("ApplicationFocusEvent must resolve");
+    assert_eq!(focus.type_id(), TypeId::of::<acacia_app::app::ApplicationFocusEvent>());
+
+    #[cfg(feature = "acacia-physics2d")]
+    for (name, id, size, align) in [
+        (
+            "CollisionEvent2D",
+            TypeId::of::<acacia_physics2d::events::CollisionEvent2D>(),
+            size_of::<acacia_physics2d::events::CollisionEvent2D>(),
+            align_of::<acacia_physics2d::events::CollisionEvent2D>(),
+        ),
+        (
+            "TriggerEvent2D",
+            TypeId::of::<acacia_physics2d::events::TriggerEvent2D>(),
+            size_of::<acacia_physics2d::events::TriggerEvent2D>(),
+            align_of::<acacia_physics2d::events::TriggerEvent2D>(),
+        ),
+        (
+            "JointBreakEvent2D",
+            TypeId::of::<acacia_physics2d::events::JointBreakEvent2D>(),
+            size_of::<acacia_physics2d::events::JointBreakEvent2D>(),
+            align_of::<acacia_physics2d::events::JointBreakEvent2D>(),
+        ),
+    ] {
+        let resolved = events.resolve(name).expect("Physics2D event must resolve");
+        assert_eq!(
+            (resolved.type_id(), resolved.size(), resolved.align()),
+            (id, size, align)
+        );
+    }
+
+    #[cfg(feature = "acacia-physics3d")]
+    for (name, id, size, align) in [
+        (
+            "CollisionEvent3D",
+            TypeId::of::<acacia_physics3d::events::CollisionEvent3D>(),
+            size_of::<acacia_physics3d::events::CollisionEvent3D>(),
+            align_of::<acacia_physics3d::events::CollisionEvent3D>(),
+        ),
+        (
+            "TriggerEvent3D",
+            TypeId::of::<acacia_physics3d::events::TriggerEvent3D>(),
+            size_of::<acacia_physics3d::events::TriggerEvent3D>(),
+            align_of::<acacia_physics3d::events::TriggerEvent3D>(),
+        ),
+        (
+            "JointBrokenEvent3D",
+            TypeId::of::<acacia_physics3d::events::JointBrokenEvent3D>(),
+            size_of::<acacia_physics3d::events::JointBrokenEvent3D>(),
+            align_of::<acacia_physics3d::events::JointBrokenEvent3D>(),
+        ),
+    ] {
+        let resolved = events.resolve(name).expect("Physics3D event must resolve");
+        assert_eq!(
+            (resolved.type_id(), resolved.size(), resolved.align()),
+            (id, size, align)
+        );
+    }
+
+    #[cfg(feature = "acacia-tweening")]
+    {
+        assert!(events.resolve("TweenCompleted").is_some());
+        assert!(events.resolve("TweenTerminated").is_some());
+    }
+    #[cfg(feature = "acacia-animation3d")]
+    {
+        let tag = events
+            .resolve("AnimationTagEvent")
+            .expect("AnimationTagEvent must resolve");
+        assert_eq!(tag.type_id(), TypeId::of::<acacia_animation3d::AnimationTagEvent>());
+        assert_eq!(tag.size(), size_of::<acacia_animation3d::AnimationTagEvent>());
+    }
+    #[cfg(feature = "acacia-animation2d")]
+    assert!(events.resolve("Animator2DFinishedEvent").is_some());
+    #[cfg(feature = "acacia-audio")]
+    assert!(events.resolve("AudioNotice").is_some());
+    #[cfg(feature = "acacia-particles2d")]
+    {
+        assert!(events.resolve("ParticleDeathEvent2D").is_some());
+        assert!(events.resolve("ParticleCollisionEvent2D").is_some());
+        assert!(events.resolve("ParticleSystemFinishedEvent2D").is_some());
+    }
+    #[cfg(feature = "acacia-particles3d")]
+    {
+        assert!(events.resolve("ParticleDeathEvent3D").is_some());
+        assert!(events.resolve("ParticleCollisionEvent3D").is_some());
+        assert!(events.resolve("ParticleSystemFinishedEvent3D").is_some());
+    }
+    #[cfg(feature = "acacia-networking")]
+    assert!(events.resolve("NetEvent").is_some());
+    #[cfg(feature = "acacia-video")]
+    assert!(events.resolve("VideoEvent").is_some());
+    #[cfg(feature = "acacia-ui")]
+    assert!(events.resolve("UiActionEvent").is_some());
+}

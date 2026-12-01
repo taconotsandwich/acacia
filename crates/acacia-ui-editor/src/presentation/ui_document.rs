@@ -1,6 +1,5 @@
-use acacia_editor::state::EditorPanelSnapshot;
-
 use acacia_editor::presentation::inspector::InspectorRow;
+use acacia_editor::state::EditorPanelSnapshot;
 
 #[path = "ui_document/style_specs.rs"]
 mod style_specs;

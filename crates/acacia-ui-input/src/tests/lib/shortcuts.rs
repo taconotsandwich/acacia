@@ -1,5 +1,6 @@
 
 
+
 /// The same chord written twice, once around the other, with somewhere else to
 /// put focus so neither is near it.
 const NESTED_COMMANDS: &str = r#"<html><head><style>
@@ -359,8 +360,8 @@ fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator
     );
     assert_eq!(focused(&world, entity), Some(field));
     assert!(world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .all(|record| record
@@ -394,8 +395,8 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
         Some(acacia_ui_api::UiActionId::from_name("save"))
     );
     assert!(world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .all(|record| record

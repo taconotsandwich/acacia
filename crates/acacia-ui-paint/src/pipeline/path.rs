@@ -1,5 +1,4 @@
 use super::*;
-
 pub struct UiPathPipelines {
     pub plain: acacia_gpu::api::RenderPipeline,
     pub depth: acacia_gpu::api::RenderPipeline,

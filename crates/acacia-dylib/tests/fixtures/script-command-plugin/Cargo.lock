@@ -18,6 +18,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-paths",
  "serde",
  "thiserror",
@@ -117,6 +118,20 @@ dependencies = [
  "serde_json",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-events"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-value",
+ "glam",
+ "hashbrown",
+ "serde",
+ "smallvec",
+ "uuid",
 ]
 
 [[package]]
@@ -253,6 +268,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-ffi-abi",
  "acacia-script-fields",
  "acacia-script-time",

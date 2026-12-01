@@ -1,5 +1,4 @@
 use crate::mounted::{MountedDom, MountedUiInstance};
-
 pub fn is_numeric(view: MountedDom<'_>, control: u32) -> bool {
     view.node(control).tag == "input" && view.value(control, "type") == Some("number")
 }

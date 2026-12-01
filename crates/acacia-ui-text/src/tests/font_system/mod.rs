@@ -1,5 +1,4 @@
 use super::*;
-
 #[cfg(feature = "embedded-font")]
 #[test]
 fn resolves_font_family_case_and_separator_variants() {

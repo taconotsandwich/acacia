@@ -36,7 +36,10 @@ pub fn ui_accessibility_action_system(world: &mut World) {
     };
 
     let resources = world.resources();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue
+        .as_deref_mut()
+        .map(acacia_ui_mount::action_events::UiActionSink::new);
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -48,7 +51,7 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
-        apply(state, stream.as_deref_mut(), entity, node, action.request, covered);
+        apply(state, stream.as_mut(), entity, node, action.request, covered);
     }
 }
 
@@ -78,7 +81,7 @@ fn element_id(target: WindowAccessibilityNodeId, state: &MountedUiInstance) -> U
 /// up on one of its hosts has it `covered`.
 fn apply(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     entity: Entity,
     node: u32,
     request: WindowAccessibilityRequest,

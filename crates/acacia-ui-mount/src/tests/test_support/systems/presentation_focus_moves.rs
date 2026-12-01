@@ -10,12 +10,13 @@ pub fn move_focus(
     direction: acacia_ui_api::UiFocusDirection,
 ) -> Option<acacia_ui_api::UiElementId> {
     let resources = world.resources();
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let mut store = resources
         .borrow_mut::<UiDocumentStore>()
         .expect("the world should hold a document store");
     let state = store.get_mut(canvas).expect("the canvas is mounted");
-    crate::move_presentation_focus(state, stream.as_deref_mut(), canvas, direction)
+    crate::move_presentation_focus(state, stream.as_mut(), canvas, direction)
 }
 
 /// Walk `directions` through the presentation surface, reporting where focus

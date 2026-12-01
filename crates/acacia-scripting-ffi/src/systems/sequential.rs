@@ -169,6 +169,7 @@ pub fn script_application_signal(world: &mut World, control: ScriptDispatchContr
 /// managed work, so it runs even when no individual script implements a
 /// lifecycle callback.
 pub fn script_swap_events(world: &mut World) {
+    acacia_events::EngineEventQueue::sync_ecs_events(world);
     dispatch_global_control(world, ScriptDispatchControl::PumpEvents);
 }
 

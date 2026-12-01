@@ -21,7 +21,7 @@ use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPh
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
 
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_events::{UiActionSink, UiActionSource};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 use super::controls::{self, ControlKind, control_kind, field_edit, is_within_disabled_control};
@@ -320,7 +320,7 @@ pub(crate) fn hand_focus(
 /// Publish the blur/focus pair one focus move produces. Each side names the
 /// other, so a consumer sees where focus went without correlating two frames.
 pub fn push_focus_change(
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,

@@ -1,8 +1,7 @@
 use super::*;
-
 pub(super) fn focus(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     args: acacia_ui_api::UiCommandCollectionFocus,
     arena: &[u8],
 ) -> Result<UiCommandResultValue, UiCommandError> {

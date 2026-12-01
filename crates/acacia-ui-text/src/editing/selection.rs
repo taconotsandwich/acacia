@@ -1,6 +1,5 @@
-use std::ops::Range;
-
 use crate::TextAffinity;
+use std::ops::Range;
 
 use super::clamp_grapheme_boundary;
 

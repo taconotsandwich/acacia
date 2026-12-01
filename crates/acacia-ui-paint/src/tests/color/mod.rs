@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn authored_rgb_decodes_without_changing_coverage() {
     let decoded = srgb_to_linear([16.0 / 255.0, 0.5, 1.0, 0.25]);

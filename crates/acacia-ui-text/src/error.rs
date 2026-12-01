@@ -1,5 +1,4 @@
 use thiserror::Error;
-
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum TextError {
     #[error("glyph atlas is full ({width}x{height})")]

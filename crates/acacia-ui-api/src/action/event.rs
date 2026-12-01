@@ -89,58 +89,98 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
     UiEventRow { id, phase, payload }
 }
 
-/// Every `(event, phase)` pair the UI publishes, with its payload shape.
-///
-/// This is the only place a pair is tied to a shape. A pair with no row is
-/// never published and is refused on decode.
-pub const UI_EVENT_TABLE: &[UiEventRow] = {
-    use UiActionPayloadKind as Shape;
-    use UiEventId as Id;
-    use UiEventPhase::{Cancel, End, Start, Update};
-    &[
-        row(Id::Mount, Start, Shape::Mount),
-        row(Id::Mount, End, Shape::Mount),
-        row(Id::Hover, Start, Shape::Pointer),
-        row(Id::Hover, Update, Shape::Pointer),
-        row(Id::Hover, End, Shape::Pointer),
-        row(Id::Press, Start, Shape::Pointer),
-        row(Id::Press, End, Shape::Pointer),
-        row(Id::Press, Cancel, Shape::Pointer),
-        row(Id::Click, End, Shape::Pointer),
-        row(Id::Scroll, Update, Shape::Scroll),
-        row(Id::Scroll, End, Shape::None),
-        row(Id::Pan, Start, Shape::Pointer),
-        row(Id::Pan, Update, Shape::Pointer),
-        row(Id::Pan, End, Shape::Pointer),
-        row(Id::Pan, Cancel, Shape::Pointer),
-        row(Id::Pinch, Start, Shape::Pinch),
-        row(Id::Pinch, Update, Shape::Pinch),
-        row(Id::Pinch, End, Shape::Pinch),
-        row(Id::Pinch, Cancel, Shape::Pinch),
-        row(Id::Focus, Start, Shape::Focus),
-        row(Id::Focus, End, Shape::Focus),
-        row(Id::Change, End, Shape::Value),
-        row(Id::Command, End, Shape::Command),
-        row(Id::Submit, End, Shape::Command),
-        row(Id::Submit, Cancel, Shape::Command),
-        row(Id::Drag, Start, Shape::Drag),
-        row(Id::Drag, Update, Shape::Drag),
-        row(Id::Drag, End, Shape::Drag),
-        row(Id::Drag, Cancel, Shape::Drag),
-        row(Id::DragOver, Start, Shape::Drag),
-        row(Id::DragOver, End, Shape::Drag),
-        row(Id::DragOver, Cancel, Shape::Drag),
-        row(Id::Popup, Start, Shape::Popup),
-        row(Id::Popup, End, Shape::Popup),
-        row(Id::Transition, Start, Shape::None),
-        row(Id::Transition, End, Shape::None),
-        row(Id::Transition, Cancel, Shape::None),
-        row(Id::Animation, Start, Shape::None),
-        row(Id::Animation, End, Shape::None),
-        row(Id::Animation, Cancel, Shape::None),
-        row(Id::Layout, End, Shape::None),
-    ]
+const fn ui_event_id_from_offset(offset: u8) -> Option<UiEventId> {
+    match offset {
+        0 => Some(UiEventId::Mount),
+        1 => Some(UiEventId::Hover),
+        2 => Some(UiEventId::Press),
+        3 => Some(UiEventId::Click),
+        4 => Some(UiEventId::Scroll),
+        5 => Some(UiEventId::Pan),
+        6 => Some(UiEventId::Pinch),
+        7 => Some(UiEventId::Focus),
+        8 => Some(UiEventId::Change),
+        9 => Some(UiEventId::Command),
+        10 => Some(UiEventId::Submit),
+        11 => Some(UiEventId::Drag),
+        12 => Some(UiEventId::DragOver),
+        13 => Some(UiEventId::Popup),
+        14 => Some(UiEventId::Key),
+        15 => Some(UiEventId::Transition),
+        16 => Some(UiEventId::Animation),
+        17 => Some(UiEventId::Layout),
+        18 => Some(UiEventId::Load),
+        _ => None,
+    }
+}
+
+const fn ui_phase_from_engine(phase: acacia_events::EventPhase) -> UiEventPhase {
+    match phase {
+        acacia_events::EventPhase::Start => UiEventPhase::Start,
+        acacia_events::EventPhase::Update => UiEventPhase::Update,
+        acacia_events::EventPhase::End => UiEventPhase::End,
+        acacia_events::EventPhase::Cancel => UiEventPhase::Cancel,
+    }
+}
+
+const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option<UiActionPayloadKind> {
+    match kind {
+        acacia_events::EventPayloadKind::None => Some(UiActionPayloadKind::None),
+        acacia_events::EventPayloadKind::UiMount => Some(UiActionPayloadKind::Mount),
+        acacia_events::EventPayloadKind::UiPointer => Some(UiActionPayloadKind::Pointer),
+        acacia_events::EventPayloadKind::UiScroll => Some(UiActionPayloadKind::Scroll),
+        acacia_events::EventPayloadKind::UiPinch => Some(UiActionPayloadKind::Pinch),
+        acacia_events::EventPayloadKind::UiFocus => Some(UiActionPayloadKind::Focus),
+        acacia_events::EventPayloadKind::UiValue => Some(UiActionPayloadKind::Value),
+        acacia_events::EventPayloadKind::UiCommand => Some(UiActionPayloadKind::Command),
+        acacia_events::EventPayloadKind::UiDrag => Some(UiActionPayloadKind::Drag),
+        acacia_events::EventPayloadKind::UiPopup => Some(UiActionPayloadKind::Popup),
+        _ => None,
+    }
+}
+
+const fn count_ui_rows() -> usize {
+    let mut count = 0;
+    let mut i = 0;
+    while i < acacia_events::ENGINE_EVENT_TABLE.len() {
+        let entry = acacia_events::ENGINE_EVENT_TABLE[i];
+        if acacia_events::EventBlock::base(entry.id) == acacia_events::EventBlock::UI {
+            count += 1;
+        }
+        i += 1;
+    }
+    count
+}
+
+const UI_ROW_COUNT: usize = count_ui_rows();
+const UI_EVENT_ROWS: [UiEventRow; UI_ROW_COUNT] = {
+    let placeholder = row(UiEventId::Mount, UiEventPhase::Start, UiActionPayloadKind::None);
+    let mut rows = [placeholder; UI_ROW_COUNT];
+    let mut out = 0;
+    let mut i = 0;
+    while i < acacia_events::ENGINE_EVENT_TABLE.len() {
+        let entry = acacia_events::ENGINE_EVENT_TABLE[i];
+        if acacia_events::EventBlock::base(entry.id) == acacia_events::EventBlock::UI {
+            let offset = acacia_events::EventBlock::offset(entry.id);
+            let id = match ui_event_id_from_offset(offset) {
+                Some(id) => id,
+                None => panic!("unrecognized UI event offset in ENGINE_EVENT_TABLE"),
+            };
+            let payload = match ui_payload_from_engine(entry.payload) {
+                Some(payload) => payload,
+                None => panic!("non-UI payload kind in ENGINE_EVENT_TABLE UI block"),
+            };
+            rows[out] = row(id, ui_phase_from_engine(entry.phase), payload);
+            out += 1;
+        }
+        i += 1;
+    }
+    rows
 };
+
+/// Every `(event, phase)` pair the UI publishes, projected directly from
+/// [`acacia_events::ENGINE_EVENT_TABLE`]'s UI (`0x0500`) domain block.
+pub const UI_EVENT_TABLE: &[UiEventRow] = &UI_EVENT_ROWS;
 
 /// What one action reports: an event, the stage of it, and what it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,14 +245,16 @@ impl UiEventId {
     /// The payload shape this event carries at `phase`, when the pair is
     /// published at all.
     pub const fn payload_kind(self, phase: UiEventPhase) -> Option<UiActionPayloadKind> {
-        let mut index = 0;
-        while index < UI_EVENT_TABLE.len() {
-            let row = UI_EVENT_TABLE[index];
-            if row.id as u32 == self as u32 && row.phase as u32 == phase as u32 {
-                return Some(row.payload);
-            }
-            index += 1;
+        let engine_phase = match phase {
+            UiEventPhase::Start => acacia_events::EventPhase::Start,
+            UiEventPhase::Update => acacia_events::EventPhase::Update,
+            UiEventPhase::End => acacia_events::EventPhase::End,
+            UiEventPhase::Cancel => acacia_events::EventPhase::Cancel,
+        };
+        let id = acacia_events::EventId(acacia_events::EventBlock::UI + self as u16);
+        match acacia_events::lookup_event_row(id, engine_phase) {
+            Some(row) => ui_payload_from_engine(row.payload),
+            None => None,
         }
-        None
     }
 }

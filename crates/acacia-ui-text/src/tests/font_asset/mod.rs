@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn font_rejects_invalid_bytes() {
     assert!(Font::from_bytes(b"not a font").is_err());

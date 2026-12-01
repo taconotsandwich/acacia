@@ -88,8 +88,8 @@ pub(crate) fn up(world: &World, canvas: acacia_core::Entity, node: u32) -> bool 
 /// Every popup this frame said had closed, and why.
 pub(crate) fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UiPopupReason)> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Popup, UiEventPhase::End))
         .map(|record| {

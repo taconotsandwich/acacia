@@ -1,5 +1,4 @@
 use super::*;
-
 /// A track template as the flat list a message carries.
 ///
 /// The components come first, in authored order, because the reader takes

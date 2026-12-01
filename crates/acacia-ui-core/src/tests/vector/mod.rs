@@ -1,5 +1,4 @@
 use super::*;
-
 fn drawing() -> UiVectorImage {
     UiVectorImage {
         size: [24.0, 16.0],

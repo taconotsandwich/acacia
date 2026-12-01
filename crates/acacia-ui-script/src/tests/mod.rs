@@ -13,7 +13,6 @@ use super::*;
 use crate::test_support::*;
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_mount::action_stream::UiActionStream;
 
 include!("actions.rs");
 include!("proxy.rs");

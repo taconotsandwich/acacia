@@ -4,14 +4,16 @@
 //! that it came to rest, when nothing moves or holds it any more.
 
 use super::*;
+use crate::action_events::UiActionQueueExt;
 
 #[test]
 fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     let (mut world, entity, _demand, viewport) = tall();
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     {
         let resources = world.resources();
-        let mut stream = resources.borrow_mut::<UiActionStream>();
+        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
         let mut store = resources
             .borrow_mut::<UiDocumentStore>()
             .expect("the store is a resource");
@@ -19,7 +21,7 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
         let element = state.element_handle("viewport").expect("the page authors the viewport");
         let moved = crate::presentation::try_presentation_set_scroll_offset(
             state,
-            stream.as_deref_mut(),
+            stream.as_mut(),
             entity,
             element,
             [0.0, 40.0],
@@ -29,8 +31,8 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     ui_motion_frame_system(&mut world);
 
     let scrolls: Vec<(u32, UiEventPhase)> = world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.event == UiEventId::Scroll)
         .map(|record| (record.node, record.event.phase))

@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn view_matrix_key_tracks_bitwise_matrix_changes() {
     let first = orthographic_2d(800.0, 600.0);

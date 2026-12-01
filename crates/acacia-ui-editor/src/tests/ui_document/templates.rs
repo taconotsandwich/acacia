@@ -1,10 +1,9 @@
-use acacia_ui_style::{BoxSizing, CssProperty, LengthPercentageAuto, parse_stylesheet};
-
 use super::{MARKUP, RICH, outline};
 use crate::ui_document::{
     UiElementTemplateDescriptor, UiElementTemplateRegistry, check, embedded_style_blocks, insert_ui_element_template,
     insert_ui_element_template_with_registry,
 };
+use acacia_ui_style::{BoxSizing, CssProperty, LengthPercentageAuto, parse_stylesheet};
 
 #[test]
 fn template_insert_preserves_prolog_comment_and_existing_style() {

@@ -76,7 +76,10 @@ pub use decode::{
     default_registry, install_backends,
 };
 pub use error::{PlaybackError, VideoErrorCategory};
-pub use events::{VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1, VideoEvent, VideoEventKind, VideoEventQueue};
+pub use events::{
+    VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1, VideoEvent, VideoEventKind, VideoEventQueue,
+    flush_video_events, publish_video_event_to_queue, video_event_spec,
+};
 pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
 pub use format::{VideoAudioCodec, VideoCodec, VideoContainer};
 pub use instance::{SourceRequest, VideoState, VideoSurfaceId, VideoSurfaceToken};

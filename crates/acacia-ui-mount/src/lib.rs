@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-pub mod action_stream;
+pub mod action_events;
 pub mod canvas;
 pub mod canvas_state;
 pub mod containers;
@@ -38,8 +38,9 @@ pub use acacia_ui_style::{
     HoverKind, MediaEnvironment, PointerPrecision, custom_state_id, custom_state_name, intern_custom_state,
     keyword_identity, longhand_id,
 };
-pub use action_stream::{
-    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionRecord, UiActionSource, UiActionStream,
+pub use action_events::{
+    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionQueueExt, UiActionRecord, UiActionSink,
+    UiActionSource, UiActionWindow,
 };
 pub use canvas::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UiCanvasMountRefusal,

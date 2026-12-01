@@ -139,50 +139,6 @@ variants = [
     "Stalled",
 ]
 
-[[types]]
-name = "VideoEvent"
-kind = "struct"
-generate_ffi = true
-rust_module = "video"
-csharp_name = "FfiVideoEvent"
-fields = [
-    { name = "entity", type = "u64" },
-    { name = "surface", type = "u64" },
-    { name = "event_type", type = "VideoEventType" },
-    { name = "error_category", type = "VideoErrorCategory" },
-    { name = "error_backend", type = "VideoBackend" },
-    { name = "error_retryable", type = "u8" },
-    { name = "surface_stable", type = "u8" },
-    # Which of the surface's sources the event is about. Appended rather than
-    # placed beside the other identity fields so that every offset already
-    # asserted stays put; the generation and ABI version together consume the
-    # record's former tail padding without growing it beyond 32 bytes.
-    { name = "generation", type = "u32" },
-    { name = "abi_version", type = "u32" },
-]
-
-[[functions]]
-name = "acacia_video_events_read"
-returns = "i32"
-skip_csharp = true
-params = [
-    { name = "abi_version", type = "u32" },
-    { name = "out_events", type = "*mut VideoEvent" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = "Drain queued UI video lifecycle events into a caller-provided buffer."
-
-[[functions]]
-name = "acacia_video_event_message"
-returns = "i32"
-skip_csharp = true
-params = [
-    { name = "index", type = "i32" },
-    { name = "buf", type = "*mut u8" },
-    { name = "buf_len", type = "i32" },
-]
-doc = "Copy the message of one event from the most recent drain into a caller-provided buffer."
-
 [[functions]]
 name = "acacia_video_surface_token"
 returns = "u64"

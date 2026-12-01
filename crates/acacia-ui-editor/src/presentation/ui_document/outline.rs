@@ -1,5 +1,4 @@
 use crate::authoring_source::is_ui_document_asset;
-
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 
 use acacia_editor::presentation::inspector::InspectorRow;

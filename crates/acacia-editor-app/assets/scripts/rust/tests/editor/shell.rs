@@ -118,9 +118,10 @@ fn authored_editor_mounts_and_tracks_the_session() {
         .unwrap()
         .element_handle("menu-edit-open")
         .unwrap();
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
+    use acacia_ui_mount::UiActionQueueExt;
+    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         entity,
         acacia_ui_mount::UiActionSource {
             node: 0,

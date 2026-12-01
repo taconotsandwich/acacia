@@ -1,5 +1,4 @@
 use super::fitted_size;
-
 /// A line `advance` pixels wide per pixel of size, and every size it was
 /// shaped at.
 fn search(min: f32, max: f32, box_width: f32, advance: f32) -> (f32, f32, Vec<f32>) {

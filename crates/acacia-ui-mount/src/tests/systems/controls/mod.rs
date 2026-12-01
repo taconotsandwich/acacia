@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn control_kind_classifies_by_tag() {
     for (tag, kind) in [

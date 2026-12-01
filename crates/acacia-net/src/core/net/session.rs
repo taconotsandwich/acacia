@@ -279,13 +279,6 @@ impl NetworkSession {
         self.runtime.authenticated_identity(conn)
     }
 
-    /// Generation-scoped counts of lifecycle records discarded because the
-    /// bounded engine and FFI queues overflowed, respectively.
-    #[cfg(feature = "script-bridge")]
-    pub fn event_drop_counts(&self) -> (u64, u64) {
-        self.runtime.event_drop_counts()
-    }
-
     /// Start listening on `addr`. Returns immediately; readiness surfaces
     /// as `NetEvent::Error` (failed) or implicitly via subsequent
     /// `Connected` events.

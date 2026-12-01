@@ -135,6 +135,57 @@ fn managed_reference_from_another_assembly_reads_outside_storage_edits() {
     play.finish(&[source]);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+type ForeignEditCallback = Box<dyn FnOnce(&mut [u8], &acacia_script_fields::field_map::FieldBlobEntry) + Send + Sync>;
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+struct PendingForeignEdits {
+    edits: Vec<(acacia_core::Entity, ForeignEditCallback)>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl acacia_ecs::Resource for PendingForeignEdits {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn apply_pending_foreign_edits(
+    world: &mut acacia_ecs::World,
+    reference_layout: &acacia_script_fields::field_map::FieldBlobEntry,
+) {
+    let edits = {
+        let Some(queue) = world.get_resource_mut::<PendingForeignEdits>() else {
+            return;
+        };
+        std::mem::take(&mut queue.edits)
+    };
+    for (entity, edit) in edits {
+        let snapshot = managed_reference_table_snapshot(world, entity);
+        assert_eq!(snapshot.entries.len(), 1);
+        let (reference_bits, type_id, layout_id, mut fixed, _, _) = snapshot.entries[0].clone();
+        edit(&mut fixed, reference_layout);
+        let id = acacia_script_fields::ReferenceId::new(reference_bits).expect("valid reference ID");
+        world
+            .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(entity)
+            .expect("entity must carry a script reference table")
+            .replace_fixed(id, fixed)
+            .expect("rewrite the ability's fixed fields");
+        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+        let owner = acacia_scripting_core::script_packet::OwnerKey::reference(
+            entity_bits,
+            type_id,
+            layout_id,
+            snapshot.owner,
+            reference_bits,
+        )
+        .expect("valid reference owner key");
+        acacia_scripting_core::publish_script_storage_mutations(
+            world,
+            &[acacia_scripting_core::ScriptStorageMutation::updated(owner)],
+        )
+        .expect("publish the outside edit");
+    }
+}
+
 /// A managed play app with one `ForeignReferenceScript` node, after its first Awake stored
 /// the ability.
 #[cfg(not(target_arch = "wasm32"))]
@@ -167,6 +218,21 @@ impl ForeignPlay {
         app.add_plugins(acacia_app::MinimalPlugins);
         app.add_plugin(acacia_script_cs::ScriptingPlugin);
         app.world.insert_resource(field_map);
+        app.world.insert_resource(PendingForeignEdits::default());
+        let edit_layout = reference_layout.clone();
+        app.add_exclusive_system_to_set(acacia_ecs::Phase::EarlyUpdate, "foreign_outside_edit", move |world| {
+            apply_pending_foreign_edits(world, &edit_layout)
+        });
+        app.schedule.configure_set_order(
+            acacia_ecs::Phase::EarlyUpdate,
+            "script_network_pump",
+            "foreign_outside_edit",
+        );
+        app.schedule.configure_set_order(
+            acacia_ecs::Phase::EarlyUpdate,
+            "foreign_outside_edit",
+            "script_active_transitions",
+        );
         let registry = acacia_node::NodeComponentRegistry::new();
         let load = acacia_node::load::load_node_file(&mut app.world, &registry, &foreign_node_file())
             .expect("load foreign reference node");
@@ -217,38 +283,20 @@ impl ForeignPlay {
         i32_at(&snapshot.entries[0].3, field_offset(&self.reference_layout, name))
     }
 
-    /// Rewrites the ability's fixed fields in `entity`'s native reference table outside any
-    /// script callback and publishes the change, as an inspector edit or replication does.
+    /// Stages an outside write to the ability's fixed fields in `entity`'s native reference
+    /// table, applied in `Phase::EarlyUpdate` after `script_network_pump` and before
+    /// `script_active_transitions` (matching `net_replication_apply`).
     fn edit_native(
         &mut self,
         entity: acacia_core::Entity,
-        edit: impl FnOnce(&mut [u8], &acacia_script_fields::field_map::FieldBlobEntry),
+        edit: impl FnOnce(&mut [u8], &acacia_script_fields::field_map::FieldBlobEntry) + Send + Sync + 'static,
     ) {
-        let snapshot = managed_reference_table_snapshot(&self.app.world, entity);
-        assert_eq!(snapshot.entries.len(), 1);
-        let (reference_bits, type_id, layout_id, mut fixed, _, _) = snapshot.entries[0].clone();
-        edit(&mut fixed, &self.reference_layout);
-        let id = acacia_script_fields::ReferenceId::new(reference_bits).expect("valid reference ID");
         self.app
             .world
-            .get_component_mut::<acacia_script_fields::ScriptReferenceTable>(entity)
-            .expect("entity must carry a script reference table")
-            .replace_fixed(id, fixed)
-            .expect("rewrite the ability's fixed fields");
-        let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-        let owner = acacia_scripting_core::script_packet::OwnerKey::reference(
-            entity_bits,
-            type_id,
-            layout_id,
-            snapshot.owner,
-            reference_bits,
-        )
-        .expect("valid reference owner key");
-        acacia_scripting_core::publish_script_storage_mutations(
-            &mut self.app.world,
-            &[acacia_scripting_core::ScriptStorageMutation::updated(owner)],
-        )
-        .expect("publish the outside edit");
+            .get_resource_mut::<PendingForeignEdits>()
+            .expect("foreign edit queue must be installed")
+            .edits
+            .push((entity, Box::new(edit)));
     }
 
     /// The ability's power in a saved node.

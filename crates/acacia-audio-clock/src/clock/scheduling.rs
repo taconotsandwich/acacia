@@ -35,6 +35,39 @@ pub enum Quantization {
     NextNoteDivision(u8),
 }
 
+impl Quantization {
+    /// Stable `(kind, multiple)` ABI wire pair shared across event transport and FFI.
+    pub const fn wire_code(self) -> (u8, u8) {
+        match self {
+            Self::Immediate => (0, 1),
+            Self::NextBeat => (1, 1),
+            Self::NextHalfBeat => (2, 1),
+            Self::NextBar => (3, 1),
+            Self::NextBeatMultiple(value) => (4, value),
+            Self::NextWholeNote => (5, 1),
+            Self::NextHalfNote => (6, 1),
+            Self::NextQuarterNote => (7, 1),
+            Self::NextEighthNote => (8, 1),
+            Self::NextSixteenthNote => (9, 1),
+            Self::NextThirtySecondNote => (10, 1),
+            Self::NextDottedWholeNote => (11, 1),
+            Self::NextDottedHalfNote => (12, 1),
+            Self::NextDottedQuarterNote => (13, 1),
+            Self::NextDottedEighthNote => (14, 1),
+            Self::NextDottedSixteenthNote => (15, 1),
+            Self::NextDottedThirtySecondNote => (16, 1),
+            Self::NextWholeNoteTriplet => (17, 1),
+            Self::NextHalfNoteTriplet => (18, 1),
+            Self::NextQuarterNoteTriplet => (19, 1),
+            Self::NextEighthNoteTriplet => (20, 1),
+            Self::NextSixteenthNoteTriplet => (21, 1),
+            Self::NextThirtySecondNoteTriplet => (22, 1),
+            Self::NextTick => (23, 1),
+            Self::NextNoteDivision(value) => (24, value),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BeatNotice {
     Beat {

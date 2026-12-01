@@ -208,9 +208,6 @@ internal static partial class ScriptPacketWire
             ScriptDispatchControlKind.ApplicationQuit or
             ScriptDispatchControlKind.ApplicationFocusGained or
             ScriptDispatchControlKind.ApplicationFocusLost;
-        bool physicsKind = record.Kind is ScriptDispatchControlKind.Collision3D or
-            ScriptDispatchControlKind.Trigger3D or ScriptDispatchControlKind.Collision2D or
-            ScriptDispatchControlKind.Trigger2D;
         if (emptyKind)
         {
             if (record.EntriesOffset != 0 || record.EntryCount != 0 ||
@@ -239,13 +236,6 @@ internal static partial class ScriptPacketWire
                 throw new InvalidDataException("Retirement dispatch control is not canonical.");
             return;
         }
-        if (physicsKind)
-        {
-            if (record.EntriesOffset == 0 || record.EntryCount == 0 ||
-                record.ContextEntityBits != 0)
-                throw new InvalidDataException("Physics dispatch control is not canonical.");
-            return;
-        }
         throw new InvalidDataException("Dispatch control kind is not defined.");
     }
 
@@ -261,47 +251,6 @@ internal static partial class ScriptPacketWire
             entry.AttachmentIdentity == 0 || entry.Enabled > 1)
         {
             throw new InvalidDataException("Dispatch attachment entry contains a reserved zero identity.");
-        }
-    }
-
-    private static void ValidateCollisionEntry(ScriptDispatchCollisionEntry entry)
-    {
-        if (entry.GcHandle == 0 || entry.EntityBits == 0 || entry.OtherEntityBits == 0 ||
-            entry.Kind > 2 || !float.IsFinite(entry.Impulse0) ||
-            !float.IsFinite(entry.Impulse1) || entry.ContactsCount > MaxCollectionElements)
-        {
-            throw new InvalidDataException("Dispatch collision entry is not canonical.");
-        }
-        ValidateOptionalRange(entry.ContactsOffset, entry.ContactsCount, "dispatch collision contacts");
-    }
-
-    private static void ValidateTriggerEntry(ScriptDispatchTriggerEntry entry)
-    {
-        if (entry.GcHandle == 0 || entry.EntityBits == 0 || entry.OtherEntityBits == 0 ||
-            entry.Kind > 2)
-        {
-            throw new InvalidDataException("Dispatch trigger entry is not canonical.");
-        }
-    }
-
-    private static void ValidateContactPoint3D(ScriptDispatchContactPoint3D contact)
-    {
-        if (!float.IsFinite(contact.PositionX) || !float.IsFinite(contact.PositionY) ||
-            !float.IsFinite(contact.PositionZ) || !float.IsFinite(contact.NormalX) ||
-            !float.IsFinite(contact.NormalY) || !float.IsFinite(contact.NormalZ) ||
-            !float.IsFinite(contact.Penetration) || !float.IsFinite(contact.Impulse))
-        {
-            throw new InvalidDataException("Dispatch 3D contact point contains a non-finite value.");
-        }
-    }
-
-    private static void ValidateContactPoint2D(ScriptDispatchContactPoint2D contact)
-    {
-        if (!float.IsFinite(contact.PositionX) || !float.IsFinite(contact.PositionY) ||
-            !float.IsFinite(contact.NormalX) || !float.IsFinite(contact.NormalY) ||
-            !float.IsFinite(contact.Penetration) || !float.IsFinite(contact.Impulse))
-        {
-            throw new InvalidDataException("Dispatch 2D contact point contains a non-finite value.");
         }
     }
 

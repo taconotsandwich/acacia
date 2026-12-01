@@ -155,13 +155,11 @@ public static class TweenPlugin
         dispatch.ThrowFailures(error);
     }
 
-    internal static void DrainQueuedCompletions() => TweenDispatch.Run(false).ThrowFailures();
-
     public static TweenDispatchReport DrainCallbacks() => TweenDispatch.Run().Report;
 
     public static void DrainCompletions() => TweenDispatch.Run().ThrowFailures();
 
-    internal static void DispatchBatch(ReadOnlySpan<FfiTweenCompleted> records, ref List<Exception>? failures)
+    internal static void DispatchBatch(ReadOnlySpan<FfiEngineEvent> records, ref List<Exception>? failures)
     {
         TweenDispatchState state = new() { Exceptions = failures };
         TweenDispatch.Batch(records, ref state);

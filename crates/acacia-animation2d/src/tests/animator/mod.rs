@@ -192,6 +192,7 @@ fn animator2d_tick_system_isolates_game_real_and_custom_clocks() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.world.register_component::<Animator2D>("Animator2D");
+    app.world.register_event::<Animator2DFinishedEvent>();
     app.schedule.add_system(Phase::Update, animator2d_tick_system);
 
     let clip = loaded_handle(forward_animation(4, 0.25, 0));

@@ -1,6 +1,5 @@
-use std::collections::BTreeMap;
-
 use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, UiPropertyValue, UiPropertyValueData};
+use std::collections::BTreeMap;
 
 use crate::authoring::{STYLE_AUTHORING_OWNER, style_authoring_fragment};
 use crate::property::registry::{longhands, shorthand_css_names};

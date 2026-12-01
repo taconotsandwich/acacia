@@ -23,55 +23,7 @@ public sealed partial class NetSession {
     /// </summary>
     private void DrainPendingForDispose()
     {
-        // (1) Pump events one more time. We cannot call `DrainEvents`
-        // directly because it short-circuits via `ThrowIfDisposed` --
-        // open-code the FFI drain instead. Any Connected events that
-        // populate `_connections` here will surface peers we need to
-        // disconnect; any Disconnected events clear them.
-        unsafe
-        {
-            Span<FfiNetEvent> small = stackalloc FfiNetEvent[16];
-            int written = 0;
-            fixed (FfiNetEvent* dst = small)
-            {
-                uint status = NativeMethods.acacia_net_drain_events(
-                    (IntPtr)dst, small.Length, (IntPtr)(&written));
-                if (status == 0 && written > 0)
-                {
-                    // Track adds/removes directly into _connections; we
-                    // do not invoke user-visible Connected/Disconnected
-                    // handlers from Dispose (they're already null'd in
-                    // the typical teardown order, but more importantly
-                    // raising handlers from a disposing object is rude).
-                    for (int i = 0; i < written; i++)
-                    {
-                        ref FfiNetEvent ev = ref small[i];
-                        if (ev.Kind == 0)
-                        {
-                            lock (_stateLock)
-                            {
-                                _connections.Add(new ClientId(ev.Conn));
-                                _connectionsView = null;
-                            }
-                        }
-                        else if (ev.Kind == 1)
-                        {
-                            lock (_stateLock)
-                            {
-                                _connections.Remove(new ClientId(ev.Conn));
-                                _connectionsView = null;
-                            }
-                        }
-                    }
-                }
-                else if (status != 0)
-                {
-                    NetStatus.ConsumeAndIgnoreLastError();
-                }
-            }
-        }
-
-        // (2) Ask the FFI for its connection snapshot. Anything it knows
+        // Ask the FFI for its connection snapshot. Anything it knows
         // that the managed mirror missed (or anything that landed since
         // the Stop() pass above) gets a graceful disconnect.
         int count = 0;

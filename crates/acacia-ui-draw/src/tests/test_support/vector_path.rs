@@ -1,5 +1,4 @@
 use super::*;
-
 pub fn authored_path_repaints_after_attribute_changes_and_keeps_canvas_state() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }

@@ -67,7 +67,7 @@ pub(super) fn keyboard_target(
 #[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -94,7 +94,7 @@ pub(super) fn invoke_pointer(
 /// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.
 pub(super) fn invoke(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -197,7 +197,7 @@ pub(super) fn invoke(
 /// Publish the expansion changed by the shared tree input reducer.
 pub(super) fn tree_expansion(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
@@ -222,7 +222,7 @@ pub(super) fn tree_expansion(
 /// hold, which is the rule every payload with text follows.
 fn select_radio(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -250,7 +250,7 @@ fn select_radio(
 
 /// Publish a control's new numeric value.
 pub(super) fn push_number_changed(
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     source: UiActionSource,
     window: acacia_window::WindowId,

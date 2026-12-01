@@ -1,5 +1,4 @@
 use super::*;
-
 fn context<'a>(text: &'a str, bound: &'a str, target: &'a str) -> FieldContext<'a> {
     FieldContext {
         text,

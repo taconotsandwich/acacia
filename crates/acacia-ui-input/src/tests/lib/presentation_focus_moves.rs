@@ -94,7 +94,7 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
         "a press should record that a pointer seated focus"
     );
 
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     let landed = move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next);
     assert_eq!(focused(&world, canvas), Some(three));
     assert_eq!(

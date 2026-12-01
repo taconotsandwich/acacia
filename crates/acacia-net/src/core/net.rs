@@ -46,14 +46,8 @@ fn managed_play_start_admission() -> Result<UnmanagedPlayStartAdmission, NetErro
 /// command burst cannot make internal connection bookkeeping miss an event.
 pub const ENGINE_EVENT_QUEUE_CAPACITY: usize = 65_536;
 
-/// Maximum lifecycle events retained for destructive C-ABI polling. Overflow
-/// drops the oldest record deterministically and is reported by the FFI
-/// session-status snapshot for the current session generation.
-pub const FFI_EVENT_QUEUE_CAPACITY: usize = 1_024;
-
-/// Maximum UTF-8 bytes retained by the Rust lifecycle queues for one error,
-/// lost-connection, or authentication-rejection detail string. The FFI record
-/// applies its own smaller inline cap when encoding managed events.
+/// Maximum UTF-8 bytes retained by the lifecycle queues for one error,
+/// lost-connection, or authentication-rejection detail string.
 pub const NET_EVENT_DETAIL_CAPACITY: usize = 1_024;
 
 /// Opaque, copyable handle for a remote endpoint. The wire identifier is
@@ -126,6 +120,71 @@ pub enum NetEvent {
 }
 
 impl Event for NetEvent {}
+
+/// Stable wire discriminant for [`DisconnectReason`].
+pub const fn disconnect_reason_code(reason: &DisconnectReason) -> u8 {
+    match reason {
+        DisconnectReason::LocalClose => 0,
+        DisconnectReason::RemoteClose => 1,
+        DisconnectReason::Lost(_) => 2,
+        DisconnectReason::AuthRejected(_) => 3,
+    }
+}
+
+/// Publish one [`NetEvent`] into the unified [`acacia_events::EngineEventQueue`].
+pub fn publish_net_event_to_queue(queue: &mut acacia_events::EngineEventQueue, event: &NetEvent) {
+    use acacia_events::{EventDraft, EventId, EventPhase};
+    match event {
+        NetEvent::Connected { conn, addr } => {
+            let mut octets = [0u8; 16];
+            match addr {
+                SocketAddr::V4(v4) => {
+                    octets[10] = 0xff;
+                    octets[11] = 0xff;
+                    octets[12..16].copy_from_slice(&v4.ip().octets());
+                }
+                SocketAddr::V6(v6) => {
+                    octets.copy_from_slice(&v6.ip().octets());
+                }
+            }
+            let draft = EventDraft {
+                source_id: conn.0,
+                flags: 1,
+                u32_0: u32::from(addr.port()),
+                ..EventDraft::new(EventId::NET_CONNECTED, EventPhase::Start)
+            };
+            queue.push_with_arena(draft, |arena| arena.write_bytes(&octets));
+        }
+        NetEvent::Disconnected { conn, reason } => {
+            let detail = match reason {
+                DisconnectReason::LocalClose | DisconnectReason::RemoteClose => None,
+                DisconnectReason::Lost(s) | DisconnectReason::AuthRejected(s) => (!s.is_empty()).then_some(s.as_str()),
+            };
+            let draft = EventDraft {
+                source_id: conn.0,
+                flags: 1,
+                u32_0: u32::from(disconnect_reason_code(reason)),
+                ..EventDraft::new(EventId::NET_DISCONNECTED, EventPhase::End)
+            };
+            match detail {
+                Some(text) => queue.push_with_arena(draft, |arena| arena.write_str(text)),
+                None => queue.push(draft),
+            };
+        }
+        NetEvent::Error { conn, error } => {
+            let draft = EventDraft {
+                source_id: conn.map_or(0, |c| c.0),
+                flags: u32::from(conn.is_some()),
+                ..EventDraft::new(EventId::NET_ERROR, EventPhase::Cancel)
+            };
+            if error.is_empty() {
+                queue.push(draft);
+            } else {
+                queue.push_with_arena(draft, |arena| arena.write_str(error));
+            }
+        }
+    }
+}
 
 /// Runtime counters for the engine-facing network handle.
 ///

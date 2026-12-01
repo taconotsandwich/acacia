@@ -1,5 +1,4 @@
 use std::ops::Range;
-
 use swash::scale::outline::Outline;
 use swash::zeno::{Point, Vector, Verb};
 

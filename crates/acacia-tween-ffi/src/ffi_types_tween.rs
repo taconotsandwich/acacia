@@ -2,21 +2,6 @@
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTweenCompletedFfi {
-    pub tween_id_index: u32,
-    pub tween_id_generation: u32,
-    pub entity: u64,
-    pub callback_id: u64,
-    pub invoke: u8,
-    pub value_shape: u8,
-    pub value_x: f32,
-    pub value_y: f32,
-    pub value_z: f32,
-    pub value_w: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTweenStartFfi {
     pub entity_bits: u64,
     pub duration: f64,

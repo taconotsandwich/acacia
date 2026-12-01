@@ -106,10 +106,6 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
         groups.get(&ManagedLifecycleStage::LateUpdate),
     );
     app.schedule
-        .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "ScriptCollisionEvents3D");
-    app.schedule
-        .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "ScriptCollisionEvents2D");
-    app.schedule
         .configure_set_order(Phase::LateUpdate, FINISH_LATE, NET_REPLICATION_EMIT);
     app.schedule
         .configure_set_order(Phase::FixedUpdate, FINISH_FIXED, "AnimEvaluate");

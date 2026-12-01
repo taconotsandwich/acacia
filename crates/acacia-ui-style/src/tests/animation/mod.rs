@@ -1,6 +1,5 @@
-use crate::longhand_id;
-
 use super::*;
+use crate::longhand_id;
 
 /// The identifier of one canonical longhand, by CSS name.
 fn longhand(css_name: &str) -> UiPropertyId {

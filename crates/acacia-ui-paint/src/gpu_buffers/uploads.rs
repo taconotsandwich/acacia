@@ -1,5 +1,4 @@
 use super::*;
-
 impl UiGpuBuffers {
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {
         (index as u64 * u64::from(self.frame().view_stride)) as u32

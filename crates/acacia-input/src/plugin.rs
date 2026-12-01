@@ -160,6 +160,11 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     scheme_event_cursor: u64,
     #[cfg(feature = "action-maps")]
+    engine_scheme_cursor: u64,
+    published_device_frame: Option<u64>,
+    #[cfg(feature = "action-maps")]
+    published_action_frame: Option<u64>,
+    #[cfg(feature = "action-maps")]
     rebind_suppression: crate::rebind::suppression::RebindSuppression,
     physical: PhysicalDevices,
     layouts: crate::layout::LayoutTable,
@@ -232,6 +237,11 @@ impl InputResource {
             pending_rebind_finished: Vec::new(),
             #[cfg(feature = "action-maps")]
             scheme_event_cursor: 0,
+            #[cfg(feature = "action-maps")]
+            engine_scheme_cursor: 0,
+            published_device_frame: None,
+            #[cfg(feature = "action-maps")]
+            published_action_frame: None,
             #[cfg(feature = "action-maps")]
             rebind_suppression: crate::rebind::suppression::RebindSuppression::default(),
             physical: PhysicalDevices::default(),
@@ -351,6 +361,7 @@ impl Default for InputResource {
 mod action_mode;
 mod device_reads;
 mod drive;
+mod engine_events;
 mod event_processing;
 #[cfg(feature = "action-maps")]
 mod platform_users;
@@ -374,6 +385,7 @@ pub fn input_poll(
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
     time: acacia_ecs::system::param::Res<acacia_app::Time>,
     cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
+    mut engine_events: Option<acacia_ecs::system::param::ResMut<acacia_events::EngineEventQueue>>,
     (mut connected, mut disconnected): (EventWriter<DeviceConnectedEvent>, EventWriter<DeviceDisconnectedEvent>),
     #[cfg(feature = "action-maps")] (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
         EventWriter<InputUnpairedDeviceUse>,
@@ -391,7 +403,9 @@ pub fn input_poll(
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;
     }
-    // Publish a copy: managed dispatch independently consumes the pending batch.
+    if let Some(queue) = engine_events.as_deref_mut() {
+        input.publish_pending_engine_events(queue);
+    }
     for event in &input.pending_device_disconnected {
         disconnected.send_current(event.clone());
     }
@@ -417,10 +431,16 @@ pub fn input_poll(
             unpaired_uses.send_current(*event);
         }
         for event in input.pending_rebind_finished.drain(..) {
+            if let Some(queue) = engine_events.as_deref_mut() {
+                engine_events::push_rebind_finished(queue, &event);
+            }
             rebind_finished.send_current(event);
         }
         for state in input.users.iter_mut() {
             for event in state.rebind_operations.finished.drain(..) {
+                if let Some(queue) = engine_events.as_deref_mut() {
+                    engine_events::push_rebind_finished(queue, &event);
+                }
                 rebind_finished.send_current(event);
             }
         }

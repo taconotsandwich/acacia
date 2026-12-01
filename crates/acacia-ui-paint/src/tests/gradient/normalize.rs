@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn a_gradient_is_at_least_two_stops() {
     assert!(NormalizedGradient::normalize(linear(), &[]).is_none());

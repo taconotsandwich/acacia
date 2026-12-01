@@ -89,6 +89,7 @@ tracing = { workspace = true }
 linkme.workspace = true
 
 [dev-dependencies]
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-ui"] }
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }

@@ -1,5 +1,4 @@
 use super::*;
-
 fn color(value: Color) -> [f32; 4] {
     [value.r, value.g, value.b, value.a]
 }

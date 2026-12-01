@@ -1,6 +1,6 @@
+use acacia_ecs::Resource;
 use std::collections::HashMap;
 
-use acacia_ecs::Resource;
 use acacia_ui_api::UiImageSampler;
 
 use crate::clip::{ClipId, ClipTree};

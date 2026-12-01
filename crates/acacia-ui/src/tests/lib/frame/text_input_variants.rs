@@ -9,7 +9,8 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 fn action_count(world: &World, cursor: u64, kind: (UiEventId, UiEventPhase)) -> usize {
     world
-        .resource::<UiActionStream>()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor && record.event.what() == kind)
         .count()
@@ -18,7 +19,8 @@ fn action_count(world: &World, cursor: u64, kind: (UiEventId, UiEventPhase)) -> 
 /// How many changes of `property` were published from `cursor` on.
 fn change_count(world: &World, cursor: u64, property: UiPropertyId) -> usize {
     world
-        .resource::<UiActionStream>()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
         .filter(|record| record.event.changed() == Some(property))
@@ -59,7 +61,7 @@ fn password_concealment_keeps_source_caret_and_semantic_value_separate() {
 fn textarea_enter_edits_and_control_enter_submits_the_multiline_value() {
     let doc = variant_document(r#"<textarea id="f" data-action="save"></textarea>"#);
     let (mut world, entity, input) = field_holding(&doc, "first");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     tap_keys(&mut world, &[], &["Enter"]);
     type_key(&mut world, "second");
     assert_eq!(field_text(&world, entity, input), "first\nsecond");
@@ -100,7 +102,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
     tap_keys(&mut world, &[], &["End"]);
     type_key(&mut world, "junk");
     assert_eq!(field_text(&world, entity, input), "2");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     tap_keys(&mut world, &[], &["ArrowUp"]);
     assert_eq!(field_text(&world, entity, input), "2.5");
     assert_eq!(change_count(&world, cursor, UiPropertyId::VALUE), 1);
@@ -131,7 +133,7 @@ fn numeric_input_validates_drafts_steps_and_clamps_through_the_numeric_surface()
 fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
     let doc = variant_document(r#"<input id="f" type="search" data-action="search">"#);
     let (mut world, entity, input) = field_holding(&doc, "needle");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     tap_keys(&mut world, &[], &["Enter"]);
     assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 1);
     tap_keys(&mut world, &[], &["Escape"]);
@@ -149,7 +151,7 @@ fn search_clears_by_escape_or_its_derived_button_and_undo_restores_text() {
 fn escape_cancels_an_authored_field_without_submitting_or_clearing_its_draft() {
     let doc = variant_document(r#"<input id="f" data-action="edit">"#);
     let (mut world, entity, input) = field_holding(&doc, "draft");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     tap_keys(&mut world, &[], &["Escape"]);
     assert_eq!(field_text(&world, entity, input), "draft");
     assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::Cancel)), 1);

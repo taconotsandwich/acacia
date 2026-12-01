@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn scans_large_fixture_and_preserves_anchors() {
     check(None, HUD).expect("hud fixture is a valid authoring document");

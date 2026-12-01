@@ -5,6 +5,7 @@ pub mod binary_codec;
 pub mod clock;
 pub mod component;
 pub mod entity;
+pub mod events;
 pub mod find;
 pub mod hierarchy;
 pub mod name;

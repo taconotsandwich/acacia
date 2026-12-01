@@ -121,11 +121,7 @@ pub(super) fn create_shared() -> (Arc<RuntimeShared>, Receiver<NetCommand>) {
         #[cfg(any(feature = "script-bridge", feature = "script-replication"))]
         raw_inbox_budget: Arc::new(RawInboxBudget::default()),
         event_buffer: Mutex::new(VecDeque::new()),
-        #[cfg(feature = "script-bridge")]
-        ffi_event_buffer: Mutex::new(VecDeque::new()),
         engine_events_dropped: std::sync::atomic::AtomicU64::new(0),
-        #[cfg(feature = "script-bridge")]
-        ffi_events_dropped: std::sync::atomic::AtomicU64::new(0),
         stats: Mutex::new(NetStats::default()),
         session: Mutex::new(SessionStatus::default()),
         authoritative_client_id: AtomicU64::new(0),

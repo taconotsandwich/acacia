@@ -5,11 +5,10 @@ use crate::events::event::acacia_audio_event_is_runtime_owned;
 use crate::events::event::acacia_audio_event_release;
 use crate::events::event::acacia_audio_event_start;
 use crate::events::notices::acacia_audio_event_get_marker_name;
-use crate::events::notices::acacia_audio_poll_notices;
+use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_device::AudioNotice;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventCommand;
@@ -60,7 +59,7 @@ fn command(action: EventCommand) -> AudioEventDefinition {
 
 #[test]
 fn command_launched_programmer_remains_accessible_through_ffi_until_completion() {
-    use crate::ffi_types::FfiAudioNotice;
+    use acacia_events::EventId;
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut h = Harness::new(8);
@@ -77,49 +76,32 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
     h.events.release(source).unwrap();
     h.tick();
     let target = launched(&h, "dialogue");
-    assert!(
-        h.events
-            .drain_notices()
-            .any(|notice| matches!(notice, AudioNotice::ProgrammerRequest { event, .. } if event == target))
-    );
     let mut world = acacia_ecs::World::new();
     world.insert_resource(std::mem::replace(
         &mut h.events,
         AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
+    world.insert_resource(std::mem::replace(&mut h.queue, acacia_events::EngineEventQueue::new()));
     world.insert_resource(BeatClock::new(h.engine.clock_handle()));
-    let empty = FfiAudioNotice {
-        input_session: 0,
-        kind: 0,
-        instance: 0,
-        index: 0,
-        bar: 0,
-        beat: 0.0,
-        dsp_sample: 0,
-        sample_rate: 0,
-        position: 0.0,
-    };
-    let mut notices = [empty; 16];
     let mut reference = [0; 8];
-    let (count, copied) = enter_world(&mut world, |_| {
+    let (notices, copied) = enter_world(&mut world, |_| {
         assert_eq!(acacia_audio_event_is_runtime_owned(target.0), 1);
         assert_eq!(acacia_audio_event_is_released(target.0), 0);
         assert_eq!(acacia_audio_event_release(target.0), StatusCode::InvalidArgument);
         assert_eq!(acacia_audio_event_start(target.0, 0, 1), StatusCode::InvalidArgument);
-        // SAFETY: `notices` holds 16 writable notices and `reference` 8
-        // writable bytes.
+        // SAFETY: `reference` holds 8 writable bytes.
         unsafe {
             (
-                acacia_audio_poll_notices(notices.as_mut_ptr(), 16),
+                drain_audio_engine_events().0,
                 acacia_audio_event_get_asset_reference(target.0, reference.as_mut_ptr(), 8),
             )
         }
     })
     .expect("no world is bound");
     assert!(
-        notices[..count as usize]
+        notices
             .iter()
-            .any(|notice| notice.kind == 3 && notice.instance == target.0)
+            .any(|notice| notice.event_id == EventId::AUDIO_PROGRAMMER_REQUEST.0 && notice.u32_0 == target.0)
     );
     assert_eq!(copied, 8);
     assert_eq!(&reference, b"dialogue");
@@ -135,23 +117,22 @@ fn command_launched_programmer_remains_accessible_through_ffi_until_completion()
         &mut h.events,
         AudioEvents::new(&h.audio, 512, 0x6163_6163_6961).unwrap(),
     ));
+    world.insert_resource(std::mem::replace(&mut h.queue, acacia_events::EngineEventQueue::new()));
     let mut marker = [0; 3];
-    let (count, copied, owned) = enter_world(&mut world, |_| {
-        // SAFETY: `notices` holds 16 writable notices and `marker` 3
-        // writable bytes.
-        let (count, copied) = unsafe {
-            (
-                acacia_audio_poll_notices(notices.as_mut_ptr(), 16),
-                acacia_audio_event_get_marker_name(target.0, 0, marker.as_mut_ptr(), 3),
-            )
-        };
-        (count, copied, acacia_audio_event_is_runtime_owned(target.0))
+    let (notices, copied, owned) = enter_world(&mut world, |_| {
+        // SAFETY: `marker` holds 3 writable bytes.
+        let copied = unsafe { acacia_audio_event_get_marker_name(target.0, 0, marker.as_mut_ptr(), 3) };
+        (
+            drain_audio_engine_events().0,
+            copied,
+            acacia_audio_event_is_runtime_owned(target.0),
+        )
     })
     .expect("no world is bound");
     assert!(
-        notices[..count as usize]
+        notices
             .iter()
-            .any(|notice| notice.kind == 4 && notice.instance == target.0 && notice.index == 1)
+            .any(|n| n.event_id == EventId::AUDIO_EVENT_STOPPED.0 && n.u32_0 == target.0 && n.u32_1 == 1)
     );
     assert_eq!(copied, 3);
     assert_eq!(&marker, b"cue");

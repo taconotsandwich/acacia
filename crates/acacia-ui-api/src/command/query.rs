@@ -1,5 +1,4 @@
 use crate::{UiCollectionId, UiCollectionKey, UiCommandId, UiDocumentInstanceId, UiElementId, UiStringRef};
-
 crate::abi_record! {
     pub struct UiCommandCanvas {
         pub command: UiCommandId,

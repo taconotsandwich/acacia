@@ -25,7 +25,7 @@ use acacia_terrain_editor as _;
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
 };
-use acacia_ui_mount::{UiActionSource, UiActionStream, UiDocumentStore};
+use acacia_ui_mount::{UiActionQueueExt, UiActionSink, UiActionSource, UiDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
@@ -54,8 +54,9 @@ fn window_focus(app: &mut App, focused: bool) {
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
     let store = app.world.resource_mut::<UiDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
-    stream.begin_frame();
+    let mut queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    queue.begin_frame();
+    let mut stream = UiActionSink::new(&mut queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
@@ -85,9 +86,9 @@ fn finish_field(
     source: acacia_ui_mount::UiActionSource,
     key: acacia_ui_api::UiEventKey,
 ) {
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
+    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         entity,
         source,
         0,
@@ -343,9 +344,9 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
     assert!(!editor.thread.handle().read().snapshot.can_undo);
 
     let (canvas, source) = editor.control("point-corner");
-    let stream = editor.app.world.resource_mut::<UiActionStream>();
+    let mut stream = editor.app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         canvas,
         source,
         0,

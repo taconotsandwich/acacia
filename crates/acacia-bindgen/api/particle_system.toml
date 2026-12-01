@@ -87,39 +87,3 @@ fields = [
     { name = "int_value", type = "i32" },
     { name = "kind", type = "u8" },
 ]
-
-[[types]]
-name = "ParticleDeathEvent"
-kind = "struct"
-generate_ffi = true
-csharp_name = "FfiParticleDeathEvent"
-fields = [
-    { name = "emitter", type = "Entity" },
-    { name = "position", type = "Vec3" },
-    { name = "velocity", type = "Vec3" },
-    { name = "lifetime", type = "f32" },
-    { name = "dimension", type = "u8" },
-]
-
-[[types]]
-name = "ParticleCollisionEvent"
-kind = "struct"
-generate_ffi = true
-csharp_name = "FfiParticleCollisionEvent"
-fields = [
-    { name = "emitter", type = "Entity" },
-    { name = "collided_entity", type = "Entity" },
-    { name = "position", type = "Vec3" },
-    { name = "normal", type = "Vec3" },
-    { name = "dimension", type = "u8" },
-]
-
-[[types]]
-name = "ParticleSystemFinishedEvent"
-kind = "struct"
-generate_ffi = true
-csharp_name = "FfiParticleSystemFinishedEvent"
-fields = [
-    { name = "emitter", type = "Entity" },
-    { name = "dimension", type = "u8" },
-]

@@ -178,10 +178,6 @@ wire_enum! {
         Destroy = 5,
         RetireReferences = 6,
         PumpEvents = 7,
-        Collision3D = 8,
-        Trigger3D = 9,
-        Collision2D = 10,
-        Trigger2D = 11,
         EntityDestroyed = 12,
         BindAttachment = 13,
         ApplicationQuit = 14,
@@ -456,13 +452,6 @@ pub(super) fn validate_zero(bytes: &[u8], offset: usize, length: usize, field: &
 pub(super) fn validate_nonzero(value: u64, field: &'static str) -> WireResult<()> {
     if value == 0 {
         return Err(WireError::ZeroValue { field });
-    }
-    Ok(())
-}
-
-pub(super) fn validate_finite(value: f32, field: &'static str) -> WireResult<()> {
-    if !value.is_finite() {
-        return Err(WireError::InvalidSemantics(field));
     }
     Ok(())
 }

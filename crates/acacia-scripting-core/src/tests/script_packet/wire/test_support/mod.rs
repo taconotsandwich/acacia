@@ -100,6 +100,7 @@ where
     assert_eq!(R::decode(&bytes).unwrap(), record);
 }
 
+#[allow(dead_code)]
 pub(super) fn v1_round_trip<R>(record: R)
 where
     R: WireRecord + fmt::Debug + PartialEq,

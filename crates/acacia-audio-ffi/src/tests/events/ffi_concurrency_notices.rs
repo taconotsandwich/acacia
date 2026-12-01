@@ -1,13 +1,14 @@
-use crate::device::concurrency_notices::{
-    acacia_audio_concurrency_decision_get, acacia_audio_concurrency_decision_get_name,
-};
+use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::{AudioMemory, VoiceId};
-use acacia_audio_device::event::concurrency::MAX_POLLED_DECISIONS;
-use acacia_audio_device::{AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyPlayback};
-use acacia_audio_device::{ConcurrencyDecisionKind, ConcurrencyReason, ConcurrencyScope};
-use acacia_audio_event::AudioEvents;
+use acacia_audio_device::event::concurrency::SharedConcurrency;
+use acacia_audio_device::{
+    AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyPlayback, ConcurrencyReason,
+    ConcurrencyScope,
+};
 use acacia_audio_mixer::config::AudioConfig;
+use acacia_events::{ArenaReader, EngineEventQueue, EventId};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 
@@ -27,105 +28,53 @@ fn notice(index: usize) -> AudioNotice {
 }
 
 #[test]
-fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
+fn concurrency_decisions_encode_inline_and_drain_through_engine_events() {
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let audio = AudioState::new(sender, &AudioConfig::default());
+    let mut audio = AudioState::new(sender, &AudioConfig::default());
     let shared = audio.concurrency().clone();
     let memory = audio.memory();
-    let events = AudioEvents::new(&audio, 1, 0).unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
+    let count = MAX_PENDING_NOTICES.min(256);
+    {
+        let mut guard = shared.lock();
+        for index in 0..count {
+            guard.decisions.push(notice(index));
+        }
+    }
+    let mut queue = EngineEventQueue::new();
+    assert_eq!(audio.flush_concurrency_to_engine_queue(&mut queue), count);
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(audio);
-    world.insert_resource(events);
-    let baseline = memory.usage(None).reserved_bytes;
-    let sentinel = FfiAudioNotice {
-        kind: 255,
-        input_session: 0,
-        instance: 0,
-        index: u32::MAX,
-        bar: 0,
-        beat: 0.0,
-        dsp_sample: 0,
-        sample_rate: 0,
-        position: 0.0,
-    };
-    let mut output = vec![sentinel; MAX_POLLED_DECISIONS + 1];
-    enter_world(&mut world, |scope| {
-        // Initialize generic World/FFI lookup bookkeeping with no queued audio
-        // payloads. This cannot grow or warm the decision storage under test.
-        // SAFETY: `output` holds at least one writable notice.
-        let polled = unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
-        assert_eq!(polled, 0);
-        for _ in 0..2 {
-            memory.set_limit(None, u64::MAX).unwrap();
-            let mut name_bytes = 0_u64;
-            for index in 0..MAX_POLLED_DECISIONS {
-                let notice = notice(index);
-                let AudioNotice::ConcurrencyDecision(decision) = &notice else {
-                    unreachable!()
-                };
-                name_bytes += decision.name.capacity() as u64;
-                if index < MAX_POLLED_DECISIONS / 2 {
-                    scope.with_mut(|world| {
-                        world.resource_mut::<AudioEvents>().push_managed_notice(notice);
-                    });
-                } else {
-                    shared.lock().decisions.push_managed(notice);
-                }
-            }
-            memory.set_limit(None, memory.usage(None).reserved_bytes).unwrap();
-            let capacity = output.len() as i32;
-            let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                // SAFETY: `output` holds `capacity` writable notices.
-                let polled =
-                    unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), capacity) };
-                assert_eq!(polled, MAX_POLLED_DECISIONS as i32);
-            });
-            assert_eq!(measured.allocations, 0, "{measured:?}");
-            assert_eq!(output[MAX_POLLED_DECISIONS].kind, 255);
-            for (index, notice) in output[..MAX_POLLED_DECISIONS].iter().enumerate() {
-                assert_eq!((notice.kind, notice.index), (12, index as u32));
-                assert_eq!(notice.dsp_sample, index as u64);
-            }
-            let mut value = FfiAudioConcurrencyDecision {
-                owner: u64::MAX,
-                dsp_sample: 0,
-                sample_rate: 0,
-                playback: 0,
-                replacement: 0,
-                playback_kind: 0,
-                replacement_kind: 0,
-                kind: 0,
-                scope: 0,
-                reason: 0,
-                rule: 0,
-            };
-            let mut name = [0; 64];
-            for index in [0, MAX_POLLED_DECISIONS / 2, MAX_POLLED_DECISIONS - 1] {
-                assert_eq!(
-                    acacia_audio_concurrency_decision_get(index as u32, Out::from(&mut value)),
-                    StatusCode::Ok
-                );
-                assert_eq!(value.owner, index as u64);
-                // SAFETY: `name` is writable for the 64 bytes passed with it.
-                let length = unsafe { acacia_audio_concurrency_decision_get_name(index as u32, name.as_mut_ptr(), 64) };
-                assert_eq!(&name[..length as usize], format!("voice-{index}-聲").as_bytes());
-            }
-            assert_eq!(memory.usage(None).reserved_bytes, baseline + name_bytes);
+    world.insert_resource(queue);
+    enter_world(&mut world, |_| {
+        let (events, arena) = drain_audio_engine_events();
+        assert_eq!(events.len(), count);
+        for (index, evt) in events.iter().enumerate() {
+            assert_eq!(evt.event_id, EventId::AUDIO_CONCURRENCY_DECISION.0);
+            assert_eq!(evt.source_id, index as u64);
+            assert_eq!(evt.u64_aux, index as u64);
+            let s = evt.payload_offset as usize;
+            let e = s + evt.payload_len as usize;
+            let mut r = ArenaReader::new(&arena[s..e]);
+            assert_eq!(r.read_u8(), Some(ConcurrencyDecisionKind::Rejected as u8));
+            assert_eq!(r.read_u8(), Some(1)); // Voice
+            assert_eq!(r.read_u8(), Some(255)); // None
+            assert_eq!(r.read_u8(), Some(ConcurrencyScope::Group as u8));
+            assert_eq!(r.read_u8(), Some(ConcurrencyReason::CountLimit as u8));
+            assert_eq!(r.read_u8(), Some(255)); // None rule
+            assert_eq!(r.read_str(), Some(format!("voice-{index}-聲").as_str()));
         }
-        // SAFETY: `output` holds at least one writable notice.
-        let polled = unsafe { crate::events::notices::acacia_audio_poll_notices(output.as_mut_ptr(), 1) };
-        assert_eq!(polled, 0);
+        assert!(drain_audio_engine_events().0.is_empty());
     })
     .expect("no world is bound");
-    assert_eq!(shared.lock().polled_decisions.len(), 0);
-    assert_eq!(memory.usage(None).reserved_bytes, baseline);
     drop(world);
     drop(shared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
 #[test]
-fn refused_polling_storage_releases_earlier_controller_admission() {
+fn refused_concurrency_storage_releases_earlier_controller_admission() {
     let memory = AudioMemory::default();
     let clock = Arc::new(DspClock::new(48_000));
     let shared = SharedConcurrency::new(clock.clone(), &memory).unwrap();
@@ -144,9 +93,3 @@ fn refused_polling_storage_releases_earlier_controller_admission() {
     drop(shared);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
-
-use crate::ffi_types::FfiAudioConcurrencyDecision;
-use crate::ffi_types::FfiAudioNotice;
-use acacia_audio_device::event::concurrency::SharedConcurrency;
-use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;

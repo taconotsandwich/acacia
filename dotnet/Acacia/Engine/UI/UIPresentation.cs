@@ -199,18 +199,9 @@ public sealed partial class UiPresentation
             UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, (uint)property);
         }).Success;
 
-    public unsafe UiActionBatch ReadActions(UiActionCursor cursor)
+    public UiActionBatch ReadActions(UiActionCursor cursor)
     {
         EnsurePresented();
-        int probe = NativeMethods.acacia_ui_presentation_actions_read(_canvas.Inner, cursor.Value, 0, 0);
-        if (probe >= -1) throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions"));
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(-probe);
-        try {
-            fixed (byte* bytes = buffer) {
-                int written = NativeMethods.acacia_ui_presentation_actions_read(_canvas.Inner, cursor.Value, (nint)bytes, buffer.Length);
-                if (written < 0) throw new InvalidOperationException(NativeErrors.Describe("Failed to read UI actions"));
-                return UiActionBatch.Decode(buffer.AsSpan(0, written));
-            }
-        } finally { ArrayPool<byte>.Shared.Return(buffer); }
+        return EngineEventDispatcher.ReadUiActions(_canvas.Inner.Bits, cursor);
     }
 }

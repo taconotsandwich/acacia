@@ -96,6 +96,7 @@ acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 glam.workspace              = true
 serde_json.workspace        = true

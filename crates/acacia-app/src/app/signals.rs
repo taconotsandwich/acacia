@@ -1,4 +1,4 @@
-use acacia_ecs::{Resource, World};
+use acacia_ecs::{Event, Resource, World};
 
 use super::AppExit;
 
@@ -41,6 +41,20 @@ pub enum ApplicationSignal {
     /// Exit has been requested; the app is still live but is about to tear down.
     Quit,
 }
+
+/// ECS event emitted once when application exit is requested.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ApplicationQuitEvent;
+
+impl Event for ApplicationQuitEvent {}
+
+/// ECS event emitted when the application transitions between focused and unfocused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ApplicationFocusEvent {
+    pub focused: bool,
+}
+
+impl Event for ApplicationFocusEvent {}
 
 /// Turns the level-triggered state above ([`ApplicationFocus`], [`AppExit`])
 /// into the edges an observer has not seen yet.
@@ -96,5 +110,53 @@ impl ApplicationSignalCursor {
             .is_some_and(|focus| focus.focused());
         let exit_requested = world.get_resource::<AppExit>().is_some_and(|exit| exit.is_requested());
         self.poll(focused, exit_requested)
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct AppEventSignalCursor(ApplicationSignalCursor);
+
+impl Resource for AppEventSignalCursor {}
+
+pub(crate) fn publish_signal_events(world: &mut World) {
+    let focused = world
+        .get_resource::<ApplicationFocus>()
+        .is_some_and(|focus| focus.focused());
+    let exit_requested = world.get_resource::<AppExit>().is_some_and(|exit| exit.is_requested());
+    let signals = {
+        let Some(cursor) = world.get_resource_mut::<AppEventSignalCursor>() else {
+            return;
+        };
+        cursor.0.poll(focused, exit_requested)
+    };
+    for signal in signals.into_iter().flatten() {
+        match signal {
+            ApplicationSignal::FocusGained => {
+                world.send_event(ApplicationFocusEvent { focused: true });
+            }
+            ApplicationSignal::FocusLost => {
+                world.send_event(ApplicationFocusEvent { focused: false });
+            }
+            ApplicationSignal::Quit => {
+                world.send_event(ApplicationQuitEvent);
+            }
+        }
+        if let Some(queue) = world.get_resource_mut::<acacia_events::EngineEventQueue>() {
+            let mut draft = match signal {
+                ApplicationSignal::FocusGained => acacia_events::EventDraft::new(
+                    acacia_events::EventId::APP_FOCUS_GAINED,
+                    acacia_events::EventPhase::Start,
+                ),
+                ApplicationSignal::FocusLost => acacia_events::EventDraft::new(
+                    acacia_events::EventId::APP_FOCUS_LOST,
+                    acacia_events::EventPhase::End,
+                ),
+                ApplicationSignal::Quit => {
+                    acacia_events::EventDraft::new(acacia_events::EventId::APP_QUIT, acacia_events::EventPhase::End)
+                }
+            };
+            draft.u32_0 = u32::from(!matches!(signal, ApplicationSignal::FocusLost));
+            queue.push(draft);
+        }
     }
 }

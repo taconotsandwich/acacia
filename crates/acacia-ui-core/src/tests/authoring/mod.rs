@@ -1,10 +1,9 @@
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation, UiEventId};
-
 use crate::authoring::{
     CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, core_authoring_fragment,
     is_author_data_attribute,
 };
 use crate::compiled::binding_attributes;
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation, UiEventId};
 
 fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
     core_authoring_fragment()

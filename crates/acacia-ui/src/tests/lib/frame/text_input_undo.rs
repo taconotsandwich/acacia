@@ -21,7 +21,7 @@ fn redo(world: &mut World) {
 #[test]
 fn a_run_of_typing_steps_back_in_one_press_and_forward_again() {
     let (mut world, entity, input) = field_holding(SELECTION_DOC, "");
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     type_key(&mut world, "a");
     type_key(&mut world, "b");
     type_key(&mut world, "c");

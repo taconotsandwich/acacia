@@ -7,8 +7,9 @@ use acacia_ecs::World;
 use acacia_ui_api as api;
 use acacia_ui_script::{UiPresentationProxy, apply_presentation_messages};
 use {
+    acacia_events::EngineEventQueue,
     acacia_ui_api::{UiElementId, UiEventId, UiEventPhase},
-    acacia_ui_mount::{UiActionStream, UiDocumentStore},
+    acacia_ui_mount::{UiActionQueueExt, UiDocumentStore},
 };
 
 use crate::presentation::forward_presentation;
@@ -102,7 +103,7 @@ const PANEL: &str = concat!(
 fn shell(handle: &SessionHandle) -> (World, Entity) {
     let mut world = World::new();
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(EngineEventQueue::new());
     let canvas = world.spawn();
     world.resource_mut::<UiDocumentStore>().insert(
         canvas,
@@ -173,7 +174,7 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
         pressure: acacia_ui_api::UiUnitScalar::ZERO,
         click_count: 1,
     };
-    assert!(world.resource_mut::<UiActionStream>().push(
+    assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UiActionSource {
             node: 0,
@@ -298,7 +299,10 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
         .flatten()
         .expect("the session thread reads the canvas's actions");
 
-    let owner = shell.resource::<UiActionStream>().read(start, Some(canvas)).unwrap();
+    let owner = shell
+        .resource::<EngineEventQueue>()
+        .read_ui_actions(start, Some(canvas))
+        .unwrap();
     assert_eq!(read, owner, "it reads what the shell's world answers");
     let message = acacia_ui_api::UiMessage::parse(&read).unwrap();
     let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();

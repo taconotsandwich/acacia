@@ -2,12 +2,6 @@ using System.Runtime.InteropServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
 using Acacia.Engine.Networking;
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-using Acacia.Engine.Particles;
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-using Acacia.Engine.Video;
-#endif
 
 namespace Acacia.Engine;
 
@@ -16,24 +10,14 @@ public static partial class ScriptBridge
     public static void InvokeSwapEvents()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
-        InputDeviceEventDispatcher.DrainAndDispatch();
-        // Capture the prior frame before callbacks can enqueue new changes.
-        SchemeChangedDispatcher.DrainAndDispatch();
-        InputRebindDispatcher.DrainAndDispatch();
         InputProviderRuntime.DispatchMaps();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-        AudioEventDispatcher.DrainAndDispatch();
+        AudioEventDispatcher.ReleaseAbandonedInstances();
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-        ParticleEventDispatcher.DrainAndDispatch();
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-        VideoEvents.DrainAndDispatch();
-#endif
-        Events.Swap();
+        EngineEventDispatcher.DrainAndDispatchAll();
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
-        InputCallbackDispatcher.DrainAndDispatch();
+        InputRebindDispatcher.DrainAndDispatch();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         NetPump.Tick();
@@ -43,10 +27,6 @@ public static partial class ScriptBridge
         Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
 #endif
         ContinuationScheduler.Tick();
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-        if (Tweening.TweenCallbackRegistry.LiveCount != 0)
-            Tweening.TweenPlugin.DrainQueuedCompletions();
-#endif
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT

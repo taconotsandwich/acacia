@@ -1,7 +1,8 @@
 use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_events::EngineEventQueue;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
-use acacia_tween::{CompletionQueueFfi, TweenClip, TweenPlugin, TweenTarget};
+use acacia_tween::{TweenClip, TweenPlugin, TweenTarget};
 use acacia_tween_ffi as ffi;
 use glam::Vec3;
 
@@ -101,11 +102,7 @@ impl Fixture {
         .unwrap();
         assert_eq!(result, StatusCode::Ok);
         TweenPlugin::drain_callbacks(&mut self.world);
-        self.world
-            .get_resource_mut::<CompletionQueueFfi>()
-            .unwrap()
-            .pending
-            .clear();
+        self.world.get_resource_mut::<EngineEventQueue>().unwrap().clear();
     }
 }
 impl Drop for Fixture {

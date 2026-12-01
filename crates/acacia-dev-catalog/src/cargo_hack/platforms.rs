@@ -183,6 +183,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-derive"
         | "acacia-dylib"
         | "acacia-ecs"
+        | "acacia-events"
         | "acacia-engine-identity"
         | "acacia-environment"
         | "acacia-environment3d-ffi"

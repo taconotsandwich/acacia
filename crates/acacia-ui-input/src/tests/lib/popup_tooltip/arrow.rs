@@ -1,5 +1,4 @@
 use super::*;
-
 fn aligned_tooltip(alignment: &str, left: f32) -> (World, acacia_core::Entity) {
     let content = tip(
         "aligned-tip",

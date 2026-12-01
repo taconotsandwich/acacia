@@ -6,11 +6,12 @@ use acacia_ui_script::{
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
+    acacia_events::EngineEventQueue,
     acacia_ui_api::{
         UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCommandError, UiElementId, UiEventId, UiEventPhase,
         UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
     },
-    acacia_ui_mount::{UiActionStream, UiDocumentStore},
+    acacia_ui_mount::{UiActionQueueExt, UiDocumentStore},
 };
 
 #[path = "fixtures/ui/mod.rs"]
@@ -46,7 +47,7 @@ fn author_on_new(app: &mut App, script: &str) {
 /// script surface, at the phases it installs them at.
 fn install_presentation_surface(app: &mut App) {
     app.add_resource(UiDocumentStore::new());
-    app.add_resource(UiActionStream::new());
+    app.add_resource(EngineEventQueue::new());
     app.add_resource(UiPresentationCommands::new());
     app.add_resource(UiPresentationSnapshot::new());
     app.add_resource(UiScriptActionCursor::new());
@@ -61,10 +62,10 @@ fn install_presentation_surface(app: &mut App) {
 fn push_click(app: &mut App) {
     let stream = app
         .world
-        .get_resource_mut::<UiActionStream>()
+        .get_resource_mut::<EngineEventQueue>()
         .expect("the stream was installed above");
     stream.begin_frame();
-    let pushed = stream.push(
+    let pushed = stream.push_ui_action(
         Entity::new(1, 1),
         acacia_ui_mount::UiActionSource {
             node: 0,
@@ -162,9 +163,9 @@ fn a_linked_script_drives_the_presentation_surface() {
 
     let frame = app
         .world
-        .get_resource::<UiActionStream>()
+        .get_resource::<EngineEventQueue>()
         .expect("the stream is still installed")
-        .frame();
+        .ui_frame();
 
     app.update();
 

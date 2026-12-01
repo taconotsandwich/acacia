@@ -130,9 +130,10 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     assert_eq!(rows(&app, canvas, "debugger").len(), 3);
     show(&mut app, "log");
     let toggle = source(&app, canvas, "log-info");
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
+    use acacia_ui_mount::UiActionQueueExt;
+    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         canvas,
         toggle,
         0,

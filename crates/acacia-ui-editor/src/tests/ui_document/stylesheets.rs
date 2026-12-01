@@ -1,11 +1,10 @@
-use acacia_ui_style::parse_stylesheet;
-
 use super::MARKUP;
 use crate::ui_document::{
     UiStyleSourceKind, UiStylesheetSource, css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
     insert_embedded_style_block, resolve_element_style_properties, set_inline_style_property, set_stylesheet_property,
     stylesheet_rules, ui_source,
 };
+use acacia_ui_style::parse_stylesheet;
 
 #[test]
 fn reads_linked_stylesheet_hrefs() {

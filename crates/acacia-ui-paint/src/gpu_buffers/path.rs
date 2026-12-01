@@ -1,6 +1,5 @@
-use acacia_gpu::{GpuDevice, GpuError, api};
-
 use crate::{UiPathVertex, UiPipelineRes};
+use acacia_gpu::{GpuDevice, GpuError, api};
 
 #[derive(Default)]
 pub struct UiPathGpuBuffer {

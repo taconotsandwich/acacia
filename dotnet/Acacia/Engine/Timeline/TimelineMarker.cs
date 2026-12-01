@@ -50,6 +50,9 @@ public sealed class TimelineMarker
     public IReadOnlyDictionary<string, string> Payload => _payloadView;
 }
 
+/// <summary>Event emitted when a timeline finishes finite playback.</summary>
+public readonly record struct TimelineFinishedEvent(Node? Entity, AssetId Timeline);
+
 /// <summary>Marker event emitted by <see cref="TimelinePlayer"/>.</summary>
 public readonly record struct TimelineMarkerEvent(
     TimelineMarkerId Id,

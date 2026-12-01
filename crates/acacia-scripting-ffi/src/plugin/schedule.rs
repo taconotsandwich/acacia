@@ -5,12 +5,7 @@ use acacia_script_time::time::install_script_time;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::script_packet::ScriptDispatchControl;
 
-use crate::ffi::collision_events::{
-    dispatch_collision_events_2d, dispatch_collision_events_3d, dispatch_trigger_events_2d, dispatch_trigger_events_3d,
-};
-use crate::systems::{
-    run_script_dispatch_scope, script_active_transitions, script_application_signal, script_swap_events,
-};
+use crate::systems::{script_active_transitions, script_application_signal, script_swap_events};
 
 pub(super) fn install_script_schedule(app: &mut App) {
     // The script clock. Shared with the native Rust-script host rather than owned
@@ -43,11 +38,6 @@ pub(super) fn install_script_schedule(app: &mut App) {
         if let Some(install) = hook.after_signals {
             install(app);
         }
-    }
-
-    if crate::ffi::collision_events::dispatch::has_registered_dispatch() {
-        install_collision_event_dispatch(app);
-        configure_collision_event_dispatch_order(app);
     }
 }
 
@@ -103,41 +93,6 @@ pub(super) fn configure_network_schedule_order(app: &mut App) {
         "acacia::managed::late::finish",
         "net_replication_emit",
     );
-}
-
-fn install_collision_event_dispatch(app: &mut App) {
-    app.add_exclusive_system_to_set(
-        Phase::FixedUpdate,
-        "ScriptCollisionEvents3D",
-        |world: &mut acacia_ecs::world::World| {
-            run_script_dispatch_scope(world, |world| {
-                dispatch_collision_events_3d(world);
-                dispatch_trigger_events_3d(world);
-            });
-        },
-    );
-
-    app.add_exclusive_system_to_set(
-        Phase::FixedUpdate,
-        "ScriptCollisionEvents2D",
-        |world: &mut acacia_ecs::world::World| {
-            run_script_dispatch_scope(world, |world| {
-                dispatch_collision_events_2d(world);
-                dispatch_trigger_events_2d(world);
-            });
-        },
-    );
-}
-
-fn configure_collision_event_dispatch_order(app: &mut App) {
-    app.schedule
-        .configure_set_order(Phase::FixedUpdate, "PhysicsWriteback3D", "ScriptCollisionEvents3D");
-    app.schedule
-        .configure_set_order(Phase::FixedUpdate, "PhysicsWriteback2D", "ScriptCollisionEvents2D");
-    app.schedule
-        .configure_set_order(Phase::FixedUpdate, "ScriptCollisionEvents3D", "PhysicsPublishEvents3D");
-    app.schedule
-        .configure_set_order(Phase::FixedUpdate, "ScriptCollisionEvents2D", "PhysicsPublishEvents2D");
 }
 
 #[cfg(test)]

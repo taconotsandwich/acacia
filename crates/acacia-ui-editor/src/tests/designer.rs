@@ -1,5 +1,4 @@
 use super::*;
-
 fn element(id: &str, rect: [f32; 4]) -> DesignerElement {
     DesignerElement {
         id: id.to_string(),

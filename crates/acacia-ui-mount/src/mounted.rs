@@ -265,7 +265,7 @@ pub struct MountedUiInstance {
     /// Transition and animation events owed to the action stream, published
     /// by the frame's animation and transition passes. Only an element
     /// something listens to owes one.
-    pub(crate) motion_events: Vec<(crate::action_stream::UiActionSource, UiEventKey)>,
+    pub(crate) motion_events: Vec<(crate::action_events::UiActionSource, UiEventKey)>,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
     /// The popups this instance is projecting: the authored subgraphs it is

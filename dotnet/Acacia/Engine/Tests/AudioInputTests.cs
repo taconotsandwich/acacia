@@ -170,7 +170,7 @@ public class AudioInputTests
         int firstLosses = 0, secondLosses = 0;
         using var left = first.OnDeviceLost(() => firstLosses++);
         using var right = second.OnDeviceLost(() => secondLosses++);
-        AudioEventDispatcher.DispatchNative(new FfiAudioNotice[] { new() { Kind = 7, InputSession = 42 } }, (_, _) => "");
+        EngineEventDispatcher.DispatchRecord(new FfiEngineEvent { EventId = EngineEventId.AudioInputDeviceLost, Phase = (byte)EngineEventPhase.End, SourceId = 42 }, ReadOnlySpan<byte>.Empty);
         Assert.Equal(0, firstLosses);
         Assert.Equal(1, secondLosses);
         Assert.Throws<InvalidOperationException>(first.Dispose);

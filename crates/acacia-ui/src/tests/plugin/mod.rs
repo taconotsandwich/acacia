@@ -8,10 +8,10 @@ use acacia_ui_api::{
     UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionPayloadData, UiEventId, UiEventPhase,
     UiMessage, UiOptionValue,
 };
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::action_stream::UiActionStream;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
 mod commands;
@@ -98,8 +98,8 @@ fn action_probe_app() -> (App, Entity) {
     app.add_plugin(UiPlugin);
     app.add_exclusive_system(Phase::Update, |world: &mut World| {
         let kinds = world
-            .resource::<UiActionStream>()
-            .current_frame_actions()
+            .resource::<acacia_events::EngineEventQueue>()
+            .current_frame_ui_actions()
             .iter()
             .map(|record| record.event.what())
             .collect::<Vec<_>>();
@@ -183,14 +183,15 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
         .dom()
         .query_selector("#hit")
         .expect("the action element should resolve");
-    let stream = app.world.resource::<UiActionStream>();
-    let click = stream
+    let stream = app.world.resource::<acacia_events::EngineEventQueue>();
+    let actions = stream.ui_actions();
+    let click = actions
         .iter()
         .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .expect("the click must still be readable after the frame's Update");
     assert_eq!(click.canvas, canvas);
     assert_eq!(click.node, hit);
-    let command = stream
+    let command = actions
         .iter()
         .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .expect("the authored data-action must publish its own command");
@@ -231,11 +232,12 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
     let (mut app, canvas) = action_probe_app();
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let cursor = app.world.resource::<UiActionStream>().next_cursor();
-    let mount_frame = app.world.resource::<UiActionStream>().frame();
+    let cursor = app.world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    let mount_frame = app.world.resource::<acacia_events::EngineEventQueue>().frame();
     let mounted = app
         .world
-        .resource::<UiActionStream>()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Mount, UiEventPhase::Start))
         .count();
@@ -246,10 +248,13 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
     assert!(app.world.resource::<UpdateActionProbe>().frames[0].is_empty());
 
     app.run_frame(FrameExecution::UpdateOnly);
-    let stream = app.world.resource::<UiActionStream>();
-    assert!(stream.frame() > mount_frame, "a new frame is open by the second Update");
+    let stream = app.world.resource::<acacia_events::EngineEventQueue>();
+    assert!(
+        stream.ui_frame() > mount_frame,
+        "a new frame is open by the second Update"
+    );
     let bytes = stream
-        .read(UiActionCursor::new(0), Some(canvas))
+        .read_ui_actions(UiActionCursor::new(0), Some(canvas))
         .expect("a cursor inside the retained window reads");
     let message = UiMessage::parse(&bytes).expect("the batch is a well-formed message");
     let batch = message.root::<UiActionBatch>().expect("the root is an action batch");

@@ -1,5 +1,4 @@
 use crate::{UiCollectionKey, UiCommandId, UiElementId, UiStringRef};
-
 crate::abi_record! {
     /// Focus a template-local element by full record key, materializing it if needed.
     pub struct UiCommandCollectionFocus {

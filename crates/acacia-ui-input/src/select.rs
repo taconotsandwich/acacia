@@ -7,7 +7,7 @@ use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 
 pub(super) fn invoke(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: acacia_ui_api::UiActionModifiers,
     target: u32,
@@ -54,7 +54,7 @@ pub(super) fn invoke(
 
 fn open(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -72,7 +72,7 @@ fn open(
 /// Enter commits it, and Escape or click-away cancels without changing selection.
 pub(super) fn keyboard(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     keyboard: &super::frame::KeyboardFrame,
     now: f64,
@@ -213,7 +213,7 @@ pub(super) fn keyboard(
 
 fn changed(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,

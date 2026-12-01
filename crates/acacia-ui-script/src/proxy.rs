@@ -34,7 +34,14 @@ mod forward;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
+use std::mem::MaybeUninit;
 use std::rc::Rc;
+
+use acacia_events::{
+    BATCH_STATUS_CURSOR_OVERRUN, BATCH_STATUS_INSUFFICIENT_BUFFER, BATCH_STATUS_INVALID_CURSOR, EventBlock,
+    EventDrainQuery, FfiEngineEvent, FfiEngineEventBatchInfo, entity_to_u64,
+};
+use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
 
 use acacia_core::Entity;
 use acacia_ui_api::{
@@ -48,7 +55,7 @@ pub use forward::{UiPresentationForward, UiPresentationForwarder};
 use super::action::UiActionEvent;
 use super::arena::UiMessageArena;
 use super::value::arena_text;
-use acacia_ui_mount::action_stream::read::{UiActionWindow, action_batch};
+use acacia_ui_mount::action_events::{UiActionWindow, action_batch, encode_ui_event_for_engine_arena};
 
 /// The presentation surface of canvases whose world runs on another thread.
 ///
@@ -117,20 +124,43 @@ thread_local! {
 
 /// Keeps a proxy bound to the current thread; dropping it restores whatever
 /// was bound before.
-pub struct UiPresentationProxyBinding(Option<UiPresentationProxy>);
+pub struct UiPresentationProxyBinding {
+    previous_proxy: Option<UiPresentationProxy>,
+    previous_event_reader: Option<ThreadEventProxyReader>,
+}
 
 impl Drop for UiPresentationProxyBinding {
     fn drop(&mut self) {
-        let previous = self.0.take();
+        let previous = self.previous_proxy.take();
         BOUND.with(|bound| *bound.borrow_mut() = previous);
+        set_thread_event_proxy(self.previous_event_reader.take());
     }
+}
+
+fn read_bound_proxy_events(
+    query: EventDrainQuery,
+    out_events: &mut [MaybeUninit<FfiEngineEvent>],
+    out_arena: &mut [MaybeUninit<u8>],
+) -> Option<FfiEngineEventBatchInfo> {
+    UiPresentationProxy::bound().map(|proxy| {
+        proxy
+            .0
+            .borrow()
+            .actions
+            .read_engine_events(query, out_events, out_arena)
+    })
 }
 
 impl UiPresentationProxy {
     /// Have the presentation surface reach this proxy from the current thread
     /// for as long as the binding lives, wherever no world is entered.
     pub fn bind(&self) -> UiPresentationProxyBinding {
-        UiPresentationProxyBinding(BOUND.with(|bound| bound.replace(Some(self.clone()))))
+        let previous_proxy = BOUND.with(|bound| bound.replace(Some(self.clone())));
+        let previous_event_reader = set_thread_event_proxy(Some(read_bound_proxy_events));
+        UiPresentationProxyBinding {
+            previous_proxy,
+            previous_event_reader,
+        }
     }
 
     /// The proxy bound to the current thread, if any.
@@ -319,5 +349,142 @@ impl ForwardedActions {
                 .iter()
                 .map(|event| (event.canvas, &event.action, event.arena())),
         )
+    }
+
+    fn read_engine_events(
+        &self,
+        query: EventDrainQuery,
+        out_events: &mut [MaybeUninit<FfiEngineEvent>],
+        out_arena: &mut [MaybeUninit<u8>],
+    ) -> FfiEngineEventBatchInfo {
+        if query.cursor > self.window.next {
+            return FfiEngineEventBatchInfo {
+                first_cursor: self.window.next,
+                next_cursor: self.window.next,
+                oldest_available: self.window.oldest,
+                oldest_frame: self.window.oldest_frame,
+                read_count: 0,
+                total_available: 0,
+                arena_written: 0,
+                status_flags: BATCH_STATUS_INVALID_CURSOR,
+            };
+        }
+        if query.cursor < self.window.oldest {
+            return FfiEngineEventBatchInfo {
+                first_cursor: self.window.oldest,
+                next_cursor: self.window.next,
+                oldest_available: self.window.oldest,
+                oldest_frame: self.window.oldest_frame,
+                read_count: 0,
+                total_available: 0,
+                arena_written: 0,
+                status_flags: BATCH_STATUS_CURSOR_OVERRUN,
+            };
+        }
+
+        let mut total_available = 0u32;
+        let mut total_arena_needed = 0u32;
+        let mut read_count = 0usize;
+        let mut arena_written = 0usize;
+        let mut first_cursor = query.cursor;
+        let mut last_seq = None;
+        let mut blocked = false;
+
+        if (query.domain_mask & EventBlock::UI_MASK) != 0 {
+            for event in &self.events {
+                if event.sequence() < query.cursor {
+                    continue;
+                }
+                let entity_bits = entity_to_u64(event.canvas);
+                if query.entity_filter != 0 && entity_bits != query.entity_filter {
+                    continue;
+                }
+                let Some((draft, payload)) =
+                    encode_ui_event_for_engine_arena(event.canvas, 0, &event.action, event.arena())
+                else {
+                    continue;
+                };
+                total_available = total_available.saturating_add(1);
+                total_arena_needed = total_arena_needed.saturating_add(payload.len() as u32);
+                if blocked {
+                    continue;
+                }
+                let can_fit_event = read_count < out_events.len();
+                let can_fit_arena = arena_written
+                    .checked_add(payload.len())
+                    .is_some_and(|end| end <= out_arena.len());
+                if !can_fit_event || !can_fit_arena {
+                    blocked = true;
+                    continue;
+                }
+                for (dst, &byte) in out_arena[arena_written..arena_written + payload.len()]
+                    .iter_mut()
+                    .zip(&payload)
+                {
+                    dst.write(byte);
+                }
+                let shape = acacia_events::lookup_event_row(draft.id, draft.phase)
+                    .map_or(acacia_events::ValueShape::List as u8, |row| row.shape as u8);
+                let out_record = FfiEngineEvent {
+                    source_entity: entity_bits,
+                    target_entity: 0,
+                    sequence: event.sequence(),
+                    frame: event.frame(),
+                    source_id: draft.source_id,
+                    target_id: draft.target_id,
+                    subject_u64: draft.subject_u64,
+                    u64_aux: draft.u64_aux,
+                    f64_0: draft.f64_0,
+                    flags: draft.flags,
+                    u32_0: draft.u32_0,
+                    u32_1: draft.u32_1,
+                    u32_2: draft.u32_2,
+                    u32_3: draft.u32_3,
+                    f32_0: draft.f32_0,
+                    f32_1: draft.f32_1,
+                    f32_2: draft.f32_2,
+                    f32_3: draft.f32_3,
+                    f32_4: draft.f32_4,
+                    f32_5: draft.f32_5,
+                    f32_6: draft.f32_6,
+                    f32_7: draft.f32_7,
+                    payload_offset: arena_written as u32,
+                    payload_len: payload.len() as u32,
+                    event_id: draft.id.0,
+                    phase: draft.phase as u8,
+                    value_shape: shape,
+                };
+                if read_count == 0 {
+                    first_cursor = event.sequence();
+                }
+                out_events[read_count].write(out_record);
+                read_count += 1;
+                arena_written += payload.len();
+                last_seq = Some(event.sequence());
+            }
+        }
+
+        let next_cursor = match (blocked, last_seq) {
+            (false, _) => self.window.next,
+            (true, Some(seq)) => seq.saturating_add(1),
+            (true, None) => first_cursor,
+        };
+        let status_flags = if blocked { BATCH_STATUS_INSUFFICIENT_BUFFER } else { 0 };
+        let reported_arena = if blocked && read_count == 0 {
+            total_arena_needed
+        } else {
+            arena_written as u32
+        };
+
+        FfiEngineEventBatchInfo {
+            first_cursor,
+            next_cursor,
+            oldest_available: self.window.oldest,
+            oldest_frame: self.window.oldest_frame,
+            read_count: read_count as u32,
+            total_available,
+            arena_written: reported_arena,
+            status_flags,
+        }
     }
 }

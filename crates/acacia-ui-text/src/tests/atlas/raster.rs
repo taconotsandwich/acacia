@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn regular_masks_match_the_upstream_rasterizer_at_sizes_slants_and_subpixel_offsets() {
     let mut fonts = FontSystem::new();

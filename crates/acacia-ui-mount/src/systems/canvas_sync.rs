@@ -8,7 +8,6 @@ use acacia_ui_api::{UiActionModifiers, UiActionMount, UiActionPayloadData, UiEve
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_window::WindowId;
 
-use crate::action_stream::UiActionStream;
 use crate::canvas::{UICanvas, UICanvasMount};
 use crate::canvas_state::UiDocumentAssets;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
@@ -167,7 +166,8 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
     let assets = resources.borrow::<UiDocumentAssets>();
     let server = resources.borrow::<AssetServer>();
     let packages = resources.borrow::<UiPackageRegistry>();
@@ -316,7 +316,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 // reports.
                 let source = UiActionSource::new(&state, state.root());
                 push_ui_event(
-                    stream.as_deref_mut(),
+                    stream.as_mut(),
                     entity,
                     source,
                     state.target_window,
@@ -350,7 +350,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             // them.
             let source = UiActionSource::new(&state, state.root());
             push_ui_event(
-                stream.as_deref_mut(),
+                stream.as_mut(),
                 entity,
                 source,
                 state.target_window,

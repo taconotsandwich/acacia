@@ -1,5 +1,4 @@
 use std::path::{Component, Path, PathBuf};
-
 pub(crate) fn rebase_href(entry: &Path, source: &Path, href: &str) -> String {
     if href.is_empty() || href.starts_with(['/', '#', '$']) || href.contains(':') {
         return href.to_owned();

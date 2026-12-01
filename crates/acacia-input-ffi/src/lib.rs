@@ -59,7 +59,7 @@ pub use platform_users::{acacia_input_device_platform_user, acacia_input_user_pl
 
 mod schemes;
 
-pub use schemes::{acacia_input_active_scheme, acacia_input_drain_scheme_changes, acacia_input_set_scheme};
+pub use schemes::{acacia_input_active_scheme, acacia_input_set_scheme};
 
 mod system;
 
@@ -81,10 +81,6 @@ pub use test_world::{
     acacia_input_test_world_inject_button, acacia_input_test_world_install, acacia_input_test_world_load_actions,
     acacia_input_test_world_step_fixed, acacia_input_test_world_text, acacia_input_test_world_uninstall,
 };
-
-mod events;
-
-pub use events::{acacia_input_drain_events, acacia_input_drain_events_with_payloads};
 
 mod raw_keyboard;
 
@@ -145,9 +141,6 @@ pub use device_reads::{
 };
 mod test_devices;
 pub use test_devices::acacia_input_test_world_device_frame;
-
-mod device_events;
-pub use device_events::acacia_input_drain_device_events;
 
 mod bindings;
 pub use bindings::{
@@ -227,7 +220,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_read_control_custom,
         acacia_input_read_control,
         acacia_cursor_set_custom,
-        acacia_input_drain_device_events,
         acacia_input_device_count,
         acacia_input_device_id,
         acacia_input_device_type,
@@ -245,8 +237,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_device_control_usages,
         acacia_input_device_control_edge,
         acacia_input_read_device_control,
-        acacia_input_drain_events,
-        acacia_input_drain_events_with_payloads,
         acacia_input_fixed_reader_create,
         acacia_input_fixed_reader_release,
         acacia_input_fixed_reader_sample,
@@ -290,7 +280,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_input_rebind_cancel,
         acacia_input_active_scheme,
         acacia_input_set_scheme,
-        acacia_input_drain_scheme_changes,
         acacia_input_has_keyboard,
         acacia_input_has_mouse,
         acacia_input_get_frame_number,

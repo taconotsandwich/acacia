@@ -106,6 +106,35 @@ public readonly record struct AnimationSlot(AnimationSlotId Id, string Name);
 
 public readonly record struct AnimationPose(AnimationNodeId Id);
 
+public enum TagEventType : byte
+{
+    Enter = 0,
+    Exit = 1,
+}
+
+public abstract record TagPayloadValue
+{
+    private TagPayloadValue() { }
+
+    public sealed record Float(float Value) : TagPayloadValue;
+    public sealed record Int(int Value) : TagPayloadValue;
+    public sealed record Bool(bool Value) : TagPayloadValue;
+    public sealed record String(string Value) : TagPayloadValue;
+    public sealed record Vec3(System.Numerics.Vector3 Value) : TagPayloadValue;
+    public sealed record AssetRef(AssetId Value) : TagPayloadValue;
+}
+
+public sealed record AnimationTagEvent(
+    Node? Entity,
+    string TagName,
+    TagEventType EventType,
+    IReadOnlyDictionary<string, TagPayloadValue> Payload)
+{
+    internal static readonly IReadOnlyDictionary<string, TagPayloadValue> EmptyPayload =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, TagPayloadValue>(
+            new Dictionary<string, TagPayloadValue>());
+}
+
 public readonly record struct AnimationTag(string Name)
 {
     public static AnimationTag From(string name)

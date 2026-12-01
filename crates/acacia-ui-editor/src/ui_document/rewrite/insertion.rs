@@ -1,5 +1,4 @@
 use super::*;
-
 pub(super) fn build_insertion(
     original: &str,
     target: &Element,

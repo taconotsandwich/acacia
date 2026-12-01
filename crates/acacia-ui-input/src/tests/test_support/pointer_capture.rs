@@ -22,8 +22,8 @@ pub fn report_pointer(
 /// addressed to, in the order they were published.
 pub fn addressed_change(world: &World, property: UiPropertyId) -> Vec<(acacia_core::Entity, u32)> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.changed() == Some(property))
         .map(|record| (record.canvas, record.node))
@@ -34,8 +34,8 @@ pub fn addressed_change(world: &World, property: UiPropertyId) -> Vec<(acacia_co
 /// to, in the order they were published.
 pub(crate) fn addressed(world: &World, kind: (UiEventId, UiEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == kind)
         .map(|record| (record.canvas, record.node))

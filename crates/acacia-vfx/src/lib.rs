@@ -106,7 +106,10 @@ pub mod unstable {
             AuthoredParticleSystem, EmitterCore, ParticleSystemAuthored, ParticleSystemComponent,
         };
         pub use crate::events::kit::ParticleEvents;
-        pub use crate::events::{CollisionHit, CollisionProvider};
+        pub use crate::events::{
+            CollisionHit, CollisionProvider, publish_collision_to_engine_queue, publish_death_to_engine_queue,
+            publish_finished_to_engine_queue,
+        };
         pub use crate::geometry::VfxGeometryVertex;
         pub use crate::loader::ParticleEffectLoader;
         pub use crate::mesh_source::{

@@ -1,6 +1,5 @@
-use acacia_ui_core::compiled::{CompiledElement, CompiledNodeId, CompiledNodeKind};
-
 use crate::{compile::DocumentBuilder, diagnostic::UiCompileErrorKind, source::UiSourceRange};
+use acacia_ui_core::compiled::{CompiledElement, CompiledNodeId, CompiledNodeKind};
 
 impl DocumentBuilder<'_> {
     pub(crate) fn validate_panel(&mut self, id: CompiledNodeId, range: UiSourceRange) {

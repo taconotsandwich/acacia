@@ -90,7 +90,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [40.0, 16.0], &["LeftButton"]);
     pointer_frame(&mut world, [40.0, 16.0], &[]);
     let clicked = world
-        .resource::<UiActionStream>()
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
         .iter()
         .any(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End) && record.node == b);
     assert!(

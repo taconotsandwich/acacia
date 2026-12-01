@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_mount::UiActionQueueExt;
 use {
     acacia_ui_draw::test_support::retained_collections::MARKUP,
     acacia_ui_draw::test_support::retained_collections::collection,
@@ -62,8 +63,8 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     pointer_frame(&mut world, point, &[]);
     assert!(
         world
-            .resource::<UiActionStream>()
-            .current_frame_actions()
+            .resource::<acacia_events::EngineEventQueue>()
+            .current_frame_ui_actions()
             .iter()
             .any(|record| record.node == node && record.event.what() == (UiEventId::Command, UiEventPhase::End))
     );

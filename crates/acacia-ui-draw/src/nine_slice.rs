@@ -1,5 +1,4 @@
 use super::*;
-
 /// Resolve a single `border-image-width` side to a destination length in pixels.
 ///
 /// `auto` uses the slice's intrinsic size: pixel slices resolve to their pixel

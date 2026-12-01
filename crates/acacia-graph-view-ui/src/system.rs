@@ -6,8 +6,9 @@ use acacia_ecs::{Active, Phase, World};
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewPlugin, GraphViewSelectionMode, GraphViewer};
 use acacia_loader::AssetServer;
 use {
+    acacia_events::EngineEventQueue,
     acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase},
-    acacia_ui_mount::{UICanvas, UiActionStream, UiDocumentStore},
+    acacia_ui_mount::{UICanvas, UiActionQueueExt, UiDocumentStore},
 };
 
 use crate::{GraphViewUi, project_graph_view, register_graph_view_descriptor};
@@ -99,7 +100,7 @@ enum InteractionTarget {
 }
 
 fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
-    let Some(stream) = world.get_resource::<UiActionStream>() else {
+    let Some(stream) = world.get_resource::<EngineEventQueue>() else {
         return HashMap::new();
     };
     let Some(store) = world.get_resource::<UiDocumentStore>() else {
@@ -108,7 +109,7 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
     let mut interactions = HashMap::<Entity, Vec<Interaction>>::new();
     // This projection runs in `Update`, one phase after the UI publishes the
     // frame's input, so the frame's own actions are the ones it reacts to.
-    for record in stream.current_frame_actions() {
+    for record in stream.current_frame_ui_actions() {
         let kind = record.event.what();
         if !matches!(
             kind,

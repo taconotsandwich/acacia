@@ -1,7 +1,7 @@
 use crate::device::output::acacia_audio_get_session_error;
 use crate::device::output::acacia_audio_get_session_state;
 use crate::device::output::acacia_audio_resume_session;
-use crate::events::notices::acacia_audio_poll_notices;
+use crate::events::notices::drain_audio_engine_events;
 use acacia_audio_clock::AudioClock;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioPlugin;
@@ -20,7 +20,7 @@ fn app() -> acacia_app::App {
 
 #[test]
 fn session_queries_and_ordered_notices_cross_the_c_abi() {
-    use crate::ffi_types::FfiAudioNotice;
+    use acacia_events::EventId;
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut app = app();
@@ -56,27 +56,17 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
     .expect("no world is bound");
     app.update();
     app.update();
-    let mut notices = [FfiAudioNotice {
-        kind: 0,
-        input_session: 0,
-        instance: 0,
-        index: 0,
-        bar: 0,
-        beat: 0.0,
-        dsp_sample: 0,
-        sample_rate: 0,
-        position: 0.0,
-    }; 8];
-    let count = enter_world(&mut app.world, |_| {
-        // SAFETY: `notices` holds 8 writable notices.
-        unsafe { acacia_audio_poll_notices(notices.as_mut_ptr(), 8) }
-    })
-    .expect("no world is bound");
-    assert_eq!(count, 6);
-    assert_eq!(
-        notices[..count as usize]
+    let (notices, _) = enter_world(&mut app.world, |_| drain_audio_engine_events()).expect("no world is bound");
+    assert_eq!(notices.len(), 6);
+    assert!(
+        notices
             .iter()
-            .map(|n| (n.kind, n.index, n.bar, n.instance))
+            .all(|n| n.event_id == EventId::AUDIO_SESSION_STATE_CHANGED.0)
+    );
+    assert_eq!(
+        notices
+            .iter()
+            .map(|n| (11u32, n.u32_0, n.u32_1, n.u32_2))
             .collect::<Vec<_>>(),
         [
             (11, 1, 1, 0),

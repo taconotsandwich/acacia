@@ -2,10 +2,11 @@ use std::sync::{Arc, atomic::Ordering};
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;
+use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape};
 
 use crate::{
     bindings::ResolvedCallback,
-    completion::{CompletionQueueFfi, TweenCompleted, TweenCompletedFfiEntry},
+    completion::TweenCompleted,
     dispatch::{Sink, invoke},
     handle::{LeaselessRetirement, PlaybackLease, RetirementCallbacks, TweenResult},
     id::{SlotId, TweenId},
@@ -101,6 +102,13 @@ impl TweenRuntime {
                 entity,
                 callback_id: 0,
             });
+            let mut draft = EventDraft::new(EventId::TWEEN_COMPLETED, EventPhase::End);
+            draft.value_shape = Some(ValueShape::List);
+            draft.source_entity = entity;
+            draft.target_id = u64::from(playback.id.slot.index);
+            draft.subject_u64 = playback.id.session;
+            draft.u64_aux = u64::from(playback.id.slot.generation);
+            EngineEventQueue::ensure_mut(world).push(draft);
         }
         world.register_event::<TweenTerminated>();
         world.send_event(TweenTerminated {
@@ -108,6 +116,21 @@ impl TweenRuntime {
             entity,
             outcome,
         });
+        let term_phase = match outcome {
+            TweenOutcome::Killed
+            | TweenOutcome::Canceled
+            | TweenOutcome::SessionReset
+            | TweenOutcome::ConflictRejected => EventPhase::Cancel,
+            _ => EventPhase::End,
+        };
+        let mut draft = EventDraft::new(EventId::TWEEN_TERMINATED, term_phase);
+        draft.value_shape = Some(ValueShape::List);
+        draft.source_entity = entity;
+        draft.target_id = u64::from(playback.id.slot.index);
+        draft.subject_u64 = playback.id.session;
+        draft.u64_aux = u64::from(playback.id.slot.generation);
+        draft.u32_0 = outcome as u32;
+        EngineEventQueue::ensure_mut(world).push(draft);
         if let Some(lease) = &playback.lease {
             self.endings.push(Notification::Termination {
                 lease: lease.clone(),
@@ -261,18 +284,16 @@ fn deliver_retirement(
 }
 
 fn managed(world: &mut World, callback_id: u64, invoke: u8) {
-    if world.get_resource::<CompletionQueueFfi>().is_none() {
-        world.insert_resource(CompletionQueueFfi::default());
-    }
-    if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
-        queue.pending.push_back(TweenCompletedFfiEntry {
-            tween_id_index: u32::MAX,
-            tween_id_generation: 0,
-            entity_bits: 0,
-            callback_id,
-            invoke,
-            value_shape: 0,
-            value: [0.; 4],
-        });
-    }
+    let (id, phase, shape) = match invoke {
+        0 => (EventId::TWEEN_RELEASE, EventPhase::End, ValueShape::Id),
+        2 => (EventId::TWEEN_CALLBACK, EventPhase::End, ValueShape::List),
+        3 => (EventId::TWEEN_OBSERVER, EventPhase::Cancel, ValueShape::List),
+        4 => (EventId::TWEEN_OBSERVER, EventPhase::End, ValueShape::List),
+        _ => return,
+    };
+    let mut draft = EventDraft::new(id, phase);
+    draft.value_shape = Some(shape);
+    draft.subject_u64 = callback_id;
+    draft.u32_0 = u32::from(invoke);
+    EngineEventQueue::ensure_mut(world).push(draft);
 }

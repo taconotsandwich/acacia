@@ -29,8 +29,9 @@ div { position: absolute; left: 0; }
 </style></head><body><div id="outer"><div id="pad"></div><div id="inner"><div id="filler"></div><div id="target"></div></div></div></body></html>"#;
 
 /// The boxes one stream published a scroll for, with the pixels each took.
-pub fn published_scrolls(stream: &UiActionStream) -> Vec<(u32, [f32; 2])> {
+pub fn published_scrolls(stream: &acacia_events::EngineEventQueue) -> Vec<(u32, [f32; 2])> {
     stream
+        .ui_actions()
         .iter()
         .map(
             |record| match (record.event.what(), record.event.payload.data()) {
@@ -52,7 +53,8 @@ pub fn show_element(
     block: UiScrollAlignment,
     inline: UiScrollAlignment,
 ) -> (bool, Vec<(u32, [f32; 2])>) {
-    let mut stream = UiActionStream::new();
+    let mut queue = acacia_events::EngineEventQueue::new();
+    let mut stream = crate::action_events::UiActionSink::new(&mut queue);
     let store = world.resource_mut::<UiDocumentStore>();
     let state = store.get_mut(entity).expect("the canvas is mounted");
     let element = state
@@ -67,5 +69,5 @@ pub fn show_element(
         inline,
     )
     .expect("a mounted element can be shown");
-    (moved, published_scrolls(&stream))
+    (moved, published_scrolls(&queue))
 }

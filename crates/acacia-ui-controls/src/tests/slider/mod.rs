@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn value_at_fraction_endpoints_and_midpoint() {
     assert_eq!(value_at_fraction(0.0, 100.0, 0.0), 0.0);

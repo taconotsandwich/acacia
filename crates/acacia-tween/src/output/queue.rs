@@ -319,19 +319,22 @@ impl OutputDelivery {
             }),
             #[cfg(feature = "script-bridge")]
             OutputCallback::Managed(id) => {
-                world
-                    .get_resource_mut::<crate::CompletionQueueFfi>()
-                    .expect("initialized queue")
-                    .pending
-                    .push_back(crate::TweenCompletedFfiEntry {
-                        tween_id_index: self.playback.slot.index,
-                        tween_id_generation: self.playback.slot.generation,
-                        entity_bits: self.playback.session,
-                        callback_id: *id,
-                        invoke: 5,
-                        value_shape: self.kind as u8,
-                        value: self.components,
-                    });
+                let mut draft = acacia_events::EventDraft::new(
+                    acacia_events::EventId::TWEEN_OUTPUT,
+                    acacia_events::EventPhase::End,
+                );
+                draft.value_shape = Some(acacia_events::ValueShape::List);
+                draft.target_id = u64::from(self.playback.slot.index);
+                draft.subject_u64 = *id;
+                draft.u64_aux = self.playback.session;
+                draft.u32_0 = self.playback.slot.generation;
+                draft.u32_1 = 5;
+                draft.flags = u32::from(self.kind as u8);
+                draft.f32_0 = self.components[0];
+                draft.f32_1 = self.components[1];
+                draft.f32_2 = self.components[2];
+                draft.f32_3 = self.components[3];
+                acacia_events::EngineEventQueue::ensure_mut(world).push(draft);
             }
         }
     }

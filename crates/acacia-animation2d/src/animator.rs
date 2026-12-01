@@ -67,6 +67,15 @@ impl Default for SpritePlayOptions {
     }
 }
 
+/// Event emitted once on the frame a finite `Once` clip completes playback.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Animator2DFinishedEvent {
+    pub entity: acacia_core::Entity,
+    pub clip: acacia_core::AssetId,
+}
+
+impl acacia_ecs::Event for Animator2DFinishedEvent {}
+
 /// Frame-based sprite-animation playback component.
 ///
 /// The two keys it authors are what `#[derive(NodeComponent)]` describes, so
@@ -288,15 +297,19 @@ impl Animator2D {
     /// Advance by `dt` seconds of playback, as the tick system does each frame.
     /// A clip still loading holds; a failed or missing one loses the playback.
     pub fn tick(&mut self, dt: f32) {
+        let _ = self.tick_step(dt);
+    }
+
+    pub(crate) fn tick_step(&mut self, dt: f32) -> bool {
         let animation = self.animation.clone();
         if let Some(anim) = animation.get() {
-            self.advance(&anim, dt);
-            return;
+            return self.advance(&anim, dt);
         }
         self.finished_pulse = false;
         if matches!(animation.state(), AssetState::Failed | AssetState::Missing) {
             self.lose_current();
         }
+        false
     }
 
     fn start(&mut self, animation: Handle<SpriteAnimationClip>) {
@@ -326,7 +339,7 @@ impl Animator2D {
         anim.frame_at(self.time)
     }
 
-    fn advance(&mut self, anim: &SpriteAnimationClip, dt: f32) {
+    fn advance(&mut self, anim: &SpriteAnimationClip, dt: f32) -> bool {
         match anim.timing().advance(
             ClipPlaybackCursor {
                 time: &mut self.time,
@@ -338,11 +351,13 @@ impl Animator2D {
         ) {
             PlaybackStep::Finished => {
                 self.playbacks.finish(self.current, PlaybackResult::Completed);
+                true
             }
             PlaybackStep::InvalidClip => {
                 self.lose_current();
+                false
             }
-            PlaybackStep::Unchanged | PlaybackStep::Updated => {}
+            PlaybackStep::Unchanged | PlaybackStep::Updated => false,
         }
     }
 }
@@ -351,13 +366,30 @@ impl Animator2D {
 /// Indefinite playback wraps to its shortest complete period so float
 /// precision stays bounded across long play sessions. Finite playback stops
 /// after exactly `repeat_count` authored traversals and pulses `just_finished`.
-pub fn animator2d_tick_system(mut players: Query<'_, &'static mut Animator2D, Active>, time: Option<Res<'_, Time>>) {
-    for player in players.iter_mut() {
+pub fn animator2d_tick_system(
+    mut players: Query<'_, (acacia_core::Entity, &'static mut Animator2D), Active>,
+    time: Option<Res<'_, Time>>,
+    mut finished_events: acacia_ecs::EventWriter<'_, Animator2DFinishedEvent>,
+    mut engine_events: Option<acacia_ecs::ResMut<'_, acacia_events::EngineEventQueue>>,
+) {
+    for (entity, player) in players.iter_mut() {
         let dt = time
             .as_ref()
             .and_then(|t| t.clock(player.clock()))
             .map_or(0.0, |c| c.delta_secs);
-        player.tick(dt);
+        if player.tick_step(dt) {
+            let clip = player.animation().id();
+            finished_events.send(Animator2DFinishedEvent { entity, clip });
+            if let Some(queue) = engine_events.as_deref_mut() {
+                let mut draft = acacia_events::EventDraft::new(
+                    acacia_events::EventId::ANIMATOR2D_FINISHED,
+                    acacia_events::EventPhase::End,
+                );
+                draft.source_entity = entity;
+                draft.value_shape = Some(acacia_events::ValueShape::Asset);
+                queue.push_with_arena(draft, |writer| writer.write_bytes(clip.uuid().as_bytes()));
+            }
+        }
     }
 }
 

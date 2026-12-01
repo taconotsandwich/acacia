@@ -1,8 +1,7 @@
-use acacia_api_desc::DescriptorKey;
-
 use crate::authoring::{
     UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeError, UiAuthoringObligation, merge_authoring_fragments,
 };
+use acacia_api_desc::DescriptorKey;
 
 fn key(text: &str) -> DescriptorKey {
     DescriptorKey::new(text).expect("descriptor key")

@@ -1,6 +1,5 @@
-use std::collections::{BTreeSet, HashSet};
-
 use acacia_core::Entity;
+use std::collections::{BTreeSet, HashSet};
 
 use super::CanvasHosts;
 

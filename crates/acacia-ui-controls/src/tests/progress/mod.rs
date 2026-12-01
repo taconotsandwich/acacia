@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn a_bar_shows_the_fraction_of_its_range_it_stands_at() {
     assert_eq!(

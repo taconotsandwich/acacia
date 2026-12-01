@@ -1,5 +1,4 @@
 use crate::instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
-
 pub struct PaintList {
     pub rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,

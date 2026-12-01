@@ -1,5 +1,4 @@
 use super::*;
-
 /// A blurred shadow is what `drop-shadow()` draws beneath the glyphs: they go
 /// in a layer of their own composited through that effect, and are drawn once.
 pub fn a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs() {

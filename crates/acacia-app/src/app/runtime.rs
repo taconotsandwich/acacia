@@ -23,13 +23,22 @@ impl App {
         if execution.updates() {
             self.process_lib_reloads();
         }
+        if execution.updates()
+            && let Some(queue) = self.world.get_resource_mut::<acacia_events::EngineEventQueue>()
+        {
+            queue.begin_frame();
+        }
         self.schedule.run_frame(&mut self.world, execution);
+        if execution.updates() {
+            super::signals::publish_signal_events(&mut self.world);
+        }
     }
 
     /// End a frame whose update half ran and whose render half will not, so
     /// the systems that end a rendered frame at `PostRender` still run once.
     pub fn end_unrendered_frame(&mut self) {
         self.schedule.end_unrendered_frame(&mut self.world);
+        super::signals::publish_signal_events(&mut self.world);
     }
 
     /// Run one frame like [`update`](Self::update), but catch a panic from any

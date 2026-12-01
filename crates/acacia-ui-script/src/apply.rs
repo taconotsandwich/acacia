@@ -31,7 +31,7 @@ use acacia_ui_api::{
 use super::arena::{UiMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
 use super::value::{arena_text, binding_value, selection_key, wire_value};
-use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
 pub(super) use acacia_ui_mount::presentation::element_owner as owner;
 use acacia_ui_mount::presentation::{
@@ -49,7 +49,7 @@ use acacia_ui_mount::presentation::{
 pub(super) fn apply_commands(
     world: &World,
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     commands: &[UiPresentationCommand],
     arena: &[u8],
     out: &mut UiMessageArena,
@@ -107,7 +107,7 @@ pub(super) fn reads_layout(command: &UiPresentationCommand) -> bool {
 fn apply_one(
     world: &World,
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     arena: &[u8],
     out: &mut UiMessageArena,
     data: UiPresentationCommandData,
@@ -228,7 +228,7 @@ fn window_canvases(store: &UiDocumentStore, window: u64) -> Vec<Entity> {
 /// Focus the element, publishing the focus change on the stream.
 fn focus_element(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     element: UiElementId,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = owner(store, element)?;
@@ -239,7 +239,7 @@ fn focus_element(
 /// Open a popup, publishing the open on the stream.
 fn open_popup(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     element: UiElementId,
     anchor: Option<UiElementId>,
 ) -> Result<UiCommandResultValue, UiCommandError> {
@@ -251,7 +251,7 @@ fn open_popup(
 /// Close a popup and everything it opened, publishing each close on the stream.
 fn close_popup(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     element: UiElementId,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvas = owner(store, element)?;
@@ -265,7 +265,7 @@ fn close_popup(
 /// clearing the window's focus is clearing it wherever it sits.
 fn clear_window_focus(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     window: u64,
 ) -> Result<UiCommandResultValue, UiCommandError> {
     let canvases = window_canvases(store, window);
@@ -285,7 +285,7 @@ fn clear_window_focus(
 /// it to, answering the element that now holds it.
 fn move_window_focus(
     store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     window: u64,
     direction: UiFocusDirection,
 ) -> Result<UiCommandResultValue, UiCommandError> {

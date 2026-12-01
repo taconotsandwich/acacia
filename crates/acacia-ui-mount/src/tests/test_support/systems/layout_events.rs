@@ -2,6 +2,7 @@
 //! out, and an element that did not ask hears nothing.
 
 use super::*;
+use crate::action_events::UiActionQueueExt;
 
 /// `#outer` listens for layout and `#box`, inside it, for clicks alone.
 /// `#box` grows while it carries `wide`.
@@ -14,8 +15,8 @@ html, body { margin: 0; padding: 0; }
 /// Where each layout record the stream's current frame holds was delivered.
 pub fn layout_records(world: &World) -> Vec<u32> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.event == UiEventId::Layout)
         .map(|record| {
@@ -28,7 +29,7 @@ pub fn layout_records(world: &World) -> Vec<u32> {
 /// Run the style and layout passes of a new frame and answer where each
 /// layout record it published was delivered.
 pub fn laid_out(world: &mut World) -> Vec<u32> {
-    world.resource_mut::<UiActionStream>().begin_frame();
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_style_resolution_system(world);
     ui_layout_system(world);
     layout_records(world)

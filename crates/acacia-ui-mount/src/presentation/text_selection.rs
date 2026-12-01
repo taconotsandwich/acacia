@@ -13,7 +13,7 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId};
 use acacia_ui_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
 
 use super::element_of;
-use crate::action_stream::UiActionStream;
+use crate::action_events::UiActionSink;
 use crate::systems::controls::field_edit;
 use crate::systems::controls::is_text_input;
 use crate::systems::push_text_changed;
@@ -90,7 +90,7 @@ pub fn set_presentation_text_selection(
 /// method is composing into is left to the composition.
 pub fn try_presentation_replace_selection(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     text: &str,

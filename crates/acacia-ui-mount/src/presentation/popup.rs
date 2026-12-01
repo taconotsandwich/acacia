@@ -15,7 +15,7 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiPopupReaso
 
 use super::element_of;
 use crate::MountedUiInstance;
-use crate::action_stream::UiActionStream;
+use crate::action_events::UiActionSink;
 use crate::popup::UiPopupAnchor;
 use crate::systems::popup::{PopupOpening, close, open_as};
 
@@ -26,7 +26,7 @@ use crate::systems::popup::{PopupOpening, close, open_as};
 /// is over it.
 pub fn try_presentation_open_popup(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     anchor: Option<UiElementId>,
@@ -56,7 +56,7 @@ pub fn try_presentation_open_popup(
 /// document is already in.
 pub fn try_presentation_close_popup(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
 ) -> Result<bool, UiCommandError> {

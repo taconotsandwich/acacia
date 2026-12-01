@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-
 pub mod declaration;
 pub mod format;
 pub(crate) mod from_value;

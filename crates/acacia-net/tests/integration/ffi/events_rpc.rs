@@ -1,34 +1,7 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
 
 #[test]
-fn drain_events_rejects_misaligned_records_and_negative_capacity() {
-    let mut storage = [0u64; 8];
-    let misaligned = storage.as_mut_ptr().cast::<u8>().wrapping_add(1).cast::<FfiNetEvent>();
-    let mut count = -1;
-    // SAFETY: the misaligned record pointer is rejected before any write.
-    let status = unsafe { ffi::acacia_net_drain_events(misaligned, 1, Out::from(&mut count)) };
-    assert_eq!(status, StatusCode::InvalidArgument as u32);
-    assert_eq!(
-        read_error(),
-        format!(
-            "out_events: misaligned pointer for alignment {}",
-            std::mem::align_of::<FfiNetEvent>()
-        )
-    );
-    // SAFETY: the negative capacity is rejected before the pointer is used.
-    let status = unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), -1, Out::from(&mut count)) };
-    assert_eq!(status, StatusCode::InvalidArgument as u32);
-    assert_eq!(read_error(), "out_events: negative length -1");
-    acacia_clear_error();
-}
-
-// ---------------------------------------------------------------------------
-// 6. NetEvent::Connected polled through `acacia_net_drain_events`.
-// ---------------------------------------------------------------------------
-
-#[test]
-fn drain_events_observes_connected() {
+fn drain_events_observes_connected_through_engine_queue() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2301, &fabric);
     let mut client = boot_app(2302, &fabric);
@@ -44,24 +17,23 @@ fn drain_events_observes_connected() {
         .connect(addr(2301))
         .expect("connect");
 
-    // Pump until the server side reports the Connected. We poll on the
-    // *server* world because the loopback's accepted-side event is what
-    // matters for the C# host-side path.
     let mut seen = false;
     for _ in 0..200 {
         server.update();
         client.update();
 
         enter_world(&mut server.world, |_| {
-            let mut events = [FfiNetEvent::default(); 4];
-            let mut count: i32 = 0;
-            let st = call_drain_events(&mut events, &mut count);
-            assert_eq!(st, StatusCode::Ok as u32);
-            for ev in &events[..count as usize] {
-                if ev.kind == FfiNetEventKind::Connected as u8 {
+            let mut events = [FfiEngineEvent::default(); 8];
+            let mut arena = [0u8; 2048];
+            let (count, arena_used) = drain_engine_net_events(&mut events, &mut arena);
+            for ev in &events[..count] {
+                if ev.event_id == EventId::NET_CONNECTED.raw() {
                     seen = true;
-                    assert_eq!(ev.has_conn, 1);
-                    assert!(ev.conn != 0, "Connected event has zero conn id");
+                    assert_eq!(ev.flags, 1);
+                    assert!(ev.source_id != 0, "Connected event has zero conn id");
+                    assert_eq!(ev.u32_0 as u16, 2302);
+                    assert_eq!(ev.payload_len, 16);
+                    assert!(ev.payload_offset + ev.payload_len <= arena_used as u32);
                     break;
                 }
             }
@@ -72,7 +44,10 @@ fn drain_events_observes_connected() {
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert!(seen, "server never observed NetEvent::Connected via FFI");
+    assert!(
+        seen,
+        "server never observed NetEvent::Connected via acacia_events_drain"
+    );
 }
 
 #[test]
@@ -102,20 +77,18 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
         let mut details = HashSet::new();
         let mut total = 0;
         loop {
-            let mut records = [FfiNetEvent::default(); 7];
-            let mut count = 0;
-            let status = call_drain_events(&mut records, &mut count);
-            assert_eq!(status, StatusCode::Ok as u32);
+            let mut records = [FfiEngineEvent::default(); 7];
+            let mut arena = [0u8; 4096];
+            let (count, arena_used) = drain_engine_net_events(&mut records, &mut arena);
             if count == 0 {
                 break;
             }
-            for event in &records[..count as usize] {
-                assert_eq!(event.kind, FfiNetEventKind::Error as u8);
-                assert_eq!(event.has_conn, 1);
-                assert_eq!(event.detail_truncated, 0);
-                let detail = event_detail(event).to_owned();
+            for event in &records[..count] {
+                assert_eq!(event.event_id, EventId::NET_ERROR.raw());
+                assert_eq!(event.flags, 1);
+                let detail = engine_event_detail(event, &arena[..arena_used]).to_owned();
                 assert!(detail.contains("no loopback endpoint"), "{detail}");
-                assert!(connections.insert(event.conn), "duplicate conn event");
+                assert!(connections.insert(event.source_id), "duplicate conn event");
                 assert!(details.insert(detail), "detail belonged to another record");
                 total += 1;
             }
@@ -124,16 +97,14 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
         assert_eq!(connections.len(), BURST);
         assert_eq!(details.len(), BURST);
 
-        let mut count = -1;
-        let status = call_drain_events(&mut [], &mut count);
-        assert_eq!(status, StatusCode::Ok as u32);
-        assert_eq!(count, 0, "fully drained events must never repeat");
+        let (again, _) = drain_engine_net_events(&mut [], &mut []);
+        assert_eq!(again, 0, "fully drained events must never repeat");
     })
     .expect("no world is bound");
 }
 
 #[test]
-fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
+fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_state() {
     let fabric = LoopbackFabric::new();
     let mut server = boot_app(2321, &fabric);
     server
@@ -142,8 +113,8 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
         .start_server(addr(2321))
         .unwrap();
 
-    const EXTRA: usize = 3;
-    for index in 0..(FFI_NET_EVENT_QUEUE_CAPACITY + EXTRA) {
+    const BURST: usize = 1_027;
+    for index in 0..BURST {
         let conn = server
             .world
             .resource::<NetworkSession>()
@@ -152,21 +123,27 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
         assert_ne!(conn.0, 0);
     }
     server.update();
-    let (mut count, mut snapshot) = enter_world(&mut server.world, |_| {
+    let snapshot = enter_world(&mut server.world, |_| {
         let mut snapshot = FfiSessionStatus::default();
         assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
         assert_eq!(snapshot.engine_events_dropped, 0);
-        assert_eq!(snapshot.ffi_events_dropped, EXTRA as u64);
 
-        let mut records = vec![FfiNetEvent::default(); FFI_NET_EVENT_QUEUE_CAPACITY];
-        let mut count = 0;
-        assert_eq!(call_drain_events(&mut records, &mut count), StatusCode::Ok as u32);
-        assert_eq!(count as usize, FFI_NET_EVENT_QUEUE_CAPACITY);
-
+        let mut total = 0;
+        let mut records = vec![FfiEngineEvent::default(); 256];
+        let mut arena = vec![0u8; 32768];
+        loop {
+            let (count, _) = drain_engine_net_events(&mut records, &mut arena);
+            if count == 0 {
+                break;
+            }
+            total += count;
+        }
+        assert_eq!(total, BURST);
         assert_eq!(ffi::acacia_net_stop(), StatusCode::Ok as u32);
-        (count, snapshot)
+        snapshot
     })
     .expect("no world is bound");
+
     server
         .world
         .resource::<NetworkSession>()
@@ -174,12 +151,11 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
         .unwrap();
     server.update();
     enter_world(&mut server.world, |_| {
-        assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
-        assert_eq!(snapshot.engine_events_dropped, 0);
-        assert_eq!(snapshot.ffi_events_dropped, 0);
-
-        count = -1;
-        assert_eq!(call_drain_events(&mut [], &mut count), StatusCode::Ok as u32);
+        let mut restarted = FfiSessionStatus::default();
+        assert_eq!(call_session_status(&mut restarted), StatusCode::Ok as u32);
+        assert!(restarted.generation > snapshot.generation);
+        assert_eq!(restarted.engine_events_dropped, 0);
+        let (count, _) = drain_engine_net_events(&mut [], &mut []);
         assert_eq!(count, 0, "restart must clear prior-generation events");
     })
     .expect("no world is bound");

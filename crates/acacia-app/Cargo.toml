@@ -11,6 +11,7 @@ std = [
     "acacia-binary/std",
     "acacia-core/std",
     "acacia-ecs/std",
+    "acacia-events/std",
     "serde/std",
     "thiserror/std",
     "tracing/std",
@@ -32,6 +33,7 @@ profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler?/profil
 acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["ecs"] }
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }

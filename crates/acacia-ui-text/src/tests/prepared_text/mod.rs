@@ -1,5 +1,4 @@
 use super::*;
-
 /// Prepared text built by hand, as a preparation stage would build it.
 fn built(source: &str, pieces: &[(Range<usize>, &str)]) -> PreparedText {
     let mut builder = PreparedTextBuilder::new(source);

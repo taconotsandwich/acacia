@@ -1,5 +1,4 @@
 use super::*;
-
 /// The root is the clip nothing is under: it cuts nothing away, so it names no
 /// scissor and lets every point through.
 #[test]

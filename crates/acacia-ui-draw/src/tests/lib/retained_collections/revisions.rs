@@ -1,5 +1,4 @@
 use super::*;
-
 fn unrelated_work(expected: fn(u32) -> Work) -> Vec<Work> {
     unrelated_work_with(MARKUP, expected)
 }

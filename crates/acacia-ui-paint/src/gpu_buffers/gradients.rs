@@ -1,5 +1,4 @@
 use super::*;
-
 use crate::gradient::{RAMP_WIDTH, UiGradientImage, UiGradientRamps};
 
 impl UiGpuBuffers {

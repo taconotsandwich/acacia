@@ -1,5 +1,4 @@
 use super::*;
-
 const CLEAR: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
 
 /// A conic gradient starting at `degrees` that is opaque for its first quarter

@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn parse_trims_whitespace() {
     assert_eq!(parse_value("  1.5  "), Some(1.5));

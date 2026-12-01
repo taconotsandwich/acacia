@@ -168,18 +168,6 @@ params = [
 doc = "Show an applied RGBA8Srgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it."
 
 [[functions]]
-name = "acacia_ui_presentation_actions_read"
-returns = "i32"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "cursor", type = "u64" },
-    { name = "out_message", type = "*mut u8" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = """Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. \
-Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure."""
-
-[[functions]]
 name = "acacia_ui_presentation_canvas_alive"
 returns = "bool"
 params = [{ name = "canvas_entity", type = "Entity" }]

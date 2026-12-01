@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn intersect_overlapping_rects() {
     let result = intersect_rect([0.0, 0.0, 100.0, 100.0], [50.0, 50.0, 100.0, 100.0]);

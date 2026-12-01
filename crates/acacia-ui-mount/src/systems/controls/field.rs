@@ -1,5 +1,4 @@
 use super::*;
-
 /// The caret's x offset from the text origin for a UTF-8 byte position.
 pub fn caret_offset_x(shaped: Option<&ShapedText>, text: &str, caret: usize) -> f32 {
     let Some(line) = shaped.and_then(|shaped| shaped.lines.first()) else {

@@ -1,5 +1,4 @@
 use super::*;
-
 /// The tree `css` parses to, when the whole of `css` is one math function.
 fn expression(css: &str) -> Option<Expression> {
     let mut parser = Parser::new(css);

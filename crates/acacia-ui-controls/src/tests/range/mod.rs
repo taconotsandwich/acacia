@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn ordered_range_passes_through() {
     assert_eq!(normalize(0.0, 1.0), (0.0, 1.0));

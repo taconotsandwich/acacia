@@ -31,37 +31,38 @@ internal static class InputEventSubscription
 
 internal static class InputDeviceEventDispatcher
 {
-    internal static unsafe void DrainAndDispatch()
+    internal static void DrainAndDispatch()
     {
         if (!ManagedServiceStartGate.IsActive) return;
-        int required = 0;
-        int count = NativeMethods.acacia_input_drain_device_events(IntPtr.Zero, 0, IntPtr.Zero, 0, (IntPtr)(&required));
-        if (count <= 0) return;
-        InputDeviceEvent[] records = new InputDeviceEvent[count];
-        byte[] utf8 = new byte[required];
-        fixed (InputDeviceEvent* recordPtr = records)
-        fixed (byte* utf8Ptr = utf8)
-        {
-            if (NativeMethods.acacia_input_drain_device_events((IntPtr)recordPtr, count,
-                (IntPtr)utf8Ptr, required, (IntPtr)(&required)) != count || required != utf8.Length)
-                throw new InvalidOperationException("Input device event batch changed while reading.");
-        }
+        EngineEventDispatcher.DrainAndDispatch(EngineEventBlock.InputMask);
+    }
+
+    internal static void DispatchEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
+    {
+        if (!ManagedServiceStartGate.IsActive)
+            return;
+        var reader = new ArenaSpanReader(payload);
+        string name = reader.ReadString();
+        var device = new InputDevice(
+            checked((uint)evt.SourceId),
+            new InputDeviceLayout(checked((uint)evt.TargetId)),
+            name,
+            new PlatformUserId(evt.SubjectU64));
         InputHandlerTable table = InputSession.Current.Handlers;
-        foreach (var record in records)
+        if (evt.EventId == EngineEventId.InputUnpairedDeviceUse)
         {
-            string name = RuntimeReferenceGuards.StrictUtf8.GetString(utf8, record.NameOffset, record.NameLen);
-            var device = new InputDevice(record.DeviceId, new InputDeviceLayout(record.LayoutId),
-                name, new PlatformUserId(record.PlatformUser));
-            if (record.Kind == 2)
-            {
-                var invoker = new UnpairedInvoker(new(device, new InputControlPath(record.ControlId)));
-                table.Dispatch(-1, 0, InputHandlerEvent.UnpairedDeviceUsed, ref invoker);
-            }
-            else if (record.Kind <= 1)
-            {
-                var invoker = new ChangedInvoker(new(device, (InputDeviceChangeKind)record.Kind));
-                table.Dispatch(-1, 0, InputHandlerEvent.DeviceChanged, ref invoker);
-            }
+            var invoker = new UnpairedInvoker(new(device, new InputControlPath(evt.U320)));
+            table.Dispatch(-1, 0, InputHandlerEvent.UnpairedDeviceUsed, ref invoker);
+        }
+        else if (evt.EventId == EngineEventId.InputDeviceConnected)
+        {
+            var invoker = new ChangedInvoker(new(device, InputDeviceChangeKind.Connected));
+            table.Dispatch(-1, 0, InputHandlerEvent.DeviceChanged, ref invoker);
+        }
+        else if (evt.EventId == EngineEventId.InputDeviceDisconnected)
+        {
+            var invoker = new ChangedInvoker(new(device, InputDeviceChangeKind.Disconnected));
+            table.Dispatch(-1, 0, InputHandlerEvent.DeviceChanged, ref invoker);
         }
     }
 

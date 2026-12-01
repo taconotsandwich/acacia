@@ -15,7 +15,7 @@ use acacia_core::Entity;
 use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirection};
 
 use super::{element_of, element_owner};
-use crate::action_stream::{UiActionSource, UiActionStream};
+use crate::action_events::{UiActionSink, UiActionSource};
 use crate::systems::UiFocusModality;
 use crate::systems::focus::order::focus_step;
 use crate::systems::focus::{focus_target, push_focus_change, seat_focus};
@@ -93,7 +93,7 @@ pub fn focus_paths(store: &UiDocumentStore) -> Vec<FocusPath> {
 /// the write, and focus stays where it was.
 pub fn try_presentation_focus(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
 ) -> Result<bool, UiCommandError> {
@@ -111,7 +111,7 @@ pub fn try_presentation_focus(
 /// Returns whether focus moved; a document that had none is already clear.
 pub fn clear_presentation_focus(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
 ) -> bool {
     seat(state, stream, canvas, None)
@@ -133,7 +133,7 @@ pub fn clear_presentation_focus(
 /// document's answer, and it is the same one either way.
 pub fn move_presentation_focus(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     direction: UiFocusDirection,
 ) -> Option<UiElementId> {
@@ -161,7 +161,7 @@ pub fn move_presentation_focus(
 /// Seat focus and publish the blur/focus pair the move produced.
 fn seat(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     target: Option<u32>,
 ) -> bool {

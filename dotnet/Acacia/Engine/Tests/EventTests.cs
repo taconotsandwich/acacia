@@ -302,29 +302,29 @@ public class EventTests : IDisposable
     }
 
     [Fact]
-    public void ParticleDeathEvents_Dispatch_From_Native_Buffers()
+    public void ParticleDeathEvents_Dispatch_From_EngineEvents()
     {
-        Particles3D.ParticleEventDispatcher3D.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
-        {
-            new()
+        EngineEventDispatcher.DispatchBatch(
+            new[]
             {
-                Emitter = new Entity { Bits = 0 },
-                Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
-                Velocity = new Vec3 { X = 4f, Y = 5f, Z = 6f },
-                Lifetime = 0.25f,
-                Dimension = 2,
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.ParticleDeath3D,
+                    Phase = (byte)EngineEventPhase.End,
+                    F320 = 1f, F321 = 2f, F322 = 3f,
+                    F323 = 4f, F324 = 5f, F325 = 6f,
+                    F326 = 0.25f,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.ParticleDeath2D,
+                    Phase = (byte)EngineEventPhase.End,
+                    F320 = 7f, F321 = 8f,
+                    F323 = 9f, F324 = 10f,
+                    F326 = 0.5f,
+                },
             },
-        });
-        Particles2D.ParticleEventDispatcher2D.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
-        {
-            new()
-            {
-                Position = new Vec3 { X = 7f, Y = 8f },
-                Velocity = new Vec3 { X = 9f, Y = 10f },
-                Lifetime = 0.5f,
-                Dimension = 1,
-            },
-        });
+            ReadOnlySpan<byte>.Empty);
 
         Swap();
 
@@ -343,27 +343,27 @@ public class EventTests : IDisposable
     }
 
     [Fact]
-    public void ParticleCollisionEvents_Dispatch_From_Native_Buffers()
+    public void ParticleCollisionEvents_Dispatch_From_EngineEvents()
     {
-        Particles3D.ParticleEventDispatcher3D.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
-        {
-            new()
+        EngineEventDispatcher.DispatchBatch(
+            new[]
             {
-                Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
-                Normal = new Vec3 { X = 0f, Y = 1f, Z = 0f },
-                CollidedEntity = new Entity { Bits = 0 },
-                Dimension = 2,
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.ParticleCollision3D,
+                    Phase = (byte)EngineEventPhase.End,
+                    F320 = 1f, F321 = 2f, F322 = 3f,
+                    F323 = 0f, F324 = 1f, F325 = 0f,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.ParticleCollision2D,
+                    Phase = (byte)EngineEventPhase.End,
+                    F320 = 4f, F321 = 5f,
+                    F323 = 1f, F324 = 0f,
+                },
             },
-        });
-        Particles2D.ParticleEventDispatcher2D.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
-        {
-            new()
-            {
-                Position = new Vec3 { X = 4f, Y = 5f },
-                Normal = new Vec3 { X = 1f, Y = 0f },
-                Dimension = 1,
-            },
-        });
+            ReadOnlySpan<byte>.Empty);
 
         Swap();
 
@@ -383,15 +383,14 @@ public class EventTests : IDisposable
     [Fact]
     public void ParticleFinishedEvents_Dispatch_By_Dimension()
     {
-        Particles3D.ParticleEventDispatcher3D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
-        {
-            new() { Dimension = 2 },
-        });
-        Particles2D.ParticleEventDispatcher2D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
-        {
-            new() { Dimension = 1 },
-            new() { Dimension = 1 },
-        });
+        EngineEventDispatcher.DispatchBatch(
+            new[]
+            {
+                new FfiEngineEvent { EventId = EngineEventId.ParticleFinished3D, Phase = (byte)EngineEventPhase.End },
+                new FfiEngineEvent { EventId = EngineEventId.ParticleFinished2D, Phase = (byte)EngineEventPhase.End },
+                new FfiEngineEvent { EventId = EngineEventId.ParticleFinished2D, Phase = (byte)EngineEventPhase.End },
+            },
+            ReadOnlySpan<byte>.Empty);
 
         Swap();
 
@@ -404,14 +403,22 @@ public class EventTests : IDisposable
     public void ParticleEvents_Of_Another_Dimension_Are_Rejected()
     {
         Assert.Throws<InvalidOperationException>(() =>
-            Particles2D.ParticleEventDispatcher2D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+            Particles2D.ParticleEventDispatcher2D.DispatchEngineEvent(new FfiEngineEvent
             {
-                new() { Dimension = 2 },
+                EventId = EngineEventId.ParticleFinished3D,
+                Phase = (byte)EngineEventPhase.End,
             }));
         Assert.Throws<InvalidOperationException>(() =>
-            Particles3D.ParticleEventDispatcher3D.DispatchNativeFinished(stackalloc FfiParticleSystemFinishedEvent[]
+            Particles3D.ParticleEventDispatcher3D.DispatchEngineEvent(new FfiEngineEvent
             {
-                new() { Dimension = 3 },
+                EventId = EngineEventId.ParticleFinished2D,
+                Phase = (byte)EngineEventPhase.End,
+            }));
+        Assert.Throws<InvalidOperationException>(() =>
+            Particles.ParticleEventDispatcher.DispatchEngineEvent(new FfiEngineEvent
+            {
+                EventId = 0x08FF,
+                Phase = (byte)EngineEventPhase.End,
             }));
     }
 
@@ -443,5 +450,236 @@ public class EventTests : IDisposable
             sum += e.Value;
 
         Assert.Equal(3, sum);
+    }
+
+    [Fact]
+    public void CoreDomainEvents_Dispatch_Through_EngineEventDispatcher()
+    {
+        EngineEventDispatcher.DispatchBatch(
+            [
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.AppFocusGained,
+                    Phase = (byte)EngineEventPhase.End,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.AppFocusLost,
+                    Phase = (byte)EngineEventPhase.End,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.AppQuit,
+                    Phase = (byte)EngineEventPhase.End,
+                },
+            ],
+            ReadOnlySpan<byte>.Empty);
+
+        Swap();
+
+        var focusEvents = Read<ApplicationFocusEvent>();
+        Assert.Equal(2, focusEvents.Count);
+        Assert.True(focusEvents[0].Focused);
+        Assert.False(focusEvents[1].Focused);
+        Assert.Equal(1, Read<ApplicationQuitEvent>().Count);
+    }
+
+    [Fact]
+    public void JointBreakEvents_Dispatch_Through_EngineEventDispatcher()
+    {
+        EngineEventDispatcher.DispatchBatch(
+            [
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.Physics2DJointBreak,
+                    Phase = (byte)EngineEventPhase.End,
+                    F320 = 12.5f,
+                    F321 = 3.25f,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.Physics3DJointBroken,
+                    Phase = (byte)EngineEventPhase.End,
+                    F320 = 99.5f,
+                    F321 = 17.5f,
+                },
+            ],
+            ReadOnlySpan<byte>.Empty);
+
+        Swap();
+
+        var breaks2D = Read<JointBreakEvent2D>();
+        Assert.Equal(1, breaks2D.Count);
+        Assert.Equal(12.5f, breaks2D[0].BreakingForce);
+        Assert.Equal(3.25f, breaks2D[0].BreakingTorque);
+
+        var breaks3D = Read<JointBrokenEvent3D>();
+        Assert.Equal(1, breaks3D.Count);
+        Assert.Equal(99.5f, breaks3D[0].BreakingForce);
+        Assert.Equal(17.5f, breaks3D[0].BreakingTorque);
+    }
+
+    [Fact]
+    public void AnimationAndTimelineEvents_Dispatch_Enter_Exit_And_Payloads()
+    {
+        var clipId = new AssetId(Guid.Parse("11223344-5566-7788-99aa-bbccddeeff00"));
+        var timelineId = new AssetId(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"));
+        var refAsset = new AssetId(Guid.Parse("abcdef01-2345-6789-abcd-ef0123456789"));
+
+        var arena = new List<byte>();
+
+        uint tagEnterOffset = (uint)arena.Count;
+        AppendUtf8String(arena, "HitBox");
+        AppendU32(arena, 6);
+        AppendTagEntryHeader(arena, "damage", 0);
+        AppendF32(arena, 25.5f);
+        AppendTagEntryHeader(arena, "combo", 1);
+        AppendI32(arena, -3);
+        AppendTagEntryHeader(arena, "crit", 2);
+        arena.Add(1);
+        AppendTagEntryHeader(arena, "label", 3);
+        AppendUtf8String(arena, "heavy");
+        AppendTagEntryHeader(arena, "dir", 4);
+        AppendF32(arena, 1f);
+        AppendF32(arena, 2f);
+        AppendF32(arena, 3f);
+        AppendTagEntryHeader(arena, "fx", 5);
+        AppendAssetGuid(arena, refAsset);
+        uint tagEnterLen = (uint)arena.Count - tagEnterOffset;
+
+        uint tagExitOffset = (uint)arena.Count;
+        AppendUtf8String(arena, "HitBox");
+        AppendU32(arena, 0);
+        uint tagExitLen = (uint)arena.Count - tagExitOffset;
+
+        uint anim2dOffset = (uint)arena.Count;
+        AppendAssetGuid(arena, clipId);
+        uint anim2dLen = (uint)arena.Count - anim2dOffset;
+
+        uint markerOffset = (uint)arena.Count;
+        AppendUtf8String(arena, "cue-a");
+        AppendU32(arena, 7);
+        arena.Add(1);
+        AppendUtf8String(arena, "track-1");
+        AppendU32(arena, 1);
+        AppendUtf8String(arena, "phase");
+        AppendUtf8String(arena, "peak");
+        uint markerLen = (uint)arena.Count - markerOffset;
+
+        uint timelineOffset = (uint)arena.Count;
+        AppendAssetGuid(arena, timelineId);
+        uint timelineLen = (uint)arena.Count - timelineOffset;
+
+        EngineEventDispatcher.DispatchBatch(
+            [
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.AnimationTag,
+                    Phase = (byte)EngineEventPhase.Start,
+                    PayloadOffset = tagEnterOffset,
+                    PayloadLen = tagEnterLen,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.AnimationTag,
+                    Phase = (byte)EngineEventPhase.End,
+                    PayloadOffset = tagExitOffset,
+                    PayloadLen = tagExitLen,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.Animator2DFinished,
+                    Phase = (byte)EngineEventPhase.End,
+                    PayloadOffset = anim2dOffset,
+                    PayloadLen = anim2dLen,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.TimelineMarker,
+                    Phase = (byte)EngineEventPhase.End,
+                    PayloadOffset = markerOffset,
+                    PayloadLen = markerLen,
+                },
+                new FfiEngineEvent
+                {
+                    EventId = EngineEventId.TimelineFinished,
+                    Phase = (byte)EngineEventPhase.End,
+                    PayloadOffset = timelineOffset,
+                    PayloadLen = timelineLen,
+                },
+            ],
+            arena.ToArray());
+
+        Swap();
+
+        var tags = Read<Animation3D.AnimationTagEvent>();
+        Assert.Equal(2, tags.Count);
+        Assert.Equal("HitBox", tags[0].TagName);
+        Assert.Equal(Animation3D.TagEventType.Enter, tags[0].EventType);
+        Assert.Equal(25.5f, Assert.IsType<Animation3D.TagPayloadValue.Float>(tags[0].Payload["damage"]).Value);
+        Assert.Equal(-3, Assert.IsType<Animation3D.TagPayloadValue.Int>(tags[0].Payload["combo"]).Value);
+        Assert.True(Assert.IsType<Animation3D.TagPayloadValue.Bool>(tags[0].Payload["crit"]).Value);
+        Assert.Equal("heavy", Assert.IsType<Animation3D.TagPayloadValue.String>(tags[0].Payload["label"]).Value);
+        var vec = Assert.IsType<Animation3D.TagPayloadValue.Vec3>(tags[0].Payload["dir"]).Value;
+        Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), vec);
+        Assert.Equal(refAsset, Assert.IsType<Animation3D.TagPayloadValue.AssetRef>(tags[0].Payload["fx"]).Value);
+        Assert.Equal(Animation3D.TagEventType.Exit, tags[1].EventType);
+        Assert.Empty(tags[1].Payload);
+
+        var anim2d = Read<Animation2D.Animator2DFinishedEvent>();
+        Assert.Equal(1, anim2d.Count);
+        Assert.Equal(clipId, anim2d[0].Clip);
+
+        var markers = Read<Timeline.TimelineMarkerEvent>();
+        Assert.Equal(1, markers.Count);
+        Assert.Equal(new Timeline.TimelineMarkerId("cue-a"), markers[0].Id);
+        Assert.Equal(new Timeline.MarkerTypeId(7), markers[0].TypeId);
+        Assert.Equal(new Timeline.TimelineBindingId("track-1"), markers[0].BindingId);
+        Assert.Equal("peak", markers[0].Payload["phase"]);
+
+        var finished = Read<Timeline.TimelineFinishedEvent>();
+        Assert.Equal(1, finished.Count);
+        Assert.Equal(timelineId, finished[0].Timeline);
+    }
+
+    private static void AppendU32(List<byte> dst, uint value)
+    {
+        Span<byte> buf = stackalloc byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buf, value);
+        dst.AddRange(buf);
+    }
+
+    private static void AppendI32(List<byte> dst, int value)
+    {
+        Span<byte> buf = stackalloc byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(buf, value);
+        dst.AddRange(buf);
+    }
+
+    private static void AppendF32(List<byte> dst, float value)
+    {
+        Span<byte> buf = stackalloc byte[4];
+        System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(buf, value);
+        dst.AddRange(buf);
+    }
+
+    private static void AppendUtf8String(List<byte> dst, string value)
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(value);
+        AppendU32(dst, (uint)bytes.Length);
+        dst.AddRange(bytes);
+    }
+
+    private static void AppendTagEntryHeader(List<byte> dst, string key, byte kind)
+    {
+        AppendUtf8String(dst, key);
+        dst.Add(kind);
+    }
+
+    private static void AppendAssetGuid(List<byte> dst, AssetId assetId)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        Assert.True(assetId.Value.TryWriteBytes(bytes, bigEndian: true, out _));
+        dst.AddRange(bytes);
     }
 }

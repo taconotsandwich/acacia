@@ -1,4 +1,6 @@
+use crate::action_events::UiActionQueueExt;
 use acacia_core::Entity;
+use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData,
     UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey, UiEventPhase, UiMessage,
@@ -31,8 +33,8 @@ fn facts(x: f32, y: f32) -> UiPointerFacts {
     }
 }
 
-fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
-    stream.push(
+fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: u32) -> bool {
+    stream.push_ui_action(
         canvas,
         crate::UiActionSource {
             node,
@@ -46,11 +48,12 @@ fn push_click(stream: &mut UiActionStream, canvas: Entity, node: u32) -> bool {
     )
 }
 
-fn push_text(stream: &mut UiActionStream, canvas: Entity, node: u32, text: &str) -> bool {
-    let Some(text) = stream.push_text(text) else {
+fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: u32, text: &str) -> bool {
+    let mut sink = crate::action_events::UiActionSink::new(stream);
+    let Some(text) = sink.push_text(text) else {
         return false;
     };
-    stream.push(
+    sink.push(
         canvas,
         crate::UiActionSource {
             node,
@@ -80,12 +83,12 @@ fn batch(bytes: &[u8]) -> (Option<UiActionReadErrorData>, Vec<UiActionEvent>, u6
 
 #[test]
 fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 7));
     assert!(push_click(&mut stream, canvas_entity(), 8));
 
-    let first = stream.read(UiActionCursor::new(0), None).expect("reads");
-    let again = stream.read(UiActionCursor::new(0), None).expect("reads");
+    let first = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
+    let again = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
     assert_eq!(
         first, again,
         "a read never drains, so the same cursor answers the same bytes"
@@ -96,28 +99,28 @@ fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
     assert_eq!(events.len(), 2);
     assert_eq!(next, 2, "the batch reports where the reader should resume");
 
-    let (error, events, _) = batch(&stream.read(UiActionCursor::new(next), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(next), None).expect("reads"));
     assert!(error.is_none());
     assert!(events.is_empty(), "resuming at the reported cursor yields nothing new");
 }
 
 #[test]
 fn a_read_narrows_to_one_canvas_without_hiding_it_from_another_reader() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 1));
     assert!(push_click(&mut stream, other_entity(), 2));
 
     let (_, mine, _) = batch(
         &stream
-            .read(UiActionCursor::new(0), Some(canvas_entity()))
+            .read_ui_actions(UiActionCursor::new(0), Some(canvas_entity()))
             .expect("reads"),
     );
     let (_, theirs, _) = batch(
         &stream
-            .read(UiActionCursor::new(0), Some(other_entity()))
+            .read_ui_actions(UiActionCursor::new(0), Some(other_entity()))
             .expect("reads"),
     );
-    let (_, all, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    let (_, all, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
     assert_eq!(mine.len(), 1);
     assert_eq!(theirs.len(), 1);
     assert_eq!(all.len(), 2, "narrowing one reader hides nothing from another");
@@ -125,22 +128,22 @@ fn a_read_narrows_to_one_canvas_without_hiding_it_from_another_reader() {
 
 #[test]
 fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 1));
     for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
         stream.begin_frame();
         assert!(push_click(&mut stream, canvas_entity(), 2));
     }
 
-    let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
     assert!(
         events.is_empty(),
         "an overrun answers no actions, so a reader cannot mistake a gap for a quiet frame"
     );
     match error {
         Some(UiActionReadErrorData::CursorOverrun(overrun)) => {
-            assert_eq!(overrun.oldest_available.get(), stream.oldest_cursor());
-            assert_eq!(overrun.oldest_frame, stream.oldest_frame());
+            assert_eq!(overrun.oldest_available.get(), stream.ui_oldest_cursor());
+            assert_eq!(overrun.oldest_frame, stream.ui_oldest_frame());
             assert!(
                 overrun.oldest_available.get() > 0,
                 "the overrun names a cursor ahead of the one that was asked for"
@@ -151,7 +154,7 @@ fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
 
     let (error, _, _) = batch(
         &stream
-            .read(UiActionCursor::new(stream.oldest_cursor()), None)
+            .read_ui_actions(UiActionCursor::new(stream.ui_oldest_cursor()), None)
             .expect("reads"),
     );
     assert!(
@@ -162,19 +165,19 @@ fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
 
 #[test]
 fn a_cursor_beyond_the_stream_is_an_invalid_cursor() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 1));
-    let (error, events, _) = batch(&stream.read(UiActionCursor::new(99), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(99), None).expect("reads"));
     assert!(events.is_empty());
     assert!(matches!(error, Some(UiActionReadErrorData::InvalidCursor)));
 }
 
 #[test]
 fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_text(&mut stream, canvas_entity(), 3, "héllo"));
 
-    let bytes = stream.read(UiActionCursor::new(0), None).expect("reads");
+    let bytes = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
     // Retire the frame that owns the arena the action was published into.
     for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
         stream.begin_frame();
@@ -199,9 +202,9 @@ fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
 
 #[test]
 fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(
-        !stream.push(
+        !stream.push_ui_action(
             canvas_entity(),
             crate::UiActionSource {
                 node: 1,
@@ -218,15 +221,19 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
         ),
         "a click does not carry scroll facts"
     );
-    assert_eq!(stream.iter().count(), 0);
-    assert_eq!(stream.next_cursor(), 0, "a refused action consumes no sequence number");
+    assert_eq!(stream.ui_actions().len(), 0);
+    assert_eq!(
+        stream.ui_next_cursor(),
+        0,
+        "a refused action consumes no sequence number"
+    );
 }
 
 #[test]
 fn a_payload_that_breaks_a_field_constraint_is_refused() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     assert!(
-        !stream.push(
+        !stream.push_ui_action(
             canvas_entity(),
             crate::UiActionSource {
                 node: 1,
@@ -241,7 +248,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
         "a non-finite coordinate is not a decodable pointer position"
     );
     assert!(
-        !stream.push(
+        !stream.push_ui_action(
             canvas_entity(),
             crate::UiActionSource {
                 node: 1,
@@ -258,16 +265,16 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
         ),
         "a still pan may not carry movement"
     );
-    assert_eq!(stream.iter().count(), 0);
+    assert_eq!(stream.ui_actions().len(), 0);
     assert!(
-        stream.read(UiActionCursor::new(0), None).is_ok(),
+        stream.read_ui_actions(UiActionCursor::new(0), None).is_ok(),
         "nothing malformed was retained, so the read cannot fail on it"
     );
 }
 
 #[test]
 fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_reference() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     let chunk = "x".repeat(64 * 1024);
     let mut published = 0;
     while push_text(&mut stream, canvas_entity(), 1, &chunk) {
@@ -275,7 +282,7 @@ fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_referen
         assert!(published < 1024, "the arena must be bounded");
     }
     assert!(published > 0, "the arena holds at least one payload");
-    let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
     assert!(error.is_none());
     assert_eq!(
         events.len(),
@@ -286,10 +293,10 @@ fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_referen
 
 #[test]
 fn mount_actions_stay_readable_from_a_later_frame() {
-    let mut stream = UiActionStream::new();
+    let mut stream = acacia_events::EngineEventQueue::new();
     // The generation is the mounted instance's; the stream only carries it.
     let generation = 2;
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         canvas_entity(),
         crate::UiActionSource {
             node: 0,
@@ -305,7 +312,7 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     ));
 
     stream.begin_frame();
-    let (error, events, _) = batch(&stream.read(UiActionCursor::new(0), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
     assert!(error.is_none());
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].what(), (UiEventId::Mount, UiEventPhase::Start));
@@ -320,17 +327,18 @@ fn mount_actions_stay_readable_from_a_later_frame() {
 
 #[test]
 fn a_copy_for_a_listening_ancestor_reads_back_whole() {
-    let mut stream = UiActionStream::new();
-    let text = stream.push_text("héllo").expect("the text fits");
+    let mut stream = acacia_events::EngineEventQueue::new();
+    let mut sink = crate::action_events::UiActionSink::new(&mut stream);
+    let text = sink.push_text("héllo").expect("the text fits");
     let heard_at = UiElementId::new(7, 1);
     let happened_at = UiElementId::new(3, 1);
-    assert!(stream.push(
+    assert!(sink.push(
         canvas_entity(),
         crate::UiActionSource {
             node: 3,
             element: happened_at,
             authored_id: "field".to_owned(),
-            listeners: vec![crate::action_stream::UiActionListener {
+            listeners: vec![crate::action_events::UiActionListener {
                 hears: UiEventId::Change.bit(),
                 source: crate::UiActionSource {
                     node: 7,
@@ -347,7 +355,7 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
         UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
     ));
 
-    let bytes = stream.read(UiActionCursor::new(0), None).expect("reads");
+    let bytes = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
     let message = UiMessage::parse(&bytes).expect("the message parses");
     let root = message.root::<UiActionBatch>().expect("the root decodes");
     let events = message.list(root.events).expect("the events decode");

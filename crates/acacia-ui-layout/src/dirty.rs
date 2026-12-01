@@ -1,5 +1,4 @@
 use acacia_ui_style::UiDamage;
-
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub struct DirtyFlags: u8 {

@@ -3,7 +3,6 @@ use acacia_input::{
     ActionId, ActionPhase, ActionValue, ControlPathInterner, DeviceId, InputResource, QueuedInputEvent, RawInputEvent,
 };
 
-use crate::ffi_types::FfiActionEvent;
 use crate::ffi_types::FfiActionPhase;
 use crate::ffi_types::FfiControlValue;
 use crate::ffi_types::FfiIntentEntry;

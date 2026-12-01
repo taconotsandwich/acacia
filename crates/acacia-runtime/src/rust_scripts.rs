@@ -296,6 +296,12 @@ mod wiring {
             NATIVE_SCRIPTS_LATE_UPDATE_SET,
             "AnimEvaluate",
         );
+        app.schedule.upsert_exclusive_system(
+            acacia_ecs::Phase::EarlyUpdate,
+            acacia_ecs::ScheduleNodeKey::new(u64::from_be_bytes(*b"ACEVTSYN"), 0),
+            "engine_event_sync",
+            acacia_events::EngineEventQueue::sync_ecs_events,
+        );
         super::shutdown::install_application_lifecycle(app, handle.clone());
     }
 
@@ -443,11 +449,22 @@ mod wiring {
     /// reacts to - gated on the physics packages being in the graph. Exposing a
     /// further event is one `register` line.
     pub(super) fn build_event_access_registry() -> EventAccessRegistry {
-        // Unlike the resource set there is no unconditional entry, so with no
-        // physics package in the graph nothing registers and the binding is only
-        // read.
-        #[allow(unused_mut)]
         let mut events = EventAccessRegistry::new();
+        events.register::<acacia_events::EngineEvent>();
+        events.register::<acacia_app::app::ApplicationQuitEvent>();
+        events.register::<acacia_app::app::ApplicationFocusEvent>();
+        #[cfg(feature = "acacia-input")]
+        {
+            events.register::<acacia_input::plugin::DeviceConnectedEvent>();
+            events.register::<acacia_input::plugin::DeviceDisconnectedEvent>();
+            #[cfg(feature = "input-maps")]
+            {
+                events.register::<acacia_input::ActionEvent>();
+                events.register::<acacia_input::SchemeChangedEvent>();
+                events.register::<acacia_input::InputUnpairedDeviceUse>();
+                events.register::<acacia_input::InputRebindFinished>();
+            }
+        }
         #[cfg(feature = "acacia-audio")]
         events.register::<acacia_audio::AudioNotice>();
         #[cfg(feature = "acacia-physics3d")]
@@ -460,7 +477,33 @@ mod wiring {
         {
             events.register::<acacia_physics2d::events::CollisionEvent2D>();
             events.register::<acacia_physics2d::events::TriggerEvent2D>();
+            events.register::<acacia_physics2d::events::JointBreakEvent2D>();
         }
+        #[cfg(feature = "acacia-tweening")]
+        {
+            events.register::<acacia_tween::TweenCompleted>();
+            events.register::<acacia_tween::TweenTerminated>();
+        }
+        #[cfg(feature = "acacia-animation3d")]
+        events.register::<acacia_animation3d::AnimationTagEvent>();
+        #[cfg(feature = "acacia-animation2d")]
+        events.register::<acacia_animation2d::Animator2DFinishedEvent>();
+        #[cfg(feature = "acacia-particles2d")]
+        {
+            events.register::<acacia_particles2d::ParticleDeathEvent2D>();
+            events.register::<acacia_particles2d::ParticleCollisionEvent2D>();
+            events.register::<acacia_particles2d::ParticleSystemFinishedEvent2D>();
+        }
+        #[cfg(feature = "acacia-particles3d")]
+        {
+            events.register::<acacia_particles3d::ParticleDeathEvent3D>();
+            events.register::<acacia_particles3d::ParticleCollisionEvent3D>();
+            events.register::<acacia_particles3d::ParticleSystemFinishedEvent3D>();
+        }
+        #[cfg(feature = "acacia-networking")]
+        events.register::<acacia_net::core::net::NetEvent>();
+        #[cfg(feature = "acacia-video")]
+        events.register::<acacia_video::VideoEvent>();
         // Semantic UI actions, when the UI package is in the graph. The stream
         // is published before any script's `Update`, so a script reacts to the
         // click on the frame it happened.

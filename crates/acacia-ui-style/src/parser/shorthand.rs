@@ -1,5 +1,4 @@
 use super::*;
-
 /// Expands one shorthand declaration into the canonical longhands it sets.
 pub(crate) type ShorthandExpander = for<'i> fn(&mut Parser<'i>) -> Result<Vec<CssProperty>, ()>;
 

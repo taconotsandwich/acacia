@@ -1,5 +1,4 @@
 use super::*;
-
 /// A field driven the way a caller drives one: the value lives outside the
 /// state, so every operation is answered with what to write back, and the test
 /// writes it back.

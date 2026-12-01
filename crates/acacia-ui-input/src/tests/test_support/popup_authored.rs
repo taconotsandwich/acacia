@@ -1,5 +1,4 @@
 use super::*;
-
 pub fn moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it() {
     let (mut world, canvas) = page();
     let first = node_index(&world, canvas, "#hint-a");

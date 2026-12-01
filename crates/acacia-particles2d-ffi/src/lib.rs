@@ -1,20 +1,13 @@
 //! The 2D particle systems' managed C ABI.
 //!
 //! The `acacia_particle_system2d_*` exports drive a `CpuParticleSystem2D` or
-//! `GpuParticleSystem2D`, named by a backend byte, and the
-//! `acacia_particle_*2d_events_read` readers copy out the frame's death,
-//! collision and finished events that 2D systems emitted. The descriptor is
+//! `GpuParticleSystem2D`, named by a backend byte, while 2D death,
+//! collision, and finished events travel through `EngineEventQueue`. The descriptor is
 //! `api/particle_system2d.toml`, registered with acacia-bindgen through
 //! `API_SOURCE_DIRS`; the shared value types stay in the core catalog's
 //! `particle_system.toml`.
 
 mod component_probe;
-
-mod particle_events;
-pub use particle_events::{
-    acacia_particle_collision2d_events_read, acacia_particle_death2d_events_read,
-    acacia_particle_finished2d_events_read,
-};
 
 mod particle_system;
 pub use particle_system::{
@@ -35,9 +28,6 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "particles2d",
     exports: [
-        acacia_particle_collision2d_events_read,
-        acacia_particle_death2d_events_read,
-        acacia_particle_finished2d_events_read,
         acacia_particle_system2d_clear,
         acacia_particle_system2d_emit,
         acacia_particle_system2d_emit_with,

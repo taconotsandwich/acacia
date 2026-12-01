@@ -7,11 +7,11 @@ use acacia_loader::{
 };
 use acacia_ui_ffi::test_support::acacia_ui_script;
 use acacia_ui_ffi::test_support::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader, RenderMode, UICanvas,
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionSource, UiActionStream, UiCollectionId,
-    UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPlugin, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiSelectionKey, UiUnitScalar, assemble_authoring_manifest, compile_ui_document,
-    presentation_collection, presentation_element_rect, presentation_text,
+    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader, EngineEventQueue, RenderMode,
+    UICanvas, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionQueueExt, UiActionSource,
+    UiCollectionId, UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPlugin, UiPointerButton, UiPointerButtons,
+    UiPointerFacts, UiPointerId, UiPointerType, UiSelectionKey, UiUnitScalar, assemble_authoring_manifest,
+    compile_ui_document, presentation_collection, presentation_element_rect, presentation_text,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 
@@ -43,8 +43,18 @@ pub(super) fn retain_exports() {
     );
     std::hint::black_box(ui::acacia_ui_presentation_result_release as unsafe extern "C" fn(*mut u8, i32));
     std::hint::black_box(
-        ui::acacia_ui_presentation_actions_read
-            as unsafe extern "C" fn(acacia_script_cs::types::FfiEntity, u64, *mut u8, i32) -> i32,
+        acacia_script_cs::ffi::events::acacia_events_drain
+            as unsafe extern "C" fn(
+                u32,
+                u64,
+                u64,
+                u32,
+                *mut acacia_events::FfiEngineEvent,
+                i32,
+                *mut u8,
+                i32,
+                acacia_scripting_core::abi::Out<'_, acacia_events::FfiEngineEventBatchInfo>,
+            ) -> acacia_script_cs::StatusCode,
     );
     std::hint::black_box(
         ui::acacia_ui_presentation_canvas_alive
@@ -226,7 +236,7 @@ fn click(app: &mut App, canvas: Entity, element: UiElementId) {
         pressure: UiUnitScalar::ZERO,
         click_count: 1,
     };
-    assert!(app.world.resource_mut::<UiActionStream>().push(
+    assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         UiActionSource {
             node: 0,

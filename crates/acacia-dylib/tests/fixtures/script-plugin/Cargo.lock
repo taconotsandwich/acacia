@@ -18,6 +18,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-paths",
  "serde",
  "thiserror",
@@ -120,6 +121,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-events"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-value",
+ "glam",
+ "hashbrown",
+ "serde",
+ "smallvec",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-ffi-abi"
 version = "0.1.0"
 dependencies = [
@@ -138,6 +153,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-input-core",
  "acacia-input-macros",
  "serde",
@@ -282,6 +298,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-events",
  "acacia-ffi-abi",
  "acacia-script-fields",
  "acacia-script-time",

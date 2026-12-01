@@ -7,11 +7,11 @@ use acacia_ui_api::{
     UiPropertyId,
 };
 
-use acacia_ui_mount::action_stream::UI_RETAINED_ACTION_FRAMES;
+use acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES;
 
 /// Report one action on the stream the way the input pass reports one.
 fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
-    let pushed = world.resource_mut::<UiActionStream>().push(
+    let pushed = world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UiActionSource {
             node: 0,
@@ -28,11 +28,12 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
 
 /// Report one text action carrying `text`.
 fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str) {
-    let stream = world.resource_mut::<UiActionStream>();
-    let text = stream
+    let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut sink = acacia_ui_mount::action_events::UiActionSink::new(queue);
+    let text = sink
         .push_text(text)
         .expect("the frame arena holds the text");
-    let pushed = stream.push(
+    let pushed = sink.push(
         canvas,
         acacia_ui_mount::UiActionSource {
             node: 0,
@@ -60,10 +61,12 @@ fn row_context_survives_retirement_of_the_producing_frame() {
     let (mut world, canvas) = world(CONTROLS);
     let source = element(&world, canvas, "go");
     world.swap_events();
-    ui_action_stream_begin_frame_system(&mut world);
-    let stream = world.resource_mut::<UiActionStream>();
-    let text = stream.push_text("new value").unwrap();
-    assert!(stream.push(
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
+    let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
+    let mut sink = acacia_ui_mount::action_events::UiActionSink::new(queue);
+    let text = sink.push_text("new value").unwrap();
+    assert!(sink.push(
         canvas,
         acacia_ui_mount::UiActionSource {
             node: 0,
@@ -95,7 +98,8 @@ fn row_context_survives_retirement_of_the_producing_frame() {
 /// would read before the frame's later passes run.
 fn early(world: &mut World) {
     world.swap_events();
-    ui_action_stream_begin_frame_system(world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(world);
     ui_frame_context_system(world);
     ui_script_action_publish_system(world);
 }
@@ -106,7 +110,8 @@ fn an_action_produced_this_frame_is_readable_in_this_frame() {
     let go = element(&world, canvas, "go");
 
     world.swap_events();
-    ui_action_stream_begin_frame_system(&mut world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
     push_click(&mut world, canvas, go);
     ui_script_action_publish_system(&mut world);
 
@@ -118,7 +123,7 @@ fn an_action_produced_this_frame_is_readable_in_this_frame() {
     assert_eq!(events[0].window(), WINDOW);
     assert_eq!(
         events[0].frame(),
-        world.resource::<UiActionStream>().frame(),
+        world.resource::<acacia_events::EngineEventQueue>().frame(),
         "an action carries the frame that produced it"
     );
 }
@@ -129,7 +134,8 @@ fn an_action_is_published_once_and_the_cursor_does_not_rewind() {
     let go = element(&world, canvas, "go");
 
     world.swap_events();
-    ui_action_stream_begin_frame_system(&mut world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
     push_click(&mut world, canvas, go);
     ui_script_action_publish_system(&mut world);
     assert_eq!(published(&world).len(), 1);
@@ -142,7 +148,8 @@ fn an_action_is_published_once_and_the_cursor_does_not_rewind() {
     );
     assert!(
         world
-            .resource::<UiActionStream>()
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
             .iter()
             .any(|record| record.event.source == go),
         "reading did not drain the producing frame's arena"
@@ -156,7 +163,8 @@ fn several_actions_arrive_in_the_order_the_stream_produced_them() {
     let switch = element(&world, canvas, "switch");
 
     world.swap_events();
-    ui_action_stream_begin_frame_system(&mut world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
     push_click(&mut world, canvas, go);
     push_click(&mut world, canvas, switch);
     ui_script_action_publish_system(&mut world);
@@ -176,7 +184,8 @@ fn an_action_carries_its_text_in_an_arena_of_its_own() {
     let caption = element(&world, canvas, "caption");
 
     world.swap_events();
-    ui_action_stream_begin_frame_system(&mut world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
     push_text(&mut world, canvas, caption, "typed");
     ui_script_action_publish_system(&mut world);
 
@@ -186,11 +195,13 @@ fn an_action_carries_its_text_in_an_arena_of_its_own() {
     // Retire the producing frame: the stream's retention is bounded, so the
     // arena the action was copied out of is gone after enough frames.
     for _ in 0..=UI_RETAINED_ACTION_FRAMES {
-        ui_action_stream_begin_frame_system(&mut world);
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
     }
     assert!(
         !world
-            .resource::<UiActionStream>()
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
             .iter()
             .any(|record| record.event.changed() == Some(UiPropertyId::TEXT)),
         "the producing frame has left the retained window"
@@ -211,11 +222,12 @@ fn a_cursor_that_falls_out_of_the_retained_window_reports_the_overrun() {
     // One action per frame, for longer than the stream retains. The consumer
     // never reads, so its cursor is left behind by retention.
     for _ in 0..=UI_RETAINED_ACTION_FRAMES + 1 {
-        ui_action_stream_begin_frame_system(&mut world);
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
         push_click(&mut world, canvas, go);
     }
-    let oldest = world.resource::<UiActionStream>().oldest_cursor();
-    let oldest_frame = world.resource::<UiActionStream>().oldest_frame();
+    let oldest = world.resource::<acacia_events::EngineEventQueue>().ui_oldest_cursor();
+    let oldest_frame = world.resource::<acacia_events::EngineEventQueue>().ui_oldest_frame();
     assert!(oldest > 0, "retention has retired the earliest actions");
 
     world.swap_events();
@@ -254,7 +266,8 @@ fn an_overrun_is_cleared_by_the_next_read_that_keeps_up() {
     let go = element(&world, canvas, "go");
 
     for _ in 0..=UI_RETAINED_ACTION_FRAMES + 1 {
-        ui_action_stream_begin_frame_system(&mut world);
+        world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
         push_click(&mut world, canvas, go);
     }
     world.swap_events();
@@ -276,7 +289,8 @@ fn nothing_is_published_without_a_cursor_to_read_from() {
     let removed = world.remove_resource::<UiScriptActionCursor>();
     assert!(removed.is_some());
 
-    ui_action_stream_begin_frame_system(&mut world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(&mut world);
     push_click(&mut world, canvas, go);
     world.swap_events();
     ui_script_action_publish_system(&mut world);

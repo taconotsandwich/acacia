@@ -5459,75 +5459,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_device_change_get")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_device_change_get_native(uint index, IntPtr @out);
-
-    internal static StatusCode acacia_audio_device_change_get(uint index, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_device_change_get_native(index, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_device_change_get_native(index, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_device_change_get", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_device_change_get_device")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_device_change_get_device_native(uint change, byte side, uint index, IntPtr @out);
-
-    internal static StatusCode acacia_audio_device_change_get_device(uint change, byte side, uint index, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_device_change_get_device_native(change, side, index, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_device_change_get_device_native(change, side, index, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_device_change_get_device", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_device_change_get_device_text")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_device_change_get_device_text_native(uint change, byte side, uint index, byte field, IntPtr @out, int capacity);
-
-    internal static int acacia_audio_device_change_get_device_text(uint change, byte side, uint index, byte field, IntPtr @out, int capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_device_change_get_device_text_native(change, side, index, field, @out, capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_device_change_get_device_text_native(change, side, index, field, @out, capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_device_change_get_device_text", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_capture_paused")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_mixer_set_capture_paused_native(uint bus, byte paused);
@@ -5546,29 +5477,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_set_capture_paused", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_poll_notices")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_poll_notices_native(IntPtr @out, int capacity);
-
-    internal static int acacia_audio_poll_notices(IntPtr @out, int capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_poll_notices_native(@out, capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_poll_notices_native(@out, capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_poll_notices", __ffiStart);
         }
     }
 
@@ -8390,52 +8298,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_create", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_concurrency_decision_get")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_concurrency_decision_get_native(uint index, IntPtr @out);
-
-    internal static StatusCode acacia_audio_concurrency_decision_get(uint index, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_concurrency_decision_get_native(index, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_concurrency_decision_get_native(index, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_concurrency_decision_get", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_concurrency_decision_get_name")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_concurrency_decision_get_name_native(uint index, IntPtr @out, int capacity);
-
-    internal static int acacia_audio_concurrency_decision_get_name(uint index, IntPtr @out, int capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_concurrency_decision_get_name_native(index, @out, capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_concurrency_decision_get_name_native(index, @out, capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_concurrency_decision_get_name", __ffiStart);
         }
     }
 
@@ -22530,6 +22392,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Read or drain engine events from the unified EngineEventQueue across any domain block mask.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_events_drain")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_events_drain_native(uint domain_mask, ulong entity_filter, ulong cursor, uint flags, IntPtr out_events, int event_capacity, IntPtr out_arena, int arena_capacity, IntPtr out_info);
+
+    internal static StatusCode acacia_events_drain(uint domain_mask, ulong entity_filter, ulong cursor, uint flags, IntPtr out_events, int event_capacity, IntPtr out_arena, int arena_capacity, IntPtr out_info)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_events_drain_native(domain_mask, entity_filter, cursor, flags, out_events, event_capacity, out_arena, arena_capacity, out_info);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_events_drain_native(domain_mask, entity_filter, cursor, flags, out_events, event_capacity, out_arena, arena_capacity, out_info);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_events_drain", __ffiStart);
+        }
+    }
+
     /// <summary>Find an entity by name. Returns a null entity if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_find_entity_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -24831,72 +24715,6 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Drain action events for this frame. Returns count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_events")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_drain_events_native(int user_index, IntPtr out_ptr, int out_capacity);
-
-    internal static int acacia_input_drain_events(int user_index, IntPtr out_ptr, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_drain_events_native(user_index, out_ptr, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_drain_events_native(user_index, out_ptr, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_events", __ffiStart);
-        }
-    }
-
-    /// <summary>Drain action events and copy custom payload bytes into a caller-owned payload buffer. Returns count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_events_with_payloads")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_drain_events_with_payloads_native(int user_index, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required);
-
-    internal static int acacia_input_drain_events_with_payloads(int user_index, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_drain_events_with_payloads_native(user_index, out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_drain_events_with_payloads_native(user_index, out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_events_with_payloads", __ffiStart);
-        }
-    }
-
-    /// <summary>Drain the ordered scheme changes from earlier frames; size queries and insufficient buffers do not consume.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_scheme_changes")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_drain_scheme_changes_native(int user_index, IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required);
-
-    internal static int acacia_input_drain_scheme_changes(int user_index, IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_drain_scheme_changes_native(user_index, out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_drain_scheme_changes_native(user_index, out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_scheme_changes", __ffiStart);
-        }
-    }
-
     /// <summary>Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_custom")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -25441,28 +25259,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_test_world_device_frame", __ffiStart);
-        }
-    }
-
-    /// <summary>Drain connection and unpaired-use events after copying their complete descriptions.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_device_events")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_input_drain_device_events_native(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required);
-
-    internal static int acacia_input_drain_device_events(IntPtr out_ptr, int out_capacity, IntPtr utf8_ptr, int utf8_capacity, IntPtr out_utf8_required)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_input_drain_device_events_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_input_drain_device_events_native(out_ptr, out_capacity, utf8_ptr, utf8_capacity, out_utf8_required);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_device_events", __ffiStart);
         }
     }
 
@@ -31365,78 +31161,6 @@ internal static partial class NativeMethods
     }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Copy this frame's unread death events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_death2d_events_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_particle_death2d_events_read_native(IntPtr out_events, int out_capacity);
-
-    internal static int acacia_particle_death2d_events_read(IntPtr out_events, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_particle_death2d_events_read_native(out_events, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_particle_death2d_events_read_native(out_events, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Particles", FfiCallMode.EventBuffer, "acacia_particle_death2d_events_read", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Copy this frame's unread collision events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_collision2d_events_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_particle_collision2d_events_read_native(IntPtr out_events, int out_capacity);
-
-    internal static int acacia_particle_collision2d_events_read(IntPtr out_events, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_particle_collision2d_events_read_native(out_events, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_particle_collision2d_events_read_native(out_events, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Particles", FfiCallMode.EventBuffer, "acacia_particle_collision2d_events_read", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Copy this frame's unread finished events of 2D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_finished2d_events_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_particle_finished2d_events_read_native(IntPtr out_events, int out_capacity);
-
-    internal static int acacia_particle_finished2d_events_read(IntPtr out_events, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_particle_finished2d_events_read_native(out_events, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_particle_finished2d_events_read_native(out_events, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Particles", FfiCallMode.EventBuffer, "acacia_particle_finished2d_events_read", __ffiStart);
-        }
-    }
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read a particle system's authored fields.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_system3d_get")]
@@ -31841,78 +31565,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Particles", FfiCallMode.CommandWrite, "acacia_particle_system3d_set_particles", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Copy this frame's unread death events of 3D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_death3d_events_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_particle_death3d_events_read_native(IntPtr out_events, int out_capacity);
-
-    internal static int acacia_particle_death3d_events_read(IntPtr out_events, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_particle_death3d_events_read_native(out_events, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_particle_death3d_events_read_native(out_events, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Particles", FfiCallMode.EventBuffer, "acacia_particle_death3d_events_read", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Copy this frame's unread collision events of 3D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_collision3d_events_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_particle_collision3d_events_read_native(IntPtr out_events, int out_capacity);
-
-    internal static int acacia_particle_collision3d_events_read(IntPtr out_events, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_particle_collision3d_events_read_native(out_events, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_particle_collision3d_events_read_native(out_events, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Particles", FfiCallMode.EventBuffer, "acacia_particle_collision3d_events_read", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Copy this frame's unread finished events of 3D systems; a null buffer with zero capacity returns the unread count. -1 on invalid arguments.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_finished3d_events_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_particle_finished3d_events_read_native(IntPtr out_events, int out_capacity);
-
-    internal static int acacia_particle_finished3d_events_read(IntPtr out_events, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_particle_finished3d_events_read_native(out_events, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_particle_finished3d_events_read_native(out_events, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Particles", FfiCallMode.EventBuffer, "acacia_particle_finished3d_events_read", __ffiStart);
         }
     }
 
@@ -39582,30 +39234,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-    /// <summary>Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_drain_completions")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_drain_completions_native(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
-
-    internal static StatusCode acacia_tween_drain_completions(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_tween_drain_completions_native(out_buffer, buffer_capacity, out_count);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_tween_drain_completions_native(out_buffer, buffer_capacity, out_count);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_drain_completions", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_clip_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tween_clip_play_native(IntPtr bytes, uint length, IntPtr out_id);
@@ -40670,30 +40298,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_texture_set", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_actions_read")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_ui_presentation_actions_read_native(Entity canvas_entity, ulong cursor, IntPtr out_message, int out_capacity);
-
-    internal static int acacia_ui_presentation_actions_read(Entity canvas_entity, ulong cursor, IntPtr out_message, int out_capacity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_ui_presentation_actions_read_native(canvas_entity, cursor, out_message, out_capacity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_ui_presentation_actions_read_native(canvas_entity, cursor, out_message, out_capacity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_presentation_actions_read", __ffiStart);
         }
     }
 

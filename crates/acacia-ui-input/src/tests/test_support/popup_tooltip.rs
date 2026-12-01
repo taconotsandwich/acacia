@@ -1,5 +1,4 @@
 use super::*;
-
 /// A caret drawn off a hint's top edge slides across that edge even when the
 /// hint opened to the side of its control.
 pub fn a_caret_slides_along_the_edge_it_hangs_off() {
@@ -110,7 +109,7 @@ pub(crate) fn world_with_page(html: &str) -> (World, acacia_core::Entity) {
     world.insert_resource(acacia_window::WindowInputFrames::default());
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiDrawList::new());

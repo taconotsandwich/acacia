@@ -1,5 +1,4 @@
 use super::*;
-
 fn prepare(sources: &[&str], options: InlinePreparation) -> Vec<PreparedText> {
     let fragments: Vec<InlineFragment<'_>> = sources.iter().copied().map(InlineFragment::normal).collect();
     prepare_inline_fragments(&fragments, options)

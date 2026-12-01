@@ -150,10 +150,6 @@ internal enum ScriptDispatchControlKind : ushort
     Destroy = 5,
     RetireReferences = 6,
     PumpEvents = 7,
-    Collision3D = 8,
-    Trigger3D = 9,
-    Collision2D = 10,
-    Trigger2D = 11,
     EntityDestroyed = 12,
     BindAttachment = 13,
     ApplicationQuit = 14,
@@ -203,40 +199,6 @@ internal readonly record struct ScriptDispatchAttachmentEntry(
     ulong TypeId,
     ulong AttachmentIdentity,
     byte Enabled);
-
-internal readonly record struct ScriptDispatchCollisionEntry(
-    ulong GcHandle,
-    ulong EntityBits,
-    ulong OtherEntityBits,
-    uint ContactsOffset,
-    uint ContactsCount,
-    float Impulse0,
-    float Impulse1,
-    byte Kind);
-
-internal readonly record struct ScriptDispatchTriggerEntry(
-    ulong GcHandle,
-    ulong EntityBits,
-    ulong OtherEntityBits,
-    byte Kind);
-
-internal readonly record struct ScriptDispatchContactPoint3D(
-    float PositionX,
-    float PositionY,
-    float PositionZ,
-    float NormalX,
-    float NormalY,
-    float NormalZ,
-    float Penetration,
-    float Impulse);
-
-internal readonly record struct ScriptDispatchContactPoint2D(
-    float PositionX,
-    float PositionY,
-    float NormalX,
-    float NormalY,
-    float Penetration,
-    float Impulse);
 
 internal readonly record struct ScriptOwnerKey(
     ScriptOwnerKind Kind,

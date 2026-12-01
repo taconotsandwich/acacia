@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn new_paint_list_is_empty() {
     let list = PaintList::new();

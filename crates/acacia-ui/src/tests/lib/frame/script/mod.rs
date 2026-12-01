@@ -18,7 +18,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::mounted::UiDocumentStore;
 use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_script::test_support::*;
@@ -28,8 +28,8 @@ use {
     acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
-    acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::ui_action_stream_begin_frame_system, acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
+    acacia_ui_mount::systems::ui_selection_actions_flush_system,
 };
 
 include!("commands.rs");
@@ -97,7 +97,7 @@ fn bare_world(html: &str, sort_order: i32) -> (World, Entity) {
     world.insert_resource(acacia_input::InputResource::new());
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiPresentationCommands::new());
@@ -148,7 +148,8 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i32) -> Entity {
 /// command queue.
 fn frame(world: &mut World) {
     world.swap_events();
-    ui_action_stream_begin_frame_system(world);
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    ui_selection_actions_flush_system(world);
     ui_frame_context_system(world);
     ui_input_system(world);
     ui_script_action_publish_system(world);

@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive() {
     let (mut world, entity) = input_canvas(

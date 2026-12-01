@@ -23,7 +23,7 @@ use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerId};
 use acacia_ui_controls::StepOp;
 use acacia_window::WindowId;
 
-use acacia_ui_mount::action_stream::UiActionStream;
+use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::frame::{PointerFrame, PointerFrames};
@@ -314,7 +314,7 @@ impl<'a> Scrolling<'a> {
     pub(super) fn publish(
         self,
         state: &mut MountedUiInstance,
-        mut stream: Option<&mut UiActionStream>,
+        mut stream: Option<&mut UiActionSink<'_>>,
         canvas: acacia_core::Entity,
         window: WindowId,
         modifiers: UiActionModifiers,

@@ -17,15 +17,46 @@ public sealed partial class NetSession {
     // Internal helpers.
     // -----------------------------------------------------------------------
 
-    private void DispatchEvents(ReadOnlySpan<FfiNetEvent> events)
+    internal bool CanReceiveNativeEngineEvent =>
+        !_disposed && _backend is NativeNetBackend && CanPumpOnCurrentThread
+        && (_backendActive || _standaloneHandle != 0);
+
+    private void DispatchManagedEvents(ReadOnlySpan<NetLifecycleEvent> events)
     {
-        foreach (var ev in events)
+        for (int i = 0; i < events.Length; i++)
+            ApplyLifecycleEvent(in events[i]);
+    }
+
+    internal static NetLifecycleEvent DecodeEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload) =>
+        evt.EventId switch
         {
-            switch (ev.Kind)
-            {
-                case 0: // Connected
+            EngineEventId.NetConnected => new NetLifecycleEvent(
+                NetLifecycleEventKind.Connected,
+                new ClientId(evt.SourceId),
+                evt.Flags != 0,
+                0),
+            EngineEventId.NetDisconnected => new NetLifecycleEvent(
+                NetLifecycleEventKind.Disconnected,
+                new ClientId(evt.SourceId),
+                evt.Flags != 0,
+                checked((byte)evt.U320),
+                payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()),
+            EngineEventId.NetError => new NetLifecycleEvent(
+                NetLifecycleEventKind.Error,
+                new ClientId(evt.SourceId),
+                evt.Flags != 0,
+                0,
+                payload.IsEmpty ? string.Empty : new ArenaSpanReader(payload).ReadString()),
+            _ => throw new InvalidOperationException($"Unknown net engine event id 0x{evt.EventId:X4}."),
+        };
+
+    internal void ApplyLifecycleEvent(in NetLifecycleEvent ev)
+    {
+        switch (ev.Kind)
+        {
+                case NetLifecycleEventKind.Connected:
                     {
-                        var client = new ClientId(ev.Conn);
+                        var client = ev.Connection;
                         bool isClientRole;
                         lock (_stateLock)
                         {
@@ -53,9 +84,9 @@ public sealed partial class NetSession {
                         RaiseClientConnected(client);
                         break;
                     }
-                case 1: // Disconnected
+                case NetLifecycleEventKind.Disconnected:
                     {
-                        var client = new ClientId(ev.Conn);
+                        var client = ev.Connection;
                         bool clearLocal;
                         bool upstreamDisconnected;
                         lock (_stateLock)
@@ -85,15 +116,14 @@ public sealed partial class NetSession {
                         RaiseClientDisconnected(client, DecodeDisconnect(ev.DisconnectReason));
                         break;
                     }
-                case 2: // Error
+                case NetLifecycleEventKind.Error:
                     {
-                        var client = ev.HasConn != 0 ? new ClientId(ev.Conn) : ClientId.None;
-                        SetLastErrorDetail(DecodeEventDetail(ev), ev.DetailTruncated != 0);
+                        var client = ev.HasConnection ? ev.Connection : ClientId.None;
+                        SetLastErrorDetail(ev.Detail, ev.DetailTruncated);
                         ResetClientRoleAfterError(client);
                         RaiseConnectionError(client, NetError.Transport);
                         break;
                     }
-            }
         }
     }
 
@@ -122,13 +152,13 @@ public sealed partial class NetSession {
         lock (_stateLock)
         {
             bool generationChanged = status.Generation != _nativeGeneration;
-            newlyDropped = generationChanged || status.FfiEventsDropped < _managedEventsDropped
-                ? status.FfiEventsDropped
-                : status.FfiEventsDropped - _managedEventsDropped;
+            newlyDropped = generationChanged || status.EngineEventsDropped < _engineEventsDropped
+                ? status.EngineEventsDropped
+                : status.EngineEventsDropped - _engineEventsDropped;
             refreshConnections = newlyDropped != 0;
             _nativeGeneration = status.Generation;
             _engineEventsDropped = status.EngineEventsDropped;
-            _managedEventsDropped = status.FfiEventsDropped;
+            _managedEventsDropped = 0;
             stopped = status.State == 0;
 
             if (stopped)
@@ -151,7 +181,7 @@ public sealed partial class NetSession {
         if (newlyDropped == 0)
             return;
 
-        string detail = $"Managed network event polling dropped {newlyDropped} oldest lifecycle event(s).";
+        string detail = $"Engine network event queue dropped {newlyDropped} oldest lifecycle event(s).";
         SetLastErrorDetail(detail, truncated: false);
         RaiseConnectionError(ClientId.None, NetError.Backpressure);
     }
@@ -272,15 +302,6 @@ public sealed partial class NetSession {
             _lastErrorDetail = detail;
             _lastErrorDetailTruncated = truncated;
         }
-    }
-
-    private static unsafe string DecodeEventDetail(FfiNetEvent ev)
-    {
-        int length = Math.Min(ev.DetailLen, (ushort)240);
-        if (length == 0)
-            return "";
-        byte* detail = ev.Detail;
-        return Encoding.UTF8.GetString(detail, length);
     }
 
     private void ResetClientRoleAfterError(ClientId client)

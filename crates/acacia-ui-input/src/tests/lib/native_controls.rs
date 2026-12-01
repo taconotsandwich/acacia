@@ -1,5 +1,6 @@
 
 
+
 #[test]
 pub(crate) fn native_toggle_click_flips_checked_state() {
     crate::test_support::native_toggle_click_flips_checked_state();
@@ -25,7 +26,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     pointer_frame(&mut world, [20.0, 12.0], &[]);
     assert_eq!(canvas(&world, entity).focused_node, Some(input));
     // The stream never drains; read forward from here instead.
-    let cursor = world.resource::<UiActionStream>().next_cursor();
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
 
     pointer_frame(&mut world, [100.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [100.0, 12.0], &[]);
@@ -37,7 +38,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     assert!(
         world
-            .resource::<UiActionStream>()
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
             .iter()
             .filter(|record| record.event.sequence >= cursor)
             .all(|record| !matches!(

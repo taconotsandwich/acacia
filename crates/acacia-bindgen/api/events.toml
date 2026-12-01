@@ -1,0 +1,63 @@
+[[types]]
+name = "FfiEngineEvent"
+kind = "struct"
+fields = [
+    { name = "source_entity", type = "u64" },
+    { name = "target_entity", type = "u64" },
+    { name = "sequence", type = "u64" },
+    { name = "frame", type = "u64" },
+    { name = "source_id", type = "u64" },
+    { name = "target_id", type = "u64" },
+    { name = "subject_u64", type = "u64" },
+    { name = "u64_aux", type = "u64" },
+    { name = "f64_0", type = "f64" },
+    { name = "flags", type = "u32" },
+    { name = "u32_0", type = "u32" },
+    { name = "u32_1", type = "u32" },
+    { name = "u32_2", type = "u32" },
+    { name = "u32_3", type = "u32" },
+    { name = "f32_0", type = "f32" },
+    { name = "f32_1", type = "f32" },
+    { name = "f32_2", type = "f32" },
+    { name = "f32_3", type = "f32" },
+    { name = "f32_4", type = "f32" },
+    { name = "f32_5", type = "f32" },
+    { name = "f32_6", type = "f32" },
+    { name = "f32_7", type = "f32" },
+    { name = "payload_offset", type = "u32" },
+    { name = "payload_len", type = "u32" },
+    { name = "event_id", type = "u16" },
+    { name = "phase", type = "u8" },
+    { name = "value_shape", type = "u8" },
+]
+
+[[types]]
+name = "FfiEngineEventBatchInfo"
+kind = "struct"
+fields = [
+    { name = "first_cursor", type = "u64" },
+    { name = "next_cursor", type = "u64" },
+    { name = "oldest_available", type = "u64" },
+    { name = "oldest_frame", type = "u64" },
+    { name = "read_count", type = "u32" },
+    { name = "total_available", type = "u32" },
+    { name = "arena_written", type = "u32" },
+    { name = "status_flags", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_events_drain"
+package = "engine"
+returns = "StatusCode"
+params = [
+    { name = "domain_mask", type = "u32" },
+    { name = "entity_filter", type = "u64" },
+    { name = "cursor", type = "u64" },
+    { name = "flags", type = "u32" },
+    { name = "out_events", type = "*mut FfiEngineEvent", web_length = "event_capacity" },
+    { name = "event_capacity", type = "i32" },
+    { name = "out_arena", type = "*mut u8", web_length = "arena_capacity" },
+    { name = "arena_capacity", type = "i32" },
+    { name = "out_info", type = "*mut FfiEngineEventBatchInfo", web_single_value = true },
+]
+doc = "Read or drain engine events from the unified EngineEventQueue across any domain block mask."

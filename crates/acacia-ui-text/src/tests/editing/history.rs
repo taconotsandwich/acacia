@@ -1,5 +1,4 @@
 use super::*;
-
 /// A snapshot of `text` with the caret at its end, which is where typing leaves
 /// it.
 fn state(text: &str) -> TextEditSnapshot {

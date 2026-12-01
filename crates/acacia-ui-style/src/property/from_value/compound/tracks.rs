@@ -1,5 +1,4 @@
 use super::*;
-
 pub(super) fn resolve(reference: UiSliceRef<UiTrack>, arena: &[u8]) -> Option<Vec<TrackComponent>> {
     if reference.count() as usize > MAX_GRID_TRACK_NODES {
         return None;

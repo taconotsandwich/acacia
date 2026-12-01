@@ -1,5 +1,4 @@
 use super::*;
-
 /// The frame the CPU writes, and two the GPU may still be drawing.
 const FRAMES_IN_FLIGHT: usize = 3;
 

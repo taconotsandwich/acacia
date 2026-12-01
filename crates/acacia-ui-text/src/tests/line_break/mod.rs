@@ -1,7 +1,6 @@
-use unicode_linebreak::{BreakOpportunity, linebreaks};
-
 use super::*;
 use crate::prepared_text::PreparedTextBuilder;
+use unicode_linebreak::{BreakOpportunity, linebreaks};
 
 /// The prepared text with every inserted joiner removed, which must be the text
 /// the suppression started from.

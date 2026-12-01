@@ -39,14 +39,12 @@ pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus
     }
     match with_net(|net| {
         let status = net.status();
-        let (engine_events_dropped, ffi_events_dropped) = net.event_drop_counts();
         Ok(FfiSessionStatus {
             role: FfiSessionRole::from(status.role) as u8,
             state: FfiSessionState::from(status.state) as u8,
             _pad0: [0; 6],
             generation: status.generation.0,
-            engine_events_dropped,
-            ffi_events_dropped,
+            engine_events_dropped: net.engine_events_dropped(),
         })
     }) {
         Ok(status) => {

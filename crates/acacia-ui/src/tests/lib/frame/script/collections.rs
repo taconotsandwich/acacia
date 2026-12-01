@@ -185,7 +185,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         commands.set_selected_key(list, Some(UiCollectionKey::integer(1)));
     });
     frame(&mut world);
-    let start = world.resource::<UiActionStream>().next_cursor();
+    let start = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     let (remove, select) = queue(&mut world, |commands| {
         let remove = commands.apply_collection_diff(
             instance,
@@ -200,9 +200,9 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
     frame(&mut world);
     served(&world, remove);
     served(&world, select);
-    let stream = world.resource::<UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     let selections = stream
-        .iter_with_arena()
+        .ui_actions_with_arena().into_iter()
         .filter(|(record, _)| {
             record.event.sequence >= start
                 && matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))

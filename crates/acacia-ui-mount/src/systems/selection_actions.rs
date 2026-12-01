@@ -1,4 +1,4 @@
-use crate::action_stream::UiActionStream;
+use crate::action_events::UiActionSink;
 use crate::{MountedSelection, MountedUiInstance, UiDocumentStore, UiSelectionKey};
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -8,7 +8,7 @@ use acacia_ui_api::{
 
 pub fn publish(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: u32,
     selection: &MountedSelection,
@@ -60,7 +60,7 @@ pub fn publish(
 
 pub fn flush(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     modifiers: UiActionModifiers,
 ) {
@@ -85,7 +85,7 @@ pub fn flush(
 /// read back as `text-selection`, which is where it stands now.
 fn flush_text(
     state: &mut MountedUiInstance,
-    stream: &mut UiActionStream,
+    stream: &mut UiActionSink<'_>,
     canvas: Entity,
     modifiers: UiActionModifiers,
 ) {
@@ -114,9 +114,10 @@ pub fn flush_world(world: &World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let Some(mut stream) = resources.borrow_mut::<UiActionStream>() else {
+    let Some(mut stream_queue) = resources.borrow_mut::<acacia_events::EngineEventQueue>() else {
         return;
     };
+    let mut stream = crate::action_events::UiActionSink::new(&mut stream_queue);
     for (&canvas, state) in store.iter_mut() {
         super::focus_actions::flush(state, &mut stream, canvas);
         flush(state, Some(&mut stream), canvas, UiActionModifiers::EMPTY);

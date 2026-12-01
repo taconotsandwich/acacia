@@ -15,9 +15,8 @@ use std::sync::{Mutex, MutexGuard};
 use crate::dispatch::ScriptDispatcher;
 use crate::script_mutation::advance_or_join_script_storage_mutation_publication;
 use crate::script_packet::{
-    DispatchAttachmentEntry, DispatchContactPoint2D, DispatchContactPoint3D, DispatchLifecycleEntry,
-    DispatchTriggerEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES, PACKET_HEADER_BYTES, RetirementIdentity,
-    RevisionExhausted, ScriptDispatchControl, WireRecord,
+    DispatchAttachmentEntry, DispatchLifecycleEntry, MAX_PACKET_BYTES, MAX_PHASE_ENTRIES, MAX_TEXT_BYTES,
+    PACKET_HEADER_BYTES, RetirementIdentity, RevisionExhausted, ScriptDispatchControl, WireRecord,
 };
 
 pub use control::{
@@ -90,20 +89,6 @@ pub enum DispatchControlBatch {
         context_entity_bits: u64,
         entries: Vec<RetirementIdentity>,
     },
-    Collision3D {
-        entries: Vec<DispatchCollisionBatchEntry>,
-        contacts: Vec<DispatchContactPoint3D>,
-    },
-    Trigger3D {
-        entries: Vec<DispatchTriggerEntry>,
-    },
-    Collision2D {
-        entries: Vec<DispatchCollisionBatchEntry>,
-        contacts: Vec<DispatchContactPoint2D>,
-    },
-    Trigger2D {
-        entries: Vec<DispatchTriggerEntry>,
-    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -139,17 +124,6 @@ struct ManagedDispatchPoison {
 }
 
 impl Resource for ManagedDispatchPoison {}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DispatchCollisionBatchEntry {
-    pub gc_handle: u64,
-    pub entity_bits: u64,
-    pub other_entity_bits: u64,
-    pub contacts_count: u32,
-    pub impulse0: f32,
-    pub impulse1: f32,
-    pub kind: u8,
-}
 
 #[derive(Default)]
 pub struct ManagedDispatchState {

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_window::{
     PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };
@@ -21,9 +22,9 @@ fn two_clicks_in_one_frame_activate_twice_in_arrival_order() {
     route_frame(&mut world);
 
     assert!(!canvas(&world, entity).is_checked(toggle));
-    let stream = world.resource::<UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     let edges: Vec<_> = stream
-        .current_frame_actions()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| {
             matches!(
@@ -64,9 +65,9 @@ fn coalesced_clicks_hit_the_position_of_each_edge_at_window_scale() {
         addressed(&world, (UiEventId::Click, UiEventPhase::End)),
         vec![(entity, top), (entity, bottom)]
     );
-    let stream = world.resource::<UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     let positions: Vec<_> = stream
-        .current_frame_actions()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
         .map(|record| {

@@ -93,18 +93,25 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
     let mut state = selection_state();
     let field = handle(&state, "f");
     let node = element_of(&state, field).unwrap();
-    let mut stream = UiActionStream::default();
+    let mut queue = acacia_events::EngineEventQueue::new();
     let canvas = acacia_core::Entity::new(1, 0);
     set_presentation_text_selection(&mut state, field, 1, 3).unwrap();
     state.pending_text_selections.clear();
 
     assert_eq!(
-        try_presentation_replace_selection(&mut state, Some(&mut stream), canvas, field, "ee"),
+        try_presentation_replace_selection(
+            &mut state,
+            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            canvas,
+            field,
+            "ee",
+        ),
         Ok(true)
     );
     assert_eq!(presentation_text(&state, field).unwrap(), "aeeb");
     assert_eq!(presentation_text_selection(&state, field), Ok((3, 3)));
-    let changes: Vec<_> = stream
+    let changes: Vec<_> = queue
+        .ui_actions()
         .iter()
         .filter_map(|record| record.event.changed())
         .collect();

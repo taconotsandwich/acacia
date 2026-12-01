@@ -65,6 +65,8 @@ files = [
   "EndGroupAttribute.cs",
   "EngineAccessException.cs",
   "EngineAccessFatal.cs",
+  "EngineEventDispatcher.cs",
+  "EngineEventIds.cs",
   "EngineEvents.cs",
   "EntityFrameCache.cs",
   "EntityGuards.cs",
@@ -177,7 +179,6 @@ files = [
   "ScriptBlobNativeMethods.cs",
   "ScriptBridge.Lifecycle.cs",
   "ScriptBridge.Methods.cs",
-  "ScriptBridge.Physics.cs",
   "ScriptBridge.Runtime.cs",
   "ScriptBridge.cs",
   "ScriptCollectionStorageBackend.HashSets.cs",
@@ -1141,7 +1142,6 @@ files = [
   "Video/VideoEvents.cs",
   "Video/VideoPlayback.cs",
   "VideoControlNativeMethods.cs",
-  "VideoEventNativeMethods.cs",
 ]
 
 [[projects.groups]]

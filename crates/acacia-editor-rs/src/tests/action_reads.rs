@@ -70,7 +70,7 @@ impl ComponentEditor for ReadingInspector {
     }
 }
 
-/// The retained stream a reader reads, answering as `UiActionStream::read` does.
+/// The retained stream a reader reads, answering as `EngineEventQueue::read_ui_actions` does.
 struct Stream {
     oldest: u64,
     next: u64,

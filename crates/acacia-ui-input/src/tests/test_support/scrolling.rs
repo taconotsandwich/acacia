@@ -1,8 +1,8 @@
 /// The boxes this frame published a scroll for, with the pixels each took.
 pub fn frame_scrolls(world: &World) -> Vec<(u32, [f32; 2])> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
         .map(|record| match record.event.payload.data() {

@@ -27,6 +27,8 @@ pub struct VideoPlugin;
 
 impl Plugin for VideoPlugin {
     fn build(&self, app: &mut App) {
+        app.add_event::<crate::events::VideoEvent>();
+
         if app.world.get_resource::<VideoState>().is_none() {
             app.add_resource(VideoState::new());
         }
@@ -35,6 +37,16 @@ impl Plugin for VideoPlugin {
             app.add_resource(VideoShutdownRegistered);
             app.add_shutdown_hook("video-playback", shutdown_video_playback);
             app.add_system(acacia_ecs::Phase::LateUpdate, crate::worker::reap);
+            app.schedule.add_system_to_set(
+                acacia_ecs::Phase::EarlyUpdate,
+                "video_events_flush",
+                crate::events::flush_video_events_early_system,
+            );
+            app.schedule.configure_set_order(
+                acacia_ecs::Phase::EarlyUpdate,
+                "video_events_flush",
+                "script_network_pump",
+            );
         }
 
         // After the state, because applying the setting writes its roots into

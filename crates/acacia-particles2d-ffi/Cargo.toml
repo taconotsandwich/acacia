@@ -15,6 +15,8 @@ acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 
 [dev-dependencies]
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
+acacia-vfx = { path = "../acacia-vfx" }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", features = ["particle-test-support"] }
 glam.workspace = true
 

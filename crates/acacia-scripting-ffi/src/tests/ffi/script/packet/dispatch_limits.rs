@@ -1,72 +1,39 @@
 use super::support::*;
 
 #[test]
-fn physics_reverse_scope_commits_visible_rid_and_epoch_changes_for_collision_and_trigger() {
-    for collision in [true, false] {
-        let mut fixture = Fixture::new(false);
-        let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
-        fixture.world.remove_resource::<ActiveManagedDispatchSerial>().unwrap();
-        fixture.world.insert_resource(ScriptDispatcher {
-            dispatch_packet: Some(reverse_physics_transaction),
-        });
-        fixture.world.insert_resource(ManagedDispatchState::default());
-        fixture
-            .world
-            .insert_resource(ManagedDispatchTransactionCleanup::new(abort_expired_transactions));
-        REVERSE_TRANSACTION_OWNER.with(|owner| owner.set(Some(fixture.owner_a)));
+fn reverse_scope_commits_visible_rid_and_epoch_changes_during_event_pump() {
+    let mut fixture = Fixture::new(false);
+    let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+    fixture.world.remove_resource::<ActiveManagedDispatchSerial>().unwrap();
+    fixture.world.insert_resource(ScriptDispatcher {
+        dispatch_packet: Some(reverse_physics_transaction),
+    });
+    fixture.world.insert_resource(ManagedDispatchState::default());
+    fixture
+        .world
+        .insert_resource(ManagedDispatchTransactionCleanup::new(abort_expired_transactions));
+    REVERSE_TRANSACTION_OWNER.with(|owner| owner.set(Some(fixture.owner_a)));
 
-        let batch = if collision {
-            DispatchControlBatch::Collision3D {
-                entries: vec![DispatchCollisionBatchEntry {
-                    gc_handle: 1,
-                    entity_bits: fixture.owner_a.entity_bits,
-                    other_entity_bits: fixture.owner_a.entity_bits,
-                    contacts_count: 1,
-                    impulse0: 2.0,
-                    impulse1: 0.0,
-                    kind: 0,
-                }],
-                contacts: vec![DispatchContactPoint3D {
-                    position_x: 1.0,
-                    position_y: 2.0,
-                    position_z: 3.0,
-                    normal_x: 0.0,
-                    normal_y: 1.0,
-                    normal_z: 0.0,
-                    penetration: 0.25,
-                    impulse: 4.0,
-                }],
-            }
-        } else {
-            DispatchControlBatch::Trigger3D {
-                entries: vec![DispatchTriggerEntry {
-                    gc_handle: 1,
-                    entity_bits: fixture.owner_a.entity_bits,
-                    other_entity_bits: fixture.owner_a.entity_bits,
-                    kind: 2,
-                }],
-            }
-        };
+    let batch = DispatchControlBatch::Empty(ScriptDispatchControl::PumpEvents);
 
-        REVERSE_TRANSACTION_OK.store(false, Ordering::SeqCst);
-        assert!(crate::systems::run_script_dispatch_scope(&mut fixture.world, |world| {
-            assert!(dispatch_controls(world, &[batch]));
-        }));
-        assert!(REVERSE_TRANSACTION_OK.load(Ordering::SeqCst));
-        assert!(fixture.world.get_resource::<ActiveManagedDispatchSerial>().is_none());
-        let reference_id = u64::from_le_bytes(fixture.fixed_a().try_into().unwrap());
-        assert_ne!(reference_id, 0);
-        let table = fixture
-            .world
-            .get_component::<ScriptReferenceTable>(fixture.entity)
-            .unwrap();
-        assert!(
-            table
-                .get(acacia_script_fields::ReferenceId::new(reference_id).unwrap())
-                .is_some()
-        );
-        assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > initial_epoch);
-    }
+    REVERSE_TRANSACTION_OK.store(false, Ordering::SeqCst);
+    assert!(crate::systems::run_script_dispatch_scope(&mut fixture.world, |world| {
+        assert!(dispatch_controls(world, &[batch]));
+    }));
+    assert!(REVERSE_TRANSACTION_OK.load(Ordering::SeqCst));
+    assert!(fixture.world.get_resource::<ActiveManagedDispatchSerial>().is_none());
+    let reference_id = u64::from_le_bytes(fixture.fixed_a().try_into().unwrap());
+    assert_ne!(reference_id, 0);
+    let table = fixture
+        .world
+        .get_component::<ScriptReferenceTable>(fixture.entity)
+        .unwrap();
+    assert!(
+        table
+            .get(acacia_script_fields::ReferenceId::new(reference_id).unwrap())
+            .is_some()
+    );
+    assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > initial_epoch);
 
     REVERSE_TRANSACTION_OWNER.with(|owner| owner.set(None));
 }

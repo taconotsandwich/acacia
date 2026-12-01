@@ -208,42 +208,6 @@ params = [
 ]
 doc = "Set the active input scheme. Returns Ok on success."
 
-[[functions]]
-name = "acacia_input_drain_events"
-returns = "i32"
-params = [
-    { name = "user_index", type = "i32" },
-    { name = "out_ptr", type = "*mut ActionEvent" },
-    { name = "out_capacity", type = "i32" },
-]
-doc = "Drain action events for this frame. Returns count."
-
-[[functions]]
-name = "acacia_input_drain_events_with_payloads"
-returns = "i32"
-params = [
-    { name = "user_index", type = "i32" },
-    { name = "out_ptr", type = "*mut ActionEvent" },
-    { name = "out_capacity", type = "i32" },
-    { name = "payload_ptr", type = "*mut u8" },
-    { name = "payload_capacity", type = "i32" },
-    { name = "out_payload_required", type = "*mut i32" },
-]
-doc = "Drain action events and copy custom payload bytes into a caller-owned payload buffer. Returns count."
-
-[[functions]]
-name = "acacia_input_drain_scheme_changes"
-returns = "i32"
-params = [
-    { name = "user_index", type = "i32" },
-    { name = "out_ptr", type = "*mut SchemeChange" },
-    { name = "out_capacity", type = "i32" },
-    { name = "utf8_ptr", type = "*mut u8" },
-    { name = "utf8_capacity", type = "i32" },
-    { name = "out_utf8_required", type = "*mut i32" },
-]
-doc = "Drain the ordered scheme changes from earlier frames; size queries and insufficient buffers do not consume."
-
 # --- Cursor ---
 
 [[functions]]
@@ -487,33 +451,6 @@ params = [
     { name = "json_len", type = "i32" },
 ]
 doc = "Set test provider devices and poll their queued values."
-
-[[types]]
-name = "InputDeviceEvent"
-kind = "struct"
-generate_ffi = true
-rust_module = "input"
-fields = [
-    { name = "device_id", type = "u32" },
-    { name = "layout_id", type = "u32" },
-    { name = "platform_user", type = "u64" },
-    { name = "control_id", type = "u32" },
-    { name = "kind", type = "u8" },
-    { name = "name_offset", type = "i32" },
-    { name = "name_len", type = "i32" },
-]
-
-[[functions]]
-name = "acacia_input_drain_device_events"
-returns = "i32"
-params = [
-    { name = "out_ptr", type = "*mut InputDeviceEvent" },
-    { name = "out_capacity", type = "i32" },
-    { name = "utf8_ptr", type = "*mut u8" },
-    { name = "utf8_capacity", type = "i32" },
-    { name = "out_utf8_required", type = "*mut i32", web_single_value = true },
-]
-doc = "Drain connection and unpaired-use events after copying their complete descriptions."
 
 [[functions]]
 name = "acacia_input_user_platform_user"

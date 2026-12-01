@@ -95,8 +95,9 @@ fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entit
 fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
     let store = app.world.resource_mut::<UiDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
-    stream.begin_frame();
+    let mut queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
+    queue.begin_frame();
+    let mut stream = acacia_ui_mount::UiActionSink::new(&mut queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
@@ -126,9 +127,10 @@ fn finish_field(
     source: acacia_ui_mount::UiActionSource,
     key: acacia_ui_api::UiEventKey,
 ) {
-    let stream = app.world.resource_mut::<acacia_ui_mount::UiActionStream>();
+    use acacia_ui_mount::UiActionQueueExt;
+    let mut stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         entity,
         source,
         0,

@@ -1,9 +1,8 @@
-use std::collections::BTreeSet;
-
 use super::*;
 use crate::custom::CustomProperties;
 use crate::specified::{Declaration, presentation_declarations};
 use crate::units;
+use std::collections::BTreeSet;
 
 /// Every canonical longhand with the identifier it must keep forever, and a
 /// value the parser accepts for it.

@@ -323,7 +323,7 @@ fn supplemental_ffi_export_retention_is_split_from_runtime_entrypoint() {
     for symbol in [
         "acacia_audio_play",
         "acacia_render2d_sprite_renderer_set_flip_x",
-        "acacia_particle_death2d_events_read",
+        "acacia_particle_system2d_play",
         "acacia_terrain_create_tile",
         "acacia_get_last_error",
         "acacia_clear_error",

@@ -1,9 +1,8 @@
-use acacia_gpu::{GpuDevice, GpuError, api};
-
 use super::{ImageTextureEntry, UiGpuBuffers};
 use crate::dynamic_source::{UiDynamicFrame, UiDynamicPlanarFrame, UiDynamicSourceId};
 use crate::instance::UiImageSource;
 use crate::pipeline::UiPipelineRes;
+use acacia_gpu::{GpuDevice, GpuError, api};
 
 pub(crate) struct PlanarImage {
     chroma: [api::Texture; 2],

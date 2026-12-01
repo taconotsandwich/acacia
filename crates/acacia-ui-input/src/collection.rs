@@ -4,7 +4,7 @@ use acacia_ui_mount::MountedSelection;
 
 pub(super) fn select(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: acacia_ui_api::UiActionModifiers,
     target: u32,
@@ -83,7 +83,7 @@ pub(super) fn select(
 
 pub(super) fn jump(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: acacia_ui_api::UiActionModifiers,
     op: Option<StepOp>,

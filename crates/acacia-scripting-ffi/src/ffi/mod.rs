@@ -1,6 +1,5 @@
 pub mod application;
 pub mod asset;
-pub mod collision_events;
 pub mod component_probe;
 pub mod curve;
 pub mod data_asset;

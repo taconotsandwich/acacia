@@ -1,11 +1,10 @@
-use std::collections::HashMap;
-
 use acacia_core::Rect;
 use acacia_ui_style::{FontSizeFit, TextAlign, TextOverflow};
 use acacia_ui_text::{
     BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText, ShapedGlyph,
     ShapedLine, ShapedText, ShapingSpan, TextShaper, decoration, fitted_size, prepare_inline_fragments,
 };
+use std::collections::HashMap;
 
 use crate::mounted::MountedUiInstance;
 

@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn moving_and_trimming_preserve_the_unmoved_edge_and_bounds() {
     let origin = TimeSpan {

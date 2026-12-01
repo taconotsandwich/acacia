@@ -393,22 +393,6 @@ internal struct FfiAudioDiagnostics
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioNotice
-{
-    public uint Kind;
-    public uint Instance;
-    public uint Index;
-    public uint Bar;
-    public double Beat;
-    public ulong DspSample;
-    public uint SampleRate;
-    public float Position;
-    public ulong InputSession;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioDeviceInfo
 {
     public byte Kind;
@@ -419,15 +403,6 @@ internal struct FfiAudioDeviceInfo
 }
 
 #endif
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioDeviceListChange
-{
-    public ulong PreviousGeneration;
-    public ulong Generation;
-    public uint PreviousCount;
-    public uint CurrentCount;
-}
-
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioStreamBuffering
 {
@@ -679,22 +654,6 @@ internal struct FfiAudioQuantization
 {
     public byte Kind;
     public byte Multiple;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioConcurrencyDecision
-{
-    public ulong Owner;
-    public ulong DspSample;
-    public uint Playback;
-    public uint Replacement;
-    public uint SampleRate;
-    public byte Kind;
-    public byte PlaybackKind;
-    public byte ReplacementKind;
-    public byte Scope;
-    public byte Reason;
-    public byte Rule;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -1738,6 +1697,51 @@ internal struct FfiVolumetricFog
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiEngineEvent
+{
+    public ulong SourceEntity;
+    public ulong TargetEntity;
+    public ulong Sequence;
+    public ulong Frame;
+    public ulong SourceId;
+    public ulong TargetId;
+    public ulong SubjectU64;
+    public ulong U64Aux;
+    public double F640;
+    public uint Flags;
+    public uint U320;
+    public uint U321;
+    public uint U322;
+    public uint U323;
+    public float F320;
+    public float F321;
+    public float F322;
+    public float F323;
+    public float F324;
+    public float F325;
+    public float F326;
+    public float F327;
+    public uint PayloadOffset;
+    public uint PayloadLen;
+    public ushort EventId;
+    public byte Phase;
+    public byte ValueShape;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiEngineEventBatchInfo
+{
+    public ulong FirstCursor;
+    public ulong NextCursor;
+    public ulong OldestAvailable;
+    public ulong OldestFrame;
+    public uint ReadCount;
+    public uint TotalAvailable;
+    public uint ArenaWritten;
+    public uint StatusFlags;
+}
+
 public enum ActionPhase : byte
 {
     Waiting = 0,
@@ -1780,15 +1784,6 @@ internal struct ActionEvent
     public int PayloadLen;
     public double Timestamp;
     public ulong Frame;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct SchemeChange
-{
-    public int PreviousOffset;
-    public int PreviousLen;
-    public int CurrentOffset;
-    public int CurrentLen;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -1896,18 +1891,6 @@ internal struct FixedActionSample
     public uint PressCount;
     public ControlValue Value;
     public int PayloadOffset;
-}
-
-[StructLayout(LayoutKind.Sequential)]
-internal struct InputDeviceEvent
-{
-    public uint DeviceId;
-    public uint LayoutId;
-    public ulong PlatformUser;
-    public uint ControlId;
-    public byte Kind;
-    public int NameOffset;
-    public int NameLen;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -2295,39 +2278,6 @@ internal struct FfiParticleParameterValue
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiParticleDeathEvent
-{
-    public Entity Emitter;
-    public Vec3 Position;
-    public Vec3 Velocity;
-    public float Lifetime;
-    public byte Dimension;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiParticleCollisionEvent
-{
-    public Entity Emitter;
-    public Entity CollidedEntity;
-    public Vec3 Position;
-    public Vec3 Normal;
-    public byte Dimension;
-}
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiParticleSystemFinishedEvent
-{
-    public Entity Emitter;
-    public byte Dimension;
-}
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery
@@ -2540,23 +2490,6 @@ internal struct FfiClockState
     public byte Paused;
 }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiTweenCompleted
-{
-    public uint TweenIdIndex;
-    public uint TweenIdGeneration;
-    public ulong Entity;
-    public ulong CallbackId;
-    public byte Invoke;
-    public byte ValueShape;
-    public float ValueX;
-    public float ValueY;
-    public float ValueZ;
-    public float ValueW;
-}
-
-#endif
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiTweenStart
 {
@@ -2991,22 +2924,6 @@ public enum VideoEventType : byte
     Stalled = 10,
 }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiVideoEvent
-{
-    public ulong Entity;
-    public ulong Surface;
-    public VideoEventType EventType;
-    public VideoErrorCategory ErrorCategory;
-    public VideoBackend ErrorBackend;
-    public byte ErrorRetryable;
-    public byte SurfaceStable;
-    public uint Generation;
-    public uint AbiVersion;
-}
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WATER
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiWaterSurface

@@ -35,8 +35,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 /// which authored action it stands for.
 pub(crate) fn commands(world: &World) -> Vec<(acacia_core::Entity, u32, acacia_ui_api::UiActionId)> {
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
         .map(|record| {

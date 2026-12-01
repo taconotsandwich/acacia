@@ -11,7 +11,7 @@ fn build_initializes_the_shared_runtime_and_delivery_queue() {
     TweenPlugin { capacity: 64.into() }.build(&mut app);
     assert_eq!(app.world.resource::<runtime::TweenRuntime>().capacity(), 128);
     assert!(app.world.get_resource::<TweenRegistry>().is_some());
-    assert!(app.world.get_resource::<CompletionQueueFfi>().is_some());
+    assert!(app.world.get_resource::<acacia_events::EngineEventQueue>().is_some());
 }
 
 #[test]

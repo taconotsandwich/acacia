@@ -100,7 +100,6 @@ public sealed class NetworkPlayExitTests
             ulong targetConn,
             ReadOnlySpan<byte> payload) => 0;
 
-        public int DrainEvents(Span<FfiNetEvent> destination) => 0;
         public int InboxLen(ulong typeId) => 0;
         public int InboxNextPayloadLen(ulong typeId) => 0;
 

@@ -1,6 +1,5 @@
-use acacia_ecs::RenderLayers;
-
 use super::*;
+use acacia_ecs::RenderLayers;
 
 /// World UI and text share a layer after scene geometry. A pure 2D target
 /// carries no scene depth; a 3D target may test against its depth attachment.

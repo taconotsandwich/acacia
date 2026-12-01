@@ -56,7 +56,10 @@ pub(super) fn route_step(
 
     {
         let resources = world.resources();
-        let mut stream = resources.borrow_mut::<UiActionStream>();
+        let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+        let mut stream = stream_queue
+            .as_deref_mut()
+            .map(acacia_ui_mount::action_events::UiActionSink::new);
         // Both halves of the clipboard exchange, or neither: a field must never
         // let go of text it could not hand over.
         let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
@@ -97,7 +100,7 @@ pub(super) fn route_step(
             };
             let now = acacia_ui_mount::systems::clock_time_secs(time, state.clock);
             let modifiers = keyboard.modifiers;
-            focus::settle::drop_disabled(state, stream.as_deref_mut(), entity, window, modifiers);
+            focus::settle::drop_disabled(state, stream.as_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);
             // What every pointer on this canvas is over. Depth-first order
             // means the deepest node under a pointer is the one it is over.
@@ -204,7 +207,7 @@ pub(super) fn route_step(
                 hovered: hovered_node,
                 pressed: captures.node_on(window, pointer.pointer, entity),
             };
-            pointer::cross(state, stream.as_deref_mut(), &routed, &pointer, hovering);
+            pointer::cross(state, stream.as_mut(), &routed, &pointer, hovering);
 
             // What the pointer itself raises: the tooltip of what it is
             // resting on, and the context menu of what it pressed. Both open
@@ -212,7 +215,7 @@ pub(super) fn route_step(
             // they own and what closes them is decided in one place.
             popup::triggers(
                 state,
-                stream.as_deref_mut(),
+                stream.as_mut(),
                 &mut presses,
                 entity,
                 popup::Pointing {
@@ -225,20 +228,20 @@ pub(super) fn route_step(
                 now,
             );
 
-            pointer::report(state, stream.as_deref_mut(), &routed, &primary);
-            if pointer::press(state, stream.as_deref_mut(), &routed, &primary, covered) {
+            pointer::report(state, stream.as_mut(), &routed, &primary);
+            if pointer::press(state, stream.as_mut(), &routed, &primary, covered) {
                 focus_holder = Some(entity);
             }
             let extend = keyboard.edit_keys.extend;
-            pointer::hold(state, stream.as_deref_mut(), &routed, &primary, extend);
+            pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
             // What a pointer that pressed on a drag source is carrying. It
             // reads the same travel a click or a gesture would, and decides
             // first, so a completed drag is not also a click.
-            let dragged = drag::recognize(state, stream.as_deref_mut(), &routed);
+            let dragged = drag::recognize(state, stream.as_mut(), &routed);
             pointer::release(
                 state,
-                stream.as_deref_mut(),
+                stream.as_mut(),
                 &routed,
                 &primary,
                 dragged == Some(pointer.pointer),
@@ -248,12 +251,12 @@ pub(super) fn route_step(
             // What the direct pointers on this canvas are doing: a tap, a pan,
             // or a pinch. The single-pointer route above reports where each
             // pointer is; this decides what its travel means.
-            let panned = gesture::recognize(state, stream.as_deref_mut(), &routed);
+            let panned = gesture::recognize(state, stream.as_mut(), &routed);
 
             if takes_keys {
                 let typed = keys::route(
                     state,
-                    stream.as_deref_mut(),
+                    stream.as_mut(),
                     &routed,
                     &keys,
                     &mut scrolling,
@@ -275,7 +278,7 @@ pub(super) fn route_step(
             // The pan, last, and then the frame's whole answer about what
             // moved.
             scrolling.pan(state, panned, now);
-            answer.hover_stale |= scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
+            answer.hover_stale |= scrolling.publish(state, stream.as_mut(), entity, window, modifiers);
 
             // Only a focused text input drives the window IME; a focused slider
             // takes keyboard steps without opening text input. The topmost such
@@ -310,7 +313,7 @@ pub(super) fn route_step(
 
         popup::dismiss(
             &mut store,
-            &mut stream.as_deref_mut(),
+            &mut stream.as_mut(),
             &popups,
             &presses,
             keyboard,

@@ -16,13 +16,13 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiScrollAlig
 
 use super::element_of;
 use crate::MountedUiInstance;
-use crate::action_stream::UiActionStream;
+use crate::action_events::UiActionSink;
 use crate::systems::push_scroll;
 
 /// Set a container's offset, clamped to its scrollable extent, without changing focus.
 pub fn try_presentation_set_scroll_offset(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     offset: [f32; 2],
@@ -45,7 +45,7 @@ pub fn try_presentation_set_scroll_offset(
 /// Returns whether anything moved.
 pub fn try_presentation_scroll_into_view(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     element: UiElementId,
     block: UiScrollAlignment,

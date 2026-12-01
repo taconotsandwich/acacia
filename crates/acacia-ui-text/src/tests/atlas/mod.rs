@@ -1,5 +1,4 @@
 use super::*;
-
 #[cfg(feature = "embedded-font")]
 mod raster;
 mod stroke;

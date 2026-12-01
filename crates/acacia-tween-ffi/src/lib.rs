@@ -49,24 +49,8 @@ pub(crate) fn value_from_components(shape_code: u8, [x, y, z, w]: [f32; 4]) -> O
     })
 }
 
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct TweenCompletedFfi {
-    pub tween_id_index: u32,
-    pub tween_id_generation: u32,
-    pub entity: u64,
-    pub callback_id: u64,
-    pub invoke: u8,
-    pub value_shape: u8,
-    pub value_x: f32,
-    pub value_y: f32,
-    pub value_z: f32,
-    pub value_w: f32,
-}
-
 mod binding;
 mod capacity;
-mod completion;
 mod control;
 mod definition;
 pub use definition::{acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release};
@@ -87,7 +71,6 @@ pub use capacity::{
     TweenCapacityFfi, TweenStatisticsFfi, acacia_tween_get_statistics, acacia_tween_init_capacity,
     acacia_tween_lease_observe,
 };
-pub use completion::acacia_tween_drain_completions;
 pub use control::{acacia_tween_active_count, acacia_tween_kill_all_for_entity};
 pub use diagnostics::{
     TweenAdvanceDiagnosticFfi, acacia_tween_copy_scheduled_diagnostics, acacia_tween_copy_snapshots,
@@ -124,7 +107,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tween_lease_control, acacia_tween_playback_snapshot, acacia_tween_playback_control,
         acacia_tween_playback_observe, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_advance_clock,
         acacia_tween_dispatch, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
-        acacia_tween_drain_completions, acacia_tween_init, acacia_tween_reset,
+        acacia_tween_init, acacia_tween_reset,
     ],
 }
 

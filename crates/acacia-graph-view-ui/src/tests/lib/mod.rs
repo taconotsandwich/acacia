@@ -16,7 +16,7 @@ use {
         UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
     },
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionStream, UiDocumentStore,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionQueueExt, UiDocumentStore,
         systems::canvas_sync::ui_canvas_sync_system,
     },
 };
@@ -129,8 +129,8 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             .unwrap();
         (state.resolve(handle).unwrap(), handle)
     };
-    let stream = world.resource_mut::<UiActionStream>();
-    assert!(stream.push(
+    let stream = world.resource_mut::<acacia_events::EngineEventQueue>();
+    assert!(stream.push_ui_action(
         entity,
         acacia_ui_mount::UiActionSource {
             node: node_dom_index,
@@ -142,7 +142,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
         UiActionModifiers::EMPTY,
         UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts())),
     ));
-    assert!(stream.push(
+    assert!(stream.push_ui_action(
         entity,
         acacia_ui_mount::UiActionSource {
             node: node_dom_index,
@@ -209,7 +209,7 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
             "the row storage was recycled for the new graph record"
         );
     }
-    assert!(world.resource_mut::<UiActionStream>().push(
+    assert!(world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         entity,
         acacia_ui_mount::UiActionSource {
             node,
@@ -270,7 +270,7 @@ fn graph_ui_world() -> World {
     world.register_component::<GraphViewUi>("GraphViewUi");
     world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiActionStream::new());
+    world.insert_resource(acacia_events::EngineEventQueue::new());
     world
 }
 

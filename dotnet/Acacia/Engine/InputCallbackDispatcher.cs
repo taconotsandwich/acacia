@@ -1,5 +1,3 @@
-using System.Buffers;
-
 namespace Acacia.Engine;
 
 /// <summary>One handler subscribed to one event of one user's action.</summary>
@@ -10,7 +8,7 @@ internal abstract class InputActionSubscription : InputHandler
     {
     }
 
-    internal abstract void Invoke(in ActionEvent evt, ReadOnlySpan<byte> payload);
+    internal abstract void Invoke(in ActionEvent evt, byte[] payloadBuffer, int payloadOffset, int payloadLength);
 }
 
 internal sealed class InputActionSubscription<T> : InputActionSubscription
@@ -27,8 +25,11 @@ internal sealed class InputActionSubscription<T> : InputActionSubscription
 
     internal override Delegate Delegate => _handler;
 
-    internal override void Invoke(in ActionEvent evt, ReadOnlySpan<byte> payload)
+    internal override void Invoke(in ActionEvent evt, byte[] payloadBuffer, int payloadOffset, int payloadLength)
     {
+        ReadOnlySpan<byte> payload = payloadLength == 0
+            ? ReadOnlySpan<byte>.Empty
+            : new ReadOnlySpan<byte>(payloadBuffer, payloadOffset, payloadLength);
         var context = new InputActionContext<T>(_action, new InputActionContext(_action.Untyped, evt, payload));
         _handler(in context);
     }
@@ -56,72 +57,50 @@ internal static class InputCallbackDispatcher
 
     internal static void DrainAndDispatch()
     {
-        InputHandlerTable table = InputSession.Current.Handlers;
-        Dictionary<int, int>.KeyCollection actionUsers = table.ActionUsers;
-        int userCount = actionUsers.Count;
-        if (userCount == 0) return;
-
-        // A pooled, sorted snapshot: users drain in index order, and handlers
-        // may subscribe or unsubscribe while it runs.
-        int[] users = ArrayPool<int>.Shared.Rent(userCount);
-        try
-        {
-            actionUsers.CopyTo(users, 0);
-            Array.Sort(users, 0, userCount);
-            for (int i = 0; i < userCount; i++)
-                DrainUser(table, users[i]);
-        }
-        finally
-        {
-            ArrayPool<int>.Shared.Return(users);
-        }
+        EngineEventDispatcher.DrainAndDispatch(EngineEventBlock.InputMask);
     }
 
-    private static unsafe void DrainUser(InputHandlerTable table, int user)
+    internal static void DispatchEvent(
+        in FfiEngineEvent evt,
+        byte[] arena,
+        int payloadOffset,
+        int payloadLength)
     {
-        int payloadRequired = 0;
-        int count = NativeMethods.acacia_input_drain_events_with_payloads(
-            user, IntPtr.Zero,
-            0,
-            IntPtr.Zero,
-            0,
-            (IntPtr)(&payloadRequired));
-        if (count <= 0) return;
-        int payloadLength = Math.Max(payloadRequired, 0);
-
-        // Pooled, so a steady frame allocates nothing; rented per call, so a
-        // handler that dispatches again does not overwrite the outer frame.
-        ActionEvent[] events = ArrayPool<ActionEvent>.Shared.Rent(count);
-        byte[] payload = ArrayPool<byte>.Shared.Rent(payloadLength);
-        try
+        int user = checked((int)evt.SourceId);
+        if (user < 0)
+            return;
+        InputHandlerTable table = InputSession.Current.Handlers;
+        if (!table.ActionUsers.Contains(user))
+            return;
+        byte valueType = checked((byte)(evt.Flags & 0xFF));
+        var phase = (ActionPhase)checked((byte)((evt.Flags >> 8) & 0xFF));
+        byte isActuated = checked((byte)((evt.Flags >> 16) & 0xFF));
+        byte customActuated = checked((byte)((evt.Flags >> 24) & 0xFF));
+        var nativeEvt = new ActionEvent
         {
-            fixed (ActionEvent* eventsPtr = events)
-            fixed (byte* payloadPtr = payload)
-            {
-                int written = NativeMethods.acacia_input_drain_events_with_payloads(
-                    user, (IntPtr)eventsPtr,
-                    count,
-                    payloadLength > 0 ? (IntPtr)payloadPtr : IntPtr.Zero,
-                    payloadLength,
-                    (IntPtr)(&payloadRequired));
-                count = Math.Min(count, Math.Max(0, written));
-            }
-
-            // The drain lists a frame's phase records before its Actuated
-            // records, so phase handlers run first.
-            for (int i = 0; i < count; i++)
-            {
-                if (!TryKind(in events[i], out InputHandlerEvent kind))
-                    continue;
-                var invoker = new ActionInvoker(events[i], payload, payloadLength);
-                table.Dispatch(user, events[i].ActionId, kind, ref invoker);
-            }
-        }
-        finally
-        {
-            ArrayPool<ActionEvent>.Shared.Return(events);
-            ArrayPool<byte>.Shared.Return(payload);
-        }
+            ActionId = evt.TargetId,
+            Phase = phase,
+            IsActuated = isActuated,
+            ValueType = valueType,
+            ValueF0 = evt.F320,
+            ValueF1 = evt.F321,
+            ValueF2 = evt.F322,
+            ValueF3 = evt.F323,
+            ValueF4 = evt.F324,
+            ValueF5 = evt.F325,
+            ValueF6 = evt.F326,
+            CustomTypeId = evt.SubjectU64,
+            CustomSchemaHash = evt.U64Aux,
+            CustomActuated = customActuated,
+            PayloadOffset = 0,
+            PayloadLen = payloadLength,
+            Timestamp = evt.F640,
+            Frame = ((ulong)evt.U321 << 32) | evt.U320,
+        };
+        if (!TryKind(in nativeEvt, out InputHandlerEvent kind))
+            return;
+        var invoker = new ActionInvoker(in nativeEvt, arena, payloadOffset, payloadLength);
+        table.Dispatch(user, evt.TargetId, kind, ref invoker);
     }
 
     /// <summary>A record is Actuated when its flag is set, else its phase; Waiting records are not delivered.</summary>
@@ -147,16 +126,18 @@ internal static class InputCallbackDispatcher
     {
         private readonly ActionEvent _event;
         private readonly byte[] _payload;
+        private readonly int _payloadOffset;
         private readonly int _payloadLength;
 
-        internal ActionInvoker(ActionEvent evt, byte[] payload, int payloadLength)
+        internal ActionInvoker(in ActionEvent evt, byte[] payload, int payloadOffset, int payloadLength)
         {
             _event = evt;
             _payload = payload;
+            _payloadOffset = payloadOffset;
             _payloadLength = payloadLength;
         }
 
         public void Invoke(InputHandler handler) =>
-            ((InputActionSubscription)handler).Invoke(in _event, new ReadOnlySpan<byte>(_payload, 0, _payloadLength));
+            ((InputActionSubscription)handler).Invoke(in _event, _payload, _payloadOffset, _payloadLength);
     }
 }

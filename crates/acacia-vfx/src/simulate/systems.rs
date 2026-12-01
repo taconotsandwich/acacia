@@ -113,17 +113,22 @@ pub type ParticleOutputs<'w, E> = (
     EventWriter<'w, <E as ParticleEvents>::Collision>,
     EventWriter<'w, <E as ParticleEvents>::Finished>,
     Commands<'w>,
+    Option<ResMut<'w, acacia_events::EngineEventQueue>>,
 );
 
 /// Report a finished emitter and carry out its [`FinishedAction`].
 fn report_finished<E: ParticleEvents>(
     commands: &mut Commands<'_>,
     writer: &mut EventWriter<'_, E::Finished>,
+    engine_events: &mut Option<ResMut<'_, acacia_events::EngineEventQueue>>,
     entity: Entity,
     dimension: ParticleDimension,
     action: FinishedAction,
 ) {
     writer.send(E::finished(entity, dimension));
+    if let Some(queue) = engine_events.as_deref_mut() {
+        crate::events::publish_finished_to_engine_queue(queue, dimension, entity);
+    }
     match action {
         FinishedAction::None => {}
         FinishedAction::Disable => commands.set_active(entity, false),
@@ -140,14 +145,38 @@ fn publish_emitter_events<C: ParticleSystemComponent>(
     compiled: &CompiledEffect,
     outputs: &mut ParticleOutputs<'_, C::Events>,
 ) {
-    let (death_writer, collision_writer, finished_writer, commands) = outputs;
+    let (death_writer, collision_writer, finished_writer, commands, engine_events) = outputs;
     if compiled.events.death {
         for event in emitter.drain_death_events() {
+            if let Some(queue) = engine_events.as_deref_mut() {
+                let (emitter_entity, lifetime) = C::Events::death_meta(&event);
+                let (position, velocity) = C::Events::death_vectors(&event);
+                crate::events::publish_death_to_engine_queue(
+                    queue,
+                    dimension,
+                    emitter_entity,
+                    position,
+                    velocity,
+                    lifetime,
+                );
+            }
             death_writer.send(event);
         }
     }
     if compiled.events.collision {
         for event in emitter.drain_collision_events() {
+            if let Some(queue) = engine_events.as_deref_mut() {
+                let (emitter_entity, collided) = C::Events::collision_meta(&event);
+                let (position, normal) = C::Events::collision_vectors(&event);
+                crate::events::publish_collision_to_engine_queue(
+                    queue,
+                    dimension,
+                    emitter_entity,
+                    position,
+                    normal,
+                    collided,
+                );
+            }
             collision_writer.send(event);
         }
     }
@@ -155,6 +184,7 @@ fn publish_emitter_events<C: ParticleSystemComponent>(
         report_finished::<C::Events>(
             commands,
             finished_writer,
+            engine_events,
             entity,
             dimension,
             emitter.finished_action(),

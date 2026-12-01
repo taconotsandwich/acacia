@@ -1,5 +1,4 @@
 use super::*;
-
 #[test]
 fn insert_and_get() {
     let mut cache = GeometryCache::new();

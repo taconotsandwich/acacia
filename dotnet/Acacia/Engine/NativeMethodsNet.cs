@@ -39,29 +39,8 @@ internal struct FfiRawIncoming
 }
 
 /// <summary>
-/// Network lifecycle event slot drained by the per-tick pump. Mirrors the
-/// Rust `FfiNetEvent` record (288 bytes, 8-byte aligned).
-/// </summary>
-[StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FfiNetEvent
-{
-    public byte Kind;
-    public byte HasConn;
-    public byte DisconnectReason;
-    public byte Pad0;
-    public ulong Conn;
-    public fixed byte AddrV6[16];
-    public ushort AddrPort;
-    public fixed byte Pad1[6];
-    public ushort DetailLen;
-    public byte DetailTruncated;
-    public fixed byte Pad2[5];
-    public fixed byte Detail[240];
-}
-
-/// <summary>
 /// Atomic native lifecycle snapshot. Mirrors Rust `FfiSessionStatus`
-/// (32 bytes, 8-byte aligned).
+/// (24 bytes, 8-byte aligned).
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiSessionStatus
@@ -71,7 +50,6 @@ internal unsafe struct FfiSessionStatus
     public fixed byte Pad0[6];
     public ulong Generation;
     public ulong EngineEventsDropped;
-    public ulong FfiEventsDropped;
 }
 
 /// <summary>
@@ -421,18 +399,6 @@ internal static partial class NativeMethods
     [LibraryImport(NetLibName)]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint acacia_net_inbox_next_payload_len(ulong type_id, IntPtr out_len);
-
-    // -----------------------------------------------------------------------
-    // Lifecycle event polling
-    // -----------------------------------------------------------------------
-
-    /// <summary>Drain pending <c>NetEvent</c>s into a caller-provided buffer.</summary>
-    [LibraryImport(NetLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_net_drain_events(
-        IntPtr out_events,
-        int capacity,
-        IntPtr out_count);
 
     // -----------------------------------------------------------------------
     // RPC send

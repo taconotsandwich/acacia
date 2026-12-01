@@ -1,6 +1,5 @@
-use std::ops::Range;
-
 use super::TextSelection;
+use std::ops::Range;
 
 /// What a field lets an edit or a clipboard exchange do to it.
 ///

@@ -49,7 +49,7 @@ pub(super) fn release_to_drag(state: &mut MountedUiInstance, pointer: UiPointerI
 /// this pass is holding.
 pub(super) fn recognize(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
 ) -> Panned {
     // The pass reads the tree that owns the state while it writes the state, so
@@ -103,7 +103,7 @@ fn open_contacts(state: &MountedUiInstance, frame: &RoutedFrame<'_>, gestures: &
 /// end it.
 fn update_pinch(
     state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
@@ -213,7 +213,7 @@ fn form_pinch(state: &MountedUiInstance, gestures: &mut GestureState) {
 /// passed its slop was never published, so it ends silently.
 fn finish_pinch(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
     phase: UiEventPhase,
@@ -242,7 +242,7 @@ fn finish_pinch(
 /// caller can scroll the box the movement belongs to.
 fn update_pan(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) -> Panned {
@@ -278,7 +278,7 @@ fn update_pan(
 /// along an axis its element permits.
 fn start_pan(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
@@ -314,7 +314,7 @@ fn start_pan(
 /// Report the pan's last position as its `phase` and stop following it.
 fn finish_pan(
     state: &MountedUiInstance,
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
     phase: UiEventPhase,
@@ -344,7 +344,7 @@ fn finish_pan(
 /// contact lifts inside the control it pressed, whatever is over it there now.
 fn close_contacts(
     state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionStream>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
 ) {
@@ -393,7 +393,7 @@ fn close_contacts(
 
 /// Publish one gesture action addressed to `node`.
 fn publish(
-    stream: Option<&mut UiActionStream>,
+    stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     state: &MountedUiInstance,
     node: u32,

@@ -1,5 +1,6 @@
 use super::*;
 use acacia_ui_api::UiElementId;
+use acacia_ui_mount::UiActionQueueExt;
 use acacia_window::WindowInputFrames;
 
 pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
@@ -9,9 +10,10 @@ pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
 
     let (outer_id, inner_id) = (element(&world, outer), element(&world, inner));
     assert_eq!(clicks, [(inner, inner_id, inner_id), (outer, outer_id, inner_id)]);
-    let stream = world.resource::<UiActionStream>();
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
     let records: Vec<_> = stream
-        .iter_with_arena()
+        .ui_actions_with_arena()
+        .into_iter()
         .filter(|(record, _)| record.event.event == UiEventId::Click)
         .collect();
     let (heard, arena) = records[1];
@@ -60,8 +62,8 @@ pub(crate) fn click(world: &mut World, event: UiEventId) -> Vec<(u32, UiElementI
     }
     route_frame(world);
     world
-        .resource::<UiActionStream>()
-        .current_frame_actions()
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.event == event)
         .map(|record| (record.node, record.event.source, record.event.origin))

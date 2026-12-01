@@ -1,17 +1,17 @@
 use std::cell::RefCell;
+use std::mem::MaybeUninit;
 
 use crate::ffi_types::{
     FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
 };
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
+use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
-use acacia_scripting_core::report;
 use acacia_scripting_core::status::StatusCode;
-use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceToken};
+use acacia_scripting_core::{FfiEntity, report};
+use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
 
 use super::video_abi::{VIDEO_ABI_V1, require_video_abi};
-use super::video_events::copy_terminated;
 
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
@@ -452,3 +452,36 @@ pub extern "C" fn acacia_video_clear_source(surface: u64) -> StatusCode {
 #[cfg(test)]
 #[path = "tests/video_control/mod.rs"]
 mod tests;
+
+fn copy_terminated(buf: &mut [MaybeUninit<u8>], message: &str) -> i32 {
+    let mut terminated = Vec::with_capacity(message.len() + 1);
+    terminated.extend_from_slice(message.as_bytes());
+    terminated.push(0);
+    copy_exact(buf, &terminated).required as i32
+}
+
+/// The token naming the element that carries `id` on the canvas `entity`.
+///
+/// # Safety
+///
+/// `id` points to `id_len` readable bytes, or is null with a zero length.
+///
+/// A negative `id_len`, or a null `id` with a nonzero `id_len`, is refused with
+/// the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_video_surface_token(entity: u64, id: *const u8, id_len: i32) -> u64 {
+    // SAFETY: C# passes `id` as `id_len` readable bytes.
+    let id = match unsafe { utf8(id, id_len) } {
+        Ok(id) => id,
+        Err(err) => {
+            report("id", err);
+            return 0;
+        }
+    };
+    if id.is_empty() {
+        set_last_error("video surface id is empty");
+        return 0;
+    }
+    VideoSurfaceId::authored(FfiEntity(entity).into(), id).token().get()
+}

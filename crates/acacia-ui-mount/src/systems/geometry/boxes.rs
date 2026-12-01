@@ -1,6 +1,5 @@
-use acacia_ui_style::{BackgroundBox, ComputedStyle, LengthPercentage, Sides};
-
 use super::resolve_lp;
+use acacia_ui_style::{BackgroundBox, ComputedStyle, LengthPercentage, Sides};
 
 /// A box a background paints inside, with the corner radii its contour carries.
 ///

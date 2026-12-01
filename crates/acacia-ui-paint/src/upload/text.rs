@@ -1,5 +1,4 @@
 use super::*;
-
 /// Apply a line's one vertical correction after layout, canvas offsets,
 /// transforms and the attachment scale are all known. Cached geometry stays
 /// logical, so moving a window or canvas cannot reuse an old correction.

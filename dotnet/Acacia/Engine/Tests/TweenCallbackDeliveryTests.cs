@@ -11,17 +11,18 @@ public sealed class TweenCallbackDeliveryTests : IDisposable
     [Fact]
     public void ThrowingFirstCallbackDoesNotStrandTheDrainedBatch()
     {
-        var records = new FfiTweenCompleted[64];
+        var records = new FfiEngineEvent[64];
         int invoked = 0;
         for (int i = 0; i < records.Length; i++)
         {
             int index = i;
-            records[i].CallbackId = TweenCallbackRegistry.Register(() =>
+            records[i].EventId = EngineEventId.TweenObserver;
+            records[i].Phase = (byte)EngineEventPhase.End;
+            records[i].SubjectU64 = TweenCallbackRegistry.Register(() =>
             {
                 invoked++;
                 if (index == 0) throw new InvalidOperationException("first callback");
             });
-            records[i].Invoke = 1;
         }
 
         List<Exception>? failures = null;
@@ -41,9 +42,13 @@ public sealed class TweenCallbackDeliveryTests : IDisposable
     public void ReleaseNotificationsRemoveCallbacksWithoutInvokingThem()
     {
         int invoked = 0;
-        var records = new FfiTweenCompleted[64];
+        var records = new FfiEngineEvent[64];
         for (int i = 0; i < records.Length; i++)
-            records[i].CallbackId = TweenCallbackRegistry.Register(() => invoked++);
+        {
+            records[i].EventId = EngineEventId.TweenRelease;
+            records[i].Phase = (byte)EngineEventPhase.End;
+            records[i].SubjectU64 = TweenCallbackRegistry.Register(() => invoked++);
+        }
 
         List<Exception>? failures = null;
         TweenPlugin.DispatchBatch(records, ref failures);

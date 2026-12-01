@@ -1,5 +1,4 @@
 use super::*;
-
 /// The name the render graph knows one layer's surface by: what the layer drew,
 /// before anything was done to it.
 pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {

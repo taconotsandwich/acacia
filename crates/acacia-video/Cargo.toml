@@ -33,6 +33,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs" }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-app    = { path = "../acacia-app" }
 # The project setting that approves filesystem roots is read out of a
 # baked value table, which is the shape every other project setting in

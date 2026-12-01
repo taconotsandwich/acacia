@@ -4,16 +4,15 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use crate::dispatch::ScriptDispatcher;
 use crate::ffi::world_ptr::cross_world;
 use crate::script_packet::{
-    DispatchAttachmentEntry, DispatchCollisionEntry, DispatchContactPoint2D, DispatchContactPoint3D,
-    DispatchControlRecord, DispatchLifecycleEntry, DispatchTriggerEntry, MAX_COLLECTION_ELEMENTS, MAX_PHASE_ENTRIES,
-    PACKET_HEADER_BYTES, RetirementIdentity, ScriptDispatchControl, WireRecord,
+    DispatchAttachmentEntry, DispatchControlRecord, DispatchLifecycleEntry, MAX_PHASE_ENTRIES, PACKET_HEADER_BYTES,
+    RetirementIdentity, ScriptDispatchControl, WireRecord,
 };
 
 use super::{
     ActiveDispatchScope, ActiveManagedDispatchSerial, DeferredControlCompletion, DeferredManagedControlCall,
-    DeferredManagedControlCalls, DispatchCollisionBatchEntry, DispatchControlBatch, MAX_DEFERRED_CONTROL_CALLS,
-    ManagedDispatchPoison, ManagedDispatchState, ReverseDispatchGate, align8, claim_storage_epoch,
-    control_packet::encode_request, invoke, poison_managed_dispatch,
+    DeferredManagedControlCalls, DispatchControlBatch, MAX_DEFERRED_CONTROL_CALLS, ManagedDispatchPoison,
+    ManagedDispatchState, ReverseDispatchGate, align8, claim_storage_epoch, control_packet::encode_request, invoke,
+    poison_managed_dispatch,
 };
 
 pub fn dispatch_controls(world: &mut World, controls: &[DispatchControlBatch]) -> bool {
@@ -216,9 +215,6 @@ fn deferred_control_work_items(controls: &[DispatchControlBatch]) -> Option<usiz
             DispatchControlBatch::Lifecycle { entries, .. } => entries.len(),
             DispatchControlBatch::Attachments { entries } => entries.len(),
             DispatchControlBatch::RetireReferences { entries, .. } => entries.len(),
-            DispatchControlBatch::Collision3D { entries, contacts } => entries.len().checked_add(contacts.len())?,
-            DispatchControlBatch::Collision2D { entries, contacts } => entries.len().checked_add(contacts.len())?,
-            DispatchControlBatch::Trigger3D { entries } | DispatchControlBatch::Trigger2D { entries } => entries.len(),
         };
         total.checked_add(payload_items)
     })
@@ -363,64 +359,5 @@ fn control_layout(control: &DispatchControlBatch) -> (ScriptDispatchControl, usi
                 *context_entity_bits,
             )
         }
-        DispatchControlBatch::Collision3D { entries, contacts } => {
-            validate_collision_batch(entries, contacts.len(), true);
-            (
-                ScriptDispatchControl::Collision3D,
-                entries.len(),
-                DispatchCollisionEntry::SIZE,
-                DispatchContactPoint3D::SIZE,
-                contacts.len(),
-                0,
-            )
-        }
-        DispatchControlBatch::Trigger3D { entries } => {
-            assert!(!entries.is_empty());
-            (
-                ScriptDispatchControl::Trigger3D,
-                entries.len(),
-                DispatchTriggerEntry::SIZE,
-                0,
-                0,
-                0,
-            )
-        }
-        DispatchControlBatch::Collision2D { entries, contacts } => {
-            validate_collision_batch(entries, contacts.len(), false);
-            (
-                ScriptDispatchControl::Collision2D,
-                entries.len(),
-                DispatchCollisionEntry::SIZE,
-                DispatchContactPoint2D::SIZE,
-                contacts.len(),
-                0,
-            )
-        }
-        DispatchControlBatch::Trigger2D { entries } => {
-            assert!(!entries.is_empty());
-            (
-                ScriptDispatchControl::Trigger2D,
-                entries.len(),
-                DispatchTriggerEntry::SIZE,
-                0,
-                0,
-                0,
-            )
-        }
     }
-}
-
-fn validate_collision_batch(entries: &[DispatchCollisionBatchEntry], contacts_len: usize, require_zero_impulse1: bool) {
-    assert!(!entries.is_empty());
-    assert!(entries.len() <= MAX_PHASE_ENTRIES);
-    assert!(contacts_len <= MAX_COLLECTION_ELEMENTS);
-    let expected_contacts = entries.iter().fold(0usize, |total, entry| {
-        if require_zero_impulse1 {
-            assert_eq!(entry.impulse1.to_bits(), 0);
-        }
-        total
-            .checked_add(entry.contacts_count as usize)
-            .expect("dispatch collision contact count overflow")
-    });
-    assert_eq!(expected_contacts, contacts_len);
 }

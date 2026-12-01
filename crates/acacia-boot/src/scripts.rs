@@ -113,8 +113,8 @@ fn build_resource_access_registry() -> ResourceAccessRegistry {
 }
 
 fn build_event_access_registry() -> EventAccessRegistry {
-    #[allow(unused_mut)]
     let mut events = EventAccessRegistry::new();
+    events.register::<acacia_events::EngineEvent>();
     #[cfg(feature = "acacia-audio")]
     events.register::<acacia_audio::AudioNotice>();
     events
