@@ -52,6 +52,21 @@ impl Default for Fnv1a64 {
     }
 }
 
+/// Compute the 32-bit FNV-1a hash of `bytes` (`0x811c9dc5` / `0x01000193`).
+#[must_use]
+pub const fn fnv1a32(bytes: &[u8]) -> u32 {
+    const OFFSET_BASIS: u32 = 0x811c_9dc5;
+    const PRIME: u32 = 0x0100_0193;
+    let mut hash = OFFSET_BASIS;
+    let mut index = 0;
+    while index < bytes.len() {
+        hash ^= bytes[index] as u32;
+        hash = hash.wrapping_mul(PRIME);
+        index += 1;
+    }
+    hash
+}
+
 /// Compute the 64-bit FNV-1a hash of `bytes`.
 #[must_use]
 pub const fn fnv1a64(bytes: &[u8]) -> u64 {

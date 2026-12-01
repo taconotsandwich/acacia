@@ -1,18 +1,25 @@
+use super::frame::StorageInstanceSlot;
 use crate::{UiPathVertex, UiPipelineRes};
 use acacia_gpu::{GpuDevice, GpuError, api};
 
 #[derive(Default)]
 pub struct UiPathGpuBuffer {
-    buffer: Option<api::Buffer>,
-    pub group: Option<api::BindGroup>,
-    capacity: usize,
+    slot: StorageInstanceSlot,
     bound_layout: Option<api::BindGroupLayout>,
     bytes: Vec<u8>,
 }
 
 impl UiPathGpuBuffer {
     pub(super) fn buffer(&self) -> Option<&api::Buffer> {
-        self.buffer.as_ref()
+        self.slot.buffer.as_ref()
+    }
+
+    pub fn bind_group(&self) -> Option<&api::BindGroup> {
+        self.slot.bind_group.as_ref()
+    }
+
+    pub(super) fn invalidate_bind_group(&mut self) {
+        self.slot.bind_group = None;
     }
 
     pub(super) fn upload(
@@ -25,47 +32,22 @@ impl UiPathGpuBuffer {
         if vertices.is_empty() {
             return Ok(());
         }
-        let grow = vertices.len() > self.capacity;
+        let grow = self.slot.ensure(
+            gpu,
+            vertices.len(),
+            std::mem::size_of::<UiPathVertex>(),
+            "ui_path_buffer",
+        )?;
         if grow {
-            self.capacity = vertices.len().next_power_of_two();
-            self.buffer = Some(super::frame::frame_buffer(
-                gpu,
-                "ui_path_buffer",
-                (self.capacity * std::mem::size_of::<UiPathVertex>()) as u64,
-                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
-            )?);
             self.bytes.clear();
         }
-        let buffer = self.buffer.as_ref().expect("path vertices allocated");
-        if grow || self.group.is_none() || self.bound_layout.as_ref() != Some(&pipeline.view_bg_layout) {
-            self.group = Some(gpu.create_bind_group(&api::BindGroupDescriptor {
-                label: Some("ui_path_bg"),
-                layout: &pipeline.view_bg_layout,
-                entries: &[
-                    api::BindGroupEntry {
-                        binding: 0,
-                        resource: api::BindingResource::Buffer(api::BufferBinding {
-                            buffer: view,
-                            offset: 0,
-                            size: {
-                                let size = super::VIEW_MATRIX_SIZE;
-                                (size > 0).then_some(size)
-                            },
-                        }),
-                    },
-                    api::BindGroupEntry {
-                        binding: 1,
-                        resource: buffer.as_entire_binding(),
-                    },
-                ],
-            })?);
+        if grow || self.slot.bind_group.is_none() || self.bound_layout.as_ref() != Some(&pipeline.view_bg_layout) {
+            self.slot
+                .rebuild_bind_group(gpu, &pipeline.view_bg_layout, Some(view), "ui_path_bg")?;
             self.bound_layout = Some(pipeline.view_bg_layout.clone());
         }
-        let bytes = bytemuck::cast_slice(vertices);
-        if self.bytes != bytes {
-            gpu.write_buffer(buffer, 0, bytes)?;
-            self.bytes.clear();
-            self.bytes.extend_from_slice(bytes);
+        if let Some(buffer) = &self.slot.buffer {
+            super::upload_if_changed(gpu, buffer, &mut self.bytes, bytemuck::cast_slice(vertices))?;
         }
         Ok(())
     }

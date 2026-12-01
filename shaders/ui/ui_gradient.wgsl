@@ -7,6 +7,8 @@
 // which is why one pipeline draws every geometry -- they differ only in how
 // `origin` and `extent` are read.
 
+#import "ui_common.wgsl"
+
 struct UiGradientInstance {
     position: vec2<f32>,
     size: vec2<f32>,
@@ -28,24 +30,6 @@ const KIND_LINEAR: u32 = 0u;
 const KIND_CONIC: u32 = 2u;
 const TAU: f32 = 6.28318530717958647692;
 
-fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.0031308);
-    let srgb_lo = c * 12.92;
-    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(srgb_hi, srgb_lo, c <= cutoff);
-}
-
-fn encode_target(color: vec4<f32>) -> vec4<f32> {
-#ifdef TARGET_NEEDS_SRGB_ENCODE
-    return vec4<f32>(
-        linear_to_srgb(color.rgb),
-        color.a,
-    );
-#else
-    return color;
-#endif
-}
-
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) local_position: vec2<f32>,
@@ -55,18 +39,8 @@ struct VertexOutput {
 @vertex
 fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     let instance_id = idx / 6u;
-    let vertex_id = idx % 6u;
     let inst = instances[instance_id];
-
-    var corner: vec2<f32>;
-    switch vertex_id {
-        case 0u: { corner = vec2<f32>(0.0, 0.0); }
-        case 1u: { corner = vec2<f32>(1.0, 0.0); }
-        case 2u: { corner = vec2<f32>(0.0, 1.0); }
-        case 3u: { corner = vec2<f32>(1.0, 0.0); }
-        case 4u: { corner = vec2<f32>(1.0, 1.0); }
-        default: { corner = vec2<f32>(0.0, 1.0); }
-    }
+    let corner = quad_corner(idx);
 
     let world_pos = inst.position + corner * inst.size;
     var out: VertexOutput;
@@ -74,27 +48,6 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     out.local_position = corner * inst.size;
     out.instance_id = instance_id;
     return out;
-}
-
-// Pick the corner radius for the quadrant a centred point falls in.
-// radii = [top_left, top_right, bottom_right, bottom_left]; +x right, +y down.
-fn radius_for_point(centered: vec2<f32>, radii: vec4<f32>) -> f32 {
-    let top = centered.y < 0.0;
-    let left_col = select(radii.w, radii.x, top);
-    let right_col = select(radii.z, radii.y, top);
-    return select(right_col, left_col, centered.x < 0.0);
-}
-
-// Signed distance to a rounded rect of `size` with per-corner radii, evaluated
-// at local point `p` (0..size); negative inside. The same function the rect
-// shader uses, so a gradient background and a flat one end on the same contour.
-fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
-    let half = max(size * 0.5, vec2<f32>(0.0));
-    let centered = p - half;
-    var r = radius_for_point(centered, radii);
-    r = clamp(r, 0.0, min(half.x, half.y));
-    let q = abs(centered) - half + vec2<f32>(r);
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
 }
 
 // How far along the colour line a point lies, in `0..1` before clamping.

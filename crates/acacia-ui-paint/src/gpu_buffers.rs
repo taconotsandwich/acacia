@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use acacia_ecs::Resource;
-use acacia_image::{ImageFormat, Texture};
+use acacia_image::Texture;
 use acacia_ui_api::UiImageSampler;
 
 use crate::clip::{ClipTree, UiClipMaskUniform};
@@ -37,93 +37,6 @@ const VIEW_MATRIX_SIZE: u64 = 64;
 const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
 const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
 
-pub(crate) fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_rhi::Extent3d {
-    let (block_w, block_h) = format.block_dimensions();
-    acacia_rhi::Extent3d {
-        width: mip_w.div_ceil(block_w) * block_w,
-        height: mip_h.div_ceil(block_h) * block_h,
-        depth_or_array_layers: 1,
-    }
-}
-
-pub(crate) fn image_wgpu_format_for_color_space(
-    format: ImageFormat,
-    color_space: acacia_core::TextureColorSpace,
-) -> acacia_rhi::TextureFormat {
-    match (format, color_space) {
-        (ImageFormat::Rgba8, acacia_core::TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-        (ImageFormat::Rgba8, acacia_core::TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Rgba8Unorm,
-        (ImageFormat::Bc7, acacia_core::TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
-        (ImageFormat::Bc7, acacia_core::TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Bc7RgbaUnorm,
-        (ImageFormat::Astc4x4, color_space) => acacia_rhi::TextureFormat::Astc {
-            block: acacia_rhi::AstcBlock::B4x4,
-            channel: match color_space {
-                acacia_core::TextureColorSpace::Srgb => acacia_rhi::AstcChannel::UnormSrgb,
-                acacia_core::TextureColorSpace::Linear => acacia_rhi::AstcChannel::Unorm,
-            },
-        },
-        (ImageFormat::Etc2, acacia_core::TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
-        (ImageFormat::Etc2, acacia_core::TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Etc2Rgba8Unorm,
-    }
-}
-
-fn image_wgpu_format(format: ImageFormat) -> acacia_rhi::TextureFormat {
-    image_wgpu_format_for_color_space(format, acacia_core::TextureColorSpace::Srgb)
-}
-
-pub(crate) fn upload_2d_image_texture(
-    gpu: &acacia_gpu::GpuDevice,
-    label: &str,
-    image: &acacia_image::Texture,
-    texture_format: acacia_rhi::TextureFormat,
-) -> Result<Option<(acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>, acacia_gpu::GpuError> {
-    if !image.is_data_complete() {
-        return Ok(None);
-    }
-    let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
-    if !gpu
-        .texture_format_capabilities(texture_format)
-        .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
-    {
-        return Ok(None);
-    }
-    let texture = gpu.create_texture(
-        &acacia_rhi::TextureDescriptor::new(
-            acacia_rhi::Extent3d {
-                width: image.width,
-                height: image.height,
-                depth_or_array_layers: 1,
-            },
-            acacia_rhi::TextureDimension::D2,
-            texture_format,
-            required_usages,
-        )
-        .with_label(label)
-        .with_mip_level_count(image.mip_count()),
-    )?;
-    for level in 0..image.mip_count() {
-        let Some(mip) = image.mip_level(level) else {
-            return Ok(None);
-        };
-        gpu.write_texture(
-            acacia_gpu::api::TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level: level,
-                origin: acacia_rhi::Origin3d::default(),
-                aspect: acacia_rhi::TextureAspect::All,
-            },
-            mip.data,
-            acacia_rhi::BufferDataLayout {
-                offset: 0,
-                bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
-                rows_per_image: Some(image.format.rows_per_image(mip.height)),
-            },
-            block_aligned_copy_extent(image.format, mip.width, mip.height),
-        )?;
-    }
-    let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
-    Ok(Some((texture, view)))
-}
 pub(crate) fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     [
         2.0 / width,
@@ -190,6 +103,20 @@ fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
     cache.clear();
     cache.extend_from_slice(bytes);
     true
+}
+
+fn upload_if_changed(
+    gpu: &acacia_gpu::GpuDevice,
+    buffer: &acacia_gpu::api::Buffer,
+    cache: &mut Vec<u8>,
+    bytes: &[u8],
+) -> Result<(), acacia_gpu::GpuError> {
+    if cache.as_slice() == bytes {
+        return Ok(());
+    }
+    gpu.write_buffer(buffer, 0, bytes)?;
+    cache_bytes_changed(cache, bytes);
+    Ok(())
 }
 
 /// One image's GPU residency: the texture its pixels live in, the bind groups

@@ -1,7 +1,8 @@
 //! Shared mip-chain GPU upload and color-space format mapping for [`Texture`].
 
 use acacia_core::TextureColorSpace;
-use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
+use acacia_gpu::api::{TexelCopyTextureInfo, Texture as ApiTexture, TextureView as ApiTextureView};
+use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 
 /// Map a CPU [`ImageFormat`] and intended sampling [`TextureColorSpace`] to an RHI texture format.
@@ -34,14 +35,12 @@ pub fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) ->
     }
 }
 
-/// Upload a complete 2D [`Texture`] mip chain to [`TextureStore`].
-pub fn upload_image_texture(
+fn prepare_upload_descriptor(
     gpu: &GpuDevice,
-    textures: &mut TextureStore,
     image: &Texture,
     color_space: TextureColorSpace,
-    label_prefix: &str,
-) -> Option<GpuTextureId> {
+    label: &str,
+) -> Option<acacia_rhi::TextureDescriptor> {
     if !image.is_data_complete() {
         return None;
     }
@@ -55,10 +54,8 @@ pub fn upload_image_texture(
         return None;
     }
 
-    let label = format!("{label_prefix}_{}x{}", image.width, image.height);
-    let handle = textures.create(
-        gpu,
-        &acacia_rhi::TextureDescriptor::new(
+    Some(
+        acacia_rhi::TextureDescriptor::new(
             acacia_rhi::Extent3d {
                 width: image.width,
                 height: image.height,
@@ -68,28 +65,46 @@ pub fn upload_image_texture(
             texture_format,
             required_usages,
         )
-        .with_label(&label)
+        .with_label(label)
         .with_mip_level_count(image.mip_count()),
-    );
+    )
+}
+
+fn mip_write_layout_and_extent(
+    format: ImageFormat,
+    mip_width: u32,
+    mip_height: u32,
+) -> (acacia_rhi::BufferDataLayout, acacia_rhi::Extent3d) {
+    (
+        acacia_rhi::BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(format.bytes_per_row(mip_width)),
+            rows_per_image: Some(format.rows_per_image(mip_height)),
+        },
+        block_aligned_copy_extent(format, mip_width, mip_height),
+    )
+}
+
+/// Upload a complete 2D [`Texture`] mip chain to [`TextureStore`].
+pub fn upload_image_texture(
+    gpu: &GpuDevice,
+    textures: &mut TextureStore,
+    image: &Texture,
+    color_space: TextureColorSpace,
+    label_prefix: &str,
+) -> Option<GpuTextureId> {
+    let label = format!("{label_prefix}_{}x{}", image.width, image.height);
+    let descriptor = prepare_upload_descriptor(gpu, image, color_space, &label)?;
+    let handle = textures.create(gpu, &descriptor);
 
     for level in 0..image.mip_count() {
         let Some(mip) = image.mip_level(level) else {
             let _ = textures.destroy(handle);
             return None;
         };
+        let (layout, extent) = mip_write_layout_and_extent(image.format, mip.width, mip.height);
         if textures
-            .write_mip(
-                gpu,
-                handle,
-                level,
-                mip.data,
-                acacia_rhi::BufferDataLayout {
-                    offset: 0,
-                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
-                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
-                },
-                block_aligned_copy_extent(image.format, mip.width, mip.height),
-            )
+            .write_mip(gpu, handle, level, mip.data, layout, extent)
             .is_err()
         {
             let _ = textures.destroy(handle);
@@ -98,6 +113,38 @@ pub fn upload_image_texture(
     }
 
     Some(handle)
+}
+
+/// Upload a complete 2D [`Texture`] mip chain as an owned GPU texture and view.
+pub fn upload_owned_image_texture(
+    gpu: &GpuDevice,
+    label: &str,
+    image: &Texture,
+    color_space: TextureColorSpace,
+) -> Result<Option<(ApiTexture, ApiTextureView)>, GpuError> {
+    let Some(descriptor) = prepare_upload_descriptor(gpu, image, color_space, label) else {
+        return Ok(None);
+    };
+    let texture = gpu.create_texture(&descriptor)?;
+    for level in 0..image.mip_count() {
+        let Some(mip) = image.mip_level(level) else {
+            return Ok(None);
+        };
+        let (layout, extent) = mip_write_layout_and_extent(image.format, mip.width, mip.height);
+        gpu.write_texture(
+            TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: level,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
+            },
+            mip.data,
+            layout,
+            extent,
+        )?;
+    }
+    let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
+    Ok(Some((texture, view)))
 }
 
 #[cfg(test)]

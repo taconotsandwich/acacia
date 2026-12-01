@@ -1,3 +1,5 @@
+#import "ui_common.wgsl"
+
 struct PathVertex {
     position: vec2<f32>,
     center: vec2<f32>,
@@ -35,11 +37,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let direction = in.offset / max(length(in.offset), 0.0001);
     let pixel_width = length(vec2<f32>(dot(direction, dpdx(in.offset)), dot(direction, dpdy(in.offset))));
     let coverage = clamp(0.5 - distance / max(pixel_width, 0.0001), 0.0, 1.0);
-    var color = vec4<f32>(in.color.rgb, in.color.a * coverage);
-#ifdef TARGET_NEEDS_SRGB_ENCODE
-    let low = color.rgb * 12.92;
-    let high = 1.055 * pow(max(color.rgb, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    color = vec4<f32>(select(high, low, color.rgb <= vec3<f32>(0.0031308)), color.a);
-#endif
-    return color;
+    return encode_target(vec4<f32>(in.color.rgb, in.color.a * coverage));
 }

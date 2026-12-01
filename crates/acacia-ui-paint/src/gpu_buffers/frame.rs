@@ -1,4 +1,67 @@
 use super::*;
+
+#[derive(Default)]
+pub struct StorageInstanceSlot {
+    pub buffer: Option<acacia_gpu::api::Buffer>,
+    pub bind_group: Option<acacia_gpu::api::BindGroup>,
+    pub capacity: usize,
+}
+
+impl StorageInstanceSlot {
+    pub(super) fn ensure(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        count: usize,
+        element_size: usize,
+        label: &'static str,
+    ) -> Result<bool, acacia_gpu::GpuError> {
+        let needed = count.max(1);
+        if needed <= self.capacity {
+            return Ok(false);
+        }
+        let capacity = needed.next_power_of_two();
+        self.buffer = Some(frame_buffer(
+            gpu,
+            label,
+            (capacity * element_size) as u64,
+            acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+        )?);
+        self.capacity = capacity;
+        Ok(true)
+    }
+
+    pub(super) fn rebuild_bind_group(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        view_bg_layout: &acacia_gpu::api::BindGroupLayout,
+        view_buffer: Option<&acacia_gpu::api::Buffer>,
+        label: &'static str,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let (Some(view_buf), Some(storage_buf)) = (view_buffer, &self.buffer) else {
+            return Ok(());
+        };
+        self.bind_group = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            label: Some(label),
+            layout: view_bg_layout,
+            entries: &[
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 0,
+                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
+                        buffer: view_buf,
+                        offset: 0,
+                        size: Some(VIEW_MATRIX_SIZE),
+                    }),
+                },
+                acacia_gpu::api::BindGroupEntry {
+                    binding: 1,
+                    resource: storage_buf.as_entire_binding(),
+                },
+            ],
+        })?);
+        Ok(())
+    }
+}
+
 /// What the UI writes anew every frame -- the views, the instances and path
 /// vertices, the composites and the clip shapes -- and the groups that bind
 /// them.
@@ -10,12 +73,12 @@ use super::*;
 #[derive(Default)]
 pub struct UiFrameBuffers {
     pub view_buffer: Option<acacia_gpu::api::Buffer>,
-    pub rect_buffer: Option<acacia_gpu::api::Buffer>,
-    pub text_buffer: Option<acacia_gpu::api::Buffer>,
-    pub shadow_buffer: Option<acacia_gpu::api::Buffer>,
-    pub image_buffer: Option<acacia_gpu::api::Buffer>,
+    pub rect: StorageInstanceSlot,
+    pub text: StorageInstanceSlot,
+    pub shadow: StorageInstanceSlot,
+    pub image: StorageInstanceSlot,
     pub path: path::UiPathGpuBuffer,
-    pub gradient_buffer: Option<acacia_gpu::api::Buffer>,
+    pub gradient: StorageInstanceSlot,
     /// The uniforms every isolated layer of the frame is resolved through --
     /// its composite, and the two halves of the blur that may precede it --
     /// spaced by the device's uniform offset alignment. A pass binds one slice
@@ -27,20 +90,10 @@ pub struct UiFrameBuffers {
     pub clip_mask_buffer: Option<acacia_gpu::api::Buffer>,
     pub clip_point_buffer: Option<acacia_gpu::api::Buffer>,
 
-    pub rect_bg: Option<acacia_gpu::api::BindGroup>,
-    pub text_bg: Option<acacia_gpu::api::BindGroup>,
-    pub shadow_bg: Option<acacia_gpu::api::BindGroup>,
-    pub image_bg: Option<acacia_gpu::api::BindGroup>,
-    pub gradient_bg: Option<acacia_gpu::api::BindGroup>,
     /// The view and the shape, both bound dynamically, so one group draws every
     /// mask of the frame.
     pub clip_mask_bg: Option<acacia_gpu::api::BindGroup>,
 
-    pub rect_capacity: usize,
-    pub text_capacity: usize,
-    pub shadow_capacity: usize,
-    pub image_capacity: usize,
-    pub gradient_capacity: usize,
     pub view_capacity: usize,
     pub view_stride: u32,
     pub composite_capacity: usize,
@@ -77,11 +130,11 @@ impl UiFrameBuffers {
     pub(super) fn idle(&self, gpu: &acacia_gpu::GpuDevice) -> Result<bool, acacia_gpu::GpuError> {
         let buffers = [
             &self.view_buffer,
-            &self.rect_buffer,
-            &self.text_buffer,
-            &self.shadow_buffer,
-            &self.image_buffer,
-            &self.gradient_buffer,
+            &self.rect.buffer,
+            &self.text.buffer,
+            &self.shadow.buffer,
+            &self.image.buffer,
+            &self.gradient.buffer,
             &self.composite_buffer,
             &self.clip_mask_buffer,
             &self.clip_point_buffer,
@@ -94,6 +147,24 @@ impl UiFrameBuffers {
         Ok(true)
     }
 
+    fn rebuild_storage_bind_groups(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        view_bg_layout: &acacia_gpu::api::BindGroupLayout,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        let view_buf = self.view_buffer.as_ref();
+        for (slot, label) in [
+            (&mut self.rect, "ui_rect_bg"),
+            (&mut self.text, "ui_text_bg"),
+            (&mut self.shadow, "ui_shadow_bg"),
+            (&mut self.image, "ui_image_bg"),
+            (&mut self.gradient, "ui_gradient_bg"),
+        ] {
+            slot.rebuild_bind_group(gpu, view_bg_layout, view_buf, label)?;
+        }
+        Ok(())
+    }
+
     /// Rebuilds the groups whose layout has been replaced.
     pub(super) fn rebind(
         &mut self,
@@ -101,11 +172,7 @@ impl UiFrameBuffers {
         pipeline_res: &UiPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         if self.bound_view_layout.as_ref() != Some(&pipeline_res.view_bg_layout) {
-            self.rebuild_rect_bind_group(gpu, pipeline_res)?;
-            self.rebuild_text_bind_group(gpu, pipeline_res)?;
-            self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
-            self.rebuild_image_bind_group(gpu, pipeline_res)?;
-            self.rebuild_gradient_bind_group(gpu, pipeline_res)?;
+            self.rebuild_storage_bind_groups(gpu, &pipeline_res.view_bg_layout)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
         }
         if self.bound_clip_mask_layout.as_ref() != Some(&pipeline_res.clip_mask_bg_layout) {
@@ -205,79 +272,26 @@ impl UiFrameBuffers {
             changed = true;
         }
 
-        let needed_rect = rect_count.max(1);
-        if needed_rect > self.rect_capacity {
-            let capacity = needed_rect.next_power_of_two();
-            self.rect_buffer = Some(frame_buffer(
-                gpu,
-                "ui_rect_buffer",
-                (capacity * RECT_INSTANCE_SIZE) as u64,
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-            )?);
-            self.rect_capacity = capacity;
-            changed = true;
-        }
-
-        let needed_text = text_count.max(1);
-        if needed_text > self.text_capacity {
-            let capacity = needed_text.next_power_of_two();
-            self.text_buffer = Some(frame_buffer(
-                gpu,
-                "ui_text_buffer",
-                (capacity * TEXT_INSTANCE_SIZE) as u64,
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-            )?);
-            self.text_capacity = capacity;
-            changed = true;
-        }
-
-        let needed_shadow = shadow_count.max(1);
-        if needed_shadow > self.shadow_capacity {
-            let capacity = needed_shadow.next_power_of_two();
-            self.shadow_buffer = Some(frame_buffer(
-                gpu,
-                "ui_shadow_buffer",
-                (capacity * INSTANCE_SIZE) as u64,
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-            )?);
-            self.shadow_capacity = capacity;
-            changed = true;
-        }
-
-        let needed_image = image_count.max(1);
-        if needed_image > self.image_capacity {
-            let capacity = needed_image.next_power_of_two();
-            self.image_buffer = Some(frame_buffer(
-                gpu,
-                "ui_image_buffer",
-                (capacity * IMAGE_INSTANCE_SIZE) as u64,
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-            )?);
-            self.image_capacity = capacity;
-            changed = true;
-        }
-
-        let needed_gradient = gradient_count.max(1);
-        if needed_gradient > self.gradient_capacity {
-            let capacity = needed_gradient.next_power_of_two();
-            self.gradient_buffer = Some(frame_buffer(
-                gpu,
-                "ui_gradient_buffer",
-                (capacity * GRADIENT_INSTANCE_SIZE) as u64,
-                BufferUsages::STORAGE | BufferUsages::COPY_DST,
-            )?);
-            self.gradient_capacity = capacity;
-            changed = true;
-        }
+        changed |= self
+            .rect
+            .ensure(gpu, rect_count, RECT_INSTANCE_SIZE, "ui_rect_buffer")?;
+        changed |= self
+            .text
+            .ensure(gpu, text_count, TEXT_INSTANCE_SIZE, "ui_text_buffer")?;
+        changed |= self
+            .shadow
+            .ensure(gpu, shadow_count, INSTANCE_SIZE, "ui_shadow_buffer")?;
+        changed |= self
+            .image
+            .ensure(gpu, image_count, IMAGE_INSTANCE_SIZE, "ui_image_buffer")?;
+        changed |= self
+            .gradient
+            .ensure(gpu, gradient_count, GRADIENT_INSTANCE_SIZE, "ui_gradient_buffer")?;
 
         if changed {
-            self.path.group = None;
+            self.path.invalidate_bind_group();
             self.upload_cache.lock().expect("ui upload cache poisoned").clear();
-            self.rebuild_rect_bind_group(gpu, pipeline_res)?;
-            self.rebuild_text_bind_group(gpu, pipeline_res)?;
-            self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
-            self.rebuild_image_bind_group(gpu, pipeline_res)?;
-            self.rebuild_gradient_bind_group(gpu, pipeline_res)?;
+            self.rebuild_storage_bind_groups(gpu, &pipeline_res.view_bg_layout)?;
             self.rebuild_clip_mask_bind_group(gpu, pipeline_res)?;
             self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
             self.bound_clip_mask_layout = Some(pipeline_res.clip_mask_bg_layout.clone());
@@ -327,156 +341,6 @@ impl UiFrameBuffers {
                         offset: 0,
                         size: Some(CLIP_MASK_UNIFORM_SIZE),
                     }),
-                },
-            ],
-        })?);
-        Ok(())
-    }
-
-    fn rebuild_rect_bind_group(
-        &mut self,
-        gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(rect_buf)) = (&self.view_buffer, &self.rect_buffer) else {
-            return Ok(());
-        };
-
-        self.rect_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_rect_bg"),
-            layout: &pipeline_res.view_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
-                        buffer: view_buf,
-                        offset: 0,
-                        size: Some(VIEW_MATRIX_SIZE),
-                    }),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: rect_buf.as_entire_binding(),
-                },
-            ],
-        })?);
-        Ok(())
-    }
-
-    fn rebuild_text_bind_group(
-        &mut self,
-        gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(text_buf)) = (&self.view_buffer, &self.text_buffer) else {
-            return Ok(());
-        };
-
-        self.text_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_text_bg"),
-            layout: &pipeline_res.view_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
-                        buffer: view_buf,
-                        offset: 0,
-                        size: Some(VIEW_MATRIX_SIZE),
-                    }),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: text_buf.as_entire_binding(),
-                },
-            ],
-        })?);
-        Ok(())
-    }
-
-    fn rebuild_shadow_bind_group(
-        &mut self,
-        gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(shadow_buf)) = (&self.view_buffer, &self.shadow_buffer) else {
-            return Ok(());
-        };
-
-        self.shadow_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_shadow_bg"),
-            layout: &pipeline_res.view_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
-                        buffer: view_buf,
-                        offset: 0,
-                        size: Some(VIEW_MATRIX_SIZE),
-                    }),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: shadow_buf.as_entire_binding(),
-                },
-            ],
-        })?);
-        Ok(())
-    }
-
-    fn rebuild_gradient_bind_group(
-        &mut self,
-        gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(gradient_buf)) = (&self.view_buffer, &self.gradient_buffer) else {
-            return Ok(());
-        };
-
-        self.gradient_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_gradient_bg"),
-            layout: &pipeline_res.view_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
-                        buffer: view_buf,
-                        offset: 0,
-                        size: Some(VIEW_MATRIX_SIZE),
-                    }),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: gradient_buf.as_entire_binding(),
-                },
-            ],
-        })?);
-        Ok(())
-    }
-
-    fn rebuild_image_bind_group(
-        &mut self,
-        gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
-    ) -> Result<(), acacia_gpu::GpuError> {
-        let (Some(view_buf), Some(image_buf)) = (&self.view_buffer, &self.image_buffer) else {
-            return Ok(());
-        };
-
-        self.image_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_image_bg"),
-            layout: &pipeline_res.view_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {
-                        buffer: view_buf,
-                        offset: 0,
-                        size: Some(VIEW_MATRIX_SIZE),
-                    }),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: image_buf.as_entire_binding(),
                 },
             ],
         })?);

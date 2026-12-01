@@ -9,8 +9,12 @@ impl UiGpuBuffers {
         source: &UiImageSource,
         image: &Texture,
     ) -> Result<(), acacia_gpu::GpuError> {
-        let Some((texture, view)) =
-            upload_2d_image_texture(gpu, "ui_bg_image", image, image_wgpu_format(image.format))?
+        let Some((texture, view)) = acacia_render::texture_upload::upload_owned_image_texture(
+            gpu,
+            "ui_bg_image",
+            image,
+            acacia_core::TextureColorSpace::Srgb,
+        )?
         else {
             return Ok(());
         };

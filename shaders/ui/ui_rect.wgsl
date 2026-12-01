@@ -9,6 +9,8 @@
 // corner_radii is [top_left, top_right, bottom_right, bottom_left];
 // border_widths is [top, right, bottom, left].
 
+#import "ui_common.wgsl"
+
 struct UiRectInstance {
     position: vec2<f32>,
     size: vec2<f32>,
@@ -19,24 +21,6 @@ struct UiRectInstance {
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instances: array<UiRectInstance>;
-
-fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
-    let cutoff = vec3<f32>(0.0031308);
-    let srgb_lo = c * 12.92;
-    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(srgb_hi, srgb_lo, c <= cutoff);
-}
-
-fn encode_target(color: vec4<f32>) -> vec4<f32> {
-#ifdef TARGET_NEEDS_SRGB_ENCODE
-    return vec4<f32>(
-        linear_to_srgb(color.rgb),
-        color.a,
-    );
-#else
-    return color;
-#endif
-}
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -50,19 +34,8 @@ struct VertexOutput {
 @vertex
 fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     let instance_id = idx / 6u;
-    let vertex_id = idx % 6u;
-
     let inst = instances[instance_id];
-
-    var corner: vec2<f32>;
-    switch vertex_id {
-        case 0u: { corner = vec2<f32>(0.0, 0.0); }
-        case 1u: { corner = vec2<f32>(1.0, 0.0); }
-        case 2u: { corner = vec2<f32>(0.0, 1.0); }
-        case 3u: { corner = vec2<f32>(1.0, 0.0); }
-        case 4u: { corner = vec2<f32>(1.0, 1.0); }
-        default: { corner = vec2<f32>(0.0, 1.0); }
-    }
+    let corner = quad_corner(idx);
 
     let world_pos = inst.position + corner * inst.size;
 
@@ -74,31 +47,6 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     out.corner_radii = inst.corner_radii;
     out.border_widths = inst.border_widths;
     return out;
-}
-
-// Pick the corner radius for the quadrant a centred point falls in.
-// radii = [top_left, top_right, bottom_right, bottom_left]; +x right, +y down.
-fn radius_for_point(centered: vec2<f32>, radii: vec4<f32>) -> f32 {
-    let top = centered.y < 0.0;
-    let left_col = select(radii.w, radii.x, top);  // left column: top->tl, bottom->bl
-    let right_col = select(radii.z, radii.y, top); // right column: top->tr, bottom->br
-    return select(right_col, left_col, centered.x < 0.0);
-}
-
-// Signed distance to a rounded rect of `size` with per-corner radii, evaluated
-// at local point `p` (0..size); negative inside.
-//
-// The `min(max(q.x, q.y), 0.0)` term carries the interior distance. Without it
-// the function returns `-r` everywhere inside, which is a constant `0.0` for a
-// square-cornered rect: `fwidth` then vanishes on fully-interior quads and the
-// edge `smoothstep` degenerates to an undefined `edge0 == edge1` evaluation.
-fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
-    let half = max(size * 0.5, vec2<f32>(0.0));
-    let centered = p - half;
-    var r = radius_for_point(centered, radii);
-    r = clamp(r, 0.0, min(half.x, half.y));
-    let q = abs(centered) - half + vec2<f32>(r);
-    return min(max(q.x, q.y), 0.0) + length(max(q, vec2<f32>(0.0))) - r;
 }
 
 @fragment
