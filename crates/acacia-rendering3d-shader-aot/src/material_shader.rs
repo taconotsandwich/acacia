@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_material::{
-    MATERIAL_SHADER_SCHEMA, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler, MaterialShader,
-    MaterialShaderDescriptor,
+    MATERIAL_SHADER_SCHEMA, MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader,
+    MaterialShaderDescriptor, MaterialTextureBinding,
 };
 use acacia_rhi::{ShaderStage, ShaderStages};
+use acacia_value::Value;
 use sha2::{Digest, Sha256};
 
 use acacia_shader_aot::{
@@ -150,7 +151,7 @@ fn compile_properties(
     let numeric = descriptor
         .properties
         .iter()
-        .filter(|property| !matches!(property, MaterialPropertyDescriptor::Texture2d { .. }))
+        .filter(|property| property.kind != MaterialPropertyKind::Texture)
         .collect::<Vec<_>>();
     let uniform = material_uniform(prepared)?;
     if !numeric.is_empty() && uniform.is_none() {
@@ -188,37 +189,53 @@ fn compile_properties(
     };
 
     for property in &descriptor.properties {
-        match property {
-            MaterialPropertyDescriptor::Texture2d {
-                name,
-                sampler,
-                color_space,
-                default,
-            } => {
+        let default = property
+            .resolved_default()
+            .map_err(|err| format!("material property '{}': {err}", property.name))?;
+        match property.kind {
+            MaterialPropertyKind::Texture => {
+                let sampler = property
+                    .sampler
+                    .as_deref()
+                    .ok_or_else(|| format!("material texture '{}' requires a sampler name", property.name))?;
                 validate_name("material sampler reference", sampler)?;
-                let binding = sampled_texture_binding(prepared, name)?;
+                let binding = sampled_texture_binding(prepared, &property.name)?;
                 let sampler_binding = sampler_binding(prepared, sampler)?;
                 validate_sampler_declared(descriptor, sampler)?;
                 claimed_bindings.insert(binding);
-                compiled.push(MaterialProperty::Texture2d {
-                    name: name.clone(),
-                    binding,
-                    sampler_binding,
-                    visibility: binding_visibility(visibility, binding, &format!("material texture '{name}'"))?,
-                    color_space: *color_space,
-                    default: *default,
-                });
+                let Value::Asset(default_id) = default else {
+                    unreachable!("resolved_default guarantees asset shape for Texture");
+                };
+                compiled.push(MaterialProperty::texture_binding(
+                    property.name.clone(),
+                    default_id,
+                    MaterialTextureBinding {
+                        binding,
+                        sampler_binding,
+                        visibility: binding_visibility(
+                            visibility,
+                            binding,
+                            &format!("material texture '{}'", property.name),
+                        )?,
+                        color_space: property.color_space.unwrap_or_default(),
+                    },
+                ));
             }
-            _ => {
-                validate_property_default(property)?;
+            kind => {
+                if property.sampler.is_some() || property.color_space.is_some() {
+                    return Err(format!(
+                        "uniform material property '{}' cannot declare sampler or color_space",
+                        property.name
+                    ));
+                }
                 let name = property.name();
                 let (offset, ty) = uniform_members
                     .get(name)
                     .copied()
                     .ok_or_else(|| format!("material uniform has no field named '{name}'"))?;
-                validate_uniform_property_type(property, &prepared.module.types[ty].inner)?;
+                validate_uniform_property_type(kind, &property.name, &prepared.module.types[ty].inner)?;
                 claimed_fields.insert(name);
-                compiled.push(compile_uniform_property(property, offset));
+                compiled.push(MaterialProperty::uniform(property.name.clone(), kind, offset, default));
             }
         }
     }
@@ -320,9 +337,10 @@ fn compile_samplers(
     let referenced = descriptor
         .properties
         .iter()
-        .filter_map(|property| match property {
-            MaterialPropertyDescriptor::Texture2d { sampler, .. } => Some(sampler.as_str()),
-            _ => None,
+        .filter_map(|property| {
+            (property.kind == MaterialPropertyKind::Texture)
+                .then_some(property.sampler.as_deref())
+                .flatten()
         })
         .collect::<HashSet<_>>();
     let mut compiled = Vec::with_capacity(descriptor.samplers.len());
@@ -381,26 +399,23 @@ fn validate_material_binding_coverage(
     Ok(())
 }
 
-fn validate_uniform_property_type(property: &MaterialPropertyDescriptor, ty: &naga::TypeInner) -> Result<(), String> {
-    let valid = match property {
-        MaterialPropertyDescriptor::Float { .. } => scalar(ty, naga::ScalarKind::Float),
-        MaterialPropertyDescriptor::Vec2 { .. } => vector(ty, naga::VectorSize::Bi, naga::ScalarKind::Float),
-        MaterialPropertyDescriptor::Vec3 { .. } => vector(ty, naga::VectorSize::Tri, naga::ScalarKind::Float),
-        MaterialPropertyDescriptor::Vec4 { .. } | MaterialPropertyDescriptor::Color { .. } => {
+fn validate_uniform_property_type(kind: MaterialPropertyKind, name: &str, ty: &naga::TypeInner) -> Result<(), String> {
+    let valid = match kind {
+        MaterialPropertyKind::Float => scalar(ty, naga::ScalarKind::Float),
+        MaterialPropertyKind::Vec2 => vector(ty, naga::VectorSize::Bi, naga::ScalarKind::Float),
+        MaterialPropertyKind::Vec3 => vector(ty, naga::VectorSize::Tri, naga::ScalarKind::Float),
+        MaterialPropertyKind::Vec4 | MaterialPropertyKind::Color => {
             vector(ty, naga::VectorSize::Quad, naga::ScalarKind::Float)
         }
-        MaterialPropertyDescriptor::Sint { .. } => scalar(ty, naga::ScalarKind::Sint),
-        MaterialPropertyDescriptor::Uint { .. } | MaterialPropertyDescriptor::Bool { .. } => {
-            scalar(ty, naga::ScalarKind::Uint)
-        }
-        MaterialPropertyDescriptor::Texture2d { .. } => false,
+        MaterialPropertyKind::Int => scalar(ty, naga::ScalarKind::Sint),
+        MaterialPropertyKind::UInt | MaterialPropertyKind::Bool => scalar(ty, naga::ScalarKind::Uint),
+        MaterialPropertyKind::Texture => false,
     };
     if valid {
         Ok(())
     } else {
         Err(format!(
-            "material property '{}' does not match its WGSL uniform field type",
-            property.name()
+            "material property '{name}' does not match its WGSL uniform field type"
         ))
     }
 }
@@ -415,77 +430,6 @@ fn vector(ty: &naga::TypeInner, size: naga::VectorSize, kind: naga::ScalarKind) 
         naga::TypeInner::Vector { size: actual, scalar }
             if *actual == size && scalar.kind == kind && scalar.width == 4
     )
-}
-
-fn validate_property_default(property: &MaterialPropertyDescriptor) -> Result<(), String> {
-    let finite = match property {
-        MaterialPropertyDescriptor::Float { default, .. } => default.is_finite(),
-        MaterialPropertyDescriptor::Vec2 { default, .. } => default.iter().all(|v| v.is_finite()),
-        MaterialPropertyDescriptor::Vec3 { default, .. } => default.iter().all(|v| v.is_finite()),
-        MaterialPropertyDescriptor::Vec4 { default, .. } | MaterialPropertyDescriptor::Color { default, .. } => {
-            default.iter().all(|v| v.is_finite())
-        }
-        MaterialPropertyDescriptor::Sint { .. }
-        | MaterialPropertyDescriptor::Uint { .. }
-        | MaterialPropertyDescriptor::Bool { .. }
-        | MaterialPropertyDescriptor::Texture2d { .. } => true,
-    };
-    if finite {
-        Ok(())
-    } else {
-        Err(format!(
-            "material property '{}' has a non-finite default value",
-            property.name()
-        ))
-    }
-}
-
-fn compile_uniform_property(property: &MaterialPropertyDescriptor, offset: u32) -> MaterialProperty {
-    match property {
-        MaterialPropertyDescriptor::Float { name, default } => MaterialProperty::Float {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Vec2 { name, default } => MaterialProperty::Vec2 {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Vec3 { name, default } => MaterialProperty::Vec3 {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Vec4 { name, default } => MaterialProperty::Vec4 {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Color { name, default } => MaterialProperty::Color {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Sint { name, default } => MaterialProperty::Sint {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Uint { name, default } => MaterialProperty::Uint {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Bool { name, default } => MaterialProperty::Bool {
-            name: name.clone(),
-            offset,
-            default: *default,
-        },
-        MaterialPropertyDescriptor::Texture2d { .. } => {
-            unreachable!("texture properties are compiled separately")
-        }
-    }
 }
 
 fn validate_name(kind: &str, name: &str) -> Result<(), String> {

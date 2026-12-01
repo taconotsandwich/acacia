@@ -1,35 +1,20 @@
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{AssetId, AssetRef, Color};
 use acacia_ecs::World;
 use acacia_material::{
     AuthoredMaterialAsset, AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialInstance, MaterialProperty,
-    MaterialShader, MaterialStore, PbrMaterial,
+    MaterialPropertyKind, MaterialShader, MaterialStore, PbrMaterial,
 };
 use acacia_render3d::MaterialId;
 use acacia_shader::{Shader, VariantKey};
+use acacia_value::Value;
 use std::{collections::BTreeSet, sync::Arc};
 
 pub fn authored() -> AuthoredMaterialAsset {
     let properties = vec![
-        MaterialProperty::Float {
-            name: "roughness".into(),
-            offset: 0,
-            default: 0.25,
-        },
-        MaterialProperty::Color {
-            name: "tint".into(),
-            offset: 4,
-            default: [1.; 4],
-        },
-        MaterialProperty::Float {
-            name: "other".into(),
-            offset: 20,
-            default: 0.75,
-        },
-        MaterialProperty::Vec3 {
-            name: "glow".into(),
-            offset: 24,
-            default: [0.; 3],
-        },
+        MaterialProperty::uniform("roughness", MaterialPropertyKind::Float, 0, Value::from_f32(0.25)),
+        MaterialProperty::uniform("tint", MaterialPropertyKind::Color, 4, Value::Color(Color::WHITE)),
+        MaterialProperty::uniform("other", MaterialPropertyKind::Float, 20, Value::from_f32(0.75)),
+        MaterialProperty::uniform("glow", MaterialPropertyKind::Vec3, 24, Value::Vec3(Default::default())),
     ];
     AuthoredMaterialAsset::new(
         Arc::new(MaterialInstance {

@@ -1,9 +1,10 @@
 use super::*;
 use crate::compile_material_shader_descriptor;
 use acacia_material::{
-    MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor,
+    MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialPropertyDescriptor, MaterialPropertyKind,
     MaterialShaderDescriptor,
 };
+use acacia_value::Value;
 use std::collections::BTreeMap;
 
 const SHADER_ID: &str = "22222222-2222-2222-2222-222222222222";
@@ -55,22 +56,22 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 
 fn descriptor() -> MaterialShaderDescriptor {
     serde_json::from_value(serde_json::json!({
-        "schema": 1,
+        "schema": 2,
         "shader": SHADER_ID,
         "properties": [
             {
                 "kind": "color",
                 "name": "base_color",
-                "default": [1.0, 0.5, 0.25, 1.0]
+                "default": {"color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0}}
             },
-            { "kind": "float", "name": "rim_width", "default": 0.02 },
-            { "kind": "bool", "name": "enabled", "default": true },
+            { "kind": "float", "name": "rim_width", "default": {"float": 0.02} },
+            { "kind": "bool", "name": "enabled", "default": {"bool": true} },
             {
-                "kind": "texture2d",
+                "kind": "texture",
                 "name": "albedo_texture",
                 "sampler": "main_sampler",
                 "color_space": "srgb",
-                "default": "00000000-0000-0000-0000-000000000000"
+                "default": {"asset": "00000000-0000-0000-0000-000000000000"}
             }
         ],
         "samplers": [{ "name": "main_sampler", "state": {} }],
@@ -112,27 +113,17 @@ fn compiler_bakes_uniform_offsets_bindings_and_ordered_passes() {
         compiled.uniform_visibility,
         acacia_rhi::ShaderStages::VERTEX | acacia_rhi::ShaderStages::FRAGMENT
     );
-    assert!(matches!(
-        &compiled.properties[0],
-        MaterialProperty::Color { offset: 0, .. }
-    ));
-    assert!(matches!(
-        &compiled.properties[1],
-        MaterialProperty::Float { offset: 16, .. }
-    ));
-    assert!(matches!(
-        &compiled.properties[2],
-        MaterialProperty::Bool { offset: 20, .. }
-    ));
-    assert!(matches!(
-        &compiled.properties[3],
-        MaterialProperty::Texture2d {
-            binding: 1,
-            sampler_binding: 2,
-            visibility: acacia_rhi::ShaderStages::FRAGMENT,
-            ..
-        }
-    ));
+    assert_eq!(compiled.properties[0].kind, MaterialPropertyKind::Color);
+    assert_eq!(compiled.properties[0].offset, 0);
+    assert_eq!(compiled.properties[1].kind, MaterialPropertyKind::Float);
+    assert_eq!(compiled.properties[1].offset, 16);
+    assert_eq!(compiled.properties[2].kind, MaterialPropertyKind::Bool);
+    assert_eq!(compiled.properties[2].offset, 20);
+    assert_eq!(compiled.properties[3].kind, MaterialPropertyKind::Texture);
+    let texture = compiled.properties[3].texture.unwrap();
+    assert_eq!(texture.binding, 1);
+    assert_eq!(texture.sampler_binding, 2);
+    assert_eq!(texture.visibility, acacia_rhi::ShaderStages::FRAGMENT);
     assert_eq!(compiled.samplers[0].binding, 2);
     assert_eq!(compiled.samplers[0].visibility, acacia_rhi::ShaderStages::FRAGMENT);
     assert_eq!(
@@ -169,9 +160,12 @@ fn descriptor_digest_covers_pass_state_and_shader_interface() {
 #[test]
 fn compiler_rejects_invalid_property_binding_and_pass_contracts() {
     let mut wrong_type = descriptor();
-    wrong_type.properties[0] = MaterialPropertyDescriptor::Float {
+    wrong_type.properties[0] = MaterialPropertyDescriptor {
         name: "base_color".to_string(),
-        default: 1.0,
+        kind: MaterialPropertyKind::Float,
+        default: Some(Value::from_f32(1.0)),
+        sampler: None,
+        color_space: None,
     };
     let error = compile(&wrong_type, shader_source()).unwrap_err();
     assert!(error.contains("does not match its WGSL uniform field type"), "{error}");

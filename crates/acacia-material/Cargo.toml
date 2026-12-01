@@ -19,6 +19,7 @@ half.workspace = true
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }

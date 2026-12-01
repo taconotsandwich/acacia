@@ -2,7 +2,7 @@
 mod scene;
 use acacia_core::AssetId;
 use acacia_material::{
-    AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore, MaterialStore, PbrMaterial,
+    AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialPropertyKind, MaterialStore, PbrMaterial,
     material_property_key,
 };
 use acacia_render3d::MaterialId;
@@ -91,7 +91,7 @@ pub extern "C" fn acacia_test_tween_material_override_present() -> u8 {
                     .get_resource::<AuthoredMaterialOverrideStore>()
                     .is_some_and(|store| {
                         store.get(id).is_some_and(|set| {
-                            set.uniform(material_property_key("roughness"), AuthoredMaterialPropertyKind::Float)
+                            set.uniform_words(material_property_key("roughness"), MaterialPropertyKind::Float)
                                 .is_some()
                         })
                     }),

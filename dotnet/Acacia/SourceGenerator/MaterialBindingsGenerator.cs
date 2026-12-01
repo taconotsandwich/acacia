@@ -249,10 +249,10 @@ namespace Acacia.SourceGenerator
                 "vec3" => ("Vector3", "GetVector3", "SetVector3"),
                 "vec4" => ("Vector4", "GetVector4", "SetVector4"),
                 "color" => ("Color", "GetColor", "SetColor"),
-                "sint" => ("int", "GetInt", "SetInt"),
+                "int" => ("int", "GetInt", "SetInt"),
                 "uint" => ("uint", "GetUInt", "SetUInt"),
                 "bool" => ("bool", "GetBool", "SetBool"),
-                "texture2d" => ("AssetRef<TextureAsset>", "GetTexture", "SetTexture"),
+                "texture" => ("AssetRef<TextureAsset>", "GetTexture", "SetTexture"),
                 _ => (null, null, null),
             };
             return managedType != null;

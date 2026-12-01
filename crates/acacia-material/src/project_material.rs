@@ -10,17 +10,14 @@ use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
 use acacia_shader::Shader;
+use acacia_value::Value;
 
-use crate::{MaterialInstance, MaterialShader};
+use crate::{MaterialInstance, MaterialPropertyKind, MaterialShader};
 
 pub use gpu::{
     AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialPipelines, prepare_authored_material_gpu,
 };
-use overrides::AuthoredMaterialOverrideValue;
-pub use overrides::{
-    AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore,
-    AuthoredMaterialPropertyKind,
-};
+pub use overrides::{AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore};
 
 #[derive(Clone)]
 pub struct AuthoredMaterialAsset {
@@ -108,13 +105,13 @@ impl AuthoredMaterialAsset {
         &self,
         binding_signature: u64,
         property_key: u64,
-        kind: AuthoredMaterialPropertyKind,
+        kind: MaterialPropertyKind,
     ) -> Result<(), String> {
         if self.binding_signature() != binding_signature {
             return Err("material binding signature does not match its shader".to_string());
         }
         let property = self.property(property_key)?;
-        if !kind.matches(property) {
+        if property.kind != kind {
             return Err(format!(
                 "material property '{}' is {}, not the requested value kind",
                 property.name(),
@@ -128,7 +125,7 @@ impl AuthoredMaterialAsset {
         &self,
         binding_signature: u64,
         property_key: u64,
-        kind: AuthoredMaterialPropertyKind,
+        kind: MaterialPropertyKind,
     ) -> Result<&[u32], String> {
         self.validate_property(binding_signature, property_key, kind)?;
         let property = self.property(property_key)?;
@@ -140,7 +137,7 @@ impl AuthoredMaterialAsset {
     }
 
     pub fn texture(&self, binding_signature: u64, property_key: u64) -> Result<AssetRef<Texture>, String> {
-        self.validate_property(binding_signature, property_key, AuthoredMaterialPropertyKind::Texture2d)?;
+        self.validate_property(binding_signature, property_key, MaterialPropertyKind::Texture)?;
         let property = self.property(property_key)?;
         let index = self.texture_index(property.name())?;
         self.texture_refs
@@ -172,69 +169,57 @@ impl AuthoredMaterialAsset {
         if overrides.binding_signature() != self.binding_signature() {
             return Err("material override binding signature does not match its shader".to_string());
         }
-        for (key, value) in overrides.values() {
-            self.validate_override_value(key, value)?;
+        for (key, kind, value) in overrides.values() {
+            self.validate_override_value(key, kind, value)?;
         }
-        for (key, value) in overrides.values() {
+        for (key, kind, value) in overrides.values() {
             let property = self.property(key)?;
-            match value {
-                AuthoredMaterialOverrideValue::Uniform { words, .. } => {
-                    let (offset, count) = uniform_layout(property)
-                        .ok_or_else(|| "texture property has no uniform payload".to_string())?;
-                    self.uniform_words
-                        .get_mut(offset..offset + count)
-                        .ok_or_else(|| "material uniform payload is shorter than its shader layout".to_string())?
-                        .copy_from_slice(&words[..count]);
-                }
-                AuthoredMaterialOverrideValue::Texture2d(texture) => {
+            match (kind, value) {
+                (MaterialPropertyKind::Texture, Value::Asset(id)) => {
                     let index = self.texture_index(property.name())?;
                     *self
                         .texture_refs
                         .get_mut(index)
                         .ok_or_else(|| "material texture payload is shorter than its shader layout".to_string())? =
-                        *texture;
+                        AssetRef::new(*id);
+                }
+                _ => {
+                    let (words, count) = kind.pack_uniform_words(value)?;
+                    let (offset, layout_count) = uniform_layout(property)
+                        .ok_or_else(|| "texture property has no uniform payload".to_string())?;
+                    let target = self
+                        .uniform_words
+                        .get_mut(offset..offset + layout_count)
+                        .ok_or_else(|| "material uniform payload is shorter than its shader layout".to_string())?;
+                    target.copy_from_slice(&words[..count]);
                 }
             }
         }
         Ok(())
     }
 
-    fn validate_override_value(&self, key: u64, value: &AuthoredMaterialOverrideValue) -> Result<(), String> {
+    fn validate_override_value(&self, key: u64, kind: MaterialPropertyKind, value: &Value) -> Result<(), String> {
         let property = self.property(key)?;
-        match value {
-            AuthoredMaterialOverrideValue::Uniform { kind, words } => {
-                if !kind.matches(property) {
-                    return Err(format!(
-                        "material property '{}' is {}, not the override value kind",
-                        property.name(),
-                        property.kind_name()
-                    ));
+        if kind != property.kind {
+            return Err(format!(
+                "material property '{}' is {}, not the override value kind",
+                property.name(),
+                property.kind_name()
+            ));
+        }
+        kind.validate_value(value)?;
+        match kind {
+            MaterialPropertyKind::Texture => {
+                let index = self.texture_index(property.name())?;
+                if self.texture_refs.get(index).is_none() {
+                    return Err("material texture payload is shorter than its shader layout".to_string());
                 }
-                let expected = kind.uniform_word_count().unwrap_or(0);
-                if expected > words.len() {
-                    return Err(format!(
-                        "material property '{}' requires {expected} uniform words, got {}",
-                        property.name(),
-                        words.len()
-                    ));
-                }
+            }
+            _ => {
                 let (offset, count) =
                     uniform_layout(property).ok_or_else(|| "texture property has no uniform payload".to_string())?;
                 if self.uniform_words.get(offset..offset + count).is_none() {
                     return Err("material uniform payload is shorter than its shader layout".to_string());
-                }
-            }
-            AuthoredMaterialOverrideValue::Texture2d(_) => {
-                if !matches!(property, crate::MaterialProperty::Texture2d { .. }) {
-                    return Err(format!(
-                        "material property '{}' is {}, not texture2d",
-                        property.name(),
-                        property.kind_name()
-                    ));
-                }
-                let index = self.texture_index(property.name())?;
-                if self.texture_refs.get(index).is_none() {
-                    return Err("material texture payload is shorter than its shader layout".to_string());
                 }
             }
         }
@@ -266,17 +251,8 @@ impl AuthoredMaterialAsset {
 }
 
 fn uniform_layout(property: &crate::MaterialProperty) -> Option<(usize, usize)> {
-    let (offset, words) = match property {
-        crate::MaterialProperty::Float { offset, .. }
-        | crate::MaterialProperty::Sint { offset, .. }
-        | crate::MaterialProperty::Uint { offset, .. }
-        | crate::MaterialProperty::Bool { offset, .. } => (*offset, 1),
-        crate::MaterialProperty::Vec2 { offset, .. } => (*offset, 2),
-        crate::MaterialProperty::Vec3 { offset, .. } => (*offset, 3),
-        crate::MaterialProperty::Vec4 { offset, .. } | crate::MaterialProperty::Color { offset, .. } => (*offset, 4),
-        crate::MaterialProperty::Texture2d { .. } => return None,
-    };
-    Some(((offset / 4) as usize, words))
+    let words = property.kind.uniform_word_count()?;
+    Some(((property.offset / 4) as usize, words))
 }
 
 pub struct AuthoredMaterialStore {

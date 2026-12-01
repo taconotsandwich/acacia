@@ -225,6 +225,7 @@ test-fixtures = [
     "dep:crossbeam-channel",
     "dep:uuid",
     "dep:acacia-core",
+    "dep:acacia-value",
     "dep:acacia-curve",
     "dep:acacia-binary",
     "acacia-binary/authoring",
@@ -286,6 +287,7 @@ acacia-script-time = { path = "../acacia-script-time" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core", optional = true }
+acacia-value = { path = "../acacia-value", optional = true }
 acacia-curve = { path = "../acacia-curve", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
@@ -329,6 +331,7 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-script-rs = { path = "../acacia-script-rs" }

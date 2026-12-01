@@ -93,13 +93,13 @@ pub use material::{
     MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore, TextureSampler,
 };
 pub use material_instance::{
-    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialNumber,
-    MaterialPropertyValue,
+    MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture,
 };
 pub use material_shader::{
     MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassDescriptor,
-    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialSampler, MaterialSamplerDescriptor,
-    MaterialShader, MaterialShaderDescriptor, material_binding_signature, material_property_key,
+    MaterialPassPhase, MaterialProperty, MaterialPropertyDescriptor, MaterialPropertyKind, MaterialSampler,
+    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialTextureBinding,
+    material_binding_signature, material_property_key,
 };
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
@@ -111,7 +111,7 @@ pub use plugin::UnlitPlugin;
 pub use project_material::{
     AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialIdentity,
     AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore,
-    AuthoredMaterialPipelines, AuthoredMaterialPropertyKind, AuthoredMaterialStore,
+    AuthoredMaterialPipelines, AuthoredMaterialStore,
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{

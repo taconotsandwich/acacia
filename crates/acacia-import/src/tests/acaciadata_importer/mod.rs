@@ -102,9 +102,9 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
     fs::write(
         &source,
         format!(
-            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 1\nshader = \"{shader_reference}\"\n\
-             \n[[properties]]\nkind = \"texture2d\"\nname = \"albedo\"\nsampler = \"main\"\n\
-             default = \"{texture_reference}\"\n"
+            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 2\nshader = \"{shader_reference}\"\n\
+             \n[[properties]]\nkind = \"texture\"\nname = \"albedo\"\nsampler = \"main\"\n\
+             default = {{ asset = \"{texture_reference}\" }}\n"
         ),
     )
     .unwrap();
@@ -196,7 +196,7 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
     );
     let property = &value["properties"][0];
     assert_eq!(
-        property.get("default").and_then(acacia_binary::Value::as_str),
+        property["default"]["asset"].as_str(),
         Some(texture_id.to_string().as_str())
     );
 }
@@ -214,9 +214,10 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
     fs::write(
         &source,
         format!(
-            "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 1\nshader = \"{shader_reference}\"\n\
-             \n[properties]\ntint = [1.0, 0.5, 0.25, 1.0]\nrim_width = 2\n\
-             albedo_texture = \"{texture_reference}\"\n"
+            "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 2\nshader = \"{shader_reference}\"\n\
+             \n[properties]\ntint = {{ color = {{ r = 1.0, g = 0.5, b = 0.25, a = 1.0 }} }}\n\
+             rim_width = {{ int = 2 }}\n\
+             albedo_texture = {{ asset = \"{texture_reference}\" }}\n"
         ),
     )
     .unwrap();
@@ -296,10 +297,10 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
     assert_eq!(result.outputs[0].type_name, MATERIAL_INSTANCE_TYPE_NAME);
     assert_eq!(value["shader"].as_str(), Some(shader_id.to_string().as_str()));
     assert_eq!(
-        properties["albedo_texture"].as_str(),
+        properties["albedo_texture"]["asset"].as_str(),
         Some(texture_id.to_string().as_str())
     );
-    assert_eq!(properties["rim_width"].as_integer(), Some(2));
+    assert_eq!(properties["rim_width"]["int"].as_integer(), Some(2));
 }
 
 #[test]
@@ -351,7 +352,7 @@ fn typed_importers_name_the_field_of_a_reference_to_no_asset() {
         dir.path(),
         "material.acaciadata",
         &format!(
-            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 1\n\
+            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 2\n\
              shader = \"project://assets/missing.wgsl\"\n"
         ),
     );
@@ -368,22 +369,22 @@ fn typed_importers_name_the_field_they_refuse() {
     let importer = AcaciaDataImporter::test_default();
     for (contents, field) in [
         (
-            format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 1\n"),
+            format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 2\n"),
             "shader",
         ),
         (
             format!(
-                "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 1\n\
+                "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 2\n\
                  shader = \"project://assets/stylized.acaciadata\"\n\
-                 [properties]\nalbedo_texture = \"\"\n"
+                 [properties]\nalbedo_texture = {{ asset = \"\" }}\n"
             ),
             "properties.albedo_texture",
         ),
         (
             format!(
-                "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 1\n\
+                "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 2\n\
                  shader = \"project://assets/stylized.wgsl\"\n\
-                 [[properties]]\nkind = \"texture2d\"\nname = \"albedo\"\ndefault = 3\n"
+                 [[properties]]\nkind = \"texture\"\nname = \"albedo\"\ndefault = 3\n"
             ),
             "properties[0].default",
         ),

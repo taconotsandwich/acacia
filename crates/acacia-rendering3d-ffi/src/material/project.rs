@@ -1,6 +1,6 @@
 use acacia_core::AssetRef;
 use acacia_image::Texture;
-use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialPropertyKind, AuthoredMaterialStore};
+use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialPropertyKind};
 use acacia_scripting_core::abi::{ArgError, IdIn, IdOut, copy_truncating, out_slice, required, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
@@ -22,7 +22,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
     words: *const u32,
     word_count: usize,
 ) -> StatusCode {
-    let Some(kind) = AuthoredMaterialPropertyKind::from_u8(kind) else {
+    let Some(kind) = MaterialPropertyKind::from_u8(kind) else {
         set_last_error("invalid authored material property kind");
         return StatusCode::InvalidArgument;
     };
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
     out_words: *mut u32,
     word_count: usize,
 ) -> StatusCode {
-    let Some(kind) = AuthoredMaterialPropertyKind::from_u8(kind) else {
+    let Some(kind) = MaterialPropertyKind::from_u8(kind) else {
         set_last_error("invalid authored material property kind");
         return StatusCode::InvalidArgument;
     };
@@ -109,12 +109,12 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
             return StatusCode::InvalidArgument;
         }
         if let Some(store) = world.get_resource::<AuthoredMaterialOverrideStore>()
-            && let Some(words) = store
+            && let Some((words, count)) = store
                 .get(material)
                 .filter(|set| set.binding_signature() == binding_signature)
-                .and_then(|set| set.uniform(property_key, kind))
+                .and_then(|set| set.uniform_words(property_key, kind))
         {
-            let _ = copy_truncating(out_words, words);
+            let _ = copy_truncating(out_words, &words[..count]);
             return StatusCode::Ok;
         }
         let Some(assets) = assets else {
@@ -162,8 +162,7 @@ pub extern "C" fn acacia_project_material_set_texture(
     write_world(|world| {
         if let Some(assets) = world.get_resource::<AuthoredMaterialStore>()
             && let Some(asset) = assets.get(material)
-            && let Err(error) =
-                asset.validate_property(binding_signature, property_key, AuthoredMaterialPropertyKind::Texture2d)
+            && let Err(error) = asset.validate_property(binding_signature, property_key, MaterialPropertyKind::Texture)
         {
             set_last_error(&error);
             return StatusCode::InvalidArgument;
@@ -203,8 +202,7 @@ pub extern "C" fn acacia_project_material_get_texture(
     read_world(|world| {
         let assets = world.get_resource::<AuthoredMaterialStore>();
         if let Some(asset) = assets.as_ref().and_then(|store| store.get(material))
-            && let Err(error) =
-                asset.validate_property(binding_signature, property_key, AuthoredMaterialPropertyKind::Texture2d)
+            && let Err(error) = asset.validate_property(binding_signature, property_key, MaterialPropertyKind::Texture)
         {
             set_last_error(&error);
             return StatusCode::InvalidArgument;

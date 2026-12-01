@@ -1,10 +1,9 @@
 use acacia_core::{AssetRef, TextureColorSpace};
 use acacia_gpu::ShaderStages;
-use acacia_image::Texture;
 use acacia_shader::Shader;
 
 use super::*;
-use crate::{MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialShader};
+use crate::{MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialShader, MaterialTextureBinding};
 
 fn bake_asset<T: serde::Serialize>(value: T) -> Vec<u8> {
     let value = acacia_binary::to_value(value).unwrap();
@@ -22,14 +21,16 @@ fn material_shader_loader_declares_shader_and_default_texture_dependencies() {
         descriptor_digest: [3; 32],
         uniform_size: 0,
         uniform_visibility: ShaderStages::empty(),
-        properties: vec![MaterialProperty::Texture2d {
-            name: "albedo".to_string(),
-            binding: 1,
-            sampler_binding: 2,
-            visibility: ShaderStages::FRAGMENT,
-            color_space: TextureColorSpace::Srgb,
-            default: AssetRef::<Texture>::new(texture_id),
-        }],
+        properties: vec![MaterialProperty::texture_binding(
+            "albedo",
+            texture_id,
+            MaterialTextureBinding {
+                binding: 1,
+                sampler_binding: 2,
+                visibility: ShaderStages::FRAGMENT,
+                color_space: TextureColorSpace::Srgb,
+            },
+        )],
         samplers: Vec::new(),
         passes: Vec::new(),
     };

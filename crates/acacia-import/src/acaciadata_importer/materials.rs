@@ -77,11 +77,14 @@ fn import_material_shader(
             let Some(property) = property.as_table_mut() else {
                 continue;
             };
-            if property.get("kind").and_then(acacia_binary::Value::as_str) != Some("texture2d") {
+            if property.get("kind").and_then(acacia_binary::Value::as_str) != Some("texture") {
                 continue;
             }
             let Some(reference) = property
                 .get("default")
+                .and_then(acacia_binary::Value::as_table)
+                .filter(|table| table.len() == 1)
+                .and_then(|table| table.get("asset"))
                 .and_then(acacia_binary::Value::as_str)
                 .map(str::to_string)
             else {
@@ -91,9 +94,14 @@ fn import_material_shader(
                 continue;
             }
             let texture_id = resolved_reference(ctx, &format!("properties[{index}].default"), &reference)?;
-            *property
+            let default_table = property
                 .get_mut("default")
-                .expect("validated material texture default must remain present") = texture_id.to_string().into();
+                .and_then(acacia_binary::Value::as_table_mut)
+                .expect("validated material texture default must remain present");
+            *default_table
+                .get_mut("asset")
+                .expect("validated material texture asset reference must remain present") =
+                texture_id.to_string().into();
         }
     }
     typed::write_typed_acaciadata(ctx, MATERIAL_SHADER_TYPE_NAME.to_string(), value)
@@ -112,14 +120,25 @@ fn import_material_instance(
 
     if let Some(properties) = value.get_mut("properties").and_then(acacia_binary::Value::as_table_mut) {
         for (name, property) in properties {
-            let Some(reference) = property.as_str().map(str::to_string) else {
+            let Some(reference) = property
+                .as_table()
+                .filter(|table| table.len() == 1)
+                .and_then(|table| table.get("asset"))
+                .and_then(acacia_binary::Value::as_str)
+                .map(str::to_string)
+            else {
                 continue;
             };
             if is_nil_reference(&reference) {
                 continue;
             }
             let texture_id = resolved_reference(ctx, &format!("properties.{name}"), &reference)?;
-            *property = texture_id.to_string().into();
+            let asset_table = property
+                .as_table_mut()
+                .expect("validated material instance asset value must remain a table");
+            *asset_table
+                .get_mut("asset")
+                .expect("validated material instance asset entry must remain present") = texture_id.to_string().into();
         }
     }
 
@@ -140,7 +159,7 @@ fn material_shader_references(value: &acacia_binary::Value) -> Result<Vec<FieldR
         let property = property
             .as_table()
             .ok_or_else(|| field_error(&field, "must be a table"))?;
-        if property.get("kind").and_then(acacia_binary::Value::as_str) != Some("texture2d") {
+        if property.get("kind").and_then(acacia_binary::Value::as_str) != Some("texture") {
             continue;
         }
         let Some(default) = property.get("default") else {
@@ -148,9 +167,12 @@ fn material_shader_references(value: &acacia_binary::Value) -> Result<Vec<FieldR
         };
         let field = format!("{field}.default");
         let default = default
-            .as_str()
+            .as_table()
+            .filter(|table| table.len() == 1)
+            .and_then(|table| table.get("asset"))
+            .and_then(acacia_binary::Value::as_str)
             .filter(|value| !value.is_empty())
-            .ok_or_else(|| field_error(&field, "must be a nonempty asset reference"))?;
+            .ok_or_else(|| field_error(&field, "must be a nonempty `{ asset = \"...\" }` value"))?;
         if !is_nil_reference(default) {
             references.push(FieldReference::new(field, default));
         }
@@ -168,13 +190,17 @@ fn material_instance_references(value: &acacia_binary::Value) -> Result<Vec<Fiel
         .as_table()
         .ok_or_else(|| field_error("properties", "must be a table of property values"))?;
     for (name, property) in properties {
-        let Some(reference) = property.as_str() else {
+        let Some(table) = property.as_table().filter(|table| table.len() == 1) else {
+            continue;
+        };
+        let Some(asset) = table.get("asset") else {
             continue;
         };
         let field = format!("properties.{name}");
-        if reference.is_empty() {
-            return Err(field_error(field, "must not be empty"));
-        }
+        let reference = asset
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| field_error(&field, "must not be empty"))?;
         if !is_nil_reference(reference) {
             references.push(FieldReference::new(field, reference));
         }

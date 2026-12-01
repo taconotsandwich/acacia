@@ -3,9 +3,10 @@ use std::collections::BTreeSet;
 use acacia_core::{AssetRef, TextureColorSpace};
 use acacia_gpu::ShaderStages;
 use acacia_shader::VariantKey;
+use acacia_value::Value;
 
 use super::*;
-use crate::{MaterialInstanceTexture, MaterialProperty};
+use crate::{MaterialInstanceTexture, MaterialProperty, MaterialPropertyKind, MaterialTextureBinding};
 
 fn asset() -> AuthoredMaterialAsset {
     let shader_id = AssetId::new();
@@ -38,19 +39,17 @@ fn override_asset() -> (AuthoredMaterialAsset, AssetRef<Texture>, AssetRef<Textu
     let original_texture = AssetRef::new(AssetId::new());
     let replacement_texture = AssetRef::new(AssetId::new());
     let properties = vec![
-        MaterialProperty::Float {
-            name: "roughness".to_string(),
-            offset: 0,
-            default: 0.25,
-        },
-        MaterialProperty::Texture2d {
-            name: "surface_texture".to_string(),
-            binding: 2,
-            sampler_binding: 3,
-            visibility: ShaderStages::FRAGMENT,
-            color_space: TextureColorSpace::Srgb,
-            default: original_texture,
-        },
+        MaterialProperty::uniform("roughness", MaterialPropertyKind::Float, 0, Value::from_f32(0.25)),
+        MaterialProperty::texture_binding(
+            "surface_texture",
+            original_texture.id(),
+            MaterialTextureBinding {
+                binding: 2,
+                sampler_binding: 3,
+                visibility: ShaderStages::FRAGMENT,
+                color_space: TextureColorSpace::Srgb,
+            },
+        ),
     ];
     let asset = AuthoredMaterialAsset::new(
         Arc::new(MaterialInstance {
@@ -115,7 +114,7 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
             material,
             signature,
             roughness,
-            AuthoredMaterialPropertyKind::Float,
+            MaterialPropertyKind::Float,
             &[0.75f32.to_bits()],
         )
         .unwrap();
@@ -126,7 +125,7 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
     assert!(asset.apply_overrides(overrides.get(material)).unwrap());
     assert_eq!(
         asset
-            .uniform(signature, roughness, AuthoredMaterialPropertyKind::Float)
+            .uniform(signature, roughness, MaterialPropertyKind::Float)
             .unwrap(),
         &[0.75f32.to_bits()]
     );
@@ -137,7 +136,7 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
     assert!(asset.apply_overrides(overrides.get(material)).unwrap());
     assert_eq!(
         asset
-            .uniform(signature, roughness, AuthoredMaterialPropertyKind::Float)
+            .uniform(signature, roughness, MaterialPropertyKind::Float)
             .unwrap(),
         &[0.25f32.to_bits()]
     );
@@ -157,13 +156,7 @@ fn capacity_reservations_are_invisible_and_clear_preserves_live_reservations() {
     assert!(overrides.reservation_is_current(id, &reservation));
     for _ in 0..3 {
         overrides
-            .set_uniform(
-                id,
-                signature,
-                key,
-                AuthoredMaterialPropertyKind::Float,
-                &[0.5f32.to_bits()],
-            )
+            .set_uniform(id, signature, key, MaterialPropertyKind::Float, &[0.5f32.to_bits()])
             .unwrap();
         assert!(asset.apply_overrides(overrides.get(id)).unwrap());
         assert!(overrides.clear(id, signature).unwrap());
@@ -186,13 +179,7 @@ fn clearing_one_override_restores_that_property_and_preserves_other_overrides() 
     let mut overrides = AuthoredMaterialOverrideStore::new();
     let reservation = overrides.reserve_uniform_capacity(id, signature, 2);
     overrides
-        .set_uniform(
-            id,
-            signature,
-            key,
-            AuthoredMaterialPropertyKind::Float,
-            &[0.75f32.to_bits()],
-        )
+        .set_uniform(id, signature, key, MaterialPropertyKind::Float, &[0.75f32.to_bits()])
         .unwrap();
     overrides.set_texture(id, signature, texture_key, texture).unwrap();
     asset.apply_overrides(overrides.get(id)).unwrap();
@@ -200,9 +187,7 @@ fn clearing_one_override_restores_that_property_and_preserves_other_overrides() 
     assert!(!overrides.clear_property(id, signature, key).unwrap());
     assert!(asset.apply_overrides(overrides.get(id)).unwrap());
     assert_eq!(
-        asset
-            .uniform(signature, key, AuthoredMaterialPropertyKind::Float)
-            .unwrap(),
+        asset.uniform(signature, key, MaterialPropertyKind::Float).unwrap(),
         &[0.25f32.to_bits()]
     );
     assert_eq!(asset.texture(signature, texture_key).unwrap(), texture);
@@ -219,13 +204,7 @@ fn override_validation_rejects_wrong_kind_and_short_baked_payload() {
     let mut overrides = AuthoredMaterialOverrideStore::new();
 
     overrides
-        .set_uniform(
-            material,
-            signature,
-            roughness,
-            AuthoredMaterialPropertyKind::Vec2,
-            &[0, 0],
-        )
+        .set_uniform(material, signature, roughness, MaterialPropertyKind::Vec2, &[0, 0])
         .unwrap();
     assert!(
         asset
@@ -243,7 +222,7 @@ fn override_validation_rejects_wrong_kind_and_short_baked_payload() {
             material,
             signature,
             roughness,
-            AuthoredMaterialPropertyKind::Float,
+            MaterialPropertyKind::Float,
             &[0.5f32.to_bits()],
         )
         .unwrap();
@@ -262,28 +241,16 @@ fn pending_override_replaces_a_stale_shader_schema() {
     let mut overrides = AuthoredMaterialOverrideStore::new();
 
     overrides
-        .set_uniform(
-            material,
-            1,
-            property,
-            AuthoredMaterialPropertyKind::Float,
-            &[0.25f32.to_bits()],
-        )
+        .set_uniform(material, 1, property, MaterialPropertyKind::Float, &[0.25f32.to_bits()])
         .unwrap();
     overrides
-        .set_uniform(
-            material,
-            2,
-            property,
-            AuthoredMaterialPropertyKind::Float,
-            &[0.75f32.to_bits()],
-        )
+        .set_uniform(material, 2, property, MaterialPropertyKind::Float, &[0.75f32.to_bits()])
         .unwrap();
 
     let current = overrides.get(material).unwrap();
     assert_eq!(current.binding_signature(), 2);
     assert_eq!(
-        current.uniform(property, AuthoredMaterialPropertyKind::Float).unwrap(),
-        &[0.75f32.to_bits()]
+        current.value(property, MaterialPropertyKind::Float),
+        Some(&Value::from_f32(0.75))
     );
 }
