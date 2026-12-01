@@ -53,6 +53,7 @@ impl ControlledClock {
         app.world
             .resource_mut::<Time>()
             .advance_seconds_before_schedule(self.frame_delta_secs);
-        app.world.resource_mut::<FixedTimestep>().delta_secs = self.frame_delta_secs;
+        let game_delta_secs = app.world.resource::<Time>().delta_secs();
+        app.world.resource_mut::<FixedTimestep>().delta_secs = game_delta_secs;
     }
 }

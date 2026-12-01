@@ -17,6 +17,7 @@ mod aabb3d;
 pub mod asset_id;
 mod asset_resolution;
 mod bounds_int;
+pub mod clock;
 pub mod color;
 pub mod cursor;
 pub mod dependency_graph;
@@ -38,6 +39,7 @@ pub use acacia_reflect::{
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
 pub use asset_resolution::{AssetReferenceResolution, resolve_asset_reference};
 pub use bounds_int::BoundsInt;
+pub use clock::{ClockId, ClockIdError};
 pub use color::{Color, Color32};
 pub use cursor::CursorLockMode;
 pub use dependency_graph::{DependencyGraph, DependencyGraphError};
