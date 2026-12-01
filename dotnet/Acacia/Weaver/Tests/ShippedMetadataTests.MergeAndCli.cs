@@ -346,11 +346,13 @@ public sealed partial class ShippedMetadataTests
             typeId,
             [],
             [],
+            [],
             new CanonicalStructLayout(0, 1, []),
             fingerprint,
             0,
             signature,
             string.Empty,
+            new Dictionary<string, uint>(StringComparer.Ordinal),
             false);
     }
 
@@ -376,9 +378,11 @@ public sealed partial class ShippedMetadataTests
         return new CanonicalFixedField(
             name,
             "i32",
+            [name],
             4,
             4,
             1,
+            false,
             false,
             false,
             false,

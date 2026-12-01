@@ -76,11 +76,13 @@ public sealed partial class Tier1FieldWeavePass
 
     private static TypeDefinition ResolveLocalManifestTypeDefinition(
         ModuleDefinition module,
-        ManifestType manifestType) =>
+        CanonicalTypeMetadata manifestType) =>
         ResolveWovenManifestType(module, manifestType).Definition;
 
     /// <summary>True when <paramref name="woven"/> is the generated storage of a foreign implementation.</summary>
-    private static bool IsForeignReferenceStorage(ResolvedManifestType woven, ManifestType manifestType) =>
+    private static bool IsForeignReferenceStorage(
+        ResolvedManifestType woven,
+        CanonicalTypeMetadata manifestType) =>
         woven.Definition.Namespace == ManagedTypeNames.ForeignReferenceStorageNamespace &&
         woven.Definition.Name == ManagedTypeNames.ForeignReferenceStorageName(manifestType.TypeId);
 
@@ -92,7 +94,7 @@ public sealed partial class Tier1FieldWeavePass
     /// </summary>
     private static ResolvedManifestType ResolveWovenManifestType(
         ModuleDefinition module,
-        ManifestType manifestType)
+        CanonicalTypeMetadata manifestType)
     {
         ResolvedManifestType resolved = ResolveManifestType(module, manifestType.FullName);
         if (resolved.Definition.Module == module)
@@ -440,31 +442,6 @@ public sealed partial class Tier1FieldWeavePass
         }
         return definition is not null && definition.Interfaces.Any(@interface =>
             InterfaceExtends(@interface.InterfaceType, targetFullName, visited));
-    }
-
-    private static void ValidateStoredPaths(
-        string fullName,
-        IReadOnlyList<ManifestField> fixedFields,
-        IReadOnlyList<ManifestDynamicField> dynamicFields)
-    {
-        (string Path, string Owner)[] paths = fixedFields
-                .Select(field => (Path: field.Name, Owner: field.Name))
-                .Concat(dynamicFields.Select(field =>
-                    (Path: field.Name, Owner: field.Name)))
-                .ToArray();
-        string? reserved = paths
-            .Select(candidate => candidate.Path)
-            .FirstOrDefault(UsesReservedScriptMetadataPath);
-        if (reserved is not null)
-        {
-            throw new WeaverException(
-                $"ECS stored fields in {fullName} contain path '{reserved}' in the " +
-                $"reserved script metadata namespace '{ReservedScriptMetadataPath}'.");
-        }
-        ValidateAcceptedPaths(
-            paths,
-            $"ECS stored fields in {fullName}",
-            rejectPrefixes: true);
     }
 
 }

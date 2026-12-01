@@ -212,6 +212,7 @@ public sealed partial class ShippedMetadataTests
             202,
             [offsetField],
             [],
+            [],
             new CanonicalStructLayout(
                 ushort.MaxValue + 5,
                 1,
@@ -220,6 +221,7 @@ public sealed partial class ShippedMetadataTests
             0,
             [2],
             "1:Value:65536:4:1",
+            new Dictionary<string, uint>(StringComparer.Ordinal) { ["Value"] = 1 },
             false);
         WeaverException offsetError = Assert.Throws<WeaverException>(() =>
             ShippedMetadataCompiler.Merge([SyntheticAssembly("Limits.Offset", offsetOverflow)]));
@@ -231,11 +233,13 @@ public sealed partial class ShippedMetadataTests
             203,
             [stringField],
             [],
+            [],
             new CanonicalStructLayout(4, 4, [new CanonicalFieldLayout(0, stringField)]),
             203,
             0,
             [3],
             string.Empty,
+            new Dictionary<string, uint>(StringComparer.Ordinal) { [stringField.Name] = 1 },
             false);
         WeaverException stringError = Assert.Throws<WeaverException>(() =>
             ShippedMetadataCompiler.Merge([SyntheticAssembly("Limits.String", stringOverflow)]));

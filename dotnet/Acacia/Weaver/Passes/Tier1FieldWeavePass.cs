@@ -221,7 +221,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         byte elementTag,
         TypeReference elementType,
         FieldReference field,
-        ManifestReferenceContract? referenceContract = null)
+        CanonicalReferenceContract? referenceContract = null)
     {
         if (elementTag == DynamicStringTypeTag)
         {
@@ -287,7 +287,7 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
 
     private static void ValidateCompiledReferenceContract(
         TypeReference compiledType,
-        ManifestReferenceContract? referenceContract,
+        CanonicalReferenceContract? referenceContract,
         string site)
     {
         TypeDefinition? definition = SafeResolve(compiledType);

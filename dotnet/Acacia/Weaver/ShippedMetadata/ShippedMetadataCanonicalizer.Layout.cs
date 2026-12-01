@@ -30,7 +30,8 @@ internal static partial class ShippedMetadataCanonicalizer
             if (!paths.Add(path))
             {
                 throw new WeaverException(
-                    $"dynamic field '{owner}.{field}' repeats {role} leaf '{path}'.");
+                    $"dynamic field '{owner}.{field}' {role} aggregate contains duplicate or " +
+                    $"prefix-conflicting paths '{path}' and '{path}'.");
             }
             byte tag = CheckedByte(
                 leaf.Tag,
@@ -66,12 +67,17 @@ internal static partial class ShippedMetadataCanonicalizer
             case 0:
                 RequireUnusedDynamicRole(elementTag, elementLayout, context, "element");
                 RequireUnusedDynamicRole(keyTag, keyLayout, context, "key");
-                ValidateDynamicRole(valueTag, valueLayout, context, "value");
+                if (valueTag == AggregateTag)
+                {
+                    throw new WeaverException(
+                        $"{context} scalar kind cannot use aggregate value tag {AggregateTag}.");
+                }
                 if (valueTag == ReferenceRidTag)
                 {
                     throw new WeaverException(
-                        $"{context} cannot use a direct reference RID scalar.");
+                        $"{context} scalar kind cannot use a direct reference RID scalar.");
                 }
+                ValidateDynamicRole(valueTag, valueLayout, context, "value");
                 break;
             case 1:
             case 2:
@@ -82,10 +88,22 @@ internal static partial class ShippedMetadataCanonicalizer
                 break;
             case 3:
                 RequireUnusedDynamicRole(elementTag, elementLayout, context, "element");
+                if (keyTag is 17 or 18 or ReferenceRidTag)
+                {
+                    throw new WeaverException(
+                        $"{context} cannot use direct reference dictionary key tag {keyTag} " +
+                        $"(unsupported dictionary key tag {keyTag}).");
+                }
+                if (keyTag == AggregateTag && keyLayout.Any(leaf => leaf.Tag == ReferenceRidTag))
+                {
+                    throw new WeaverException(
+                        $"{context} cannot contain reference RID leaves in a dictionary key layout.");
+                }
                 if (!IsSupportedDictionaryKeyTag(keyTag, keyLayout))
                 {
                     throw new WeaverException(
-                        $"{context} uses unsupported dictionary key tag {keyTag}.");
+                        $"{context} uses unsupported dictionary key tag {keyTag} " +
+                        $"(unsupported key tag {keyTag}).");
                 }
                 ValidateDynamicRole(keyTag, keyLayout, context, "key");
                 ValidateDynamicRole(valueTag, valueLayout, context, "value");
@@ -104,7 +122,7 @@ internal static partial class ShippedMetadataCanonicalizer
         if (tag != 0 || layout.Count != 0)
         {
             throw new WeaverException(
-                $"{context} must set unused {role} tag to 0 and its layout empty, " +
+                $"{context} must use unused {role} tag 0 and an empty layout, " +
                 $"found tag {tag} with {layout.Count} leaves.");
         }
     }
@@ -120,7 +138,8 @@ internal static partial class ShippedMetadataCanonicalizer
             if (layout.Count == 0)
             {
                 throw new WeaverException(
-                    $"{context} uses invalid {role} role: aggregate tag 19 requires a nonempty layout.");
+                    $"{context} uses invalid {role} role: aggregate tag {AggregateTag} requires a " +
+                    $"nonempty layout ({role}Layout is empty).");
             }
             ValidateAggregateLayout(layout, context, role);
             return;
@@ -128,10 +147,15 @@ internal static partial class ShippedMetadataCanonicalizer
         if (layout.Count != 0)
         {
             throw new WeaverException(
-                $"{context} uses invalid {role} role: non-aggregate tag {tag} requires an empty layout.");
+                $"{context} supplies non-empty {role}Layout for non-aggregate {role} tag {tag}, " +
+                "which requires an empty layout.");
         }
         if (!IsSupportedDynamicScalarTag(tag))
-            throw new WeaverException($"{context} uses invalid {role} role: unsupported tag {tag}.");
+        {
+            throw new WeaverException(
+                $"{context} uses invalid {role} role: unsupported {role} tag {tag} " +
+                $"(unsupported tag {tag}).");
+        }
     }
 
     private static bool IsSupportedDynamicScalarTag(byte tag) =>
@@ -169,7 +193,8 @@ internal static partial class ShippedMetadataCanonicalizer
                     IsDottedPathPrefix(path, existing))
                 {
                     throw new WeaverException(
-                        $"{context} {role} aggregate paths '{existing}' and '{path}' collide.");
+                        $"{context} {role} aggregate contains duplicate or prefix-conflicting " +
+                        $"paths '{existing}' and '{path}'.");
                 }
             }
             accepted.Add(path);
@@ -193,11 +218,11 @@ internal static partial class ShippedMetadataCanonicalizer
         if (!required)
         {
             if (source is not null)
-                throw new WeaverException($"{context} has a reference contract on a non-RID role.");
+                throw new WeaverException($"{context} non-RID role requires a null referenceContract.");
             return null;
         }
         if (source is null)
-            throw new WeaverException($"{context} is a RID role without a reference contract.");
+            throw new WeaverException($"{context} RID role requires a referenceContract object.");
         string declaredType = source.DeclaredType
             ?? throw new WeaverException($"{context} reference contract omits declaredType.");
         if (declaredType.Length == 0)

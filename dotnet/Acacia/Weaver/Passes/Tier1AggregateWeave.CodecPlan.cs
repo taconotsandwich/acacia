@@ -20,34 +20,34 @@ public sealed partial class Tier1FieldWeavePass
         var nodes = new Dictionary<string, AggregateNode>(System.StringComparer.Ordinal);
         var seenLeafPaths = new HashSet<string>(System.StringComparer.Ordinal);
 
-        foreach (ManifestLayoutLeaf manifestLeaf in codec.Layout)
+        foreach (CanonicalAggregateLeaf manifestLeaf in codec.Layout)
         {
-            if (manifestLeaf.Path.Count == 0)
+            if (manifestLeaf.PathSegments.Length == 0)
             {
                 throw new WeaverException(
                     $"aggregate role '{codec.RoleName}' contains an empty layout path.");
             }
 
-            string leafKey = string.Join("\u001f", manifestLeaf.Path);
+            string leafKey = string.Join("\u001f", manifestLeaf.PathSegments);
             if (!seenLeafPaths.Add(leafKey))
             {
                 throw new WeaverException(
                     $"aggregate role '{codec.RoleName}' repeats layout path " +
-                    $"'{string.Join(".", manifestLeaf.Path)}'.");
+                    $"'{manifestLeaf.Path}'.");
             }
 
             TypeReference currentType = codec.ValueType;
             var segments = new List<ResolvedAggregateSegment>();
-            for (int index = 0; index < manifestLeaf.Path.Count; index++)
+            for (int index = 0; index < manifestLeaf.PathSegments.Length; index++)
             {
-                string memberName = manifestLeaf.Path[index];
+                string memberName = manifestLeaf.PathSegments[index];
                 (FieldDefinition Field, TypeReference OwnerType)? resolvedField =
                     ResolveAggregateField(module, currentType, memberName);
                 if (resolvedField is null)
                 {
                     throw new WeaverException(
                         $"aggregate role '{codec.RoleName}' layout path " +
-                        $"'{string.Join(".", manifestLeaf.Path)}' names missing instance field " +
+                        $"'{manifestLeaf.Path}' names missing instance field " +
                         $"'{memberName}' on compiled type '{currentType.FullName}' or its same-assembly " +
                         "serializable base chain.");
                 }
@@ -58,7 +58,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     throw new WeaverException(
                         $"aggregate role '{codec.RoleName}' layout path " +
-                        $"'{string.Join(".", manifestLeaf.Path)}' reaches readonly field " +
+                        $"'{manifestLeaf.Path}' reaches readonly field " +
                         $"'{field.FullName}', which cannot be reconstructed by value.");
                 }
                 if (field.DeclaringType.Module != module)
@@ -76,12 +76,12 @@ public sealed partial class Tier1FieldWeavePass
                     module.ImportReference(ownerType), field, valueType, accessors);
                 segments.Add(segment);
 
-                if (index + 1 < manifestLeaf.Path.Count)
+                if (index + 1 < manifestLeaf.PathSegments.Length)
                 {
-                    string key = string.Join("\u001f", manifestLeaf.Path.Take(index + 1));
+                    string key = string.Join("\u001f", manifestLeaf.PathSegments.Take(index + 1));
                     string parentKey = index == 0
                         ? string.Empty
-                        : string.Join("\u001f", manifestLeaf.Path.Take(index));
+                        : string.Join("\u001f", manifestLeaf.PathSegments.Take(index));
                     if (!nodes.TryGetValue(key, out AggregateNode? existing))
                     {
                         TypeDefinition childDefinition = SafeResolve(valueType)
@@ -93,14 +93,15 @@ public sealed partial class Tier1FieldWeavePass
                         {
                             throw new WeaverException(
                                 $"aggregate role '{codec.RoleName}' has abstract/interface nested aggregate " +
-                                $"'{valueType.FullName}' at '{string.Join(".", manifestLeaf.Path.Take(index + 1))}'.");
+                                $"'{valueType.FullName}' at " +
+                                $"'{string.Join(".", manifestLeaf.PathSegments.Take(index + 1))}'.");
                         }
                         if (childDefinition.IsEnum || !childDefinition.IsSerializable)
                         {
                             throw new WeaverException(
                                 $"aggregate role '{codec.RoleName}' has non-[Serializable] intermediate " +
                                 $"aggregate '{valueType.FullName}' at " +
-                                $"'{string.Join(".", manifestLeaf.Path.Take(index + 1))}'.");
+                                $"'{string.Join(".", manifestLeaf.PathSegments.Take(index + 1))}'.");
                         }
                         nodes.Add(key, new AggregateNode(
                             key, parentKey, index + 1, valueType, segment));
@@ -109,7 +110,8 @@ public sealed partial class Tier1FieldWeavePass
                     {
                         throw new WeaverException(
                             $"aggregate role '{codec.RoleName}' resolves nested path " +
-                            $"'{string.Join(".", manifestLeaf.Path.Take(index + 1))}' to inconsistent types.");
+                            $"'{string.Join(".", manifestLeaf.PathSegments.Take(index + 1))}' to " +
+                            "inconsistent types.");
                     }
                 }
 
@@ -121,7 +123,7 @@ public sealed partial class Tier1FieldWeavePass
                     manifestLeaf.Tag,
                     currentType,
                     codec.RoleName,
-                    manifestLeaf.Path,
+                    manifestLeaf.PathSegments,
                     manifestLeaf.ReferenceContract);
             leaves.Add(new ResolvedAggregateLeaf(
                 manifestLeaf.Tag, kind, module.ImportReference(codecType), segments));
@@ -138,7 +140,7 @@ public sealed partial class Tier1FieldWeavePass
         TypeReference type,
         string roleName,
         IReadOnlyList<string> path,
-        ManifestReferenceContract? referenceContract)
+        CanonicalReferenceContract? referenceContract)
     {
         if (tag <= MaxDynamicScalarTag)
         {
@@ -185,21 +187,21 @@ public sealed partial class Tier1FieldWeavePass
     private static void ValidateAggregateReferenceLayoutContracts(
         ModuleDefinition module,
         TypeReference rootType,
-        IReadOnlyList<ManifestLayoutLeaf> layout,
+        IReadOnlyList<CanonicalAggregateLeaf> layout,
         string site)
     {
-        foreach (ManifestLayoutLeaf leaf in layout.Where(candidate =>
+        foreach (CanonicalAggregateLeaf leaf in layout.Where(candidate =>
                      candidate.Tag == SerializedReferenceRidTypeTag))
         {
             TypeReference currentType = module.ImportReference(rootType);
-            foreach (string memberName in leaf.Path)
+            foreach (string memberName in leaf.PathSegments)
             {
                 (FieldDefinition Field, TypeReference OwnerType)? resolved =
                     ResolveAggregateField(module, currentType, memberName);
                 if (resolved is null)
                 {
                     throw new WeaverException(
-                        $"{site} RID layout path '{string.Join(".", leaf.Path)}' names missing " +
+                        $"{site} RID layout path '{leaf.Path}' names missing " +
                         $"serialized field '{memberName}' on compiled type '{currentType.FullName}'.");
                 }
                 currentType = CloseAggregateFieldType(

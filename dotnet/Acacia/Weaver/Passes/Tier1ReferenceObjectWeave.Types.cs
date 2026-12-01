@@ -173,7 +173,7 @@ public sealed partial class Tier1FieldWeavePass
         {
             if (leaf.FixedField is not null)
             {
-                ManifestField manifest = leaf.FixedField;
+                CanonicalFixedField manifest = leaf.FixedField;
                 (FieldWeaveKind kind, TypeReference? referenceType) =
                     ClassifyAggregateFixedLeaf(manifest, leaf.ValueType, synthetic);
                 if (kind is not FieldWeaveKind.Value and not FieldWeaveKind.SerializedReference)
@@ -187,7 +187,7 @@ public sealed partial class Tier1FieldWeavePass
                     synthetic,
                     leaf.FixedOffset,
                     manifest.Size,
-                    manifest.Tag,
+                    manifest.TypeTag,
                     kind,
                     referenceType,
                     manifest.HasInitializer)
@@ -205,7 +205,7 @@ public sealed partial class Tier1FieldWeavePass
                 return;
             }
 
-            ManifestDynamicField dynamic = leaf.DynamicField!;
+            CanonicalDynamicField dynamic = leaf.DynamicField!;
             if (dynamic.Kind == DynamicScalarKind)
             {
                 if (dynamic.ValueTag != DynamicStringTypeTag ||

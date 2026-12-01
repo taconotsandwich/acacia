@@ -163,7 +163,7 @@ public sealed partial class Tier1FieldWeavePass
         internal ReferenceObjectWeavePlan(
             TypeDefinition type,
             TypeReference closedType,
-            ManifestType manifest,
+            CanonicalTypeMetadata manifest,
             IReadOnlyList<ReferenceScratchFieldPlan> fields,
             IReadOnlyList<ReferenceDynamicStringFieldPlan> dynamicStrings,
             IReadOnlyList<ReferenceArrayFieldPlan> arrays,
@@ -186,7 +186,7 @@ public sealed partial class Tier1FieldWeavePass
 
         internal TypeDefinition Type { get; }
         internal TypeReference ClosedType { get; }
-        internal ManifestType Manifest { get; }
+        internal CanonicalTypeMetadata Manifest { get; }
         internal IReadOnlyList<ReferenceScratchFieldPlan> Fields { get; }
         internal IReadOnlyList<ReferenceDynamicStringFieldPlan> DynamicStrings { get; }
         internal IReadOnlyList<ReferenceArrayFieldPlan> Arrays { get; }
@@ -259,13 +259,13 @@ public sealed partial class Tier1FieldWeavePass
 
     private sealed class ReferenceArrayFieldPlan
     {
-        internal ReferenceArrayFieldPlan(ManifestDynamicField manifest, WovenArrayField woven)
+        internal ReferenceArrayFieldPlan(CanonicalDynamicField manifest, WovenArrayField woven)
         {
             Manifest = manifest;
             Woven = woven;
         }
 
-        internal ManifestDynamicField Manifest { get; }
+        internal CanonicalDynamicField Manifest { get; }
         internal WovenArrayField Woven { get; }
         internal MethodDefinition ValueEncoder { get; set; } = null!;
     }
@@ -273,26 +273,26 @@ public sealed partial class Tier1FieldWeavePass
     private sealed class ReferenceDynamicStringFieldPlan
     {
         internal ReferenceDynamicStringFieldPlan(
-            ManifestDynamicField manifest,
+            CanonicalDynamicField manifest,
             WovenField woven)
         {
             Manifest = manifest;
             Woven = woven;
         }
 
-        internal ManifestDynamicField Manifest { get; }
+        internal CanonicalDynamicField Manifest { get; }
         internal WovenField Woven { get; }
     }
 
     private sealed class ReferenceListFieldPlan
     {
-        internal ReferenceListFieldPlan(ManifestDynamicField manifest, WovenListField woven)
+        internal ReferenceListFieldPlan(CanonicalDynamicField manifest, WovenListField woven)
         {
             Manifest = manifest;
             Woven = woven;
         }
 
-        internal ManifestDynamicField Manifest { get; }
+        internal CanonicalDynamicField Manifest { get; }
         internal WovenListField Woven { get; }
         internal MethodDefinition ValueEncoder { get; set; } = null!;
     }
@@ -300,14 +300,14 @@ public sealed partial class Tier1FieldWeavePass
     private sealed class ReferenceDictionaryFieldPlan
     {
         internal ReferenceDictionaryFieldPlan(
-            ManifestDynamicField manifest,
+            CanonicalDynamicField manifest,
             WovenDictionaryField woven)
         {
             Manifest = manifest;
             Woven = woven;
         }
 
-        internal ManifestDynamicField Manifest { get; }
+        internal CanonicalDynamicField Manifest { get; }
         internal WovenDictionaryField Woven { get; }
         internal MethodDefinition KeyValueEncoder { get; set; } = null!;
         internal MethodDefinition ValueEncoder { get; set; } = null!;
@@ -315,13 +315,13 @@ public sealed partial class Tier1FieldWeavePass
 
     private sealed class ReferenceSetFieldPlan
     {
-        internal ReferenceSetFieldPlan(ManifestDynamicField manifest, WovenSetField woven)
+        internal ReferenceSetFieldPlan(CanonicalDynamicField manifest, WovenSetField woven)
         {
             Manifest = manifest;
             Woven = woven;
         }
 
-        internal ManifestDynamicField Manifest { get; }
+        internal CanonicalDynamicField Manifest { get; }
         internal WovenSetField Woven { get; }
         internal MethodDefinition ValueEncoder { get; set; } = null!;
     }

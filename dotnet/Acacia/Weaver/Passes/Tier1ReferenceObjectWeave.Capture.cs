@@ -303,8 +303,8 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     private static WeaverException UnsupportedReferenceCollectionRole(
-        ManifestType owner,
-        ManifestDynamicField field,
+        CanonicalTypeMetadata owner,
+        CanonicalDynamicField field,
         string expected)
         => new(
             $"reference implementation dynamic field '{owner.FullName}.{field.Name}' uses kind " +

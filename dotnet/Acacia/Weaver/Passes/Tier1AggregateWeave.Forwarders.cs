@@ -51,7 +51,7 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition owner,
         FieldDefinition synthetic,
         AggregateRootLeaf leaf,
-        ManifestDynamicField manifest)
+        CanonicalDynamicField manifest)
     {
         if (leaf.ValueType is not ArrayType array || array.Rank != 1)
         {
@@ -94,7 +94,7 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition owner,
         FieldDefinition synthetic,
         AggregateRootLeaf leaf,
-        ManifestDynamicField manifest)
+        CanonicalDynamicField manifest)
     {
         if (leaf.ValueType is not GenericInstanceType list ||
             list.ElementType.FullName != ListOpenTypeFullName || list.GenericArguments.Count != 1)
@@ -138,7 +138,7 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition owner,
         FieldDefinition synthetic,
         AggregateRootLeaf leaf,
-        ManifestDynamicField manifest)
+        CanonicalDynamicField manifest)
     {
         if (leaf.ValueType is not GenericInstanceType dictionary ||
             dictionary.ElementType.FullName != DictionaryOpenTypeFullName ||
@@ -197,7 +197,7 @@ public sealed partial class Tier1FieldWeavePass
         TypeDefinition owner,
         FieldDefinition synthetic,
         AggregateRootLeaf leaf,
-        ManifestDynamicField manifest)
+        CanonicalDynamicField manifest)
     {
         if (leaf.ValueType is not GenericInstanceType set ||
             set.ElementType.FullName != HashSetOpenTypeFullName || set.GenericArguments.Count != 1)

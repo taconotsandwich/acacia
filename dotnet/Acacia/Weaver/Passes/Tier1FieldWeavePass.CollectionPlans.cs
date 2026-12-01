@@ -57,7 +57,9 @@ public sealed partial class Tier1FieldWeavePass
     /// accessors; the backing array field is removed and its element loads/stores,
     /// length reads, and whole-array assignments are rewritten to forwarders.
     /// </summary>
-    private static Dictionary<FieldDefinition, WovenArrayField> BuildArrayPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenArrayField> BuildArrayPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -66,7 +68,7 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenArrayField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
@@ -75,7 +77,7 @@ public sealed partial class Tier1FieldWeavePass
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
@@ -145,7 +147,7 @@ public sealed partial class Tier1FieldWeavePass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }
@@ -164,7 +166,9 @@ public sealed partial class Tier1FieldWeavePass
     /// over native storage; the backing list field is removed and its member calls,
     /// <c>foreach</c>, and whole-list assignments are rewritten onto the view.
     /// </summary>
-    private static Dictionary<FieldDefinition, WovenListField> BuildListPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenListField> BuildListPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -173,14 +177,14 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenListField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
@@ -251,7 +255,7 @@ public sealed partial class Tier1FieldWeavePass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }
@@ -264,7 +268,9 @@ public sealed partial class Tier1FieldWeavePass
     // Dictionary / set plans
     // ------------------------------------------------------------------
 
-    private static Dictionary<FieldDefinition, WovenDictionaryField> BuildDictionaryPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenDictionaryField> BuildDictionaryPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -273,14 +279,14 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenDictionaryField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
@@ -395,7 +401,7 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     KeyAggregateCodec = keyAggregateCodec,
                     ValueAggregateCodec = valueAggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }

@@ -91,17 +91,17 @@ public sealed partial class Tier1FieldWeavePass
             ParameterAttributes.None,
             writerType));
 
-        ManifestDynamicField[] dynamicFields = plan.Manifest.DynamicFields
+        CanonicalDynamicField[] dynamicFields = plan.Manifest.DynamicFields
             .OrderBy(field => field.Name, StringComparer.Ordinal)
             .ToArray();
         string[] dynamicNames = dynamicFields.Select(field => field.Name).ToArray();
         uint[] dynamicFieldIds = dynamicFields
-            .Select(field => CanonicalFieldId(plan.Manifest, field.Name))
+            .Select(field => plan.Manifest.FieldIds[field.Name])
             .ToArray();
         ILProcessor il = method.Body.GetILProcessor();
         il.Emit(OpCodes.Ldarg_1);
         il.Emit(OpCodes.Ldc_I8, unchecked((long)plan.Manifest.TypeId));
-        il.Emit(OpCodes.Ldc_I4, ComputeBlobSize(plan.Manifest.FixedFields));
+        il.Emit(OpCodes.Ldc_I4, plan.Manifest.Layout.Size);
         il.Emit(OpCodes.Ldc_I4, dynamicFieldIds.Length);
         il.Emit(OpCodes.Newarr, module.TypeSystem.UInt32);
         for (int index = 0; index < dynamicFieldIds.Length; index++)
@@ -274,18 +274,6 @@ public sealed partial class Tier1FieldWeavePass
         il.Emit(OpCodes.Ldnull);
         il.Emit(OpCodes.Ldftn, method);
         il.Emit(OpCodes.Newobj, constructor);
-    }
-
-    private static int ComputeBlobSize(IReadOnlyList<ManifestField> fields)
-    {
-        if (fields.Count == 0)
-        {
-            return 0;
-        }
-        int[] offsets = ComputeLayout(fields);
-        int unalignedSize = checked(offsets[^1] + fields[^1].Size);
-        int alignment = fields.Max(field => field.Align);
-        return checked(unalignedSize + (alignment - unalignedSize % alignment) % alignment);
     }
 
     private static void CreateReferenceDynamicStringProperty(

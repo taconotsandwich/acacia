@@ -9,6 +9,13 @@ internal static partial class ShippedMetadataCanonicalizer
     private const int EcsManifestSchemaV1 = 1;
     private const byte ReferenceRidTag = 20;
     private const byte AggregateTag = 19;
+    private const string ReservedScriptMetadataPath = "__acacia";
+
+    internal static ulong FieldlessScriptLayoutId { get; } = ComputeScriptFingerprint(
+        "<fieldless>",
+        [],
+        [],
+        new CanonicalStructLayout(0, 1, [])).Id;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -16,7 +23,10 @@ internal static partial class ShippedMetadataCanonicalizer
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
-    internal static CanonicalAssemblyMetadata Parse(string json, string assemblyIdentity)
+    internal static CanonicalAssemblyMetadata Parse(
+        string json,
+        string assemblyIdentity,
+        bool enforceShippedContracts = true)
     {
         ManifestDocument manifest;
         try
@@ -27,9 +37,7 @@ internal static partial class ShippedMetadataCanonicalizer
         }
         catch (JsonException error)
         {
-            throw new WeaverException(
-                $"assembly '{assemblyIdentity}' has an invalid ECS field manifest: {error.Message}",
-                error);
+            throw new WeaverException(FormatJsonError(assemblyIdentity, error), error);
         }
 
         if (manifest.SchemaVersion != EcsManifestSchemaV1)
@@ -54,6 +62,7 @@ internal static partial class ShippedMetadataCanonicalizer
             .Select(type => CanonicalizeType(
                 type,
                 false,
+                enforceShippedContracts,
                 assemblyIdentity,
                 contracts,
                 typeIds,
@@ -64,6 +73,7 @@ internal static partial class ShippedMetadataCanonicalizer
             .Select(type => CanonicalizeType(
                 type,
                 true,
+                enforceShippedContracts,
                 assemblyIdentity,
                 contracts,
                 typeIds,
@@ -86,9 +96,39 @@ internal static partial class ShippedMetadataCanonicalizer
             canonicalContracts);
     }
 
+    private static string FormatJsonError(string assemblyIdentity, JsonException error)
+    {
+        const string unmappedPrefix = "The JSON property '";
+        if (error.Message.StartsWith(unmappedPrefix, StringComparison.Ordinal))
+        {
+            int endQuote = error.Message.IndexOf('\'', unmappedPrefix.Length);
+            if (endQuote > unmappedPrefix.Length)
+            {
+                string property = error.Message[unmappedPrefix.Length..endQuote];
+                return $"assembly '{assemblyIdentity}' ECS field manifest contains unexpected " +
+                       $"property '{property}': {error.Message}";
+            }
+        }
+        const string missingMarker = "missing required properties including: '";
+        int missingIndex = error.Message.IndexOf(missingMarker, StringComparison.Ordinal);
+        if (missingIndex >= 0)
+        {
+            int nameStart = missingIndex + missingMarker.Length;
+            int endQuote = error.Message.IndexOf('\'', nameStart);
+            if (endQuote > nameStart)
+            {
+                string property = error.Message[nameStart..endQuote];
+                return $"assembly '{assemblyIdentity}' ECS field manifest is missing required " +
+                       $"property '{property}': {error.Message}";
+            }
+        }
+        return $"assembly '{assemblyIdentity}' has an invalid ECS field manifest: {error.Message}";
+    }
+
     private static CanonicalTypeMetadata CanonicalizeType(
         ManifestType source,
         bool isReferenceType,
+        bool enforceShippedContracts,
         string assemblyIdentity,
         Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>> contracts,
         Dictionary<ulong, string> typeIds,
@@ -100,7 +140,7 @@ internal static partial class ShippedMetadataCanonicalizer
         if (source.TypeId == 0)
             throw new WeaverException($"type '{fullName}' uses reserved type ID zero.");
         ulong expectedCanonicalTypeId = XxHash64.Hash(Encoding.UTF8.GetBytes(fullName));
-        if (!isReferenceType && source.TypeId != expectedCanonicalTypeId)
+        if (!isReferenceType && enforceShippedContracts && source.TypeId != expectedCanonicalTypeId)
         {
             throw new WeaverException(
                 $"script type '{fullName}' has type ID 0x{source.TypeId:X16}, expected " +
@@ -110,7 +150,10 @@ internal static partial class ShippedMetadataCanonicalizer
         if (isReferenceType)
         {
             if (source.FactoryEligible != true)
-                throw new WeaverException($"reference type '{fullName}' is not factory eligible.");
+            {
+                throw new WeaverException(
+                    $"reference type '{fullName}' property 'factoryEligible' must be true.");
+            }
             if (source.TypeId != expectedCanonicalTypeId)
             {
                 throw new WeaverException(
@@ -120,19 +163,21 @@ internal static partial class ShippedMetadataCanonicalizer
         }
         else if (source.FactoryEligible is not null)
         {
-            throw new WeaverException($"script type '{fullName}' unexpectedly declares factoryEligible.");
+            throw new WeaverException(
+                $"script type '{fullName}' unexpectedly declares factoryEligible.");
         }
 
         ManifestFixedField[] sourceFixed = source.FixedFields
             ?? throw new WeaverException($"type '{fullName}' omits fixedFields.");
         ManifestDynamicField[] sourceDynamic = source.DynamicFields
             ?? throw new WeaverException($"type '{fullName}' omits dynamicFields.");
-        _ = source.AggregateFields
+        ManifestAggregateField[] sourceAggregate = source.AggregateFields
             ?? throw new WeaverException($"type '{fullName}' omits aggregateFields.");
 
         CanonicalFixedField[] fixedFields = sourceFixed.Select(field => CanonicalizeFixedField(
             field,
             fullName,
+            enforceShippedContracts,
             assemblyIdentity,
             contracts)).ToArray();
         CanonicalDynamicField[] dynamicFields = sourceDynamic.Select(field => CanonicalizeDynamicField(
@@ -140,6 +185,10 @@ internal static partial class ShippedMetadataCanonicalizer
             fullName,
             assemblyIdentity,
             contracts)).ToArray();
+        CanonicalAggregateField[] aggregateFields = CanonicalizeAggregateFields(
+            sourceAggregate,
+            fullName,
+            assemblyIdentity);
         if (isReferenceType &&
             (fixedFields.Any(field => field.Replicated) ||
              dynamicFields.Any(field => field.Replicated)))
@@ -156,23 +205,30 @@ internal static partial class ShippedMetadataCanonicalizer
         ulong networkSchemaId = isReferenceType
             ? 0
             : ComputeNetworkSchemaId(fullName, dynamicFields, layout);
-        string fieldTable = BuildFieldTable(fixedFields, dynamicFields, layout);
+        (string fieldTable, Dictionary<string, uint> fieldIds) = BuildFieldTableAndIds(
+            fullName,
+            fixedFields,
+            dynamicFields,
+            layout);
         return new CanonicalTypeMetadata(
             fullName,
             source.TypeId,
             fixedFields,
             dynamicFields,
+            aggregateFields,
             layout,
             fingerprint,
             networkSchemaId,
             signature,
             fieldTable,
+            fieldIds,
             isReferenceType);
     }
 
     private static CanonicalFixedField CanonicalizeFixedField(
         ManifestFixedField source,
         string owner,
+        bool enforceShippedContracts,
         string assemblyIdentity,
         Dictionary<string, Dictionary<string, CanonicalReferenceImplementer>> contracts)
     {
@@ -185,6 +241,8 @@ internal static partial class ShippedMetadataCanonicalizer
             throw new WeaverException($"fixed field '{owner}.{name}' has invalid size {source.Size}.");
         if (source.Align <= 0 || !IsPowerOfTwo(source.Align))
             throw new WeaverException($"fixed field '{owner}.{name}' has invalid alignment {source.Align}.");
+        if (source.DefaultValue.ValueKind == JsonValueKind.Undefined)
+            throw new WeaverException($"fixed field '{owner}.{name}' omits defaultValue.");
         byte tag = CheckedByte(source.TypeTag, $"fixed field '{owner}.{name}' typeTag");
         (string expectedRustType, int expectedSize, int expectedAlign) = tag switch
         {
@@ -207,14 +265,20 @@ internal static partial class ShippedMetadataCanonicalizer
             _ => throw new WeaverException(
                 $"fixed field '{owner}.{name}' has unsupported type tag {tag}."),
         };
-        if (!string.Equals(rustType, expectedRustType, StringComparison.Ordinal) ||
-            source.Size != expectedSize || source.Align != expectedAlign)
+        if ((enforceShippedContracts || tag == ReferenceRidTag) &&
+            (!string.Equals(rustType, expectedRustType, StringComparison.Ordinal) ||
+             source.Size != expectedSize || source.Align != expectedAlign))
         {
             throw new WeaverException(
                 $"fixed field '{owner}.{name}' tag {tag} requires rustType '{expectedRustType}', " +
                 $"size {expectedSize}, and alignment {expectedAlign}.");
         }
-        ValidateMemberPath(source.MemberPath, name, owner);
+        IReadOnlyList<string> memberPath = ValidateMemberPath(source.MemberPath, name, owner);
+        ValidateReferenceDefault(
+            source.DefaultValue,
+            tag == ReferenceRidTag,
+            $"fixed field '{owner}.{name}'",
+            requireNull: false);
         CanonicalReferenceContract? contract = CanonicalizeContract(
             source.ReferenceContract,
             tag == ReferenceRidTag,
@@ -224,12 +288,14 @@ internal static partial class ShippedMetadataCanonicalizer
         return new CanonicalFixedField(
             name,
             rustType,
+            memberPath,
             source.Size,
             source.Align,
             tag,
             source.Replicated,
             source.Predict,
             source.Interpolate,
+            source.HasInitializer,
             source.DefaultValue.Clone(),
             contract,
             source.FormerNames ?? Array.Empty<string>());
@@ -248,7 +314,9 @@ internal static partial class ShippedMetadataCanonicalizer
         byte elementTag = CheckedByte(source.ElementTag, $"dynamic field '{owner}.{name}' elementTag");
         byte keyTag = CheckedByte(source.KeyTag, $"dynamic field '{owner}.{name}' keyTag");
         byte valueTag = CheckedByte(source.ValueTag, $"dynamic field '{owner}.{name}' valueTag");
-        ValidateMemberPath(source.MemberPath, name, owner);
+        if (source.DefaultValue.ValueKind == JsonValueKind.Undefined)
+            throw new WeaverException($"dynamic field '{owner}.{name}' omits defaultValue.");
+        IReadOnlyList<string> memberPath = ValidateMemberPath(source.MemberPath, name, owner);
         CanonicalAggregateLeaf[] elementLayout = CanonicalizeLayout(
             source.ElementLayout,
             owner,
@@ -284,12 +352,11 @@ internal static partial class ShippedMetadataCanonicalizer
             3 => valueTag == ReferenceRidTag,
             _ => false,
         };
-        if (kind == 3 &&
-            (keyTag == ReferenceRidTag ||
-             keyTag == AggregateTag && keyLayout.Any(leaf => leaf.Tag == ReferenceRidTag)))
-        {
-            throw new WeaverException($"dynamic field '{owner}.{name}' contains a RID dictionary key.");
-        }
+        ValidateReferenceDefault(
+            source.DefaultValue,
+            hasDirectReference,
+            $"dynamic field '{owner}.{name}'",
+            requireNull: true);
         CanonicalReferenceContract? contract = CanonicalizeContract(
             source.ReferenceContract,
             hasDirectReference,
@@ -298,6 +365,7 @@ internal static partial class ShippedMetadataCanonicalizer
         ValidateReplicationPolicy(owner, name, source.Replicated, source.Predict, source.Interpolate, null);
         return new CanonicalDynamicField(
             name,
+            memberPath,
             kind,
             elementTag,
             keyTag,
@@ -305,12 +373,42 @@ internal static partial class ShippedMetadataCanonicalizer
             source.Replicated,
             source.Predict,
             source.Interpolate,
+            source.HasInitializer,
             source.DefaultValue.Clone(),
             contract,
             elementLayout,
             keyLayout,
             valueLayout,
             source.FormerNames ?? Array.Empty<string>());
+    }
+
+    private static CanonicalAggregateField[] CanonicalizeAggregateFields(
+        ManifestAggregateField[] source,
+        string owner,
+        string assemblyIdentity)
+    {
+        var result = new CanonicalAggregateField[source.Length];
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (int index = 0; index < source.Length; index++)
+        {
+            ManifestAggregateField field = source[index];
+            string name = RequireText(
+                field.Name,
+                $"aggregate field name in '{owner}'",
+                assemblyIdentity);
+            if (!names.Add(name))
+            {
+                throw new WeaverException(
+                    $"ECS aggregate field '{name}' is duplicated in {owner}.");
+            }
+            string typeName = RequireText(
+                field.TypeName,
+                $"aggregate field '{owner}.{name}' typeName",
+                assemblyIdentity);
+            IReadOnlyList<string> memberPath = ValidateMemberPath(field.MemberPath, name, owner);
+            result[index] = new CanonicalAggregateField(name, memberPath, typeName, field.IsValueType);
+        }
+        return result;
     }
 
 }

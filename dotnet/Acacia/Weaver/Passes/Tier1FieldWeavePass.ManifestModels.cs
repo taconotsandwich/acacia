@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Mono.Cecil;
 
 namespace Acacia.Weaver.Passes;
@@ -8,101 +7,27 @@ public sealed partial class Tier1FieldWeavePass
     private static void StampWovenFieldAttributes(
         ModuleDefinition module,
         WeaveApi api,
-        IReadOnlyDictionary<string, OwnerLayoutMetadata> ownerMetadata,
-        IReadOnlyList<ManifestType> manifestTypes)
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
-        foreach (ManifestType manifestType in manifestTypes
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes
                      .OrderBy(item => item.FullName, System.StringComparer.Ordinal))
         {
             TypeDefinition type = ResolveLocalManifestTypeDefinition(module, manifestType);
-            OwnerLayoutMetadata metadata = ownerMetadata[manifestType.FullName];
-            string table = BuildWovenFieldTable(manifestType, metadata);
 
             var attribute = new CustomAttribute(api.WovenFieldsAttributeCtor);
             attribute.ConstructorArguments.Add(
                 new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.TypeId));
             attribute.ConstructorArguments.Add(
-                new CustomAttributeArgument(module.TypeSystem.UInt64, metadata.LayoutId));
+                new CustomAttributeArgument(module.TypeSystem.UInt64, manifestType.LayoutFingerprint));
             attribute.ConstructorArguments.Add(
-                new CustomAttributeArgument(module.TypeSystem.String, table));
+                new CustomAttributeArgument(module.TypeSystem.String, manifestType.WovenFieldTable));
             type.CustomAttributes.Add(attribute);
         }
-    }
-
-    private static string BuildWovenFieldTable(
-        ManifestType manifestType,
-        OwnerLayoutMetadata metadata)
-    {
-        int[] offsets = ComputeLayout(manifestType.FixedFields);
-        var records = new List<(uint FieldId, string Name, int Offset, int Size, byte Tag)>();
-        for (int index = 0; index < manifestType.FixedFields.Count; index++)
-        {
-            ManifestField field = manifestType.FixedFields[index];
-            records.Add((metadata.FieldIds[field.Name], field.Name, offsets[index], field.Size, field.Tag));
-        }
-        foreach (ManifestDynamicField field in manifestType.DynamicFields)
-        {
-            byte tag = field.Kind switch
-            {
-                DynamicScalarKind => field.ValueTag,
-                DynamicArrayKind => WovenArrayTableTag,
-                DynamicListKind => WovenListTableTag,
-                DynamicDictionaryKind => WovenDictionaryTableTag,
-                DynamicSetKind => WovenSetTableTag,
-                _ => throw new WeaverException(
-                    $"unsupported dynamic field kind {field.Kind} in '{manifestType.FullName}'."),
-            };
-            records.Add((metadata.FieldIds[field.Name], field.Name, 0, 0, tag));
-        }
-        return string.Join(";", records
-            .OrderBy(record => record.FieldId)
-            .Select(record =>
-                $"{record.FieldId}:{record.Name}:{record.Offset}:{record.Size}:{record.Tag}"));
     }
 
     // ------------------------------------------------------------------
     // Model
     // ------------------------------------------------------------------
-
-    private sealed record ManifestField(
-        string Name, IReadOnlyList<string> MemberPath,
-        int Size, int Align, byte Tag,
-        bool Replicated, bool Predict, bool Interpolate,
-        bool HasInitializer, JsonElement DefaultValue,
-        ManifestReferenceContract? ReferenceContract);
-
-    private sealed record ManifestDynamicField(
-        string Name, IReadOnlyList<string> MemberPath,
-        int Kind, byte ValueTag, byte ElementTag, byte KeyTag,
-        bool Replicated, bool Predict, bool Interpolate,
-        bool HasInitializer, JsonElement DefaultValue,
-        IReadOnlyList<ManifestLayoutLeaf> ElementLayout,
-        IReadOnlyList<ManifestLayoutLeaf> KeyLayout,
-        IReadOnlyList<ManifestLayoutLeaf> ValueLayout,
-        ManifestReferenceContract? ReferenceContract);
-
-    private sealed record ManifestLayoutLeaf(
-        IReadOnlyList<string> Path, byte Tag,
-        ManifestReferenceContract? ReferenceContract);
-
-    private sealed record ManifestReferenceImplementer(string FullName, ulong TypeId);
-
-    private sealed record ManifestReferenceContract(
-        string DeclaredType,
-        IReadOnlyList<ManifestReferenceImplementer> Implementers);
-
-    private sealed record ManifestAggregateField(
-        string Name, IReadOnlyList<string> MemberPath,
-        string TypeName, bool IsValueType);
-
-    private sealed record ParsedManifest(
-        List<ManifestType> ScriptTypes,
-        List<ManifestType> ReferenceTypes);
-
-    private sealed record ManifestType(
-        string FullName, ulong TypeId,
-        List<ManifestField> FixedFields, List<ManifestDynamicField> DynamicFields,
-        List<ManifestAggregateField> AggregateFields);
 
     /// <summary>
     /// A woven single-dimension array field: the removed backing array field plus
@@ -286,7 +211,7 @@ public sealed partial class Tier1FieldWeavePass
         public AggregateRoleCodec(
             string roleName,
             TypeReference valueType,
-            IReadOnlyList<ManifestLayoutLeaf> layout)
+            IReadOnlyList<CanonicalAggregateLeaf> layout)
         {
             RoleName = roleName;
             ValueType = valueType;
@@ -295,7 +220,7 @@ public sealed partial class Tier1FieldWeavePass
 
         public string RoleName { get; }
         public TypeReference ValueType { get; }
-        public IReadOnlyList<ManifestLayoutLeaf> Layout { get; }
+        public IReadOnlyList<CanonicalAggregateLeaf> Layout { get; }
         public bool ContainsSerializedReferences =>
             Layout.Any(leaf => leaf.Tag == SerializedReferenceRidTypeTag);
         public MethodDefinition Encode { get; set; } = null!;

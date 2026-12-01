@@ -16,7 +16,7 @@ public sealed partial class Tier1FieldWeavePass
         string role,
         byte tag,
         TypeReference compiledType,
-        IReadOnlyList<ManifestLayoutLeaf> layout)
+        IReadOnlyList<CanonicalAggregateLeaf> layout)
     {
         if (tag != AggregateCollectionTypeTag)
         {
@@ -116,7 +116,9 @@ public sealed partial class Tier1FieldWeavePass
         };
     }
 
-    private static Dictionary<FieldDefinition, WovenSetField> BuildSetPlan(ModuleDefinition module, List<ManifestType> manifestTypes)
+    private static Dictionary<FieldDefinition, WovenSetField> BuildSetPlan(
+        ModuleDefinition module,
+        IReadOnlyList<CanonicalTypeMetadata> manifestTypes)
     {
         var typesByName = new Dictionary<string, TypeDefinition>(System.StringComparer.Ordinal);
         foreach (TypeDefinition type in module.GetTypes())
@@ -125,14 +127,14 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         var plan = new Dictionary<FieldDefinition, WovenSetField>();
-        foreach (ManifestType manifestType in manifestTypes)
+        foreach (CanonicalTypeMetadata manifestType in manifestTypes)
         {
             if (!typesByName.TryGetValue(manifestType.FullName, out TypeDefinition? scriptType))
             {
                 continue;
             }
 
-            foreach (ManifestDynamicField dynamicField in manifestType.DynamicFields)
+            foreach (CanonicalDynamicField dynamicField in manifestType.DynamicFields)
             {
                 if (dynamicField.MemberPath.Count != 1)
                 {
@@ -212,7 +214,7 @@ public sealed partial class Tier1FieldWeavePass
                     dynamicField.HasInitializer)
                 {
                     AggregateCodec = aggregateCodec,
-                    FieldId = CanonicalFieldId(manifestType, dynamicField.Name),
+                    FieldId = manifestType.FieldIds[dynamicField.Name],
                 };
                 plan.Add(definition, woven);
             }
@@ -229,19 +231,19 @@ public sealed partial class Tier1FieldWeavePass
     /// record it. A tag/type disagreement is a loud generator/assembly skew.
     /// </summary>
     private static (FieldWeaveKind, TypeReference?) ClassifyField(
-        ManifestField field,
+        CanonicalFixedField field,
         FieldDefinition definition,
         TypeReference? effectiveFieldType = null)
     {
         TypeReference compiledFieldType = effectiveFieldType ?? definition.FieldType;
-        if (field.Tag <= MaxCoreValueTypeTag ||
-            field.Tag is >= FirstExtendedValueTypeTag and <= LastExtendedValueTypeTag)
+        if (field.TypeTag <= MaxCoreValueTypeTag ||
+            field.TypeTag is >= FirstExtendedValueTypeTag and <= LastExtendedValueTypeTag)
         {
             byte? compiledTag = ScalarTagForType(compiledFieldType);
-            if (compiledTag != field.Tag)
+            if (compiledTag != field.TypeTag)
             {
                 throw new WeaverException(
-                    $"fixed field '{definition.FullName}' carries tag {field.Tag}, but compiled type " +
+                    $"fixed field '{definition.FullName}' carries tag {field.TypeTag}, but compiled type " +
                     $"'{compiledFieldType.FullName}' maps to " +
                     $"{(compiledTag is null ? "no supported fixed scalar tag" : $"tag {compiledTag.Value}")}. " +
                     "The source generator and compiled assembly are out of step; rebuild.");
@@ -250,7 +252,7 @@ public sealed partial class Tier1FieldWeavePass
             return (FieldWeaveKind.Value, null);
         }
 
-        if (field.Tag == AssetRefTypeTag)
+        if (field.TypeTag == AssetRefTypeTag)
         {
             if (compiledFieldType is not GenericInstanceType asset ||
                 !IsExactEngineType(asset.ElementType, AssetRefOpenTypeName) ||
@@ -266,7 +268,7 @@ public sealed partial class Tier1FieldWeavePass
             return (FieldWeaveKind.AssetRef, asset.GenericArguments[0]);
         }
 
-        if (field.Tag == WorldRefTypeTag)
+        if (field.TypeTag == WorldRefTypeTag)
         {
             if (InheritsFrom(compiledFieldType, NodeFullName))
             {
@@ -286,7 +288,7 @@ public sealed partial class Tier1FieldWeavePass
                 "manifest and the compiled assembly are out of step; rebuild.");
         }
 
-        if (field.Tag == SerializedReferenceRidTypeTag)
+        if (field.TypeTag == SerializedReferenceRidTypeTag)
         {
             if (compiledFieldType.IsValueType || compiledFieldType is ByReferenceType)
             {
@@ -316,13 +318,13 @@ public sealed partial class Tier1FieldWeavePass
         }
 
         throw new WeaverException(
-            $"field '{definition.FullName}' carries unknown ECS type tag {field.Tag}; the source generator " +
+            $"field '{definition.FullName}' carries unknown ECS type tag {field.TypeTag}; the source generator " +
             "and the weaver are out of step.");
     }
 
-    private static void ValidateFixedStorageShape(ManifestField field, string site)
+    private static void ValidateFixedStorageShape(CanonicalFixedField field, string site)
     {
-        (int ExpectedSize, int ExpectedAlign) expected = field.Tag switch
+        (int ExpectedSize, int ExpectedAlign) expected = field.TypeTag switch
         {
             0 or 1 or 6 => (4, 4),
             2 or 12 or 14 => (1, 1),
@@ -334,13 +336,13 @@ public sealed partial class Tier1FieldWeavePass
             AssetRefTypeTag or WorldRefTypeTag => (16, 1),
             SerializedReferenceRidTypeTag => (8, 8),
             _ => throw new WeaverException(
-                $"fixed field '{site}' carries unsupported storage tag {field.Tag}.")
+                $"fixed field '{site}' carries unsupported storage tag {field.TypeTag}.")
         };
         if (field.Size != expected.ExpectedSize || field.Align != expected.ExpectedAlign)
         {
             throw new WeaverException(
                 $"fixed field '{site}' carries size/align {field.Size}/{field.Align} for tag " +
-                $"{field.Tag}, but the compiled storage contract requires " +
+                $"{field.TypeTag}, but the compiled storage contract requires " +
                 $"{expected.ExpectedSize}/{expected.ExpectedAlign}. The source generator and compiled " +
                 "assembly are out of step; rebuild.");
         }

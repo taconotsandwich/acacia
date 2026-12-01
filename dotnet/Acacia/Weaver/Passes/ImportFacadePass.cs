@@ -40,7 +40,8 @@ namespace Acacia.Weaver.Passes;
 /// </remarks>
 public sealed partial class ImportFacadePass : IWeaverPass
 {
-    private static readonly ulong FieldlessScriptLayoutId = ComputeFieldlessScriptLayoutId();
+    private static readonly ulong FieldlessScriptLayoutId =
+        ShippedMetadataCanonicalizer.FieldlessScriptLayoutId;
     private static readonly string SystemAssemblyName =
         typeof(NonSerializedAttribute).Assembly.GetName().Name!;
     private const string EngineAssemblyName = "Acacia.Engine";

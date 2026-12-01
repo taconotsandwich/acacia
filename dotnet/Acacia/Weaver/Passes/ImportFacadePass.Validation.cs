@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text;
 using Mono.Cecil;
 
@@ -342,30 +341,6 @@ public sealed partial class ImportFacadePass
                     $"'{ScriptRuntimeFullName}' has no '{name}' overload matching the import weaver's " +
                     "expected shape; the referenced engine assembly is incompatible with this weaver.");
             return module.ImportReference(method);
-        }
-    }
-
-    private static ulong ComputeFieldlessScriptLayoutId()
-    {
-        var bytes = new List<byte>();
-        byte[] marker = Encoding.UTF8.GetBytes("acacia-script-packet-layout-v1");
-        AddUInt32(bytes, checked((uint)marker.Length));
-        bytes.AddRange(marker);
-        bytes.Add(0);
-        AddUInt32(bytes, 0);
-        AddUInt32(bytes, 1);
-        AddUInt32(bytes, 0);
-        AddUInt32(bytes, 0);
-        ulong layoutId = XxHash64.Hash(bytes.ToArray());
-        if (layoutId == 0)
-            throw new InvalidOperationException("The fieldless script layout ID is reserved zero.");
-        return layoutId;
-
-        static void AddUInt32(List<byte> target, uint value)
-        {
-            Span<byte> encoded = stackalloc byte[sizeof(uint)];
-            BinaryPrimitives.WriteUInt32LittleEndian(encoded, value);
-            target.AddRange(encoded.ToArray());
         }
     }
 }
