@@ -33,6 +33,8 @@ pub enum PointerKind {
     Touch,
     /// A stylus or pen.
     Pen,
+    /// A three-dimensional ray pointer targeting world-space or XR UI.
+    Ray,
 }
 
 /// Which pointer buttons are held, as a mask over [`PointerButton`].
@@ -130,6 +132,13 @@ pub struct WindowButtonTransition {
     pub sample: WindowPointerSample,
 }
 
+/// Three-dimensional pointer ray in world space (origin and unit/forward direction).
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct WindowPointerRay {
+    pub origin: [f32; 3],
+    pub direction: [f32; 3],
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct WindowPointerSample {
     pub position: [f32; 2],
@@ -138,6 +147,8 @@ pub struct WindowPointerSample {
     /// Whether the pointer had left the window. Its position is the last one
     /// reported inside, and it is over nothing there.
     pub outside: bool,
+    /// Optional 3D world-space ray carried by `PointerKind::Ray` pointers.
+    pub ray: Option<WindowPointerRay>,
 }
 
 /// What one wheel report counts in.
@@ -202,6 +213,7 @@ pub struct WindowPointer {
     id: PointerId,
     kind: PointerKind,
     position: [f32; 2],
+    ray: Option<WindowPointerRay>,
     frame_start: WindowPointerSample,
     reported_pressure: Option<f32>,
     buttons: PointerButtons,
@@ -224,6 +236,7 @@ impl WindowPointer {
             id,
             kind,
             position: [0.0, 0.0],
+            ray: None,
             frame_start: WindowPointerSample::default(),
             reported_pressure: None,
             buttons: PointerButtons::EMPTY,
@@ -255,12 +268,17 @@ impl WindowPointer {
         self.frame_start
     }
 
+    pub fn ray(&self) -> Option<WindowPointerRay> {
+        self.ray
+    }
+
     pub fn sample(&self) -> WindowPointerSample {
         WindowPointerSample {
             position: self.position,
             buttons: self.buttons,
             pressure: self.pressure(),
             outside: self.outside,
+            ray: self.ray,
         }
     }
 
@@ -268,6 +286,17 @@ impl WindowPointer {
     /// A pointer reported at a position is inside the window again.
     pub(super) fn report_position(&mut self, position: [f32; 2], pressure: Option<f32>) {
         self.position = position;
+        self.ray = None;
+        self.moved = true;
+        self.outside = false;
+        if let Some(pressure) = pressure {
+            self.reported_pressure = Some(pressure.clamp(0.0, 1.0));
+        }
+    }
+
+    pub(super) fn report_ray_position(&mut self, ray: WindowPointerRay, position: [f32; 2], pressure: Option<f32>) {
+        self.position = position;
+        self.ray = Some(ray);
         self.moved = true;
         self.outside = false;
         if let Some(pressure) = pressure {

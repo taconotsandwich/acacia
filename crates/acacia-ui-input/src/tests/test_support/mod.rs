@@ -59,6 +59,16 @@ pub mod popup_authored;
 
 pub mod panels;
 
+/// Runs the full bare-world UI input cycle across `acacia-window`,
+/// `acacia-input`'s `UiInputPort`, and `acacia-ui-input`.
+pub fn step_ui_input(world: &mut World) {
+    acacia_window::sync_window_input_feed(world);
+    acacia_input::sync_world_ui_input_port(world);
+    ui_input_system(world);
+    acacia_input::sync_world_ui_context_and_cursor(world);
+    acacia_window::sync_input_cursor_commands(world);
+}
+
 /// Put the pointer at `position` holding nothing, and route that frame.
 pub(crate) fn hover_at(world: &mut World, position: [f32; 2]) {
     report_pointer(world, PRIMARY_WINDOW_ID, position, &[]);

@@ -29,7 +29,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
             selection: Some((0, 3)),
         },
     );
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert_eq!(
         canvas(&world, primary)
             .direct_text_content(node_index(&world, primary, "#f"))
@@ -45,12 +45,12 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
     );
 
     begin(&mut world);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert_eq!(canvas(&world, secondary).composition().unwrap().preedit, "候");
     begin(&mut world);
     window_text(&mut world, SECOND_WINDOW, WindowTextEvent::Committed("候選".into()));
     window_text(&mut world, SECOND_WINDOW, WindowTextEvent::CompositionEnded);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert_eq!(
         canvas(&world, secondary)
             .direct_text_content(node_index(&world, secondary, "#f"))
@@ -88,13 +88,13 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
         begin(&mut world);
         window_keys(&mut world, PRIMARY_WINDOW_ID, keys);
         window_keys(&mut world, SECOND_WINDOW, keys);
-        ui_input_system(&mut world);
+        step_ui_input(&mut world);
     }
     assert_eq!(focused(&world, primary), Some(node_index(&world, primary, "#a")));
     begin(&mut world);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft", "Tab"]);
     window_keys(&mut world, SECOND_WINDOW, &["Tab"]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert_eq!(focused(&world, primary), Some(node_index(&world, primary, "#c")));
     assert_eq!(focused(&world, secondary), Some(node_index(&world, secondary, "#b")));
     let actions = world.resource::<acacia_events::EngineEventQueue>();
@@ -124,7 +124,7 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
     begin(&mut world);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["KeyS"]);
     window_keys(&mut world, SECOND_WINDOW, &["ControlLeft", "KeyS"]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert_eq!(
         world
             .resource::<acacia_events::EngineEventQueue>()
@@ -154,7 +154,7 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
             },
         );
     }
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     begin(&mut world);
     world
         .resource_mut::<acacia_window::WindowInputFrames>()
@@ -162,7 +162,7 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
             id: SECOND_WINDOW,
             kind: WindowEventKind::Focused(false),
         });
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert!(canvas(&world, secondary).composition().is_none());
     assert_eq!(canvas(&world, primary).composition().unwrap().preedit, "one");
     assert!(
@@ -201,7 +201,7 @@ fn gameplay_keyboard_is_neither_a_ui_source_nor_mutated_by_ui() {
         SECOND_WINDOW,
         WindowTextEvent::Committed("secondary".into()),
     );
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert!(
         canvas(&world, primary)
             .direct_text_content(node_index(&world, primary, "#f"))

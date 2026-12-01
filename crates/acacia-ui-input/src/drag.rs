@@ -22,8 +22,8 @@ use acacia_ui_api::{
     UiActionDrag, UiActionPayloadData, UiOptionElementId, UiPointerButton, UiPointerFacts, UiPointerId, UiValue,
 };
 
-use super::frame::{PointerFrame, RoutedFrame};
 use super::publish::pointer_facts;
+use super::routing::RoutedFrame;
 use super::*;
 use acacia_ui_mount::mounted::interaction::DragState;
 
@@ -60,11 +60,12 @@ pub(super) fn recognize(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
+    port: &mut UiInputPort,
 ) -> Option<UiPointerId> {
     if state.drag == DragState::Resting {
         press(state, frame);
     }
-    let started = start(state, stream.as_deref_mut(), frame);
+    let started = start(state, stream.as_deref_mut(), frame, port);
     let DragState::Dragging { source, target, facts } = state.drag else {
         return None;
     };
@@ -131,7 +132,12 @@ fn press(state: &mut MountedUiInstance, frame: &RoutedFrame<'_>) {
 /// Recognize the drag once the press has travelled past the slop, reporting
 /// whether it opened this frame. A press that lifts first, or whose source
 /// stops accepting input, was never a drag and is forgotten silently.
-fn start(state: &mut MountedUiInstance, stream: Option<&mut UiActionSink<'_>>, frame: &RoutedFrame<'_>) -> bool {
+fn start(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    frame: &RoutedFrame<'_>,
+    port: &mut UiInputPort,
+) -> bool {
     let DragState::Pressed {
         pointer,
         source,
@@ -157,7 +163,7 @@ fn start(state: &mut MountedUiInstance, stream: Option<&mut UiActionSink<'_>>, f
     };
     // The pointer carries something now, so the gesture reading of the same
     // travel gives it up: it will not also tap or pan.
-    gesture::release_to_drag(state, facts.pointer);
+    port.release_to_drag(canvas_key(frame.canvas), facts.pointer);
     publish(
         stream,
         frame,
@@ -179,7 +185,7 @@ fn retarget(
     state: &MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    pointer: &PointerFrame,
+    pointer: &UiInputPointerFrame,
     source: u32,
     previous: Option<u32>,
 ) -> Option<u32> {
@@ -221,7 +227,7 @@ fn finish(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    pointer: &PointerFrame,
+    pointer: &UiInputPointerFrame,
     source: u32,
     target: Option<u32>,
 ) {

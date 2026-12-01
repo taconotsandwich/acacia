@@ -22,7 +22,7 @@ pub fn keyed_focus_restores_the_local_control_after_recycling_and_respects_new_f
         assert_eq!(state.logical_focus.as_ref().unwrap().key, key(0));
         assert_eq!(state.resolve(stale), Err(acacia_ui_mount::UiHandleRefusal::Stale));
     }
-    super::ui_input_system(&mut world);
+    super::step_ui_input(&mut world);
     scroll(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 0.0);
     layout(&mut world);
     {

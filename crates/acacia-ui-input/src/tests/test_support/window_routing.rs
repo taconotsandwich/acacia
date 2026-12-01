@@ -15,7 +15,7 @@ pub fn type_text(world: &mut World, window: acacia_window::WindowId, text: &str)
         window,
         acacia_window::WindowTextEvent::Committed(text.to_owned()),
     );
-    ui_input_system(world);
+    step_ui_input(world);
 }
 
 /// Report exactly these held keys to one window, preserving the current frame.
@@ -60,7 +60,7 @@ pub(crate) fn pointer_on(
     let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
     frames.begin_frame();
     frames.drive_pointer(window, position, buttons);
-    ui_input_system(world);
+    step_ui_input(world);
 }
 
 pub(crate) fn window_text(

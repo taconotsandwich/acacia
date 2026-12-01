@@ -48,7 +48,7 @@ fn frame(world: &mut World, entity: acacia_core::Entity, input: u32, ms: u64, dr
     let _ = demand.take_work();
     world.insert_resource(demand.clone());
     drive(world);
-    ui_input_system(world);
+    step_ui_input(world);
     ui_style_resolution_system(world);
     ui_motion_frame_system(world);
     ui_layout_system(world);

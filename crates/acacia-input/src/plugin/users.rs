@@ -28,6 +28,7 @@ impl InputResource {
         self.rebind_suppression = Default::default();
         self.gameplay_keys_blocked = false;
         self.text_input_claimed = false;
+        self.prev_ui_nav_direction = None;
     }
 
     pub fn primary_user(&self) -> InputUser {

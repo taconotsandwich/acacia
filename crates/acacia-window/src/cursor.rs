@@ -1,10 +1,7 @@
 //! The shapes a window's pointer takes.
 
-use std::sync::Arc;
-
 use acacia_ecs::World;
-use acacia_input_core::cursor::CursorState;
-
+pub use acacia_input_core::cursor::{CursorIcon, CursorState, WindowCursorImage};
 pub use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 
 impl crate::WindowDescriptor {
@@ -64,18 +61,110 @@ pub fn take_input_cursor_request(world: &mut World, id: crate::WindowId) -> Opti
 /// Tell the input API the cursor the primary window holds, so a request the
 /// window refused does not persist as if it were applied, and the next one
 /// starts from what the window last applied.
-pub fn report_input_cursor(world: &mut World) {
-    let Some((visible, grab)) = world
-        .get_resource::<crate::WindowState>()
-        .map(|state| (state.cursor_visible, state.cursor_grab))
-    else {
-        return;
+/// Return pending cursor shape/image commands for `id` when `CursorState`'s
+/// resolved appearance differs from the window's current state.
+pub fn take_input_cursor_appearance_commands(world: &mut World, id: crate::WindowId) -> Vec<crate::WindowCommand> {
+    let current = window_cursor(world, id);
+    let Some(cursor) = world.get_resource_mut::<CursorState>() else {
+        return Vec::new();
     };
+    let Some((icon, image)) = cursor.take_window_appearance(id.0) else {
+        return Vec::new();
+    };
+    if let Some((cur_icon, cur_image)) = current
+        && icon == cur_icon
+        && image == cur_image
+    {
+        return Vec::new();
+    }
+    match image {
+        Some(image) => vec![crate::WindowCommand::SetCursorImage { id, image }],
+        None => vec![crate::WindowCommand::SetCursorIcon { id, icon }],
+    }
+}
+
+/// Flush all dirty cursor appearance updates in [`CursorState`] onto [`WindowCommands`].
+pub fn sync_input_cursor_commands(world: &mut World) {
+    let entries = {
+        let Some(cursor) = world.get_resource_mut::<CursorState>() else {
+            return;
+        };
+        cursor.drain_window_appearances_with_dirty()
+    };
+    if entries.is_empty() {
+        return;
+    }
+    let mut commands = Vec::new();
+    for (window_id, icon, image, dirty) in entries {
+        let id = crate::WindowId(window_id);
+        match window_cursor(world, id) {
+            Some((cur_icon, cur_image)) if icon == cur_icon && image == cur_image => continue,
+            Some(_) => {}
+            None if !dirty => continue,
+            None => {}
+        }
+        match image {
+            Some(image) => commands.push(crate::WindowCommand::SetCursorImage { id, image }),
+            None => commands.push(crate::WindowCommand::SetCursorIcon { id, icon }),
+        }
+    }
+    if !commands.is_empty()
+        && let Some(queue) = world.get_resource_mut::<crate::WindowCommands>()
+    {
+        queue.queue.extend(commands);
+    }
+}
+
+fn window_cursor(world: &World, window: crate::WindowId) -> Option<(CursorIcon, Option<WindowCursorImage>)> {
+    let held = |state: &crate::WindowState| (state.cursor_icon, state.cursor_image.clone());
+    if let Some(windows) = world.get_resource::<crate::Windows>()
+        && let Some(state) = windows.get(window)
+    {
+        return Some(held(state));
+    }
+    world
+        .get_resource::<crate::WindowState>()
+        .filter(|state| state.id == window)
+        .map(|state| held(&state))
+}
+
+/// Tell the input API the cursor the windows hold, so a request the
+/// window refused does not persist as if it were applied, and the next one
+/// starts from what the window last applied.
+pub fn report_input_cursor(world: &mut World) {
+    let primary = world.get_resource::<crate::WindowState>().map(|state| {
+        (
+            state.id,
+            state.cursor_visible,
+            state.cursor_grab,
+            state.cursor_icon,
+            state.cursor_image.clone(),
+        )
+    });
+    let all: Vec<_> = world
+        .get_resource::<crate::Windows>()
+        .map(|windows| {
+            windows
+                .ids()
+                .filter_map(|id| {
+                    windows
+                        .get(id)
+                        .map(|state| (id.0, state.cursor_icon, state.cursor_image.clone()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let Some(cursor) = world.get_resource_mut::<CursorState>() else {
         return;
     };
-    cursor.visible = visible;
-    cursor.lock_mode = grab;
+    if let Some((id, visible, grab, icon, image)) = primary {
+        cursor.visible = visible;
+        cursor.lock_mode = grab;
+        cursor.report_window_appearance(id.0, icon, image);
+    }
+    for (id, icon, image) in all {
+        cursor.report_window_appearance(id, icon, image);
+    }
 }
 
 impl crate::WindowCommand {
@@ -104,68 +193,6 @@ impl crate::WindowCommand {
 /// absence of one, so a single decision covers everything the pointer looks
 /// like -- and a window whose pointer is hidden for another reason keeps it
 /// hidden, because only a change into or out of `Hidden` touches visibility.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum CursorIcon {
-    #[default]
-    Default,
-    Pointer,
-    Text,
-    Crosshair,
-    Move,
-    Grab,
-    Grabbing,
-    NotAllowed,
-    Wait,
-    Progress,
-    Help,
-    EwResize,
-    NsResize,
-    NeswResize,
-    NwseResize,
-    ColResize,
-    RowResize,
-    Hidden,
-}
-
-/// A picture a window's pointer takes instead of one of the
-/// [`CursorIcon`] shapes.
-///
-/// The pixels are straight-alpha RGBA8, rows top to bottom, which is what the
-/// platforms take a cursor in. The hotspot is the pixel that points, counted
-/// from the top-left corner. [`WindowCursorImage::new`] is the way to build
-/// one: it refuses what no platform would show and keeps the hotspot on the
-/// picture, so a backend can hand the result over unchecked.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WindowCursorImage {
-    pub rgba: Arc<[u8]>,
-    pub width: u16,
-    pub height: u16,
-    pub hotspot: [u16; 2],
-}
-
-impl WindowCursorImage {
-    /// The widest and tallest picture a cursor may be. Platforms differ in
-    /// what they draw past this, so the engine promises no more than it.
-    pub const MAX_SIZE: u16 = 256;
-
-    /// A cursor picture, or `None` when it is empty, larger than
-    /// [`Self::MAX_SIZE`] on a side, or `rgba` does not hold exactly four
-    /// bytes for each pixel. A hotspot off the picture moves to its nearest
-    /// edge.
-    pub fn new(rgba: Arc<[u8]>, width: u16, height: u16, hotspot: [u16; 2]) -> Option<Self> {
-        let sized = (1..=Self::MAX_SIZE).contains(&width) && (1..=Self::MAX_SIZE).contains(&height);
-        if !sized || rgba.len() != usize::from(width) * usize::from(height) * 4 {
-            return None;
-        }
-        Some(Self {
-            rgba,
-            width,
-            height,
-            hotspot: [hotspot[0].min(width - 1), hotspot[1].min(height - 1)],
-        })
-    }
-}
-
 #[cfg(test)]
 #[path = "tests/cursor/mod.rs"]
 mod tests;

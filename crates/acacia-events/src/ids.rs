@@ -175,7 +175,7 @@ impl EventId {
     pub const UI_DRAG: Self = Self(EventBlock::UI + 11);
     pub const UI_DRAG_OVER: Self = Self(EventBlock::UI + 12);
     pub const UI_POPUP: Self = Self(EventBlock::UI + 13);
-    /// Reserved UI Key event (`0x0500 + 14`).
+    /// UI Key event (`0x0500 + 14`).
     pub const UI_KEY: Self = Self(EventBlock::UI + 14);
     pub const UI_TRANSITION: Self = Self(EventBlock::UI + 15);
     pub const UI_ANIMATION: Self = Self(EventBlock::UI + 16);

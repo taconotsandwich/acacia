@@ -73,6 +73,8 @@ pub enum BindingError {
     EmptyPath,
     #[error("the candidate control conflicts with another binding slot")]
     Conflict,
+    #[error("control `{path}` stays non-rebindable while a text-input claim is active")]
+    ReservedForTextEditing { path: String },
 }
 
 impl BindingSlotKey {

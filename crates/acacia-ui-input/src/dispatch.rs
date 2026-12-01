@@ -2,12 +2,13 @@
 //! happened on: what each pointer is over, what the primary pointer does
 //! there, and what the keys do.
 
-use super::frame::RoutedFrame;
+use super::publish::invoke_pointer;
 use super::reduce;
+use super::routing::RoutedFrame;
 use super::scrolling::Scrolling;
 use super::system::WindowAnswer;
 use super::*;
-use super::{drag, focus, gesture, navigate, popup, shortcut, window};
+use super::{drag, focus, navigate, popup, shortcut, window};
 
 mod keys;
 mod pointer;
@@ -21,6 +22,7 @@ pub(super) fn route_step(
     canvases: &[acacia_core::Entity],
     time: Option<&acacia_app::Time>,
     step: super::routing::InputStep<'_>,
+    port: &mut UiInputPort,
 ) -> Option<WindowAnswer> {
     let super::routing::InputStep {
         pointers,
@@ -28,30 +30,26 @@ pub(super) fn route_step(
         takes_keys,
     } = step;
     let scale = frame_context.window_scale(window);
-    let pointer = pointers.primary();
+    let pointer = pointers.primary_frame();
 
-    // Where every pointer is on each canvas. A world-space canvas is reached by
-    // a raycast and a mounted one through its host, both of which read what
-    // the document store is borrowed out of below, so they are read here.
     let pointing = super::mounting::Pointing::read(world, frame_context, window, pointers, canvases);
 
     let mut answer = WindowAnswer {
         window,
         held: pointers
-            .all()
+            .all
             .iter()
             .filter(|frame| frame.any_held)
             .map(|frame| frame.pointer)
             .collect(),
         any_focused_input: false,
         candidate_area: None,
-        cursor: window::UiWindowCursor::default(),
+        owns_pointer: false,
+        cursor_request: None,
         focus_took: None,
         hover_stale: false,
     };
-    // Whether a canvas nearer the front has already stated the window's cursor.
     let mut cursor_stated = false;
-    // The canvas that took the window's focus this frame, if one did.
     let mut focus_holder: Option<acacia_core::Entity> = None;
 
     {
@@ -60,40 +58,30 @@ pub(super) fn route_step(
         let mut stream = stream_queue
             .as_deref_mut()
             .map(acacia_ui_mount::action_events::UiActionSink::new);
-        // Both halves of the clipboard exchange, or neither: a field must never
-        // let go of text it could not hand over.
+        // Clipboard reads/writes stay gated on live window clipboard access.
         let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
         let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
         let mut store = resources.borrow_mut::<UiDocumentStore>()?;
         let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
 
-        // Focus navigation is the window's, not a canvas's, so exactly one
-        // canvas answers for it however many are mounted, and Tab walks them
-        // all to find which.
-        let claimed = super::keyboard::claimed_by_focus(&store, canvases, keyboard);
+        let claimed = claimed_by_focus(&store, canvases, keyboard);
+        let key_recipient = navigate::answering_canvas(&store, canvases);
         let navigating = navigate::plan(&store, canvases, keyboard.navigation.filter(|_| !claimed));
-        // A chord means one command however many canvases the window holds, so
-        // exactly one of them answers for it, the same way.
         let commanding = shortcut::answering_canvas(&store, canvases, keyboard);
         let keys = keys::Keys {
             keyboard,
+            key_recipient,
             claimed,
             navigating,
             commanding,
             time,
         };
-        // What the window has open over it. A modal popup owns the pointer
-        // while it is up, and a press away from every popup closes the ones
-        // that dismiss that way -- both are the window's answer rather than a
-        // canvas's, so both are read from the window's canvases at once.
         let popups = popup::stack(&store, canvases);
         let mut presses = popup::PressWitness::default();
         let mut field_escape_consumed = false;
         let mut carried = super::scrolling::Carried::new();
 
         for &entity in canvases {
-            // A canvas a modal scope up on one of its hosts covers takes no
-            // focus from a press.
             let covered = focus::settle::covered(&store, entity);
             let Some(state) = store.get_mut(entity) else {
                 continue;
@@ -102,20 +90,11 @@ pub(super) fn route_step(
             let modifiers = keyboard.modifiers;
             focus::settle::drop_disabled(state, stream.as_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);
-            // What every pointer on this canvas is over. Depth-first order
-            // means the deepest node under a pointer is the one it is over.
-            // A pointer another canvas has captured is over nothing here: it
-            // belongs to the element holding it until it lifts, and a canvas
-            // it merely travels across may not take it away.
-            // A pointer a scrollbar has taken is over nothing here either: a
-            // bar is drawn over the box's content and is no part of the
-            // document, so its pointer presses nothing, focuses nothing,
-            // clicks nothing and drags nothing.
             let mut scrolling = Scrolling::read(state, &canvas_positions, &popups, entity, &mut carried, now);
             let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
                 canvas_positions
                     .iter()
-                    .zip(pointers.all())
+                    .zip(&pointers.all)
                     .enumerate()
                     .map(|(index, (position, frame))| {
                         if captures.is_bound_elsewhere(window, frame.pointer, entity) {
@@ -130,11 +109,7 @@ pub(super) fn route_step(
                     .collect()
             };
             let mut targets = hit(state, &scrolling);
-            // The wheel moves its boxes before anything reads what the
-            // pointers are over, so a pointer is over what the wheel brought
-            // under it in the frame it did so. What none of this canvas's
-            // boxes takes goes on to the boxes holding it on its hosts.
-            let primary_index = pointers.primary_index();
+            let primary_index = pointers.primary;
             let hosts = pointing.hosts(entity, primary_index);
             let aim = scrolling.aim(pointers, &targets, &canvas_positions, hosts);
             let turned = scrolling.wheel(&mut store, aim, &mut carried, pointers, modifiers, now);
@@ -146,43 +121,27 @@ pub(super) fn route_step(
                 targets = hit(state, &scrolling);
             }
             let pressed = scrolling.owners(&targets);
-            popups.note_press(&mut presses, state.view(), entity, pointers.all(), &pressed);
-            // Hover is read before a menu takes the press that closes it, so the
-            // pointer stays over what it is over.
-            let hovering = targets.get(pointers.primary_index()).copied().flatten();
-            popups.take_presses(state.view(), entity, pointers.all(), &mut targets);
+            popups.note_press(&mut presses, state.view(), entity, &pointers.all, &pressed);
+            let hovering = targets.get(pointers.primary).copied().flatten();
+            popups.take_presses(state.view(), entity, &pointers.all, &mut targets);
 
-            // What every pointer on this canvas is over, in the shape the
-            // readings of pointer travel -- drag routing and gesture
-            // recognition -- both consume.
             let routed = RoutedFrame {
                 canvas: entity,
                 window,
                 modifiers,
-                pointers: pointers.all(),
+                pointers: &pointers.all,
                 positions: &canvas_positions,
                 targets: &targets,
             };
-            let canvas_position = canvas_positions.get(pointers.primary_index()).copied().flatten();
-            let hovered_node = targets.get(pointers.primary_index()).copied().flatten();
-            // The element a canvas mounted here is at, when the pointer is
-            // over that canvas.
+            let canvas_position = canvas_positions.get(pointers.primary).copied().flatten();
+            let hovered_node = targets.get(pointers.primary).copied().flatten();
             let host_hover = popups.reached(state.view(), entity, pointing.hovered_host(entity, primary_index));
 
-            // What the primary pointer does to a bar. A wheel, a pan, a
-            // scrollbar and a stepping key all move a box through the one
-            // seam, so all four are collected in `scrolling` and published
-            // once, below, in the same terms.
-            scrolling.bar(state, &pointer, pointers.primary_index(), canvas_position);
-            scrolling.hover(state, pointers.primary_index());
+            scrolling.bar(state, &pointer, pointers.primary, canvas_position);
+            scrolling.hover(state, pointers.primary);
             Scrolling::press(state, &pointer, hovered_node.or(host_hover));
 
-            // A press binds the pointer to the element it landed on, and from
-            // here until it lifts the pointer is that element's wherever it
-            // travels. Every pointer binds, not only the one the
-            // single-pointer route follows, so a second contact holds its own
-            // element rather than borrowing the first one's.
-            for (frame, target) in pointers.all().iter().zip(&targets) {
+            for (frame, target) in pointers.all.iter().zip(&targets) {
                 let (Some(_), Some(target)) = (frame.down, *target) else {
                     continue;
                 };
@@ -200,7 +159,6 @@ pub(super) fn route_step(
                     );
                 }
             }
-            // The element the primary pointer is bound to on this canvas.
             let primary = pointer::Primary {
                 frame: pointer,
                 position: canvas_position,
@@ -209,10 +167,6 @@ pub(super) fn route_step(
             };
             pointer::cross(state, stream.as_mut(), &routed, &pointer, hovering);
 
-            // What the pointer itself raises: the tooltip of what it is
-            // resting on, and the context menu of what it pressed. Both open
-            // through the manager every other popup opens through, so what
-            // they own and what closes them is decided in one place.
             popup::triggers(
                 state,
                 stream.as_mut(),
@@ -235,10 +189,7 @@ pub(super) fn route_step(
             let extend = keyboard.edit_keys.extend;
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
-            // What a pointer that pressed on a drag source is carrying. It
-            // reads the same travel a click or a gesture would, and decides
-            // first, so a completed drag is not also a click.
-            let dragged = drag::recognize(state, stream.as_mut(), &routed);
+            let dragged = drag::recognize(state, stream.as_mut(), &routed, port);
             pointer::release(
                 state,
                 stream.as_mut(),
@@ -248,10 +199,7 @@ pub(super) fn route_step(
                 captures.disclosure_on(window, pointer.pointer, entity),
             );
 
-            // What the direct pointers on this canvas are doing: a tap, a pan,
-            // or a pinch. The single-pointer route above reports where each
-            // pointer is; this decides what its travel means.
-            let panned = gesture::recognize(state, stream.as_mut(), &routed);
+            let panned = recognize_canvas_gestures(state, stream.as_mut(), &routed, port, dragged);
 
             if takes_keys {
                 let typed = keys::route(
@@ -275,15 +223,9 @@ pub(super) fn route_step(
                 primary.pressed.filter(|_| pointer.any_held),
             );
 
-            // The pan, last, and then the frame's whole answer about what
-            // moved.
             scrolling.pan(state, panned, now);
             answer.hover_stale |= scrolling.publish(state, stream.as_mut(), entity, window, modifiers);
 
-            // Only a focused text input drives the window IME; a focused slider
-            // takes keyboard steps without opening text input. The topmost such
-            // field also names where the platform composes: one window has one
-            // candidate window, and it belongs to the field being typed into.
             if let Some(focused) = state.focused_node
                 && control_kind(state.view(), focused) == Some(ControlKind::TextInput)
             {
@@ -300,13 +242,10 @@ pub(super) fn route_step(
                 });
             }
 
-            // The element the pointer is bound to states the window's cursor:
-            // the one it pressed while a button is held, so a shape survives a
-            // drag off its own element, and the one it is over otherwise.
-            // Canvases are visited topmost first and the first one holding the
-            // pointer answers, the way a deeper hit answers over a shallower.
             if !cursor_stated && let Some(bound) = primary.bound() {
-                answer.cursor = window::window_cursor(state, bound);
+                let (owns_pointer, cursor_request) = window::window_cursor_request(world, state, bound);
+                answer.owns_pointer = owns_pointer;
+                answer.cursor_request = cursor_request;
                 cursor_stated = true;
             }
         }
@@ -323,4 +262,165 @@ pub(super) fn route_step(
 
     answer.focus_took = focus_holder;
     Some(answer)
+}
+
+fn claimed_by_focus(store: &UiDocumentStore, canvases: &[acacia_core::Entity], keyboard: &UiInputKeyStep) -> bool {
+    let Some(state) = navigate::answering_canvas(store, canvases).and_then(|canvas| store.get(canvas)) else {
+        return false;
+    };
+    let view = state.view();
+    state.focused_node.is_some_and(|focused| {
+        focus::is_focusable(view, focused)
+            && view.value(focused, "key-claims").is_some_and(|claims| {
+                claims.split_ascii_whitespace().any(|name| {
+                    name == "*"
+                        || keyboard
+                            .pressed_keys
+                            .iter()
+                            .any(|press| press.key.eq_ignore_ascii_case(name))
+                })
+            })
+    })
+}
+
+struct StateGestureEnv<'a> {
+    state: &'a MountedUiInstance,
+}
+
+impl UiGestureEnv for StateGestureEnv<'_> {
+    fn accepts_input(&self, node: u32) -> bool {
+        node_accepts_input(self.state, node)
+    }
+
+    fn common_ancestor(&self, a: u32, b: u32) -> u32 {
+        let view = self.state.view();
+        let mut chain = Vec::new();
+        let mut current = Some(a);
+        while let Some(index) = current {
+            chain.push(index);
+            current = view.parent(index);
+        }
+        let mut current = Some(b);
+        while let Some(index) = current {
+            if chain.contains(&index) {
+                return index;
+            }
+            current = view.parent(index);
+        }
+        view.root()
+    }
+
+    fn release_lands(&self, node: u32, position: [f32; 2]) -> bool {
+        release_lands(self.state, node, position)
+    }
+}
+
+fn recognize_canvas_gestures(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    frame: &RoutedFrame<'_>,
+    port: &mut UiInputPort,
+    dragged: Option<UiPointerId>,
+) -> UiPanned {
+    let mut contacts = Vec::new();
+    for pointer in frame.pointers {
+        if matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray) || pointer.down.is_none() {
+            continue;
+        }
+        let Some(node) = frame
+            .target(pointer.pointer)
+            .filter(|&node| node_accepts_input(state, node))
+        else {
+            continue;
+        };
+        let permissions = resolve_touch_action(state.view(), node);
+        let disclosure = frame
+            .position(pointer.pointer)
+            .and_then(|point| super::tree::disclosure(state, node, point))
+            .is_some();
+        contacts.push(UiGestureContactInput {
+            pointer: pointer.pointer,
+            pointer_type: pointer.pointer_type,
+            node,
+            position: pointer.position,
+            buttons: pointer.buttons,
+            pressure: pointer.pressure,
+            click_count: pointer.click_count.max(1),
+            down: true,
+            held: pointer.any_held,
+            disclosure,
+            spent_by_drag: dragged == Some(pointer.pointer),
+            can_pan_x: permissions.pan_x(),
+            can_pan_y: permissions.pan_y(),
+            can_pinch: permissions.pinch(),
+        });
+    }
+
+    let output = {
+        let env = StateGestureEnv { state };
+        port.recognize_gestures(canvas_key(frame.canvas), frame.pointers, &contacts, &env)
+    };
+
+    for event in output.events {
+        match event {
+            UiGestureEvent::Pinch { phase, node, pinch } => {
+                push_ui_event(
+                    stream.as_deref_mut(),
+                    frame.canvas,
+                    UiActionSource::new(state, node),
+                    frame.window,
+                    UiEventId::Pinch.at(phase),
+                    frame.modifiers,
+                    UiActionPayloadData::Pinch(pinch),
+                );
+            }
+            UiGestureEvent::Pan { phase, node, facts } => {
+                push_ui_event(
+                    stream.as_deref_mut(),
+                    frame.canvas,
+                    UiActionSource::new(state, node),
+                    frame.window,
+                    UiEventId::Pan.at(phase),
+                    frame.modifiers,
+                    UiActionPayloadData::Pointer(facts),
+                );
+            }
+            UiGestureEvent::Tap {
+                node,
+                disclosure,
+                facts,
+            } => {
+                push_ui_event(
+                    stream.as_deref_mut(),
+                    frame.canvas,
+                    UiActionSource::new(state, node),
+                    frame.window,
+                    UiEventId::Click.at(UiEventPhase::End),
+                    frame.modifiers,
+                    UiActionPayloadData::Pointer(facts),
+                );
+                invoke_pointer(
+                    state,
+                    stream.as_deref_mut(),
+                    frame.canvas,
+                    frame.window,
+                    frame.modifiers,
+                    node,
+                    frame.position(facts.pointer),
+                    disclosure,
+                );
+            }
+        }
+    }
+    output.panned
+}
+
+fn resolve_touch_action(view: MountedDom<'_>, node: u32) -> acacia_ui_style::TouchActionPermissions {
+    let mut permissions = acacia_ui_style::TouchActionPermissions::ALL;
+    let mut current = Some(node);
+    while let Some(index) = current {
+        permissions = permissions.intersect(view.style(index).touch_action.permissions());
+        current = view.parent(index);
+    }
+    permissions
 }

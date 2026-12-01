@@ -138,10 +138,19 @@ impl InputResource {
                 self.rebind_suppression.suppress(device, path);
             }
             let mut swapped_with = None;
-            if let RebindStatus::Completed { path } = &status {
+            let text_claimed = self.any_text_input_claimed();
+            let primary_mod = self.raw_keyboard_has_primary_modifier();
+            if let RebindStatus::Completed { path } = &status
+                && text_claimed
+                && crate::text_edit_keys::is_non_rebindable_text_edit_key(path, primary_mod)
+            {
+                status = RebindStatus::Rejected { path: path.clone() };
+            } else if let RebindStatus::Completed { path } = &status {
                 match self.apply_rebind_candidate(&slot, path, policy) {
                     Ok(swapped) => swapped_with = swapped,
-                    Err(BindingError::Conflict) => status = RebindStatus::Rejected { path: path.clone() },
+                    Err(BindingError::Conflict | BindingError::ReservedForTextEditing { .. }) => {
+                        status = RebindStatus::Rejected { path: path.clone() };
+                    }
                     Err(_) => status = RebindStatus::Canceled,
                 }
             }

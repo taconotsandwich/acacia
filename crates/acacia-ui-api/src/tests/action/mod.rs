@@ -55,14 +55,31 @@ fn the_event_table_names_each_pair_once() {
 }
 
 #[test]
+fn a_key_event_carries_key_name_text_and_derived_subject() {
+    let key = UiEventKey::key("Enter", UiEventPhase::Start);
+    assert_eq!(key.id, UiEventId::Key);
+    assert_eq!(key.phase, UiEventPhase::Start);
+    assert_ne!(key.subject, 0);
+    let payload = UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(crate::UiStringRef {
+        offset: 0,
+        byte_len: 5,
+    })));
+    let action = event(key, payload).expect("key event payload should be accepted");
+    assert_eq!(UiActionEvent::abi_read(&encoded(&action)), Ok(action));
+}
+
+#[test]
 fn a_pair_with_no_row_carries_nothing() {
     assert_eq!(UiEventId::Click.payload_kind(UiEventPhase::Start), None);
     assert_eq!(
         UiEventId::Click.payload_kind(UiEventPhase::End),
         Some(UiActionPayloadKind::Pointer)
     );
+    for phase in [UiEventPhase::Start, UiEventPhase::End, UiEventPhase::Cancel] {
+        assert_eq!(UiEventId::Key.payload_kind(phase), Some(UiActionPayloadKind::Value));
+    }
+    assert_eq!(UiEventId::Key.payload_kind(UiEventPhase::Update), None);
     for phase in UiEventPhase::ALL {
-        assert_eq!(UiEventId::Key.payload_kind(*phase), None);
         assert_eq!(UiEventId::Load.payload_kind(*phase), None);
     }
 }

@@ -312,7 +312,7 @@ internal static partial class UiWire
             throw Malformed("pointer pressure is outside [0, 1]");
         return new UiPointerFacts(
             ReadU64(record, 0),
-            (UiPointerType)ReadEnum(record, 8, (uint)UiPointerType.Pen, "pointer type"),
+            (UiPointerType)ReadEnum(record, 8, (uint)UiPointerType.Ray, "pointer type"),
             (UiPointerButton)ReadEnum(record, 12, (uint)UiPointerButton.Forward, "pointer button"),
             (UiPointerButtons)ReadMask(record, 16, UiAbi.UiPointerButtons.AllBits, "pointer buttons"),
             new Vector2(ReadF32(record, 20, "pointer position"), ReadF32(record, 24, "pointer position")),

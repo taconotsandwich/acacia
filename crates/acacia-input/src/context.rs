@@ -1,3 +1,5 @@
+use acacia_input_core::cursor::CursorRequest;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum InputBlocking {
@@ -15,12 +17,60 @@ pub struct InputContextDescriptor {
     pub blocking: InputBlocking,
 }
 
+/// System-managed context identities used for UI focus, text input, modal scope,
+/// and script text/cursor claims.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SystemContextRole {
+    UiPointer { window: u64 },
+    UiFocus { window: u64 },
+    UiTextInput { window: u64 },
+    UiModal { window: u64 },
+    ScriptTextInput,
+    ScriptCursor { window: u64 },
+}
+
+/// Arbitration and cursor policy carried by an [`InputContext`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContextPolicy {
+    pub blocks_keyboard: bool,
+    pub claims_all_keys: bool,
+    pub claimed_keys: Vec<String>,
+    pub text_input: bool,
+    pub owns_pointer: bool,
+    pub cursor: Option<CursorRequest>,
+    pub window: Option<u64>,
+}
+
 #[derive(Debug, Clone)]
 pub struct InputContext {
     pub id: u32,
     pub descriptor: InputContextDescriptor,
     /// The script session that pushed this context, or `None` for a native push.
     pub session: Option<u64>,
+    pub(crate) system_role: Option<SystemContextRole>,
+    pub(crate) policy: ContextPolicy,
+}
+
+impl InputContext {
+    /// Whether this context claims pointer/cursor ownership for matching windows.
+    pub fn owns_pointer(&self) -> bool {
+        self.policy.owns_pointer
+    }
+
+    /// Optional cursor shape or image requested by this context.
+    pub fn cursor_request(&self) -> Option<&CursorRequest> {
+        self.policy.cursor.as_ref()
+    }
+
+    /// Whether this context marks a text-input session active.
+    pub fn is_text_input(&self) -> bool {
+        self.policy.text_input
+    }
+
+    /// Whether this context blocks keyboard controls from lower contexts.
+    pub fn blocks_keyboard(&self) -> bool {
+        self.policy.blocks_keyboard
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -47,7 +97,7 @@ impl ContextStack {
     }
 
     pub fn push(&mut self, descriptor: InputContextDescriptor) -> Result<InputContext, InputContextError> {
-        self.insert(descriptor, None)
+        self.insert(descriptor, None, None, ContextPolicy::default())
     }
 
     /// Pushes a context owned by the script session `session`, which
@@ -57,13 +107,15 @@ impl ContextStack {
         descriptor: InputContextDescriptor,
         session: u64,
     ) -> Result<InputContext, InputContextError> {
-        self.insert(descriptor, Some(session))
+        self.insert(descriptor, Some(session), None, ContextPolicy::default())
     }
 
     fn insert(
         &mut self,
         descriptor: InputContextDescriptor,
         session: Option<u64>,
+        system_role: Option<SystemContextRole>,
+        policy: ContextPolicy,
     ) -> Result<InputContext, InputContextError> {
         if descriptor.map.is_empty() {
             return Err(InputContextError::InvalidMap);
@@ -77,6 +129,8 @@ impl ContextStack {
             id,
             descriptor,
             session,
+            system_role,
+            policy,
         };
         let priority = context.descriptor.priority;
         let pos = self
@@ -84,6 +138,59 @@ impl ContextStack {
             .partition_point(|c| c.descriptor.priority > priority || (c.descriptor.priority == priority && c.id > id));
         self.contexts.insert(pos, context.clone());
         Ok(context)
+    }
+
+    /// Updates an existing system context in-place or inserts a new one sorted by priority.
+    pub(crate) fn upsert_system(
+        &mut self,
+        role: SystemContextRole,
+        descriptor: InputContextDescriptor,
+        policy: ContextPolicy,
+    ) -> Result<(), InputContextError> {
+        if let Some(pos) = self.contexts.iter().position(|c| c.system_role.as_ref() == Some(&role)) {
+            if self.contexts[pos].descriptor.priority == descriptor.priority {
+                self.contexts[pos].descriptor = descriptor;
+                self.contexts[pos].policy = policy;
+                return Ok(());
+            }
+            self.contexts.remove(pos);
+        }
+        let _ = self.insert(descriptor, None, Some(role), policy)?;
+        Ok(())
+    }
+
+    /// Removes the system context matching `role`, if present.
+    pub(crate) fn remove_system(&mut self, role: &SystemContextRole) -> bool {
+        let before = self.contexts.len();
+        self.contexts.retain(|c| c.system_role.as_ref() != Some(role));
+        before != self.contexts.len()
+    }
+
+    /// Updates pointer ownership and cursor request on an active context.
+    pub fn set_cursor_request(&mut self, context_id: u32, owns_pointer: bool, cursor: Option<CursorRequest>) -> bool {
+        let Some(context) = self.contexts.iter_mut().find(|c| c.id == context_id) else {
+            return false;
+        };
+        context.policy.owns_pointer = owns_pointer;
+        context.policy.cursor = cursor;
+        true
+    }
+
+    /// Returns `true` if any active context on the stack has a text-input claim.
+    pub fn any_text_input_claimed(&self) -> bool {
+        self.contexts.iter().any(|context| context.policy.text_input)
+    }
+
+    /// Resolves the winning cursor request for `window`: the highest-priority
+    /// active context that owns/claims the pointer for `window` decides.
+    /// Returns `None` if no context owns the pointer or the winning context
+    /// returned `None` (falling through to `CursorIcon::Default`).
+    pub fn resolve_cursor_for_window(&self, window: u64) -> Option<&CursorRequest> {
+        let winner = self
+            .contexts
+            .iter()
+            .find(|context| context.policy.owns_pointer && context.policy.window.is_none_or(|w| w == window))?;
+        winner.policy.cursor.as_ref()
     }
 
     pub fn pop(&mut self, context_id: u32) -> Option<InputContext> {
@@ -111,7 +218,7 @@ impl ContextStack {
         let mut maps = Vec::new();
         for context in &self.contexts {
             let map = context.descriptor.map.as_str();
-            if !maps.contains(&map) {
+            if !map.starts_with("__") && !maps.contains(&map) {
                 maps.push(map);
             }
             if context.descriptor.blocking == InputBlocking::All {

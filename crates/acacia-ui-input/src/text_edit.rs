@@ -1,5 +1,5 @@
+use acacia_ui_api::input_port::{UiInputComposition, UiInputTextEvent};
 use acacia_ui_text::TextComposition;
-use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;
 use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_composition};
@@ -96,18 +96,18 @@ pub(super) fn place_caret(
 pub(super) fn apply_text_input_frame(
     state: &mut MountedUiInstance,
     focused: u32,
-    events: &[WindowTextEvent],
-    composition: &WindowComposition,
+    events: &[UiInputTextEvent],
+    composition: &UiInputComposition,
     mut keys: TextEditKeys,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
     for event in events {
         match event {
-            WindowTextEvent::Committed(text) => {
+            UiInputTextEvent::Committed(text) => {
                 apply_op(state, focused, TextFieldOp::Commit(text));
             }
-            WindowTextEvent::CompositionEnded => clear_text_composition(state, focused),
-            WindowTextEvent::CompositionStarted | WindowTextEvent::CompositionUpdated { .. } => {}
+            UiInputTextEvent::CompositionEnded => clear_text_composition(state, focused),
+            UiInputTextEvent::CompositionStarted | UiInputTextEvent::CompositionUpdated { .. } => {}
         }
     }
 
@@ -115,7 +115,7 @@ pub(super) fn apply_text_input_frame(
     // preedit owns the field, and the field cannot know that until it is
     // told.
     let composing =
-        state.text_field(focused).is_some_and(TextFieldState::is_composing) || !composition.preedit().is_empty();
+        state.text_field(focused).is_some_and(TextFieldState::is_composing) || !composition.preedit.is_empty();
     if !composing {
         if controls::field_variant::is_multiline(state.view(), focused)
             && (keys.up || keys.down)
@@ -144,11 +144,11 @@ pub(super) fn apply_text_input_frame(
 
 /// Hand the platform's composition state to the field, which is the only place
 /// a preedit is kept.
-fn sync_text_composition(state: &mut MountedUiInstance, focused: u32, composition: &WindowComposition) {
-    if !composition.is_active() || composition.preedit().is_empty() {
+fn sync_text_composition(state: &mut MountedUiInstance, focused: u32, composition: &UiInputComposition) {
+    if !composition.active || composition.preedit.is_empty() {
         clear_text_composition(state, focused);
         return;
     }
-    let next = TextComposition::new(composition.preedit().to_owned(), composition.selection());
+    let next = TextComposition::new(composition.preedit.clone(), composition.selection);
     apply_op(state, focused, TextFieldOp::Compose(Some(&next)));
 }

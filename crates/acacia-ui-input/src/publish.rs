@@ -12,39 +12,28 @@ use acacia_ui_api::{
     UiValueData,
 };
 
-use super::frame::PointerFrame;
 use super::*;
 
 /// The pointer facts one action reports: the identity, kind and pressure the
 /// window reported for this pointer, in logical window units.
-pub(super) fn pointer_facts(pointer: &PointerFrame, button: UiPointerButton, delta: [f32; 2]) -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: pointer.pointer,
-        pointer_type: pointer.pointer_type,
-        button,
-        buttons: pointer.buttons,
-        window_x: pointer.position[0],
-        window_y: pointer.position[1],
-        delta_x: delta[0],
-        delta_y: delta[1],
-        pressure: pointer.pressure,
-        click_count: 1,
-    }
+pub(super) fn pointer_facts(pointer: &UiInputPointerFrame, button: UiPointerButton, delta: [f32; 2]) -> UiPointerFacts {
+    pointer.facts(button, delta)
 }
 
 pub(super) fn keyboard_target(
     state: &MountedUiInstance,
-    keyboard: &super::frame::KeyboardFrame,
+    keyboard: &UiInputKeyStep,
 ) -> Option<(u32, UiActionModifiers)> {
     let row = state
         .focused_node
         .and_then(|node| state.collection_focus_at(node))
         .is_some_and(|focus| focus.local == 0);
-    let press = keyboard.chords.iter().find(|key| {
-        (key.modifiers == UiActionModifiers::EMPTY || row)
-            && !key.modifiers.contains(UiActionModifiers::ALT)
-            && (key.key.eq_ignore_ascii_case("Enter") || key.key.eq_ignore_ascii_case("Space"))
-    })?;
+    if !keyboard.submit_activate
+        || !(keyboard.modifiers == UiActionModifiers::EMPTY || row)
+        || keyboard.modifiers.contains(UiActionModifiers::ALT)
+    {
+        return None;
+    }
     let target = state.focused_node?;
     ((state.collection_focus_at(target).is_some()
         || state.table_column(target).is_some()
@@ -61,7 +50,7 @@ pub(super) fn keyboard_target(
         ))
         && !is_within_disabled_control(state.view(), target)
         && state.view().is_displayed(target))
-    .then_some((target, press.modifiers))
+    .then_some((target, keyboard.modifiers))
 }
 
 #[allow(clippy::too_many_arguments)]

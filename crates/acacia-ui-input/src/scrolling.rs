@@ -26,11 +26,11 @@ use acacia_window::WindowId;
 use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 
-use super::frame::{PointerFrame, PointerFrames};
 use super::popup::PopupStack;
 use super::scroll;
 use super::scroll::wheel::Reach;
 use super::{ControlKind, control_kind};
+use super::{UiInputPointerFrame, UiInputPointerStep, UiPanned};
 use acacia_ui_mount::systems::push_scroll;
 
 /// What the wheel moved on hosts the routing pass has not reached yet, by
@@ -38,19 +38,7 @@ use acacia_ui_mount::systems::push_scroll;
 /// its boxes took on its own turn.
 pub(super) type Carried = HashMap<acacia_core::Entity, Vec<(u32, [f32; 2])>>;
 
-/// What a canvas's touch pan did this frame.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Panned {
-    /// No pan is running: none was, one only began, or one was cancelled.
-    Nothing,
-    /// The pan's finger is down and did not move.
-    Resting,
-    /// The pan dragged the content of the element by the pixels, with
-    /// positive carrying it right and down.
-    Moved(u32, [f32; 2]),
-    /// The pan's finger lifted.
-    Lifted,
-}
+pub(super) type Panned = UiPanned;
 
 /// Where the primary pointer's wheel reports go: what they landed on, and
 /// then the element each host holds the canvas at, outwards. `bar` is the
@@ -131,12 +119,12 @@ impl<'a> Scrolling<'a> {
     /// `hosts` holds this canvas at, outwards.
     pub(super) fn aim(
         &self,
-        pointers: &PointerFrames,
+        pointers: &UiInputPointerStep,
         targets: &[Option<u32>],
         positions: &[Option<[f32; 2]>],
         hosts: &[Reach],
     ) -> Option<Aim> {
-        let index = pointers.primary_index();
+        let index = pointers.primary;
         let position = positions.get(index).copied().flatten()?;
         let (node, bar) = match self.bars.get(index).copied().flatten() {
             Some(hit) => (hit.node, Some(hit.axis)),
@@ -166,11 +154,11 @@ impl<'a> Scrolling<'a> {
         store: &mut UiDocumentStore,
         aim: Option<Aim>,
         carried: &mut Carried,
-        pointers: &PointerFrames,
+        pointers: &UiInputPointerStep,
         modifiers: UiActionModifiers,
         now: f64,
     ) -> bool {
-        let (Some(aim), false) = (aim, pointers.wheels().is_empty()) else {
+        let (Some(aim), false) = (aim, pointers.wheels.is_empty()) else {
             return false;
         };
         for host in &aim.reach[1..] {
@@ -180,7 +168,16 @@ impl<'a> Scrolling<'a> {
             }
         }
         let before = self.moved.len();
-        for &turn in pointers.wheels() {
+        for wheel in &pointers.wheels {
+            let turn = scroll::wheel::WheelTurn {
+                phase: match wheel.phase {
+                    super::UiInputWheelPhase::Started => acacia_window::WindowWheelPhase::Started,
+                    super::UiInputWheelPhase::Moved => acacia_window::WindowWheelPhase::Moved,
+                    super::UiInputWheelPhase::Ended => acacia_window::WindowWheelPhase::Ended,
+                    super::UiInputWheelPhase::Cancelled => acacia_window::WindowWheelPhase::Cancelled,
+                },
+                travel: wheel.travel,
+            };
             let swapped = wheel_axes(turn.travel, modifiers, cfg!(target_os = "macos"));
             let turned = scroll::wheel::turn(store, &aim.reach, aim.bar, turn, swapped, now);
             for (canvas, node, took) in turned {
@@ -208,7 +205,7 @@ impl<'a> Scrolling<'a> {
     pub(super) fn bar(
         &mut self,
         state: &mut MountedUiInstance,
-        pointer: &PointerFrame,
+        pointer: &UiInputPointerFrame,
         index: usize,
         position: Option<[f32; 2]>,
     ) {
@@ -257,7 +254,7 @@ impl<'a> Scrolling<'a> {
 
     /// Stop every box holding `over` where the wheel had it gliding, when the
     /// primary button presses there, the way a press stops Slint's Flickable.
-    pub(super) fn press(state: &mut MountedUiInstance, pointer: &PointerFrame, over: Option<u32>) {
+    pub(super) fn press(state: &mut MountedUiInstance, pointer: &UiInputPointerFrame, over: Option<u32>) {
         if let (Some(UiPointerButton::Primary), Some(over)) = (pointer.down, over) {
             scroll::wheel::stop(state, over);
         }

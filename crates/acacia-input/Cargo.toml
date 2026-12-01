@@ -29,6 +29,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-input-core = { path = "../acacia-input-core" }
 acacia-input-macros = { path = "../acacia-input-macros", optional = true }
+acacia-ui-api = { path = "../acacia-ui-api", default-features = false, features = ["ecs"] }
 tracing.workspace = true
 serde.workspace = true
 smallvec.workspace = true

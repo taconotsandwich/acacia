@@ -209,6 +209,7 @@ impl InputResource {
     #[cfg(feature = "action-maps")]
     pub fn set_gameplay_keys_blocked(&mut self, blocked: bool) {
         self.gameplay_keys_blocked = blocked;
+        self.sync_script_text_context();
     }
 
     /// Whether the keyboard drives no action; see [`Self::set_gameplay_keys_blocked`].
@@ -223,12 +224,63 @@ impl InputResource {
     /// unless this is set.
     pub fn set_text_input_claimed(&mut self, claimed: bool) {
         self.text_input_claimed = claimed;
+        #[cfg(feature = "action-maps")]
+        self.sync_script_text_context();
     }
 
     /// Whether a text session holds the game's text input; see
     /// [`Self::set_text_input_claimed`].
     pub fn text_input_claimed(&self) -> bool {
         self.text_input_claimed
+    }
+
+    #[cfg(feature = "action-maps")]
+    pub(crate) fn any_text_input_claimed(&self) -> bool {
+        self.text_input_claimed || self.primary().context_stack.any_text_input_claimed()
+    }
+
+    #[cfg(feature = "action-maps")]
+    pub(crate) fn raw_keyboard_has_primary_modifier(&self) -> bool {
+        [
+            "Keyboard/ControlLeft",
+            "Keyboard/ControlRight",
+            "Keyboard/MetaLeft",
+            "Keyboard/MetaRight",
+        ]
+        .iter()
+        .any(|path| {
+            self.interner
+                .lookup(path)
+                .is_some_and(|id| self.raw_state.keyboard.is_held(crate::ControlId(id)))
+        })
+    }
+
+    #[cfg(feature = "action-maps")]
+    fn sync_script_text_context(&mut self) {
+        use crate::context::{ContextPolicy, InputBlocking, InputContextDescriptor, SystemContextRole};
+        let blocks = self.gameplay_keys_blocked;
+        let text_input = self.text_input_claimed;
+        if blocks || text_input {
+            let _ = self.primary_mut().context_stack.upsert_system(
+                SystemContextRole::ScriptTextInput,
+                InputContextDescriptor {
+                    name: "script.text_input".to_owned(),
+                    priority: 190,
+                    map: "__script.text_input".to_owned(),
+                    blocking: InputBlocking::None,
+                },
+                ContextPolicy {
+                    blocks_keyboard: blocks,
+                    text_input,
+                    ..Default::default()
+                },
+            );
+        } else {
+            let _ = self
+                .primary_mut()
+                .context_stack
+                .remove_system(&SystemContextRole::ScriptTextInput);
+        }
     }
 
     #[cfg(feature = "action-maps")]
@@ -239,7 +291,6 @@ impl InputResource {
                 .physical
                 .iter()
                 .filter(|(id, _)| self.users.eligible(handle, *id) && self.binds(*id))
-                .filter(|(_, state)| !(self.gameplay_keys_blocked && state.layouts.contains("Keyboard")))
                 .map(|(id, state)| DeviceView {
                     key: crate::devices::SourceDevice {
                         id,

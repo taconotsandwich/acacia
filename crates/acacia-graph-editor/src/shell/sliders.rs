@@ -108,7 +108,6 @@ impl Sliders {
         &mut self,
         event: &UiActionEvent,
         session: &SessionHandle,
-        now: f64,
         snapshot: &UiPresentationSnapshot,
         items: &CollectionElements,
     ) -> Option<Result<(), String>> {
@@ -155,7 +154,7 @@ impl Sliders {
             .measure(snapshot, |id| items.get(&format!("graph-items/{}/{id}", active.key)));
         let effect = active
             .slider
-            .handle(event, &context(active.bound, &active.target.stamp()), now);
+            .handle(event, &context(active.bound, &active.target.stamp()));
         let Some(value) = effect.and_then(|effect| effect.commit) else {
             return Some(Ok(()));
         };

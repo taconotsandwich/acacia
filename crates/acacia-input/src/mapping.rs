@@ -274,7 +274,7 @@ pub use resolve::resolve_bindings;
 pub(crate) use resolve::resolve_bindings_for_maps;
 
 mod blocking;
-pub(crate) use blocking::{MapResolution, context_maps};
+pub(crate) use blocking::{MapResolution, context_maps, ui_keyboard_arbitration};
 pub(crate) mod source;
 
 mod control;

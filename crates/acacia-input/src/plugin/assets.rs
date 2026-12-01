@@ -71,6 +71,9 @@ impl InputResource {
             self.asset_maps.remove(&prepared.asset_id);
         }
         self.action_maps = prepared.action_maps;
+        if self.ui_port_installed {
+            crate::ui_actions::ensure_ui_action_map(&mut self.action_maps);
+        }
         self.users.update_authored_accessibility(prepared.accessibility_config);
     }
 }

@@ -50,11 +50,10 @@ impl Graph {
     pub(super) fn node_clicked(
         &mut self,
         node: String,
-        point: [f32; 2],
-        now: f64,
+        click_count: u32,
         session: &SessionHandle,
     ) -> Result<(), String> {
-        if !self.input.second_click(now, point) {
+        if click_count != 2 {
             return Ok(());
         }
         let target = node.clone();
@@ -66,3 +65,7 @@ impl Graph {
         entered.map_or(Ok(()), acacia_editor_ui::actions::result)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/shell_regions.rs"]
+mod tests;

@@ -1,7 +1,6 @@
 use std::fmt;
 
 use crate::hash::HashMap;
-#[cfg(feature = "action-maps")]
 use crate::hash::HashSet;
 
 #[cfg(feature = "action-maps")]
@@ -166,7 +165,7 @@ pub struct InputResource {
     published_action_frame: Option<u64>,
     #[cfg(feature = "action-maps")]
     rebind_suppression: crate::rebind::suppression::RebindSuppression,
-    physical: PhysicalDevices,
+    pub(crate) physical: PhysicalDevices,
     layouts: crate::layout::LayoutTable,
     #[cfg(feature = "action-maps")]
     pub action_maps: ActionMapSet,
@@ -177,7 +176,7 @@ pub struct InputResource {
     #[cfg(feature = "action-maps")]
     asset_maps: HashMap<String, ActionMapSet>,
     #[cfg(feature = "action-maps")]
-    users: UserRegistry,
+    pub(crate) users: UserRegistry,
     #[cfg(feature = "action-maps")]
     pub(crate) fixed_readers: crate::fixed::FixedReaders,
     #[cfg(feature = "action-maps")]
@@ -188,6 +187,15 @@ pub struct InputResource {
     /// Whether a text session holds the game's text input; injected text
     /// reaches the keyboard only while one does.
     text_input_claimed: bool,
+    pub gestures: std::sync::Arc<std::sync::Mutex<crate::gesture::GestureRecognizer>>,
+    pub(crate) multi_tap: crate::multi_tap::PointerMultiTapTracker,
+    pub(crate) ui_port_installed: bool,
+    #[cfg(feature = "action-maps")]
+    pub(crate) prev_ui_nav_direction: Option<acacia_ui_api::navigation::UiFocusDirection>,
+    #[cfg(not(feature = "action-maps"))]
+    pub(crate) fallback_cursor_contexts: Vec<crate::ui_port_sync::FallbackCursorEntry>,
+    pub(crate) known_cursor_windows: HashSet<u64>,
+    pub(crate) custom_cursor_images: bool,
     scratch: InputScratch,
 }
 
@@ -263,6 +271,15 @@ impl InputResource {
             #[cfg(feature = "action-maps")]
             gameplay_keys_blocked: false,
             text_input_claimed: false,
+            gestures: std::sync::Arc::new(std::sync::Mutex::new(crate::gesture::GestureRecognizer::new())),
+            multi_tap: crate::multi_tap::PointerMultiTapTracker::default(),
+            ui_port_installed: false,
+            #[cfg(feature = "action-maps")]
+            prev_ui_nav_direction: None,
+            #[cfg(not(feature = "action-maps"))]
+            fallback_cursor_contexts: Vec::new(),
+            known_cursor_windows: HashSet::default(),
+            custom_cursor_images: false,
             scratch: InputScratch::default(),
         }
     }
@@ -323,6 +340,9 @@ impl InputResource {
         self.users
             .update_config(prepared.log_capacity, prepared.accessibility_config);
         self.simulate_touch = prepared.simulate_touch;
+        if self.ui_port_installed {
+            crate::ui_actions::ensure_ui_action_map(&mut self.action_maps);
+        }
         self.refresh_user_schemes();
     }
 
@@ -380,11 +400,15 @@ use event_processing::{apply_detected_scheme, detect_scheme};
 // input_poll system
 // ---------------------------------------------------------------------------
 
+#[allow(clippy::too_many_arguments)]
 pub fn input_poll(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
     mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
-    time: acacia_ecs::system::param::Res<acacia_app::Time>,
-    cursor: Option<acacia_ecs::system::param::Res<crate::cursor::CursorState>>,
+    time: Option<acacia_ecs::system::param::Res<acacia_app::Time>>,
+    mut cursor: Option<acacia_ecs::system::param::ResMut<crate::cursor::CursorState>>,
+    pointer_caps: Option<acacia_ecs::system::param::Res<crate::pointer::PointerCapabilities>>,
+    feed: Option<acacia_ecs::system::param::Res<acacia_input_core::window_feed::WindowFramesFeed>>,
+    mut ui_port: Option<acacia_ecs::system::param::ResMut<acacia_ui_api::input_port::UiInputPort>>,
     mut engine_events: Option<acacia_ecs::system::param::ResMut<acacia_events::EngineEventQueue>>,
     (mut connected, mut disconnected): (EventWriter<DeviceConnectedEvent>, EventWriter<DeviceDisconnectedEvent>),
     #[cfg(feature = "action-maps")] (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
@@ -399,9 +423,26 @@ pub fn input_poll(
             input.add_provider(provider);
         }
     }
-    if let Err(error) = input.poll_tick(f64::from(time.delta_secs())) {
+    if ui_port.is_some() {
+        input.enable_ui_actions();
+    }
+    let delta = time.as_deref().map_or(0.0, |time| f64::from(time.delta_secs()));
+    if let Err(error) = input.poll_tick(delta) {
         tracing::warn!(?error, "Input poll rejected malformed input");
         return;
+    }
+    if let Some(caps) = pointer_caps {
+        input.custom_cursor_images = caps.custom_images;
+    }
+    if let Some(port) = ui_port.as_deref_mut() {
+        input.sync_ui_port(feed.as_deref(), port);
+    } else if let Some(feed) = feed.as_deref() {
+        for win in &feed.windows {
+            input.known_cursor_windows.insert(win.window);
+            if let Ok(mut rec) = input.gestures.lock() {
+                rec.recognize_gameplay(win.window, win.scale_factor, &win.pointers);
+            }
+        }
     }
     if let Some(queue) = engine_events.as_deref_mut() {
         input.publish_pending_engine_events(queue);
@@ -412,9 +453,13 @@ pub fn input_poll(
     for event in &input.pending_device_connected {
         connected.send_current(event.clone());
     }
-    if let Some(cursor) = cursor.filter(|cursor| !cursor.dirty) {
-        input.raw_state.mouse.locked = cursor.lock_mode != acacia_core::CursorLockMode::None;
-        input.raw_state.mouse.visible = cursor.visible;
+    if let Some(cursor) = cursor.as_deref_mut() {
+        let custom_images = input.custom_cursor_images;
+        input.resolve_window_cursors(cursor, custom_images);
+        if !cursor.dirty {
+            input.raw_state.mouse.locked = cursor.lock_mode != acacia_core::CursorLockMode::None;
+            input.raw_state.mouse.visible = cursor.visible;
+        }
     }
     #[cfg(feature = "action-maps")]
     {
@@ -488,6 +533,13 @@ impl Plugin for InputPlugin {
         app.register_settings::<crate::InputSettings>();
         if app.world.get_resource::<crate::cursor::CursorState>().is_none() {
             app.add_resource(crate::cursor::CursorState::new());
+        }
+        if app
+            .world
+            .get_resource::<acacia_input_core::window_feed::WindowFramesFeed>()
+            .is_none()
+        {
+            app.add_resource(acacia_input_core::window_feed::WindowFramesFeed::default());
         }
         app.add_event::<DeviceConnectedEvent>();
         app.add_event::<DeviceDisconnectedEvent>();

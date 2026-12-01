@@ -1,6 +1,5 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_ui_input::ui_input_system;
 use acacia_ui_mount::{UiDocumentStore, systems::*};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
@@ -89,7 +88,11 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
         }
         crate::input::report_frame(&mut world, &pending);
         ui_frame_context_system(&mut world);
-        ui_input_system(&mut world);
+        acacia_window::sync_window_input_feed(&mut world);
+        acacia_input::sync_world_ui_input_port(&mut world);
+        acacia_ui_input::ui_input_system(&mut world);
+        acacia_input::sync_world_ui_context_and_cursor(&mut world);
+        acacia_window::sync_input_cursor_commands(&mut world);
         inspect(&world, true).unwrap();
         assert!(
             resolve(

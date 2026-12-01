@@ -12,6 +12,8 @@ crate::abi_enum! {
         Touch = 1,
         /// A stylus or pen.
         Pen = 2,
+        /// A three-dimensional ray pointer targeting world-space or XR UI.
+        Ray = 3,
     }
 }
 
@@ -93,123 +95,6 @@ crate::abi_enum! {
         RowResize = 16,
         /// Hidden pointer.
         Hidden = 17,
-    }
-}
-
-#[cfg(feature = "window")]
-mod window_conversions {
-    use super::{UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerType};
-    use acacia_window::{CursorIcon, PointerButton, PointerButtons, PointerKind};
-
-    macro_rules! bidirectional_enum {
-        ($window:ty, $abi:ty, [$( $window_variant:ident => $abi_variant:ident ),+ $(,)?]) => {
-            impl From<$window> for $abi {
-                fn from(value: $window) -> Self {
-                    match value {
-                        $( <$window>::$window_variant => <$abi>::$abi_variant, )+
-                    }
-                }
-            }
-
-            impl From<$abi> for $window {
-                fn from(value: $abi) -> Self {
-                    match value {
-                        $( <$abi>::$abi_variant => <$window>::$window_variant, )+
-                    }
-                }
-            }
-        };
-    }
-
-    bidirectional_enum!(PointerKind, UiPointerType, [
-        Mouse => Mouse,
-        Touch => Touch,
-        Pen => Pen,
-    ]);
-
-    bidirectional_enum!(CursorIcon, UiCursorIcon, [
-        Default => Default,
-        Pointer => Pointer,
-        Text => Text,
-        Crosshair => Crosshair,
-        Move => Move,
-        Grab => Grab,
-        Grabbing => Grabbing,
-        NotAllowed => NotAllowed,
-        Wait => Wait,
-        Progress => Progress,
-        Help => Help,
-        EwResize => EwResize,
-        NsResize => NsResize,
-        NeswResize => NeswResize,
-        NwseResize => NwseResize,
-        ColResize => ColResize,
-        RowResize => RowResize,
-        Hidden => Hidden,
-    ]);
-
-    const BUTTON_PAIRS: [(PointerButton, UiPointerButton, UiPointerButtons); 5] = [
-        (PointerButton::Left, UiPointerButton::Primary, UiPointerButtons::PRIMARY),
-        (
-            PointerButton::Right,
-            UiPointerButton::Secondary,
-            UiPointerButtons::SECONDARY,
-        ),
-        (
-            PointerButton::Middle,
-            UiPointerButton::Auxiliary,
-            UiPointerButtons::AUXILIARY,
-        ),
-        (PointerButton::Back, UiPointerButton::Back, UiPointerButtons::BACK),
-        (
-            PointerButton::Forward,
-            UiPointerButton::Forward,
-            UiPointerButtons::FORWARD,
-        ),
-    ];
-
-    impl From<PointerButton> for UiPointerButton {
-        fn from(button: PointerButton) -> Self {
-            BUTTON_PAIRS
-                .iter()
-                .find_map(|&(window, abi, _)| (window == button).then_some(abi))
-                .unwrap_or(Self::None)
-        }
-    }
-
-    impl TryFrom<UiPointerButton> for PointerButton {
-        type Error = ();
-
-        fn try_from(button: UiPointerButton) -> Result<Self, Self::Error> {
-            BUTTON_PAIRS
-                .iter()
-                .find_map(|&(window, abi, _)| (abi == button).then_some(window))
-                .ok_or(())
-        }
-    }
-
-    impl From<PointerButtons> for UiPointerButtons {
-        fn from(buttons: PointerButtons) -> Self {
-            let mut out = Self::EMPTY;
-            for &(window, _, abi_mask) in &BUTTON_PAIRS {
-                if buttons.contains(window) {
-                    out = out.with(abi_mask);
-                }
-            }
-            out
-        }
-    }
-
-    impl From<UiPointerButtons> for PointerButtons {
-        fn from(buttons: UiPointerButtons) -> Self {
-            let mut out = Self::EMPTY;
-            for &(window, _, abi_mask) in &BUTTON_PAIRS {
-                if buttons.contains(abi_mask) {
-                    out.insert(window);
-                }
-            }
-            out
-        }
     }
 }
 

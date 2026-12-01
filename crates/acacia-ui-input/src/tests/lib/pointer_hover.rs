@@ -313,7 +313,7 @@ fn a_hover_change_restyles_only_what_a_rule_reads_it_for() {
 
     // The move onto the label is routed and looked at before styles resolve.
     drive_window_pointer(&mut world, [20.0, 10.0], &[]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     for node in [frame, panel, row, label] {
         assert!(holds(&world, entity, node, PseudoState::HOVER));
     }

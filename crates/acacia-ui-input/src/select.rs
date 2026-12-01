@@ -74,7 +74,7 @@ pub(super) fn keyboard(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
-    keyboard: &super::frame::KeyboardFrame,
+    keyboard: &UiInputKeyStep,
     now: f64,
 ) -> bool {
     let Some(select) = state
@@ -89,9 +89,12 @@ pub(super) fn keyboard(
     let Some(popup) = control::popup(state.view(), select) else {
         return false;
     };
-    let pressed = |key: &str| keyboard.chords.iter().any(|chord| chord.key.eq_ignore_ascii_case(key));
     let up = state.popups.is_open(popup);
-    if pressed("Tab") && up {
+    if matches!(
+        keyboard.navigation,
+        Some(UiFocusDirection::Next | UiFocusDirection::Previous)
+    ) && up
+    {
         manager::close(
             state,
             stream,
@@ -102,10 +105,10 @@ pub(super) fn keyboard(
         );
         return true;
     }
-    if pressed("Escape") {
+    if keyboard.cancel {
         return true;
     }
-    if pressed("Enter") || pressed("Space") {
+    if keyboard.submit_activate {
         if up {
             let active = state.nodes[select as usize].select.active.as_ref();
             let option = control::eligible(state.view(), select)
@@ -119,9 +122,10 @@ pub(super) fn keyboard(
         }
         return true;
     }
-    if keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::ALT)
-        && (pressed("ArrowDown") || pressed("ArrowUp"))
-    {
+    if matches!(
+        keyboard.alt_navigation,
+        Some(UiFocusDirection::Up | UiFocusDirection::Down)
+    ) {
         if !up {
             open(state, stream, canvas, select, keyboard.modifiers);
         }
@@ -139,13 +143,20 @@ pub(super) fn keyboard(
     let at = options
         .iter()
         .position(|&option| Some(&control::key(state.view(), option)) == active);
-    let mut next = if pressed("Home") {
+    let mut next = if keyboard.step == Some(UiInputStepOp::Home) {
         Some(0)
-    } else if pressed("End") {
+    } else if keyboard.step == Some(UiInputStepOp::End) {
         Some(options.len() - 1)
-    } else if pressed("ArrowDown") || pressed("ArrowRight") || pressed("PageDown") {
+    } else if keyboard.step == Some(UiInputStepOp::PageDecrement)
+        || matches!(
+            keyboard.navigation,
+            Some(UiFocusDirection::Down | UiFocusDirection::Right)
+        )
+    {
         Some(at.map_or(0, |at| (at + 1).min(options.len() - 1)))
-    } else if pressed("ArrowUp") || pressed("ArrowLeft") || pressed("PageUp") {
+    } else if keyboard.step == Some(UiInputStepOp::PageIncrement)
+        || matches!(keyboard.navigation, Some(UiFocusDirection::Up | UiFocusDirection::Left))
+    {
         Some(at.map_or(options.len() - 1, |at| at.saturating_sub(1)))
     } else {
         None
@@ -154,7 +165,7 @@ pub(super) fn keyboard(
         .text_events
         .iter()
         .filter_map(|event| match event {
-            acacia_window::WindowTextEvent::Committed(text) => Some(text.as_str()),
+            UiInputTextEvent::Committed(text) => Some(text.as_str()),
             _ => None,
         })
         .collect();

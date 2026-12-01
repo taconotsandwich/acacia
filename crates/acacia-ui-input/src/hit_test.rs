@@ -1,6 +1,7 @@
-use super::frame::PointerFrames;
 use super::*;
-use acacia_ui_mount::systems::hit_test::{canvas_pointer_position, walk_boxes_at, world_space_canvas_position};
+use acacia_ui_mount::systems::hit_test::{
+    canvas_pointer_position, walk_boxes_at, world_space_canvas_position, world_space_canvas_ray_position,
+};
 
 /// Whether a release at `canvas_position` lets go inside what `pressed` is
 /// part of, [`super::reduce::click_owner`], on the layout pointers are hit
@@ -15,14 +16,13 @@ pub(super) fn release_lands(state: &MountedUiInstance, pressed: u32, canvas_posi
 
 /// Where each pointer lands on every world-space canvas among `canvases`.
 ///
-/// A world-space canvas is placed in the scene rather than over the window, so
-/// a pointer reaches it by a raycast through the placement. The cast reads the
-/// world, so it is answered before the document store is borrowed out for the
-/// frame, and a canvas drawn over the window is absent from the answer.
+/// Pointers carrying an explicit 3D ray (`UiPointerType::Ray`) intersect the
+/// world-space canvas plane directly; desktop/screen pointers unproject from the
+/// active camera viewport.
 pub(super) fn world_space_pointer_positions(
     world: &World,
     frame_context: &UiFrameContext,
-    pointers: &PointerFrames,
+    pointers: &UiInputPointerStep,
     canvases: &[acacia_core::Entity],
 ) -> HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> {
     let mut positions: HashMap<acacia_core::Entity, Vec<Option<[f32; 2]>>> = HashMap::new();
@@ -33,19 +33,23 @@ pub(super) fn world_space_pointer_positions(
         let Some(state) = store.get(entity) else {
             continue;
         };
-        // A mounted canvas is placed wherever its element is, never in the
-        // scene.
         if state.render_mode != acacia_ui_mount::canvas::RenderMode::WorldSpace || state.mount.is_some() {
             continue;
         }
         positions.insert(
             entity,
             pointers
-                .all()
+                .all
                 .iter()
                 .map(|pointer| {
-                    world_space_canvas_position(world, state, pointer.position, &frame_context.window_sizes)
-                        .filter(|_| !pointer.away)
+                    if pointer.away {
+                        return None;
+                    }
+                    if let Some(ray) = pointer.ray {
+                        world_space_canvas_ray_position(world, state, ray.origin, ray.direction)
+                    } else {
+                        world_space_canvas_position(world, state, pointer.position, &frame_context.window_sizes)
+                    }
                 })
                 .collect(),
         );
@@ -54,13 +58,11 @@ pub(super) fn world_space_pointer_positions(
 }
 
 /// Where each pointer is in `state`'s canvas space, in the order the frame
-/// reports them, or `None` for one that is over nothing there. A world-space
-/// canvas reads the raycast `world_space` answered for it before the store was
-/// borrowed out; a canvas drawn over the window maps the window position.
+/// reports them, or `None` for one that is over nothing there.
 pub(super) fn canvas_pointer_positions(
     state: &MountedUiInstance,
     frame_context: &UiFrameContext,
-    pointers: &PointerFrames,
+    pointers: &UiInputPointerStep,
     world_space: Option<&[Option<[f32; 2]>]>,
 ) -> Vec<Option<[f32; 2]>> {
     if state.render_mode == acacia_ui_mount::canvas::RenderMode::WorldSpace {
@@ -68,9 +70,12 @@ pub(super) fn canvas_pointer_positions(
     }
     let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
     pointers
-        .all()
+        .all
         .iter()
         .map(|pointer| {
+            if pointer.away {
+                return None;
+            }
             canvas_pointer_position(
                 state,
                 pointer.position,
@@ -78,17 +83,12 @@ pub(super) fn canvas_pointer_positions(
                 frame_context.authoring_preview.as_ref(),
                 viewport,
             )
-            .filter(|_| !pointer.away)
         })
         .collect()
 }
 
 /// Whether `node` is still an element input may be addressed to: in the tree
 /// the interaction started on, and not inside a disabled control.
-///
-/// A pointer keeps driving one interaction across frames, and the document may
-/// change under it. This is what a retained interaction asks before it reports
-/// anything to the element it remembered.
 pub(super) fn node_accepts_input(state: &MountedUiInstance, node: u32) -> bool {
     (node as usize) < state.node_count() && !is_within_disabled_control(state.view(), node)
 }

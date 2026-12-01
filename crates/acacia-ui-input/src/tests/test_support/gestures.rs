@@ -2,7 +2,7 @@
 /// frame of its own so a test reads exactly what this frame decided.
 pub fn route_frame(world: &mut World) {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    ui_input_system(world);
+    step_ui_input(world);
 }
 
 pub(crate) fn gesture_canvas(surface_css: &str, inner_css: &str) -> (World, acacia_core::Entity) {

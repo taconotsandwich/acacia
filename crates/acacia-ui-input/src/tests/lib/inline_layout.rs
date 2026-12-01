@@ -20,7 +20,7 @@ fn mixed_inline_content_contributes_to_scroll_bounds() {
     let viewport = node_index(&world, entity, "#viewport");
 
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -20.0]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
 
     let state = canvas(&world, entity);
     assert!(state.nodes[viewport as usize].scroll_offset[1] > 0.0);

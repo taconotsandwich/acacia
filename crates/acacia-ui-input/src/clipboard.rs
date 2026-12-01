@@ -13,14 +13,6 @@ use acacia_ui_mount::canvas_state::UiPendingPaste;
 
 use super::*;
 
-/// The clipboard exchange one frame's keys asked for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum ClipboardIntent {
-    Copy,
-    Cut,
-    Paste,
-}
-
 /// Run this frame's clipboard exchange for `control`, reporting its new
 /// committed text when the exchange changed it.
 ///
@@ -31,7 +23,7 @@ pub(super) fn apply_clipboard_frame(
     state: &mut MountedUiInstance,
     control: u32,
     window: WindowId,
-    intent: Option<ClipboardIntent>,
+    intent: Option<UiInputClipboardIntent>,
     frames: Option<&mut WindowInputFrames>,
     commands: Option<&mut WindowCommands>,
 ) -> Option<String> {
@@ -52,21 +44,21 @@ pub(super) fn apply_clipboard_frame(
         .and_then(|pasted| exchange(state, control, ClipboardAction::Paste(&pasted)).1);
 
     match intent {
-        Some(ClipboardIntent::Copy) => {
+        Some(UiInputClipboardIntent::Copy) => {
             hand_over(state, control, ClipboardAction::Copy, window, frames, commands);
         }
-        Some(ClipboardIntent::Cut) => {
+        Some(UiInputClipboardIntent::Cut) => {
             if let Some(text) = hand_over(state, control, ClipboardAction::Cut, window, frames, commands) {
                 changed = Some(text);
             }
         }
         // A field that cannot be changed has nothing to ask the platform for,
         // so it never opens a request it would have to throw away.
-        Some(ClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
+        Some(UiInputClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
             let request = frames.read_clipboard_text(window, commands);
             state.pending_paste = Some(UiPendingPaste { control, request });
         }
-        Some(ClipboardIntent::Paste) | None => {}
+        Some(UiInputClipboardIntent::Paste) | None => {}
     }
     changed
 }

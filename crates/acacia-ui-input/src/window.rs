@@ -1,154 +1,52 @@
-//! What shape or picture a frame of routing leaves the window's pointer in.
+//! UI hover cursor request resolution for `acacia-input`'s cursor ownership.
 //!
-//! A cursor is one answer per window rather than per canvas: the canvases on
-//! the window are asked topmost first, the first one the pointer is bound to
-//! answers, and the window is asked for the shape or picture only when it
-//! differs from the one it holds --
-//! a window is told what to become, not told again every frame what it already
-//! is. Text input is the window's other per-frame answer and belongs to the
-//! field that has focus, so `text_edit::sync_window_text_input` states it.
+//! UI never writes directly to window cursor commands. Instead, hit-testing
+//! determines whether UI claims pointer cursor ownership (`owns_pointer`) and
+//! which cursor icon or cached image it requests on the UI context. Plain
+//! `cursor: auto` over non-splitter elements leaves `owns_pointer = false` so
+//! lower-priority contexts such as `ScriptCursor` (`Cursor.SetCursor`) remain
+//! active.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
+use acacia_ui_api::input::UiCursorIcon;
+use acacia_ui_api::input_port::UiCursorRequest;
 use acacia_ui_style::Cursor;
-use acacia_window::{CursorIcon, PointerCapabilities, WindowCommands, WindowCursorImage, WindowState, Windows};
+use acacia_window::WindowId;
 
 use super::*;
 
-/// What a window's pointer is asked to take: a shape, and a picture to draw
-/// instead wherever the picture can be drawn.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub(super) struct UiWindowCursor {
-    /// The shape, which is also what shows while the picture loads and
-    /// wherever it cannot be drawn.
-    pub(super) icon: CursorIcon,
-    pub(super) picture: Option<CursorPicture>,
+/// Maximum cursor image dimension permitted on a platform cursor.
+const MAX_CURSOR_SIZE: u32 = 256;
+
+/// Last UI hover cursor ownership/request per window so `LateUpdate` context
+/// refreshes preserve the settled hover cursor without re-hit-testing.
+#[derive(Default)]
+pub(super) struct UiReportedCursors {
+    windows: HashMap<WindowId, (bool, Option<UiCursorRequest>)>,
 }
 
-/// A picture `cursor` names: the catalog key it loads from and the pixel that
-/// points.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct CursorPicture {
-    key: String,
-    hotspot: [u16; 2],
-}
+impl acacia_ecs::Resource for UiReportedCursors {}
 
-/// What the pointer takes over `node`.
-///
-/// `cursor` inherits, so the element the pointer is on already carries the
-/// answer its ancestors gave it and nothing walks the tree again. A hotspot
-/// left unstated is the picture's top-left pixel.
-pub(super) fn window_cursor(state: &MountedUiInstance, node: u32) -> UiWindowCursor {
-    let cursor = &state.style(node).cursor;
-    let picture = match cursor {
-        Cursor::Image(image) => Some(CursorPicture {
-            key: image.url.clone(),
-            // Saturating: the parser admits no negative hotspot, and the
-            // window keeps one past the far edge on the picture.
-            hotspot: image.hotspot.map_or([0, 0], |[x, y]| [x as u16, y as u16]),
-        }),
-        _ => None,
-    };
-    UiWindowCursor {
-        icon: cursor_icon(state, node, cursor),
-        picture,
+impl UiReportedCursors {
+    pub(super) fn set(&mut self, window: WindowId, owns_pointer: bool, cursor: Option<UiCursorRequest>) {
+        self.windows.insert(window, (owns_pointer, cursor));
+    }
+
+    pub(super) fn get(&self, window: WindowId) -> (bool, Option<UiCursorRequest>) {
+        self.windows.get(&window).cloned().unwrap_or((false, None))
+    }
+
+    pub(super) fn retain_windows(&mut self, active: &[WindowId]) {
+        self.windows.retain(|window, _| active.contains(window));
     }
 }
 
-/// The shape `cursor` names over `node`.
-///
-/// `auto` is a preference not stated rather than a shape, so it reads as the
-/// platform's own pointer -- the same thing `default` names deliberately. A
-/// picture's shape is its fallback.
-fn cursor_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> CursorIcon {
-    match cursor {
-        Cursor::Auto
-            if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
-        {
-            if controls::split::axis(state.view(), node) == 0 {
-                CursorIcon::ColResize
-            } else {
-                CursorIcon::RowResize
-            }
-        }
-        Cursor::Auto | Cursor::Default => CursorIcon::Default,
-        Cursor::Pointer => CursorIcon::Pointer,
-        Cursor::Text => CursorIcon::Text,
-        Cursor::Crosshair => CursorIcon::Crosshair,
-        Cursor::Move => CursorIcon::Move,
-        Cursor::Grab => CursorIcon::Grab,
-        Cursor::Grabbing => CursorIcon::Grabbing,
-        Cursor::NotAllowed => CursorIcon::NotAllowed,
-        Cursor::Wait => CursorIcon::Wait,
-        Cursor::Progress => CursorIcon::Progress,
-        Cursor::Help => CursorIcon::Help,
-        Cursor::EwResize => CursorIcon::EwResize,
-        Cursor::NsResize => CursorIcon::NsResize,
-        Cursor::NeswResize => CursorIcon::NeswResize,
-        Cursor::NwseResize => CursorIcon::NwseResize,
-        Cursor::ColResize => CursorIcon::ColResize,
-        Cursor::RowResize => CursorIcon::RowResize,
-        Cursor::CursorNone => CursorIcon::Hidden,
-        Cursor::Image(image) => cursor_icon(state, node, &image.fallback),
-    }
-}
-
-/// Ask `window` for `cursor`, and only when that is news.
-///
-/// The picture is asked for once it has loaded and the window can draw it;
-/// until then, and wherever it never can, the window is asked for the shape.
-pub(super) fn sync_window_cursor(world: &mut World, window: WindowId, cursor: &UiWindowCursor) {
-    let picture = cursor
-        .picture
-        .as_ref()
-        .and_then(|picture| drawable_picture(world, picture));
-    let (icon, image) = current_cursor(world, window).unwrap_or_default();
-    let Some(commands) = world.get_resource_mut::<WindowCommands>() else {
-        return;
-    };
-    match picture {
-        Some(picture) if image.as_ref() != Some(&picture) => {
-            commands.set_cursor_image_for(window, picture);
-        }
-        Some(_) => {}
-        None if image.is_some() || icon != cursor.icon => {
-            commands.set_cursor_icon_for(window, cursor.icon);
-        }
-        None => {}
-    }
-}
-
-/// The picture as the window would draw it, or `None` while it has not
-/// loaded, where the window draws no pictures, and where it is not a picture
-/// a window can draw: RGBA8, at most [`WindowCursorImage::MAX_SIZE`] a side.
-fn drawable_picture(world: &mut World, picture: &CursorPicture) -> Option<WindowCursorImage> {
-    let drawn = world
-        .get_resource::<PointerCapabilities>()
-        .is_some_and(|capabilities| capabilities.custom_images);
-    if !drawn {
-        return None;
-    }
-    let texture = {
-        let server = world.get_resource::<AssetServer>()?;
-        server.load_key::<Texture>(&picture.key).ok()?.get()?
-    };
-    if world.get_resource::<UiCursorPictures>().is_none() {
-        world.insert_resource(UiCursorPictures::default());
-    }
-    let image = world
-        .resource_mut::<UiCursorPictures>()
-        .converted(&picture.key, texture)?;
-    WindowCursorImage::new(image.rgba, image.width, image.height, picture.hotspot)
-}
-
-/// Cursor pictures already converted for a window, by catalog key.
-///
-/// A picture is asked of the window every frame the pointer stays over it,
-/// and copying its pixels each time would cost more than the rest of the
-/// routing pass. A texture that reloads under the same key is converted again.
+/// Cursor pictures already converted for UI cursor requests, keyed by catalog
+/// asset path and deduplicated by `Arc::ptr_eq` on `Texture`.
 #[derive(Default)]
 pub(crate) struct UiCursorPictures {
     converted: HashMap<String, ConvertedPicture>,
@@ -156,58 +54,131 @@ pub(crate) struct UiCursorPictures {
 
 impl acacia_ecs::Resource for UiCursorPictures {}
 
-/// One texture as a cursor picture, or `None` where it cannot be one.
 struct ConvertedPicture {
     texture: Arc<Texture>,
-    image: Option<WindowCursorImage>,
+    rgba: Option<(Arc<[u8]>, u16, u16)>,
 }
 
 impl UiCursorPictures {
-    fn converted(&mut self, key: &str, texture: Arc<Texture>) -> Option<WindowCursorImage> {
-        if let Some(converted) = self.converted.get(key)
-            && Arc::ptr_eq(&converted.texture, &texture)
+    fn converted(&mut self, key: &str, texture: Arc<Texture>) -> Option<(Arc<[u8]>, u16, u16)> {
+        if let Some(cached) = self.converted.get(key)
+            && Arc::ptr_eq(&cached.texture, &texture)
         {
-            return converted.image.clone();
+            return cached.rgba.clone();
         }
-        let image = cursor_picture(&texture);
+        let rgba = convert_cursor_texture(&texture);
         self.converted.insert(
             key.to_owned(),
             ConvertedPicture {
                 texture,
-                image: image.clone(),
+                rgba: rgba.clone(),
             },
         );
-        image
+        rgba
     }
 }
 
-/// `texture` as a cursor picture, checked before its pixels are copied.
-fn cursor_picture(texture: &Texture) -> Option<WindowCursorImage> {
-    let max = u32::from(WindowCursorImage::MAX_SIZE);
-    if texture.format != ImageFormat::Rgba8 || texture.width > max || texture.height > max {
+fn convert_cursor_texture(texture: &Texture) -> Option<(Arc<[u8]>, u16, u16)> {
+    if texture.format != ImageFormat::Rgba8 || texture.width > MAX_CURSOR_SIZE || texture.height > MAX_CURSOR_SIZE {
         return None;
     }
-    WindowCursorImage::new(
-        texture.data.as_slice().into(),
-        texture.width as u16,
-        texture.height as u16,
-        [0, 0],
-    )
+    let width = u16::try_from(texture.width).ok()?;
+    let height = u16::try_from(texture.height).ok()?;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let expected_len = usize::from(width) * usize::from(height) * 4;
+    if texture.data.len() != expected_len {
+        return None;
+    }
+    Some((Arc::from(texture.data.as_slice()), width, height))
 }
 
-/// The shape and picture `window`'s pointer holds right now. `None` when the
-/// world knows of no such window, which is every headless test that never
-/// built one.
-fn current_cursor(world: &World, window: WindowId) -> Option<(CursorIcon, Option<WindowCursorImage>)> {
-    let held = |state: &WindowState| (state.cursor_icon, state.cursor_image.clone());
-    let windows = world.get_resource::<Windows>();
-    let known = windows.as_deref().and_then(|windows| windows.get(window)).map(held);
-    drop(windows);
-    if known.is_some() {
-        return known;
+/// Resolves `(owns_pointer, cursor_request)` for the topmost UI node bound to
+/// the pointer.
+pub(super) fn window_cursor_request(
+    world: &World,
+    state: &MountedUiInstance,
+    node: u32,
+) -> (bool, Option<UiCursorRequest>) {
+    let cursor = &state.style(node).cursor;
+    match cursor {
+        Cursor::Auto => {
+            if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) {
+                let icon = if controls::split::axis(state.view(), node) == 0 {
+                    UiCursorIcon::ColResize
+                } else {
+                    UiCursorIcon::RowResize
+                };
+                (true, Some(UiCursorRequest::Icon(icon)))
+            } else {
+                (false, None)
+            }
+        }
+        Cursor::Image(image) => {
+            let fallback = fallback_icon(state, node, &image.fallback);
+            let hotspot = image.hotspot.map_or([0, 0], |[x, y]| [x as u16, y as u16]);
+            if let Some((rgba, width, height)) = load_cursor_image(world, &image.url)
+                && hotspot[0] < width
+                && hotspot[1] < height
+            {
+                (
+                    true,
+                    Some(UiCursorRequest::Image {
+                        rgba,
+                        width,
+                        height,
+                        hotspot,
+                        fallback,
+                    }),
+                )
+            } else {
+                (true, Some(UiCursorRequest::Icon(fallback)))
+            }
+        }
+        other => (true, Some(UiCursorRequest::Icon(fallback_icon(state, node, other)))),
     }
-    let state = world.get_resource::<WindowState>();
-    let fallback = state.as_deref().filter(|state| state.id == window).map(held);
-    drop(state);
-    fallback
+}
+
+fn load_cursor_image(world: &World, key: &str) -> Option<(Arc<[u8]>, u16, u16)> {
+    let texture = {
+        let server = world.get_resource::<AssetServer>()?;
+        server.load_key::<Texture>(key).ok()?.get()?
+    };
+    let resources = world.resources();
+    let mut cache = resources.borrow_mut::<UiCursorPictures>()?;
+    cache.converted(key, texture)
+}
+
+fn fallback_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> UiCursorIcon {
+    match cursor {
+        Cursor::Auto
+            if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
+        {
+            if controls::split::axis(state.view(), node) == 0 {
+                UiCursorIcon::ColResize
+            } else {
+                UiCursorIcon::RowResize
+            }
+        }
+        Cursor::Auto | Cursor::Default => UiCursorIcon::Default,
+        Cursor::Pointer => UiCursorIcon::Pointer,
+        Cursor::Text => UiCursorIcon::Text,
+        Cursor::Crosshair => UiCursorIcon::Crosshair,
+        Cursor::Move => UiCursorIcon::Move,
+        Cursor::Grab => UiCursorIcon::Grab,
+        Cursor::Grabbing => UiCursorIcon::Grabbing,
+        Cursor::NotAllowed => UiCursorIcon::NotAllowed,
+        Cursor::Wait => UiCursorIcon::Wait,
+        Cursor::Progress => UiCursorIcon::Progress,
+        Cursor::Help => UiCursorIcon::Help,
+        Cursor::EwResize => UiCursorIcon::EwResize,
+        Cursor::NsResize => UiCursorIcon::NsResize,
+        Cursor::NeswResize => UiCursorIcon::NeswResize,
+        Cursor::NwseResize => UiCursorIcon::NwseResize,
+        Cursor::ColResize => UiCursorIcon::ColResize,
+        Cursor::RowResize => UiCursorIcon::RowResize,
+        Cursor::CursorNone => UiCursorIcon::Hidden,
+        Cursor::Image(image) => fallback_icon(state, node, &image.fallback),
+    }
 }

@@ -15,7 +15,6 @@
 
 use acacia_core::Entity;
 
-use super::frame::{PointerFrame, PointerFrames};
 use super::scroll::wheel::Reach;
 use super::*;
 use acacia_ui_mount::systems::hit_test::on_open_popup;
@@ -41,7 +40,7 @@ impl Pointing {
         world: &World,
         frame_context: &UiFrameContext,
         window: WindowId,
-        pointers: &PointerFrames,
+        pointers: &UiInputPointerStep,
         canvases: &[Entity],
     ) -> Self {
         let mut positions = world_space_pointer_positions(world, frame_context, pointers, canvases);
@@ -73,7 +72,7 @@ impl Pointing {
                     let read = canvas_pointer_positions(state, frame_context, pointers, None);
                     positions.insert(entity, read);
                 }
-                reading.reached.insert(entity, vec![true; pointers.all().len()]);
+                reading.reached.insert(entity, vec![true; pointers.all.len()]);
                 reading.roots.insert(entity, entity);
                 continue;
             }
@@ -126,7 +125,7 @@ struct Reading<'a> {
     store: &'a UiDocumentStore,
     captures: &'a UiPointerCapture,
     window: WindowId,
-    pointers: &'a PointerFrames,
+    pointers: &'a UiInputPointerStep,
     /// Which pointers reached each canvas, before any was taken from it.
     reached: HashMap<Entity, Vec<bool>>,
     /// The canvas the window holds at the end of each canvas's chain of hosts.
@@ -143,7 +142,7 @@ impl Reading<'_> {
     /// at.
     fn hosts(&self, positions: &HashMap<Entity, Vec<Option<[f32; 2]>>>) -> HashMap<Entity, Vec<Vec<Reach>>> {
         let mut hosts: HashMap<Entity, Vec<Vec<Reach>>> = HashMap::new();
-        let count = self.pointers.all().len();
+        let count = self.pointers.all.len();
         let limit = self.store.iter().count();
         for tops in self.tops.values() {
             for (index, top) in tops.iter().enumerate() {
@@ -201,7 +200,7 @@ impl Reading<'_> {
         entity: Entity,
         state: &MountedUiInstance,
     ) -> Vec<Option<[f32; 2]>> {
-        let count = self.pointers.all().len();
+        let count = self.pointers.all.len();
         let mut mine = vec![None; count];
         let mut reaches = vec![false; count];
         let Some(mount) = state.mount else {
@@ -217,7 +216,7 @@ impl Reading<'_> {
             let at_host = positions.get(&host).cloned().unwrap_or_default();
             let host_reached = self.reached.get(&host).cloned().unwrap_or_default();
             let tops = self.tops.entry(root).or_insert_with(|| vec![None; count]);
-            for (index, frame) in self.pointers.all().iter().enumerate() {
+            for (index, frame) in self.pointers.all.iter().enumerate() {
                 let Some(at) = at_host.get(index).copied().flatten() else {
                     continue;
                 };
@@ -276,7 +275,7 @@ impl Reading<'_> {
 fn holds(
     captures: &UiPointerCapture,
     window: WindowId,
-    frame: &PointerFrame,
+    frame: &UiInputPointerFrame,
     canvas: Entity,
     state: &MountedUiInstance,
 ) -> bool {

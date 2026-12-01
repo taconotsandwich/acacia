@@ -839,7 +839,6 @@ crates/acacia-ui-editor/src/tests/ui_document/html_spans/movement_duplication.rs
 crates/acacia-ui-editor/src/tests/ui_document/mod.rs	-	1
 crates/acacia-ui-editor/src/ui_document/templates.rs	-	7
 crates/acacia-ui-editor/tests/integration/hud_corpus_round_trip.rs	-	1
-crates/acacia-ui-input/src/field_input.rs	-	1
 crates/acacia-ui-input/src/tests/lib/cursor.rs	-	1
 crates/acacia-ui-input/src/tests/lib/drag.rs	-	2
 crates/acacia-ui-input/src/tests/lib/focus_navigation.rs	-	2

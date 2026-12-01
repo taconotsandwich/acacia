@@ -24,7 +24,11 @@ fn frame(world: &mut World, pending: &mut PendingInput) {
     crate::input::report_frame(world, pending);
     pending.finish_frame();
     ui_frame_context_system(world);
-    ui_input_system(world);
+    acacia_window::sync_window_input_feed(world);
+    acacia_input::sync_world_ui_input_port(world);
+    acacia_ui_input::ui_input_system(world);
+    acacia_input::sync_world_ui_context_and_cursor(world);
+    acacia_window::sync_input_cursor_commands(world);
 }
 
 fn window_action(

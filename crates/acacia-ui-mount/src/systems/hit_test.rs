@@ -321,20 +321,60 @@ pub fn world_space_canvas_position(
             let near = Vec3::new(near.x / near.w, near.y / near.w, near.z / near.w);
             let far = Vec3::new(far.x / far.w, far.y / far.w, far.z / far.w);
             let direction = far - near;
-            let plane_origin = canvas_world.transform_point3(Vec3::ZERO);
-            let plane_normal = canvas_world.transform_vector3(Vec3::Z).normalize_or_zero();
-            let denom = plane_normal.dot(direction);
-            if denom.abs() <= 1.0e-5 {
-                return None;
-            }
-            let t = (plane_origin - near).dot(plane_normal) / denom;
-            if t < 0.0 {
-                return None;
-            }
-            near + direction * t
+            return intersect_world_ray_canvas(canvas_world, world_to_canvas, near, direction);
         }
     };
 
+    let canvas_point = world_to_canvas.transform_point3(world_point);
+    Some([canvas_point.x, canvas_point.y])
+}
+
+/// Projects a 3D world-space pointer ray onto a world-space canvas plane.
+pub fn world_space_canvas_ray_position(
+    world: &World,
+    state: &MountedUiInstance,
+    origin: [f32; 3],
+    direction: [f32; 3],
+) -> Option<[f32; 2]> {
+    if state.render_mode != crate::canvas::RenderMode::WorldSpace || state.mount.is_some() {
+        return None;
+    }
+    let placement = state.world_placement?;
+    let view = acacia_ui_paint::current_ui_view_projection(world).unwrap_or(acacia_ui_paint::UiViewProjection {
+        space: UiViewSpace::World3D,
+        view_projection: Mat4::IDENTITY,
+        camera_rotation: glam::Quat::IDENTITY,
+    });
+    let canvas_world = acacia_ui_paint::ui_canvas_world_transform(world, placement, state.face_camera, &view)?;
+    let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
+    let world_to_canvas = canvas_to_world.inverse();
+    let dir = Vec3::from_array(direction);
+    if dir.length_squared() <= 1.0e-8 {
+        return None;
+    }
+    let point = intersect_world_ray_canvas(canvas_world, world_to_canvas, Vec3::from_array(origin), dir)?;
+    let width = state.world_size[0].max(0.0001) * state.pixels_per_unit.max(0.0001);
+    let height = state.world_size[1].max(0.0001) * state.pixels_per_unit.max(0.0001);
+    ((0.0..=width).contains(&point[0]) && (0.0..=height).contains(&point[1])).then_some(point)
+}
+
+fn intersect_world_ray_canvas(
+    canvas_world: Mat4,
+    world_to_canvas: Mat4,
+    origin: Vec3,
+    direction: Vec3,
+) -> Option<[f32; 2]> {
+    let plane_origin = canvas_world.transform_point3(Vec3::ZERO);
+    let plane_normal = canvas_world.transform_vector3(Vec3::Z).normalize_or_zero();
+    let denom = plane_normal.dot(direction);
+    if denom.abs() <= 1.0e-5 {
+        return None;
+    }
+    let t = (plane_origin - origin).dot(plane_normal) / denom;
+    if t < 0.0 {
+        return None;
+    }
+    let world_point = origin + direction * t;
     let canvas_point = world_to_canvas.transform_point3(world_point);
     Some([canvas_point.x, canvas_point.y])
 }
@@ -482,4 +522,66 @@ pub fn canvas_pointer_position(
         viewport_x * layout_width / viewport_width,
         viewport_y * layout_height / viewport_height,
     ])
+}
+
+#[cfg(test)]
+mod ray_tests {
+    use super::*;
+
+    #[test]
+    fn ray_intersection_maps_3d_ray_onto_world_space_canvas() {
+        let pixels_per_unit = 100.0_f32;
+        let world_width = 2.0_f32;
+        let world_height = 1.0_f32;
+        let canvas_world = Mat4::IDENTITY;
+        let local_from_px = Mat4::from_cols_array(&[
+            1.0 / pixels_per_unit,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1.0 / pixels_per_unit,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            -world_width * 0.5,
+            world_height * 0.5,
+            0.0,
+            1.0,
+        ]);
+        let world_to_canvas = (canvas_world * local_from_px).inverse();
+        let center = intersect_world_ray_canvas(
+            canvas_world,
+            world_to_canvas,
+            Vec3::new(0.0, 0.0, 2.0),
+            Vec3::new(0.0, 0.0, -1.0),
+        )
+        .expect("front-facing ray intersects plane");
+        assert!((center[0] - 100.0).abs() < 1e-4);
+        assert!((center[1] - 50.0).abs() < 1e-4);
+
+        let quadrant = intersect_world_ray_canvas(
+            canvas_world,
+            world_to_canvas,
+            Vec3::new(0.5, 0.25, 2.0),
+            Vec3::new(0.0, 0.0, -1.0),
+        )
+        .expect("offset ray intersects plane");
+        assert!((quadrant[0] - 150.0).abs() < 1e-4);
+        assert!((quadrant[1] - 25.0).abs() < 1e-4);
+
+        // Ray pointing away from plane returns None
+        assert!(
+            intersect_world_ray_canvas(
+                canvas_world,
+                world_to_canvas,
+                Vec3::new(0.0, 0.0, 2.0),
+                Vec3::new(0.0, 0.0, 1.0),
+            )
+            .is_none()
+        );
+    }
 }

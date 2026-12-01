@@ -14,7 +14,7 @@ use acacia_window::{TextInputClaim, TextInputOwner, WindowCommand, WindowCommand
 fn press_on_field_enables_text_input_before_update() {
     let (mut world, _entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
     drive_window_pointer(&mut world, IN_FIELD, &["LeftButton"]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert!(
         world.resource::<WindowState>().text_input_enabled,
         "the frame the field takes focus in reads the window taking text"
@@ -32,7 +32,7 @@ fn press_on_field_enables_text_input_before_update() {
 
     pointer_frame(&mut world, IN_FIELD, &[]);
     drive_window_pointer(&mut world, [20.0, 60.0], &["LeftButton"]);
-    ui_input_system(&mut world);
+    step_ui_input(&mut world);
     assert!(
         !world.resource::<WindowState>().text_input_enabled,
         "the frame focus leaves the field in reads the window taking no text"

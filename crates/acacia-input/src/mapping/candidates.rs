@@ -19,6 +19,9 @@ pub(super) struct ControlValues<'a> {
     pub devices: Option<&'a [DeviceView<'a>]>,
     pub interner: &'a ControlPathInterner,
     pub blocked: &'a HashSet<String>,
+    pub blocks_keyboard: bool,
+    pub block_text_edit_keys: bool,
+    pub allow_arrow_keys: bool,
 }
 
 #[derive(Clone)]
@@ -141,6 +144,41 @@ struct DeviceChoice<'a> {
 }
 
 impl ControlValues<'_> {
+    fn path_blocked_by_policy(&self, path: &str) -> bool {
+        if self.blocks_keyboard && crate::text_edit_keys::is_keyboard_control_path(path) {
+            return true;
+        }
+        if self.block_text_edit_keys
+            && !(self.allow_arrow_keys && crate::text_edit_keys::is_arrow_key_path(path))
+            && crate::text_edit_keys::is_non_rebindable_text_edit_key(path, false)
+        {
+            return true;
+        }
+        false
+    }
+
+    fn source_blocked_by_policy(&self, source: &BindingSource) -> bool {
+        if !self.block_text_edit_keys {
+            return false;
+        }
+        match source {
+            BindingSource::Composite(CompositeBinding::OneModifier { modifier, binding }) => {
+                crate::text_edit_keys::is_primary_modifier_path(modifier)
+                    && crate::text_edit_keys::is_non_rebindable_text_edit_key(binding, true)
+            }
+            BindingSource::Composite(CompositeBinding::TwoModifier {
+                modifier1,
+                modifier2,
+                binding,
+            }) => {
+                (crate::text_edit_keys::is_primary_modifier_path(modifier1)
+                    || crate::text_edit_keys::is_primary_modifier_path(modifier2))
+                    && crate::text_edit_keys::is_non_rebindable_text_edit_key(binding, true)
+            }
+            _ => false,
+        }
+    }
+
     pub fn unavailable(&self, source: &BindingSource) -> bool {
         self.inputs(source).is_empty()
     }
@@ -165,6 +203,11 @@ impl ControlValues<'_> {
             .cloned()
             .collect();
         let mut blocked = self.blocked.clone();
+        for path in values.keys() {
+            if self.path_blocked_by_policy(path) {
+                blocked.insert(path.clone());
+            }
+        }
         for assignment in devices {
             if let Some(paths) = self
                 .devices
@@ -247,7 +290,13 @@ impl ControlValues<'_> {
                         }
                     }
                 }
+                if self.source_blocked_by_policy(source) {
+                    return None;
+                }
                 for path in &paths {
+                    if self.path_blocked_by_policy(path) {
+                        input.blocked.insert((*path).to_owned());
+                    }
                     let choice = path.split_once('/').and_then(|(layout, _)| {
                         assignment
                             .iter()
@@ -275,6 +324,9 @@ impl ControlValues<'_> {
             .filter_map(|device| {
                 let path = device.state.usages.get(usage)?;
                 let (layout, _) = path.split_once('/')?;
+                if self.path_blocked_by_policy(path) {
+                    return None;
+                }
                 let mut blocked = self.blocked.clone();
                 if let Some(paths) = device.suppressed {
                     blocked.extend(paths.iter().cloned());

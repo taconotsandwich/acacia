@@ -9,5 +9,5 @@ pub fn text_event_frame(
             window_text(world, PRIMARY_WINDOW_ID, event);
         }
     }
-    ui_input_system(world);
+    step_ui_input(world);
 }

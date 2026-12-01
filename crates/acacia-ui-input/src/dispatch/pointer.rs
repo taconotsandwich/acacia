@@ -4,14 +4,14 @@
 
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
 
-use super::super::frame::{PointerFrame, RoutedFrame};
 use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed};
+use super::super::routing::RoutedFrame;
 use super::super::{field_input, reduce, split};
 use super::*;
 
 /// This canvas's primary pointer: the one the single-pointer route follows.
 pub(super) struct Primary {
-    pub(super) frame: PointerFrame,
+    pub(super) frame: UiInputPointerFrame,
     /// Where it is on this canvas, while it is on it.
     pub(super) position: Option<[f32; 2]>,
     /// The element it is over.
@@ -61,7 +61,7 @@ pub(super) fn cross(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
-    pointer: &PointerFrame,
+    pointer: &UiInputPointerFrame,
     hovering: Option<u32>,
 ) {
     if state.hovered_node == hovering {
@@ -262,7 +262,7 @@ pub(super) fn release(
     let lands = primary
         .position
         .is_some_and(|point| release_lands(state, target, point));
-    if !lands || pointer.pointer_type != UiPointerType::Mouse || dragged {
+    if !lands || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray) || dragged {
         return;
     }
     let key = UiEventId::Click.at(UiEventPhase::End);

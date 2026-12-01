@@ -66,7 +66,7 @@ impl MountedUiInstance {
         } {
             self.drag = DragState::Resting;
         }
-        self.gestures.forget_nodes(holds);
+        self.forgotten_gesture_nodes.extend(item.root..item.root + item.length);
         for node in item.root..item.root + item.length {
             self.structural_readers.input_changed(node);
             self.structural_readers.selection_changed(node);
