@@ -31,9 +31,9 @@ pub fn emit_csharp_component_descriptor_keys() -> String {
     out.push_str("namespace Acacia.Shared\n{\n");
     out.push_str("    internal static class ComponentDescriptorKeys\n    {\n");
     out.push_str("        internal static string DescriptorKeyForComponent(string name, bool isEngineComponent) =>\n");
-    out.push_str(
-        "            isEngineComponent ? DefaultDescriptorKeyForComponent(name) : FallbackDescriptorKeyForComponent(name);\n\n",
-    );
+    out.push_str("            isEngineComponent\n");
+    out.push_str("                ? DefaultDescriptorKeyForComponent(name)\n");
+    out.push_str("                : FallbackDescriptorKeyForComponent(name);\n\n");
     out.push_str("        internal static string FallbackDescriptorKeyForComponent(string name) =>\n");
     out.push_str("            name.Contains(\"://\") ||\n");
     out.push_str("                name.StartsWith(\"acacia.\", global::System.StringComparison.Ordinal)\n");

@@ -105,7 +105,9 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             {
                 Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
                 int cap = Math.Min(k, results.Length);
-                Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
+                Span<FfiNearestResult> scratch = cap <= 32
+                    ? stackalloc FfiNearestResult[cap]
+                    : new FfiNearestResult[cap];
                 fixed (FfiNearestResult* p = scratch)
                 {
                     int written = NativeMethods.acacia_collections_kd_tree_k_nearest(
@@ -138,7 +140,9 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             {
                 Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
                 int cap = results.Length;
-                Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
+                Span<FfiNearestResult> scratch = cap <= 32
+                    ? stackalloc FfiNearestResult[cap]
+                    : new FfiNearestResult[cap];
                 fixed (FfiNearestResult* p = scratch)
                 {
                     int written = NativeMethods.acacia_collections_kd_tree_within_radius(

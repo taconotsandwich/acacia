@@ -7,7 +7,9 @@ namespace Acacia.Shared
     internal static class ComponentDescriptorKeys
     {
         internal static string DescriptorKeyForComponent(string name, bool isEngineComponent) =>
-            isEngineComponent ? DefaultDescriptorKeyForComponent(name) : FallbackDescriptorKeyForComponent(name);
+            isEngineComponent
+                ? DefaultDescriptorKeyForComponent(name)
+                : FallbackDescriptorKeyForComponent(name);
 
         internal static string FallbackDescriptorKeyForComponent(string name) =>
             name.Contains("://") ||

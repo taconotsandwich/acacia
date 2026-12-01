@@ -121,7 +121,8 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
             {
                 Canvas = canvas;
                 Cursor = null;
-                Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
+                Gui.Present(
+                    new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
             }
 
             var actions = EditorActionReads.Unread(

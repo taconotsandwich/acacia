@@ -136,11 +136,15 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
 
     /// <summary>Rebuild the octree from the current live element set. Invalidates outstanding handles.</summary>
     public void Rebuild() =>
-        _handle.WithHandle(nameof(SpatialMap<T>), static raw => NativeMethods.acacia_collections_spatial_map_rebuild(raw));
+        _handle.WithHandle(
+            nameof(SpatialMap<T>),
+            static raw => NativeMethods.acacia_collections_spatial_map_rebuild(raw));
 
     /// <summary>Remove all elements.</summary>
     public void Clear() =>
-        _handle.WithHandle(nameof(SpatialMap<T>), static raw => NativeMethods.acacia_collections_spatial_map_clear(raw));
+        _handle.WithHandle(
+            nameof(SpatialMap<T>),
+            static raw => NativeMethods.acacia_collections_spatial_map_clear(raw));
 
     /// <summary>Number of elements currently stored.</summary>
     public int Count =>
