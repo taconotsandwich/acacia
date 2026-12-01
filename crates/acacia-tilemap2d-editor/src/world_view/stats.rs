@@ -2,14 +2,14 @@
 
 use acacia_app::App;
 use acacia_core::Resource;
-use acacia_ecs::{IncludeInactive, Phase, World};
+use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, install_2d_output_counters,
+    tally_world_view_asset_handle,
 };
 use acacia_gpu::TextureStore;
 use acacia_loader::AssetServer;
-use acacia_render::RenderOutputPreparers;
 use acacia_render2d::camera_selection::{Render2DView, render2d_view};
 use acacia_tilemap::{Tilemap2D, TilemapPreparedFrame, TilemapRenderResources, Tileset};
 
@@ -38,11 +38,7 @@ impl TileOutputCounters {
 /// Install after the render plugins: their output preparation must finish
 /// before the counters sample the buffers that output will draw.
 fn install(app: &mut App) {
-    app.add_resource(TileOutputCounters::default());
-    app.add_exclusive_system(Phase::PreRender, reset);
-    let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
-    preparers.register(&["acacia::sprites", "acacia::world_sprites"], collect);
-    app.world.insert_resource(preparers);
+    install_2d_output_counters::<TileOutputCounters>(app, reset, collect);
 }
 
 fn reset(world: &mut World) {
@@ -114,22 +110,12 @@ impl WorldViewExtension for TileStats {
         let server = world.get_resource::<AssetServer>();
         world.for_each_instance::<Tilemap2D>(IncludeInactive, |_, tilemap| {
             stats.tilemaps += 1;
-            let tileset_id = tilemap.tileset().id();
-            if server
-                .as_ref()
-                .is_some_and(|server| server.has_catalog_entry(tileset_id))
-            {
-                stats.tile_catalog_hits += 1;
-            }
-            let loaded = tilemap.tileset().get().is_some()
-                || server
-                    .as_ref()
-                    .and_then(|server| server.get_handle::<Tileset>(tileset_id))
-                    .and_then(|handle| handle.get())
-                    .is_some();
-            if loaded {
-                stats.tile_loaded += 1;
-            }
+            tally_world_view_asset_handle::<Tileset>(
+                server.as_deref(),
+                tilemap.tileset(),
+                &mut stats.tile_catalog_hits,
+                &mut stats.tile_loaded,
+            );
         });
         if let Some(counters) = world.get_resource::<TileOutputCounters>() {
             counters.apply(stats);

@@ -2161,6 +2161,8 @@ name = "acacia-editor-cdylib"
 version = "0.1.0"
 dependencies = [
  "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-ffi-abi",
  "acacia-terrain-editor",
  "acacia-tilemap-editor",
 ]

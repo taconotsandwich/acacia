@@ -14,7 +14,7 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     document: include_str!("curve_controls/Curve.html"),
     managed_source: "",
     rust_source: include_str!("curve_controls/curve_window.rs"),
-    rust_dependencies: &["acacia-animation3d", "acacia-ui-style"],
+    rust_dependencies: &["acacia-curve", "acacia-ui-style"],
 };
 
 const POINT: &str = "curve-point-1";

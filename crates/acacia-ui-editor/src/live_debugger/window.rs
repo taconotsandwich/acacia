@@ -4,9 +4,11 @@
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::{
-    BindingWrite, CollectionField, CollectionKey, CollectionRecord, EditorContext, EditorGui, EditorWindow,
-    EditorWindows, UiAction, WindowHandle, editor_window,
-    ui::{UiActionPayloadData, UiCollectionKeyKind, UiEventId, UiEventPhase, UiPropertyId, UiValueData},
+    EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
+    ui::{
+        UiActionPayloadData, UiCollectionKeyKind, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
+        presentation::{UiActionEvent, UiBindingWrite, UiCollectionField, UiCollectionKey, UiCollectionRecord},
+    },
 };
 
 use super::model::UiLiveDebuggerModel;
@@ -140,21 +142,21 @@ impl UiLiveDebuggerWindow {
         }
 
         presentation.apply_bindings(&[
-            BindingWrite::new("ui_debug_status", self.model.status()),
-            BindingWrite::new("ui_debug_canvas_label", self.model.canvas_label()),
-            BindingWrite::new("ui_debug_canvas_info", self.model.canvas_info()),
-            BindingWrite::new("ui_debug_include_hidden", self.model.include_hidden()),
-            BindingWrite::new("ui_debug_show_initial", self.model.show_initial_styles()),
-            BindingWrite::new("ui_debug_style_filter", self.model.style_filter()),
-            BindingWrite::new("ui_debug_selected_title", selected.title.as_str()),
-            BindingWrite::new("ui_debug_layout_rect", selected.layout_rect.as_str()),
-            BindingWrite::new("ui_debug_content_rect", selected.content_rect.as_str()),
-            BindingWrite::new("ui_debug_clip_rect", selected.clip_rect.as_str()),
-            BindingWrite::new("ui_debug_flags", selected.flags.as_str()),
-            BindingWrite::new("ui_debug_text_preview", selected.text_preview.as_str()),
+            UiBindingWrite::new("ui_debug_status", self.model.status()),
+            UiBindingWrite::new("ui_debug_canvas_label", self.model.canvas_label()),
+            UiBindingWrite::new("ui_debug_canvas_info", self.model.canvas_info()),
+            UiBindingWrite::new("ui_debug_include_hidden", self.model.include_hidden()),
+            UiBindingWrite::new("ui_debug_show_initial", self.model.show_initial_styles()),
+            UiBindingWrite::new("ui_debug_style_filter", self.model.style_filter()),
+            UiBindingWrite::new("ui_debug_selected_title", selected.title.as_str()),
+            UiBindingWrite::new("ui_debug_layout_rect", selected.layout_rect.as_str()),
+            UiBindingWrite::new("ui_debug_content_rect", selected.content_rect.as_str()),
+            UiBindingWrite::new("ui_debug_clip_rect", selected.clip_rect.as_str()),
+            UiBindingWrite::new("ui_debug_flags", selected.flags.as_str()),
+            UiBindingWrite::new("ui_debug_text_preview", selected.text_preview.as_str()),
         ])?;
 
-        let element_records: Vec<CollectionRecord> = self
+        let element_records: Vec<UiCollectionRecord> = self
             .model
             .tree_rows()
             .iter()
@@ -165,30 +167,30 @@ impl UiLiveDebuggerWindow {
                     (false, true) => "hidden-node",
                     (false, false) => "",
                 };
-                CollectionRecord::new(
-                    CollectionKey::Integer(i64::from(row.node_index)),
+                UiCollectionRecord::new(
+                    UiCollectionKey::Integer(i64::from(row.node_index)),
                     vec![
-                        CollectionField::new("label", row.label.as_str()),
-                        CollectionField::new("flags", row.flags.as_str()),
-                        CollectionField::new("state", state),
+                        UiCollectionField::new("label", row.label.as_str()),
+                        UiCollectionField::new("flags", row.flags.as_str()),
+                        UiCollectionField::new("state", state),
                     ],
                 )
             })
             .collect();
         presentation.replace_collection("ui-debug-elements", &element_records)?;
 
-        let style_records: Vec<CollectionRecord> = self
+        let style_records: Vec<UiCollectionRecord> = self
             .model
             .style_rows()
             .iter()
             .map(|row| {
                 let kind = if row.non_initial { "non-initial" } else { "initial" };
-                CollectionRecord::new(
-                    CollectionKey::Text(row.property.clone()),
+                UiCollectionRecord::new(
+                    UiCollectionKey::Text(row.property.clone()),
                     vec![
-                        CollectionField::new("property", row.property.as_str()),
-                        CollectionField::new("value", row.value.as_str()),
-                        CollectionField::new("kind", kind),
+                        UiCollectionField::new("property", row.property.as_str()),
+                        UiCollectionField::new("value", row.value.as_str()),
+                        UiCollectionField::new("kind", kind),
                     ],
                 )
             })
@@ -201,11 +203,11 @@ impl UiLiveDebuggerWindow {
     }
 }
 
-fn is_click(action: &UiAction<'_>) -> bool {
+fn is_click(action: &UiActionEvent<'_>) -> bool {
     action.event.what() == (UiEventId::Click, UiEventPhase::End)
 }
 
-fn read_action_text(action: &UiAction<'_>) -> Result<Option<String>, String> {
+fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String> {
     if action.event.changed() != Some(UiPropertyId::TEXT) {
         return Ok(None);
     }

@@ -112,21 +112,9 @@ fn dispatch_live(
 ) -> Option<EditorHostResponse> {
     let operation = Tilemap3DRoute::from_operation(route.operation)?;
     match operation {
-        Tilemap3DRoute::BrushChanged => {
-            services.raise_event(BRUSH_CHANGED);
-            services.request_viewport_frame();
-            Some(EditorHostResponse::success(None))
-        }
+        Tilemap3DRoute::BrushChanged => Some(services.notify_tool_event(BRUSH_CHANGED, true)),
         Tilemap3DRoute::BrushGetState | Tilemap3DRoute::BrushSetState => {
-            Some(match services.managed_tool_query(BRUSH, request) {
-                Ok(value) => {
-                    if operation == Tilemap3DRoute::BrushSetState {
-                        services.request_viewport_frame();
-                    }
-                    EditorHostResponse::success(Some(value))
-                }
-                Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
-            })
+            Some(services.query_managed_tool(BRUSH, request, operation == Tilemap3DRoute::BrushSetState))
         }
         Tilemap3DRoute::TileDataQuery
         | Tilemap3DRoute::ResolveTileDataPath

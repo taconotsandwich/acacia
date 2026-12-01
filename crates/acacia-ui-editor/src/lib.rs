@@ -42,12 +42,9 @@ pub fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 #[cfg(all(test, feature = "host"))]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        register(&mut registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|_registry| {
+        register(_registry);
         #[cfg(feature = "shell")]
-        acacia_editor_ui::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+        acacia_editor_ui::register(_registry);
     });
 }

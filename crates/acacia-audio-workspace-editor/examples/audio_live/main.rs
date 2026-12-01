@@ -292,22 +292,19 @@ fn initialize_editor_registry() {
 
 #[cfg(not(test))]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        acacia_editor_app::register(&mut registry);
-        acacia_editor_ui::register(&mut registry);
-        acacia_audio_workspace_editor::register(&mut registry);
-        acacia_audio_authoring_editor::register(&mut registry);
-        acacia_audio_media_editor::register(&mut registry);
-        acacia_audio_mixer_editor::register(&mut registry);
-        acacia_audio_monitor_editor::register(&mut registry);
-        acacia_audio_session_editor::register(&mut registry);
-        acacia_audio_spatial_editor::register(&mut registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|_registry| {
+        acacia_editor_app::register(_registry);
+        acacia_editor_ui::register(_registry);
+        acacia_audio_workspace_editor::register(_registry);
+        acacia_audio_authoring_editor::register(_registry);
+        acacia_audio_media_editor::register(_registry);
+        acacia_audio_mixer_editor::register(_registry);
+        acacia_audio_monitor_editor::register(_registry);
+        acacia_audio_session_editor::register(_registry);
+        acacia_audio_spatial_editor::register(_registry);
         #[cfg(feature = "graph")]
-        acacia_graph_editor::register(&mut registry);
+        acacia_graph_editor::register(_registry);
         #[cfg(feature = "timeline")]
-        acacia_timeline_editor::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+        acacia_timeline_editor::register(_registry);
     });
 }

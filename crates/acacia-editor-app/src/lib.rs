@@ -133,12 +133,9 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
 }
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        register(&mut registry);
-        package_editors::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        register(registry);
+        package_editors::register(registry);
     });
 }
 

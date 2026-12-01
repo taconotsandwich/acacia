@@ -11,3 +11,10 @@ fn entries_keep_their_types_and_insertion_order() {
     assert_eq!(registry.entries::<u32>(), [7]);
     assert!(registry.entries::<i32>().is_empty());
 }
+
+#[test]
+fn ensure_editor_registry_with_is_idempotent() {
+    super::ensure_editor_registry_with(|_| {});
+    super::ensure_editor_registry_with(|_| {});
+    let _ = super::editor_registry();
+}

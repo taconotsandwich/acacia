@@ -7,23 +7,17 @@ use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, preload_world_view_assets,
+    push_world_view_asset_id,
 };
-use acacia_loader::AssetServer;
 use acacia_tilemap::{TileData, Tilemap2D, Tileset};
 
 fn tile_refs(world: &World) -> (HashSet<AssetId>, HashSet<AssetId>) {
     let mut tilesets = HashSet::new();
     let mut tile_data = HashSet::new();
     world.for_each_instance::<Tilemap2D>(IncludeInactive, |_, tilemap| {
-        for (ids, id) in [
-            (&mut tilesets, tilemap.tileset().id()),
-            (&mut tile_data, tilemap.tile_data().id()),
-        ] {
-            if id != AssetId::NIL {
-                ids.insert(id);
-            }
-        }
+        push_world_view_asset_id(&mut tilesets, tilemap.tileset().id());
+        push_world_view_asset_id(&mut tile_data, tilemap.tile_data().id());
     });
     (tilesets, tile_data)
 }
@@ -35,15 +29,9 @@ struct TileAssets;
 
 impl WorldViewExtension for TileAssets {
     fn preload_assets(&self, world: &World) {
-        if let Some(server) = world.get_resource::<AssetServer>() {
-            let (tilesets, tile_data) = tile_refs(world);
-            for id in tilesets {
-                server.load::<Tileset>(id);
-            }
-            for id in tile_data {
-                server.load::<TileData>(id);
-            }
-        }
+        let (tilesets, tile_data) = tile_refs(world);
+        preload_world_view_assets::<Tileset>(world, tilesets);
+        preload_world_view_assets::<TileData>(world, tile_data);
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
@@ -53,13 +41,8 @@ impl WorldViewExtension for TileAssets {
             tile_data: tile_data.len(),
             ..Default::default()
         };
-        match world.get_resource::<AssetServer>() {
-            Some(server) => {
-                status.count_handles::<Tileset>(&server, &tilesets);
-                status.count_handles::<TileData>(&server, &tile_data);
-            }
-            None => status.missing += tilesets.len() + tile_data.len(),
-        }
+        status.count_handles_or_missing::<Tileset>(world, &tilesets);
+        status.count_handles_or_missing::<TileData>(world, &tile_data);
         status
     }
 

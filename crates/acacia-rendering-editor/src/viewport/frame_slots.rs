@@ -13,8 +13,6 @@ use acacia_editor::play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_gpu::api::Texture;
 use acacia_gpu::{GpuDevice, GpuError, TextureConsumer, TextureProducer, texture_exchange_over};
-use acacia_rhi::TextureDescriptor;
-use acacia_rhi::TextureDimension;
 
 use super::ViewportRenderer;
 
@@ -45,7 +43,8 @@ impl fmt::Debug for GameViewFrameSlots {
 
 impl FrameSlotExporter for GameViewFrameSlots {
     fn export(&self, frame: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String> {
-        let descriptor = slot_descriptor(frame);
+        let descriptor =
+            crate::frame_slots::slot_descriptor(frame.texture_size(), frame.texture_format(), FRAME_SLOT_USAGE);
         let mut textures = Vec::with_capacity(FRAME_RING_SLOTS);
         let mut memories = Vec::with_capacity(FRAME_RING_SLOTS);
         for _ in 0..FRAME_RING_SLOTS {
@@ -89,18 +88,6 @@ impl ExportedSlots {
             .find(|textures| textures.descriptor == descriptor)
             .cloned()
     }
-}
-
-/// The texture behind each slot of a `width` x `height` ring on the GPU. The
-/// session imports the memory with the same.
-fn slot_descriptor(descriptor: FrameDescriptor) -> TextureDescriptor {
-    TextureDescriptor::new(
-        descriptor.texture_size(),
-        TextureDimension::D2,
-        descriptor.texture_format(),
-        FRAME_SLOT_USAGE,
-    )
-    .with_label("play frame slot")
 }
 
 /// The textures behind the slots of one ring, in slot order, as

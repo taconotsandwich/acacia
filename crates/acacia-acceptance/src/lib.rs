@@ -194,24 +194,16 @@ fn initialize_editor_registry_for_default() {
 
 #[cfg(not(test))]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        linked_packages::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(linked_packages::register);
 }
 
 #[cfg(test)]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
+    acacia_editor_protocol::ensure_editor_registry_with(|_registry| {
         #[cfg(feature = "acacia-input")]
-        acacia_input_editor::register(&mut registry);
+        acacia_input_editor::register(_registry);
         #[cfg(feature = "acacia-window")]
-        acacia_window_editor::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+        acacia_window_editor::register(_registry);
     });
 }
 

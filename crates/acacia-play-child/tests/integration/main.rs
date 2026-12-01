@@ -6,10 +6,7 @@ use acacia_editor_play::{PlayChild, PlayModeBackend};
 use acacia_project::{manifest::ProjectManifest, native_plugins::build_runtime_plugins};
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
 
 mod behavior_inspection;

@@ -14,14 +14,11 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}
 
 #[cfg(all(test, feature = "shell"))]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        acacia_audio_authoring_editor::register(&mut registry);
-        acacia_audio_media_editor::register(&mut registry);
-        acacia_audio_mixer_editor::register(&mut registry);
-        acacia_audio_session_editor::register(&mut registry);
-        acacia_audio_spatial_editor::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        acacia_audio_authoring_editor::register(registry);
+        acacia_audio_media_editor::register(registry);
+        acacia_audio_mixer_editor::register(registry);
+        acacia_audio_session_editor::register(registry);
+        acacia_audio_spatial_editor::register(registry);
     });
 }

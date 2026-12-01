@@ -44,6 +44,16 @@ pub fn install_editor_registry(registry: EditorRegistry) {
     );
 }
 
+/// Install an [`EditorRegistry`] built by `build` once per process if none is
+/// installed yet.
+pub fn ensure_editor_registry_with(build: impl FnOnce(&mut EditorRegistry)) {
+    EDITOR_REGISTRY.get_or_init(|| {
+        let mut registry = EditorRegistry::default();
+        build(&mut registry);
+        registry
+    });
+}
+
 pub fn editor_registry() -> &'static EditorRegistry {
     EDITOR_REGISTRY.get().expect("editor registry is not installed")
 }
@@ -328,9 +338,5 @@ pub mod agentic;
 
 #[cfg(test)]
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let registry = EditorRegistry::default();
-        install_editor_registry(registry);
-    });
+    ensure_editor_registry_with(|_| {});
 }

@@ -112,7 +112,7 @@ pub(super) fn read_payload(record: &InspectionRecord) -> Capture {
 pub(super) fn serve_child(wire: impl Write) {
     // The child serves only the fixture's own provider, so an empty registry does,
     // as the benchmark executable and as the unit-test helper alike.
-    acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
     let mut backend = RuntimePlayBackend::new(&[]).with_inspection_provider(FixtureProvider::default());
     serve::run(BufReader::new(stdin()), wire, &mut backend, None)
         .expect("the service loop must serve until the host is done");

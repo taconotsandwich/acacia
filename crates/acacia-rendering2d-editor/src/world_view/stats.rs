@@ -2,14 +2,14 @@
 
 use acacia_app::App;
 use acacia_core::Resource;
-use acacia_ecs::{IncludeInactive, Phase, World};
+use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, install_2d_output_counters,
+    tally_world_view_asset_handle,
 };
 use acacia_gpu::{GpuTextureId, TextureStore};
 use acacia_loader::AssetServer;
-use acacia_render::RenderOutputPreparers;
 use acacia_render2d::camera_selection::render2d_view;
 use acacia_render2d::{Camera2D, Sprite, SpritePreparedFrame, SpriteRenderer};
 
@@ -34,11 +34,7 @@ impl SpriteOutputCounters {
 /// Install after the render plugins: their output preparation must finish
 /// before the counters sample the buffers that output will draw.
 fn install(app: &mut App) {
-    app.add_resource(SpriteOutputCounters::default());
-    app.add_exclusive_system(Phase::PreRender, reset);
-    let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
-    preparers.register(&["acacia::sprites", "acacia::world_sprites"], collect);
-    app.world.insert_resource(preparers);
+    install_2d_output_counters::<SpriteOutputCounters>(app, reset, collect);
 }
 
 fn reset(world: &mut World) {
@@ -127,19 +123,12 @@ impl WorldViewExtension for SpriteStats {
         let server = world.get_resource::<AssetServer>();
         world.for_each_instance::<SpriteRenderer>(IncludeInactive, |_, renderer| {
             stats.sprite_renderers += 1;
-            let id = renderer.sprite.id();
-            if server.as_ref().is_some_and(|server| server.has_catalog_entry(id)) {
-                stats.sprite_catalog_hits += 1;
-            }
-            let loaded = renderer.sprite.get().is_some()
-                || server
-                    .as_ref()
-                    .and_then(|server| server.get_handle::<Sprite>(id))
-                    .and_then(|handle| handle.get())
-                    .is_some();
-            if loaded {
-                stats.sprite_loaded += 1;
-            }
+            tally_world_view_asset_handle::<Sprite>(
+                server.as_deref(),
+                &renderer.sprite,
+                &mut stats.sprite_catalog_hits,
+                &mut stats.sprite_loaded,
+            );
         });
     }
 

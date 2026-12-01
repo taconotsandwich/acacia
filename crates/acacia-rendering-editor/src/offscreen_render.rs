@@ -7,8 +7,6 @@ use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 
-use crate::render_preview;
-
 /// How long a frame may wait on the assets its world names.
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -80,7 +78,7 @@ pub(crate) fn save_frame_target(world: &World, output: &Path) -> Result<Rendered
         .map_err(|err| PlayError::backend(format!("render target texture missing: {err}")))?;
     let (width, height) = (target.width, target.height);
     let pixels = pollster::block_on(read_texture_rgba8(&gpu, texture, width, height));
-    let (non_blank, mean_luma) = render_preview::summarize_pixels(&pixels);
+    let (non_blank, mean_luma) = acacia_editor_play::summarize_rgba8(&pixels);
     let image = image::RgbaImage::from_raw(width, height, pixels)
         .ok_or_else(|| PlayError::backend("rendered pixel buffer size mismatch"))?;
     image

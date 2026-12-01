@@ -9,8 +9,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const PLAY_INSPECTION_SESSION: &str = "Acacia.Editor.Inspection.Play.Session";
-const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
+use acacia_editor_protocol::routes::api::{
+    EDITOR_APPLICATION_PLAY_INSPECT as PLAY_INSPECT,
+    EDITOR_APPLICATION_PLAY_INSPECTION_SESSION as PLAY_INSPECTION_SESSION,
+};
 
 /// Route callback matching `EditorContext::invoke` and test dispatchers.
 pub type DebuggerRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, String>;

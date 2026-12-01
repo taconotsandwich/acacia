@@ -3,13 +3,11 @@
 
 use std::collections::HashSet;
 
-use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_host::viewport_contract::ViewportDebugStats;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider,
+    WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, push_world_view_asset_id,
 };
-use acacia_loader::AssetServer;
 use acacia_tilemap::tilemap3d::{TileData3D, Tilemap3D, Tileset3D};
 
 /// Counts the tilesets and cell data the world's `Tilemap3D`s reference: a
@@ -22,27 +20,16 @@ impl WorldViewExtension for Tile3dAssets {
         let mut tilesets = HashSet::new();
         let mut tile_data = HashSet::new();
         world.for_each_instance::<Tilemap3D>(IncludeInactive, |_, tilemap| {
-            for (ids, id) in [
-                (&mut tilesets, tilemap.tileset().id()),
-                (&mut tile_data, tilemap.tile_data().id()),
-            ] {
-                if id != AssetId::NIL {
-                    ids.insert(id);
-                }
-            }
+            push_world_view_asset_id(&mut tilesets, tilemap.tileset().id());
+            push_world_view_asset_id(&mut tile_data, tilemap.tile_data().id());
         });
         let mut status = WorldViewAssetStatus {
             tilesets: tilesets.len(),
             tile_data: tile_data.len(),
             ..Default::default()
         };
-        match world.get_resource::<AssetServer>() {
-            Some(server) => {
-                status.count_handles::<Tileset3D>(&server, &tilesets);
-                status.count_handles::<TileData3D>(&server, &tile_data);
-            }
-            None => status.missing += tilesets.len() + tile_data.len(),
-        }
+        status.count_handles_or_missing::<Tileset3D>(world, &tilesets);
+        status.count_handles_or_missing::<TileData3D>(world, &tile_data);
         status
     }
 

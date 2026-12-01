@@ -99,10 +99,7 @@ fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> PathBu
 }
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        acacia_editor_protocol::install_editor_registry(acacia_editor_protocol::EditorRegistry::default());
-    });
+    acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
 
 #[test]

@@ -90,14 +90,11 @@ fn editor_play_consumes_runtime_animator_provider_through_transport_port() {
 }
 
 fn initialize_editor_registry() {
-    static INSTALL: std::sync::Once = std::sync::Once::new();
-    INSTALL.call_once(|| {
-        let mut registry = acacia_editor_protocol::EditorRegistry::default();
-        acacia_animation3d_editor::register(&mut registry);
+    acacia_editor_protocol::ensure_editor_registry_with(|_registry| {
+        acacia_animation3d_editor::register(_registry);
         #[cfg(feature = "graph")]
-        acacia_graph_editor::register(&mut registry);
+        acacia_graph_editor::register(_registry);
         #[cfg(feature = "shell")]
-        acacia_editor_ui::register(&mut registry);
-        acacia_editor_protocol::install_editor_registry(registry);
+        acacia_editor_ui::register(_registry);
     });
 }
