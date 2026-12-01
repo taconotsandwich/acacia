@@ -157,4 +157,35 @@ public class SpritePlaybackTests
         animator.ReleaseOwner(Owner);
         Assert.Throws<InvalidOperationException>(() => animator.Play(clip, SpriteReplacement.Interrupt));
     }
+
+    [Fact]
+    public void ClockIsolatesGameRealAndCustomClocksThroughNative()
+    {
+        Assert.True(NativeIsAvailable);
+        using var world = new AnimationNativeWorld();
+        var clip = world.SpriteClip(frames: 4, secondsPerFrame: 0.25f);
+
+        var gameAnimator = new Animator2D(world.Spawn());
+        gameAnimator.Play(clip);
+        Assert.Equal(Time.GameClock, gameAnimator.Clock);
+
+        var realAnimator = new Animator2D(world.Spawn());
+        realAnimator.Play(clip);
+        realAnimator.Clock = Time.RealClock;
+        Assert.Equal(Time.RealClock, realAnimator.Clock);
+
+        var customAnimator = new Animator2D(world.Spawn());
+        customAnimator.Play(clip);
+        customAnimator.Clock = "cutscene";
+        Assert.Equal("cutscene", customAnimator.Clock);
+
+        Time.AddClock("cutscene");
+        Time.SetClockScale("cutscene", 2f);
+        Time.TimeScale = 0f;
+
+        world.Step(0.25f);
+        Assert.Equal(0, gameAnimator.CurrentFrame);
+        Assert.Equal(1, realAnimator.CurrentFrame);
+        Assert.Equal(2, customAnimator.CurrentFrame);
+    }
 }

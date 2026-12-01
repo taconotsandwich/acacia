@@ -35,13 +35,9 @@ pub fn animation_evaluate<const FIXED: bool>(
     } else {
         AnimationUpdateMode::Frame
     };
-    let dt = if FIXED {
-        fixed
-            .as_deref()
-            .map_or(time.delta_secs(), |fixed| fixed.fixed_delta_secs)
-    } else {
-        time.delta_secs()
-    };
+    let fixed_step = FIXED
+        .then(|| fixed.as_deref().map(|fixed| fixed.fixed_delta_secs))
+        .flatten();
     let physics_world = physics_world.as_deref();
     let evaluation_frame = evaluation_cache.begin_frame();
     let mut bindings = std::mem::take(&mut evaluation_cache.bindings);
@@ -162,6 +158,21 @@ pub fn animation_evaluate<const FIXED: bool>(
             clear_root_motion(&mut root_motion);
             continue;
         }
+        let clock_state = time.clock(animator.clock);
+        let dt = if FIXED {
+            match fixed_step {
+                Some(step) => {
+                    if clock_state.is_none_or(|state| state.paused || state.scale == 0.0) {
+                        0.0
+                    } else {
+                        step
+                    }
+                }
+                None => clock_state.map_or(0.0, |state| state.delta_secs),
+            }
+        } else {
+            clock_state.map_or(0.0, |state| state.delta_secs)
+        };
         let interval = interval.unwrap_or(1);
         if interval > 1
             && !scratch.cadence_structural_change(skeleton, &graph, animator)

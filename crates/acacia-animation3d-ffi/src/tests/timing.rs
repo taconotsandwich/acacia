@@ -76,3 +76,56 @@ fn deferred_update_mode_rejects_dead_or_missing_animators() {
     assert_eq!(set_update_mode(&mut world), StatusCode::EntityDead);
     assert!(acacia_scripting_ffi::domain_commands::take_domain_commands().is_empty());
 }
+
+#[test]
+fn clock_validates_and_applies_direct_and_deferred_writes() {
+    crate::register();
+    let _guard = DispatchGuard;
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(entity, Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()));
+    let ffi_entity = FfiEntity::from(entity);
+    let mut buf = [0_u8; 64];
+    let mut len = 0_u32;
+    enter_world(&mut world, |_| unsafe {
+        assert_eq!(
+            acacia_animator3d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)),
+            StatusCode::Ok
+        );
+        assert_eq!(&buf[..len as usize], b"game");
+
+        assert_eq!(
+            acacia_animator3d_set_clock(ffi_entity, b"cutscene".as_ptr(), 8),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_animator3d_get_clock(ffi_entity, buf.as_mut_ptr(), 64, Out::from(&mut len)),
+            StatusCode::Ok
+        );
+        assert_eq!(&buf[..len as usize], b"cutscene");
+
+        assert_eq!(
+            acacia_animator3d_set_clock(ffi_entity, b"".as_ptr(), 0),
+            StatusCode::InvalidArgument
+        );
+
+        enter_deferred();
+        assert_eq!(
+            acacia_animator3d_set_clock(ffi_entity, b"real".as_ptr(), 4),
+            StatusCode::Ok
+        );
+    })
+    .expect("no world is bound");
+    assert_eq!(
+        world.get::<Animator3D>(entity).unwrap().clock,
+        acacia_core::ClockId::new("cutscene").unwrap()
+    );
+    let commands = acacia_scripting_ffi::domain_commands::take_domain_commands();
+    assert_eq!(commands.len(), 1);
+    exit_deferred();
+    acacia_scripting_ffi::domain_commands::apply_domain_commands(&mut world, commands);
+    assert_eq!(
+        world.get::<Animator3D>(entity).unwrap().clock,
+        acacia_core::ClockId::REAL
+    );
+}

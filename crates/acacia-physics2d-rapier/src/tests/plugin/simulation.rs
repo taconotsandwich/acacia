@@ -500,3 +500,47 @@ fn interpolation_shadow_writes_previous_frame_after_each_tick() {
         p2
     );
 }
+
+#[test]
+fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
+    use acacia_app::{DefaultPlugins, Time};
+
+    let mut app = make_app();
+    app.add_plugins(DefaultPlugins);
+    let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+
+    app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(0.1);
+    app.update();
+    assert!(
+        (body_pos(&app, e).y - 10.0).abs() < 1e-6,
+        "physics 2d must stay frozen while game clock scale is 0"
+    );
+    assert!(
+        (app.world.resource::<Time>().unscaled_total_secs() - 0.1).abs() < 1e-6,
+        "real clock must continue advancing while physics is frozen"
+    );
+
+    app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(0.1);
+    app.update();
+    let after_move = body_pos(&app, e).y;
+    assert!(
+        after_move < 10.0,
+        "physics 2d must step once game clock scale returns to 1.0, y={after_move}"
+    );
+
+    app.world.resource_mut::<Time>().set_paused(true);
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(0.1);
+    app.update();
+    assert!(
+        (body_pos(&app, e).y - after_move).abs() < 1e-6,
+        "physics 2d must freeze while game clock is paused"
+    );
+}

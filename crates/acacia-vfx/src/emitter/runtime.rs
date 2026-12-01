@@ -11,6 +11,10 @@ const fn default_speed() -> f32 {
     1.0
 }
 
+const fn default_clock() -> acacia_core::ClockId {
+    acacia_core::ClockId::GAME
+}
+
 /// The authored fields of a particle system, as its node file stores them.
 /// Every component deserializes through it (`#[serde(from)]`), so a loaded
 /// system starts through the same constructor as every other and its
@@ -34,6 +38,8 @@ pub struct AuthoredParticleSystem {
     pub finished_action: FinishedAction,
     #[serde(default)]
     pub parameters: ParameterOverrides,
+    #[serde(default = "default_clock")]
+    pub clock: acacia_core::ClockId,
 }
 
 /// The editable authored fields of a particle system component (without
@@ -67,6 +73,8 @@ pub trait ParticleSystemComponent:
     fn seed_mode(&self) -> SeedMode;
     fn max_particles(&self) -> u32;
     fn simulation_speed(&self) -> f32;
+    fn clock(&self) -> acacia_core::ClockId;
+    fn set_clock(&mut self, clock: acacia_core::ClockId);
     fn sorting_order(&self) -> i32;
     fn finished_action(&self) -> FinishedAction;
     fn auto_play(&self) -> bool {

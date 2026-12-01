@@ -82,6 +82,7 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
                 }),
             },
         ),
+        field("clock", "Clock", desc::FieldType::String),
     ]
 }
 

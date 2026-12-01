@@ -66,6 +66,19 @@ public sealed partial class Animator2D : Component2D
         }
     }
 
+    /// <summary>Clock domain name driving this animator (<c>"game"</c> by default).</summary>
+    public unsafe string Clock
+    {
+        get => ClockNameCodec.ReadClockName(
+            (ptr, cap, len) => NativeMethods.acacia_animator2d_get_clock(Entity.Inner, ptr, cap, len),
+            ThrowIfFailed);
+        set => ClockNameCodec.WriteClockName(
+            value,
+            allowEmpty: false,
+            (ptr, len) => NativeMethods.acacia_animator2d_set_clock(Entity.Inner, ptr, len),
+            ThrowIfFailed);
+    }
+
     /// <summary>
     /// <c>true</c> only on the frame a <c>Once</c> clip finished.
     /// </summary>

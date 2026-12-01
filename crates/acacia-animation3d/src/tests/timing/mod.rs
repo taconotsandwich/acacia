@@ -477,3 +477,63 @@ fn fixed_animator_presents_rest_pose_before_the_first_tick() {
         Vec3::Y
     );
 }
+
+#[test]
+fn frame_animators_respect_game_real_and_custom_clocks() {
+    let cutscene = acacia_core::ClockId::new("cutscene").unwrap();
+    let (mut app, game_e) = scene(AnimationUpdateMode::Frame);
+    let skeleton = app.world.get::<SkeletonRef>(game_e).unwrap().skeleton.clone();
+    let graph = app
+        .world
+        .get::<Animator3D>(game_e)
+        .unwrap()
+        .graph_instance
+        .graph
+        .clone();
+
+    let mut spawn_with_clock = |clock: acacia_core::ClockId| -> Entity {
+        let mut animator = Animator3D::from_graph_handle(graph.clone());
+        animator.update_mode = AnimationUpdateMode::Frame;
+        animator.root_motion_mode = RootMotionMode::Transform;
+        animator.clock = clock;
+        let e = app.world.spawn();
+        app.world.insert(
+            e,
+            SkeletonRef {
+                skeleton: skeleton.clone(),
+            },
+        );
+        app.world.insert(e, animator);
+        app.world.insert(e, PoseOutput::new(1));
+        app.world.insert(e, MorphWeights::new());
+        app.world.insert(e, SkinningData { matrices: Vec::new() });
+        app.world.insert(e, LocalTransform3D::default());
+        e
+    };
+
+    let real_e = spawn_with_clock(acacia_core::ClockId::REAL);
+    let cutscene_e = spawn_with_clock(cutscene);
+
+    {
+        let time = app.world.resource_mut::<Time>();
+        time.add_clock(cutscene).unwrap();
+        time.set_clock_scale(cutscene, 2.0).unwrap();
+        time.set_scale(0.0).unwrap();
+    }
+
+    tick(&mut app, 0.25, FrameExecution::UpdateOnly);
+
+    close(cursor(&app, game_e), 0.0);
+    close(cursor(&app, real_e), 0.25);
+    close(cursor(&app, cutscene_e), 0.5);
+
+    app.world
+        .resource_mut::<Time>()
+        .set_clock_paused(cutscene, true)
+        .unwrap();
+    tick(&mut app, 0.25, FrameExecution::UpdateOnly);
+
+    close(cursor(&app, game_e), 0.0);
+    close(cursor(&app, real_e), 0.5);
+    close(cursor(&app, cutscene_e), 0.5);
+}

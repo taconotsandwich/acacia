@@ -78,6 +78,10 @@ type Entry = (&'static str, Claim);
 #[rustfmt::skip]
 const EMITTER_CLAIMS: &[Entry] = &[
     ("auto_play", Claim::Consumed("from_authored derives the initial playback state, the one construction chokepoint the serde shadow routes through")),
+    (
+        "clock",
+        Claim::Consumed("simulate::systems and particles simulate read Time::clock(emitter.clock())"),
+    ),
     ("effect", Claim::Consumed("render::view::try_resolve_effect_ref and the simulate systems resolve the asset every frame")),
     ("finished_action", Claim::Consumed("simulate::systems::report_finished deactivates or despawns the node when the emitter finishes")),
     ("max_particles", Claim::Consumed("emitter::components::capacity_for overrides the effect's cap when non-zero; simulate::core, render::prepare and render_gpu::compute all size from that one value")),

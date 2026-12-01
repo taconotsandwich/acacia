@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::playback::PlaybackTable;
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, ClockId, Entity};
 use acacia_derive::Component;
 use acacia_loader::{AssetServer, Handle, HandleState};
 
@@ -160,6 +160,8 @@ pub struct Animator3D {
     pub lod_mode: AnimationLodMode,
     #[node_component(rename = "LodLevel", display = "LOD Level")]
     pub lod_level: u8,
+    #[node_component(rename = "Clock", default = ClockId::GAME)]
+    pub clock: ClockId,
     #[node_component(skip, default = HashMap::new())]
     montage_instances: HashMap<String, MontageInstance>,
     #[node_component(skip, default = ActiveTagTracker::new())]
@@ -189,6 +191,7 @@ impl Animator3D {
             update_mode: AnimationUpdateMode::Frame,
             lod_mode: AnimationLodMode::View,
             lod_level: 0,
+            clock: ClockId::GAME,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
             outgoing_montages: Vec::new(),
@@ -211,6 +214,7 @@ impl Animator3D {
                 update_mode: AnimationUpdateMode::Frame,
                 lod_mode: AnimationLodMode::View,
                 lod_level: 0,
+                clock: ClockId::GAME,
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
                 outgoing_montages: Vec::new(),
@@ -231,6 +235,7 @@ impl Animator3D {
             update_mode: AnimationUpdateMode::Frame,
             lod_mode: AnimationLodMode::View,
             lod_level: 0,
+            clock: ClockId::GAME,
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
             outgoing_montages: Vec::new(),

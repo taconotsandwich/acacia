@@ -17,6 +17,7 @@
 //! request replaces it or its clip is lost.
 
 use acacia_app::Time;
+use acacia_core::ClockId;
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackTable,
 };
@@ -93,6 +94,9 @@ pub struct Animator2D {
     /// default is spelled rather than left to the leaf type's own zero.
     #[node_component(rename = "Speed", default = 1.0)]
     speed: f32,
+    /// Clock domain driving this animator (`"game"` by default).
+    #[node_component(rename = "Clock", default = ClockId::GAME)]
+    clock: ClockId,
     #[node_component(skip)]
     playing: bool,
     #[node_component(skip)]
@@ -111,6 +115,7 @@ impl Animator2D {
             animation,
             time: 0.0,
             speed: 1.0,
+            clock: ClockId::GAME,
             playing: false,
             finished_pulse: false,
             playbacks: PlaybackTable::new(),
@@ -240,6 +245,16 @@ impl Animator2D {
         self.speed
     }
 
+    /// Clock domain driving this animator (`"game"` by default).
+    pub fn clock(&self) -> ClockId {
+        self.clock
+    }
+
+    /// Assign which clock domain advances this animator.
+    pub fn set_clock(&mut self, clock: ClockId) {
+        self.clock = clock;
+    }
+
     /// Index of the currently-resolved frame. Returns `None` when the bound
     /// animation has not finished loading.
     pub fn current_frame(&self) -> Option<usize> {
@@ -337,8 +352,11 @@ impl Animator2D {
 /// precision stays bounded across long play sessions. Finite playback stops
 /// after exactly `repeat_count` authored traversals and pulses `just_finished`.
 pub fn animator2d_tick_system(mut players: Query<'_, &'static mut Animator2D, Active>, time: Option<Res<'_, Time>>) {
-    let dt = time.map_or(0.0, |t| t.delta_secs());
     for player in players.iter_mut() {
+        let dt = time
+            .as_ref()
+            .and_then(|t| t.clock(player.clock()))
+            .map_or(0.0, |c| c.delta_secs);
         player.tick(dt);
     }
 }

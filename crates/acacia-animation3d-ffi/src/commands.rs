@@ -64,6 +64,10 @@ pub enum AnimationCommand {
         entity: Entity,
         mode: acacia_animation3d::AnimationUpdateMode,
     },
+    SetAnimator3DClock {
+        entity: Entity,
+        clock: acacia_core::ClockId,
+    },
     SetAnimator3DLodMode {
         entity: Entity,
         mode: acacia_animation3d::AnimationLodMode,

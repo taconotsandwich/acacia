@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using Acacia.Engine.Animation2D;
 using Acacia.Engine.Animation3D;
 using Xunit;
 
@@ -45,5 +46,23 @@ public class AnimationRuntimeTests
         Assert.True(snapshot.MotionMatches[0].Query!.Accepted);
         Assert.Equal(4000000000UL, snapshot.MotionMatches[0].Query!.Candidates[0].Frame);
         Assert.Equal(new float[] { 1, 2, 3, 4 }, snapshot.MotionMatches[0].Query!.Candidates[0].GroupCosts);
+    }
+
+    [Fact]
+    public void ClockPropertiesRejectInvalidNamesBeforeNativeDispatch()
+    {
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var animator2d = new Animator2D(entity);
+        var animator3d = new Animator3D(entity);
+
+        Assert.Throws<ArgumentNullException>(() => animator2d.Clock = null!);
+        Assert.Throws<ArgumentException>(() => animator2d.Clock = "");
+        Assert.Throws<ArgumentException>(() => animator2d.Clock = " game");
+        Assert.Throws<ArgumentException>(() => animator2d.Clock = new string('a', 65));
+
+        Assert.Throws<ArgumentNullException>(() => animator3d.Clock = null!);
+        Assert.Throws<ArgumentException>(() => animator3d.Clock = "");
+        Assert.Throws<ArgumentException>(() => animator3d.Clock = " real");
+        Assert.Throws<ArgumentException>(() => animator3d.Clock = new string('a', 65));
     }
 }

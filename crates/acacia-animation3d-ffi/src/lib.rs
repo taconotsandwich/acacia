@@ -4,6 +4,7 @@ use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
 use acacia_scripting_core::{StatusCode, report};
 
 // ---------------------------------------------------------------------------
@@ -165,6 +166,60 @@ pub unsafe extern "C" fn acacia_animator3d_set_update_mode(entity: FfiEntity, mo
     }
     with_animator_mut!(entity, |animator| {
         animator.update_mode = mode;
+        StatusCode::Ok
+    })
+}
+
+/// Read the clock domain name driving this animator.
+///
+/// # Safety
+/// `out_ptr` must point to `out_cap` writable bytes when non-empty, and `out_len` must be valid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animator3d_get_clock(
+    entity: FfiEntity,
+    out_ptr: *mut u8,
+    out_cap: i32,
+    out_len: Out<'_, u32>,
+) -> StatusCode {
+    if out_len.is_null() {
+        return report("out_len", ArgError::Null { len: None });
+    }
+    with_animator!(entity, |animator| {
+        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+        unsafe { write_clock_name(Some(animator.clock), out_ptr, out_cap, out_len) }
+    })
+}
+
+/// Assign the clock domain driving this animator.
+///
+/// # Safety
+/// `name_ptr` must point to `name_len` readable UTF-8 bytes when `name_len > 0`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_animator3d_set_clock(
+    entity: FfiEntity,
+    name_ptr: *const u8,
+    name_len: i32,
+) -> StatusCode {
+    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+    let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
+        Ok(clock) => clock,
+        Err(status) => return status,
+    };
+    if acacia_scripting_core::script_commands::is_deferred() {
+        return with_animator!(entity, |_animator| {
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::AnimationCommand::SetAnimator3DClock {
+                    entity: acacia_core::Entity::from(entity),
+                    clock,
+                },
+            );
+            StatusCode::Ok
+        });
+    }
+    with_animator_mut!(entity, |animator| {
+        animator.clock = clock;
         StatusCode::Ok
     })
 }
@@ -353,6 +408,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator3d_set_speed,
         acacia_animator3d_get_update_mode,
         acacia_animator3d_set_update_mode,
+        acacia_animator3d_get_clock,
+        acacia_animator3d_set_clock,
         acacia_animator3d_get_root_motion_mode,
         acacia_animator3d_set_root_motion_mode,
         acacia_animator3d_get_root_motion_delta,

@@ -83,6 +83,11 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 animator.update_mode = mode;
             }
         }
+        AnimationCommand::SetAnimator3DClock { entity, clock } => {
+            if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
+                animator.clock = clock;
+            }
+        }
         AnimationCommand::SetAnimator3DLodMode { entity, mode } => {
             if let Some(animator) = world.get_component_mut::<acacia_animation3d::Animator3D>(entity) {
                 animator.lod_mode = mode;

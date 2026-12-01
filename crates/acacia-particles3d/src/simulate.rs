@@ -63,7 +63,6 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events
     ),
     mut outputs: ParticleOutputs<'_, ParticleEvents3D>,
 ) {
-    let dt = time.map_or(0.0, |time| time.delta_secs());
     #[cfg(feature = "physics-3d")]
     let collision_provider = physics.as_ref().map(|world| PhysicsCollisionProvider3D { world });
     #[cfg(feature = "physics-3d")]
@@ -93,6 +92,10 @@ pub(crate) fn particle_simulate_3d<C: ParticleSystemComponent<Vec = Vec3, Events
     });
     let mesh_source = mesh_source.as_deref();
     for (activity, (entity, emitter, transform)) in emitters.iter_mut() {
+        let dt = time
+            .as_ref()
+            .and_then(|t| t.clock(emitter.clock()))
+            .map_or(0.0, |c| c.delta_secs);
         let mesh_cache = &mut *mesh_cache;
         simulate_particle_system(
             &mut *emitter,

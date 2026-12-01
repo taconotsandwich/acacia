@@ -23,12 +23,13 @@
 
 mod playback;
 pub use playback::{
-    acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume, acacia_animator2d_set_speed,
+    acacia_animator2d_pause, acacia_animator2d_play, acacia_animator2d_resume, acacia_animator2d_set_clock,
+    acacia_animator2d_set_speed,
 };
-pub(crate) use playback::{write_pause, write_play, write_resume, write_speed};
+pub(crate) use playback::{write_clock, write_pause, write_play, write_resume, write_speed};
 
 mod queries;
-pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_just_finished};
+pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_get_clock, acacia_animator2d_just_finished};
 
 mod owned;
 pub(crate) use owned::write_play_owned;
@@ -57,6 +58,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_animator2d_pause,
         acacia_animator2d_resume,
         acacia_animator2d_set_speed,
+        acacia_animator2d_get_clock,
+        acacia_animator2d_set_clock,
         acacia_animator2d_just_finished,
         acacia_animator2d_current_frame,
     ],

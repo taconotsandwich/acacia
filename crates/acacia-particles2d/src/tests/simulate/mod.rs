@@ -255,6 +255,43 @@ fn simulate_2d_keeps_emitters_seen_by_each_camera_at_the_nearest_views_lod() {
     assert_eq!(emitter_2d(&world, hidden).particle_count(), 0);
 }
 
+#[test]
+fn simulate_2d_respects_game_real_and_custom_clocks() {
+    use acacia_core::ClockId;
+    use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
+
+    let effect_id = AssetId::new();
+    let effect = point_effect(RATE, 10.0);
+    let mut world = world_2d(effect_id, &effect, None);
+    let cutscene = ClockId::new("cutscene").unwrap();
+    {
+        let mut time = Time::new();
+        time.add_clock(cutscene).unwrap();
+        time.set_clock_scale(cutscene, 2.0).unwrap();
+        time.set_scale(0.0).unwrap();
+        time.advance_seconds_before_schedule(DT);
+        world.insert_resource(time);
+    }
+
+    let game_e = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    let real_e = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    let cutscene_e = spawn_emitter_2d(&mut world, effect_id, Vec2::ZERO);
+    world
+        .get_component_mut::<CpuParticleSystem2D>(real_e)
+        .unwrap()
+        .set_clock(ClockId::REAL);
+    world
+        .get_component_mut::<CpuParticleSystem2D>(cutscene_e)
+        .unwrap()
+        .set_clock(cutscene);
+
+    run_simulate_2d(&mut world);
+
+    assert_eq!(emitter_2d(&world, game_e).particle_count(), 0);
+    assert_eq!(emitter_2d(&world, real_e).particle_count(), 25);
+    assert_eq!(emitter_2d(&world, cutscene_e).particle_count(), 50);
+}
+
 mod invalidation;
 
 include!("finished.rs");

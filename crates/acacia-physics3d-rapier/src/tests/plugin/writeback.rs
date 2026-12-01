@@ -71,3 +71,44 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
         "child local should follow the falling parent. parent y={parent_y} local={child_local:?}"
     );
 }
+
+#[test]
+fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
+    use acacia_app::{DefaultPlugins, Time};
+
+    let mut app = make_app();
+    app.add_plugins(DefaultPlugins);
+    let e = spawn_body(&mut app, Vec3::new(0.0, 10.0, 0.0));
+    app.world.add_component(e, Rigidbody3D::default());
+
+    app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    app.update();
+    let frozen_y = app.world.get::<GlobalTransform3D>(e).unwrap().position.y;
+    assert!(
+        (frozen_y - 10.0).abs() < 1e-6,
+        "physics 3d must stay frozen while game clock scale is 0, got y={frozen_y}"
+    );
+    assert!(
+        (app.world.resource::<Time>().unscaled_total_secs() - 0.1).abs() < 1e-6,
+        "real clock must continue advancing while physics is frozen"
+    );
+
+    app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    app.update();
+    let moved_y = app.world.get::<GlobalTransform3D>(e).unwrap().position.y;
+    assert!(
+        moved_y < 10.0,
+        "physics 3d must step once game clock scale returns to 1.0, y={moved_y}"
+    );
+
+    app.world.resource_mut::<Time>().set_paused(true);
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
+    app.update();
+    let paused_y = app.world.get::<GlobalTransform3D>(e).unwrap().position.y;
+    assert!(
+        (paused_y - moved_y).abs() < 1e-6,
+        "physics 3d must freeze while game clock is paused"
+    );
+}

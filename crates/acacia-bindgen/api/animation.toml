@@ -362,6 +362,27 @@ params = [
 doc = "Select the simulation clock that advances this animator (0 = frame, 1 = fixed)."
 
 [[functions]]
+name = "acacia_animator3d_get_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_cap", type = "i32" },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+]
+doc = "Write the clock domain name driving this animator."
+
+[[functions]]
+name = "acacia_animator3d_set_clock"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+]
+doc = "Assign the clock domain name driving this animator."
+
+[[functions]]
 name = "acacia_animator3d_get_lod_mode"
 returns = "StatusCode"
 params = [

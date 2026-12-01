@@ -9,7 +9,7 @@ use crate::lod_mode::AnimationLodMode;
 use crate::montage::{BlendCurve, BlendParams, Montage};
 use crate::root_motion::RootMotionMode;
 
-const ANIMATOR_KEYS: [&str; 5] = ["Graph", "Speed", "LodMode", "LodLevel", "UpdateMode"];
+const ANIMATOR_KEYS: [&str; 6] = ["Graph", "Speed", "LodMode", "LodLevel", "UpdateMode", "Clock"];
 const POSE_OUTPUT_KEYS: [&str; 1] = ["BoneCount"];
 const SKINNING_DATA_KEYS: [&str; 1] = ["BoneCount"];
 const MORPH_WEIGHTS_KEYS: [&str; 1] = ["Weights"];
@@ -92,6 +92,7 @@ fn default_animator_value() -> Value {
     table.insert("LodMode".to_string(), Value::String("View".to_string()));
     table.insert("LodLevel".to_string(), Value::Integer(0));
     table.insert("UpdateMode".to_string(), Value::String("Frame".to_string()));
+    table.insert("Clock".to_string(), Value::String("game".to_string()));
     Value::Table(table)
 }
 
@@ -134,6 +135,7 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
     authored.insert("LodMode".to_string(), Value::String("Manual".to_string()));
     authored.insert("LodLevel".to_string(), Value::Integer(2));
     authored.insert("UpdateMode".to_string(), Value::String("Fixed".to_string()));
+    authored.insert("Clock".to_string(), Value::String("cutscene".to_string()));
     assert_exact_keys(&authored, &ANIMATOR_KEYS);
 
     let entity = world.spawn();
