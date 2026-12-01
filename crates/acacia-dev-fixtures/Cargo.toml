@@ -8,7 +8,22 @@ publish = false
 # The bundle-size measurement tests encode their fixture shader library
 # through the real encoder, so the feature that builds the example also
 # builds the encoder and the package types it takes.
-benchmarks = ["dep:acacia-benchmark-support", "dep:acacia-gpu", "dep:acacia-rhi", "dep:acacia-shader", "acacia-shader/authoring", "dep:acacia-file-lock", "dep:acacia-project"]
+benchmarks = [
+    "dep:acacia-asset",
+    "dep:acacia-benchmark-support",
+    "dep:acacia-build",
+    "dep:acacia-core",
+    "dep:acacia-file-lock",
+    "dep:acacia-gpu",
+    "dep:acacia-import",
+    "dep:acacia-node",
+    "dep:acacia-paths",
+    "dep:acacia-project",
+    "dep:acacia-rhi",
+    "dep:acacia-scripting-build",
+    "dep:acacia-shader",
+    "acacia-shader/authoring",
+]
 
 [[example]]
 name = "bundle-size"
@@ -22,12 +37,37 @@ path = "examples/ci_backends/main.rs"
 required-features = ["benchmarks"]
 test = true
 
+[[example]]
+name = "import-project"
+path = "examples/import_project/main.rs"
+required-features = ["benchmarks"]
+test = true
+
+[[example]]
+name = "cli-workloads"
+path = "examples/cli_workloads/main.rs"
+required-features = ["benchmarks"]
+test = true
+
+[[example]]
+name = "build-stages"
+path = "examples/build_stages/main.rs"
+required-features = ["benchmarks"]
+test = true
+
 [dependencies]
 serde.workspace = true
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-benchmark-support = {path = "../acacia-benchmark-support", optional = true}
+acacia-build = { path = "../acacia-build", default-features = false, features = ["acacia-core"], optional = true }
+acacia-core = { path = "../acacia-core", optional = true }
 acacia-file-lock = {path = "../acacia-file-lock", optional = true}
 acacia-gpu = {path = "../acacia-gpu", optional = true}
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-core"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"], optional = true }
+acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-rhi = {path = "../acacia-rhi", optional = true}
+acacia-scripting-build = { path = "../acacia-scripting-build", optional = true }
 acacia-shader = {path = "../acacia-shader", default-features = false, optional = true}
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-project = { path = "../acacia-project", optional = true }
