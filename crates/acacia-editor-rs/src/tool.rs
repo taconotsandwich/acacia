@@ -1,4 +1,6 @@
-use acacia_editor_protocol::viewport::{ToolShape, ToolView};
+use acacia_editor_protocol::viewport::ToolShape;
+#[cfg(feature = "plugin")]
+use acacia_editor_protocol::viewport::ToolView;
 use acacia_input_core::Key;
 
 pub use acacia_editor_protocol::viewport::{

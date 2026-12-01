@@ -1,11 +1,10 @@
 //! JSON mirrors for the managed and native data-manifest writers.
 
-use acacia_api_desc::{FieldDescriptor, FieldType};
+use acacia_api_desc::FieldType;
+use acacia_api_manifest::{NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeDataManifest};
 use serde::Deserialize;
 
-use crate::project::{
-    DATA_MANIFEST_FILE, DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1,
-};
+use crate::project::{DATA_MANIFEST_FILE, DATA_MANIFEST_SCHEMA_V1};
 
 use super::{DataAssetManifest, DataFieldDescriptor, DataManifestError, DataTypeSchema};
 
@@ -34,11 +33,11 @@ pub(super) fn decode_managed(text: &str) -> Result<DataAssetManifest, DataManife
 }
 
 pub(super) fn decode_native(text: &str) -> Result<DataAssetManifest, DataManifestError> {
-    let file: NativeManifestFile = parse(text, NATIVE_DATA_MANIFEST_FILE)?;
+    let file: NativeDataManifest = parse(text, NATIVE_DATA_MANIFEST_FILE)?;
     require_version(
         NATIVE_DATA_MANIFEST_FILE,
         file.schema_version,
-        NATIVE_DATA_MANIFEST_SCHEMA_V1,
+        NATIVE_MANIFEST_SCHEMA_V1,
     )?;
     let types = file
         .types
@@ -112,23 +111,4 @@ struct ManagedFieldRaw {
     toml_key: String,
     #[serde(rename = "type")]
     ty: FieldType,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NativeManifestFile {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
-    types: Vec<NativeTypeRaw>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct NativeTypeRaw {
-    #[serde(rename = "fullName")]
-    full_name: String,
-    name: String,
-    #[serde(rename = "typeId")]
-    type_id: u64,
-    fields: Vec<FieldDescriptor>,
 }

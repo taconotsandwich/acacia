@@ -1,4 +1,6 @@
-use acacia_editor_protocol::agentic::ObserveArguments;
+use acacia_editor_protocol::agentic::{
+    DEFAULT_OBSERVE_LIMIT, MAX_OBSERVE_LIMIT, MAX_OBSERVE_WAIT_MS, ObserveArguments,
+};
 use acacia_scripting_tools::AgenticError;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
@@ -98,11 +100,11 @@ impl Events {
     }
 
     pub fn observe(&self, args: ObserveArguments) -> Result<Value, AgenticError> {
-        let limit = args.limit.unwrap_or(64);
-        if !(1..=128).contains(&limit) || args.wait_ms.unwrap_or(0) > 30_000 {
+        let limit = args.limit.unwrap_or(DEFAULT_OBSERVE_LIMIT);
+        if !(1..=MAX_OBSERVE_LIMIT).contains(&limit) || args.wait_ms.unwrap_or(0) > MAX_OBSERVE_WAIT_MS {
             return Err(AgenticError::new(
                 "invalid_arguments",
-                "limit must be 1–128 and waitMs at most 30000",
+                format!("limit must be 1–{MAX_OBSERVE_LIMIT} and waitMs at most {MAX_OBSERVE_WAIT_MS}"),
             ));
         }
         let cursor = match args.cursor {

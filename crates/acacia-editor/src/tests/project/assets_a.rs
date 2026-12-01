@@ -159,7 +159,7 @@ fn script_manifest_console_level_is_error_for_other_variants() {
 fn load_behavior_manifest_json(json: &str) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().to_path_buf();
-    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_dir = project_dir.join(EDITOR_SCRIPTS_NATIVE_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
     write_fieldless_behavior_metadata(&scripts_dir, json);
     load_script_behavior_manifest(&project_dir).map(|(behaviors, _status)| behaviors)
@@ -222,7 +222,7 @@ fn write_fieldless_behavior_metadata(scripts_dir: &Path, json: &str) {
 #[test]
 fn behavior_manifest_loader_rejects_swapped_name_id_pairing() {
     let temp = tempfile::tempdir().unwrap();
-    let scripts_dir = temp.path().join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_dir = temp.path().join(EDITOR_SCRIPTS_NATIVE_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
     write_fieldless_behavior_metadata(
         &scripts_dir,
@@ -350,7 +350,7 @@ fn behavior_manifest_missing_error_uses_project_relative_path() {
     let EditorProjectError::BehaviorManifestUnavailable(message) = err else {
         panic!("expected BehaviorManifestUnavailable, got {err:?}");
     };
-    let expected_relative = Path::new(EDITOR_SCRIPT_OUTPUT_DIR)
+    let expected_relative = Path::new(EDITOR_SCRIPTS_NATIVE_DIR)
         .join(BEHAVIOR_MANIFEST_FILE)
         .display()
         .to_string();
@@ -541,7 +541,7 @@ fn open_rust_only_project_lists_native_behaviors_and_keeps_picker_available() {
         !project_dir.join("assets/scripts/csharp").exists(),
         "sample-3d-minimal must begin without managed scripts"
     );
-    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_dir = project_dir.join(EDITOR_SCRIPTS_NATIVE_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(
         scripts_dir.join(NATIVE_BEHAVIOR_MANIFEST_FILE),

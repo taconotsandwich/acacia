@@ -31,7 +31,7 @@ fn published_data_keeps_asset_types_lists_and_defaults() {
     let output = tempfile::tempdir().unwrap();
     write_documents(&[document("asset_ref")], output.path()).unwrap();
     let json: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(output.path().join(DATA_FILE_NAME)).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(output.path().join(NATIVE_DATA_MANIFEST_FILE)).unwrap()).unwrap();
     let field = &json["types"][0]["fields"][0];
     assert_eq!(json["types"][0]["name"], "Palette");
     assert_eq!(json["types"][0]["fullName"], "Project.Art.Palette");
@@ -44,12 +44,12 @@ fn published_data_keeps_asset_types_lists_and_defaults() {
 #[test]
 fn invalid_data_keeps_both_previous_manifests() {
     let output = tempfile::tempdir().unwrap();
-    for file in [FILE_NAME, DATA_FILE_NAME] {
+    for file in [NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE] {
         std::fs::write(output.path().join(file), "previous metadata").unwrap();
     }
     let error = write_documents(&[document("unknown")], output.path()).unwrap_err();
     assert!(error.contains("Project.Art.Palette.textures"));
-    for file in [FILE_NAME, DATA_FILE_NAME] {
+    for file in [NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE] {
         assert_eq!(
             std::fs::read_to_string(output.path().join(file)).unwrap(),
             "previous metadata"
@@ -98,7 +98,7 @@ fn behavior_entry(script: ScriptJson) -> Result<serde_json::Value, String> {
     let output = tempfile::tempdir().unwrap();
     write_behavior(&[script], output.path())?;
     let mut json: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(output.path().join(FILE_NAME)).unwrap()).unwrap();
+        serde_json::from_slice(&std::fs::read(output.path().join(NATIVE_BEHAVIOR_MANIFEST_FILE)).unwrap()).unwrap();
     Ok(json["behaviors"][0].take())
 }
 

@@ -1,19 +1,19 @@
 use super::*;
-use serde_json::{Value, json};
+use acacia_editor_protocol::agentic::{SessionRegistration, session_record_path};
 
 struct Registration {
-    record: Value,
+    record: SessionRegistration,
     path: Option<PathBuf>,
 }
 
 impl Registration {
     fn update(&mut self, project: Option<PathBuf>) -> std::io::Result<()> {
-        let id = self.record["session"]
-            .as_str()
-            .ok_or_else(|| std::io::Error::other("Missing session identity"))?;
+        if self.record.session.is_empty() {
+            return Err(std::io::Error::other("Missing session identity"));
+        }
         let path = project
             .as_ref()
-            .map(|project| project.join(".acacia/editor/sessions").join(format!("{id}.json")));
+            .map(|project| session_record_path(project, &self.record.session));
         if self.path == path {
             return Ok(());
         }
@@ -27,10 +27,11 @@ impl Registration {
             .parent()
             .ok_or_else(|| std::io::Error::other("Missing registration directory"))?;
         std::fs::create_dir_all(directory)?;
-        self.record["project"] = json!(project);
+        self.record.project = project;
+        let bytes = serde_json::to_vec(&self.record).map_err(std::io::Error::other)?;
         let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
         self.path = Some(path);
-        if let Err(error) = file.write_all(self.record.to_string().as_bytes()) {
+        if let Err(error) = file.write_all(&bytes) {
             if let Some(path) = self.path.take() {
                 let _ = std::fs::remove_file(path);
             }
@@ -51,7 +52,7 @@ impl Drop for Registration {
 impl ControlGuard {
     pub(crate) fn track_session(
         &mut self,
-        mut record: Value,
+        mut record: SessionRegistration,
         project: impl Fn() -> Option<PathBuf> + Send + 'static,
     ) -> std::io::Result<()> {
         let socket = if self.socket_path.is_absolute() {
@@ -59,7 +60,7 @@ impl ControlGuard {
         } else {
             std::env::current_dir()?.join(&self.socket_path)
         };
-        record["socket"] = json!(socket);
+        record.socket = Some(socket);
         let mut registration = Registration { record, path: None };
         registration.update(project())?;
         let stop = self.stop.clone();

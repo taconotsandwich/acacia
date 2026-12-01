@@ -1,12 +1,10 @@
-use std::collections::HashMap;
 use std::path::Path;
 
-use acacia_api_desc::{DescriptorId, DescriptorKey};
-use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
+use acacia_asset::ImportTarget;
+use acacia_editor_manifest::ProjectRegistryResolver;
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
-use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
-    InstanceRootMeta, NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, ScriptSchemas,
+    InstanceRootMeta, NodeComponentRegistry, NodeFile, ScriptSchemas, canonicalize_node_components,
     expand_all_instances_with_schemas,
 };
 use acacia_script_fields::ScriptReferenceFieldRegistry;
@@ -59,47 +57,17 @@ pub(crate) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let (mut out, instance_metas) = expand_project_instances(node_file, field_map, script_fields, project_root)?;
+    let (out, instance_metas) = expand_project_instances(node_file, field_map, script_fields, project_root)?;
     for meta in instance_metas {
         for warning in meta.warnings {
             logs.push(PlayLog::new(PlayLogLevel::Warn, warning, "play"));
         }
     }
+    let (mut out, issues) = canonicalize_node_components(&out, registry);
+    for issue in issues {
+        logs.push(PlayLog::new(PlayLogLevel::Warn, format!("Skipped {issue}."), "play"));
+    }
     for node in &mut out.nodes {
-        let mut canonical = acacia_binary::Table::new();
-        for (name, value) in node.components.iter() {
-            if name.parse::<DescriptorId>().is_ok() {
-                canonical.insert(name.clone(), value.clone());
-                continue;
-            }
-            let descriptor = registry.get_by_name(name).or_else(|| {
-                DescriptorKey::new(name.clone())
-                    .ok()
-                    .and_then(|key| registry.get_by_descriptor_key(&key))
-            });
-            match descriptor {
-                Some(descriptor) => match encode_component_payload(&descriptor.component_descriptor, value.clone()) {
-                    Ok(payload) => {
-                        canonical.insert(component_storage_key(descriptor.descriptor.id), payload);
-                    }
-                    Err(err) => logs.push(PlayLog::new(
-                        PlayLogLevel::Warn,
-                        format!("Skipped component '{name}' on '{}': {err}", node.name),
-                        "play",
-                    )),
-                },
-                None => logs.push(PlayLog::new(
-                    PlayLogLevel::Warn,
-                    format!(
-                        "Skipped component '{name}' on '{}': no runtime descriptor registered.",
-                        node.name
-                    ),
-                    "play",
-                )),
-            }
-        }
-        node.components = canonical;
-
         if !keep_scripts && !node.scripts.is_empty() {
             logs.push(PlayLog::new(
                 PlayLogLevel::Warn,
@@ -110,36 +78,4 @@ pub(crate) fn canonicalize_file(
         }
     }
     Ok((out, logs))
-}
-
-/// Resolves node `instance` source paths against one immutable project-import
-/// generation, so imported Node assets and their registry entries cannot drift
-/// while authored `.acacia` paths continue to parse project TOML.
-struct ProjectRegistryResolver {
-    source_resolver: ProjectNodeInstanceSourceResolver,
-    cache: HashMap<String, NodeFile>,
-}
-
-impl ProjectRegistryResolver {
-    fn open(project_root: &Path, target: ImportTarget) -> Result<Self, std::io::Error> {
-        Ok(Self {
-            source_resolver: ProjectNodeInstanceSourceResolver::open(project_root, target)?,
-            cache: HashMap::new(),
-        })
-    }
-}
-
-impl NodeInstanceResolver for ProjectRegistryResolver {
-    fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
-        if let Some(existing) = self.cache.get(source_path) {
-            return Ok(existing.clone());
-        }
-        let source = self.source_resolver.resolve(source_path).map_err(NodeError::Io)?;
-        let node_file = match source {
-            ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
-        };
-        self.cache.insert(source_path.to_string(), node_file.clone());
-        Ok(node_file)
-    }
 }

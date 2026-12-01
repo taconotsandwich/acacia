@@ -3,7 +3,7 @@ use acacia_editor::{
     session::{EditorJobKind, EditorJobStatus, ScriptReloadState},
     state::EditorPanelSnapshot,
 };
-use acacia_editor_protocol::agentic::{AgenticJob, ObserveArguments, SessionTarget};
+use acacia_editor_protocol::agentic::{AgenticJob, ObserveArguments, SessionRegistration, SessionTarget};
 use acacia_scripting_tools::AgenticError;
 use serde_json::{Value, json};
 use std::{
@@ -226,13 +226,14 @@ impl Board {
         if self.headless() { "headless" } else { "live" }
     }
 
-    pub(super) fn session(&self, project: Option<PathBuf>) -> Value {
-        json!({
-            "mode":self.mode(),
-            "project":project,
-            "session":self.events().id(),
-            "pid":std::process::id()
-        })
+    pub(super) fn session(&self, project: Option<PathBuf>) -> SessionRegistration {
+        SessionRegistration {
+            mode: self.mode().to_owned(),
+            project,
+            session: self.events().id().to_owned(),
+            pid: Some(std::process::id()),
+            socket: None,
+        }
     }
 
     /// Whether the session can take work now, and what it is doing if not. An

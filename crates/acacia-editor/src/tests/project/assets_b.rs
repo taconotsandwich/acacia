@@ -101,7 +101,7 @@ fn load_script_behavior_manifest_attaches_descriptor_fields_by_full_name() {
     // behaviour entry carries the descriptor fields matched by full name.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().to_path_buf();
-    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_dir = project_dir.join(EDITOR_SCRIPTS_NATIVE_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
     write_fieldless_behavior_metadata(
         &scripts_dir,
@@ -182,7 +182,7 @@ fn load_script_descriptors_reports_absent_when_no_manifest() {
     // tolerant (empty map) but the status records *why* so the caller can warn.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().to_path_buf();
-    std::fs::create_dir_all(project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR)).unwrap();
+    std::fs::create_dir_all(project_dir.join(EDITOR_SCRIPTS_NATIVE_DIR)).unwrap();
     let (fields, status) = load_script_descriptors(&project_dir);
     assert!(fields.is_empty());
     assert_eq!(status, DescriptorManifestStatus::Absent);
@@ -194,7 +194,7 @@ fn load_script_descriptors_reports_broken_when_manifest_unparseable() {
     // empty), preserving the parse failure so the user can diagnose it.
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().to_path_buf();
-    let scripts_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_dir = project_dir.join(EDITOR_SCRIPTS_NATIVE_DIR);
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(
         scripts_dir.join(DESCRIPTOR_MANIFEST_FILE),
@@ -265,7 +265,7 @@ fn load_script_descriptors_reports_broken_for_inexact_manifest_objects() {
         reference_with_extra_property,
     ] {
         let temp = tempfile::tempdir().unwrap();
-        let scripts_dir = temp.path().join(EDITOR_SCRIPT_OUTPUT_DIR);
+        let scripts_dir = temp.path().join(EDITOR_SCRIPTS_NATIVE_DIR);
         std::fs::create_dir_all(&scripts_dir).unwrap();
         std::fs::write(scripts_dir.join(DESCRIPTOR_MANIFEST_FILE), manifest).unwrap();
 

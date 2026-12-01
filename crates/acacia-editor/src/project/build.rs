@@ -7,8 +7,8 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::{ConsoleLevel, EditorState, ScriptBehaviorEntry};
 
 use super::{
-    EDITOR_SCRIPT_OUTPUT_DIR, EditorProjectError, descriptor_status_console, load_reference_editor_metadata,
-    load_script_behavior_manifest, scripts::require_csharp_scripting_package,
+    EditorProjectError, descriptor_status_console, load_reference_editor_metadata, load_script_behavior_manifest,
+    scripts::require_csharp_scripting_package,
 };
 
 #[path = "build/managed.rs"]
@@ -275,7 +275,7 @@ pub fn run_build_scripts_blocking(
         Err(err) => return Err(EditorProjectError::from(err)),
     };
     refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &packages, Some(&csproj))?;
-    let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let output_dir = acacia_paths::editor_scripts_native_dir(project_dir);
     std::fs::create_dir_all(&output_dir)?;
     let metadata_assembly_list =
         acacia_paths::project_cache_dir(project_dir).join("script-metadata/editor-assemblies.txt");

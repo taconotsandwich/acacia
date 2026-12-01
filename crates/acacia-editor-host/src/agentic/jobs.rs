@@ -143,9 +143,12 @@ pub(super) fn submit(services: &EditorServices, args: RunArguments) -> Result<Va
             "The session is stopping or reloading; wait for its pending work to settle",
         ));
     }
-    let max_bytes = args.max_bytes.unwrap_or(64 * 1024);
-    if !(1024..=MAX_MESSAGE_BYTES / 2).contains(&max_bytes) {
-        return Err(AgenticError::new("invalid_arguments", "maxBytes must be 1024–8388608"));
+    let max_bytes = args.max_bytes.unwrap_or(DEFAULT_RUN_MAX_BYTES);
+    if !(MIN_RUN_MAX_BYTES..=MAX_RUN_MAX_BYTES).contains(&max_bytes) {
+        return Err(AgenticError::new(
+            "invalid_arguments",
+            format!("maxBytes must be {MIN_RUN_MAX_BYTES}–{MAX_RUN_MAX_BYTES}"),
+        ));
     }
     let atomic = args.atomic;
     let expect_revision = args.expect_revision;

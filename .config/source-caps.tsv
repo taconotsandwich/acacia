@@ -415,7 +415,6 @@ crates/acacia-editor-app/src/tests/editor_ui_documents.rs	-	3
 crates/acacia-editor-app/tests/integration/main.rs	-	3
 crates/acacia-editor-app/tests/integration/photometric_exposure.rs	-	1
 crates/acacia-editor-build/src/tests/mod.rs	-	1
-crates/acacia-editor-cli/src/interface.rs	-	2
 crates/acacia-editor-cli/src/tests/editor/mod.rs	-	3
 crates/acacia-editor-client/src/tests/proxy/mod.rs	-	4
 crates/acacia-editor-host/src/agentic/events.rs	-	6
@@ -465,7 +464,6 @@ crates/acacia-editor-host/src/tests/viewport_input/tool_fixture.cs	-	1
 crates/acacia-editor-host/src/tests/viewport_world/canonicalize/mod.rs	-	1
 crates/acacia-editor-host/src/viewport_input/interaction.rs	-	1
 crates/acacia-editor-mcp/src/server.rs	-	1
-crates/acacia-editor-mcp/src/tools.rs	-	5
 crates/acacia-editor-mcp/tests/integration/http_access.rs	-	1
 crates/acacia-editor-mcp/tests/integration/main.rs	-	2
 crates/acacia-editor-mcp/tests/integration/support/mod.rs	-	2

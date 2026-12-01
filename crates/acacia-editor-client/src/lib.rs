@@ -75,11 +75,13 @@ impl EditorClient {
         if let Some(target) = self.target.clone() {
             let response = self.request(&EditorHostRequest::new("agentic.session")).await?;
             let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
-            target.validate(&value)?;
-            let session = value["session"]
-                .as_str()
-                .ok_or("Host returned no session identity")?
-                .to_owned();
+            let record: acacia_editor_protocol::agentic::SessionRegistration =
+                serde_json::from_value(value).map_err(|error| error.to_string())?;
+            target.validate(&record)?;
+            let session = record.session;
+            if session.is_empty() {
+                return Err("Host returned no session identity".into());
+            }
             let expected = self.identity.get_or_init(|| session.clone());
             if expected != &session {
                 return Err(
@@ -94,8 +96,11 @@ impl EditorClient {
             let mut args: acacia_editor_protocol::agentic::ObserveArguments =
                 serde_json::from_value(arguments).map_err(|error| error.to_string())?;
             let wait = args.wait_ms.take().unwrap_or(0);
-            if wait > 30_000 {
-                return Err("waitMs must be at most 30000".into());
+            if wait > acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS {
+                return Err(format!(
+                    "waitMs must be at most {}",
+                    acacia_editor_protocol::agentic::MAX_OBSERVE_WAIT_MS
+                ));
             }
             let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(wait);
             loop {

@@ -27,13 +27,12 @@ impl SessionHandle {
         let response = self.dispatch(EditorHostRequest::new("agentic.session"));
         if response.is_success() {
             let handle = self.clone();
-            control.track_session(
-                serde_json::to_value(response.value).map_err(std::io::Error::other)?,
-                move || {
-                    let project = handle.read().snapshot.project_path.clone();
-                    (!project.is_empty()).then(|| PathBuf::from(project))
-                },
-            )?;
+            let value = serde_json::to_value(response.value).map_err(std::io::Error::other)?;
+            let record = serde_json::from_value(value).map_err(std::io::Error::other)?;
+            control.track_session(record, move || {
+                let project = handle.read().snapshot.project_path.clone();
+                (!project.is_empty()).then(|| PathBuf::from(project))
+            })?;
         }
         Ok(control)
     }

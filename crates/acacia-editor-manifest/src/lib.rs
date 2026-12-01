@@ -18,6 +18,8 @@
 #![forbid(unsafe_code)]
 
 pub mod native_manifest;
+pub mod node_instances;
+pub use node_instances::ProjectRegistryResolver;
 mod native_refresh;
 pub use native_refresh::{NativeScriptManifestRefresh, refresh_native_script_manifest};
 

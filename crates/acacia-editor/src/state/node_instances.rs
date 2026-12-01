@@ -165,7 +165,7 @@ fn load_editor_field_map(project_path: &str) -> Result<Option<FieldMapResource>,
     if project_path.is_empty() {
         return Ok(None);
     }
-    let scripts_dir = Path::new(project_path).join("builds/editor/debug/scripts-native");
+    let scripts_dir = acacia_paths::editor_scripts_native_dir(Path::new(project_path));
     if !scripts_dir.join("field_map.bin").exists() && !scripts_dir.join("behavior_manifest.json").exists() {
         return Ok(None);
     }

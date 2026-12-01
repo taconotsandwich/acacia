@@ -14,7 +14,7 @@ use crate::state::{AssetEntry, AssetLifecycleState, EditorState};
 use super::EditorProjectError;
 use super::asset_import::ProjectImportOptions;
 use super::paths::{normalize_asset_path, source_path_from_registry_path};
-use super::scripts::EDITOR_SCRIPT_OUTPUT_DIR;
+use acacia_paths::editor_scripts_native_dir;
 
 #[path = "asset_lifecycle/entries.rs"]
 mod entries;
@@ -476,7 +476,7 @@ fn asset_entries_from_registry_with_context(
 /// A missing or invalid manifest is not fatal here: the data inspector falls back
 /// to a read-only hint, so a never-built project still lists its data assets.
 pub(crate) fn load_data_asset_manifest(project_dir: &Path) -> DataAssetManifest {
-    let scripts_native = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    let scripts_native = editor_scripts_native_dir(project_dir);
     DataAssetManifest::load(&scripts_native).unwrap_or_default()
 }
 

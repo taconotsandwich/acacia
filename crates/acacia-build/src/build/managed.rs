@@ -50,7 +50,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     let output_dir = if ctx.target == TargetPlatform::Web {
         ctx.build_dir.join("scripts-web")
     } else {
-        ctx.build_dir.join("scripts-native")
+        ctx.build_dir.join(acacia_paths::SCRIPTS_NATIVE_SUBDIR)
     };
 
     let csproj = entry_csproj_for_build(ctx)?;

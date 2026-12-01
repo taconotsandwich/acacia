@@ -57,10 +57,6 @@ pub use clock::ControlledClock;
 pub use play_start::PlayStart;
 use session::{CleanupPendingSession, OwnedApp, OwnedAppFinishError, PlaySession, ScriptingState};
 
-/// Build output directory the editor's `BuildScripts` route writes to, relative
-/// to the project root.
-const SCRIPTS_DIR: &str = "builds/editor/debug/scripts-native";
-
 /// An [`acacia_editor_play::PlayModeBackend`] backed by a live headless engine `App`.
 pub struct RuntimePlayBackend {
     /// The engine packages the host that built this backend links, beside
@@ -379,7 +375,7 @@ impl RuntimePlayBackend {
             // Emit the native behaviour manifest beside the C# manifests (the editor
             // script-output dir), so a later project load lists these Rust scripts in
             // the Inspector attach list. Same dir the C# `behavior_manifest.json` lives.
-            let scripts_dir = project_root.join(SCRIPTS_DIR);
+            let scripts_dir = acacia_paths::editor_scripts_native_dir(project_root);
             native_play::load_and_wire(app, &plugins, &prebuilt)?;
             native_play::write_manifest(app, &scripts_dir).map_err(PlayError::backend)?;
             Ok(plugins

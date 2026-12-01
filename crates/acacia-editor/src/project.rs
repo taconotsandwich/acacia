@@ -87,6 +87,10 @@ mod scripts;
 mod settings;
 mod settings_tables;
 mod tag_settings;
+#[cfg(test)]
+use acacia_api_manifest::NATIVE_BEHAVIOR_MANIFEST_FILE;
+#[cfg(test)]
+use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
 pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
 pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
 pub use asset_create::{create_data_asset, create_material_asset};
@@ -157,22 +161,20 @@ pub use paths::{
 };
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
+pub(crate) use scripts::DATA_MANIFEST_SCHEMA_V1;
 pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;
 #[cfg(test)]
 use scripts::{
-    BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE, DescriptorManifestStatus, NATIVE_BEHAVIOR_MANIFEST_FILE,
-    load_script_descriptors, parse_native_script_behaviors, parse_script_descriptors,
-    reference_editor_metadata_from_field_map,
-};
-pub(crate) use scripts::{DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1};
-use scripts::{
-    EDITOR_SCRIPT_OUTPUT_DIR, canonicalize_node_file_script_fields, descriptor_status_console,
-    load_reference_editor_metadata, load_script_behavior_manifest, report_descriptor_manifest_status,
-    script_manifest_console_level,
+    BEHAVIOR_MANIFEST_FILE, DESCRIPTOR_MANIFEST_FILE, DescriptorManifestStatus, load_script_descriptors,
+    parse_native_script_behaviors, parse_script_descriptors, reference_editor_metadata_from_field_map,
 };
 pub use scripts::{NO_SCRIPT_BUILD_MESSAGE, create_project_script_asset, project_builds_scripts};
+use scripts::{
+    canonicalize_node_file_script_fields, descriptor_status_console, load_reference_editor_metadata,
+    load_script_behavior_manifest, report_descriptor_manifest_status, script_manifest_console_level,
+};
 pub use settings::{
     edit_project_setting_list_journaled, edit_project_settings_journaled, project_settings_revision,
     set_project_setting_journaled,

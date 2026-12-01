@@ -11,10 +11,7 @@ use acacia_scripting_ffi::ffi::application::install_editor_play_native_payload_p
 use super::play_setup::{self, PlaySetup};
 use super::presenter::{self, PlayAdapter};
 use super::project_config::scripts_dir_has_runtime_config;
-use super::{
-    OwnedApp, PlaySession, RuntimePlayBackend, SCRIPTS_DIR, logs, play_ui, project_config, session_extension,
-    world_node,
-};
+use super::{OwnedApp, PlaySession, RuntimePlayBackend, logs, play_ui, project_config, session_extension, world_node};
 
 impl RuntimePlayBackend {
     fn build_session_app(
@@ -79,7 +76,7 @@ impl RuntimePlayBackend {
         // BuildScripts route writes here). If the authored world contains script
         // tables, missing or broken script output is a play-mode error; running a
         // scripted world as physics-only would make script failures look valid.
-        let scripts_dir = project_root.join(SCRIPTS_DIR);
+        let scripts_dir = acacia_paths::editor_scripts_native_dir(project_root);
         // C# (managed) scripting is available when the built assembly's CoreCLR
         // runtimeconfig is present; it gates the managed host, field map, and C#
         // attach below.

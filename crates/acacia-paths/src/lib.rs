@@ -52,6 +52,19 @@ pub fn project_packages_dir(project_root: &Path) -> PathBuf {
 /// Name of the generated-binding root inside [`PROJECT_MACHINE_LOCAL_DIR`].
 pub const PROJECT_BINDINGS_DIR: &str = "bindings";
 
+/// Subdirectory under an editor or build tree holding harvested script
+/// metadata and manifests.
+pub const SCRIPTS_NATIVE_SUBDIR: &str = "scripts-native";
+
+/// Relative directory holding the editor's script build outputs and manifests.
+pub const EDITOR_SCRIPTS_NATIVE_DIR: &str = "builds/editor/debug/scripts-native";
+
+/// A project's editor script output directory:
+/// `<project_root>/builds/editor/debug/scripts-native`.
+pub fn editor_scripts_native_dir(project_root: &Path) -> PathBuf {
+    project_root.join(EDITOR_SCRIPTS_NATIVE_DIR)
+}
+
 /// A project's generated-binding root: `<project_root>/caches/bindings`.
 ///
 /// Descriptors published here are the input of the managed source generators,

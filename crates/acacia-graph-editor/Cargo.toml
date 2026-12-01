@@ -41,6 +41,7 @@ behavior = [
     "acacia-behavior/inspection",
     "dep:acacia-binary",
     "acacia-binary/typed-payload-encoding",
+    "dep:acacia-paths",
     "dep:base64",
     "dep:serde_json",
 ]
@@ -83,6 +84,7 @@ acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", features = ["graph"], optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
