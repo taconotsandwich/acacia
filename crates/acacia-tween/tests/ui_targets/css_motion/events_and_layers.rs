@@ -1,0 +1,493 @@
+use super::*;
+use acacia_tween::TweenTarget;
+use acacia_ui_api::motion::{UiAnimTarget, UiMotionPort, UiPropertyPort};
+use acacia_value::Value;
+use glam::{Vec2, Vec4};
+
+#[test]
+fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        #box { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear 0.5s; }
+        #box.dim { opacity: 0; }
+        #box.faint { opacity: 0.5; }
+        #box.notr { transition: none; }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #spin, #blocked { width: 10px; height: 10px; }
+        #spin.on, #blocked.on { animation: fade 1s linear 0.5s; }
+        </style></head><body>
+        <div id="outer" data-on="transition animation">
+            <div id="box" data-on="transition" data-on-stop="transition"></div>
+            <div id="spin"></div>
+            <div id="muted" data-on-stop="animation"><div id="blocked"></div></div>
+        </div>
+        </body></html>"#,
+    );
+    let box_node = h.node("#box");
+    let outer_node = h.node("#outer");
+    let spin_node = h.node("#spin");
+    let opacity_subj = opacity_id().get();
+    let fade_subj = UiActionId::from_name("fade").get();
+
+    // 1. Delayed transition starts at 0.5s and ends at 1.5s; stop-propagation blocks #outer from hearing #box.
+    h.set_class("#box", "dim", true);
+    assert_eq!(h.step(0.1), []);
+    assert_eq!(
+        h.step(0.5),
+        [(box_node, UiEventId::Transition, UiEventPhase::Start, opacity_subj)]
+    );
+    assert_eq!(h.step(0.5), []);
+    assert_eq!(
+        h.step(0.6),
+        [(box_node, UiEventId::Transition, UiEventPhase::End, opacity_subj)]
+    );
+    assert_eq!(h.step(0.5), []);
+
+    // 2. Canceling an underway transition (removing transition mid-flight) emits Cancel and starts no new track.
+    h.set_class("#box", "faint", true);
+    assert_eq!(h.step(0.0), []);
+    assert_eq!(
+        h.step(0.6),
+        [(box_node, UiEventId::Transition, UiEventPhase::Start, opacity_subj)]
+    );
+    h.set_class("#box", "notr", true);
+    h.set_class("#box", "faint", false);
+    h.set_class("#box", "dim", false);
+    assert_eq!(
+        h.step(0.0),
+        [(box_node, UiEventId::Transition, UiEventPhase::Cancel, opacity_subj)]
+    );
+
+    // 3. Animation held by immediate style past its delay suppresses Start until released (bubbling to #outer);
+    //    #blocked is stopped by #muted's data-on-stop="animation" and publishes nothing.
+    h.set_class("#blocked", "on", true);
+    h.set_class("#spin", "on", true);
+    assert_eq!(h.step(0.1), []);
+    let spin_el = h.element("#spin");
+    let canvas = h.canvas;
+    h.world_mut()
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(canvas)
+        .unwrap()
+        .write_style_now(
+            spin_el,
+            opacity_id(),
+            &UiPropertyValue::new(UiPropertyValueData::Number(0.8)),
+        )
+        .unwrap();
+    assert_eq!(h.step(0.5), []);
+    assert_close(h.opacity("#spin"), 0.8);
+
+    h.world_mut()
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(canvas)
+        .unwrap()
+        .clear_style_at(spin_node, opacity_id())
+        .unwrap();
+    assert_eq!(
+        h.step(0.1),
+        [
+            (spin_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
+            (outer_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
+        ]
+    );
+    assert_eq!(
+        h.step(0.9),
+        [
+            (spin_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
+            (outer_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
+        ]
+    );
+}
+
+#[test]
+fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_zero() {
+    let ui_clock = ClockId::new("ui").unwrap();
+    let mut app = App::new();
+    app.add_plugins(acacia_app::DefaultPlugins);
+    app.add_plugin(UiPlugin);
+    app.add_plugin(TweenPlugin::default());
+
+    let doc_bytes = acacia_ui_mount::test_support::compiled_bytes(
+        r#"<html><head><style>
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #box { opacity: 0; animation: fade 1s linear; }
+        </style></head><body><div id="box">hi</div></body></html>"#,
+    );
+    let screen_doc_id = AssetId::new();
+    let world_doc_id = AssetId::new();
+    let custom_doc_id = AssetId::new();
+    let (screen_doc, world_doc, custom_doc) = {
+        let server = app.world.resource::<acacia_loader::AssetServer>();
+        (
+            server.load_from_bytes::<CompiledUiDocument>(screen_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUiDocument>(world_doc_id, &doc_bytes),
+            server.load_from_bytes::<CompiledUiDocument>(custom_doc_id, &doc_bytes),
+        )
+    };
+
+    let make_canvas = |doc, mode, placement, clock| UICanvas {
+        document: doc,
+        mode,
+        scale_mode: CanvasScaleMode::ConstantPixelSize,
+        target_window: PRIMARY_WINDOW_ID,
+        sort_layer: 1,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: placement,
+        reference_resolution: [800.0, 600.0],
+        screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [4.0, 3.0],
+        depth_test: true,
+        face_camera: false,
+        clock,
+    };
+
+    let screen_e = app.world.spawn();
+    app.world.add_component(
+        screen_e,
+        make_canvas(screen_doc, RenderMode::ScreenSpaceOverlay, None, None),
+    );
+
+    let placement = app.world.spawn();
+    let world_e = app.world.spawn();
+    app.world.add_component(
+        world_e,
+        make_canvas(world_doc, RenderMode::WorldSpace, Some(placement), None),
+    );
+
+    let custom_e = app.world.spawn();
+    app.world.add_component(
+        custom_e,
+        make_canvas(custom_doc, RenderMode::ScreenSpaceOverlay, None, Some(ui_clock)),
+    );
+
+    {
+        let time = app.world.resource_mut::<Time>();
+        time.add_clock(ui_clock).unwrap();
+        time.set_clock_scale(ui_clock, 2.0).unwrap();
+        time.set_scale(0.0).unwrap();
+    }
+
+    app.update();
+    app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.25);
+    app.update();
+
+    let opacity_of = |entity| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let state = store.get(entity).unwrap();
+        let node = state.element_handle("box").unwrap();
+        state.style(state.resolve(node).unwrap()).opacity
+    };
+    assert_close(opacity_of(world_e), 0.0);
+    assert_close(opacity_of(screen_e), 0.25);
+    assert_close(opacity_of(custom_e), 0.5);
+}
+
+#[test]
+fn on_demand_frame_demand_tracks_running_ui_tracks_and_stops_when_settled() {
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        #anim { opacity: 1; animation: fade 1s linear 0.5s; }
+        </style></head><body><div id="anim"></div></body></html>"#,
+    );
+    let ask = |h: &mut UiAppHarness, dt: f32| {
+        let demand = FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand);
+        demand.take_work();
+        h.world_mut().insert_resource(demand.clone());
+        h.step(dt);
+        demand.take_work().render
+    };
+    assert!(ask(&mut h, 0.25), "waiting out delay still asks");
+    assert!(ask(&mut h, 0.75), "running asks");
+    assert!(!ask(&mut h, 1.0), "finished stops asking");
+}
+
+#[test]
+fn post_input_checked_transition_paints_start_value_before_advancing() {
+    let mut app = App::new();
+    app.add_resource(Time::new());
+    app.add_resource(WindowState {
+        width: 200,
+        height: 200,
+        scale_factor: 1.0,
+        ..Default::default()
+    });
+    app.add_plugin(UiPlugin);
+    app.add_plugin(TweenPlugin::default());
+
+    let doc = acacia_ui_mount::test_support::compile(
+        r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+        #t { width: 20px; height: 20px; background-color: transparent; transition: background-color 1s linear; }
+        #t:checked { background-color: red; }
+        </style></head><body><toggle id="t"></toggle></body></html>"#,
+    );
+    let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
+        Arc::new(doc),
+        None,
+        acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [200.0, 200.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [2.0, 2.0],
+            depth_test: false,
+            face_camera: false,
+            clock: ClockId::REAL,
+        },
+    );
+    let canvas = app.world.spawn();
+    app.world.add_component(
+        canvas,
+        UICanvas {
+            document: Handle::new(AssetId::new()),
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [200.0, 200.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [2.0, 2.0],
+            depth_test: false,
+            face_camera: false,
+            clock: None,
+        },
+    );
+    app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+    app.update();
+
+    let send_pointer = |app: &mut App, pressed: bool| {
+        let buttons: &[&str] = if pressed { &["LeftButton"] } else { &[] };
+        acacia_ui_input::test_support::drive_window_pointer(&mut app.world, [10.0, 10.0], buttons);
+        app.update();
+    };
+
+    send_pointer(&mut app, true);
+    send_pointer(&mut app, false);
+
+    let bg = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let node = state.dom().query_selector("#t").unwrap();
+        assert!(state.is_checked(node));
+        state.style(node).background_color
+    };
+    assert!(
+        bg.a < 0.01,
+        "checked interaction frame must paint start color, got {bg:?}"
+    );
+
+    app.world
+        .resource_mut::<Time>()
+        .advance_before_schedule(Duration::from_millis(500));
+    app.update();
+
+    let halfway = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let node = state.dom().query_selector("#t").unwrap();
+        state.style(node).background_color
+    };
+    assert!(
+        (halfway.r - 0.5).abs() < 0.02 && (halfway.a - 0.5).abs() < 0.02,
+        "got {halfway:?}"
+    );
+}
+
+#[test]
+fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() {
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        @keyframes anim { from { opacity: 0.2; } to { opacity: 0.2; } }
+        #target {
+            opacity: 1;
+            translate: 0px 0px;
+            fill: rgb(0, 0, 0);
+            text-stroke-width: 0px;
+            text-stroke-color: rgb(0, 0, 0);
+            animation: anim 2s linear;
+            transition: opacity 2s linear;
+        }
+        </style></head><body><div id="target">A</div></body></html>"#,
+    );
+
+    let el = h.element("#target");
+    let canvas = h.canvas;
+    // CssAnimation sets 0.2 while active.
+    assert_close(h.opacity("#target"), 0.2);
+
+    // Ergonomic script API tweens Fill, TextStrokeWidth, TextStrokeColor, Translate, and Opacity.
+    let fill_h = Tween::ui_color(
+        h.world_mut(),
+        canvas,
+        el,
+        prop("fill"),
+        Color::new(1.0, 0.0, 0.0, 1.0),
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap();
+    let stroke_w = Tween::ui_float(
+        h.world_mut(),
+        canvas,
+        el,
+        prop("text-stroke-width"),
+        4.0,
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap();
+    let stroke_c = Tween::ui_color(
+        h.world_mut(),
+        canvas,
+        el,
+        prop("text-stroke-color"),
+        Vec4::new(0.0, 1.0, 0.0, 1.0),
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap();
+    let pos_h = Tween::ui_vector2(
+        h.world_mut(),
+        canvas,
+        el,
+        prop("translate"),
+        Vec2::new(40.0, 20.0),
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap();
+    let op_h = Tween::ui_float(
+        h.world_mut(),
+        canvas,
+        el,
+        opacity_id(),
+        0.8,
+        1.0,
+        TweenSettings::default(),
+    )
+    .unwrap();
+
+    h.step(0.5);
+    // Script tween overrides CSS animation (`opacity` ~ 0.9 between captured 1/immediate? captured 0.2->0.8 => 0.5).
+    let style = h
+        .world()
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .unwrap()
+        .style(h.node("#target"))
+        .clone();
+    assert_close(style.opacity, 0.5);
+    assert_close(style.text_stroke_width, 2.0);
+    assert_eq!(style.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
+    assert_close(style.fill.r, 0.735357);
+    assert_close(style.text_stroke_color.resolve(style.color).g, 0.735357);
+
+    // Higher Timeline layer overrides both Script & CSS layers until cleared.
+    let motion_host = h.world().resource::<UiMotionPort>().host();
+    let backend = h.world().resource::<UiPropertyPort>().backend();
+    let op_target = UiAnimTarget::Longhand(opacity_id());
+    motion_host.set_timeline_override(h.world_mut(), canvas, el, &op_target, true);
+    backend
+        .write_layer_value(h.world_mut(), canvas, el, &op_target, Value::Float(0.95), true)
+        .unwrap();
+    assert_close(h.opacity("#target"), 0.95);
+
+    // Clearing Timeline & killing Script restores control cleanly to CSS animation (0.2).
+    motion_host.set_timeline_override(h.world_mut(), canvas, el, &op_target, false);
+    op_h.kill(h.world_mut()).unwrap();
+    let target_node = h.node("#target");
+    h.world_mut()
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(canvas)
+        .unwrap()
+        .clear_style_at(target_node, opacity_id())
+        .unwrap();
+    h.step(0.25);
+    assert_close(h.opacity("#target"), 0.2);
+
+    h.step(0.5);
+    assert!(!fill_h.is_active(h.world()));
+    assert!(!stroke_w.is_active(h.world()));
+    assert!(!stroke_c.is_active(h.world()));
+    assert!(!pos_h.is_active(h.world()));
+}
+
+#[test]
+fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
+    let mut h = UiAppHarness::new(
+        r#"<html><head><style>
+        #box { width: 10px; height: 10px; material-mix: 1; transition: material-mix 1s linear; }
+        #box.off { material-mix: 0; }
+        #box.held { material-mix: 1; }
+        @keyframes pulse_mix { 0% { material-mix: 0.2; } 100% { material-mix: 0.8; } }
+        #absent { width: 10px; height: 10px; animation: pulse_mix 1s linear; }
+        </style></head><body><div id="box"></div><div id="absent"></div></body></html>"#,
+    );
+
+    let read_mix = |h: &UiAppHarness, selector: &str| {
+        let node = h.node(selector);
+        h.world()
+            .resource::<UiDocumentStore>()
+            .get(h.canvas)
+            .unwrap()
+            .style(node)
+            .material_properties
+            .get("mix")
+            .cloned()
+    };
+
+    // Frame 0 `@keyframes` samples 0% (`0.2`) onto `#absent`, which had no base `material-mix`.
+    assert_eq!(read_mix(&h, "#absent"), Some(Value::from_f32(0.2)));
+
+    // Delayed transition on `material-mix` samples at 0.5s cleanly.
+    h.set_class("#box", "off", true);
+    h.step(0.0);
+    h.step(0.5);
+    let Some(Value::Float(mid)) = read_mix(&h, "#box") else {
+        panic!("expected animated material-mix");
+    };
+    assert!((mid - 0.5).abs() < 1e-4, "expected 0.5, got {mid}");
+
+    // At t = 1.0s both `#box` transition ends (`0.0`) and `fill: none` `@keyframes` on `#absent` clears back to absent.
+    h.step(0.5);
+    assert_eq!(read_mix(&h, "#box"), Some(Value::Float(0.0)));
+    assert_eq!(read_mix(&h, "#absent"), None);
+
+    // Script TweenTarget::ui_material_float reserves & suppresses concurrent CSS transitions on `material-mix`.
+    let canvas = h.canvas;
+    let box_el = h.element("#box");
+    let mat_tween = TweenTarget::ui_material_float(canvas, box_el, "mix").unwrap();
+    let clip = acacia_tween::TweenClip::to(mat_tween, 0.4, 1.0, TweenSettings::default())
+        .unwrap()
+        .play(h.world_mut())
+        .unwrap();
+    h.step(0.5);
+    let Some(Value::Float(held)) = read_mix(&h, "#box") else {
+        panic!("expected script material-mix");
+    };
+    assert!((held - 0.2).abs() < 1e-4, "expected 0.2, got {held}");
+    h.set_class("#box", "off", false);
+    h.step(0.5);
+    let Some(Value::Float(final_mix)) = read_mix(&h, "#box") else {
+        panic!("expected final script material-mix");
+    };
+    assert!((final_mix - 0.4).abs() < 1e-4, "expected 0.4, got {final_mix}");
+    assert!(!clip.is_active(h.world()));
+}

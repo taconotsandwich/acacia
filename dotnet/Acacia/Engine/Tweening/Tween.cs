@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine.Tweening;
 
 /// <summary>Immediate playback conveniences over immutable native clips.</summary>
-public static class Tween
+public static partial class Tween
 {
     public static TweenHandle To<T>(TweenTarget<T> target, T to, double duration,
         TweenSettings? settings = null) where T : unmanaged

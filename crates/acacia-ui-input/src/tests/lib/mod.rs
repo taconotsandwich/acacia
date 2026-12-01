@@ -73,5 +73,3 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Display;
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-
-use acacia_ui_mount::systems::transitions::tick_transitions_for_canvas;

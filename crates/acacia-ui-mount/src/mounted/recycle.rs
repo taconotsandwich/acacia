@@ -86,9 +86,7 @@ impl MountedUiInstance {
                 | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;
             fresh.visible = false;
             self.text_fields.remove(&node);
-            self.transitions.remove(&node);
             self.wheel_boxes.remove(&node);
-            self.animations.remove(&node);
             self.compositor_opacity.remove(&node);
         }
         item.bound.fill(None);

@@ -206,6 +206,30 @@ public sealed class TweenUiTargetTests
     }
 
     [Fact]
+    public void ConvenienceTweenUiMethodsAnimateFloatVectorColorAndStroke()
+    {
+        WithCanvas((canvas, first, second) =>
+        {
+            int completed = 0;
+            Tween.UiFloat(canvas, first, UiPropertyId.TextStrokeWidth, 4f, 1, Manual);
+            Tween.UiVector2(canvas, second, UiPropertyId.Translate, new Vector2(150, 60), 1, Manual);
+            Tween.UiColor(canvas, first, UiPropertyId.Fill, new Color(1, 0, 0, 1), 1, Manual)
+                .OnComplete(() => completed++);
+
+            TweenPlugin.Advance(0.5);
+            Assert.Equal(2f, Value(canvas, first, 36), 5);
+            Assert.Equal(100f, Value(canvas, second, 2), 5);
+            Assert.Equal(40f, Value(canvas, second, 3), 5);
+            Assert.Equal(0.735357f, Value(canvas, first, 32), 5);
+            Assert.Equal(0.5f, Value(canvas, first, 35), 5);
+
+            TweenPlugin.Advance(0.5);
+            Assert.Equal(1f, Value(canvas, first, 35), 5);
+            Assert.Equal(1, completed);
+        });
+    }
+
+    [Fact]
     public void CanvasClockDefaultsBySpaceAndSupportsOverrideAndReset()
     {
         WithCanvas((canvas, _, _) =>

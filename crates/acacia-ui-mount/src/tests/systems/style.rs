@@ -1,36 +1,3 @@
-
-
-#[test]
-fn transition_system_reuses_empty_node_scratch() {
-    let mut world = World::new();
-    let entity = world.spawn();
-    let doc = empty_doc(Vec::new());
-    let mut state = build_test_state(&doc, None);
-    state.transitions.insert(0, vec![finished_fade()]);
-    state.transitions.insert(99, vec![finished_fade()]);
-    let mut store = UiDocumentStore::new();
-    store.insert(entity, state);
-    world.insert_resource(store);
-    world.insert_resource(UiTransitionScratch {
-        empty_nodes: Vec::with_capacity(8),
-    });
-    let original_capacity = world
-        .get_resource::<UiTransitionScratch>()
-        .unwrap()
-        .empty_nodes
-        .capacity();
-
-    ui_transition_system(&mut world);
-
-    let scratch = world.get_resource::<UiTransitionScratch>().unwrap();
-    assert!(scratch.empty_nodes.is_empty());
-    assert_eq!(scratch.empty_nodes.capacity(), original_capacity);
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
-    let state = store.get(entity).unwrap();
-    assert!(state.transitions.is_empty());
-    assert!(state.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
-}
-
 #[test]
 fn resolve_css_href_joins_relative_to_document_dir() {
     assert_eq!(

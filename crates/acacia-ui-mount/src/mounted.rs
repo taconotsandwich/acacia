@@ -23,7 +23,6 @@ pub mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
 mod node;
-pub(crate) use node::ImmediateMaterialOverride;
 pub mod project;
 mod recycle;
 mod select;
@@ -41,7 +40,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_api::{UiEventKey, UiPropertyId};
+use acacia_ui_api::UiPropertyId;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -235,7 +234,6 @@ pub struct MountedUiInstance {
     /// drawn on a different one reads its viewport-relative lengths and its
     /// authored media conditions again.
     pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
-    pub(crate) last_style_time_secs: f64,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas is
@@ -260,14 +258,6 @@ pub struct MountedUiInstance {
     /// The element of another canvas this one is mounted at, and where that
     /// element was last placed. A mounted canvas reads its viewport here.
     pub mount: Option<crate::systems::mount::CanvasMount>,
-    /// Active CSS transitions, keyed by DOM node index.
-    pub transitions: crate::transition::ActiveTransitions,
-    /// Active CSS animations, keyed by DOM node index.
-    pub animations: crate::animation::ActiveAnimations,
-    /// Transition and animation events owed to the action stream, published
-    /// by the frame's animation and transition passes. Only an element
-    /// something listens to owes one.
-    pub(crate) motion_events: Vec<(crate::action_events::UiActionSource, UiEventKey)>,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
     /// The popups this instance is projecting: the authored subgraphs it is
@@ -403,7 +393,6 @@ impl MountedUiInstance {
             needs_full_rebuild: true,
             last_layout_size: None,
             last_style_environment: None,
-            last_style_time_secs: 0.0,
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             physical_size_scale: 1.0,
@@ -421,9 +410,6 @@ impl MountedUiInstance {
             face_camera: false,
             clock: ClockId::REAL,
             mount: None,
-            transitions: HashMap::new(),
-            animations: HashMap::new(),
-            motion_events: Vec::new(),
             geometry_cache: GeometryCache::new(),
             popups: UiPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),

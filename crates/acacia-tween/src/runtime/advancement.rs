@@ -105,6 +105,10 @@ fn run_inner(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdat
 
 fn evaluate_domain(world: &mut World, delta: f64, clock: TweenClock, phase: TweenUpdatePhase) {
     world.resource_scope::<TweenRuntime, _>(|world, runtime| {
+        #[cfg(feature = "ui")]
+        if phase == TweenUpdatePhase::LateUpdate && !runtime.ui_tracks.is_empty() {
+            runtime.ui_tracks.advance_clock(world, clock, delta);
+        }
         let Some(domain) = runtime.domain_order.domain_if_present(clock, phase) else {
             return;
         };

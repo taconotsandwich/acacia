@@ -10,6 +10,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
 use acacia_events::EngineEventQueue;
+use acacia_ui_api::motion::{TWEEN_LATE_ADVANCE_SET, UI_POST_STYLE_SET, UI_PRE_STYLE_SET, UI_STYLE_SET};
 use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::css_loader::CssLoader;
 use acacia_ui_mount::canvas_state::{UiDocumentAssets, UiFontAssets};
@@ -24,7 +25,6 @@ use {
     acacia_ui_draw::ui_paint_system, acacia_ui_input::UiPointerCapture,
     acacia_ui_input::ui_accessibility_action_system, acacia_ui_input::ui_input_system,
     acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
-    acacia_ui_mount::systems::animation::ui_animation_system,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
     acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
@@ -33,9 +33,7 @@ use {
     acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::surface::ui_surface_layout_system,
     acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
-    acacia_ui_mount::systems::transitions::UiTransitionScratch,
-    acacia_ui_mount::systems::transitions::ui_transition_system, acacia_ui_mount::systems::ui_frame_context_system,
-    acacia_ui_mount::systems::ui_selection_actions_flush_system,
+    acacia_ui_mount::systems::ui_frame_context_system, acacia_ui_mount::systems::ui_selection_actions_flush_system,
 };
 
 pub struct UiPlugin;
@@ -111,7 +109,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<acacia_window::WindowInputFrames>().is_none() {
         app.add_resource(acacia_window::WindowInputFrames::default());
     }
-    app.add_resource(UiTransitionScratch::default());
+    acacia_ui_mount::motion::ensure_property_port(&mut app.world);
     // The window backend owns this exchange where there is one; a headless or
     // editor runtime still derives and publishes into it.
     if app.world.get_resource::<WindowAccessibility>().is_none() {
@@ -197,48 +195,51 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Straight after routing, so the actions this frame's input produced are in
     // front of every reader before any `Update` runs.
     app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_canvas_sync_system);
     // Straight after the mount, so a package element runs on the frame it
     // appeared and whatever its extension writes is styled, laid out and
     // painted by the passes below rather than a frame later.
-    app.add_exclusive_system(Phase::LateUpdate, ui_extension_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_extension_system);
     // The commands `Update` wrote are applied once the mount has settled and
     // before anything reads the frame's style: a script's write is part of the
     // frame it was written on, not of the frame after it.
-    app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_script_command_system);
     // What a document says is open is what is open. It is settled before the
     // frame's style resolves, so a popup that opened is laid out and drawn on
     // the frame that opened it and a closed one leaves the flow at once.
-    app.add_exclusive_system(Phase::LateUpdate, ui_popup_state_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
-    // Animations write over what the cascade settled and transitions write
-    // over what the animations produced, which is the order CSS states them
-    // in and the order they run in here.
-    app.add_exclusive_system(Phase::LateUpdate, ui_animation_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_font_asset_sync_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_frame_context_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_popup_state_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_css_load_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_css_restyle_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_STYLE_SET, ui_style_resolution_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_font_asset_sync_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_frame_context_system);
     // Layout shapes text at constrained widths via taffy's measure hook,
     // then text shaping consumes those final shapes.
-    app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_layout_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_text_shaping_system);
     // Placement needs the boxes layout settled and everything that reads a box
     // afterwards needs the placement, so the popup layer is put where it goes
     // between the two: what semantics derives, what the platform is told, and
     // what the snapshot publishes all describe a popup where it is drawn.
-    app.add_exclusive_system(Phase::LateUpdate, ui_popup_placement_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_popup_placement_system);
     // Semantics reads the settled boxes, so it runs after layout and shaping,
     // and the platform is told what they mean once they are current.
-    app.add_exclusive_system(Phase::LateUpdate, ui_semantics_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_accessibility_publish_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_semantics_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_accessibility_publish_system);
     // Last of the frame's passes, so the boxes and values it publishes are the
     // settled ones.
-    app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_script_snapshot_system);
     // Once nothing else will start, tick or end an animation this frame, a
     // canvas still moving asks for the frame that moves it further.
-    app.add_exclusive_system(Phase::LateUpdate, ui_motion_frame_system);
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_STYLE_SET, ui_motion_frame_system);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_PRE_STYLE_SET, TWEEN_LATE_ADVANCE_SET);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, TWEEN_LATE_ADVANCE_SET, UI_STYLE_SET);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_PRE_STYLE_SET, UI_STYLE_SET);
+    app.schedule
+        .configure_set_order(Phase::LateUpdate, UI_STYLE_SET, UI_POST_STYLE_SET);
     app.add_exclusive_system(Phase::PreRender, ui_frame_context_system);
     // A frame drawn without an update still paints each canvas laid out for
     // the surface it is drawn on, the way the canvases of a resized window or

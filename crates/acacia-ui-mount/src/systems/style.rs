@@ -4,14 +4,22 @@ mod structure;
 pub(crate) use relations::RelationIndex;
 pub(crate) use structure::restyle_structural_readers;
 
-use acacia_app::Time;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use acacia_core::{ClockId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
-use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase};
+use acacia_ui_api::UiElementId;
+use acacia_ui_api::motion::{
+    UiAnimTarget, UiFillMode, UiIterationCount, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiPlayState,
+    UiPlaybackDirection, UiPropertyTrackCurve, UiTransitionCandidate,
+};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
-    ComputedStyle, Display, HoverKind, MediaEnvironment, PointerPrecision, Position, PseudoElement, StyleContext,
-    StyleResolver, Viewport, any_rule_targets, damage_between,
+    ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment, PlayState,
+    PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver, Stylesheet, Viewport,
+    any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -22,10 +30,6 @@ use restyle::{
 use crate::containers::Containers;
 use crate::css_loader::CascadingStyleSheets;
 use crate::mounted::{MountedUiInstance, SelectionStyle, UiDocumentStore};
-use crate::transition;
-
-use super::animation as animations;
-use super::motion_events;
 
 /// What the surface reports about how a document is being read, beyond the box
 /// it is laid out in: how it is pointed at, and whether less motion was asked
@@ -176,26 +180,122 @@ pub fn ui_css_restyle_system(world: &mut World) {
 // Style resolution: cascade CSS rules onto dirty nodes
 // ---------------------------------------------------------------------------
 
+pub(crate) struct ElementMotionUpdate {
+    pub element: UiElementId,
+    pub check_transitions: bool,
+    pub suppressed: Vec<UiAnimTarget>,
+    pub transitions: Vec<UiTransitionCandidate>,
+    pub animations: Vec<UiKeyframeTrackInput>,
+}
+
+pub(crate) struct CanvasMotionBatch {
+    pub canvas: Entity,
+    pub clock: ClockId,
+    pub reduced_motion: bool,
+    pub active_transition_elements: Vec<UiElementId>,
+    pub elements: Vec<ElementMotionUpdate>,
+}
+
+pub(crate) fn begin_motion_batches(
+    world: &World,
+    preferences: UiMediaPreferences,
+) -> (Option<&'static dyn UiMotionHost>, Vec<CanvasMotionBatch>) {
+    let Some(host) = world
+        .get_resource::<UiMotionPort>()
+        .as_deref()
+        .copied()
+        .map(UiMotionPort::host)
+    else {
+        return (None, Vec::new());
+    };
+    let mut batches = Vec::new();
+    if let Some(store) = world.get_resource::<UiDocumentStore>() {
+        let mut active_tr = Vec::new();
+        for (&canvas, state) in store.iter() {
+            host.collect_canvas_transition_elements(world, canvas, &mut active_tr);
+            batches.push(CanvasMotionBatch {
+                canvas,
+                clock: state.clock,
+                reduced_motion: preferences.reduced_motion,
+                active_transition_elements: std::mem::take(&mut active_tr),
+                elements: Vec::new(),
+            });
+        }
+    }
+    (Some(host), batches)
+}
+
+pub(crate) fn flush_motion_batches(
+    world: &mut World,
+    host: Option<&'static dyn UiMotionHost>,
+    batches: &[CanvasMotionBatch],
+) {
+    let Some(host) = host else {
+        return;
+    };
+    let mut flushed = Vec::new();
+    for batch in batches {
+        if batch.elements.is_empty() {
+            continue;
+        }
+        flushed.clear();
+        flushed.reserve(batch.elements.len());
+        for el in &batch.elements {
+            flushed.push(el.element);
+            if el.check_transitions {
+                host.reconcile_element_transitions(
+                    world,
+                    batch.canvas,
+                    batch.clock,
+                    el.element,
+                    batch.reduced_motion,
+                    &el.suppressed,
+                    &el.transitions,
+                );
+            }
+            host.reconcile_element_animations(
+                world,
+                batch.canvas,
+                batch.clock,
+                el.element,
+                batch.reduced_motion,
+                &el.animations,
+            );
+        }
+        host.flush_restyled_elements(world, batch.canvas, batch.clock, &flushed);
+    }
+}
+
 pub fn ui_style_resolution_system(world: &mut World) {
+    crate::motion::ensure_property_port(world);
     let preferences = world
         .get_resource::<UiMediaPreferences>()
         .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
-    let frame_context = super::ui_frame_context(world);
+    let (host, mut motion_batches) = begin_motion_batches(world, preferences);
 
-    let resources = world.resources();
-    let time = resources.borrow::<Time>();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
-        return;
-    };
-    for (_entity, state) in store.iter_mut() {
-        // A canvas whose viewport is not known yet is laid out in nothing, and
-        // hundredths of nothing are nothing. The size is recorded either way,
-        // so the values that read it are resolved again once it is known.
-        state.settle_layout_structure();
-        let media = media_for_canvas(state, &frame_context, preferences);
-        let time_secs = super::clock_time_secs(time.as_deref(), state.clock);
-        resolve_styles_for_canvas(state, media, time_secs);
+    {
+        let frame_context = super::ui_frame_context(world);
+        let resources = world.resources();
+        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+            return;
+        };
+        for (&entity, state) in store.iter_mut() {
+            // A canvas whose viewport is not known yet is laid out in nothing, and
+            // hundredths of nothing are nothing. The size is recorded either way,
+            // so the values that read it are resolved again once it is known.
+            state.settle_layout_structure();
+            let media = media_for_canvas(state, &frame_context, preferences);
+            if let Some(batch) = motion_batches.iter_mut().find(|batch| batch.canvas == entity) {
+                batch.clock = state.clock;
+                batch.reduced_motion = media.reduced_motion;
+                resolve_styles_with_motion(state, media, Some(batch));
+            } else {
+                resolve_styles_with_motion(state, media, None);
+            }
+        }
     }
+
+    flush_motion_batches(world, host, &motion_batches);
 }
 
 /// The surface a canvas's conditions and viewport units are answered against.
@@ -224,25 +324,28 @@ pub(crate) fn media_for_canvas(
 }
 
 pub fn settle_pending_styles(state: &mut MountedUiInstance) {
-    resolve_styles_for_canvas(
-        state,
-        state.last_style_environment.unwrap_or_default(),
-        state.last_style_time_secs,
-    );
+    resolve_styles_for_canvas(state, state.last_style_environment.unwrap_or_default(), 0.0);
 }
 
-pub fn resolve_styles_for_canvas(state: &mut MountedUiInstance, media: MediaEnvironment, time_secs: f64) {
+pub fn resolve_styles_for_canvas(state: &mut MountedUiInstance, media: MediaEnvironment, _time_secs: f64) {
+    resolve_styles_with_motion(state, media, None);
+}
+
+pub(crate) fn resolve_styles_with_motion(
+    state: &mut MountedUiInstance,
+    media: MediaEnvironment,
+    mut motion: Option<&mut CanvasMotionBatch>,
+) {
     if !state.pending_layout_structure.is_empty() {
         state.ensure_layout_nodes();
     }
     restyle_structural_readers(state);
-    state.last_style_time_secs = time_secs;
     if state.last_style_environment != Some(media) {
         let previous = state.last_style_environment.replace(media);
         restyle_surface_readers(state, previous, media);
     }
     loop {
-        let resolved = resolve_dirty_styles(state, media, time_secs);
+        let resolved = resolve_dirty_styles(state, media, motion.as_deref_mut());
         // Display can move a span-only block between paragraph and flex/grid
         // layout. Retain generated boxes while reconciling the new ownership.
         if !super::inline_layout::queue_moved_ownership(state, &resolved) {
@@ -252,7 +355,11 @@ pub fn resolve_styles_for_canvas(state: &mut MountedUiInstance, media: MediaEnvi
     }
 }
 
-fn resolve_dirty_styles(state: &mut MountedUiInstance, media: MediaEnvironment, time_secs: f64) -> Vec<u32> {
+fn resolve_dirty_styles(
+    state: &mut MountedUiInstance,
+    media: MediaEnvironment,
+    mut motion: Option<&mut CanvasMotionBatch>,
+) -> Vec<u32> {
     let mut resolved = Vec::new();
     let node_count = state.node_count();
     let mut clipping_changed = false;
@@ -346,50 +453,26 @@ fn resolve_dirty_styles(state: &mut MountedUiInstance, media: MediaEnvironment, 
             }
         }
 
-        // Detect transitions before overwriting the style. A style that
-        // declares no movement is still asked about a node that is moving,
-        // because what a restyle stops declaring is what stops.
-        if acacia_ui_style::declares_movement(&computed) || state.transitions.contains_key(&idx) {
-            let mut active = state.transitions.remove(&idx).unwrap_or_default();
-            let stopped = transition::detect_transitions_where(
-                &old_style,
-                &computed,
-                &mut active,
-                time_secs,
-                media.reduced_motion,
-                |target| match target {
-                    acacia_ui_style::AnimationTarget::Longhand(id) => !state.nodes[i].immediate_styles.contains(id),
-                    acacia_ui_style::AnimationTarget::MaterialProperty(name) => {
-                        !state.nodes[i].holds_material_property(name)
-                    }
-                },
-            );
-            if !active.is_empty() {
-                state.transitions.insert(idx, active);
-            }
-            // A movement that began is over once a restyle stops it: it ended
-            // if it had reached its end value, and was cancelled if not.
-            for movement in stopped.iter().filter(|movement| movement.begun()) {
-                let held = match &movement.segment.target {
-                    acacia_ui_style::AnimationTarget::Longhand(id) => state.nodes[i].immediate_styles.contains(id),
-                    acacia_ui_style::AnimationTarget::MaterialProperty(name) => {
-                        state.nodes[i].holds_material_property(name)
-                    }
-                };
-                if !held && motion_events::heard(state.dom(), idx, UiEventId::Transition) {
-                    let phase = match movement.finished(time_secs) {
-                        true => UiEventPhase::End,
-                        false => UiEventPhase::Cancel,
-                    };
-                    let key = UiEventKey::transition(movement.segment.target.event_property(), phase);
-                    motion_events::owe(state, idx, key);
-                }
-            }
+        let was_styled = state.nodes[i].styled;
+        state.nodes[i].styled = true;
+        if let Some(batch) = motion.as_deref_mut() {
+            let element = state.identify(idx);
+            let check_transitions = was_styled
+                && (acacia_ui_style::declares_movement(&computed)
+                    || batch.active_transition_elements.contains(&element));
+            let suppressed = suppressed_targets(&state.nodes[i]);
+            let transitions = if check_transitions && !media.reduced_motion {
+                collect_transition_candidates(&old_style, &computed, &suppressed)
+            } else {
+                Vec::new()
+            };
+            let animations = if !media.reduced_motion {
+                compile_animation_inputs(&state.stylesheets, &computed, media)
+            } else {
+                Vec::new()
+            };
+            record_element_motion(batch, element, check_transitions, suppressed, transitions, animations);
         }
-
-        // The animations the element declares are mounted from the style the
-        // cascade settled, so what they move from is what it says.
-        animations::mount_for_node(state, idx, &computed, media, time_secs);
 
         // A custom property that stands for something new reaches an element
         // only through the environment it inherits, so restyle the descendants
@@ -552,4 +635,205 @@ fn generated_style(
             containers: &containers,
         },
     )
+}
+
+fn suppressed_targets(node: &crate::mounted::MountedNode) -> Vec<UiAnimTarget> {
+    let mut suppressed: Vec<UiAnimTarget> = node
+        .immediate_styles
+        .iter()
+        .copied()
+        .map(UiAnimTarget::Longhand)
+        .collect();
+    for entry in &node.immediate_material_properties {
+        if entry.active_value.is_some() {
+            suppressed.push(UiAnimTarget::MaterialProperty(entry.property.clone()));
+        }
+    }
+    suppressed
+}
+
+fn record_element_motion(
+    batch: &mut CanvasMotionBatch,
+    element: UiElementId,
+    check_transitions: bool,
+    suppressed: Vec<UiAnimTarget>,
+    transitions: Vec<UiTransitionCandidate>,
+    animations: Vec<UiKeyframeTrackInput>,
+) {
+    if let Some(existing) = batch.elements.iter_mut().find(|entry| entry.element == element) {
+        existing.check_transitions |= check_transitions;
+        existing.suppressed = suppressed;
+        existing.animations = animations;
+        for candidate in transitions {
+            if let Some(prev) = existing
+                .transitions
+                .iter_mut()
+                .find(|entry| entry.target == candidate.target)
+            {
+                prev.event_property = candidate.event_property;
+                prev.new_value = candidate.new_value;
+                prev.duration_secs = candidate.duration_secs;
+                prev.delay_secs = candidate.delay_secs;
+                prev.timing = candidate.timing;
+            } else {
+                existing.transitions.push(candidate);
+            }
+        }
+        return;
+    }
+    batch.elements.push(ElementMotionUpdate {
+        element,
+        check_transitions,
+        suppressed,
+        transitions,
+        animations,
+    });
+}
+
+fn collect_transition_candidates(
+    old_style: &ComputedStyle,
+    new_style: &ComputedStyle,
+    suppressed: &[UiAnimTarget],
+) -> Vec<UiTransitionCandidate> {
+    let mut candidates = Vec::new();
+    for row in acacia_ui_style::longhands() {
+        let id = row.id();
+        let target = UiAnimTarget::Longhand(id);
+        if suppressed.contains(&target) {
+            continue;
+        }
+        let Some(declared) = acacia_ui_style::transition_for(new_style, id) else {
+            continue;
+        };
+        candidates.push(UiTransitionCandidate {
+            target,
+            event_property: id,
+            old_value: row.animatable_value(old_style),
+            new_value: row.animatable_value(new_style),
+            duration_secs: declared.duration_secs,
+            delay_secs: declared.delay_secs,
+            timing: declared.timing_function,
+        });
+    }
+    if !old_style.material_properties.is_empty() || !new_style.material_properties.is_empty() {
+        let material_event_id = acacia_ui_style::longhand_id("material").expect("a canonical longhand");
+        let names: BTreeSet<&str> = old_style
+            .material_properties
+            .keys()
+            .chain(new_style.material_properties.keys())
+            .map(String::as_str)
+            .collect();
+        for name in names {
+            let target = UiAnimTarget::MaterialProperty(name.to_owned());
+            if suppressed.contains(&target) {
+                continue;
+            }
+            let Some(declared) = acacia_ui_style::transition_for_material(new_style, name) else {
+                continue;
+            };
+            candidates.push(UiTransitionCandidate {
+                target,
+                event_property: material_event_id,
+                old_value: old_style.material_properties.get(name).cloned(),
+                new_value: new_style.material_properties.get(name).cloned(),
+                duration_secs: declared.duration_secs,
+                delay_secs: declared.delay_secs,
+                timing: declared.timing_function,
+            });
+        }
+    }
+    candidates
+}
+
+fn rule_named<'a>(stylesheets: &'a [Stylesheet], name: &str) -> Option<&'a KeyframesRule> {
+    stylesheets
+        .iter()
+        .rev()
+        .find_map(|sheet| sheet.keyframes.iter().rev().find(|rule| rule.name == name))
+}
+
+fn convert_iteration_count(count: IterationCount) -> UiIterationCount {
+    match count {
+        IterationCount::Finite(n) => UiIterationCount::Finite(n),
+        IterationCount::Infinite => UiIterationCount::Infinite,
+    }
+}
+
+fn convert_direction(direction: PlaybackDirection) -> UiPlaybackDirection {
+    match direction {
+        PlaybackDirection::Normal => UiPlaybackDirection::Normal,
+        PlaybackDirection::Reverse => UiPlaybackDirection::Reverse,
+        PlaybackDirection::Alternate => UiPlaybackDirection::Alternate,
+        PlaybackDirection::AlternateReverse => UiPlaybackDirection::AlternateReverse,
+    }
+}
+
+fn convert_fill_mode(fill: FillMode) -> UiFillMode {
+    match fill {
+        FillMode::None => UiFillMode::None,
+        FillMode::Forwards => UiFillMode::Forwards,
+        FillMode::Backwards => UiFillMode::Backwards,
+        FillMode::Both => UiFillMode::Both,
+    }
+}
+
+fn convert_play_state(play_state: PlayState) -> UiPlayState {
+    match play_state {
+        PlayState::Running => UiPlayState::Running,
+        PlayState::Paused => UiPlayState::Paused,
+    }
+}
+
+fn compile_animation_inputs(
+    stylesheets: &[Stylesheet],
+    style: &ComputedStyle,
+    media: MediaEnvironment,
+) -> Vec<UiKeyframeTrackInput> {
+    if style.animation_name.is_empty() {
+        return Vec::new();
+    }
+    let context = acacia_ui_style::units::Context {
+        font_size: style.font_size,
+        root_font_size: style.root_font_size,
+        viewport: media.viewport,
+        safe_area: media.safe_area,
+    };
+    let mut inputs = Vec::new();
+    for declared in acacia_ui_style::keyframes::animations(style) {
+        let Some(name) = declared.name else {
+            continue;
+        };
+        let Some(rule) = rule_named(stylesheets, name) else {
+            continue;
+        };
+        let timeline = acacia_ui_style::keyframes::compile(rule, &declared, style, &context);
+        let tracks: Vec<UiPropertyTrackCurve> = timeline
+            .tracks
+            .iter()
+            .map(|track| match track.target() {
+                acacia_ui_style::AnimationTarget::Longhand(id) => UiPropertyTrackCurve {
+                    target: UiAnimTarget::Longhand(*id),
+                    curve: track.curve().clone(),
+                    baseline: acacia_ui_style::descriptor(*id).and_then(|row| row.animatable_value(style)),
+                },
+                acacia_ui_style::AnimationTarget::MaterialProperty(name) => UiPropertyTrackCurve {
+                    target: UiAnimTarget::MaterialProperty(name.clone()),
+                    curve: track.curve().clone(),
+                    baseline: style.material_properties.get(name).cloned(),
+                },
+            })
+            .collect();
+        inputs.push(UiKeyframeTrackInput {
+            name: name.to_owned(),
+            tracks: Arc::from(tracks),
+            duration_secs: timeline.duration_secs,
+            delay_secs: timeline.delay_secs,
+            iteration_count: convert_iteration_count(timeline.iteration_count),
+            direction: convert_direction(timeline.direction),
+            fill: convert_fill_mode(timeline.fill),
+            play_state: convert_play_state(declared.play_state),
+            timing: timeline.timing,
+        });
+    }
+    inputs
 }

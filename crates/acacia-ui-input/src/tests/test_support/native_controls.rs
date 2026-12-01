@@ -4,7 +4,6 @@
 pub fn interaction_frame(world: &mut World) {
     ui_input_system(world);
     ui_style_resolution_system(world);
-    ui_transition_system(world);
 }
 
 pub fn pointer_frame(world: &mut World, position: [f32; 2], buttons: &[&str]) {

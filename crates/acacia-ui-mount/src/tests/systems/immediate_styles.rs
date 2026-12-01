@@ -1,155 +1,239 @@
 #[test]
-fn immediate_runtime_values_override_css_samples_and_compositor_until_restored() {
+fn immediate_runtime_values_override_track_writes_and_compositor_until_restored() {
+    use acacia_ui_api::motion::{UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort};
     use acacia_ui_api::{UiPropertyValue, UiPropertyValueData};
-    let mut state = fading_canvas(
-        "@keyframes fade { from { opacity: 0; width: 10px; } to { opacity: 1; width: 30px; } }",
+
+    let (mut world, entity) = input_canvas("<div id='box' style='opacity: 0.25'></div>", 200, 200);
+    crate::canvas::register_canvas_components(&mut world);
+    world.add_component(
+        entity,
+        crate::canvas::UICanvas {
+            document: acacia_loader::Handle::new(acacia_core::AssetId::new()),
+            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [200.0, 200.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+            clock: None,
+        },
     );
-    mount_at(&mut state, &declaring("fade", 1.), 0.);
-    let element = state.identify(0);
+    crate::motion::ensure_property_port(&mut world);
+    let backend: &'static dyn UiPropertyBackend = world.resource::<UiPropertyPort>().backend();
     let opacity = acacia_ui_style::longhand_id("opacity").unwrap();
-    let _lease = state.reserve_style(element, opacity).unwrap();
-    assert_eq!(
-        opacity_at(&mut state, 0.25),
-        0.25,
-        "reservation does not claim the property"
-    );
-    let original = state.capture_style(element, opacity).unwrap();
-    state
-        .write_style_now(
-            element,
-            opacity,
-            &UiPropertyValue::new(UiPropertyValueData::Number(0.8)),
-        )
+    let element = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .element_handle("box")
         .unwrap();
+    let idx = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .resolve(element)
+        .unwrap();
+
+    // Unsuppressed track write updates style and composited opacity.
+    backend.apply_track_writes(
+        &mut world,
+        entity,
+        &[UiCssPropertyWrite {
+            element,
+            target: UiAnimTarget::Longhand(opacity),
+            value: Some(acacia_value::Value::Float(0.25)),
+            moving: true,
+            damage: false,
+        }],
+        &[],
+    );
+    assert_eq!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .compositor_opacity
+            .get(&idx)
+            .copied(),
+        Some(0.25)
+    );
+
+    // Reservation does not claim the property; snapshot capture + write_style_now overrides and clears compositor.
+    let target = UiAnimTarget::Longhand(opacity);
+    let lease = backend.reserve(&mut world, entity, element, opacity).unwrap();
+    let snapshot = backend.capture_snapshot(&world, entity, element, opacity).unwrap();
+    assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .write_style_now(element, opacity, &UiPropertyValue::new(UiPropertyValueData::Number(0.8)))
+        .unwrap();
+    assert!(backend.is_immediate_suppressed(&world, entity, element, &target));
     assert!(
-        state.compositor_opacity.is_empty(),
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .compositor_opacity
+            .is_empty(),
         "a stale opacity multiplier must not survive"
     );
-    assert_eq!(opacity_at(&mut state, 0.5), 0.8);
-    assert!(state.compositor_opacity.is_empty());
-    assert_eq!(
-        state.style(0).width,
-        acacia_ui_style::LengthPercentageAuto::Px(20.)
-    );
-    state.restore_style(element, &original).unwrap();
-    assert_eq!(state.style(0).opacity, 0.25);
-    assert_eq!(
-        opacity_at(&mut state, 0.75),
-        0.75,
-        "restoration returns ownership without restarting the CSS clock"
-    );
-    assert_eq!(state.compositor_opacity.get(&0), Some(&0.75));
-}
 
-#[test]
-fn ordinary_style_write_and_clear_return_an_immediate_property_to_css() {
-    use acacia_ui_api::{UiPropertyValue, UiPropertyValueData};
-    let mut state = fading_canvas(FADE);
-    mount_at(&mut state, &declaring("fade", 1.), 0.);
-    let element = state.identify(0);
-    let opacity = acacia_ui_style::longhand_id("opacity").unwrap();
-    let value = UiPropertyValue::new(UiPropertyValueData::Number(0.8));
-    state.write_style_now(element, opacity, &value).unwrap();
-    let immediate = state.capture_style(element, opacity).unwrap();
-    assert!(
-        state.write_style_at(0, opacity, &value, &[]).unwrap(),
-        "equal values still change ownership"
-    );
-    assert_eq!(opacity_at(&mut state, 0.25), 0.25);
-    state.restore_style(element, &immediate).unwrap();
-    assert_eq!(
-        opacity_at(&mut state, 0.5),
-        0.8,
-        "restoring an immediate override restores its precedence"
-    );
-    state.clear_style_at(0, opacity).unwrap();
-    assert_eq!(opacity_at(&mut state, 0.75), 0.75);
-}
-
-#[test]
-fn immediate_style_does_not_start_or_sample_css_transitions() {
-    use acacia_ui_api::{UiPropertyValue, UiPropertyValueData};
-    let document = crate::test_support::document(
-        "<div id='box' style='opacity: 1; transition: opacity 1s linear'></div>",
-    );
-    let mut state = build_test_state(&document, None);
-    let element = state.element_handle("box").unwrap();
-    let index = state.resolve(element).unwrap();
-    let opacity = acacia_ui_style::longhand_id("opacity").unwrap();
-    resolve_styles_for_canvas(&mut state, acacia_ui_style::MediaEnvironment::default(), 0.);
-    state.transitions.clear();
-    state
-        .write_style_now(
+    // Track writes while immediate is active are suppressed.
+    backend.apply_track_writes(
+        &mut world,
+        entity,
+        &[UiCssPropertyWrite {
             element,
-            opacity,
-            &UiPropertyValue::new(UiPropertyValueData::Number(0.8)),
+            target: UiAnimTarget::Longhand(opacity),
+            value: Some(acacia_value::Value::Float(0.5)),
+            moving: true,
+            damage: false,
+        }],
+        &[],
+    );
+    assert_eq!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .style(idx)
+            .opacity,
+        0.8
+    );
+    assert!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .compositor_opacity
+            .is_empty()
+    );
+
+    // Restore snapshot clears immediate ownership and restores captured value; ordinary write clears immediate too.
+    backend.restore_snapshot(&mut world, entity, element, snapshot.as_ref()).unwrap();
+    drop(lease);
+    assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
+    assert_eq!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .style(idx)
+            .opacity,
+        0.25
+    );
+}
+
+#[test]
+fn immediate_material_property_suppresses_track_writes_until_restored() {
+    use acacia_ui_api::motion::{UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort};
+    use acacia_value::ValueShape;
+
+    let (mut world, entity) =
+        input_canvas("<div id='box' style='material-mix: 1'></div>", 200, 200);
+    crate::canvas::register_canvas_components(&mut world);
+    world.add_component(
+        entity,
+        crate::canvas::UICanvas {
+            document: acacia_loader::Handle::new(acacia_core::AssetId::new()),
+            mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPixelSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_layer: 1,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [200.0, 200.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: true,
+            face_camera: false,
+            clock: None,
+        },
+    );
+    crate::motion::ensure_property_port(&mut world);
+    let backend: &'static dyn UiPropertyBackend = world.resource::<UiPropertyPort>().backend();
+    let element = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .element_handle("box")
+        .unwrap();
+    let index = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .unwrap()
+        .resolve(element)
+        .unwrap();
+    let target = UiAnimTarget::MaterialProperty("mix".to_owned());
+
+    let lease = backend.material_reserve(&mut world, entity, element, "mix").unwrap();
+    let snapshot = backend
+        .material_capture_snapshot(&world, entity, element, "mix")
+        .unwrap();
+    assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
+
+    backend
+        .material_write(
+            &mut world,
+            entity,
+            element,
+            "mix",
+            ValueShape::Float,
+            false,
+            acacia_value::Value::Float(0.4),
         )
         .unwrap();
-    resolve_styles_for_canvas(
-        &mut state,
-        acacia_ui_style::MediaEnvironment::default(),
-        0.25,
-    );
-    assert!(state.transitions.is_empty());
-    state.transitions.insert(
-        index,
-        vec![running(
-            "opacity",
-            acacia_value::Value::Float(1.),
-            acacia_value::Value::Float(0.),
-            0.,
-        )],
-    );
-    let mut scratch = Vec::new();
-    tick_transitions_for_canvas(&mut state, 0.5, &mut scratch);
-    assert_eq!(state.style(index).opacity, 0.8);
-    assert!(state.compositor_opacity.is_empty());
-    tick_transitions_for_canvas(&mut state, 2., &mut scratch);
-    assert_eq!(state.style(index).opacity, 0.8);
-    assert!(
-        state.transitions.is_empty(),
-        "suppressed transitions still retire"
-    );
-}
+    assert!(backend.is_immediate_suppressed(&world, entity, element, &target));
 
-#[test]
-fn immediate_material_property_suppresses_and_retires_css_transitions() {
-    use acacia_ui_core::transition::{Segment, TransitionState};
-    use acacia_ui_style::AnimationTarget;
-    let document = crate::test_support::document(
-        "<div id='box' style='material-mix: 1; transition: material-mix 1s linear'></div>",
+    backend.apply_track_writes(
+        &mut world,
+        entity,
+        &[UiCssPropertyWrite {
+            element,
+            target: target.clone(),
+            value: Some(acacia_value::Value::Float(0.9)),
+            moving: true,
+            damage: false,
+        }],
+        &[],
     );
-    let mut state = build_test_state(&document, None);
-    let element = state.element_handle("box").unwrap();
-    let index = state.resolve(element).unwrap();
-    resolve_styles_for_canvas(&mut state, acacia_ui_style::MediaEnvironment::default(), 0.);
-    state.transitions.clear();
-    let _lease = state.reserve_material_property(element, "mix").unwrap();
-    state
-        .write_material_property_now(element, "mix", acacia_value::Value::Float(0.4))
-        .unwrap();
-    resolve_styles_for_canvas(&mut state, acacia_ui_style::MediaEnvironment::default(), 0.25);
-    assert!(state.transitions.is_empty());
-    state.transitions.insert(
-        index,
-        vec![TransitionState::new(
-            Segment {
-                target: AnimationTarget::MaterialProperty("mix".to_owned()),
-                start: acacia_value::Value::Float(1.),
-                end: acacia_value::Value::Float(0.),
-                duration_secs: 1.,
-                timing: acacia_curve::Ease::Linear,
-            },
-            0.,
-            0.,
-        )],
-    );
-    let mut scratch = Vec::new();
-    tick_transitions_for_canvas(&mut state, 0.5, &mut scratch);
     assert_eq!(
-        state.style(index).material_properties.get("mix"),
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .style(index)
+            .material_properties
+            .get("mix"),
         Some(&acacia_value::Value::Float(0.4))
     );
-    tick_transitions_for_canvas(&mut state, 2., &mut scratch);
-    assert!(state.transitions.is_empty());
+
+    backend
+        .material_restore_snapshot(&mut world, entity, element, "mix", snapshot.as_ref())
+        .unwrap();
+    drop(lease);
+    assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
+    assert_eq!(
+        world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .style(index)
+            .material_properties
+            .get("mix"),
+        Some(&acacia_value::Value::Float(1.0))
+    );
 }

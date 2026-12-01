@@ -13,7 +13,6 @@ use crate::action_events::{UiActionListener, UiActionSink, UiActionSource};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub mod accessibility;
-pub mod animation;
 pub mod canvas_sync;
 pub mod caret;
 pub mod controls;
@@ -25,7 +24,7 @@ pub mod hit_test;
 pub mod inline_layout;
 pub mod layout;
 pub mod motion;
-mod motion_events;
+pub(crate) mod motion_events;
 pub mod mount;
 pub mod popup;
 pub mod scroll;
@@ -34,7 +33,6 @@ pub mod semantics;
 pub mod style;
 pub mod surface;
 pub mod text;
-pub mod transitions;
 
 /// Elapsed seconds on `clock` in `time`, or `0.0` when absent.
 pub fn clock_time_secs(time: Option<&acacia_app::Time>, clock: acacia_core::ClockId) -> f64 {
@@ -105,9 +103,6 @@ use acacia_ui_text::{GlyphAtlas, ShapedText};
 #[cfg(test)]
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 pub use accessibility::ui_accessibility_publish_system;
-pub use animation::ui_animation_system;
-#[cfg(test)]
-use animation::{mount_for_node, tick_animations_for_canvas};
 #[cfg(test)]
 use canvas_sync::UiCanvasSyncScratch;
 use canvas_sync::mark_canvas_layout_dirty;
@@ -133,10 +128,6 @@ use style::resolve_styles_for_canvas;
 pub use style::{UiMediaPreferences, ui_css_load_system, ui_css_restyle_system, ui_style_resolution_system};
 pub use surface::ui_surface_layout_system;
 pub use text::{ui_font_asset_sync_system, ui_text_shaping_system};
-pub use transitions::UiTransitionScratch;
-#[cfg(test)]
-use transitions::tick_transitions_for_canvas;
-pub use transitions::ui_transition_system;
 
 /// Open a new UI action frame. Runs at the start of EarlyUpdate, immediately
 /// before input routing, so the actions this frame's input produces carry this

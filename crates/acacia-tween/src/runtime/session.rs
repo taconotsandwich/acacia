@@ -40,6 +40,8 @@ pub fn begin_reset(world: &mut World) -> bool {
     if let Some(runtime) = world.get_resource_mut::<super::TweenRuntime>() {
         runtime.storage.trim();
         runtime.spare_retirements.clear();
+        #[cfg(feature = "ui")]
+        runtime.ui_tracks.clear();
     }
     true
 }

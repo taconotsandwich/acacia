@@ -101,6 +101,7 @@ pub(super) fn restyle_surface_readers(
     let Some(previous) = previous else {
         return;
     };
+    restyle_reduced_motion_readers(&mut state.nodes, previous.reduced_motion, media.reduced_motion);
     let readers = condition_flip_readers(
         &state.view(),
         state.node_count() as u32,
@@ -153,6 +154,19 @@ fn restyle_safe_area_readers(nodes: &mut [MountedNode], previous: Option<SafeAre
     for node in nodes.iter_mut() {
         if node.computed_style.unit_dependencies.safe_area() {
             node.dirty |= DirtyFlags::STYLE_DIRTY;
+        }
+    }
+}
+
+/// Mark elements declaring animations or transitions for restyling when the
+/// user's reduced-motion preference flips.
+fn restyle_reduced_motion_readers(nodes: &mut [MountedNode], previous: bool, current: bool) {
+    if previous == current {
+        return;
+    }
+    for node in nodes.iter_mut() {
+        if !node.computed_style.animation_name.is_empty() || acacia_ui_style::declares_movement(&node.computed_style) {
+            node.mark(DirtyFlags::STYLE_DIRTY);
         }
     }
 }

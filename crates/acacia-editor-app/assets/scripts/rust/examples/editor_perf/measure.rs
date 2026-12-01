@@ -14,8 +14,6 @@ const STYLE: &[&str] = &[
     "ui_css_load_system",
     "ui_css_restyle_system",
     "ui_style_resolution_system",
-    "ui_animation_system",
-    "ui_transition_system",
 ];
 
 /// The systems that lay out boxes and the text in them.

@@ -53,9 +53,7 @@ include!("accessibility.rs");
 include!("media_queries.rs");
 include!("container_queries.rs");
 include!("safe_area.rs");
-include!("interpolation.rs");
 include!("generated_content.rs");
-include!("animation.rs");
 include!("presentation_geometry.rs");
 include!("transforms.rs");
 include!("transforms_3d.rs");
@@ -68,7 +66,7 @@ use crate::dom::DomTree;
 
 use crate::mounted::UiDocumentStore;
 
-use crate::{css_loader::CascadingStyleSheets, transition};
+use crate::css_loader::CascadingStyleSheets;
 
 use acacia_loader::AssetServer;
 
@@ -81,8 +79,6 @@ use acacia_ui_style::{Display, MediaEnvironment, Viewport};
 use acacia_ui_text::{FontSystem, GlyphAtlas, ShapedText};
 
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
-
-use crate::systems::animation::{mount_for_node, tick_animations_for_canvas};
 
 use crate::systems::style::resolve_styles_for_canvas;
 

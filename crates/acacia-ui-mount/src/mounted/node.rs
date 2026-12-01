@@ -78,6 +78,8 @@ pub struct MountedNode {
     /// what is showing. Opening it removes the gate and nothing else -- a node
     /// the author hid stays hidden.
     pub visible: bool,
+    /// Whether this node has resolved a style at least once (initial mount must not trigger CSS transitions).
+    pub(crate) styled: bool,
     /// What this node has selected, for an element that selects.
     pub selection: MountedSelection,
     pub select: crate::systems::controls::select::SelectInteraction,
@@ -178,6 +180,7 @@ impl MountedNode {
             draw_list: None,
             vector_image: None,
             visible: true,
+            styled: false,
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),
             selection_style: None,

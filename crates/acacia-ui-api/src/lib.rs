@@ -33,6 +33,7 @@ pub mod ids;
 pub mod input;
 pub mod manifest;
 pub mod message;
+pub mod motion;
 pub mod navigation;
 pub mod option;
 pub mod presentation;

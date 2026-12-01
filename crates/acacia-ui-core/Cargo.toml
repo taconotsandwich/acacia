@@ -16,14 +16,12 @@ acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-style = { path = "../acacia-ui-style" }
-acacia-value = { path = "../acacia-value" }
 serde = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-curve = { path = "../acacia-curve" }
 # The declaration manifest pins the bytes a declaration is stored as.
 postcard = { workspace = true }
 # The loader's refusal is asserted through a capture layer, not read off a
