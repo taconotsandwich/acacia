@@ -16,9 +16,10 @@ use acacia_graph::NodeId;
 use acacia_node::NodeFile;
 use uuid::Uuid;
 
-use acacia_editor::play::{
+use acacia_editor::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
+use acacia_inspection::{
     InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
-    InspectionUnavailable, PlayError, PlayModeBackend, PlaySessionId, PlayStepResult, PlayViewport,
+    InspectionUnavailable, PlaySessionId,
 };
 
 use super::*;

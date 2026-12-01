@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use acacia_app::{App, ShutdownFailure};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_editor_play::{PlaySessionId, PlayWorldTracker};
+use acacia_editor_play::PlayWorldTracker;
+use acacia_inspection::PlaySessionId;
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 

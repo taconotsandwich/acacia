@@ -8,8 +8,10 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
+use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
+
 use super::IpcPlayBackend;
-use crate::{InspectionRequest, InspectionUnavailable, PlayModeBackend, PlaySessionId};
+use crate::PlayModeBackend;
 
 #[derive(Clone, Copy)]
 pub enum Case {

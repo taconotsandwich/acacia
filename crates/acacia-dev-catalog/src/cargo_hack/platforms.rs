@@ -202,6 +202,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-input-ffi"
         | "acacia-input-core"
         | "acacia-input-macros"
+        | "acacia-inspection"
         | "acacia-light2d"
         | "acacia-light3d"
         | "acacia-lightbake"

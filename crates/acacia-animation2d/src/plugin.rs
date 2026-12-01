@@ -79,6 +79,7 @@ impl Plugin for AnimationPlugin2D {
             .register_loader(SpriteAnimationClipLoader);
 
         register_animator2d_effective_sprite(app);
+        let _ = std::hint::black_box(&crate::inspection::LINKED_SPRITE_INSPECTION);
     }
 }
 

@@ -5,21 +5,22 @@ use acacia_behavior::authoring::{
     BEHAVIOR_GRAPH_DOMAIN_VERSION, BehaviorGraphCompiler, BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema,
     BehaviorTaskCatalog, authored_revision, behavior_graph_domain,
 };
-use acacia_behavior::inspection::{BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, BehaviorRecord};
+use acacia_behavior::inspection::{
+    BEHAVIOR_COMMAND_PAYLOAD, BEHAVIOR_INSPECTION_DOMAIN, BEHAVIOR_RECORD_PAYLOAD, BehaviorCommand, BehaviorRecord,
+};
 use acacia_behavior::{
     BehaviorGraph, BehaviorInstance, BehaviorInstanceId, BehaviorOwner, BehaviorRuntimeSet, BehaviorVm, LayerStatus,
     LeafKind, LeafResult, VmYield,
 };
-use acacia_binary::binary_value;
 use acacia_binary::value::Value;
+use acacia_binary::{binary_value, typed_payload};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_editor_play::{GraphRevision, InspectionRecord};
-use acacia_editor_runtime::InspectionProvider;
 use acacia_graph::{
     DescriptorKey, DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
     GraphDocument, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, descriptor,
 };
+use acacia_inspection::{GraphRevision, InspectionProvider, InspectionRecord};
 use base64::Engine;
 use uuid::Uuid;
 
@@ -234,19 +235,22 @@ impl Running {
     }
 
     fn force(&self, revision: Option<u64>, leaf: u32, value: Option<bool>) -> Vec<u8> {
-        serde_json::to_vec(&BehaviorCommand::ForceCondition {
-            entity: self.id.to_string(),
-            instance: self.instance.to_bits(),
-            revision,
-            leaf,
-            value,
-        })
-        .expect("the command serializes")
+        typed_payload::encode(
+            BEHAVIOR_COMMAND_PAYLOAD,
+            &BehaviorCommand::ForceCondition {
+                entity: self.id.to_string(),
+                instance: self.instance.to_bits(),
+                revision,
+                leaf,
+                value,
+            },
+        )
+        .expect("the command encodes")
     }
 }
 
 fn payload(record: &InspectionRecord) -> BehaviorRecord {
-    serde_json::from_slice(&record.payload).expect("the panel can read the payload")
+    typed_payload::decode(BEHAVIOR_RECORD_PAYLOAD, &record.payload).expect("the panel can read the payload")
 }
 
 fn task_named<'a>(records: &'a [InspectionRecord], name: &str) -> Option<&'a InspectionRecord> {
@@ -359,27 +363,33 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
         .expect_err("not a command");
     assert!(not_json.contains("not a behavior command"), "{not_json}");
 
-    let elsewhere = serde_json::to_vec(&BehaviorCommand::ForceCondition {
-        entity: Uuid::from_u128(1).to_string(),
-        instance: running.instance.to_bits(),
-        revision,
-        leaf: ready,
-        value: Some(true),
-    })
-    .expect("the command serializes");
+    let elsewhere = typed_payload::encode(
+        BEHAVIOR_COMMAND_PAYLOAD,
+        &BehaviorCommand::ForceCondition {
+            entity: Uuid::from_u128(1).to_string(),
+            instance: running.instance.to_bits(),
+            revision,
+            leaf: ready,
+            value: Some(true),
+        },
+    )
+    .expect("the command encodes");
     let no_entity = inspector()
         .command(&mut running.world, &elsewhere)
         .expect_err("no such entity");
     assert!(no_entity.contains("no entity"), "{no_entity}");
 
-    let released = serde_json::to_vec(&BehaviorCommand::ForceCondition {
-        entity: running.id.to_string(),
-        instance: BehaviorInstanceId::INVALID.to_bits(),
-        revision,
-        leaf: ready,
-        value: Some(true),
-    })
-    .expect("the command serializes");
+    let released = typed_payload::encode(
+        BEHAVIOR_COMMAND_PAYLOAD,
+        &BehaviorCommand::ForceCondition {
+            entity: running.id.to_string(),
+            instance: BehaviorInstanceId::INVALID.to_bits(),
+            revision,
+            leaf: ready,
+            value: Some(true),
+        },
+    )
+    .expect("the command encodes");
     let no_brain = inspector()
         .command(&mut running.world, &released)
         .expect_err("no such brain");

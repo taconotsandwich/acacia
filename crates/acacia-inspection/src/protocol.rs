@@ -1,23 +1,17 @@
-//! Asking a running session what it holds, without reaching into its world.
-//!
-//! A panel asks through the [`PlayModeBackend`](crate::PlayModeBackend), so the
-//! session may run in this process or behind a pipe. What a domain captures is
-//! opaque bytes from the provider that writes them to the panel that reads them;
-//! all the transport reads is who a record is about and which session it came
-//! from.
+//! Wire-safe inspection requests, identities, records, snapshots, and refusals.
 //!
 //! A request names the session it means and a snapshot names the session it came
 //! from. Whoever owns the running world mints the id, a fresh one for every
-//! `enter`, so an answer from before a restart cannot pass for one from the
-//! session running now. Every way of not answering is an
-//! [`InspectionUnavailable`], so a panel always gets an answer it can show.
+//! session start, so an answer from before a restart cannot pass for one from
+//! the session running now. Every way of not answering is an
+//! [`InspectionUnavailable`].
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// One play session, from its `enter` to its end. Never reused, so it also tells
-/// apart the sessions of children that each count from the beginning.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Deserialize, Serialize)]
+/// One inspectable session, from start to end. Never reused, so it distinguishes
+/// sessions even across child restarts or multiple runs.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Deserialize, Serialize)]
 pub struct PlaySessionId(Uuid);
 
 impl PlaySessionId {
@@ -40,13 +34,13 @@ impl std::fmt::Display for PlaySessionId {
     }
 }
 
-/// What a panel asks one domain of one session.
+/// What a caller asks one domain of one session.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
 pub struct InspectionRequest {
     pub session: PlaySessionId,
     /// The domain to ask, by the name its provider answers to.
     pub domain: String,
-    /// What to capture, in the domain's own format. Opaque to the transport.
+    /// What to capture or command, in the domain's own format. Opaque to the transport.
     pub query: Vec<u8>,
 }
 
@@ -112,14 +106,14 @@ pub enum InspectionUnavailable {
     #[error("no play session is running")]
     NoSession,
     /// The session asked about and the session that answered are not the same
-    /// one. A panel that still wants an answer reads which session is running
+    /// one. A caller that still wants an answer reads which session is running
     /// and asks again.
     #[error("play session {requested} was asked, but play session {answered_by} answered")]
     StaleSession {
         requested: PlaySessionId,
         answered_by: PlaySessionId,
     },
-    /// The session's process ended or stopped answering with the request open.
+    /// The session's process or connection ended with the request open.
     #[error("the play session ended before it answered: {detail}")]
     SessionEnded { detail: String },
     #[error("nothing in the play session answers for {domain}")]

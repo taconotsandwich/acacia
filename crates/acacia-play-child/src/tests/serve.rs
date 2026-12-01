@@ -7,10 +7,10 @@ use std::io::Cursor;
 use acacia_editor_play::backend_contract::{ROOT_NODE_NAME, minimal_node, minimal_world};
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    FrameDescriptor, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, PlayError, PlayInput,
-    PlayLogLevel, PlayModeBackend, PlayRunMode, PlaySessionId, PlayViewport, PlayWorldQuery, PlayWorldView,
-    PresentTarget, ScriptReloadMode,
+    FrameDescriptor, LiveNodeEdit, NavBakeParams, PlayError, PlayInput, PlayLogLevel, PlayModeBackend, PlayRunMode,
+    PlayViewport, PlayWorldQuery, PlayWorldView, PresentTarget, ScriptReloadMode,
 };
+use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
 
 use crate::serve;
 

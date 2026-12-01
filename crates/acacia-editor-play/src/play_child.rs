@@ -7,15 +7,17 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use acacia_inspection::{
+    InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
+};
 use acacia_node::{NodeData, NodeFile};
 use acacia_paths::install::{InstallLayout, Tool};
 
 use crate::ipc_backend::{CHILD_PATH_VAR, IpcPlayBackend, REQUEST_TIMEOUT};
 use crate::{
-    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
-    PlayInput, PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
-    ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 /// A lazily selected child belonging to the project being played.
@@ -138,21 +140,15 @@ impl PlayModeBackend for PlayChild {
     }
 
     fn inspection_session(&self) -> Option<PlaySessionId> {
-        self.child.as_ref().and_then(|child| child.inspection_session())
+        InspectionTransport::session(self)
     }
 
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
-        match &mut self.child {
-            Some(child) => child.inspect(request),
-            None => Err(InspectionUnavailable::NoSession),
-        }
+        InspectionTransport::capture(self, request)
     }
 
     fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
-        match &mut self.child {
-            Some(child) => child.inspection_command(request),
-            None => Err(InspectionUnavailable::NoSession),
-        }
+        InspectionTransport::command(self, request)
     }
 
     fn input_state(&self) -> Result<PlayInputState, PlayError> {
@@ -371,4 +367,24 @@ fn clone_slots(slots: &SharedFrameSlots) -> Result<SharedFrameSlots, PlayError> 
     slots
         .try_clone()
         .map_err(|error| PlayError::FramesNotShared(format!("the frame slot handles cannot be copied: {error}")))
+}
+
+impl InspectionTransport for PlayChild {
+    fn session(&self) -> Option<PlaySessionId> {
+        self.child.as_ref().and_then(InspectionTransport::session)
+    }
+
+    fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
+        match &mut self.child {
+            Some(child) => InspectionTransport::capture(child, request),
+            None => Err(InspectionUnavailable::NoSession),
+        }
+    }
+
+    fn command(&mut self, request: InspectionRequest) -> InspectionReply {
+        match &mut self.child {
+            Some(child) => InspectionTransport::command(child, request),
+            None => Err(InspectionUnavailable::NoSession),
+        }
+    }
 }

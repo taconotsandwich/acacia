@@ -23,6 +23,7 @@ use crate::skinning::SkinningData;
 mod history;
 mod montages;
 mod preview;
+mod provider;
 
 /// Every update advances by this binary fraction, so cursors add up exactly.
 const DT: f32 = 0.125;

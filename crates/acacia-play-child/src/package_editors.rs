@@ -2,14 +2,10 @@
 // Each engine package's editor runtime crates link into the play child with
 // the package's play child feature, so their inspection providers reach its registry.
 pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
-    #[cfg(feature = "editor-package-acacia-animation2d")]
-    acacia_animation2d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-animation3d")]
     acacia_animation3d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-audio")]
     acacia_audio_session_editor::register(_registry);
-    #[cfg(feature = "editor-package-acacia-behavior")]
-    acacia_behavior_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_input_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-navigation3d")]

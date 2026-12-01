@@ -24,8 +24,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 
-use acacia_editor::play::{InspectionRequest, InspectionSnapshot, InspectionUnavailable, PlaySessionId};
 use acacia_editor::session::{EditorCommandResult, EditorCommandStatus, EditorSession, PreviewOwnerId};
+use acacia_inspection::{
+    InspectionRequest, InspectionSnapshot, InspectionTransport, InspectionUnavailable, PlaySessionId,
+};
 
 #[cfg(feature = "graph")]
 use super::preview::AnimationPreviewSession;
@@ -274,7 +276,7 @@ fn inspect_animation_in_play(
             domain: domain.to_owned(),
             query: Vec::new(),
         };
-        match editor.inspect_play(request) {
+        match InspectionTransport::capture(editor, request) {
             Ok(snapshot) => {
                 answered = true;
                 read_records(&snapshot, &mut reading)?;

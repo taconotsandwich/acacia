@@ -16,6 +16,7 @@ benchmarks = []
 # node's, which takes the component tables' own value type.
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
+acacia-inspection = { path = "../acacia-inspection" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-project = { path = "../acacia-project" }
 # `authoring` carries the hand-written `NodeFile` serde impls, which is what

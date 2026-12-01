@@ -1,40 +1,38 @@
-//! Inspecting the running Play session from a panel: the session it must name,
-//! the snapshots a domain answers with, and the commands a domain takes. Queries,
-//! commands and payloads are the domain's own bytes and cross here as base64.
+//! Inspecting the running session through [`InspectionTransport`]: the session
+//! it must name, the snapshots a domain answers with, and the commands a domain
+//! takes. Queries, commands and payloads are the domain's own bytes and cross
+//! here as base64.
 
-use acacia_editor_play::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_inspection::{
+    InspectionRecord, InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
+};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
-use crate::{
-    host::{object, optional_string_arg, string_arg},
-    session::EditorSession,
-};
+use crate::host::{object, optional_string_arg, string_arg};
 
-pub(super) fn running_session(session: &EditorSession) -> EditorHostResponse {
-    let running = session
-        .play_inspection_session()
-        .map_or(EditorHostValue::Null, |running| {
-            EditorHostValue::String(running.to_string())
-        });
+pub(super) fn running_session(transport: &dyn InspectionTransport) -> EditorHostResponse {
+    let running = transport.session().map_or(EditorHostValue::Null, |running| {
+        EditorHostValue::String(running.to_string())
+    });
     EditorHostResponse::success(Some(object([("session", running)])))
 }
 
-pub(super) fn inspect(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+pub(super) fn inspect(transport: &mut dyn InspectionTransport, request: &EditorHostRequest) -> EditorHostResponse {
     let query = optional_string_arg(request, "query").unwrap_or_default();
     match inspection_request(request, &query) {
-        Ok(asked) => reply_response(session.inspect_play(asked)),
+        Ok(asked) => reply_response(transport.capture(asked)),
         Err(response) => response,
     }
 }
 
-pub(super) fn command(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
+pub(super) fn command(transport: &mut dyn InspectionTransport, request: &EditorHostRequest) -> EditorHostResponse {
     let command = match string_arg(request, "command") {
         Ok(command) => command,
         Err(response) => return response,
     };
     match inspection_request(request, &command) {
-        Ok(asked) => reply_response(session.command_play(asked)),
+        Ok(asked) => reply_response(transport.command(asked)),
         Err(response) => response,
     }
 }
@@ -78,7 +76,7 @@ fn reply_response(reply: InspectionReply) -> EditorHostResponse {
     EditorHostResponse::success(Some(value))
 }
 
-fn record_value(record: &acacia_editor_play::InspectionRecord) -> EditorHostValue {
+fn record_value(record: &InspectionRecord) -> EditorHostValue {
     let identity = &record.identity;
     let optional = |value: Option<EditorHostValue>| value.unwrap_or(EditorHostValue::Null);
     object([

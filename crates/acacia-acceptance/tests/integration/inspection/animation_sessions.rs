@@ -17,13 +17,14 @@ use acacia_core::playback::{
     PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 use acacia_ecs::World;
+use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
-use acacia_editor_play::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionSnapshot, PlayModeBackend,
+use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
+use acacia_inspection::{
+    GraphRevision, InspectionIdentity, InspectionProvider, InspectionRecord, InspectionRequest, InspectionSnapshot,
     PlaySessionId,
 };
-use acacia_editor_runtime::{ControlledClock, InspectionProvider, RuntimePlayBackend};
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
 

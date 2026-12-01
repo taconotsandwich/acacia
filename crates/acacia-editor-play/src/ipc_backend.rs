@@ -29,16 +29,18 @@ use std::process::{Command, ExitStatus};
 use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
+use acacia_inspection::{
+    InspectionReply, InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId,
+};
 use acacia_node::{NodeData, NodeFile};
 use acacia_process_supervisor::LineChannel;
 
 use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
-    InspectionReply, InspectionRequest, InspectionUnavailable, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError,
-    PlayInput, PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlaySessionId, PlayStepResult,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
-    ScriptReloadResult, SharedFrameSlots,
+    LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
 use channel::Channel;
@@ -427,41 +429,16 @@ impl PlayModeBackend for IpcPlayBackend {
         None
     }
 
-    /// The child's session, `None` when it cannot be reached -- see
-    /// [`is_active`](Self::is_active).
     fn inspection_session(&self) -> Option<PlaySessionId> {
-        let failure = match self.call(Request::InspectionSession) {
-            Ok(Response::InspectionSession(session)) => return session,
-            Ok(other) => mismatch("InspectionSession", &other),
-            Err(error) => error,
-        };
-        self.channel.borrow_mut().remember(failure.to_string());
-        None
+        InspectionTransport::session(self)
     }
 
-    /// A child that exits or passes its deadline with the request open takes
-    /// the session with it, and that is the request's answer.
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
-        let failure = match self.call(Request::Inspect { request }) {
-            Ok(Response::Inspection(reply)) => return reply,
-            Ok(other) => mismatch("Inspection", &other),
-            Err(error) => error,
-        };
-        Err(InspectionUnavailable::SessionEnded {
-            detail: failure.to_string(),
-        })
+        InspectionTransport::capture(self, request)
     }
 
-    /// Answered like [`inspect`](Self::inspect), and for the same reason.
     fn inspection_command(&mut self, request: InspectionRequest) -> InspectionReply {
-        let failure = match self.call(Request::InspectionCommand { request }) {
-            Ok(Response::Inspection(reply)) => return reply,
-            Ok(other) => mismatch("Inspection", &other),
-            Err(error) => error,
-        };
-        Err(InspectionUnavailable::SessionEnded {
-            detail: failure.to_string(),
-        })
+        InspectionTransport::command(self, request)
     }
 
     /// Whether the child reports an active session.
@@ -534,5 +511,44 @@ fn variant_name(response: &Response) -> &'static str {
         Response::Flag(_) => "Flag",
         Response::ShutdownAck => "ShutdownAck",
         Response::Invalid(_) => "Invalid",
+    }
+}
+
+impl InspectionTransport for IpcPlayBackend {
+    /// The child's session, `None` when it cannot be reached -- see
+    /// [`is_active`](Self::is_active).
+    fn session(&self) -> Option<PlaySessionId> {
+        let failure = match self.call(Request::InspectionSession) {
+            Ok(Response::InspectionSession(session)) => return session,
+            Ok(other) => mismatch("InspectionSession", &other),
+            Err(error) => error,
+        };
+        self.channel.borrow_mut().remember(failure.to_string());
+        None
+    }
+
+    /// A child that exits or passes its deadline with the request open takes
+    /// the session with it, and that is the request's answer.
+    fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
+        let failure = match self.call(Request::Inspect { request }) {
+            Ok(Response::Inspection(reply)) => return reply,
+            Ok(other) => mismatch("Inspection", &other),
+            Err(error) => error,
+        };
+        Err(InspectionUnavailable::SessionEnded {
+            detail: failure.to_string(),
+        })
+    }
+
+    /// Answered like [`capture`](Self::capture), and for the same reason.
+    fn command(&mut self, request: InspectionRequest) -> InspectionReply {
+        let failure = match self.call(Request::InspectionCommand { request }) {
+            Ok(Response::Inspection(reply)) => return reply,
+            Ok(other) => mismatch("Inspection", &other),
+            Err(error) => error,
+        };
+        Err(InspectionUnavailable::SessionEnded {
+            detail: failure.to_string(),
+        })
     }
 }

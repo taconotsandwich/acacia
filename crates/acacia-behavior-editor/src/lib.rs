@@ -1,7 +1,3 @@
-#[cfg(feature = "runtime")]
-mod inspection;
+#![forbid(unsafe_code)]
 
-pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
-    #[cfg(feature = "runtime")]
-    inspection::register(_registry);
-}
+pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {}

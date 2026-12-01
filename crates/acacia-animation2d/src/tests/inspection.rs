@@ -271,3 +271,66 @@ fn an_animator_leaving_the_world_tears_its_reading_down() {
         ]
     );
 }
+
+#[test]
+fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
+    let world = acacia_ecs::World::new();
+    assert_eq!(SpriteInspectionProvider.capture(&world, &[]), Ok(Vec::new()));
+}
+
+#[test]
+fn a_sprite_animator_reads_as_its_rows_and_its_start_reaches_the_history() {
+    let registry = acacia_inspection::InspectionRegistry::from_linked();
+    let sprites = registry
+        .provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN)
+        .expect("sprite inspection provider must register into linked providers");
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin2D);
+    sprites.prepare(&mut app);
+
+    let clip = clip(1);
+    let clip_id = clip.id();
+    let entity = app.world.spawn();
+    app.world.add_component(entity, Animator2D::new(clip));
+    app.run_frame(FrameExecution::UpdateOnly);
+
+    let records = sprites.capture(&app.world, &[]).unwrap();
+    assert_eq!(records.len(), 2, "one for the animator and the history");
+
+    let id = app.world.get_entity_id(entity).expect("the recorder named it");
+    let record = records
+        .iter()
+        .find(|record| record.identity.entity == id)
+        .expect("a record for entity");
+    assert_eq!(record.identity.graph_revision, None);
+    let rows: Vec<acacia_core::playback::PlaybackRow> =
+        typed_payload::decode(PLAYBACK_ROWS_PAYLOAD, &record.payload).unwrap();
+    let [row] = rows.as_slice() else {
+        panic!("one row, not {rows:?}");
+    };
+    assert_eq!(row.handle, ac_handle_invalid());
+    assert_eq!(row.asset, Some(clip_id));
+
+    let last = records.last().expect("every answer ends with the history");
+    assert_eq!(last.identity.entity, Uuid::nil());
+    assert_eq!(last.identity.graph_revision, None);
+    let history: Vec<PlaybackHistoryEntry> =
+        typed_payload::decode(acacia_core::playback::PLAYBACK_HISTORY_PAYLOAD, &last.payload).unwrap();
+    let [entry] = history.as_slice() else {
+        panic!("one entry, not {history:?}");
+    };
+    assert_eq!(entry.entity, record.identity.entity);
+    assert_eq!(
+        entry.event,
+        PlaybackHistoryEvent::Started {
+            handle: ac_handle_invalid(),
+            owner: PlaybackOwner::NONE,
+            asset: Some(clip_id),
+        }
+    );
+}
+
+fn ac_handle_invalid() -> acacia_core::playback::PlaybackHandle {
+    acacia_core::playback::PlaybackHandle::INVALID
+}

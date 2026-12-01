@@ -28,7 +28,6 @@ mod stepping;
 mod world_diff;
 
 pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    inspection::register(registry);
     play_setup::register(registry);
 }
 

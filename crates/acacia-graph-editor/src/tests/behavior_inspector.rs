@@ -6,7 +6,10 @@ use std::cell::RefCell;
 use acacia_behavior::authoring::{
     BehaviorGraphDescriptorKeys as Keys, BehaviorGraphSchema, BehaviorTaskCatalog, authored_revision,
 };
-use acacia_behavior::inspection::{BehaviorCommand, BehaviorRecord, ConditionRecord};
+use acacia_behavior::inspection::{
+    BEHAVIOR_COMMAND_PAYLOAD, BEHAVIOR_RECORD_PAYLOAD, BehaviorCommand, BehaviorRecord, ConditionRecord,
+};
+use acacia_binary::typed_payload;
 use acacia_editor_rs::{Value, json};
 use acacia_graph::{GraphDocument, GraphSchemaProvider, GraphValue, descriptor};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -61,7 +64,7 @@ fn routes(cell: &RefCell<Game>) -> impl Fn(&str, Value) -> Result<Value, String>
             }
             "Command" => {
                 let bytes = STANDARD.decode(arguments["command"].as_str().unwrap()).unwrap();
-                let command: BehaviorCommand = serde_json::from_slice(&bytes).unwrap();
+                let command: BehaviorCommand = typed_payload::decode(BEHAVIOR_COMMAND_PAYLOAD, &bytes).unwrap();
                 let BehaviorCommand::ForceCondition { value, .. } = &command;
                 if game.command_refusal.is_none() {
                     game.forced = *value;
@@ -89,7 +92,7 @@ fn routes(cell: &RefCell<Game>) -> impl Fn(&str, Value) -> Result<Value, String>
 }
 
 fn encoded(record: &BehaviorRecord) -> String {
-    STANDARD.encode(serde_json::to_vec(record).unwrap())
+    STANDARD.encode(typed_payload::encode(BEHAVIOR_RECORD_PAYLOAD, record).unwrap())
 }
 
 fn identified(record: &BehaviorRecord, document: &GraphDocument) -> Value {

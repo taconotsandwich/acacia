@@ -8,14 +8,15 @@ use std::sync::{Arc, Mutex};
 use acacia_node::NodeFile;
 
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_inspection::{
+    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
+    InspectionTransport, InspectionUnavailable, PlaySessionId,
+};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use uuid::Uuid;
 
 use crate::host::EditorHost;
-use crate::play::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
-    InspectionUnavailable, PlayError, PlayModeBackend, PlaySessionId, PlayStepResult, PlayViewport,
-};
+use crate::play::{PlayError, PlayModeBackend, PlayStepResult, PlayViewport};
 
 use super::EditorSession;
 use super::play::lamp_session;
@@ -363,4 +364,27 @@ fn bytes_a_route_cannot_read_are_the_callers_mistake() {
     );
     assert_eq!(refused(response), Some(EditorHostErrorKind::InvalidArguments));
     assert_eq!(game.lock().unwrap().asked, 0);
+}
+
+#[test]
+fn editor_session_serves_inspection_through_transport_port() {
+    let (mut session, game, running) = playing();
+    let transport: &mut dyn InspectionTransport = &mut session;
+    assert_eq!(transport.session(), Some(running));
+
+    let snapshot = transport
+        .capture(asking(running))
+        .expect("capture through InspectionTransport succeeds");
+    assert_eq!(snapshot.session, running);
+    assert_eq!(snapshot.frame, 12);
+
+    let updated = transport
+        .command(InspectionRequest {
+            session: running,
+            domain: "fixture".to_owned(),
+            query: vec![7, 8],
+        })
+        .expect("command through InspectionTransport succeeds");
+    assert_eq!(updated.session, running);
+    assert_eq!(game.lock().unwrap().received, vec![7, 8]);
 }

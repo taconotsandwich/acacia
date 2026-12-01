@@ -2,7 +2,10 @@
 //! editor routes, so the panel, a session behind a pipe and a test read the same answers.
 
 use acacia_behavior::authoring::authored_revision;
-use acacia_behavior::inspection::{BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, BehaviorRecord};
+use acacia_behavior::inspection::{
+    BEHAVIOR_COMMAND_PAYLOAD, BEHAVIOR_INSPECTION_DOMAIN, BEHAVIOR_RECORD_PAYLOAD, BehaviorCommand, BehaviorRecord,
+};
+use acacia_binary::typed_payload;
 use acacia_editor_rs::{Value, json};
 use acacia_graph::GraphDocument;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -184,7 +187,7 @@ impl BehaviorInspection {
             leaf: condition.leaf,
             value,
         };
-        let command = serde_json::to_vec(&command).map_err(|error| error.to_string())?;
+        let command = typed_payload::encode(BEHAVIOR_COMMAND_PAYLOAD, &command).map_err(|error| error.to_string())?;
         let answer = routes(
             PLAY_INSPECTION_COMMAND,
             json!({
@@ -216,7 +219,8 @@ impl BehaviorInspection {
             let identity = Identity::of(session, record);
             let payload = record["payload"].as_str().ok_or("A record has no payload")?;
             let payload = STANDARD.decode(payload).map_err(|error| error.to_string())?;
-            let payload: BehaviorRecord = serde_json::from_slice(&payload).map_err(|error| error.to_string())?;
+            let payload: BehaviorRecord =
+                typed_payload::decode(BEHAVIOR_RECORD_PAYLOAD, &payload).map_err(|error| error.to_string())?;
             let (instance, text) = line(&payload);
             let row = identity.row(instance, text);
             match payload {

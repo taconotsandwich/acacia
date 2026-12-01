@@ -6,10 +6,9 @@ use std::os::fd::FromRawFd;
 
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node};
+use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
-use acacia_editor_play::{
-    GraphRevision, InspectionIdentity, InspectionRequest, InspectionUnavailable, PlayModeBackend,
-};
+use acacia_inspection::{GraphRevision, InspectionIdentity, InspectionRequest, InspectionUnavailable};
 
 use crate as runtime_api;
 #[expect(

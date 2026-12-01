@@ -1,9 +1,9 @@
 use std::path::Path;
 
+use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
+
 use crate::play_child::reload_needs_restart;
-use crate::{
-    InspectionRequest, InspectionUnavailable, PlayChild, PlayError, PlayModeBackend, PlaySessionId, PlayViewport,
-};
+use crate::{PlayChild, PlayError, PlayModeBackend, PlayViewport};
 
 #[test]
 fn editor_defers_child_selection_until_a_project_is_known() {

@@ -6,15 +6,16 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use acacia_ecs::World;
+use acacia_editor_play::PlayModeBackend;
 #[cfg(test)]
 use acacia_editor_play::backend_contract::minimal_node;
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc_backend::IpcPlayBackend;
-use acacia_editor_play::{
-    GraphRevision, InspectionIdentity, InspectionRecord, InspectionRequest, InspectionUnavailable, PlayModeBackend,
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_inspection::{
+    GraphRevision, InspectionIdentity, InspectionProvider, InspectionRecord, InspectionRequest, InspectionUnavailable,
     PlaySessionId,
 };
-use acacia_editor_runtime::{InspectionProvider, RuntimePlayBackend};
 #[cfg(test)]
 use tempfile::TempDir;
 use uuid::Uuid;

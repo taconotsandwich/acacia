@@ -14,8 +14,6 @@ mod host;
 pub mod ik_authoring;
 #[cfg(feature = "runtime")]
 mod imported_assets;
-#[cfg(feature = "runtime")]
-mod inspection;
 #[cfg(feature = "host")]
 pub mod montage_authoring;
 #[cfg(feature = "host")]
@@ -47,8 +45,6 @@ mod test_rig;
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     #[cfg(feature = "runtime")]
     imported_assets::register(_registry);
-    #[cfg(feature = "runtime")]
-    inspection::register(_registry);
     #[cfg(feature = "routes")]
     routes::register(_registry);
     #[cfg(all(feature = "host", feature = "graph"))]

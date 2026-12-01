@@ -5,11 +5,17 @@
 use std::collections::BTreeMap;
 
 use acacia_app::{App, Time};
+use acacia_binary::typed_payload;
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackHistory, PlaybackOwner, PlaybackPhase, PlaybackResult, PlaybackRow,
+    PLAYBACK_ROWS_PAYLOAD, PlaybackContribution, PlaybackHandle, PlaybackHistory, PlaybackOwner, PlaybackPhase,
+    PlaybackResult, PlaybackRow, SPRITE_PLAYBACK_INSPECTION_DOMAIN,
 };
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::{IncludeInactive, Phase, ScheduleNodeKey, World};
+use acacia_inspection::{
+    InspectionProvider, InspectionProviderFactory, InspectionRecord, LINKED_INSPECTION_PROVIDERS, history_record,
+    identity,
+};
 use uuid::Uuid;
 
 use crate::animator::Animator2D;
@@ -20,6 +26,46 @@ pub use preview::SpriteAnimationPreview;
 
 const RECORD_SYSTEM: &str = "SpriteAnimationInspectionRecord";
 const RECORD_KEY: ScheduleNodeKey = ScheduleNodeKey::new(0x4143_414e_494d_3244, 1);
+
+/// Runtime inspection provider for [`Animator2D`] playbacks and playback history.
+pub struct SpriteInspectionProvider;
+
+/// Build a [`SpriteInspectionProvider`].
+pub fn sprite_inspection_provider() -> Box<dyn InspectionProvider> {
+    Box::new(SpriteInspectionProvider)
+}
+
+#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
+#[linkme(crate = acacia_inspection::linkme)]
+pub(crate) static LINKED_SPRITE_INSPECTION: InspectionProviderFactory =
+    InspectionProviderFactory(sprite_inspection_provider);
+
+impl InspectionProvider for SpriteInspectionProvider {
+    fn domain(&self) -> &str {
+        SPRITE_PLAYBACK_INSPECTION_DOMAIN
+    }
+
+    fn prepare(&self, app: &mut App) {
+        install_sprite_animation_inspection(app);
+    }
+
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+        let Some(recorder) = world.get_resource::<SpriteAnimationInspectionRecorder>() else {
+            return Ok(Vec::new());
+        };
+        let mut records: Vec<InspectionRecord> = recorder
+            .animators()
+            .map(|(entity, rows)| {
+                Ok(InspectionRecord {
+                    identity: identity(entity, None),
+                    payload: typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &rows).map_err(|error| error.to_string())?,
+                })
+            })
+            .collect::<Result<_, String>>()?;
+        records.push(history_record(recorder.history())?);
+        Ok(records)
+    }
+}
 
 /// The latest rows of every sprite animator, by entity, and what happened to
 /// them.

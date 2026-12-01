@@ -3,8 +3,9 @@
 
 use acacia_ecs::World;
 use acacia_editor_play::backend_contract::{minimal_node, minimal_world};
-use acacia_editor_play::{
-    InspectionIdentity, InspectionRecord, InspectionRequest, InspectionUnavailable, PlaySessionId,
+use acacia_inspection::{
+    InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord, InspectionRequest,
+    InspectionUnavailable, LINKED_INSPECTION_PROVIDERS, PlaySessionId,
 };
 
 use super::*;
@@ -196,9 +197,9 @@ const LINKED_DOMAIN: &str = "linked fixture";
 
 const LINKED_FIXTURE: fn() -> Box<dyn InspectionProvider> = || Box::new(Linked);
 
-pub(super) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
-    registry.add(crate::InspectionProviderFactory(LINKED_FIXTURE));
-}
+#[acacia_inspection::linkme::distributed_slice(LINKED_INSPECTION_PROVIDERS)]
+#[linkme(crate = acacia_inspection::linkme)]
+static LINKED_TEST_ENTRY: InspectionProviderFactory = InspectionProviderFactory(LINKED_FIXTURE);
 
 fn asking_linked(session: PlaySessionId, command: &[u8]) -> InspectionRequest {
     InspectionRequest {
