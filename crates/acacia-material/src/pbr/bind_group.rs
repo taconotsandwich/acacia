@@ -3,32 +3,9 @@ use acacia_gpu::CachedBindGroupEntry;
 
 impl PbrMaterial {
     pub fn bind_group_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
-        let mut entries = vec![acacia_rhi::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: acacia_rhi::ShaderStages::FRAGMENT,
-            ty: acacia_rhi::BindingType::Buffer {
-                ty: acacia_rhi::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }];
-        entries.extend((1..=10).map(|binding| acacia_rhi::BindGroupLayoutEntry {
-            binding,
-            visibility: acacia_rhi::ShaderStages::FRAGMENT,
-            ty: acacia_rhi::BindingType::Texture {
-                sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
-                view_dimension: acacia_rhi::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        }));
-        entries.extend((11..=14).map(|binding| acacia_rhi::BindGroupLayoutEntry {
-            binding,
-            visibility: acacia_rhi::ShaderStages::FRAGMENT,
-            ty: acacia_rhi::BindingType::Sampler(acacia_rhi::SamplerBindingType::Filtering),
-            count: None,
-        }));
+        let mut entries = vec![crate::binding_layouts::fragment_uniform_entry(0)];
+        entries.extend((1..=10).map(crate::binding_layouts::fragment_texture_entry));
+        entries.extend((11..=14).map(crate::binding_layouts::fragment_sampler_entry));
         bind_groups.create_layout(
             gpu,
             &acacia_rhi::BindGroupLayoutDescriptor::new(entries.to_vec()).with_label("pbr_material"),

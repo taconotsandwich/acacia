@@ -28,14 +28,6 @@ fn next_capacity_no_op_when_already_sufficient() {
 }
 
 #[test]
-fn upload_payload_changed_skips_identical_bytes() {
-    let mut buffer = SpriteInstanceBuffer::new();
-    assert!(buffer.upload_payload_changed(&[1, 2, 3]));
-    assert!(!buffer.upload_payload_changed(&[1, 2, 3]));
-    assert!(buffer.upload_payload_changed(&[1, 2, 4]));
-}
-
-#[test]
 fn build_prepared_atlases_dedups_and_preserves_order() {
     use crate::instance::SpriteInstance;
     let atlas_a = AssetId::new();

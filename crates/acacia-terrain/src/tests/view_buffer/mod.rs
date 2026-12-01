@@ -141,7 +141,7 @@ fn active_camera_frustum_returns_some_when_camera_present() {
     let e = world.spawn();
     world.add_component(e, perspective_camera(0));
     world.add_component(e, GlobalTransform3D::default());
-    let frustum = active_camera_frustum(&world).expect("frustum");
+    let frustum = acacia_render3d::active_camera_frustum(&world).expect("frustum");
     // The 6 planes should be normalised / non-zero.
     for plane in &frustum.planes {
         assert!(plane.normal.length() > 0.0);
@@ -152,7 +152,7 @@ fn active_camera_frustum_returns_some_when_camera_present() {
 fn active_camera_frustum_returns_none_without_camera() {
     let mut world = World::new();
     register_components(&mut world);
-    assert!(active_camera_frustum(&world).is_none());
+    assert!(acacia_render3d::active_camera_frustum(&world).is_none());
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn terrain_projection_culling_and_centre_use_the_current_output() {
     );
     assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
     assert_eq!(active_camera_world_position(&world), position);
-    let frustum = active_camera_frustum(&world).unwrap();
+    let frustum = acacia_render3d::active_camera_frustum(&world).unwrap();
     assert_eq!(
         frustum.planes,
         Frustum::from_view_proj(view.unjittered_view_projection).planes,
@@ -252,7 +252,7 @@ fn terrain_view_is_independent_of_output_order_and_tracks_only_the_moving_output
             assert_eq!(uniform.camera_world, [position.x, position.y, position.z, 1.0]);
             assert_eq!(active_camera_world_position(&world), position);
             assert_eq!(
-                active_camera_frustum(&world).unwrap().planes,
+                acacia_render3d::active_camera_frustum(&world).unwrap().planes,
                 Frustum::from_view_proj(view.unjittered_view_projection).planes
             );
         }
@@ -282,6 +282,6 @@ fn terrain_view_ignores_a_current_2d_output() {
     view.space = acacia_render::RenderViewSpace::World2D;
     world.insert_resource(view);
     assert!(active_camera_view_uniform(&world).is_none());
-    assert!(active_camera_frustum(&world).is_none());
+    assert!(acacia_render3d::active_camera_frustum(&world).is_none());
     assert_eq!(active_camera_world_position(&world), Vec3::ZERO);
 }

@@ -100,55 +100,32 @@ impl StylizedPipelineRes {
         }
         .create(gpu, "transparent vertex media")?;
 
-        let vertex_layout = SurfaceVertex::layout();
-
         let make_pipeline = |label: &str,
                              module: &acacia_gpu::api::ShaderModule,
                              blend: Option<acacia_rhi::BlendState>,
                              depth_write: bool|
          -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
-            RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
-                label: Some(label),
-                layout: Some(if blend.is_some() {
+            let targets = [Some(acacia_rhi::ColorTargetState {
+                format: target_settings.hdr_format,
+                blend,
+                write_mask: acacia_rhi::ColorWrites::ALL,
+            })];
+            crate::binding_layouts::create_surface_pipeline(crate::binding_layouts::SurfacePipelineDesc {
+                label,
+                layout: if blend.is_some() {
                     &media_layout
                 } else {
                     &pipeline_layout
-                }),
-                vertex: acacia_gpu::api::VertexState {
-                    module,
-                    entry_point: Some(if blend.is_some() { "vs_media" } else { "vs_main" }),
-                    buffers: std::slice::from_ref(&vertex_layout),
-                    compilation_options: Default::default(),
                 },
-                fragment: Some(acacia_gpu::api::FragmentState {
-                    module,
-                    entry_point: Some("fs_main"),
-                    targets: &[Some(acacia_rhi::ColorTargetState {
-                        format: target_settings.hdr_format,
-                        blend,
-                        write_mask: acacia_rhi::ColorWrites::ALL,
-                    })],
-                    compilation_options: Default::default(),
-                }),
-                primitive: acacia_rhi::PrimitiveState {
-                    topology: acacia_rhi::PrimitiveTopology::TriangleList,
-                    front_face: acacia_core::FrontFace::Ccw,
-                    cull_mode: None,
-                    ..Default::default()
-                },
-                depth_stencil: Some(acacia_rhi::DepthStencilState {
-                    format: target_settings.depth_format,
-                    depth_write_enabled: Some(depth_write),
-                    depth_compare: Some(acacia_core::CompareFunction::Less),
-                    stencil: acacia_rhi::StencilState::default(),
-                    bias: acacia_rhi::DepthBiasState::default(),
-                }),
-                multisample: acacia_rhi::MultisampleState {
-                    count: target_settings.sample_count,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: None,
+                module,
+                vertex_entry: if blend.is_some() { "vs_media" } else { "vs_main" },
+                fragment_entry: "fs_main",
+                targets: &targets,
+                depth_format: target_settings.depth_format,
+                depth_write_enabled: depth_write,
+                depth_compare: acacia_core::CompareFunction::Less,
+                cull_mode: None,
+                sample_count: target_settings.sample_count,
             })
         };
 

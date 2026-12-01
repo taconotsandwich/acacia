@@ -86,7 +86,7 @@ impl GpuDrawPipelines {
             shader: &shader,
             ..*inputs
         };
-        let quad = [quad_vertex_buffer_layout()];
+        let quad = [acacia_render::unit_quad_vertex_buffer_layout(std::mem::size_of::<VfxQuadVertex>() as u64)];
         let mesh = [geometry_vertex_buffer_layout()];
         let build = |label, vertex_entry, buffers| {
             let stage = ParticleStage {

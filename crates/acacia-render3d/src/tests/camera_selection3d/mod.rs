@@ -218,3 +218,31 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
         "the following normal output uses its camera"
     );
 }
+
+#[test]
+fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
+    let mut world = world();
+    let entity = spawn_camera(&mut world, 1);
+    let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
+    let transform = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+
+    // Without CurrentRenderView, falls back to canonical render_camera3d.
+    let (render_frustum, view_proj) = render_camera3d_frustum(&world);
+    assert_eq!(view_proj, camera.projection_matrix() * camera.view_matrix(&transform));
+    assert_eq!(render_frustum.planes, camera.frustum(&transform).planes);
+    assert_eq!(active_camera_frustum(&world).unwrap().planes, render_frustum.planes);
+
+    // With World3D view, uses unjittered_view_projection.
+    let mut view = crate::current_render_view_from_camera3d(entity, &camera, &transform);
+    view.jitter = glam::Vec2::new(0.01, -0.02);
+    view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
+    world.insert_resource(view);
+    assert_eq!(
+        active_camera_frustum(&world).unwrap().planes,
+        acacia_core::Frustum::from_view_proj(view.unjittered_view_projection).planes,
+    );
+
+    // A World2D output has no 3D frustum.
+    world.resource_mut::<CurrentRenderView>().space = acacia_render::RenderViewSpace::World2D;
+    assert!(active_camera_frustum(&world).is_none());
+}

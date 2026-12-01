@@ -4,24 +4,17 @@
 //! canonical `ldr` slot and produces `anti_aliased_ldr` for downstream
 //! compositing.
 
-use acacia_core::FilterMode;
 use acacia_ecs::World;
-use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, FragmentState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, Sampler,
-    ShaderModuleDescriptor, TextureView, VertexState,
-};
+use acacia_gpu::api::{BindGroupLayout, RenderPipeline, ShaderModuleDescriptor};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, api::ShaderArtifactPackage};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
-use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
-    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDimension,
-};
-use acacia_rhi::{
-    BufferUsages, ColorWrites, MultisampleState, PrimitiveState, PrimitiveTopology, ShaderStages, TextureFormat,
-};
+use acacia_rhi::{BufferUsages, TextureFormat};
 
+use crate::fullscreen::{
+    SingleFullscreenPipelineDesc, create_single_layout_fullscreen_pipeline, linear_sampler, texture_params_bind_group,
+    texture_params_layout,
+};
 use crate::uniforms::AntiAliasingParamsGpu;
 
 /// Anti-aliasing operating mode.
@@ -204,78 +197,6 @@ impl RenderFeature for AntiAliasingFeature {
     }
 }
 
-fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuError> {
-    gpu.create_sampler(&SamplerDescriptor {
-        label: Some(label.into()),
-        mag_filter: FilterMode::Linear,
-        min_filter: FilterMode::Linear,
-        mipmap_filter: FilterMode::Linear,
-        ..Default::default()
-    })
-}
-
-fn texture_params_layout(gpu: &GpuDevice, label: &'static str) -> Result<BindGroupLayout, GpuError> {
-    gpu.create_bind_group_layout(
-        &BindGroupLayoutDescriptor::new(vec![
-            BindGroupLayoutEntry {
-                binding: 0,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Float { filterable: true },
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 1,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 2,
-                visibility: ShaderStages::FRAGMENT,
-                ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ])
-        .with_label(label),
-    )
-}
-
-fn texture_params_bind_group<'a>(
-    gpu: &GpuDevice,
-    label: &'static str,
-    layout: &'a BindGroupLayout,
-    texture_view: &'a TextureView,
-    sampler: &'a Sampler,
-    params_buffer: &'a Buffer,
-) -> Result<BindGroup, GpuError> {
-    gpu.create_bind_group(&BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[
-            BindGroupEntry {
-                binding: 0,
-                resource: BindingResource::TextureView(texture_view),
-            },
-            BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::Sampler(sampler),
-            },
-            BindGroupEntry {
-                binding: 2,
-                resource: params_buffer.as_entire_binding(),
-            },
-        ],
-    })
-}
-
 fn render_pipeline(
     gpu: &GpuDevice,
     label: &'static str,
@@ -288,43 +209,16 @@ fn render_pipeline(
         label: Some("anti_aliasing_shader"),
         package: shader_package,
     })?;
-    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &[Some(bind_group_layout)],
-        immediate_size: 0,
-    })?;
-    let targets = [Some(ColorTargetState {
-        format: target_format,
-        blend: None,
-        write_mask: ColorWrites::ALL,
-    })];
-
-    gpu.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&pipeline_layout),
-        vertex: VertexState {
+    create_single_layout_fullscreen_pipeline(
+        gpu,
+        SingleFullscreenPipelineDesc {
+            label,
+            bind_group_layout,
             module: &shader_module,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: PipelineCompilationOptions::default(),
+            fragment_entry,
+            target_format,
+            blend: None,
+            sample_count: 1,
         },
-        primitive: PrimitiveState {
-            topology: PrimitiveTopology::TriangleList,
-            ..Default::default()
-        },
-        depth_stencil: None,
-        multisample: MultisampleState::default(),
-        fragment: Some(FragmentState {
-            module: &shader_module,
-            entry_point: Some(fragment_entry),
-            targets: &targets,
-            compilation_options: PipelineCompilationOptions::default(),
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    )
 }
-
-#[cfg(test)]
-#[path = "tests/anti_aliasing/mod.rs"]
-mod tests;

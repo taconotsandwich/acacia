@@ -34,7 +34,7 @@ impl Pcg32 {
 
     /// Uniform in `[0, 1)`.
     pub(crate) fn next_f32(&mut self) -> f32 {
-        (self.next_u32() >> 8) as f32 * (1.0 / (1u32 << 24) as f32)
+        acacia_core::random::unit_f32_from_u32(self.next_u32())
     }
 
     pub(crate) fn next_pair(&mut self) -> [f32; 2] {
@@ -44,8 +44,5 @@ impl Pcg32 {
 
 /// Mix two values into one well-spread key (the SplitMix64 finaliser).
 pub(crate) fn mix(a: u64, b: u64) -> u64 {
-    let mut z = a ^ b.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
+    acacia_core::random::split_mix64_mix(a, b)
 }

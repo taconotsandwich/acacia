@@ -54,7 +54,8 @@ use crate::gpu_storage::TerrainGpuStorage;
 use crate::grid_mesh::rendered_base_resolution;
 use crate::pipeline::{GBufferTargets, LayerParams, LayerParamsUniform, RingUniform, TerrainFrameUniform};
 use crate::render_resources::{TerrainRenderResources, TerrainUniformStreams};
-use crate::view_buffer::{active_camera_frustum, active_camera_world_position};
+use crate::view_buffer::active_camera_world_position;
+use acacia_render3d::active_camera_frustum;
 
 /// Render-target attachment names used by the terrain features.
 /// Centralised here so a rename never drifts between the

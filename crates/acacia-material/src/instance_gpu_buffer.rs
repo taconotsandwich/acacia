@@ -21,7 +21,7 @@ use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuBufferId, Gpu
 use acacia_render3d::{InstanceBuffer, InstanceData};
 use acacia_rhi::BufferDescriptor;
 
-use crate::upload_snapshot::UploadSnapshot;
+use acacia_gpu::UploadSnapshot;
 
 /// Default starting capacity (in instances) for the GPU instance buffer.
 /// Mirrors `acacia_render3d::InstanceBuffer`'s `DEFAULT_CAPACITY` so a fresh
@@ -89,10 +89,7 @@ impl InstanceGpuBuffer {
         if needed > self.capacity {
             // Grow geometrically: double until we fit. Recreate the GPU buffer
             // before the caller refreshes model groups pointing at it.
-            let mut new_capacity = self.capacity.max(1);
-            while new_capacity < needed {
-                new_capacity = new_capacity.saturating_mul(2);
-            }
+            let new_capacity = acacia_gpu::grow_capacity_pow2(self.capacity as usize, needed as usize, 1) as u32;
             // Earlier camera command buffers may still reference this allocation.
             buffers.release_handle(self.buffer)?;
             self.buffer = buffers.create(

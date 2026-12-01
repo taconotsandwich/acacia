@@ -5,7 +5,7 @@ struct ModelBindGroupEntry {
     buffer: GpuBufferId,
     bind_group: GpuBindGroupId,
     layout: GpuBindGroupLayoutId,
-    upload_snapshot: crate::upload_snapshot::UploadSnapshot,
+    upload_snapshot: acacia_gpu::UploadSnapshot,
     motion: ModelMotion,
 }
 
@@ -147,7 +147,7 @@ impl ModelBindGroupStore {
         }
 
         let (buffer, bind_group) = create_model_binding(gpu, buffers, bind_groups, layout, &data, instances);
-        let mut upload_snapshot = crate::upload_snapshot::UploadSnapshot::default();
+        let mut upload_snapshot = acacia_gpu::UploadSnapshot::default();
         upload_snapshot.update(bytemuck::bytes_of(&data));
         self.entries.insert(
             entity,

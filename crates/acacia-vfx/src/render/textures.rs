@@ -112,96 +112,18 @@ fn resolve_texture_image(world: &World, texture_id: AssetId) -> Option<Arc<Textu
     handle.get()
 }
 
-/// GPU format for an authored particle texture. Particle art is color content,
-/// so every image format maps to its sRGB variant: the sample decodes to linear
-/// and the shader multiplies it by the (linear) instance tint, exactly as the
-/// default 1x1 white does today.
-fn particle_texture_format(format: ImageFormat) -> acacia_rhi::TextureFormat {
-    match format {
-        ImageFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-        ImageFormat::Bc7 => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
-        ImageFormat::Astc4x4 => acacia_rhi::TextureFormat::Astc {
-            block: acacia_rhi::AstcBlock::B4x4,
-            channel: acacia_rhi::AstcChannel::UnormSrgb,
-        },
-        ImageFormat::Etc2 => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
-    }
-}
-
-/// Round a mip's dimensions up to the destination format's block boundary.
-/// `write_texture` rejects copies that are not a whole number of blocks, and the
-/// logical size of a small mip in a block-compressed chain can be smaller than
-/// one block. Uncompressed formats have 1x1 blocks and pass through unchanged.
-fn block_aligned_extent(format: ImageFormat, width: u32, height: u32) -> acacia_rhi::Extent3d {
-    let (block_w, block_h) = format.block_dimensions();
-    acacia_rhi::Extent3d {
-        width: width.div_ceil(block_w) * block_w,
-        height: height.div_ceil(block_h) * block_h,
-        depth_or_array_layers: 1,
-    }
-}
-
-/// Upload a decoded particle [`Texture`] (full mip chain) into the
-/// [`TextureStore`]. Returns `None` when the image data is incomplete or the
-/// adapter cannot sample its format, leaving the emitter on the default white.
 fn upload_particle_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
     image: &Texture,
 ) -> Option<GpuTextureId> {
-    if !image.is_data_complete() {
-        return None;
-    }
-    let format = particle_texture_format(image.format);
-    let usage =
-        acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
-    if !gpu
-        .texture_format_capabilities(format)
-        .is_some_and(|capabilities| capabilities.allowed_usages.contains(usage))
-    {
-        return None;
-    }
-
-    let label = format!("acacia.particles.texture_{}x{}", image.width, image.height);
-    let desc = acacia_rhi::TextureDescriptor::new(
-        acacia_rhi::Extent3d {
-            width: image.width,
-            height: image.height,
-            depth_or_array_layers: 1,
-        },
-        acacia_rhi::TextureDimension::D2,
-        format,
-        usage,
+    acacia_render::texture_upload::upload_image_texture(
+        gpu,
+        textures,
+        image,
+        acacia_core::TextureColorSpace::Srgb,
+        "acacia.particles.texture",
     )
-    .with_label(&label)
-    .with_mip_level_count(image.mip_count());
-    let handle = textures.create(gpu, &desc);
-
-    for level in 0..image.mip_count() {
-        let Some(mip) = image.mip_level(level) else {
-            let _ = textures.destroy(handle);
-            return None;
-        };
-        if textures
-            .write_mip(
-                gpu,
-                handle,
-                level,
-                mip.data,
-                acacia_rhi::BufferDataLayout {
-                    offset: 0,
-                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
-                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
-                },
-                block_aligned_extent(image.format, mip.width, mip.height),
-            )
-            .is_err()
-        {
-            let _ = textures.destroy(handle);
-            return None;
-        }
-    }
-    Some(handle)
 }
 
 /// `PreRender`: upload every authored particle texture whose image has loaded

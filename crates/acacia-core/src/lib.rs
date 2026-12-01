@@ -31,6 +31,7 @@ mod node_pose;
 pub mod persistence;
 pub mod physics;
 pub mod playback;
+pub mod random;
 mod rect;
 mod rect_int;
 mod skin;

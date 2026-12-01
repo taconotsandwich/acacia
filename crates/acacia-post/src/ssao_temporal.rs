@@ -1,95 +1,30 @@
 //! Persistent cross-frame state and reprojection math for SSAO temporal
 //! accumulation.
-//!
-//! The render graph is rebuilt and its transient textures are reallocated every
-//! frame, so the previous frame's resolved AO and depth must be parked outside
-//! the graph. [`SsaoTemporalState`] owns those persistent textures plus the
-//! previous view-projection matrix for one camera view, in the view's
-//! [`ViewState`](acacia_render::ViewState): each view resolves against its own
-//! previous frame, never another camera's.
-//!
-//! The state uses interior mutability ([`std::sync::Mutex`]) because the
-//! render-graph pass closures only hold it shared: the SSAO passes lazily
-//! allocate the persistent textures (they need `res.gpu` at execution time) and
-//! write next-frame history into them through it.
-//!
-//! A graph built outside a camera view, with no
-//! [`CurrentViewHistory`](acacia_render::CurrentViewHistory), takes the
-//! non-temporal pipeline (`ssao` -> `ssao_blur`). This is what keeps every
-//! existing single-frame test byte-identical: those tests never render a view,
-//! so they never see a temporal-resolve or history-population pass.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::api::Texture;
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::CurrentViewHistory;
-use acacia_rhi::TextureDescriptor;
-use acacia_rhi::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
+use acacia_rhi::TextureFormat;
 use glam::{Mat4, Vec2, Vec3};
+
+pub(crate) use crate::temporal::TemporalBuildState;
+use crate::temporal::TemporalHistoryState;
 
 /// Half-resolution down-scale applied to AO targets (must match the
 /// `write_color_scaled(..., 0.5)` calls in the SSAO feature).
 pub(crate) const AO_SCALE: f32 = 0.5;
 
 /// Disocclusion rejection tolerance for the temporal resolve, expressed as a
-/// fraction of the reprojected point's distance from the camera. History is
-/// rejected when the reprojected and stored previous world positions disagree
-/// by more than this. 10% comfortably accepts sub-pixel reprojection error
-/// while rejecting genuine depth discontinuities (a foreground object newly
-/// occluding a background surface).
+/// fraction of the reprojected point's distance from the camera.
 pub(crate) const DISOCCLUSION_TOLERANCE: f32 = 0.1;
-
-/// Mutable interior of [`SsaoTemporalState`].
-struct SsaoTemporalInner {
-    /// Previous frame's resolved AO, half-resolution `R32Float`.
-    ao_history: Option<Texture>,
-    /// Previous frame's linear depth, full-resolution `R32Float`.
-    prev_depth: Option<Texture>,
-    /// Previous frame's `view * projection` matrix.
-    prev_view_proj: Mat4,
-    /// Whether `ao_history`/`prev_depth`/`prev_view_proj` hold a valid prior
-    /// frame at the recorded `(width, height)`.
-    has_history: bool,
-    /// Full-resolution dimensions the persistent textures were allocated for.
-    /// A viewport-size change invalidates history (see [`Self::ensure_size`]).
-    width: u32,
-    height: u32,
-}
-
-impl SsaoTemporalInner {
-    fn new() -> Self {
-        Self {
-            ao_history: None,
-            prev_depth: None,
-            prev_view_proj: Mat4::IDENTITY,
-            has_history: false,
-            width: 0,
-            height: 0,
-        }
-    }
-}
-
-/// Snapshot of the temporal state taken at graph-build time.
-///
-/// `build` runs before `execute`, so the feature reads this snapshot to decide
-/// whether to wire the temporal-resolve pass, then the pass closures mutate the
-/// live state during execution.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct TemporalBuildState {
-    /// A valid prior-frame history exists at `(width, height)`.
-    pub has_history: bool,
-    /// Full-resolution dimensions the persistent textures were last allocated
-    /// for (0 when never allocated).
-    pub width: u32,
-    pub height: u32,
-}
 
 /// The SSAO temporal-accumulation state of one camera view, which the view's
 /// [`ViewState`](acacia_render::ViewState) holds for as long as it renders.
 pub struct SsaoTemporalState {
-    inner: Mutex<SsaoTemporalInner>,
+    inner: TemporalHistoryState<()>,
 }
 
 impl Default for SsaoTemporalState {
@@ -101,13 +36,10 @@ impl Default for SsaoTemporalState {
 impl SsaoTemporalState {
     pub fn new() -> Self {
         Self {
-            inner: Mutex::new(SsaoTemporalInner::new()),
+            inner: TemporalHistoryState::new("ssao temporal state poisoned"),
         }
     }
 
-    /// The state of the view being rendered, and whether it holds a history
-    /// of the frame before at `width` x `height` to resolve against. A graph
-    /// built outside a camera view has no state.
     pub(crate) fn of_view(world: &World, width: u32, height: u32) -> (Option<Arc<Self>>, bool) {
         let Some(history) = world.get_resource::<CurrentViewHistory>() else {
             return (None, false);
@@ -118,109 +50,43 @@ impl SsaoTemporalState {
         (Some(state), resolves)
     }
 
-    /// Read the build-time snapshot used to decide the per-frame graph shape.
     pub(crate) fn build_state(&self) -> TemporalBuildState {
-        let inner = self.inner.lock().expect("ssao temporal state poisoned");
-        TemporalBuildState {
-            has_history: inner.has_history,
-            width: inner.width,
-            height: inner.height,
-        }
+        self.inner.build_state()
     }
 
-    /// Ensure the persistent textures exist at the requested full-resolution
-    /// size, reallocating (and invalidating history) on a size change. Returns
-    /// clones of the `ao_history` (half-res) and `prev_depth` (full-res)
-    /// textures for binding this frame.
-    ///
-    /// Allocation happens here rather than at build time because only the pass
-    /// execution context exposes the GPU device.
     pub(crate) fn ensure_size(
         &self,
         gpu: &GpuDevice,
         full_width: u32,
         full_height: u32,
     ) -> Result<(Texture, Texture), GpuError> {
-        let mut inner = self.inner.lock().expect("ssao temporal state poisoned");
-
-        let size_changed = inner.width != full_width || inner.height != full_height;
-        if size_changed || inner.ao_history.is_none() || inner.prev_depth.is_none() {
-            let half_width = ((full_width as f32 * AO_SCALE) as u32).max(1);
-            let half_height = ((full_height as f32 * AO_SCALE) as u32).max(1);
-
-            inner.ao_history = Some(create_r32(gpu, "ssao_ao_history", half_width, half_height)?);
-            inner.prev_depth = Some(create_r32(gpu, "ssao_prev_depth", full_width, full_height)?);
-            inner.width = full_width;
-            inner.height = full_height;
-            // Freshly (re)allocated textures contain no valid prior frame.
-            inner.has_history = false;
-        }
-
-        Ok((
-            inner.ao_history.as_ref().expect("history allocated").clone(),
-            inner.prev_depth.as_ref().expect("history allocated").clone(),
-        ))
+        self.inner.ensure_size(
+            gpu,
+            full_width,
+            full_height,
+            "ssao_ao_history",
+            TextureFormat::R32Float,
+            AO_SCALE,
+            "ssao_prev_depth",
+        )
     }
 
-    /// Record that a full frame of history has been populated: store the
-    /// current frame's `view * projection` and flag history as valid for the
-    /// next frame's reprojection.
     pub(crate) fn record_history(&self, view_proj: Mat4) {
-        let mut inner = self.inner.lock().expect("ssao temporal state poisoned");
-        inner.prev_view_proj = view_proj;
-        inner.has_history = true;
+        self.inner.record_history(view_proj);
     }
 
-    /// Previous frame's `view * projection`, for the temporal uniform.
     pub(crate) fn prev_view_proj(&self) -> Mat4 {
-        self.inner.lock().expect("ssao temporal state poisoned").prev_view_proj
+        self.inner.prev_view_proj()
     }
 
-    /// A clone of the persistent `ao_history` texture (the most recently
-    /// resolved AO, half-resolution `R32Float`), or `None` if no frame has been
-    /// populated yet.
-    ///
-    /// The history copy is a verbatim R32 copy of the resolved AO (it is taken
-    /// *before* the bilateral blur), so this is the unblurred resolved AO — the
-    /// signal multi-frame tests inspect to verify accumulation, blending, and
-    /// disocclusion rejection. The returned [`Texture`] is created with
-    /// `COPY_SRC`, so callers can copy it to a staging buffer for readback.
     pub fn history_texture(&self) -> Option<Texture> {
-        self.inner
-            .lock()
-            .expect("ssao temporal state poisoned")
-            .ao_history
-            .clone()
+        self.inner.history_texture()
     }
 
-    /// Mark the state as holding a history at `width` x `height`, as after a
-    /// frame rendered at that size, without a GPU to allocate it on.
     #[cfg(test)]
     pub(crate) fn seed_history(&self, width: u32, height: u32) {
-        let mut inner = self.inner.lock().expect("ssao temporal state poisoned");
-        inner.width = width;
-        inner.height = height;
-        inner.has_history = true;
+        self.inner.seed_history(width, height);
     }
-}
-
-fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(
-        &TextureDescriptor::new(
-            Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            TextureFormat::R32Float,
-            TextureUsages::TEXTURE_BINDING
-                | TextureUsages::STORAGE_BINDING
-                | TextureUsages::COPY_DST
-                | TextureUsages::COPY_SRC,
-        )
-        .with_label(label),
-    )
 }
 
 /// Result of reprojecting a world position into a previous frame.

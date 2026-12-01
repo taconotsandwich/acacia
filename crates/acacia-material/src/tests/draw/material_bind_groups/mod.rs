@@ -260,7 +260,10 @@ fn image_formats_map_for_srgb_and_linear_uploads() {
     ];
 
     for (image_format, color_space, expected) in cases {
-        assert_eq!(image_wgpu_format(image_format, color_space), expected);
+        assert_eq!(
+            acacia_render::texture_upload::image_texture_format(image_format, color_space),
+            expected
+        );
     }
 }
 
@@ -274,11 +277,11 @@ fn pipeline_texture_slots_select_expected_color_spaces() {
         &[srgb, linear, linear, srgb, linear, linear, srgb, srgb, linear, linear,]
     );
     assert_eq!(
-        image_wgpu_format(ImageFormat::Rgba8, pbr[0]),
+        acacia_render::texture_upload::image_texture_format(ImageFormat::Rgba8, pbr[0]),
         acacia_rhi::TextureFormat::Rgba8UnormSrgb
     );
     assert_eq!(
-        image_wgpu_format(ImageFormat::Rgba8, pbr[1]),
+        acacia_render::texture_upload::image_texture_format(ImageFormat::Rgba8, pbr[1]),
         acacia_rhi::TextureFormat::Rgba8Unorm
     );
 
@@ -328,7 +331,7 @@ fn texture_cache_distinguishes_color_spaces_for_same_asset() {
     assert_eq!(store.textures.get(&srgb_key).unwrap().texture, srgb_texture);
     assert_eq!(store.textures.get(&linear_key).unwrap().texture, linear_texture);
     assert_ne!(
-        image_wgpu_format(ImageFormat::Rgba8, srgb_key.color_space),
-        image_wgpu_format(ImageFormat::Rgba8, linear_key.color_space)
+        acacia_render::texture_upload::image_texture_format(ImageFormat::Rgba8, srgb_key.color_space),
+        acacia_render::texture_upload::image_texture_format(ImageFormat::Rgba8, linear_key.color_space)
     );
 }

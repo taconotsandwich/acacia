@@ -103,7 +103,7 @@ pub use pipeline::{
     SPRITE_NORMAL_FORMAT, SpritePipelineDescriptor, SpriteQuadVertex, SpriteTargetSpace, UNIT_QUAD_INDICES,
     UNIT_QUAD_VERTICES, ViewUniform, atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader,
     compile_sprite_shader, create_sprite_fill_pipeline, create_sprite_pipeline, normal_bind_group_layout,
-    quad_vertex_buffer_layout, view_bind_group_layout,
+    view_bind_group_layout,
 };
 #[cfg(feature = "render")]
 pub use plugin::SpritePlugin;

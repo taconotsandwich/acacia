@@ -34,7 +34,7 @@ impl Default for HiZConfig {
 
 /// Compute the number of mip levels for a given viewport size, clamped by the
 /// configured maximum.
-fn mip_level_count(width: u32, height: u32, max_levels: u32) -> u32 {
+pub(crate) fn mip_level_count(width: u32, height: u32, max_levels: u32) -> u32 {
     let max_dim = width.max(height);
     if max_dim == 0 {
         return 0;
@@ -45,7 +45,7 @@ fn mip_level_count(width: u32, height: u32, max_levels: u32) -> u32 {
 
 /// Compute the total buffer size (in bytes) for a flattened HiZ pyramid.
 /// Each mip level stores `ceil(w / 2^level) * ceil(h / 2^level)` f32 values.
-fn pyramid_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
+pub(crate) fn pyramid_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
     let mut total: u64 = 0;
     for level in 0..levels {
         let (w, h) = mip_dims(width, height, level);
@@ -58,13 +58,13 @@ fn pyramid_buffer_size(width: u32, height: u32, levels: u32) -> u64 {
 /// `sample_hiz()` (shaders/cull/gpu_cull.wgsl) so the layout the build writes
 /// matches the layout the cull pass reads.
 fn mip_dims(width: u32, height: u32, level: u32) -> (u32, u32) {
-    ((width >> level).max(1), (height >> level).max(1))
+    acacia_render::hiz_mip_dims(width, height, level)
 }
 
 /// Offset (in f32 elements) of a mip level within the flattened pyramid:
 /// the summed element count of all preceding mips. Matches the `offset`
 /// accumulator in `sample_hiz()`.
-fn mip_offset_elements(width: u32, height: u32, level: u32) -> u32 {
+pub(crate) fn mip_offset_elements(width: u32, height: u32, level: u32) -> u32 {
     let mut offset = 0u32;
     for i in 0..level {
         let (w, h) = mip_dims(width, height, i);

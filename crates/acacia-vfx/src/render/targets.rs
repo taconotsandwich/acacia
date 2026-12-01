@@ -201,25 +201,6 @@ pub const IDENTITY_INSTANCE: ParticleInstance3D = ParticleInstance3D {
     velocity: [0.0, 0.0, 0.0],
 };
 
-pub(crate) fn quad_vertex_buffer_layout() -> acacia_rhi::VertexBufferLayout {
-    const ATTRS: &[acacia_rhi::VertexAttribute] = &[
-        acacia_rhi::VertexAttribute {
-            format: acacia_rhi::VertexFormat::Float32x2,
-            offset: 0,
-            shader_location: 0,
-        },
-        acacia_rhi::VertexAttribute {
-            format: acacia_rhi::VertexFormat::Float32x2,
-            offset: 8,
-            shader_location: 1,
-        },
-    ];
-    acacia_rhi::VertexBufferLayout::new(
-        std::mem::size_of::<VfxQuadVertex>() as u64,
-        acacia_rhi::VertexStepMode::Vertex,
-        ATTRS.to_vec(),
-    )
-}
 
 /// Slot-0 layout for the geometry pipeline: the CPU-built
 /// [`VfxGeometryVertex`] stream shared by trail ribbons and instanced meshes.
@@ -476,7 +457,7 @@ fn create_particle_pipeline(
         PipelineShape::Billboard => (
             "acacia.particles.billboard",
             "vs_main",
-            quad_vertex_buffer_layout(),
+            acacia_render::unit_quad_vertex_buffer_layout(std::mem::size_of::<VfxQuadVertex>() as u64),
         ),
         PipelineShape::Geometry => (
             "acacia.particles.geometry",

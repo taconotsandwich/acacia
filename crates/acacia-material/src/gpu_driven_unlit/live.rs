@@ -83,15 +83,154 @@ impl RenderFeature for UnlitGpuCullFeature {
             // byte-for-byte the legacy graph.
             return;
         };
-        GpuCullFeature {
-            max_instances: state.max_instances,
-            hiz_enabled: false,
-            multi_batch: Some(state.cull),
-            two_phase: None,
-            params: self.params.clone(),
-        }
-        .build(graph, world);
+        build_gpu_cull_feature(state.max_instances, state.cull, &self.params, graph, world);
     }
+}
+
+pub(crate) fn build_gpu_cull_feature(
+    max_instances: u32,
+    cull: MultiBatchCull,
+    params: &acacia_gpu::StreamedBuffer,
+    graph: &mut RenderGraph,
+    world: &World,
+) {
+    GpuCullFeature {
+        max_instances,
+        hiz_enabled: false,
+        multi_batch: Some(cull),
+        two_phase: None,
+        params: params.clone(),
+    }
+    .build(graph, world);
+}
+
+pub(crate) fn has_live_gpu_driven_resources(world: &World) -> bool {
+    let supports_indirect = world
+        .get_resource::<GpuDevice>()
+        .is_some_and(|g| g.supports_multi_draw_indirect());
+    supports_indirect
+        && world.get_resource::<BufferStore>().is_some()
+        && world.get_resource::<TextureStore>().is_some()
+        && world.get_resource::<MeshGpuStore>().is_some()
+        && world.get_resource::<MaterialStore>().is_some()
+        && world.get_resource::<MaterialBindGroupStore>().is_some()
+        && world.get_resource::<DefaultMaterialBindGroups>().is_some()
+        && world.get_resource::<VisibilityBitset3D>().is_some()
+        && world.get_resource::<DrawLists>().is_some()
+}
+
+pub(crate) struct ResolvedBatchMaterial<'a> {
+    pub compatible: bool,
+    pub albedo_texture: Option<&'a acacia_loader::Handle<acacia_image::Texture>>,
+    pub alpha_mode: AlphaMode,
+    pub base_color: [f32; 4],
+    pub tiling: [f32; 2],
+    pub offset: [f32; 2],
+    pub shininess: f32,
+}
+
+pub(crate) fn gather_live_material_draws<M: crate::material::Material>(
+    world: &World,
+    kind: MaterialPipelineKind,
+    check_overrides: bool,
+    resolve_material: impl Fn(&M) -> Option<ResolvedBatchMaterial<'_>>,
+) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
+    let visibility = world.resource::<VisibilityBitset3D>();
+    let material_store = world.resource::<MaterialStore>();
+    let mesh_gpu_store = world.resource::<MeshGpuStore>();
+    let material_bind_groups = world.resource::<MaterialBindGroupStore>();
+    let vertex_overrides = check_overrides
+        .then(|| world.get_resource::<MeshVertexOverrideStore>())
+        .flatten();
+    let model_history = world.get_resource::<crate::draw::ModelBindGroupStore>();
+
+    let mut draws: Vec<(u32, UnlitBatchInput)> = Vec::new();
+    let mut any_matching = false;
+    world.query_each::<(
+        Entity,
+        &MeshRenderer3D,
+        &MeshFilter3D,
+        &GlobalTransform3D,
+        Option<&acacia_render3d::SkinnedMeshRenderer3D>,
+        Option<&LodIndex>,
+    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod)| {
+        if !visibility.test(entity.index()) {
+            return;
+        }
+        let Some(material) = material_store.material(renderer.material) else {
+            return;
+        };
+        if material.pipeline_kind() != kind {
+            return;
+        }
+        let Some(typed) = material.as_any().downcast_ref::<M>() else {
+            return;
+        };
+        let Some(spec) = resolve_material(typed) else {
+            return;
+        };
+        any_matching = true;
+
+        let eligible = || -> Option<UnlitBatchInput> {
+            if !spec.compatible || skinned.is_some() {
+                return None;
+            }
+            if vertex_overrides
+                .as_deref()
+                .and_then(|overrides| overrides.get(entity))
+                .is_some()
+            {
+                return None;
+            }
+            let (albedo_texture, has_texture) = match spec.albedo_texture {
+                Some(albedo) => (Some(material_bind_groups.cached_base_texture(albedo)?), 1u32),
+                None => (None, 0u32),
+            };
+            let level = lod.map(|l| l.0).unwrap_or(0);
+            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
+            if gpu_mesh.vertex_format != MeshVertexAttributes::PositionNormalUv {
+                return None;
+            }
+            let mesh = mesh_filter.mesh.get()?;
+            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+            let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+            let alpha_cutoff = match spec.alpha_mode {
+                AlphaMode::Cutoff(c) => c,
+                _ => 0.0,
+            };
+            let params = MaterialParams {
+                base_color: spec.base_color,
+                tiling: spec.tiling,
+                offset: spec.offset,
+                alpha_cutoff,
+                has_texture,
+                shininess: spec.shininess,
+                _pad: 0.0,
+            };
+            Some(UnlitBatchInput {
+                mesh_key: stable_key(mesh_filter.lod_mesh(level).id().uuid().as_bytes()),
+                gpu_mesh,
+                bounds_center: center.to_array(),
+                bounds_radius: radius,
+                model_matrix: model.to_cols_array_2d(),
+                previous_model_matrix: model_history
+                    .as_deref()
+                    .map_or(model, |history| history.previous_model_matrix(entity, model))
+                    .to_cols_array_2d(),
+                material_key: stable_key(renderer.material.0.uuid().as_bytes()),
+                albedo_texture,
+                params,
+            })
+        }();
+
+        if let Some(input) = eligible {
+            draws.push((entity.index(), input));
+        }
+    });
+
+    draws.sort_by_key(|(index, _)| *index);
+    let (entity_indices, inputs) = draws.into_iter().unzip();
+    (inputs, entity_indices, any_matching)
 }
 
 /// Collapse a 16-byte UUID into a stable 64-bit batch/material key. Hashing the
@@ -227,27 +366,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // multi-draw-indirect. Devices without the INDIRECT_EXECUTION downlevel flag
     // (e.g. the iOS Simulator) cannot allocate that buffer, so stay on the
     // legacy direct-draw path there.
-    let supports_indirect = world
-        .get_resource::<GpuDevice>()
-        .map(|g| g.supports_multi_draw_indirect())
-        .unwrap_or(false);
-    if !supports_indirect {
-        clear_gpu_driven_unlit_resources(world);
-        return;
-    }
-
-    // Require the full GPU resource set + the populated draw list. Absent any of
-    // them there is nothing to route; stay on the legacy path.
-    let has_all = world.get_resource::<GpuDevice>().is_some()
-        && world.get_resource::<BufferStore>().is_some()
-        && world.get_resource::<TextureStore>().is_some()
-        && world.get_resource::<MeshGpuStore>().is_some()
-        && world.get_resource::<MaterialStore>().is_some()
-        && world.get_resource::<MaterialBindGroupStore>().is_some()
-        && world.get_resource::<DefaultMaterialBindGroups>().is_some()
-        && world.get_resource::<VisibilityBitset3D>().is_some()
-        && world.get_resource::<DrawLists>().is_some();
-    if !has_all {
+    if !has_live_gpu_driven_resources(world) {
         clear_gpu_driven_unlit_resources(world);
         return;
     }
@@ -370,125 +489,18 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
 /// [`UnlitBatchInput::params`] and reproduced exactly by the bindless fragment,
 /// so they no longer gate eligibility.
 fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
-    let visibility = world.resource::<VisibilityBitset3D>();
-    let material_store = world.resource::<MaterialStore>();
-    let mesh_gpu_store = world.resource::<MeshGpuStore>();
-    let material_bind_groups = world.resource::<MaterialBindGroupStore>();
-    let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
-
-    let mut draws: Vec<(u32, UnlitBatchInput)> = Vec::new();
-    let mut any_unlit = false;
-    world.query_each::<(
-        Entity,
-        &MeshRenderer3D,
-        &MeshFilter3D,
-        &GlobalTransform3D,
-        Option<&acacia_render3d::SkinnedMeshRenderer3D>,
-        Option<&LodIndex>,
-    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod)| {
-        if !visibility.test(entity.index()) {
-            return;
-        }
-        let Some(material) = material_store.material(renderer.material) else {
-            return;
-        };
-        // Only unlit draws participate in the unlit routing.
-        if material.pipeline_kind() != MaterialPipelineKind::Unlit {
-            return;
-        }
-        // Opaque + cutoff route through this (forward) unlit pass; blend goes to
-        // the transparent pass and is never GPU-driven here.
-        let Some(unlit) = material.as_any().downcast_ref::<UnlitMaterial>() else {
-            return;
-        };
+    gather_live_material_draws::<UnlitMaterial>(world, MaterialPipelineKind::Unlit, true, |unlit| {
         if !is_gpu_driven_alpha_mode(unlit) {
-            return;
+            return None;
         }
-        any_unlit = true;
-
-        let eligible = || -> Option<UnlitBatchInput> {
-            if !is_bindless_material_compatible(unlit) {
-                return None;
-            }
-            // Skinned entities draw with a per-entity vertex override; never
-            // batch them.
-            if skinned.is_some() {
-                return None;
-            }
-            if vertex_overrides
-                .as_deref()
-                .and_then(|overrides| overrides.get(entity))
-                .is_some()
-            {
-                return None;
-            }
-            // Resolve the albedo texture. A textured material must be fully
-            // uploaded (matching the legacy `has_texture = texture_ready` gate);
-            // if its handle is set but not yet ready, it is ineligible this
-            // frame (stays on the legacy path). A no-texture material is
-            // eligible with `has_texture = 0` and no registered slot texture.
-            let (albedo_texture, has_texture) = match unlit.albedo_texture.as_ref() {
-                Some(albedo) => {
-                    let texture = material_bind_groups.cached_base_texture(albedo)?;
-                    (Some(texture), 1u32)
-                }
-                None => (None, 0u32),
-            };
-
-            let level = lod.map(|l| l.0).unwrap_or(0);
-            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, &mesh_gpu_store)?;
-            if gpu_mesh.vertex_format != MeshVertexAttributes::PositionNormalUv {
-                return None;
-            }
-            let mesh = mesh_filter.mesh.get()?;
-            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
-            let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-            // Per-material params mirroring exactly what the legacy group-3
-            // uniform would carry: `alpha_cutoff` from the alpha mode (0.0 for
-            // opaque), `has_texture` from actual upload readiness above.
-            let alpha_cutoff = match unlit.alpha_mode {
-                AlphaMode::Cutoff(c) => c,
-                _ => 0.0,
-            };
-            let params = MaterialParams {
-                base_color: unlit.base_color,
-                tiling: unlit.tiling,
-                offset: unlit.offset,
-                alpha_cutoff,
-                has_texture,
-                // Unlit has no specular response; the unlit fragment never reads
-                // `shininess`. Carry the neutral default so the shared struct is
-                // fully initialised.
-                shininess: 32.0,
-                _pad: 0.0,
-            };
-            Some(UnlitBatchInput {
-                mesh_key: stable_key(mesh_filter.lod_mesh(level).id().uuid().as_bytes()),
-                gpu_mesh,
-                bounds_center: center.to_array(),
-                bounds_radius: radius,
-                model_matrix: model.to_cols_array_2d(),
-                previous_model_matrix: world
-                    .get_resource::<crate::draw::ModelBindGroupStore>()
-                    .map_or(model, |history| history.previous_model_matrix(entity, model))
-                    .to_cols_array_2d(),
-                material_key: stable_key(renderer.material.0.uuid().as_bytes()),
-                albedo_texture,
-                params,
-            })
-        }();
-
-        // Eligible draws are batched (and removed from the legacy list later);
-        // ineligible ones stay in `draw_lists.unlit` untouched for the legacy
-        // loop. Either way the entity is a visible non-transparent unlit draw.
-        if let Some(input) = eligible {
-            draws.push((entity.index(), input));
-        }
-    });
-
-    // Batch in entity order, so a frame's batches do not depend on archetype
-    // layout.
-    draws.sort_by_key(|(index, _)| *index);
-    let (entity_indices, inputs) = draws.into_iter().unzip();
-    (inputs, entity_indices, any_unlit)
+        Some(ResolvedBatchMaterial {
+            compatible: is_bindless_material_compatible(unlit),
+            albedo_texture: unlit.albedo_texture.as_ref(),
+            alpha_mode: unlit.alpha_mode,
+            base_color: unlit.base_color,
+            tiling: unlit.tiling,
+            offset: unlit.offset,
+            shininess: 32.0,
+        })
+    })
 }

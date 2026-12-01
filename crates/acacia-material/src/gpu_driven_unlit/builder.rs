@@ -358,6 +358,16 @@ pub(crate) fn build_batch_resources(
 /// The unified vertex/index buffers are created in `buffers`; their bytes are
 /// copied from each batch mesh's existing GPU buffers via `copy_buffer_to_buffer`
 /// (no CPU round-trip), so the geometry is exactly what the legacy draw uses.
+impl BatchResources {
+    pub(crate) fn multi_batch_draw(&self) -> MultiBatchDraw {
+        MultiBatchDraw {
+            vertex_buffer: self.unified_vertex,
+            index_buffer: self.unified_index,
+            batch_count: self.batch_count,
+        }
+    }
+}
+
 pub fn build_unlit_batches(
     inputs: &[UnlitBatchInput],
     gpu: &GpuDevice,
@@ -367,15 +377,9 @@ pub fn build_unlit_batches(
     bindless_layout: &acacia_gpu::api::BindGroupLayout,
 ) -> Option<UnlitBatches> {
     let res = build_batch_resources(inputs, gpu, buffers, textures, fallback_view, bindless_layout)?;
+    let batches = Some(res.multi_batch_draw());
     Some(UnlitBatches {
-        gpu_driven_draw: GpuDrivenDraw {
-            enabled: true,
-            batches: Some(MultiBatchDraw {
-                vertex_buffer: res.unified_vertex,
-                index_buffer: res.unified_index,
-                batch_count: res.batch_count,
-            }),
-        },
+        gpu_driven_draw: GpuDrivenDraw { enabled: true, batches },
         multi_batch_args: MultiBatchArgs { args: res.args },
         instances: res.instances,
         bindless_textures: res.bindless_textures,

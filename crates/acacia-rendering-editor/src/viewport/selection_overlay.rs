@@ -31,37 +31,14 @@ impl ViewportRenderer {
         let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let corners = [
-            Vec3::new(min.x, min.y, min.z),
-            Vec3::new(max.x, min.y, min.z),
-            Vec3::new(max.x, max.y, min.z),
-            Vec3::new(min.x, max.y, min.z),
-            Vec3::new(min.x, min.y, max.z),
-            Vec3::new(max.x, min.y, max.z),
-            Vec3::new(max.x, max.y, max.z),
-            Vec3::new(min.x, max.y, max.z),
-        ];
+        let corners = acacia_render::aabb_corners(min.to_array(), max.to_array()).map(Vec3::from);
         let projected = corners.map(|corner| {
             self.project_to_screen(
                 transform.position + transform.rotation * (corner * transform.scale),
                 view_proj,
             )
         });
-        const EDGES: [(usize, usize); 12] = [
-            (0, 1),
-            (1, 2),
-            (2, 3),
-            (3, 0),
-            (4, 5),
-            (5, 6),
-            (6, 7),
-            (7, 4),
-            (0, 4),
-            (1, 5),
-            (2, 6),
-            (3, 7),
-        ];
-        for (a, b) in EDGES {
+        for (a, b) in acacia_render::WIRE_BOX_EDGES {
             if let (Some(a), Some(b)) = (projected[a], projected[b]) {
                 marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
             }

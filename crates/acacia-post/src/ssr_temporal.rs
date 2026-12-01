@@ -38,8 +38,9 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CurrentRenderView, CurrentViewHistory, RenderGraph};
 use acacia_render3d::render_camera3d;
-use acacia_rhi::TextureDescriptor;
-use acacia_rhi::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
+use acacia_rhi::TextureFormat;
+
+use crate::temporal::{TemporalBuildState, TemporalHistoryState};
 use glam::Mat4;
 
 /// Disocclusion rejection tolerance for the SSR temporal resolve, expressed as
@@ -206,8 +207,8 @@ pub fn prepare_ssr_output(world: &mut World) {
             SsrCamera::of(world, &view),
         )
     };
-    let mut inner = state.inner.lock().expect("ssr temporal state poisoned");
-    inner.attempt = Some(Arc::new(SsrAttempt {
+    let mut inner = state.inner.lock();
+    inner.extra.attempt = Some(Arc::new(SsrAttempt {
         frame,
         pre_exposure,
         view_proj,
@@ -218,60 +219,16 @@ pub fn prepare_ssr_output(world: &mut World) {
     }));
 }
 
-/// Mutable interior of [`SsrTemporalState`].
-struct SsrTemporalInner {
+#[derive(Default)]
+struct SsrTemporalExtra {
     attempt: Option<Arc<SsrAttempt>>,
     source: Option<SsrSourceFrame>,
-    /// Previous frame's resolved reflection colour, full-resolution
-    /// `Rgba16Float` (RGB = reflected colour, A = confidence/fade).
-    ssr_history: Option<Texture>,
-    /// Previous frame's linear depth, full-resolution `R32Float`.
-    prev_depth: Option<Texture>,
-    /// Previous frame's `view * projection` matrix.
-    prev_view_proj: Mat4,
-    /// Whether `ssr_history`/`prev_depth`/`prev_view_proj` hold a valid prior
-    /// frame at the recorded `(width, height)`.
-    has_history: bool,
-    /// Full-resolution dimensions the persistent textures were allocated for.
-    /// A viewport-size change invalidates history (see [`Self::ensure_size`]).
-    width: u32,
-    height: u32,
-}
-
-impl SsrTemporalInner {
-    fn new() -> Self {
-        Self {
-            attempt: None,
-            source: None,
-            ssr_history: None,
-            prev_depth: None,
-            prev_view_proj: Mat4::IDENTITY,
-            has_history: false,
-            width: 0,
-            height: 0,
-        }
-    }
-}
-
-/// Snapshot of the temporal state taken at graph-build time.
-///
-/// `build` runs before `execute`, so the feature reads this snapshot to decide
-/// whether to wire the temporal-resolve pass, then the pass closures mutate the
-/// live state during execution.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct TemporalBuildState {
-    /// A valid prior-frame history exists at `(width, height)`.
-    pub has_history: bool,
-    /// Full-resolution dimensions the persistent textures were last allocated
-    /// for (0 when never allocated).
-    pub width: u32,
-    pub height: u32,
 }
 
 /// The SSR temporal-accumulation state of one camera view, which the view's
 /// [`ViewState`](acacia_render::ViewState) holds for as long as it renders.
 pub struct SsrTemporalState {
-    inner: Mutex<SsrTemporalInner>,
+    inner: TemporalHistoryState<SsrTemporalExtra>,
 }
 
 impl Default for SsrTemporalState {
@@ -283,13 +240,10 @@ impl Default for SsrTemporalState {
 impl SsrTemporalState {
     pub fn new() -> Self {
         Self {
-            inner: Mutex::new(SsrTemporalInner::new()),
+            inner: TemporalHistoryState::new("ssr temporal state poisoned"),
         }
     }
 
-    /// The state of the view being rendered, and whether it holds a history
-    /// of the frame before at `width` x `height` to resolve against. A graph
-    /// built outside a camera view has no state.
     pub(crate) fn of_view(world: &World, width: u32, height: u32) -> (Option<Arc<Self>>, bool) {
         let Some(history) = world.get_resource::<CurrentViewHistory>() else {
             return (None, false);
@@ -304,24 +258,21 @@ impl SsrTemporalState {
         (Some(state), resolves)
     }
 
-    /// Capture the already prepared attempt of this output. A disabled feature
-    /// or a graph outside the canonical output path has no admissible attempt.
     pub fn attempt(world: &World, graph: &RenderGraph) -> Option<Arc<SsrAttempt>> {
         if !graph.schedules_feature("acacia::ssr") {
             return None;
         }
         let history = world.get_resource::<CurrentViewHistory>()?;
         let state = history.state().get::<Self>()?;
-        let inner = state.inner.lock().expect("ssr temporal state poisoned");
+        let inner = state.inner.lock();
         inner
+            .extra
             .attempt
             .as_ref()
             .filter(|attempt| attempt.frame == history.frame_index())
             .cloned()
     }
 
-    /// Register one actually scheduled producer and capture its output-scoped
-    /// attempt. Registration is not a success mark.
     pub fn producer_attempt(world: &World, graph: &RenderGraph, producer: SsrProducer) -> Option<Arc<SsrAttempt>> {
         let attempt = Self::attempt(world, graph)?;
         attempt.require_stages(producer as u32);
@@ -329,8 +280,8 @@ impl SsrTemporalState {
     }
 
     pub(crate) fn source_frame(&self, history: &CurrentViewHistory, width: u32, height: u32) -> Option<SsrSourceFrame> {
-        let inner = self.inner.lock().expect("ssr temporal state poisoned");
-        let source = inner.source?;
+        let inner = self.inner.lock();
+        let source = inner.extra.source?;
         (history.is_valid()
             && source.frame.checked_add(1) == Some(history.frame_index())
             && source.width == width
@@ -345,15 +296,16 @@ impl SsrTemporalState {
         if !attempt.source_ready() {
             return;
         }
-        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
+        let mut inner = self.inner.lock();
         if !inner
+            .extra
             .attempt
             .as_ref()
             .is_some_and(|current| Arc::ptr_eq(current, attempt))
         {
             return;
         }
-        inner.source = Some(SsrSourceFrame {
+        inner.extra.source = Some(SsrSourceFrame {
             frame: attempt.frame,
             handle,
             width,
@@ -363,133 +315,52 @@ impl SsrTemporalState {
         });
     }
 
-    /// Read the build-time snapshot used to decide the per-frame graph shape.
     pub(crate) fn build_state(&self) -> TemporalBuildState {
-        let inner = self.inner.lock().expect("ssr temporal state poisoned");
-        TemporalBuildState {
-            has_history: inner.has_history,
-            width: inner.width,
-            height: inner.height,
-        }
+        self.inner.build_state()
     }
 
-    /// Ensure the persistent textures exist at the requested full-resolution
-    /// size, reallocating (and invalidating history) on a size change. Returns
-    /// clones of the `ssr_history` (`Rgba16Float`) and `prev_depth` (`R32Float`)
-    /// textures for binding this frame; both are full-resolution.
-    ///
-    /// Allocation happens here rather than at build time because only the pass
-    /// execution context exposes the GPU device.
     pub(crate) fn ensure_size(
         &self,
         gpu: &GpuDevice,
         full_width: u32,
         full_height: u32,
     ) -> Result<(Texture, Texture), GpuError> {
-        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
-
-        let size_changed = inner.width != full_width || inner.height != full_height;
-        if size_changed || inner.ssr_history.is_none() || inner.prev_depth.is_none() {
-            inner.ssr_history = Some(create_rgba16f(gpu, "ssr_history", full_width, full_height)?);
-            inner.prev_depth = Some(create_r32(gpu, "ssr_prev_depth", full_width, full_height)?);
-            inner.width = full_width;
-            inner.height = full_height;
-            // Freshly (re)allocated textures contain no valid prior frame.
-            inner.has_history = false;
-        }
-
-        Ok((
-            inner.ssr_history.as_ref().expect("history allocated").clone(),
-            inner.prev_depth.as_ref().expect("history allocated").clone(),
-        ))
+        self.inner.ensure_size(
+            gpu,
+            full_width,
+            full_height,
+            "ssr_history",
+            TextureFormat::Rgba16Float,
+            1.0,
+            "ssr_prev_depth",
+        )
     }
 
-    /// Record that a full frame of history has been populated: store the
-    /// current frame's `view * projection` and flag history as valid for the
-    /// next frame's reprojection.
     pub(crate) fn record_history(&self, view_proj: Mat4) {
-        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
-        inner.prev_view_proj = view_proj;
-        inner.has_history = true;
+        self.inner.record_history(view_proj);
     }
 
     pub(crate) fn previous_depth_texture(&self) -> Option<Texture> {
-        self.inner
-            .lock()
-            .expect("ssr temporal state poisoned")
-            .prev_depth
-            .clone()
+        self.inner.previous_depth_texture()
     }
 
-    /// Previous frame's `view * projection`, for the temporal uniform.
     pub(crate) fn prev_view_proj(&self) -> Mat4 {
-        self.inner.lock().expect("ssr temporal state poisoned").prev_view_proj
+        self.inner.prev_view_proj()
     }
 
-    /// A clone of the persistent `ssr_history` texture (the most recently
-    /// resolved reflection colour that lighting sampled, full-resolution
-    /// `Rgba16Float`), or `None` if no frame has been populated yet.
-    ///
-    /// The history copy is a verbatim copy of the resolved SSR result, so this
-    /// is the exact signal lighting sampled — the data multi-frame tests
-    /// inspect to verify accumulation, blending, and disocclusion rejection.
-    /// The returned [`Texture`] is created with `COPY_SRC`, so callers can
-    /// copy it to a staging buffer for readback.
     pub fn history_texture(&self) -> Option<Texture> {
-        self.inner
-            .lock()
-            .expect("ssr temporal state poisoned")
-            .ssr_history
-            .clone()
+        self.inner.history_texture()
     }
 
-    /// Mark the state as holding a history at `width` x `height`, as after a
-    /// frame rendered at that size, without a GPU to allocate it on.
     #[cfg(test)]
     pub(crate) fn seed_history(&self, width: u32, height: u32) {
-        let mut inner = self.inner.lock().expect("ssr temporal state poisoned");
-        inner.width = width;
-        inner.height = height;
-        inner.has_history = true;
+        self.inner.seed_history(width, height);
     }
-}
 
-fn create_rgba16f(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(
-        &TextureDescriptor::new(
-            Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            TextureFormat::Rgba16Float,
-            TextureUsages::TEXTURE_BINDING
-                | TextureUsages::STORAGE_BINDING
-                | TextureUsages::COPY_DST
-                | TextureUsages::COPY_SRC,
-        )
-        .with_label(label),
-    )
-}
-
-fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<Texture, GpuError> {
-    gpu.create_texture(
-        &TextureDescriptor::new(
-            Extent3d {
-                width: width.max(1),
-                height: height.max(1),
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            TextureFormat::R32Float,
-            TextureUsages::TEXTURE_BINDING
-                | TextureUsages::STORAGE_BINDING
-                | TextureUsages::COPY_DST
-                | TextureUsages::COPY_SRC,
-        )
-        .with_label(label),
-    )
+    #[cfg(test)]
+    pub(crate) fn seed_source(&self, source: SsrSourceFrame) {
+        self.inner.lock().extra.source = Some(source);
+    }
 }
 
 #[cfg(test)]

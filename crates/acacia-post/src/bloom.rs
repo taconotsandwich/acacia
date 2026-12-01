@@ -20,10 +20,11 @@ use acacia_render::{RenderGraph, RenderTargetSettings};
 use acacia_rhi::{BufferUsages, TextureFormat};
 use acacia_shader::ShaderVariantCache;
 
+use crate::fullscreen::{linear_sampler, two_texture_params_bind_group};
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use crate::uniforms::{BloomCombineParamsGpu, BloomPrefilterParamsGpu};
 use crate::zone::{BloomOverride, in_view};
-use gpu::{BloomPipelines, BloomShaderPackages, combine_bind_group, linear_sampler, texture_params_bind_group};
+use gpu::{BloomPipelines, BloomShaderPackages, texture_params_bind_group};
 
 mod gpu;
 
@@ -318,7 +319,7 @@ impl RenderFeature for BloomFeature {
                 }) else {
                     return;
                 };
-                let Ok(bind_group) = combine_bind_group(
+                let Ok(bind_group) = two_texture_params_bind_group(
                     device,
                     "bloom_combine_bg",
                     &pipelines.combine_layout,

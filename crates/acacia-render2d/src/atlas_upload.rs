@@ -23,7 +23,7 @@ use acacia_app::{App, Plugin};
 use acacia_core::{AssetId, Resource, TextureColorSpace, TypedComponentTypeId};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
-use acacia_image::{ImageFormat, Texture};
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use std::collections::HashMap;
 
@@ -87,43 +87,6 @@ impl SpriteAtlasTextures {
     }
 }
 
-/// Round mip dimensions up to the nearest block boundary for the given format.
-///
-/// `Queue::write_texture` rejects copies whose width/height aren't multiples
-/// of the destination format's block dimensions. Block-compressed formats
-/// (BC7, ASTC, ETC2) use 4x4 blocks; the compressor pads each mip's data
-/// out to a full block but the *logical* `mip.width`/`mip.height` can shrink
-/// past block boundaries at higher mip levels (e.g. a 1090x1806 mip in a
-/// BC7 chain). Uncompressed formats use 1x1 blocks, so the original
-/// dimensions pass through unchanged.
-fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> acacia_rhi::Extent3d {
-    let (block_w, block_h) = format.block_dimensions();
-    acacia_rhi::Extent3d {
-        width: mip_w.div_ceil(block_w) * block_w,
-        height: mip_h.div_ceil(block_h) * block_h,
-        depth_or_array_layers: 1,
-    }
-}
-
-fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> acacia_rhi::TextureFormat {
-    match (format, color_space) {
-        (ImageFormat::Rgba8, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-        (ImageFormat::Rgba8, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Rgba8Unorm,
-        (ImageFormat::Bc7, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Bc7RgbaUnormSrgb,
-        (ImageFormat::Bc7, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Bc7RgbaUnorm,
-        (ImageFormat::Astc4x4, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Astc {
-            block: acacia_rhi::AstcBlock::B4x4,
-            channel: acacia_rhi::AstcChannel::UnormSrgb,
-        },
-        (ImageFormat::Astc4x4, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Astc {
-            block: acacia_rhi::AstcBlock::B4x4,
-            channel: acacia_rhi::AstcChannel::Unorm,
-        },
-        (ImageFormat::Etc2, TextureColorSpace::Srgb) => acacia_rhi::TextureFormat::Etc2Rgba8UnormSrgb,
-        (ImageFormat::Etc2, TextureColorSpace::Linear) => acacia_rhi::TextureFormat::Etc2Rgba8Unorm,
-    }
-}
-
 /// Upload an [`Texture`] to the GPU as a 2D texture. Returns the
 /// [`GpuTextureId`] on success or `None` when the image data isn't yet
 /// ready (mip-level missing, format unsupported by adapter, write_mip
@@ -131,74 +94,17 @@ fn image_wgpu_format(format: ImageFormat, color_space: TextureColorSpace) -> aca
 /// `acacia_tilemap`'s tileset-atlas upload) that share the same
 /// [`SpriteAtlasTextures`] cache.
 pub fn upload_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<GpuTextureId> {
-    upload_image_inner(gpu, textures, image, TextureColorSpace::Srgb, "sprite_atlas")
+    acacia_render::texture_upload::upload_image_texture(gpu, textures, image, TextureColorSpace::Srgb, "sprite_atlas")
 }
 
 pub fn upload_normal_image(gpu: &GpuDevice, textures: &mut TextureStore, image: &Texture) -> Option<GpuTextureId> {
-    upload_image_inner(gpu, textures, image, TextureColorSpace::Linear, "sprite_normal")
-}
-
-fn upload_image_inner(
-    gpu: &GpuDevice,
-    textures: &mut TextureStore,
-    image: &Texture,
-    color_space: TextureColorSpace,
-    label_prefix: &str,
-) -> Option<GpuTextureId> {
-    if !image.is_data_complete() {
-        return None;
-    }
-
-    let texture_format = image_wgpu_format(image.format, color_space);
-    let required_usages = acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST;
-    if !gpu
-        .texture_format_capabilities(texture_format)
-        .is_some_and(|capabilities| capabilities.allowed_usages.contains(required_usages))
-    {
-        return None;
-    }
-
-    let label = format!("{label_prefix}_{}x{}", image.width, image.height);
-    let handle = textures.create(
+    acacia_render::texture_upload::upload_image_texture(
         gpu,
-        &acacia_rhi::TextureDescriptor::new(
-            acacia_rhi::Extent3d {
-                width: image.width,
-                height: image.height,
-                depth_or_array_layers: 1,
-            },
-            acacia_rhi::TextureDimension::D2,
-            texture_format,
-            required_usages,
-        )
-        .with_label(&label)
-        .with_mip_level_count(image.mip_count()),
-    );
-
-    for level in 0..image.mip_count() {
-        let mip = image.mip_level(level)?;
-        let extent = block_aligned_copy_extent(image.format, mip.width, mip.height);
-        if textures
-            .write_mip(
-                gpu,
-                handle,
-                level,
-                mip.data,
-                acacia_rhi::BufferDataLayout {
-                    offset: 0,
-                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
-                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
-                },
-                extent,
-            )
-            .is_err()
-        {
-            let _ = textures.destroy(handle);
-            return None;
-        }
-    }
-
-    Some(handle)
+        textures,
+        image,
+        TextureColorSpace::Linear,
+        "sprite_normal",
+    )
 }
 
 fn canonical_handle<T: acacia_core::Asset + 'static>(

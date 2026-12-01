@@ -4,7 +4,7 @@ use acacia_gpu::{
     GpuBufferId, GpuDevice, SamplerCache, TextureStore,
 };
 
-use crate::upload_snapshot::UploadSnapshot;
+use acacia_gpu::UploadSnapshot;
 
 pub const MAX_LIGHTS_3D: usize = 256;
 pub const SHADOW_SLOT_DISABLED: f32 = -1.0;

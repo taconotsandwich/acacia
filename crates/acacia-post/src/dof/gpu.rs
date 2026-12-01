@@ -2,23 +2,21 @@
 //! draws with. Every pass binds the same four things: a colour, the view's
 //! depth, a linear sampler and the lens.
 
-use acacia_core::FilterMode;
 use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferInitDescriptor,
-    FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    Sampler, ShaderModule, ShaderModuleDescriptor, TextureView, VertexState,
+    BindGroup, BindGroupLayout, Buffer, BufferInitDescriptor, RenderPipeline, Sampler, ShaderModule,
+    ShaderModuleDescriptor, TextureView,
 };
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
 use acacia_render::RenderResources;
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ColorTargetState,
-    SamplerBindingType, SamplerDescriptor, TextureSampleType, TextureViewDescriptor, TextureViewDimension,
-};
-use acacia_rhi::{
-    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, ColorWrites, MultisampleState,
-    PrimitiveState, PrimitiveTopology, ShaderStages, TextureAspect, TextureFormat,
+    BlendComponent, BlendFactor, BlendOperation, BlendState, BufferUsages, TextureAspect, TextureFormat,
+    TextureSampleType, TextureViewDescriptor,
 };
 
+use crate::fullscreen::{
+    SingleFullscreenPipelineDesc, create_single_layout_fullscreen_pipeline, two_texture_params_bind_group,
+    two_texture_params_layout,
+};
 use crate::uniforms::DepthOfFieldParamsGpu;
 
 /// The setup and gather pipelines, which draw single-sampled
@@ -66,8 +64,6 @@ impl CompositePipeline {
     ) -> Result<Self, GpuError> {
         let layout = bind_group_layout(gpu)?;
         let module = shader_module(gpu, package)?;
-        // The composite's alpha says how much of the gathered colour covers
-        // the scene; the scene keeps its own alpha.
         let blend = BlendState {
             color: BlendComponent {
                 src_factor: BlendFactor::SrcAlpha,
@@ -105,47 +101,11 @@ fn shader_module(gpu: &GpuDevice, package: &ShaderArtifactPackage) -> Result<Sha
 }
 
 fn bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
-    let visibility = ShaderStages::FRAGMENT;
-    gpu.create_bind_group_layout(
-        &BindGroupLayoutDescriptor::new(vec![
-            BindGroupLayoutEntry {
-                binding: 0,
-                visibility,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Float { filterable: true },
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 1,
-                visibility,
-                ty: BindingType::Texture {
-                    sample_type: TextureSampleType::Depth,
-                    view_dimension: TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 2,
-                visibility,
-                ty: BindingType::Sampler(SamplerBindingType::Filtering),
-                count: None,
-            },
-            BindGroupLayoutEntry {
-                binding: 3,
-                visibility,
-                ty: BindingType::Buffer {
-                    ty: BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-        ])
-        .with_label("depth_of_field"),
+    two_texture_params_layout(
+        gpu,
+        "depth_of_field",
+        TextureSampleType::Float { filterable: true },
+        TextureSampleType::Depth,
     )
 }
 
@@ -157,43 +117,18 @@ fn render_pipeline(
     target: Target,
     fragment_entry: &'static str,
 ) -> Result<RenderPipeline, GpuError> {
-    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &[Some(layout)],
-        immediate_size: 0,
-    })?;
-    let targets = [Some(ColorTargetState {
-        format: target.format,
-        blend: target.blend,
-        write_mask: ColorWrites::ALL,
-    })];
-    gpu.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&pipeline_layout),
-        vertex: VertexState {
+    create_single_layout_fullscreen_pipeline(
+        gpu,
+        SingleFullscreenPipelineDesc {
+            label,
+            bind_group_layout: layout,
             module,
-            entry_point: Some("vs_main"),
-            buffers: &[],
-            compilation_options: PipelineCompilationOptions::default(),
+            fragment_entry,
+            target_format: target.format,
+            blend: target.blend,
+            sample_count: target.sample_count,
         },
-        primitive: PrimitiveState {
-            topology: PrimitiveTopology::TriangleList,
-            ..Default::default()
-        },
-        depth_stencil: None,
-        multisample: MultisampleState {
-            count: target.sample_count,
-            ..Default::default()
-        },
-        fragment: Some(FragmentState {
-            module,
-            entry_point: Some(fragment_entry),
-            targets: &targets,
-            compilation_options: PipelineCompilationOptions::default(),
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
+    )
 }
 
 /// The sampled view of the graph texture `name`, resolved when it is drawn
@@ -216,17 +151,6 @@ pub(super) fn depth_view(resources: &RenderResources<'_>, name: &str) -> Option<
     }))
 }
 
-/// A linear sampler that clamps to the edge, so a tap past the view reads
-/// the edge texel.
-pub(super) fn linear_sampler(gpu: &GpuDevice) -> Result<Sampler, GpuError> {
-    gpu.create_sampler(&SamplerDescriptor {
-        label: Some("depth_of_field".into()),
-        mag_filter: FilterMode::Linear,
-        min_filter: FilterMode::Linear,
-        ..Default::default()
-    })
-}
-
 pub(super) fn params_buffer(gpu: &GpuDevice, params: &DepthOfFieldParamsGpu) -> Result<Buffer, GpuError> {
     gpu.create_buffer_init(&BufferInitDescriptor {
         label: Some("depth_of_field_params"),
@@ -244,26 +168,5 @@ pub(super) fn bind_group(
     sampler: &Sampler,
     params: &Buffer,
 ) -> Result<BindGroup, GpuError> {
-    gpu.create_bind_group(&BindGroupDescriptor {
-        label: Some(label),
-        layout,
-        entries: &[
-            BindGroupEntry {
-                binding: 0,
-                resource: BindingResource::TextureView(color),
-            },
-            BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::TextureView(depth),
-            },
-            BindGroupEntry {
-                binding: 2,
-                resource: BindingResource::Sampler(sampler),
-            },
-            BindGroupEntry {
-                binding: 3,
-                resource: params.as_entire_binding(),
-            },
-        ],
-    })
+    two_texture_params_bind_group(gpu, label, layout, color, depth, sampler, params)
 }

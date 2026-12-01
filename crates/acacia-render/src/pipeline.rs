@@ -10,6 +10,24 @@ use crate::camera_source::CameraSourceKind;
 use crate::feature::{FeatureInfo, PipelineSlot, RenderFeature, RenderingPath};
 use crate::graph::RenderGraph;
 
+/// Vertex buffer layout for a unit quad carrying `Float32x2` position at
+/// location 0 and `Float32x2` UV at location 1.
+pub fn unit_quad_vertex_buffer_layout(array_stride: u64) -> acacia_rhi::VertexBufferLayout {
+    const ATTRS: &[acacia_rhi::VertexAttribute] = &[
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x2,
+            offset: 0,
+            shader_location: 0,
+        },
+        acacia_rhi::VertexAttribute {
+            format: acacia_rhi::VertexFormat::Float32x2,
+            offset: 8,
+            shader_location: 1,
+        },
+    ];
+    acacia_rhi::VertexBufferLayout::new(array_stride, acacia_rhi::VertexStepMode::Vertex, ATTRS.to_vec())
+}
+
 /// Validation error when a feature's dependencies are not satisfied.
 #[derive(Debug)]
 pub enum PipelineValidationError {

@@ -74,6 +74,28 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
         let frustum = job.camera.frustum(&job.transform);
+        let mut res = CollectionResources {
+            gpu: &gpu,
+            buffers: &mut buffers,
+            uploads: &mut uploads,
+            bind_groups: &mut bind_groups,
+            textures: &mut textures,
+            runtime_textures: &mut runtime_textures,
+            samplers: &mut samplers,
+            mesh_gpu_store: &mut mesh_gpu_store,
+            model_bind_groups: &mut model_bind_groups,
+            material_bind_groups: &mut material_bind_groups,
+            default_materials: &default_materials,
+            material_store: Some(&material_store),
+            profiles: profiles.as_deref(),
+            authored_materials: Some(&authored_materials),
+            vertex_overrides: vertex_overrides.as_deref(),
+            instances,
+            model_bg_layout: unlit_pipeline.model_bg_layout,
+            draw_lists: &mut draw_lists,
+            live_entities: &mut live_entities,
+            live_materials: &mut live_materials,
+        };
 
         for entity in active_entities::<MeshRows>(world) {
             let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
@@ -88,122 +110,23 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             if !visibility.test(entity.index()) {
                 continue;
             }
-
-            let Some(prepared) = prepare_material_draw(
-                "mesh",
-                entity,
-                renderer.material,
-                Some(&material_store),
-                profiles.as_deref(),
-                Some(&authored_materials),
-                &mut material_bind_groups,
-                &gpu,
-                &mut buffers,
-                &mut bind_groups,
-                &mut textures,
-                &mut runtime_textures,
-                &mut samplers,
-                &default_materials,
-            ) else {
-                continue;
-            };
-            let is_transparent = matches!(
-                &prepared,
-                PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
-            );
-
             let lod_level = world.get_component::<LodIndex>(entity).map(|l| l.0).unwrap_or(0);
-            let selected_mesh = mesh_filter.lod_mesh(lod_level);
-            let bounds_mesh = selected_mesh.get().or_else(|| mesh_filter.mesh.get());
-            let Some(bounds_mesh) = bounds_mesh else {
-                continue;
-            };
-            let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, &transform);
-            let Some(gpu_mesh) = resolve_lod_gpu_mesh(&mesh_filter, lod_level, &mut mesh_gpu_store, &gpu, &mut buffers)
-            else {
-                continue;
-            };
-            let model_matrix =
-                Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-            let model_bind_group = model_bind_groups.get_or_update(
-                entity,
-                ModelBindGroupUpdateResources {
-                    gpu: &gpu,
-                    buffers: &mut buffers,
-                    uploads: &mut uploads,
-                    bind_groups: &mut bind_groups,
-                    instances,
+            let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
+            collect_mesh_entity(
+                &mut res,
+                MeshCollectInput {
+                    kind_label: "mesh",
+                    entity,
+                    transform: &transform,
+                    mesh_filter: &mesh_filter,
+                    renderer: &renderer,
+                    crossfade,
+                    visible: true,
+                    camera_pos: Some(job.transform.position),
+                    shadow_casters: None,
                 },
-                unlit_pipeline.model_bg_layout,
-                &model_matrix,
+                lod_level,
             );
-            let moving = model_bind_groups.is_moving(entity);
-            let vertex_buffer_override = vertex_overrides.as_deref().and_then(|overrides| overrides.get(entity));
-            live_entities.insert(entity);
-            live_materials.insert(renderer.material);
-
-            let crossfade = world
-                .get_component::<LodCrossfade>(entity)
-                .map(|c| c.0 != 0.0)
-                .unwrap_or(false);
-            let camera_distance = transform.position.distance(job.transform.position);
-            let sort_key = if is_transparent {
-                SortKey::encode_transparent(
-                    renderer.sort_layer,
-                    renderer.sort_order,
-                    camera_distance,
-                    entity.index(),
-                )
-            } else {
-                SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
-            };
-            match prepared {
-                PreparedRendererMaterial::Builtin(prepared) => {
-                    let command = DrawCommand {
-                        entity_index: entity.index(),
-                        material_id: renderer.material,
-                        gpu_mesh,
-                        vertex_buffer_override,
-                        model_matrix,
-                        bounds_center,
-                        bounds_radius,
-                        material_bind_groups: prepared.material_bind_groups,
-                        model_bind_group,
-                        previous_vertex_buffer: None,
-                        moving,
-                        alpha_mode: prepared.alpha_mode,
-                        pipeline_kind: prepared.pipeline_kind,
-                        material_passes: prepared.material_passes,
-                        casts_shadows: renderer.casts_shadows,
-                        indirect_args_offset: None,
-                        sort_key,
-                        crossfade,
-                        double_sided: prepared.double_sided,
-                        instances: None,
-                    };
-                    push_draw_command(&mut draw_lists, command, prepared.list);
-                }
-                PreparedRendererMaterial::Authored(prepared) => {
-                    push_authored_draws(
-                        &mut draw_lists,
-                        prepared,
-                        AuthoredDrawSource {
-                            entity_index: entity.index(),
-                            material_id: renderer.material,
-                            gpu_mesh,
-                            vertex_buffer_override,
-                            model_matrix,
-                            bounds_center,
-                            bounds_radius,
-                            model_bind_group,
-                            sort_layer: renderer.sort_layer,
-                            sort_order: renderer.sort_order,
-                            camera_distance,
-                            crossfade,
-                        },
-                    );
-                }
-            }
         }
 
         if let Some(store) = skinned_gpu_store.as_mut() {
@@ -223,142 +146,26 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 if !visibility.test(entity.index()) {
                     continue;
                 }
-
-                let Some(prepared) = prepare_material_draw(
-                    "skinned mesh",
-                    entity,
-                    renderer.material,
-                    Some(&material_store),
-                    profiles.as_deref(),
-                    Some(&authored_materials),
-                    &mut material_bind_groups,
-                    &gpu,
-                    &mut buffers,
-                    &mut bind_groups,
-                    &mut textures,
-                    &mut runtime_textures,
-                    &mut samplers,
-                    &default_materials,
-                ) else {
-                    continue;
-                };
-                let is_transparent = matches!(
-                    &prepared,
-                    PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
-                );
-
-                let Some(mesh) = mesh_filter.mesh.get() else {
-                    continue;
-                };
-                let (bounds_center, bounds_radius) =
-                    render_bounding_sphere(&mesh.bounds, &transform, Some(&skinned_renderer));
-                let Some(gpu_mesh) = mesh_gpu_store
-                    .get_or_upload(&mesh_filter.mesh, &gpu, &mut buffers)
-                    .cloned()
-                else {
-                    continue;
-                };
-                let skinned_vertex_buffer =
-                    if let Some(prepared) = store.get_current(entity, &mesh, skinned_renderer.geometry_revision()) {
-                        prepared
-                    } else {
-                        let Some(prepared) = store.prepare(
-                            entity,
-                            Arc::clone(&mesh),
-                            &skinned_renderer,
-                            gpu_mesh.vertex_buffer,
-                            &gpu,
-                            &mut buffers,
-                            &mut uploads,
-                        ) else {
-                            continue;
-                        };
-                        prepared
-                    };
-                live_skinned_entities.insert(entity);
-                let model_matrix =
-                    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-                let model_bind_group = model_bind_groups.get_or_update(
-                    entity,
-                    ModelBindGroupUpdateResources {
-                        gpu: &gpu,
-                        buffers: &mut buffers,
-                        uploads: &mut uploads,
-                        bind_groups: &mut bind_groups,
-                        instances,
+                let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
+                collect_skinned_entity(
+                    &mut res,
+                    store,
+                    &mut live_skinned_entities,
+                    &skinned_renderer,
+                    MeshCollectInput {
+                        kind_label: "skinned mesh",
+                        entity,
+                        transform: &transform,
+                        mesh_filter: &mesh_filter,
+                        renderer: &renderer,
+                        crossfade,
+                        visible: true,
+                        camera_pos: Some(job.transform.position),
+                        shadow_casters: None,
                     },
-                    unlit_pipeline.model_bg_layout,
-                    &model_matrix,
                 );
-                let previous_vertex_buffer = store.previous_vertices(entity);
-                let moving = model_bind_groups.is_moving(entity) || previous_vertex_buffer.is_some();
-                live_entities.insert(entity);
-                live_materials.insert(renderer.material);
-
-                let crossfade = world
-                    .get_component::<LodCrossfade>(entity)
-                    .map(|c| c.0 != 0.0)
-                    .unwrap_or(false);
-                let camera_distance = transform.position.distance(job.transform.position);
-                let sort_key = if is_transparent {
-                    SortKey::encode_transparent(
-                        renderer.sort_layer,
-                        renderer.sort_order,
-                        camera_distance,
-                        entity.index(),
-                    )
-                } else {
-                    SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
-                };
-                match prepared {
-                    PreparedRendererMaterial::Builtin(prepared) => {
-                        let command = DrawCommand {
-                            entity_index: entity.index(),
-                            material_id: renderer.material,
-                            gpu_mesh,
-                            vertex_buffer_override: Some(skinned_vertex_buffer),
-                            model_matrix,
-                            bounds_center,
-                            bounds_radius,
-                            material_bind_groups: prepared.material_bind_groups,
-                            model_bind_group,
-                            previous_vertex_buffer,
-                            moving,
-                            alpha_mode: prepared.alpha_mode,
-                            pipeline_kind: prepared.pipeline_kind,
-                            material_passes: prepared.material_passes,
-                            casts_shadows: renderer.casts_shadows,
-                            indirect_args_offset: None,
-                            sort_key,
-                            crossfade,
-                            double_sided: prepared.double_sided,
-                            instances: None,
-                        };
-                        push_draw_command(&mut draw_lists, command, prepared.list);
-                    }
-                    PreparedRendererMaterial::Authored(prepared) => {
-                        push_authored_draws(
-                            &mut draw_lists,
-                            prepared,
-                            AuthoredDrawSource {
-                                entity_index: entity.index(),
-                                material_id: renderer.material,
-                                gpu_mesh,
-                                vertex_buffer_override: Some(skinned_vertex_buffer),
-                                model_matrix,
-                                bounds_center,
-                                bounds_radius,
-                                model_bind_group,
-                                sort_layer: renderer.sort_layer,
-                                sort_order: renderer.sort_order,
-                                camera_distance,
-                                crossfade,
-                            },
-                        );
-                    }
-                }
             }
-            store.cleanup_stale(&live_skinned_entities, &mut buffers);
+            store.cleanup_stale(&live_skinned_entities, res.buffers);
         }
 
         for entity in active_entities::<BillboardRows>(world) {
@@ -380,111 +187,18 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             if !frustum.contains_sphere(transform.position, radius) {
                 continue;
             }
-
-            let Some(prepared) = prepare_material_draw(
-                "billboard",
-                entity,
-                renderer.material,
-                Some(&material_store),
-                profiles.as_deref(),
-                Some(&authored_materials),
-                &mut material_bind_groups,
-                &gpu,
-                &mut buffers,
-                &mut bind_groups,
-                &mut textures,
-                &mut runtime_textures,
-                &mut samplers,
-                &default_materials,
-            ) else {
-                continue;
-            };
-            let Some(gpu_mesh) = billboard_quad.get_or_upload(&gpu, &mut buffers).cloned() else {
-                continue;
-            };
-            let model_matrix =
-                billboard_model_matrix(transform.position, renderer.size, transform.scale, &job.transform);
-            let model_bind_group = model_bind_groups.get_or_update(
-                entity,
-                ModelBindGroupUpdateResources {
-                    gpu: &gpu,
-                    buffers: &mut buffers,
-                    uploads: &mut uploads,
-                    bind_groups: &mut bind_groups,
-                    instances,
-                },
-                unlit_pipeline.model_bg_layout,
-                &model_matrix,
-            );
-            let moving = model_bind_groups.is_moving(entity);
-            live_entities.insert(entity);
-            live_materials.insert(renderer.material);
-
-            let crossfade = world
-                .get_component::<LodCrossfade>(entity)
-                .map(|c| c.0 != 0.0)
-                .unwrap_or(false);
+            let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
             let camera_distance = transform.position.distance(job.transform.position);
-            let sort_key = if matches!(
-                &prepared,
-                PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
-            ) {
-                SortKey::encode_transparent(
-                    renderer.sort_layer,
-                    renderer.sort_order,
-                    camera_distance,
-                    entity.index(),
-                )
-            } else {
-                SortKey::encode(renderer.sort_layer, renderer.sort_order, 0, entity.index())
-            };
-            match prepared {
-                PreparedRendererMaterial::Builtin(prepared) => {
-                    let command = DrawCommand {
-                        entity_index: entity.index(),
-                        material_id: renderer.material,
-                        gpu_mesh,
-                        vertex_buffer_override: None,
-                        model_matrix,
-                        bounds_center: transform.position,
-                        bounds_radius: radius,
-                        material_bind_groups: prepared.material_bind_groups,
-                        model_bind_group,
-                        previous_vertex_buffer: None,
-                        moving,
-                        alpha_mode: prepared.alpha_mode,
-                        pipeline_kind: prepared.pipeline_kind,
-                        material_passes: prepared.material_passes,
-                        casts_shadows: false,
-                        indirect_args_offset: None,
-                        sort_key,
-                        crossfade,
-                        double_sided: prepared.double_sided,
-                        instances: None,
-                    };
-                    push_draw_command(&mut draw_lists, command, prepared.list);
-                }
-                PreparedRendererMaterial::Authored(prepared) => {
-                    push_authored_draws(
-                        &mut draw_lists,
-                        prepared,
-                        AuthoredDrawSource {
-                            entity_index: entity.index(),
-                            material_id: renderer.material,
-                            gpu_mesh,
-                            vertex_buffer_override: None,
-                            model_matrix,
-                            bounds_center: transform.position,
-                            bounds_radius: radius,
-                            model_bind_group,
-                            sort_layer: renderer.sort_layer,
-                            sort_order: renderer.sort_order,
-                            camera_distance,
-                            crossfade,
-                        },
-                    );
-                }
-            }
+            collect_billboard_entity(
+                &mut res,
+                &mut billboard_quad,
+                entity,
+                &transform,
+                &renderer,
+                &job.transform,
+                camera_distance,
+                crossfade,
+            );
         }
         if let Some(batches) = world
             .get_resource::<acacia_render3d::StaticInstanceBatches>()
@@ -504,23 +218,23 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 &batches,
                 Some(&frustum),
                 &owners,
-                &mut draw_lists,
+                res.draw_lists,
                 StaticDrawResources {
-                    gpu: &gpu,
-                    buffers: &mut buffers,
-                    bind_groups: &mut bind_groups,
-                    textures: &mut textures,
-                    runtime_textures: &mut runtime_textures,
-                    samplers: &mut samplers,
-                    meshes: &mut mesh_gpu_store,
-                    materials: &mut material_bind_groups,
-                    material_store: Some(&material_store),
-                    profiles: profiles.as_deref(),
-                    authored_materials: Some(&authored_materials),
-                    defaults: &default_materials,
+                    gpu: res.gpu,
+                    buffers: res.buffers,
+                    bind_groups: res.bind_groups,
+                    textures: res.textures,
+                    runtime_textures: res.runtime_textures,
+                    samplers: res.samplers,
+                    meshes: res.mesh_gpu_store,
+                    materials: res.material_bind_groups,
+                    material_store: res.material_store,
+                    profiles: res.profiles,
+                    authored_materials: res.authored_materials,
+                    defaults: res.default_materials,
                     shadows: None,
                 },
-                &mut live_materials,
+                res.live_materials,
             );
         }
     }

@@ -43,6 +43,7 @@ pub mod shader_registry;
 pub mod sort_key;
 pub mod sort_layers;
 pub mod target_settings;
+pub mod texture_upload;
 pub mod timestamp_frame;
 pub mod view_history;
 
@@ -80,7 +81,10 @@ pub use frame_passes::frame_schedules_feature;
 pub use frame_target::{
     FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetDescriptor, FrameTargetKind, graph_output_format,
 };
-pub use frame_views::{FrameRenderViews, PlannedRenderView, frustum_corners_world};
+pub use frame_views::{
+    FrameRenderViews, PlannedRenderView, WIRE_BOX_EDGES, aabb_corners, frustum_corners_world, hiz_mip_count_from_bytes,
+    hiz_mip_dims,
+};
 #[cfg(feature = "profiler-gpu")]
 pub use gpu_profiler::GpuProfiler;
 pub use graph::RenderGraph;
@@ -90,7 +94,9 @@ pub use immediate::{
     ImmediatePrimitiveBatch, ImmediateVertex, clear_immediate_draw_queue, prepare_immediate_draw_gpu,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
-pub use pipeline::{CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, RenderPipeline};
+pub use pipeline::{
+    CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, RenderPipeline, unit_quad_vertex_buffer_layout,
+};
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;

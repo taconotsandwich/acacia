@@ -31,6 +31,7 @@ pub mod texture_exchange;
 pub mod texture_pool;
 pub mod texture_store;
 pub mod timestamp_query;
+pub mod upload_snapshot;
 
 pub use api::{
     PipelineCompilationOptions, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleDescriptor, ShaderOverride,
@@ -82,3 +83,4 @@ pub use texture_exchange::{
 pub use texture_pool::TexturePool;
 pub use texture_store::TextureStore;
 pub use timestamp_query::TimestampQueryPool;
+pub use upload_snapshot::{UploadSnapshot, grow_capacity_pow2};

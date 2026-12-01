@@ -14,12 +14,10 @@ use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, B
 use acacia_rhi::{BufferUsages, ShaderStages};
 use acacia_shader::{ShaderVariantCache, VariantKey};
 
-mod runtime;
 #[cfg(test)]
 #[path = "tests/gpu_cull/shader/mod.rs"]
 mod shader;
 
-use runtime::{active_camera_frustum, hiz_mip_count_from_buffer};
 #[cfg(test)]
 use shader::{CullPhase, cull_shader_source_guards, cull_shader_source_with};
 #[cfg(test)]
@@ -406,7 +404,7 @@ impl RenderFeature for GpuCullFeature {
                 }
                 ctx.write_buffer(instance_buffer, 0, instance_bytes);
 
-                let (frustum, view_proj) = active_camera_frustum(world);
+                let (frustum, view_proj) = crate::render_camera3d_frustum(world);
                 let mut frustum_planes = [[0.0f32; 4]; 6];
                 for (i, plane) in frustum.planes.iter().enumerate() {
                     frustum_planes[i] = [plane.normal.x, plane.normal.y, plane.normal.z, -plane.d];
@@ -416,7 +414,7 @@ impl RenderFeature for GpuCullFeature {
                 // hiz_mip_count must not exceed the pyramid's actual level count
                 // (the shader clamps the selected mip to hiz_mip_count - 1).
                 let hiz_mip_count = hiz_buffer
-                    .map(|b| hiz_mip_count_from_buffer(vp_width, vp_height, b.size()))
+                    .map(|b| acacia_render::hiz_mip_count_from_bytes(vp_width, vp_height, b.size()))
                     .unwrap_or(0);
                 let params = CullParamsGpu {
                     frustum_planes,
