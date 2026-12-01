@@ -42,6 +42,7 @@ acacia-ui = [
 ]
 acacia-physics2d = [
     "acacia-core",
+    "acacia-physics",
     "dep:acacia-physics2d-ffi",
     "dimension-2d",
     "acacia-audio?/physics-2d",
@@ -52,6 +53,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-physics",
     "dep:acacia-physics3d-ffi",
     "dimension-3d",
     "acacia-audio?/physics-3d",
@@ -248,6 +250,7 @@ acacia-navigation = [
     "acacia-core",
     "dep:acacia-navigation-ffi",
 ]
+acacia-physics = ["acacia-core"]
 
 [dependencies]
 acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }

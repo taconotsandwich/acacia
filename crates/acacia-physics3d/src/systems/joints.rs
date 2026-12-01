@@ -53,7 +53,7 @@ pub fn joint_break_check(
         };
 
         let exceeded =
-            joint.break_force.is_some_and(|bf| force_mag > bf) || joint.break_torque.is_some_and(|bt| torque_mag > bt);
+            acacia_physics_core::evaluate_joint_break(joint.break_force, joint.break_torque, force_mag, torque_mag);
 
         if exceeded {
             physics_world.remove_joint(entity);

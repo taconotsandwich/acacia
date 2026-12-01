@@ -2,8 +2,6 @@ use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use super::material::PhysicsMaterial3D;
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Component)]
 #[serde(tag = "type")]
 #[component(enableable)]
@@ -73,36 +71,7 @@ impl Collider3D {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ColliderProps3D {
-    #[serde(default)]
-    pub filter: acacia_ecs::CollisionFilter,
-    pub offset: Vec3,
-    pub is_trigger: bool,
-    pub material: PhysicsMaterial3D,
-    pub density: f32,
-    pub contact_skin: f32,
-}
-
-impl Component for ColliderProps3D {
-    fn name() -> &'static str {
-        "ColliderProps3D"
-    }
-}
-
-impl Default for ColliderProps3D {
-    fn default() -> Self {
-        Self {
-            filter: acacia_ecs::CollisionFilter::default(),
-            offset: Vec3::ZERO,
-            is_trigger: false,
-            material: PhysicsMaterial3D::default(),
-            density: 1.0,
-            contact_skin: 0.0,
-        }
-    }
-}
+pub type ColliderProps3D = acacia_physics_core::ColliderProps<Vec3>;
 
 #[cfg(test)]
 #[path = "../tests/components/collider/mod.rs"]

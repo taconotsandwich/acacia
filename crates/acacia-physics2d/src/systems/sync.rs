@@ -22,11 +22,6 @@ pub(crate) use exclusive::{
 };
 pub use scheduled::physics_sync_2d;
 
-/// Maximum depth we walk when resolving a child collider's owning body via
-/// the `Parent` chain. Bounded to keep sync deterministic and to refuse to
-/// chase malformed cycles silently.
-const MAX_PARENT_CHAIN_DEPTH: usize = 32;
-
 /// Snapshot of an entity's sync-relevant components captured before mutating
 /// the world. Built upfront so the query borrow is released before we touch
 /// `PhysicsWorlds2D` mutably.
@@ -121,17 +116,7 @@ fn resolve_owning_body(
     parent_map: &HashMap<Entity, Entity>,
     body_world_map: &HashMap<Entity, WorldId2D>,
 ) -> Option<(Entity, WorldId2D)> {
-    let mut current = start;
-    for _ in 0..MAX_PARENT_CHAIN_DEPTH {
-        if let Some(world) = body_world_map.get(&current) {
-            return Some((current, *world));
-        }
-        {
-            let parent = parent_map.get(&current)?;
-            current = *parent
-        }
-    }
-    None
+    acacia_physics_core::resolve_owning_body_by(start, parent_map, |e| body_world_map.get(&e).copied())
 }
 
 /// For each entity in `routing`, if any world OTHER than `rb.world` is still

@@ -2,6 +2,8 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
+use acacia_scripting_core::managed_dispatch::{DispatchCollisionBatchEntry, DispatchControlBatch, dispatch_controls};
+use acacia_scripting_core::script_packet::DispatchTriggerEntry;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 
 pub fn entity_bits(entity: Entity) -> u64 {
@@ -96,4 +98,92 @@ pub fn dispatch_trigger_events_3d(world: &mut World) {
             callback(world);
         }
     }
+}
+
+/// Collects and dispatches physics collision events to enabled managed scripts
+/// attached to either entity in each contact pair.
+pub fn dispatch_collision_batch<E, C: Clone>(
+    world: &mut World,
+    collect: impl FnOnce(&World) -> Option<Vec<E>>,
+    convert_contacts: impl Fn(&E) -> Vec<C>,
+    event_info: impl Fn(&E) -> (Entity, Entity, u8, f32, f32),
+    make_batch: impl FnOnce(Vec<DispatchCollisionBatchEntry>, Vec<C>) -> DispatchControlBatch,
+) {
+    if !has_managed_dispatch(world) {
+        return;
+    }
+    let Some(events) = collect(world) else {
+        return;
+    };
+    let mut entries = Vec::new();
+    let mut contacts = Vec::new();
+    for event in &events {
+        let event_contacts = convert_contacts(event);
+        let contacts_count = u32::try_from(event_contacts.len()).expect("contact count exceeds u32");
+        let (entity_a, entity_b, kind, impulse0, impulse1) = event_info(event);
+        let entity_a_bits = entity_bits(entity_a);
+        let entity_b_bits = entity_bits(entity_b);
+        for (entity, self_bits, other_bits) in [
+            (entity_a, entity_a_bits, entity_b_bits),
+            (entity_b, entity_b_bits, entity_a_bits),
+        ] {
+            for gc_handle in enabled_script_handles(world, entity) {
+                entries.push(DispatchCollisionBatchEntry {
+                    gc_handle,
+                    entity_bits: self_bits,
+                    other_entity_bits: other_bits,
+                    contacts_count,
+                    impulse0,
+                    impulse1,
+                    kind,
+                });
+                contacts.extend(event_contacts.iter().cloned());
+            }
+        }
+    }
+    if entries.is_empty() {
+        return;
+    }
+    dispatch_controls(world, &[make_batch(entries, contacts)]);
+}
+
+/// Collects and dispatches physics trigger events to enabled managed scripts
+/// attached to either entity in each overlap pair.
+pub fn dispatch_trigger_batch<E>(
+    world: &mut World,
+    collect: impl FnOnce(&World) -> Option<Vec<E>>,
+    event_info: impl Fn(&E) -> (Entity, Entity, u8),
+    make_batch: impl FnOnce(Vec<DispatchTriggerEntry>) -> DispatchControlBatch,
+) {
+    if !has_managed_dispatch(world) {
+        return;
+    }
+    let Some(events) = collect(world) else {
+        return;
+    };
+    let mut entries = Vec::new();
+    for event in &events {
+        let (entity_a, entity_b, kind) = event_info(event);
+        let entity_a_bits = entity_bits(entity_a);
+        let entity_b_bits = entity_bits(entity_b);
+        for (entity, self_bits, other_bits) in [
+            (entity_a, entity_a_bits, entity_b_bits),
+            (entity_b, entity_b_bits, entity_a_bits),
+        ] {
+            entries.extend(
+                enabled_script_handles(world, entity)
+                    .into_iter()
+                    .map(|gc_handle| DispatchTriggerEntry {
+                        gc_handle,
+                        entity_bits: self_bits,
+                        other_entity_bits: other_bits,
+                        kind,
+                    }),
+            );
+        }
+    }
+    if entries.is_empty() {
+        return;
+    }
+    dispatch_controls(world, &[make_batch(entries)]);
 }

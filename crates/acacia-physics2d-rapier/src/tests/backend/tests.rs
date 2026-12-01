@@ -62,7 +62,7 @@
 
         w.rebuild_collider(e, &Collider2D::circle(2.0), None);
         let ch = w.lookup_collider(e).unwrap();
-        let col = w.collider_set.get(ch).unwrap();
+        let col = w.core.collider_set.get(ch).unwrap();
         let ball = col.shape().as_ball().unwrap();
         assert!((ball.radius - 2.0).abs() < 1e-5);
     }
@@ -83,132 +83,6 @@
         assert_eq!(w.body_count(), 1);
         assert!(w.lookup_body(alive).is_some());
         assert!(w.lookup_body(dead).is_none());
-    }
-
-    #[test]
-    fn cleanup_dead_reuses_tracked_entity_scratch() {
-        let mut w = RapierBackend2D::new();
-        let rb = Rigidbody2D::default();
-        let mut live = PhysicsLiveEntities2D::default();
-        for index in 0..32 {
-            let entity = Entity::new(index, 1);
-            w.sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None);
-            live.bodies.insert(entity);
-        }
-
-        // First cleanup grows the reused scratch buffer to fit the tracked working
-        // set and drains it in place.
-        w.cleanup_dead(&live);
-        let capacity = w.cleanup_tracked_entities.capacity();
-        assert!(
-            capacity >= 32,
-            "scratch must fit the 32-entity tracked working set"
-        );
-        assert!(w.cleanup_tracked_entities.is_empty());
-
-        // Every later cleanup over the same set reuses that buffer verbatim: the
-        // scratch is a retained `Vec` drained with `pop`, never reallocated, so its
-        // capacity is stable across calls.
-        for _ in 0..3 {
-            w.cleanup_dead(&live);
-            assert_eq!(w.cleanup_tracked_entities.capacity(), capacity);
-            assert!(w.cleanup_tracked_entities.is_empty());
-        }
-    }
-
-    #[test]
-    fn collect_events_reuses_pair_scratch_sets() {
-        let mut w = RapierBackend2D::new();
-        let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
-            ..Rigidbody2D::default()
-        };
-        let dynamic_rb = Rigidbody2D {
-            gravity_scale: 0.0,
-            ..Rigidbody2D::default()
-        };
-        let box_collider = Collider2D::rect(Vec2::ONE);
-        let ball_collider = Collider2D::circle(0.5);
-
-        let static_body = Entity::new(1, 1);
-        let dynamic_body = Entity::new(2, 1);
-        w.sync_entity(
-            static_body,
-            &static_rb,
-            Vec2::ZERO,
-            0.0,
-            Some(&box_collider),
-            None,
-        );
-        w.sync_entity(
-            dynamic_body,
-            &dynamic_rb,
-            Vec2::ZERO,
-            0.0,
-            Some(&ball_collider),
-            None,
-        );
-
-        let sensor = Entity::new(3, 1);
-        let sensor_ball = Entity::new(4, 1);
-        let sensor_props = ColliderProps2D {
-            is_trigger: true,
-            ..ColliderProps2D::default()
-        };
-        w.sync_entity(
-            sensor,
-            &static_rb,
-            Vec2::new(10.0, 0.0),
-            0.0,
-            Some(&box_collider),
-            Some(&sensor_props),
-        );
-        w.sync_entity(
-            sensor_ball,
-            &dynamic_rb,
-            Vec2::new(10.0, 0.0),
-            0.0,
-            Some(&ball_collider),
-            None,
-        );
-
-        w.step_simulation(1.0 / 60.0, Vec2::ZERO);
-        assert!(w
-            .pending_collision_events
-            .iter()
-            .any(|event| matches!(event.kind, PhysicsEventPhase::Enter)));
-        assert!(w
-            .pending_trigger_events
-            .iter()
-            .any(|event| matches!(event.kind, PhysicsEventPhase::Enter)));
-        let collision_scratch_capacity = w.event_collision_pairs_scratch.capacity();
-        let trigger_scratch_capacity = w.event_trigger_pairs_scratch.capacity();
-        assert!(collision_scratch_capacity >= w.active_collisions.len());
-        assert!(trigger_scratch_capacity >= w.active_triggers.len());
-        assert!(w.event_collision_pairs_scratch.is_empty());
-        assert!(w.event_trigger_pairs_scratch.is_empty());
-        w.pending_collision_events.clear();
-        w.pending_trigger_events.clear();
-
-        w.step_simulation(1.0 / 60.0, Vec2::ZERO);
-        assert_eq!(
-            w.event_collision_pairs_scratch.capacity(),
-            collision_scratch_capacity
-        );
-        assert_eq!(
-            w.event_trigger_pairs_scratch.capacity(),
-            trigger_scratch_capacity
-        );
-        assert!(w.event_collision_pairs_scratch.is_empty());
-        assert!(w.event_trigger_pairs_scratch.is_empty());
-        assert!(w
-            .pending_collision_events
-            .iter()
-            .any(|event| matches!(event.kind, PhysicsEventPhase::Stay)));
-        assert!(w
-            .pending_trigger_events
-            .iter()
-            .any(|event| matches!(event.kind, PhysicsEventPhase::Stay)));
     }
 
     #[test]
@@ -333,20 +207,23 @@
 
     #[test]
     fn combine_mode_into_rapier() {
+        use acacia_core::CombineMode;
+        use acacia_physics_rapier::dim2::combine_rule;
+        use rapier2d::dynamics::CoefficientCombineRule;
         assert_eq!(
-            combine_rule_2d(CombineMode::Average),
+            combine_rule(CombineMode::Average),
             CoefficientCombineRule::Average
         );
         assert_eq!(
-            combine_rule_2d(CombineMode::Minimum),
+            combine_rule(CombineMode::Minimum),
             CoefficientCombineRule::Min
         );
         assert_eq!(
-            combine_rule_2d(CombineMode::Maximum),
+            combine_rule(CombineMode::Maximum),
             CoefficientCombineRule::Max
         );
         assert_eq!(
-            combine_rule_2d(CombineMode::Multiply),
+            combine_rule(CombineMode::Multiply),
             CoefficientCombineRule::Multiply
         );
     }

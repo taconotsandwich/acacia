@@ -9,20 +9,17 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
+acacia-physics-core = { path = "../acacia-physics-core" }
+acacia-physics-rapier = { path = "../acacia-physics-rapier", features = ["3d"] }
 acacia-physics3d = { path = "../acacia-physics3d" }
 glam.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
 rapier3d.workspace = true
-hashbrown.workspace = true
 
 [features]
-# Threaded phase execution, as a shipped game runs its schedule.
 parallel = ["acacia-ecs/parallel"]
-# Rapier's own threaded pipeline. Without threads, as on wasm, rayon runs its
-# work on the calling thread.
-parallel-pipeline = ["rapier3d/parallel"]
-# Per-system frame timings from the scheduler.
+parallel-pipeline = ["acacia-physics-rapier/parallel-pipeline-3d", "rapier3d/parallel"]
 profiler = ["acacia-ecs/profiler"]
 
 [dev-dependencies]

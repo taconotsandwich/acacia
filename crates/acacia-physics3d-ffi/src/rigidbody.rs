@@ -2,31 +2,8 @@ use crate::ffi_types::FfiRigidbody3D;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3};
+use acacia_scripting_core::{FfiEntity, FfiVec3};
 use acacia_scripting_core::{StatusCode, report};
-
-fn invalid_rigidbody<T>(message: &str) -> Result<T, StatusCode> {
-    set_last_error(message);
-    Err(StatusCode::InvalidArgument)
-}
-
-pub(super) fn vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<glam::Vec3, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() {
-        return invalid_rigidbody(&format!("{name} must contain only finite values"));
-    }
-    Ok(glam::Vec3::new(value.x, value.y, value.z))
-}
-
-pub(super) fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::Quat, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite() {
-        return invalid_rigidbody(&format!("{name} must contain only finite values"));
-    }
-    let length_squared = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
-    if !length_squared.is_finite() || length_squared <= 0.0 {
-        return invalid_rigidbody(&format!("{name} must not be the zero quaternion"));
-    }
-    Ok(glam::Quat::from_xyzw(value.x, value.y, value.z, value.w))
-}
 
 /// Copy the entity's `Rigidbody3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -1,5 +1,5 @@
 use acacia_core::{ComponentTypeId, Entity};
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use crate::types::*;
 use {crate::script_host::ScriptTypeId, acacia_script_fields::reference_table::GCHandle};
@@ -20,6 +20,20 @@ impl From<FfiEntity> for Entity {
         let index = e.0 as u32;
         let generation = (e.0 >> 32) as u32;
         Entity::new(index, generation)
+    }
+}
+
+// --- Vec2 ---
+
+impl From<Vec2> for FfiVec2 {
+    fn from(v: Vec2) -> Self {
+        FfiVec2 { x: v.x, y: v.y }
+    }
+}
+
+impl From<FfiVec2> for Vec2 {
+    fn from(v: FfiVec2) -> Self {
+        Vec2::new(v.x, v.y)
     }
 }
 

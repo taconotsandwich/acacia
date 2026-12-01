@@ -4,28 +4,20 @@
 
 use acacia_core::Entity;
 use acacia_physics2d::components::Collider2D;
-use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice};
+use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
-use std::mem::MaybeUninit;
+
+use crate::ffi_types::FfiCapsuleCollider2D;
 
 use super::types::{
     COLLIDER_2D_CAPSULE_KEY, COLLIDER_2D_EDGE_KEY, COLLIDER_2D_POLYGON_KEY, COLLIDER_2D_TYPE_CAPSULE,
-    COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON, FfiCapsuleCollider2D, decode_vec2_list, defer_collider_2d_kind,
-    encode_vec2_list, pending_collider_2d_kind,
+    COLLIDER_2D_TYPE_EDGE, COLLIDER_2D_TYPE_POLYGON, decode_vec2_list, defer_collider_2d_kind, encode_vec2_list,
+    pending_collider_2d_kind,
 };
-
-/// Writes as many `points` as fit into `out` as `(x, y)` pairs and returns how
-/// many it wrote.
-fn write_pairs(out: &mut [MaybeUninit<[f32; 2]>], points: &[Vec2]) -> usize {
-    out.iter_mut()
-        .zip(points)
-        .map(|(slot, point)| slot.write(point.to_array()))
-        .count()
-}
 
 /// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis
 /// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
@@ -294,10 +286,10 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
             let Some(bytes) = script_commands::overlay_get_bytes(e, COLLIDER_2D_POLYGON_KEY) else {
                 return 0_usize;
             };
-            return write_pairs(out, &decode_vec2_list(&bytes));
+            return write_iter(out, decode_vec2_list(&bytes).into_iter().map(|v| v.to_array()));
         }
         match world.get_component::<Collider2D>(e).as_deref() {
-            Some(Collider2D::Polygon { vertices }) => write_pairs(out, vertices),
+            Some(Collider2D::Polygon { vertices }) => write_iter(out, vertices.iter().map(Vec2::to_array)),
             _ => 0,
         }
     });
@@ -461,10 +453,10 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_get_points(
             let Some(bytes) = script_commands::overlay_get_bytes(e, COLLIDER_2D_EDGE_KEY) else {
                 return 0_usize;
             };
-            return write_pairs(out, &decode_vec2_list(&bytes));
+            return write_iter(out, decode_vec2_list(&bytes).into_iter().map(|v| v.to_array()));
         }
         match world.get_component::<Collider2D>(e).as_deref() {
-            Some(Collider2D::Edge { points }) => write_pairs(out, points),
+            Some(Collider2D::Edge { points }) => write_iter(out, points.iter().map(Vec2::to_array)),
             _ => 0,
         }
     });

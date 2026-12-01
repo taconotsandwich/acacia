@@ -248,7 +248,7 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
         is_trigger: true,
         ..ColliderProps3D::default()
     };
-    world.add_component(entity, trigger.clone());
+    world.add_component(entity, trigger);
     generate_tilemap3d_colliders_system(world);
 
     let first = child(world, entity, IVec3::ZERO).unwrap();
@@ -264,7 +264,7 @@ fn chunk_colliders_bake_the_tilemap_scale_and_copy_its_props() {
     assert_eq!(*world.get_component::<ColliderProps3D>(first).unwrap(), trigger);
 
     let solid = ColliderProps3D::default();
-    world.add_component(entity, solid.clone());
+    world.add_component(entity, solid);
     generate_tilemap3d_colliders_system(world);
     let second = child(world, entity, IVec3::ZERO).unwrap();
     assert_ne!(second, first, "new props rebuild the chunk");

@@ -96,3 +96,70 @@ fn deferred_joint_reads_through_and_flushes() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn immediate_joint_set_assigns_owning_body_a_and_preserves_existing_body_a() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let joint = sample_joint(2.5);
+        assert_eq!(acacia_joint_set(entity, Some(&joint)), StatusCode::Ok);
+
+        scope.with_mut(|world| {
+            let stored = world
+                .get_component::<acacia_physics3d::Joint3D>(e)
+                .expect("joint inserted");
+            assert_eq!(
+                stored.body_a, e,
+                "acacia_joint_set must bind body_a to the owning entity"
+            );
+        });
+
+        let custom_owner = acacia_entity_create();
+        let custom_owner_entity = acacia_core::Entity::from(custom_owner);
+        scope.with_mut(|world| {
+            world.get_component_mut::<acacia_physics3d::Joint3D>(e).unwrap().body_a = custom_owner_entity;
+        });
+
+        let updated = sample_joint(4.0);
+        assert_eq!(acacia_joint_set(entity, Some(&updated)), StatusCode::Ok);
+        scope.with_mut(|world| {
+            let stored = world
+                .get_component::<acacia_physics3d::Joint3D>(e)
+                .expect("joint updated");
+            assert_eq!(
+                stored.body_a, custom_owner_entity,
+                "acacia_joint_set must preserve existing body_a"
+            );
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn deferred_new_joint_set_assigns_owning_body_a_after_flush() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+
+        enter_deferred();
+        begin_script_overlay();
+        assert_eq!(acacia_joint_set(entity, Some(&sample_joint(6.0))), StatusCode::Ok);
+        end_script_overlay();
+        exit_deferred();
+        scope.with_mut(flush_core_commands);
+
+        scope.with_mut(|world| {
+            let stored = world
+                .get_component::<acacia_physics3d::Joint3D>(e)
+                .expect("flushed joint");
+            assert_eq!(stored.body_a, e, "flushed new joint must bind body_a to owning entity");
+        });
+        reset_dispatch_state();
+    })
+    .expect("no world is bound");
+}

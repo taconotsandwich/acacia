@@ -347,7 +347,7 @@ fn collider_shape_change_detected_at_runtime() {
             .downcast_ref::<RapierBackend3D>()
             .expect("rapier backend");
         let ch = backend.lookup_collider(entity).expect("collider should exist");
-        let col = backend.collider_set.get(ch).expect("rapier collider present");
+        let col = backend.core.collider_set.get(ch).expect("rapier collider present");
         assert!(col.shape().as_cuboid().is_some(), "initial shape should be a cuboid");
     }
 
@@ -365,7 +365,7 @@ fn collider_shape_change_detected_at_runtime() {
             .downcast_ref::<RapierBackend3D>()
             .expect("rapier backend");
         let ch = backend.lookup_collider(entity).expect("collider should exist");
-        let col = backend.collider_set.get(ch).expect("rapier collider present");
+        let col = backend.core.collider_set.get(ch).expect("rapier collider present");
         assert!(col.shape().as_ball().is_some(), "shape should have changed to a sphere");
         let radius = col.shape().as_ball().unwrap().radius;
         assert!(
@@ -454,6 +454,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
             .backend_as_any()
             .downcast_ref::<RapierBackend3D>()
             .expect("rapier backend")
+            .core
             .integration_parameters
             .dt,
         DEFAULT_FIXED_DELTA_SECS
@@ -464,7 +465,7 @@ fn set_filter_3d(app: &mut App, entity: acacia_core::Entity, membership: u32, ma
     let mut props = app
         .world
         .get_component::<ColliderProps3D>(entity)
-        .map(|props| props.clone())
+        .map(|props| *props)
         .unwrap_or_default();
     props.filter = acacia_ecs::CollisionFilter { membership, mask };
     app.world.insert(entity, props);

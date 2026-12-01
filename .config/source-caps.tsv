@@ -626,12 +626,6 @@ crates/acacia-node/src/tests/load/part_7.rs	-	2
 crates/acacia-particles3d/src/shape.rs	-	2
 crates/acacia-paths/src/tests/lib/mod.rs	-	1
 crates/acacia-persistence-ffi/src/lib.rs	-	1
-crates/acacia-physics2d-rapier/src/plugin.rs	-	1
-crates/acacia-physics2d-rapier/tests/integration/physics2d_phase_gate_cases/colliders.rs	-	1
-crates/acacia-physics2d/src/tests/components/character/mod.rs	-	1
-crates/acacia-physics2d/src/tests/components/collider/mod.rs	-	1
-crates/acacia-physics3d-rapier/src/plugin.rs	-	1
-crates/acacia-physics3d/src/tests/components/character/mod.rs	-	1
 crates/acacia-pkg/src/error.rs	-	1
 crates/acacia-pkg/src/tests/checkout/control.rs	-	1
 crates/acacia-pkg/src/tests/registry/mod.rs	-	5

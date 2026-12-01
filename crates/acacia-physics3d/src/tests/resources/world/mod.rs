@@ -1,16 +1,16 @@
 use super::PhysicsWorld3D;
-use crate::components::PhysicsMaterial3D;
 use acacia_core::CombineMode;
+use acacia_physics_core::PhysicsMaterial;
 
 #[test]
 fn compute_contact_material_average() {
-    let a = PhysicsMaterial3D {
+    let a = PhysicsMaterial {
         friction: 0.4,
         restitution: 0.2,
         friction_combine: CombineMode::Average,
         restitution_combine: CombineMode::Average,
     };
-    let b = PhysicsMaterial3D {
+    let b = PhysicsMaterial {
         friction: 0.6,
         restitution: 0.4,
         friction_combine: CombineMode::Average,
@@ -23,13 +23,13 @@ fn compute_contact_material_average() {
 
 #[test]
 fn compute_contact_material_maximum_wins_over_minimum() {
-    let a = PhysicsMaterial3D {
+    let a = PhysicsMaterial {
         friction: 0.9,
         restitution: 0.1,
         friction_combine: CombineMode::Maximum,
         restitution_combine: CombineMode::Minimum,
     };
-    let b = PhysicsMaterial3D {
+    let b = PhysicsMaterial {
         friction: 0.3,
         restitution: 0.8,
         friction_combine: CombineMode::Minimum,
@@ -42,13 +42,13 @@ fn compute_contact_material_maximum_wins_over_minimum() {
 
 #[test]
 fn compute_contact_material_multiply() {
-    let a = PhysicsMaterial3D {
+    let a = PhysicsMaterial {
         friction: 0.5,
         restitution: 0.5,
         friction_combine: CombineMode::Multiply,
         restitution_combine: CombineMode::Multiply,
     };
-    let b = PhysicsMaterial3D {
+    let b = PhysicsMaterial {
         friction: 0.4,
         restitution: 0.6,
         friction_combine: CombineMode::Multiply,

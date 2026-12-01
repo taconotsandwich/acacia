@@ -194,6 +194,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-physics-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "bitflags",
+ "glam",
+ "hashbrown",
+ "serde",
+]
+
+[[package]]
 name = "acacia-physics3d"
 version = "0.1.0"
 dependencies = [
@@ -203,6 +218,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
+ "acacia-physics-core",
  "bitflags",
  "glam",
  "hashbrown",

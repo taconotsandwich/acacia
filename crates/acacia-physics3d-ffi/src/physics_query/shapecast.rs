@@ -4,11 +4,15 @@ use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::Quat;
 
-use super::{
-    FfiPhysicsQuery, FfiRaycastHit, capsule_pose, nonzero_vec3_from_ffi_checked, physics_query_filter,
-    quat_from_ffi_checked, require_non_negative, require_positive, require_positive_vec3, validate_query,
-    vec3_from_ffi_checked,
+use acacia_scripting_core::ffi::validation::{
+    require_finite_vec3, require_non_negative, require_non_zero_quat, require_non_zero_vec3, require_positive,
+    require_positive_vec3,
 };
+use glam::Vec3;
+
+use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
+
+use super::{capsule_pose, physics_query_filter, validate_query};
 
 /// Cast a sphere along a direction and return the closest hit.
 ///
@@ -21,15 +25,15 @@ pub extern "C" fn acacia_physics_spherecast(
     radius: f32,
     direction: FfiVec3,
     max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: Out<'_, FfiRaycastHit>,
+    query: FfiPhysicsQueryFfi,
+    out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
     if out_hit.is_null() {
         report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
 
-    let origin = match vec3_from_ffi_checked(origin, "spherecast origin") {
+    let origin = match require_finite_vec3(Vec3::from(origin), "spherecast origin") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
@@ -37,7 +41,7 @@ pub extern "C" fn acacia_physics_spherecast(
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "spherecast direction") {
+    let direction = match require_non_zero_vec3(Vec3::from(direction), "spherecast direction") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
@@ -85,27 +89,27 @@ pub extern "C" fn acacia_physics_boxcast(
     rotation: FfiQuat,
     direction: FfiVec3,
     max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: Out<'_, FfiRaycastHit>,
+    query: FfiPhysicsQueryFfi,
+    out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
     if out_hit.is_null() {
         report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
 
-    let center = match vec3_from_ffi_checked(center, "boxcast center") {
+    let center = match require_finite_vec3(Vec3::from(center), "boxcast center") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
-    let half_extents = match require_positive_vec3(half_extents, "boxcast half extents") {
+    let half_extents = match require_positive_vec3(Vec3::from(half_extents), "boxcast half extents") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
-    let rotation = match quat_from_ffi_checked(rotation, "boxcast rotation") {
+    let rotation = match require_non_zero_quat(Quat::from(rotation), "boxcast rotation") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "boxcast direction") {
+    let direction = match require_non_zero_vec3(Vec3::from(direction), "boxcast direction") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
@@ -148,16 +152,16 @@ pub extern "C" fn acacia_physics_capsulecast(
     radius: f32,
     direction: FfiVec3,
     max_dist: f32,
-    query: FfiPhysicsQuery,
-    out_hit: Out<'_, FfiRaycastHit>,
+    query: FfiPhysicsQueryFfi,
+    out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
     if out_hit.is_null() {
         report("out_hit", ArgError::Null { len: None });
         return FfiBool::FALSE;
     }
 
-    if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
-        || vec3_from_ffi_checked(point_b, "capsule point B").is_err()
+    if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
+        || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
     {
         return FfiBool::FALSE;
     }
@@ -165,7 +169,7 @@ pub extern "C" fn acacia_physics_capsulecast(
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };
-    let direction = match nonzero_vec3_from_ffi_checked(direction, "capsulecast direction") {
+    let direction = match require_non_zero_vec3(Vec3::from(direction), "capsulecast direction") {
         Ok(value) => value,
         Err(_) => return FfiBool::FALSE,
     };

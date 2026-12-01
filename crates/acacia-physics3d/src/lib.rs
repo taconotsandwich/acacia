@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod backend;
 pub mod components;
 pub mod events;
@@ -8,8 +10,8 @@ pub mod systems;
 
 pub use backend::PhysicsBackend3D;
 pub use components::{
-    CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D, CollisionFlags3D, Joint3D, JointAxesMask3D,
-    JointMotor3D, JointType3D, PhysicsMaterial3D, Rigidbody3D,
+    CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D, Joint3D, JointAxesMask3D, JointType3D,
+    Rigidbody3D,
 };
 pub use events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 pub use node_descriptors::{

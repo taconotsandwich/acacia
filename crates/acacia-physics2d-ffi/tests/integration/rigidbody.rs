@@ -10,20 +10,19 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
+use acacia_physics2d_ffi::ffi_types::{FfiBVec2, FfiRigidbody2D};
 use acacia_physics2d_ffi::rigidbody::{
     acacia_rigidbody2d_apply_force, acacia_rigidbody2d_apply_force_at_point, acacia_rigidbody2d_apply_impulse,
     acacia_rigidbody2d_apply_impulse_at_point, acacia_rigidbody2d_apply_torque,
     acacia_rigidbody2d_apply_torque_impulse, acacia_rigidbody2d_get, acacia_rigidbody2d_set,
     acacia_rigidbody2d_set_angular_velocity, acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
 };
-use acacia_physics2d_ffi::types::{
-    FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, FfiBVec2, FfiRigidbody2D, rigidbody_from_ffi,
-};
+use acacia_physics2d_ffi::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, rigidbody_from_ffi};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, flush_core_commands, take_commands};
-use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiBodyType, FfiEntity, FfiVec2, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
@@ -52,7 +51,7 @@ fn rigidbody_2d_set_and_get_round_trip() {
             mass_override: 7.5,
             world_id: 0,
             freeze_position: FfiBVec2 { x: 1, y: 0 },
-            body_type: 1,
+            body_type: FfiBodyType::KINEMATIC,
             freeze_rotation: 1,
             ccd_enabled: 1,
             has_mass_override: 1,
@@ -64,7 +63,7 @@ fn rigidbody_2d_set_and_get_round_trip() {
         assert_eq!(out.linear_damping, 0.1);
         assert_eq!(out.angular_damping, 0.2);
         assert_eq!(out.mass_override, 7.5);
-        assert_eq!(out.body_type, 1);
+        assert_eq!(out.body_type, FfiBodyType::KINEMATIC);
         assert_eq!(out.freeze_rotation, 1);
         assert_eq!(out.freeze_position.x, 1);
         assert_eq!(out.freeze_position.y, 0);
@@ -82,7 +81,7 @@ fn rigidbody_2d_set_rejects_invalid_ffi_values() {
         let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
 
         let mut rb = rb_2d(1.0);
-        rb.body_type = 255;
+        rb.body_type = FfiBodyType(255);
         assert_eq!(acacia_rigidbody2d_set(e, Some(&rb)), StatusCode::InvalidArgument);
 
         rb = rb_2d(1.0);
@@ -171,7 +170,7 @@ fn rb_2d(gravity_scale: f32) -> FfiRigidbody2D {
         mass_override: 0.0,
         world_id: 0,
         freeze_position: FfiBVec2 { x: 0, y: 0 },
-        body_type: 0,
+        body_type: FfiBodyType::DYNAMIC,
         freeze_rotation: 0,
         ccd_enabled: 0,
         has_mass_override: 0,

@@ -6,7 +6,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::helpers::{COLLIDER_PROPS_KEY, collider_props_from_ffi};
-use super::types::FfiColliderProps;
+use crate::ffi_types::FfiColliderProps;
 
 /// Copy the entity's `ColliderProps3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -28,7 +28,7 @@ pub extern "C" fn acacia_collider_props_get(entity: FfiEntity, out: Out<'_, FfiC
         }
         match world.get_component::<ColliderProps3D>(e) {
             Some(props) => {
-                out.write(FfiColliderProps::from(props.clone()));
+                out.write(FfiColliderProps::from(*props));
                 StatusCode::Ok
             }
             None => {
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_collider_props_set(entity: FfiEntity, data: In<'_, FfiC
             script_commands::overlay_record_value(e, COLLIDER_PROPS_KEY, ffi_props);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    world.add_component(e, props.clone());
+                    world.add_component(e, props);
                 }
             });
             StatusCode::Ok

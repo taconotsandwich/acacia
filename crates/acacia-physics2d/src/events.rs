@@ -30,13 +30,7 @@ pub struct CollisionEvent2D {
 
 impl Event for CollisionEvent2D {}
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ContactPoint2D {
-    pub position: Vec2,
-    pub normal: Vec2,
-    pub penetration: f32,
-    pub impulse: f32,
-}
+pub type ContactPoint2D = acacia_physics_core::ContactPoint<Vec2>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct TriggerEvent2D {

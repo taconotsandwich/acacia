@@ -86,6 +86,7 @@ default = [
     "acacia-audio",
     "acacia-graph",
     "acacia-video",
+    "acacia-physics",
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
@@ -298,6 +299,7 @@ acacia-video = [
 ]
 acacia-physics2d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-build?/acacia-physics2d",
     "acacia-run?/acacia-physics2d",
     "acacia-test-runner?/acacia-physics2d",
@@ -306,6 +308,7 @@ acacia-physics2d = [
 ]
 acacia-physics3d = [
     "acacia-core",
+    "acacia-physics",
     "acacia-build?/acacia-physics3d",
     "acacia-run?/acacia-physics3d",
     "acacia-test-runner?/acacia-physics3d",
@@ -451,6 +454,14 @@ acacia-navigation = [
     "acacia-test-runner?/acacia-navigation",
     "acacia-import-cli?/acacia-navigation",
     "acacia-editor-cli?/editor-package-acacia-navigation",
+]
+acacia-physics = [
+    "acacia-core",
+    "acacia-build?/acacia-physics",
+    "acacia-run?/acacia-physics",
+    "acacia-test-runner?/acacia-physics",
+    "acacia-import-cli?/acacia-physics",
+    "acacia-editor-cli?/editor-package-acacia-physics",
 ]
 
 [lints]

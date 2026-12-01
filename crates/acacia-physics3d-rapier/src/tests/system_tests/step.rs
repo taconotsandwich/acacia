@@ -17,8 +17,8 @@ fn make_world_with_dynamic_body(entity: Entity, pos_y: f32) -> RapierBackend3D {
 }
 
 fn step_world(world: &mut RapierBackend3D, config: &PhysicsConfig3D, steps: u32) {
-    let gravity = crate::conversions::vec3_to_rapier(config.gravity);
-    world.integration_parameters.dt = config.fixed_timestep;
+    let gravity = acacia_physics_rapier::dim3::vec3_to_rapier(config.gravity);
+    world.core.integration_parameters.dt = config.fixed_timestep;
     for _ in 0..steps {
         world.step_simulation(&gravity);
     }
@@ -144,6 +144,6 @@ fn timestep_set_on_integration_parameters() {
         fixed_timestep: 1.0 / 120.0,
         ..PhysicsConfig3D::default()
     };
-    world.integration_parameters.dt = config.fixed_timestep;
-    assert!((world.integration_parameters.dt - 1.0 / 120.0).abs() < 1e-8);
+    world.core.integration_parameters.dt = config.fixed_timestep;
+    assert!((world.core.integration_parameters.dt - 1.0 / 120.0).abs() < 1e-8);
 }

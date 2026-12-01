@@ -50,9 +50,33 @@ pub fn physics_writeback(
         // A body that did not move keeps both rows unmarked, so propagation
         // and change filters pass it by. Propagation starts from local
         // changes, so a moved body writes its local pose with its world pose.
-        if pose_bits(global_transform.position, global_transform.rotation) == pose_bits(world_pos, world_rot)
-            && pose_bits(transform.position, transform.rotation) == pose_bits(local_pos, local_rot)
-        {
+        let gp = global_transform.position;
+        let gr = global_transform.rotation;
+        let tp = transform.position;
+        let tr = transform.rotation;
+        if acacia_physics_core::f32_slice_bits_equal(
+            [gp.x, gp.y, gp.z, gr.x, gr.y, gr.z, gr.w],
+            [
+                world_pos.x,
+                world_pos.y,
+                world_pos.z,
+                world_rot.x,
+                world_rot.y,
+                world_rot.z,
+                world_rot.w,
+            ],
+        ) && acacia_physics_core::f32_slice_bits_equal(
+            [tp.x, tp.y, tp.z, tr.x, tr.y, tr.z, tr.w],
+            [
+                local_pos.x,
+                local_pos.y,
+                local_pos.z,
+                local_rot.x,
+                local_rot.y,
+                local_rot.z,
+                local_rot.w,
+            ],
+        ) {
             continue;
         }
 
@@ -63,14 +87,6 @@ pub fn physics_writeback(
         transform.position = local_pos;
         transform.rotation = local_rot;
     }
-}
-
-/// A pose's exact bits. `==` takes -0.0 for 0.0 and would skip a write
-/// that changes the stored value.
-fn pose_bits(position: Vec3, rotation: Quat) -> [u32; 7] {
-    let [x, y, z] = position.to_array();
-    let [i, j, k, w] = rotation.to_array();
-    [x, y, z, i, j, k, w].map(f32::to_bits)
 }
 
 pub fn cache_parent_transforms(

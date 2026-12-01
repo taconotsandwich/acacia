@@ -35,6 +35,7 @@ default = [
     "acacia-audio",
     "acacia-graph",
     "acacia-video",
+    "acacia-physics",
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-cloth",
@@ -114,8 +115,14 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
 ]
-acacia-physics2d = ["acacia-core"]
-acacia-physics3d = ["acacia-core"]
+acacia-physics2d = [
+    "acacia-core",
+    "acacia-physics",
+]
+acacia-physics3d = [
+    "acacia-core",
+    "acacia-physics",
+]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
@@ -148,6 +155,7 @@ acacia-water = [
     "acacia-rendering3d",
     "dep:acacia-water-shader-aot",
 ]
+acacia-physics = ["acacia-core"]
 
 [dependencies]
 acacia-shader = { path = "../acacia-shader", optional = true }

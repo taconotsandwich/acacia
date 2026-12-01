@@ -150,6 +150,7 @@ default = [
     "editor-package-acacia-audio",
     "editor-package-acacia-graph",
     "editor-package-acacia-video",
+    "editor-package-acacia-physics",
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
@@ -215,6 +216,7 @@ editor-package-acacia-video = [
     "dep:acacia-video-editor",
 ]
 editor-package-acacia-physics2d = [
+    "editor-package-acacia-physics",
     "acacia-runtime/acacia-physics2d",
     "acacia-editor-manifest/editor-package-acacia-physics2d",
     "acacia-import/acacia-physics2d",
@@ -223,6 +225,7 @@ editor-package-acacia-physics2d = [
     "dep:acacia-physics2d-editor",
 ]
 editor-package-acacia-physics3d = [
+    "editor-package-acacia-physics",
     "acacia-runtime/acacia-physics3d",
     "acacia-editor-manifest/editor-package-acacia-physics3d",
     "acacia-import/acacia-physics3d",
@@ -501,6 +504,12 @@ editor-package-acacia-navigation = [
     "acacia-editor-manifest/editor-package-acacia-navigation",
     "acacia-import/acacia-navigation",
     "acacia-editor-shaders/acacia-navigation",
+]
+editor-package-acacia-physics = [
+    "acacia-runtime/acacia-physics",
+    "acacia-editor-manifest/editor-package-acacia-physics",
+    "acacia-import/acacia-physics",
+    "acacia-editor-shaders/acacia-physics",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

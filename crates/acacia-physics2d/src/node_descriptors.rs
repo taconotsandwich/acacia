@@ -1,54 +1,38 @@
-//! TOML node-descriptor registration for `Rigidbody2D`, `Collider2D`, and
-//! `ColliderProps2D`.
-//!
-//! Rigidbody2D and ColliderProps2D use `register_with_default_component_descriptor`
-//! with explicit field metadata so the encoder can map serialized fields to
-//! stable field ids. Collider2D uses a hand-written deserializer for its
-//! `circle`, `box`, `capsule`, `polygon`, and `edge` shape tags.
+//! TOML node-descriptor registration for `Rigidbody2D`, `Collider2D`,
+//! `ColliderProps2D`, and `CharacterController2D`.
 
 use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_physics_core::node_descriptors::{
+    character_controller_fields, collider_props_fields, common_rigidbody_fields, field, physics_component_descriptor,
+};
 
 use crate::components::{CharacterController2D, Collider2D, ColliderProps2D, Rigidbody2D};
 
 pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
+    let mut fields = common_rigidbody_fields(
+        vec!["dynamic".to_string(), "kinematic".to_string(), "static".to_string()],
+        desc::FieldType::Bool,
+        "acacia.physics2d.BVec2",
+    );
+    fields.push(field("world", "World", desc::FieldType::U32));
+    fields.push(field(
+        "interpolation",
+        "Interpolation",
+        desc::enum_field_type!(vec!["none".to_string(), "interpolate".to_string()]),
+    ));
     registry.register_with_default_component_descriptor::<Rigidbody2D>(
         "Rigidbody2D",
-        physics2d_descriptor(
+        physics_component_descriptor(
+            "acacia.physics2d",
+            desc::ComponentDimension::Requires2D,
             "Rigidbody2D",
             "Rigidbody 2D",
             desc::EditorIcons::CIRCLE_STACK,
-            vec![
-                field(
-                    "body_type",
-                    "Body Type",
-                    desc::enum_field_type!(vec![
-                        "dynamic".to_string(),
-                        "kinematic".to_string(),
-                        "static".to_string(),
-                    ]),
-                ),
-                field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
-                field("linear_damping", "Linear Damping", desc::FieldType::F32),
-                field("angular_damping", "Angular Damping", desc::FieldType::F32),
-                field("freeze_rotation", "Freeze Rotation", desc::FieldType::Bool),
-                field(
-                    "freeze_position",
-                    "Freeze Position",
-                    custom_ref("acacia.physics2d.BVec2"),
-                ),
-                field("ccd_enabled", "CCD Enabled", desc::FieldType::Bool),
-                field("mass_override", "Mass Override", desc::FieldType::F32),
-                field("world", "World", desc::FieldType::U32),
-                field(
-                    "interpolation",
-                    "Interpolation",
-                    desc::enum_field_type!(vec!["none".to_string(), "interpolate".to_string(),]),
-                ),
-            ],
+            fields,
         ),
     );
 }
@@ -56,38 +40,13 @@ pub fn register_rigidbody_descriptor_2d(registry: &mut NodeComponentRegistry) {
 pub fn register_collider_props_descriptor_2d(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<ColliderProps2D>(
         "ColliderProps2D",
-        physics2d_descriptor(
+        physics_component_descriptor(
+            "acacia.physics2d",
+            desc::ComponentDimension::Requires2D,
             "ColliderProps2D",
             "Collider Props 2D",
             desc::EditorIcons::ADJUSTMENTS_HORIZONTAL,
-            vec![
-                field("offset", "Offset", desc::FieldType::Vec2),
-                field("is_trigger", "Is Trigger", desc::FieldType::Bool),
-                field(
-                    "material",
-                    "Material",
-                    desc::FieldType::Table {
-                        fields: vec![
-                            field("friction", "Friction", desc::FieldType::F32),
-                            field("restitution", "Restitution", desc::FieldType::F32),
-                            combine_mode_field("friction_combine", "Friction Combine"),
-                            combine_mode_field("restitution_combine", "Restitution Combine"),
-                        ],
-                    },
-                ),
-                field("density", "Density", desc::FieldType::F32),
-                field("contact_skin", "Contact Skin", desc::FieldType::F32),
-                field(
-                    "filter",
-                    "Collision Filter",
-                    desc::FieldType::Table {
-                        fields: vec![
-                            layer_mask_field("membership", "Membership"),
-                            layer_mask_field("mask", "Mask"),
-                        ],
-                    },
-                ),
-            ],
+            collider_props_fields(desc::FieldType::Vec2),
         ),
     );
 }
@@ -95,19 +54,13 @@ pub fn register_collider_props_descriptor_2d(registry: &mut NodeComponentRegistr
 pub fn register_character_controller_descriptor_2d(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<CharacterController2D>(
         "CharacterController2D",
-        physics2d_descriptor(
+        physics_component_descriptor(
+            "acacia.physics2d",
+            desc::ComponentDimension::Requires2D,
             "CharacterController2D",
             "Character Controller 2D",
             desc::EditorIcons::IDENTIFICATION,
-            vec![
-                field("shape", "Shape", custom_ref("acacia.physics2d.CharacterShape2D")),
-                field("skin_width", "Skin Width", desc::FieldType::F32),
-                field("slope_limit", "Slope Limit", desc::FieldType::F32),
-                field("step_height", "Step Height", desc::FieldType::F32),
-                field("snap_to_ground", "Snap To Ground", desc::FieldType::F32),
-                layer_mask_field("layers", "Layers"),
-                field("max_iterations", "Max Iterations", desc::FieldType::U32),
-            ],
+            character_controller_fields("acacia.physics2d.CharacterShape2D"),
         ),
     );
 }
@@ -144,7 +97,9 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
         }
     });
 
-    let component_descriptor = physics2d_descriptor(
+    let component_descriptor = physics_component_descriptor(
+        "acacia.physics2d",
+        desc::ComponentDimension::Requires2D,
         "Collider2D",
         "Collider 2D",
         desc::EditorIcons::SHIELD_CHECK,
@@ -190,74 +145,6 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
     #[cfg(any(feature = "authoring", test))]
     let descriptor = descriptor.with_authoring(serialize_fn, None);
     registry.register_custom(descriptor);
-}
-
-fn physics2d_descriptor(
-    name: &'static str,
-    _display_name: &'static str,
-    icon: &'static str,
-    fields: Vec<desc::FieldDescriptor>,
-) -> desc::ComponentDescriptor {
-    let mut descriptor = desc::component_descriptor!(
-        desc::DescriptorKey::new(format!("acacia.physics2d.{name}")).unwrap(),
-        name,
-        if name.ends_with("2D") || name.ends_with("3D") {
-            name
-        } else {
-            _display_name
-        },
-        desc::ComponentCategory::Physics,
-        desc::ComponentClassification::authoring(),
-        // The 2D physics family (colliders, rigidbody, character controller,
-        // collision layers) simulates in 2D world space.
-        desc::ComponentDimension::Requires2D,
-    )
-    .with_icon(icon);
-    descriptor.fields = fields;
-    descriptor
-}
-
-fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
-    desc::field_descriptor!(name, _display_name, ty)
-}
-
-/// A `u32` collision-layer mask. The `Flags` attribute marks the field as a
-/// 32-bit bitmask so the inspector renders the layer-mask checklist (decoding
-/// authored layer names) instead of a raw integer field. The same attribute
-/// name backs the C# `[Flags]` script-field mapping, so both share one widget.
-fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    let descriptor = field(name, display_name, desc::FieldType::U32);
-    #[cfg(feature = "authoring")]
-    let descriptor = {
-        let mut descriptor = descriptor;
-        descriptor
-            .attributes
-            .push(desc::FieldAttribute::marker("PhysicsLayers"));
-        descriptor.default_value = Some(desc::DescriptorValue(
-            (if name == "membership" { 1u32 } else { u32::MAX }).into(),
-        ));
-        descriptor
-    };
-    descriptor
-}
-
-fn custom_ref(key: &'static str) -> desc::FieldType {
-    desc::FieldType::Custom {
-        descriptor: desc::DescriptorRef::new(desc::DescriptorKey::new(key).unwrap()),
-    }
-}
-
-fn combine_mode_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
-    field(
-        name,
-        display_name,
-        desc::enum_field_type!(vec![
-            "Average".to_string(),
-            "Minimum".to_string(),
-            "Maximum".to_string(),
-            "Multiply".to_string(),
-        ]),
-    )
 }
 
 #[cfg(test)]

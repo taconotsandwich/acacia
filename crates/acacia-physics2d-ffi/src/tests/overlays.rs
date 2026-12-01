@@ -1,11 +1,22 @@
+use crate::ffi_types::{FfiBVec2, FfiRigidbody2D};
 use crate::overlays::*;
 use acacia_core::Entity;
+use acacia_scripting_core::FfiBodyType;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay};
 
-fn sample_rigidbody_2d(gravity_scale: f32) -> PendingRigidbody2D {
-    PendingRigidbody2D {
+fn sample_rigidbody_2d(gravity_scale: f32) -> FfiRigidbody2D {
+    FfiRigidbody2D {
         gravity_scale,
-        ..Default::default()
+        linear_damping: 0.0,
+        angular_damping: 0.0,
+        mass_override: 0.0,
+        world_id: 0,
+        freeze_position: FfiBVec2 { x: 0, y: 0 },
+        body_type: FfiBodyType::DYNAMIC,
+        freeze_rotation: 0,
+        ccd_enabled: 0,
+        has_mass_override: 0,
+        interpolation: 0,
     }
 }
 

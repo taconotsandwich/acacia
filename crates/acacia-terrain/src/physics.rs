@@ -42,7 +42,8 @@ use acacia_core::Entity;
 use acacia_ecs::LocalTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
-use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsMaterial3D};
+use acacia_physics_core::PhysicsMaterial;
+use acacia_physics3d::{Collider3D, ColliderProps3D};
 use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -154,10 +155,10 @@ pub fn create_terrain_physics_props(data: &TerrainData) -> ColliderProps3D {
             membership: data.collision_groups_membership,
             mask: data.collision_groups_filter,
         },
-        material: PhysicsMaterial3D {
+        material: PhysicsMaterial {
             friction: data.friction,
             restitution: data.restitution,
-            ..PhysicsMaterial3D::default()
+            ..PhysicsMaterial::default()
         },
         ..ColliderProps3D::default()
     }

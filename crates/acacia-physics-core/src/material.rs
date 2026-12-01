@@ -1,15 +1,18 @@
+//! Per-collider friction, restitution, and combine-rule configuration.
+
 use acacia_core::CombineMode;
 use serde::{Deserialize, Serialize};
 
+/// Surface material properties attached to a collider.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct PhysicsMaterial3D {
+pub struct PhysicsMaterial {
     pub friction: f32,
     pub restitution: f32,
     pub friction_combine: CombineMode,
     pub restitution_combine: CombineMode,
 }
 
-impl Default for PhysicsMaterial3D {
+impl Default for PhysicsMaterial {
     fn default() -> Self {
         Self {
             friction: 0.5,
@@ -20,7 +23,7 @@ impl Default for PhysicsMaterial3D {
     }
 }
 
-impl PhysicsMaterial3D {
+impl PhysicsMaterial {
     /// Resolve the effective value between two materials for a given property.
     pub fn resolve(a_value: f32, a_mode: CombineMode, b_value: f32, b_mode: CombineMode) -> f32 {
         CombineMode::resolve(a_value, a_mode, b_value, b_mode)
@@ -41,7 +44,3 @@ impl PhysicsMaterial3D {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "../tests/components/material/mod.rs"]
-mod tests;

@@ -3,82 +3,23 @@
 //!
 //! During script dispatch the engine defers world mutations to a command buffer
 //! flushed at the phase boundary, so the world stays immutable mid-phase; a
-//! per-script read-through overlay (`PendingRigidbody2D`, in
-//! this crate) gives read-your-writes. This mirrors the 3D
+//! per-script read-through overlay gives read-your-writes. This mirrors the 3D
 //! `acacia_rigidbody3d_*` surface exactly.
 
-use crate::overlays::PendingRigidbody2D;
 use acacia_core::Entity;
+use acacia_physics_core::ForceMode;
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
-use acacia_physics2d::{ForceMode2D, Rigidbody2D, WorldId2D};
-use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiVec2, StatusCode};
+use acacia_physics2d::{Rigidbody2D, WorldId2D};
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::ffi::validation::invalid_arg;
 
-use super::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, FfiBVec2, FfiRigidbody2D};
+use super::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
 
-fn invalid_rigidbody2d<T>(message: &str) -> Result<T, StatusCode> {
-    set_last_error(message);
-    Err(StatusCode::InvalidArgument)
-}
-
-pub(super) fn vec2_from_ffi_checked(value: FfiVec2, name: &str) -> Result<glam::Vec2, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() {
-        return invalid_rigidbody2d(&format!("{name} must contain only finite values"));
-    }
-    Ok(glam::Vec2::new(value.x, value.y))
-}
-
-pub(super) fn finite_scalar(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() {
-        return invalid_rigidbody2d(&format!("{name} must be finite"));
-    }
-    Ok(value)
-}
-
-pub(super) fn force_mode_from_ffi(mode: u8) -> Result<ForceMode2D, StatusCode> {
+pub(super) fn force_mode_from_ffi(mode: u8) -> Result<ForceMode, StatusCode> {
     match mode {
-        FORCE_MODE_2D_FORCE => Ok(ForceMode2D::Force),
-        FORCE_MODE_2D_IMPULSE => Ok(ForceMode2D::Impulse),
-        _ => invalid_rigidbody2d("invalid ForceMode2D"),
-    }
-}
-
-/// Convert an `FfiRigidbody2D` into this crate's pending overlay record.
-pub(crate) fn rigidbody_to_overlay(ffi: FfiRigidbody2D) -> PendingRigidbody2D {
-    PendingRigidbody2D {
-        gravity_scale: ffi.gravity_scale,
-        linear_damping: ffi.linear_damping,
-        angular_damping: ffi.angular_damping,
-        mass_override: ffi.mass_override,
-        world_id: ffi.world_id,
-        freeze_position_x: ffi.freeze_position.x,
-        freeze_position_y: ffi.freeze_position.y,
-        body_type: ffi.body_type,
-        freeze_rotation: ffi.freeze_rotation,
-        ccd_enabled: ffi.ccd_enabled,
-        has_mass_override: ffi.has_mass_override,
-        interpolation: ffi.interpolation,
-    }
-}
-
-/// Inverse of [`rigidbody_to_overlay`]: rebuild an `FfiRigidbody2D` from the
-/// primitive overlay record so `acacia_rigidbody2d_get` can read it through.
-pub(crate) fn rigidbody_from_overlay(p: PendingRigidbody2D) -> FfiRigidbody2D {
-    FfiRigidbody2D {
-        gravity_scale: p.gravity_scale,
-        linear_damping: p.linear_damping,
-        angular_damping: p.angular_damping,
-        mass_override: p.mass_override,
-        world_id: p.world_id,
-        freeze_position: FfiBVec2 {
-            x: p.freeze_position_x,
-            y: p.freeze_position_y,
-        },
-        body_type: p.body_type,
-        freeze_rotation: p.freeze_rotation,
-        ccd_enabled: p.ccd_enabled,
-        has_mass_override: p.has_mass_override,
-        interpolation: p.interpolation,
+        FORCE_MODE_2D_FORCE => Ok(ForceMode::Force),
+        FORCE_MODE_2D_IMPULSE => Ok(ForceMode::Impulse),
+        _ => invalid_arg("invalid ForceMode"),
     }
 }
 

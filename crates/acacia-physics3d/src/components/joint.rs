@@ -1,7 +1,8 @@
-use acacia_core::Entity;
-use acacia_ecs::Component;
+use acacia_physics_core::{Joint, JointMotor};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+
+pub type Joint3D = Joint<Vec3, JointType3D>;
 
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -15,27 +16,6 @@ bitflags::bitflags! {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct JointMotor3D {
-    pub target_velocity: f32,
-    pub target_position: f32,
-    pub stiffness: f32,
-    pub damping: f32,
-    pub max_force: f32,
-}
-
-impl Default for JointMotor3D {
-    fn default() -> Self {
-        Self {
-            target_velocity: 0.0,
-            target_position: 0.0,
-            stiffness: 0.0,
-            damping: 0.0,
-            max_force: f32::MAX,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum JointType3D {
     #[default]
@@ -43,12 +23,12 @@ pub enum JointType3D {
     Revolute {
         axis: Vec3,
         limits: Option<(f32, f32)>,
-        motor: Option<JointMotor3D>,
+        motor: Option<JointMotor>,
     },
     Prismatic {
         axis: Vec3,
         limits: Option<(f32, f32)>,
-        motor: Option<JointMotor3D>,
+        motor: Option<JointMotor>,
     },
     Spherical {
         swing_limit: Option<f32>,
@@ -58,7 +38,7 @@ pub enum JointType3D {
         locked_axes: JointAxesMask3D,
         linear_limits: [Option<(f32, f32)>; 3],
         angular_limits: [Option<(f32, f32)>; 3],
-        motors: [Option<JointMotor3D>; 6],
+        motors: [Option<JointMotor>; 6],
     },
     Rope {
         min_distance: f32,
@@ -69,27 +49,6 @@ pub enum JointType3D {
         stiffness: f32,
         damping: f32,
     },
-}
-
-/// A physics joint connecting two bodies.
-///
-/// Note: `Entity` does not implement `Serialize`/`Deserialize`, so `Joint3D`
-/// does not support serde. Serialization of joints should be done at a higher
-/// level by converting Entity handles to stable IDs.
-#[derive(Debug, Clone, PartialEq, Component)]
-#[component(enableable)]
-pub struct Joint3D {
-    pub body_a: Entity,
-    pub body_b: Entity,
-    pub joint_type: JointType3D,
-    pub anchor_a: Vec3,
-    pub anchor_b: Vec3,
-    pub break_force: Option<f32>,
-    pub break_torque: Option<f32>,
-    pub enable_collision: bool,
-    /// Set to `true` when the joint exceeds its break force/torque threshold.
-    /// A broken joint's Rapier constraint has been removed but the entity remains alive.
-    pub broken: bool,
 }
 
 #[cfg(test)]

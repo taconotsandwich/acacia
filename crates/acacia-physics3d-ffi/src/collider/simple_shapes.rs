@@ -3,15 +3,16 @@ use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::helpers::{
     COLLIDER_BOX_KEY, COLLIDER_CAPSULE_KEY, COLLIDER_CONE_KEY, COLLIDER_CYLINDER_KEY, COLLIDER_SPHERE_KEY,
     defer_collider_kind, pending_collider_kind,
 };
+use crate::ffi_types::{FfiBoxCollider, FfiCapsuleCollider, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider};
+
 use super::{
     COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE, COLLIDER_TYPE_CYLINDER, COLLIDER_TYPE_SPHERE,
-    FfiBoxCollider, FfiCapsuleCollider, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider,
 };
 
 /// Copy the entity's `Collider3D::Box` data into `out`.
@@ -42,11 +43,7 @@ pub extern "C" fn acacia_box_collider_get(entity: FfiEntity, out: Out<'_, FfiBox
         match world.get_component::<Collider3D>(e).as_deref() {
             Some(Collider3D::Box { half_extents }) => {
                 out.write(FfiBoxCollider {
-                    half_extents: FfiVec3 {
-                        x: half_extents.x,
-                        y: half_extents.y,
-                        z: half_extents.z,
-                    },
+                    half_extents: *half_extents,
                 });
                 StatusCode::Ok
             }
@@ -92,7 +89,7 @@ pub extern "C" fn acacia_box_collider_set(entity: FfiEntity, data: In<'_, FfiBox
                     world.add_component(
                         e,
                         Collider3D::Box {
-                            half_extents: glam::Vec3::new(ffi.half_extents.x, ffi.half_extents.y, ffi.half_extents.z),
+                            half_extents: ffi.half_extents,
                         },
                     );
                 }
@@ -114,7 +111,7 @@ pub extern "C" fn acacia_box_collider_set(entity: FfiEntity, data: In<'_, FfiBox
             return StatusCode::EntityDead;
         }
         let collider = Collider3D::Box {
-            half_extents: glam::Vec3::new(ffi.half_extents.x, ffi.half_extents.y, ffi.half_extents.z),
+            half_extents: ffi.half_extents,
         };
         world.add_component(e, collider);
         StatusCode::Ok

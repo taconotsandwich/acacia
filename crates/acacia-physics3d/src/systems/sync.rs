@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use hashbrown::HashMap;
 
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
@@ -34,8 +34,6 @@ type ChildColliderQuery<'w> = Query<
     Active,
     Without<Rigidbody3D>,
 >;
-
-const MAX_PARENT_CHAIN_DEPTH: usize = 32;
 
 /// Query for body colliders that were added or re-enabled since last sync.
 /// A body only builds its own collider when the body is created, so a
@@ -179,12 +177,5 @@ fn resolve_owning_body(
     parent_map: &HashMap<Entity, Entity>,
     body_transforms: &HashMap<Entity, GlobalTransform3D>,
 ) -> Option<Entity> {
-    let mut current = start;
-    for _ in 0..MAX_PARENT_CHAIN_DEPTH {
-        if body_transforms.contains_key(&current) {
-            return Some(current);
-        }
-        current = *parent_map.get(&current)?;
-    }
-    None
+    acacia_physics_core::resolve_owning_body_by(start, parent_map, |e| body_transforms.get(&e).copied()).map(|(e, _)| e)
 }

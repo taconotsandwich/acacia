@@ -6,8 +6,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-use super::{rigidbody_from_overlay, rigidbody_to_overlay};
-use crate::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
+use crate::ffi_types::FfiRigidbody2D;
+use crate::types::{rigidbody_from_ffi, rigidbody_to_ffi};
 
 /// Copy the entity's `Rigidbody2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -25,9 +25,7 @@ pub extern "C" fn acacia_rigidbody2d_get(entity: FfiEntity, out: Out<'_, FfiRigi
         match world.get_component::<Rigidbody2D>(e) {
             Some(rb) => {
                 let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
-                    crate::overlays::overlay_get_rigidbody_2d(e)
-                        .map(rigidbody_from_overlay)
-                        .unwrap_or_else(|| rigidbody_to_ffi(*rb))
+                    crate::overlays::overlay_get_rigidbody_2d(e).unwrap_or_else(|| rigidbody_to_ffi(*rb))
                 } else {
                     rigidbody_to_ffi(*rb)
                 };
@@ -85,7 +83,7 @@ pub extern "C" fn acacia_rigidbody2d_set(entity: FfiEntity, data: In<'_, FfiRigi
     };
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = Entity::from(entity);
-        crate::overlays::overlay_record_rigidbody_2d(e, rigidbody_to_overlay(ffi));
+        crate::overlays::overlay_record_rigidbody_2d(e, ffi);
         acacia_scripting_core::script_commands::push_world_command(move |world| {
             if world.is_alive(e) {
                 replace_rigidbody(world, e, new_rb);

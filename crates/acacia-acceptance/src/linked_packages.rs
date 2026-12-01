@@ -115,6 +115,8 @@ pub const LINKED_PACKAGES: &[&str] = &[
     "acacia-graph",
     #[cfg(feature = "acacia-video")]
     "acacia-video",
+    #[cfg(feature = "acacia-physics")]
+    "acacia-physics",
     #[cfg(feature = "acacia-physics2d")]
     "acacia-physics2d",
     #[cfg(feature = "acacia-physics3d")]

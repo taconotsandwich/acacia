@@ -13,14 +13,15 @@ use acacia_physics2d_ffi::colliders::{
     acacia_box_collider_2d_get, acacia_box_collider_2d_set, acacia_circle_collider_2d_set, acacia_collider_2d_get_type,
     acacia_collider_props_2d_get, acacia_collider_props_2d_set,
 };
-use acacia_physics2d_ffi::joints::{FfiJoint2D, acacia_joint_2d_get, acacia_joint_2d_set};
+use acacia_physics2d_ffi::ffi_types::{
+    FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D, FfiJoint2D, FfiJointType2D,
+    FfiPhysicsQuery2DFfi as FfiPhysicsQuery2D, FfiRaycastHit2DFfi as FfiRaycastHit2D, FfiRigidbody2D,
+};
+use acacia_physics2d_ffi::joints::{acacia_joint_2d_get, acacia_joint_2d_set};
 use acacia_physics2d_ffi::queries::{
     acacia_physics_2d_overlap_box, acacia_physics_2d_raycast, acacia_physics_2d_shapecast_circle,
 };
-use acacia_physics2d_ffi::types::{
-    COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE, FfiBVec2, FfiBoxCollider2D, FfiCircleCollider2D, FfiColliderProps2D,
-    FfiPhysicsQuery2D, FfiRaycastHit2D, FfiRigidbody2D, JOINT_TYPE_2D_DISTANCE, JOINT_TYPE_2D_PRISMATIC,
-};
+use acacia_physics2d_ffi::types::{COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -123,8 +124,8 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
     let zero = FfiVec2 { x: 0.0, y: 0.0 };
     let dir = FfiVec2 { x: 1.0, y: 0.0 };
     let mut hit = FfiRaycastHit2D {
-        point: zero,
-        normal: zero,
+        point: Vec2::ZERO,
+        normal: Vec2::ZERO,
         distance: 0.0,
         _padding: 0,
         entity: 0,
@@ -181,7 +182,7 @@ fn collider_2d_set_then_get_type() {
 
         // Switching to Box.
         let bx = FfiBoxCollider2D {
-            half_extents: FfiVec2 { x: 0.5, y: 0.5 },
+            half_extents: Vec2::new(0.5, 0.5),
         };
         assert_eq!(acacia_box_collider_2d_set(e, Some(&bx)), StatusCode::Ok);
         assert_eq!(
@@ -201,7 +202,7 @@ fn collider_props_2d_round_trip() {
         let p = FfiColliderProps2D {
             collision_membership: 0x80000002,
             collision_mask: 0x80000004,
-            offset: FfiVec2 { x: 1.0, y: -2.0 },
+            offset: Vec2::new(1.0, -2.0),
             density: 3.0,
             contact_skin: 0.05,
             is_trigger: 1,
@@ -233,7 +234,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
         begin_script_overlay();
 
         let bx = FfiBoxCollider2D {
-            half_extents: FfiVec2 { x: 3.0, y: 4.0 },
+            half_extents: Vec2::new(3.0, 4.0),
         };
         assert_eq!(acacia_box_collider_2d_set(entity, Some(&bx)), StatusCode::Ok);
 
@@ -243,7 +244,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
         );
 
         let mut out = FfiBoxCollider2D {
-            half_extents: FfiVec2 { x: 0.0, y: 0.0 },
+            half_extents: Vec2::ZERO,
         };
         assert_eq!(acacia_box_collider_2d_get(entity, Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(out.half_extents.x, 3.0);
@@ -287,7 +288,7 @@ fn deferred_collider_filter_2d_reads_through_and_flushes() {
         let layers = FfiColliderProps2D {
             collision_membership: 0x10,
             collision_mask: 0x20,
-            offset: FfiVec2 { x: 0.0, y: 0.0 },
+            offset: Vec2::ZERO,
             density: 1.0,
             contact_skin: 0.0,
             is_trigger: 0,
@@ -353,7 +354,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
 
         let joint = FfiJoint2D {
             connected_entity: 0,
-            joint_type: JOINT_TYPE_2D_DISTANCE,
+            joint_type: FfiJointType2D::DISTANCE,
             anchor_a_x: 0.0,
             anchor_a_y: 0.0,
             anchor_b_x: 0.0,
@@ -414,7 +415,7 @@ fn joint_2d_set_rejects_invalid_ffi_values_before_world_lookup() {
     let entity = FfiEntity(1);
     let mut joint = FfiJoint2D {
         connected_entity: 0,
-        joint_type: JOINT_TYPE_2D_DISTANCE,
+        joint_type: FfiJointType2D::DISTANCE,
         anchor_a_x: 0.0,
         anchor_a_y: 0.0,
         anchor_b_x: 0.0,
@@ -433,10 +434,10 @@ fn joint_2d_set_rejects_invalid_ffi_values_before_world_lookup() {
         has_motor: 0,
     };
 
-    joint.joint_type = 255;
+    joint.joint_type = FfiJointType2D(255);
     assert_eq!(acacia_joint_2d_set(entity, Some(&joint)), StatusCode::InvalidArgument);
 
-    joint.joint_type = JOINT_TYPE_2D_PRISMATIC;
+    joint.joint_type = FfiJointType2D::PRISMATIC;
     joint.axis_x = 0.0;
     joint.axis_y = 0.0;
     assert_eq!(acacia_joint_2d_set(entity, Some(&joint)), StatusCode::InvalidArgument);

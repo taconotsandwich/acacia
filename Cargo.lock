@@ -3898,6 +3898,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-physics-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "bitflags 2.13.2",
+ "glam 0.34.2",
+ "hashbrown 0.17.1",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "acacia-physics-rapier"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-physics-core",
+ "glam 0.34.2",
+ "hashbrown 0.17.1",
+ "rapier2d",
+ "rapier3d",
+ "smallvec",
+]
+
+[[package]]
 name = "acacia-physics2d"
 version = "0.1.0"
 dependencies = [
@@ -3907,7 +3939,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
- "bitflags 2.13.2",
+ "acacia-physics-core",
  "glam 0.34.2",
  "hashbrown 0.17.1",
  "serde",
@@ -3935,6 +3967,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-physics-core",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-scripting-core",
@@ -3950,10 +3983,11 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
+ "acacia-physics-core",
+ "acacia-physics-rapier",
  "acacia-physics2d",
  "acacia-scripting-core",
  "glam 0.34.2",
- "hashbrown 0.17.1",
  "insta",
  "rapier2d",
  "serde_json",
@@ -3973,6 +4007,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
+ "acacia-physics-core",
  "bitflags 2.13.2",
  "glam 0.34.2",
  "hashbrown 0.17.1",
@@ -3990,6 +4025,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-physics-core",
  "acacia-physics3d",
  "acacia-physics3d-rapier",
  "acacia-scripting-core",
@@ -4006,9 +4042,10 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-node",
+ "acacia-physics-core",
+ "acacia-physics-rapier",
  "acacia-physics3d",
  "glam 0.34.2",
- "hashbrown 0.17.1",
  "insta",
  "rapier3d",
  "serde_json",
@@ -5143,6 +5180,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-node",
+ "acacia-physics-core",
  "acacia-physics2d",
  "acacia-physics3d",
  "acacia-render",

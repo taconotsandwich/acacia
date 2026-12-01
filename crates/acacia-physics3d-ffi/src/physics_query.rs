@@ -2,87 +2,12 @@ use acacia_ecs::World;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D};
 use acacia_scripting_core::abi::{ArgError, Out};
-use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
-use core::mem::MaybeUninit;
+use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
+use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::{Quat, Vec3};
 
-/// FFI-safe physics query descriptor.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiPhysicsQuery {
-    pub layer_mask: u32,
-    pub trigger_mode: u8,
-    pub hit_backfaces: u8,
-    pub has_ignore: u8,
-    pub reserved: u8,
-    pub ignore_entity: u64,
-}
-
-/// FFI-safe raycast hit result.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct FfiRaycastHit {
-    pub point: FfiVec3,
-    pub normal: FfiVec3,
-    pub distance: f32,
-    pub entity: u64,
-}
-
-fn invalid_query<T>(message: &str) -> Result<T, StatusCode> {
-    set_last_error(message);
-    Err(StatusCode::InvalidArgument)
-}
-
-fn vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() {
-        return invalid_query(&format!("{name} must contain only finite values"));
-    }
-    Ok(Vec3::new(value.x, value.y, value.z))
-}
-
-fn nonzero_vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode> {
-    let value = vec3_from_ffi_checked(value, name)?;
-    let length_squared = value.length_squared();
-    if !length_squared.is_finite() || length_squared <= 0.0 {
-        return invalid_query(&format!("{name} must not be the zero vector"));
-    }
-    Ok(value)
-}
-
-fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<Quat, StatusCode> {
-    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite() {
-        return invalid_query(&format!("{name} must contain only finite values"));
-    }
-    let length_squared = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
-    if !length_squared.is_finite() || length_squared <= 0.0 {
-        return invalid_query(&format!("{name} must not be the zero quaternion"));
-    }
-    Ok(Quat::from_xyzw(value.x, value.y, value.z, value.w))
-}
-
-fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value <= 0.0 {
-        return invalid_query(&format!("{name} must be finite and greater than zero"));
-    }
-    Ok(value)
-}
-
-fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
-    if !value.is_finite() || value < 0.0 {
-        return invalid_query(&format!("{name} must be finite and non-negative"));
-    }
-    Ok(value)
-}
-
-fn require_positive_vec3(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode> {
-    let value = vec3_from_ffi_checked(value, name)?;
-    if value.x <= 0.0 || value.y <= 0.0 || value.z <= 0.0 {
-        return invalid_query(&format!("{name} components must be greater than zero"));
-    }
-    Ok(value)
-}
+use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
 
 fn trigger_mode_from_ffi(value: u8) -> Result<QueryTriggerMode3D, StatusCode> {
     match value {
@@ -90,15 +15,15 @@ fn trigger_mode_from_ffi(value: u8) -> Result<QueryTriggerMode3D, StatusCode> {
         1 => Ok(QueryTriggerMode3D::Ignore),
         2 => Ok(QueryTriggerMode3D::Collide),
         3 => Ok(QueryTriggerMode3D::Only),
-        _ => invalid_query("invalid QueryTriggerMode"),
+        _ => invalid_arg("invalid QueryTriggerMode"),
     }
 }
 
-fn validate_query(query: FfiPhysicsQuery) -> Result<(), StatusCode> {
+fn validate_query(query: FfiPhysicsQueryFfi) -> Result<(), StatusCode> {
     trigger_mode_from_ffi(query.trigger_mode).map(|_| ())
 }
 
-fn physics_query_filter(world: &World, query: FfiPhysicsQuery) -> Result<PhysicsQueryFilter3D, StatusCode> {
+fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<PhysicsQueryFilter3D, StatusCode> {
     let queries_hit_triggers = world
         .get_resource::<PhysicsConfig3D>()
         .map(|config| config.queries_hit_triggers)
@@ -113,25 +38,15 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQuery) -> Result<Physics
     .resolve_global_triggers(queries_hit_triggers))
 }
 
-impl From<PhysicsHit3D> for FfiRaycastHit {
+impl From<PhysicsHit3D> for FfiRaycastHitFfi {
     fn from(hit: PhysicsHit3D) -> Self {
         Self {
-            point: hit.point.into(),
-            normal: hit.normal.into(),
+            point: hit.point,
+            normal: hit.normal,
             distance: hit.distance,
             entity: FfiEntity::from(hit.entity).0,
         }
     }
-}
-
-/// Writes as many of `items` as fit into `out` and returns how many it wrote.
-fn fill<T>(out: &mut [MaybeUninit<T>], items: impl IntoIterator<Item = T>) -> i32 {
-    let mut written = 0;
-    for (slot, item) in out.iter_mut().zip(items) {
-        slot.write(item);
-        written += 1;
-    }
-    written
 }
 
 fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
@@ -169,7 +84,7 @@ pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
-    let gravity = match vec3_from_ffi_checked(gravity, "gravity") {
+    let gravity = match require_finite_vec3(Vec3::from(gravity), "gravity") {
         Ok(value) => value,
         Err(status) => return status,
     };

@@ -371,7 +371,7 @@ fn force_via_buffer_moves_body() {
 
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add(e, Vec2::new(1000.0, 0.0), ForceMode2D::Force);
+        .add(e, Vec2::new(1000.0, 0.0), ForceMode::Force);
     for _ in 0..5 {
         app.update();
     }
@@ -396,7 +396,7 @@ fn impulse_via_buffer_moves_body() {
 
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add(e, Vec2::new(10.0, 0.0), ForceMode2D::Impulse);
+        .add(e, Vec2::new(10.0, 0.0), ForceMode::Impulse);
     app.update();
     assert!(body_pos(&app, e).x > 0.0);
 }
@@ -519,7 +519,7 @@ fn collider_shape_change_detected_at_runtime() {
             .downcast_ref::<RapierBackend2D>()
             .expect("rapier backend");
         let ch = pw.lookup_collider(e).expect("collider should exist");
-        let col = pw.collider_set.get(ch).expect("rapier collider present");
+        let col = pw.core.collider_set.get(ch).expect("rapier collider present");
         assert!(
             col.shape().as_cuboid().is_some(),
             "initial shape should be a cuboid"
@@ -537,7 +537,7 @@ fn collider_shape_change_detected_at_runtime() {
         .downcast_ref::<RapierBackend2D>()
         .expect("rapier backend");
     let ch = pw.lookup_collider(e).expect("collider should exist");
-    let col = pw.collider_set.get(ch).expect("rapier collider present");
+    let col = pw.core.collider_set.get(ch).expect("rapier collider present");
     let ball = col.shape().as_ball().expect("shape should be a ball now");
     assert!(
         (ball.radius - 2.0).abs() < 1e-5,

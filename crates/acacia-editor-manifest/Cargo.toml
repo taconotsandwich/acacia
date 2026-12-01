@@ -31,6 +31,7 @@ default = [
     "editor-package-acacia-audio",
     "editor-package-acacia-graph",
     "editor-package-acacia-video",
+    "editor-package-acacia-physics",
     "editor-package-acacia-physics2d",
     "editor-package-acacia-physics3d",
     "editor-package-acacia-cloth",
@@ -72,6 +73,7 @@ editor-package-acacia-video = [
     "editor-package-acacia-audio",
 ]
 editor-package-acacia-physics2d = [
+    "editor-package-acacia-physics",
     "acacia-audio?/physics-2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
@@ -81,6 +83,7 @@ editor-package-acacia-physics2d = [
     "acacia-particles2d?/physics-2d",
 ]
 editor-package-acacia-physics3d = [
+    "editor-package-acacia-physics",
     "acacia-audio?/physics-3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
@@ -195,6 +198,7 @@ editor-package-acacia-tilemap3d = [
     "acacia-tilemap?/tilemap3d-authoring",
 ]
 editor-package-acacia-navigation = []
+editor-package-acacia-physics = []
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

@@ -54,7 +54,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             filter: acacia_ecs::CollisionFilter::default(),
             offset: Vec2::new(1.0, 2.0),
             is_trigger: true,
-            material: acacia_physics2d::components::PhysicsMaterial2D::default(),
+            material: acacia_physics_core::PhysicsMaterial::default(),
             density: 2.5,
             contact_skin: 0.01,
         },

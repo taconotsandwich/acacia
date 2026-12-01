@@ -1,9 +1,10 @@
-use super::types::{vec2_from_ffi_checked, vec2_to_ffi};
 use acacia_physics2d::{PhysicsConfig2D, PhysicsWorlds2D, WorldId2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
+use acacia_scripting_core::ffi::validation::require_finite_vec2;
 use acacia_scripting_core::{FfiVec2, StatusCode, report};
+use glam::Vec2;
 
 /// Read the current gravity vector for `world_id`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -17,7 +18,7 @@ pub extern "C" fn acacia_physics_2d_get_gravity(world_id: u32, out_gravity: Out<
         if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()
             && let Some(pw) = worlds.get(id)
         {
-            out_gravity.write(vec2_to_ffi(pw.gravity));
+            out_gravity.write(FfiVec2::from(pw.gravity));
             return StatusCode::Ok;
         }
         // Fall back to `PhysicsConfig2D.gravity` for world 0 if no world
@@ -25,7 +26,7 @@ pub extern "C" fn acacia_physics_2d_get_gravity(world_id: u32, out_gravity: Out<
         if world_id == 0
             && let Some(cfg) = world.get_resource::<PhysicsConfig2D>()
         {
-            out_gravity.write(vec2_to_ffi(cfg.gravity));
+            out_gravity.write(FfiVec2::from(cfg.gravity));
             return StatusCode::Ok;
         }
         set_last_error("physics world not initialized for the given world id");
@@ -49,7 +50,7 @@ pub extern "C" fn acacia_physics_2d_set_gravity(world_id: u32, gravity: In<'_, F
         Err(err) => return report("gravity", err),
     };
     let g = *gravity;
-    let new_gravity = match vec2_from_ffi_checked(g, "2D gravity") {
+    let new_gravity = match require_finite_vec2(Vec2::from(g), "2D gravity") {
         Ok(value) => value,
         Err(status) => return status,
     };

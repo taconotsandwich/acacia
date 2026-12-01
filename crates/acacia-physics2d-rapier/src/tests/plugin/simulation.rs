@@ -168,7 +168,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
         .backend_as_any()
         .downcast_ref::<RapierBackend2D>()
         .expect("the default world should use the Rapier backend");
-    assert_eq!(backend.integration_parameters.dt, DEFAULT_FIXED_DELTA_SECS);
+    assert_eq!(backend.core.integration_parameters.dt, DEFAULT_FIXED_DELTA_SECS);
 }
 
 // -------------------------------------------------------------------

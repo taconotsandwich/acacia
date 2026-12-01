@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use glam::Vec2;
 
 use acacia_physics2d::systems::character::resolve_motion;
-use acacia_physics2d::{CharacterController2D, CharacterShape2D, CollisionFlags2D, PhysicsWorld2D};
+use acacia_physics2d::{CharacterController2D, CharacterShape2D, CollisionFlags, PhysicsWorld2D};
 
 use crate::backend::RapierBackend2D;
 
@@ -22,7 +22,7 @@ fn resolve_motion_no_obstacles() {
         resolve_motion(&controller, start, motion, &physics_world, None);
 
     assert!((new_pos.x - 1.0).abs() < 1e-5, "x should be 1.0, was {}", new_pos.x);
-    assert!(!flags.contains(CollisionFlags2D::BELOW));
+    assert!(!flags.contains(CollisionFlags::BELOW));
     assert!(ground_entity.is_none());
 }
 
@@ -33,12 +33,12 @@ fn make_floor_world() -> (PhysicsWorld2D, Entity) {
     let mut backend = RapierBackend2D::new();
     let entity = Entity::new(5, 1);
     let body = RigidBodyBuilder::fixed().translation(Vec2::new(0.0, -1.0)).build();
-    let body_handle = backend.rigid_body_set.insert(body);
+    let body_handle = backend.core.rigid_body_set.insert(body);
     // Half-extents 10 x 1, centered at y = -1, so the top edge is at y = 0.
     let collider = ColliderBuilder::cuboid(10.0, 1.0).build();
     let ch = backend
         .collider_set
-        .insert_with_parent(collider, body_handle, &mut backend.rigid_body_set);
+        .insert_with_parent(collider, body_handle, &mut backend.core.rigid_body_set);
     backend.collider_to_entity.insert(ch, entity);
     // `Vec2` in this function resolves to rapier's glam (via the `use
     // rapier2d::prelude::*` above); these two calls take the engine's glam
@@ -108,4 +108,67 @@ fn resting_contact_does_not_jitter_2d() {
         "resting character pumped vertically: y span {}",
         max_y - min_y
     );
+}
+
+#[test]
+fn slow_rise_is_not_snapped_to_ground_2d() {
+    let (world, _floor) = make_floor_world();
+    let controller = CharacterController2D::default();
+    let rest_y = 0.8;
+    let start = Vec2::new(0.0, rest_y + controller.skin_width);
+    let motion = Vec2::new(0.0, 0.03);
+
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
+
+    assert!(
+        new_pos.y > start.y + 0.02,
+        "upward jump must not snap back to ground: start={}, new={}",
+        start.y,
+        new_pos.y
+    );
+    assert!(!flags.contains(CollisionFlags::BELOW));
+    assert!(ground_entity.is_none());
+}
+
+#[test]
+fn lateral_motion_still_snaps_to_ground_2d() {
+    let (world, floor) = make_floor_world();
+    let controller = CharacterController2D::default();
+    let rest_y = 0.8;
+    let settle_y = rest_y + controller.skin_width;
+    let start = Vec2::new(0.0, rest_y + 0.05);
+    let motion = Vec2::new(0.1, 0.0);
+
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
+
+    assert!(
+        (new_pos.y - settle_y).abs() < 1e-3,
+        "lateral motion should snap to ground: y = {}, expected {}",
+        new_pos.y,
+        settle_y
+    );
+    assert!(new_pos.x > 0.0);
+    assert!(flags.contains(CollisionFlags::BELOW));
+    assert_eq!(ground_entity, Some(floor));
+}
+
+#[test]
+fn descent_still_snaps_to_ground_2d() {
+    let (world, floor) = make_floor_world();
+    let controller = CharacterController2D::default();
+    let rest_y = 0.8;
+    let settle_y = rest_y + controller.skin_width;
+    let start = Vec2::new(0.0, rest_y + 0.05);
+    let motion = Vec2::new(0.0, -0.02);
+
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
+
+    assert!(
+        new_pos.y <= start.y + 1e-4 && (new_pos.y - settle_y).abs() < 1e-2,
+        "descent should snap toward ground: y = {}, expected ~{}",
+        new_pos.y,
+        settle_y
+    );
+    assert!(flags.contains(CollisionFlags::BELOW));
+    assert_eq!(ground_entity, Some(floor));
 }
