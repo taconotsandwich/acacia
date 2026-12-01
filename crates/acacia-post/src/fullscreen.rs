@@ -283,7 +283,7 @@ impl FullscreenPipelineRes {
         let sampler = linear_sampler(gpu, "fullscreen_sampler")?;
         let tonemap_bg_layout = texture_params_layout(gpu, "tonemap")?;
 
-        let tonemap_package = crate::shader_package::library_fixed(shaders, "tonemap")?;
+        let tonemap_package = crate::shader_package::library_fixed(shaders, "fullscreen_tonemap")?;
         let tonemap_shader = gpu.create_shader_module(&ShaderModuleDescriptor {
             label: Some("tonemap_shader"),
             package: &tonemap_package,

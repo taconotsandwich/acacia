@@ -85,7 +85,7 @@ impl Fixture {
 
     pub(super) fn with_app(gpu: &GpuDevice, mut app: App, camera: Entity, cloud: Entity) -> Self {
         let registries = [
-            ("acacia-environment", crate::shader_registry::VARIANT_SETS),
+            ("acacia-environment", crate::shader_registry::variant_sets()),
             ("light", acacia_light3d::shader_registry::VARIANT_SETS),
             ("render", acacia_render::shader_registry::VARIANT_SETS),
             ("fixture", SET),

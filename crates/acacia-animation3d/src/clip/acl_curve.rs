@@ -33,33 +33,33 @@ mod sealed {
 /// quaternion error is the shortest rotation in radians.
 pub trait AclCurveValue: sealed::Sealed + Copy + Serialize + DeserializeOwned + Send + Sync + 'static {
     const COMPONENTS: usize;
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn components(self) -> [f32; 4];
     fn from_components(value: [f32; 4]) -> Option<Self>;
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn error(self, other: Self) -> f64;
     fn valid(self) -> bool;
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn preserves_arc(self, next: Self, decoded: Self, decoded_next: Self) -> bool;
 }
 
 impl AclCurveValue for f32 {
     const COMPONENTS: usize = 1;
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn components(self) -> [f32; 4] {
         [self, 0.0, 0.0, 0.0]
     }
     fn from_components(value: [f32; 4]) -> Option<Self> {
         value[0].is_finite().then_some(value[0])
     }
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn error(self, other: Self) -> f64 {
         (f64::from(self) - f64::from(other)).abs()
     }
     fn valid(self) -> bool {
         self.is_finite()
     }
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn preserves_arc(self, _: Self, _: Self, _: Self) -> bool {
         true
     }
@@ -67,7 +67,7 @@ impl AclCurveValue for f32 {
 
 impl AclCurveValue for Vec3 {
     const COMPONENTS: usize = 3;
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn components(self) -> [f32; 4] {
         [self.x, self.y, self.z, 0.0]
     }
@@ -75,14 +75,14 @@ impl AclCurveValue for Vec3 {
         let value = Self::new(value[0], value[1], value[2]);
         value.is_finite().then_some(value)
     }
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn error(self, other: Self) -> f64 {
         (self.as_dvec3() - other.as_dvec3()).length()
     }
     fn valid(self) -> bool {
         self.is_finite()
     }
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn preserves_arc(self, _: Self, _: Self, _: Self) -> bool {
         true
     }
@@ -90,7 +90,7 @@ impl AclCurveValue for Vec3 {
 
 impl AclCurveValue for Quat {
     const COMPONENTS: usize = 4;
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn components(self) -> [f32; 4] {
         self.to_array()
     }
@@ -99,7 +99,7 @@ impl AclCurveValue for Quat {
         let length = value.length_squared();
         (value.is_finite() && (0.9..=1.1).contains(&length)).then(|| value.normalize())
     }
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn error(self, other: Self) -> f64 {
         let a = self.as_dquat().normalize();
         let mut b = other.as_dquat().normalize();
@@ -112,7 +112,7 @@ impl AclCurveValue for Quat {
     fn valid(self) -> bool {
         self.is_finite() && (self.length_squared() - 1.0).abs() <= 1e-4
     }
-    #[cfg(feature = "authoring")]
+    #[cfg(any(feature = "authoring", test))]
     fn preserves_arc(self, next: Self, decoded: Self, decoded_next: Self) -> bool {
         (self.length_squared() - 1.0).abs() <= 4.0 * f32::EPSILON
             && (next.length_squared() - 1.0).abs() <= 4.0 * f32::EPSILON

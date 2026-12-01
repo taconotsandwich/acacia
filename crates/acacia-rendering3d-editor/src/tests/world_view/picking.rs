@@ -26,7 +26,7 @@ fn ray_aabb_hits_box_ahead_and_misses_to_the_side() {
 
 #[test]
 fn ray_aabb_world_tracks_the_entity_transform() {
-    let (min, max) = ([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]);
+    let (min, max) = (Vec3::splat(-0.5), Vec3::splat(0.5));
     let origin = Vec3::new(0.0, 0.0, -5.0);
     let dir = Vec3::Z;
     assert!(ray_aabb_world(origin, dir, min, max, &at(Vec3::ZERO)).is_some());
@@ -47,7 +47,7 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
         "the ray should start on the near plane ahead of the eye, starts at {origin:?}"
     );
     assert!(dir.z > 0.99, "center ray should point along +Z, got {dir:?}");
-    assert!(ray_aabb_world(origin, dir, [-0.5; 3], [0.5; 3], &at(Vec3::ZERO)).is_some());
+    assert!(ray_aabb_world(origin, dir, Vec3::splat(-0.5), Vec3::splat(0.5), &at(Vec3::ZERO)).is_some());
 }
 
 #[test]

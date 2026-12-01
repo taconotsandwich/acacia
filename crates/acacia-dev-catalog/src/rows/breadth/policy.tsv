@@ -78,6 +78,7 @@ variant	breadth.acacia-terrain.runtime	-	acacia-terrain	test|-p|acacia-terrain|-
 default	-	-	acacia	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d,acacia-tweening	-	600	none	none
 default	-	-	acacia-acceptance	test|-p|acacia-acceptance|--features|import-worker-fixtures,shell-overlays,shell-panels,world-view-tests,world-view-rendering2d-tests,world-view-tilemap-tests,world-view-tilemap3d-tests,world-view-terrain2d-tests,world-view-navigation3d-tests,world-view-animation3d-tests,world-view-environment3d-tests,world-view-post-tests	-	1200	acceptance-executables	dotnet-toolchain
 default	-	-	acacia-animation2d-editor	test|-p|acacia-animation2d-editor|--features|runtime,world-view	-	600	none	none
+default	-	-	acacia-animation3d	test|-p|acacia-animation3d|--no-default-features|--features|authoring	-	600	none	none
 default	-	-	acacia-animation3d-editor	test|-p|acacia-animation3d-editor|--features|runtime,host,graph,animation2d,shell,world-view,rendering3d	-	1200	import-worker-managed-editor	dotnet-toolchain
 default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none

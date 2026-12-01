@@ -109,11 +109,18 @@ enabled = ["acacia-rendering2d"]
         .map(|(key, _)| key.shader.as_str())
         .collect::<std::collections::BTreeSet<_>>();
 
-    // Shared graph resolves contribute seven variants; sprites contribute four.
-    assert_eq!(library.len(), 11);
+    // Shared graph resolves contribute seven variants; shared filters add three; sprites contribute four.
+    assert_eq!(library.len(), 14);
     assert_eq!(
         names,
-        std::collections::BTreeSet::from(["depth_resolve", "packed_color_resolve", "sprite"])
+        std::collections::BTreeSet::from([
+            "color_matrix",
+            "depth_resolve",
+            "packed_color_resolve",
+            "separable_blur",
+            "shadow",
+            "sprite",
+        ])
     );
 }
 

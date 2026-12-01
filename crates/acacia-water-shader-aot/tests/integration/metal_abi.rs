@@ -1,10 +1,12 @@
 use acacia_shader_aot::{package::metal::emit_variant, prepare_variant};
 use acacia_shader_test_support::threadgroup_argument_count;
-use acacia_water::shader_registry::VARIANT_SETS;
+use acacia_water::shader_registry::variant_sets;
 
 #[test]
 fn water_fft_abi_allocates_every_threadgroup_argument() {
-    let variant = acacia_shader::validate_variant_set(&VARIANT_SETS[0]).unwrap().remove(0);
+    let variant = acacia_shader::validate_variant_set(&variant_sets()[0])
+        .unwrap()
+        .remove(0);
     let variant = prepare_variant(variant).unwrap();
     let (source, abi) = emit_variant(&variant).unwrap();
     let source = String::from_utf8(source).unwrap();

@@ -29,6 +29,8 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
 use acacia_shader_aot::build_shader_library;
 
+mod filters;
+
 use acacia_shader_test_support::shader_backend;
 
 /// What each frame pass adds to the tally, in an rgba8 channel.

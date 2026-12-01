@@ -1972,7 +1972,6 @@ name = "acacia-dev-support"
 version = "0.1.0"
 dependencies = [
  "acacia-fs",
- "acacia-paths",
  "acacia-process-supervisor",
  "cargo_metadata",
  "clap",
@@ -4467,6 +4466,7 @@ dependencies = [
  "acacia-import-support",
  "acacia-import-test-support",
  "acacia-loader",
+ "acacia-model-import",
  "acacia-shader",
  "acacia-ui-authoring",
  "acacia-vfx",

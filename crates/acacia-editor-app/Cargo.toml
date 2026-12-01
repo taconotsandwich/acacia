@@ -27,6 +27,7 @@ acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = 
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-persistence-editor = { path = "../acacia-persistence-editor", optional = true }
 acacia-video-editor = { path = "../acacia-video-editor", optional = true }
@@ -111,6 +112,7 @@ uuid = { workspace = true }
 benchmarks = [
     "editor-package-acacia-editor",
     "acacia-editor-host/test-support",
+    "dep:acacia-events",
     "dep:acacia-input",
     "dep:acacia-loader",
     "dep:acacia-ui-compiler",

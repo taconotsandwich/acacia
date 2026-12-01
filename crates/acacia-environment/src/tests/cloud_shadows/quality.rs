@@ -29,7 +29,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     results[id.x] = exp(-cloud_light_optical_depth(points[id.x].xyz, direction.xyz));
 }
 "#,
-        includes: crate::shader_registry::VARIANT_SETS
+        includes: crate::shader_registry::variant_sets()
             .iter()
             .find(|set| set.name == "cloud_shadow_cache")
             .unwrap()

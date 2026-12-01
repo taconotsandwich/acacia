@@ -1,4 +1,3 @@
-mod filters;
 mod frame_passes;
 mod graph_volumes;
 mod kept_passes;

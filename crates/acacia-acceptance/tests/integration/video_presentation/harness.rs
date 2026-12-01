@@ -230,7 +230,8 @@ impl Presenter {
                 0,
                 self.buffers
                     .frame()
-                    .image_bg
+                    .image
+                    .bind_group
                     .as_ref()
                     .expect("the image view bind group"),
                 &[0],

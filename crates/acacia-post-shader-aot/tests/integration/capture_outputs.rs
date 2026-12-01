@@ -23,6 +23,8 @@ use acacia_shader_aot::build_shader_library;
 
 use acacia_shader_test_support::shader_backend;
 
+mod post_filters;
+
 #[path = "../../../acacia-shader-test-support/src/fixtures/capture_outputs.rs"]
 mod capture;
 

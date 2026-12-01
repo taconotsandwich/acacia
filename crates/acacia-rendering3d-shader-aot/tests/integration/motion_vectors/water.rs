@@ -100,7 +100,7 @@ impl Scene {
             false,
             &[
                 ("motion-vectors-test", TEST_SHADERS),
-                ("acacia-water", acacia_water::shader_registry::VARIANT_SETS),
+                ("acacia-water", acacia_water::shader_registry::variant_sets()),
             ],
             true,
             samples,

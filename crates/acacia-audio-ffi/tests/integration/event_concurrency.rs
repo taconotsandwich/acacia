@@ -93,8 +93,8 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
             );
             scope.with_mut(|world| {
                 let mut state = world.remove_resource::<AudioState>().unwrap();
-                let mut queue = world.resource_mut::<EngineEventQueue>();
-                assert_eq!(state.flush_concurrency_to_engine_queue(&mut queue), 1);
+                let queue = world.resource_mut::<EngineEventQueue>();
+                assert_eq!(state.flush_concurrency_to_engine_queue(queue), 1);
                 world.insert_resource(state);
             });
             let batch = drain_one();
@@ -119,8 +119,8 @@ fn concurrency_notice_polling_works_with_and_without_events_and_embeds_inline_pa
             assert_eq!(kept(1234, |out| play(clip, &other, out)).0, StatusCode::InvalidArgument);
             scope.with_mut(|world| {
                 let mut state = world.remove_resource::<AudioState>().unwrap();
-                let mut queue = world.resource_mut::<EngineEventQueue>();
-                assert_eq!(state.flush_concurrency_to_engine_queue(&mut queue), 1);
+                let queue = world.resource_mut::<EngineEventQueue>();
+                assert_eq!(state.flush_concurrency_to_engine_queue(queue), 1);
                 world.insert_resource(state);
             });
             let batch = drain_one();

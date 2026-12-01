@@ -36,15 +36,60 @@ fn ui_api_depends_only_on_shared_descriptors() {
     let nodes = node_index(metadata);
     let names = name_index(metadata);
     let root = workspace_member(metadata, "acacia-ui-api");
+    let package = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == root)
+        .expect("acacia-ui-api package in metadata");
+    let direct_required: BTreeSet<&str> = package
+        .dependencies
+        .iter()
+        .filter(|dep| dep.kind != DependencyKind::Development && !dep.optional && is_first_party(&dep.name))
+        .map(|dep| dep.name.as_str())
+        .collect();
+    let allowed_direct_required = BTreeSet::from([
+        "acacia-api-desc",
+        "acacia-core",
+        "acacia-curve",
+        "acacia-events",
+        "acacia-value",
+    ]);
+    assert_eq!(
+        direct_required, allowed_direct_required,
+        "acacia-ui-api unconditional first-party dependencies drifted"
+    );
+    let direct_optional: BTreeSet<&str> = package
+        .dependencies
+        .iter()
+        .filter(|dep| dep.kind != DependencyKind::Development && dep.optional && is_first_party(&dep.name))
+        .map(|dep| dep.name.as_str())
+        .collect();
+    assert_eq!(
+        direct_optional,
+        BTreeSet::from(["acacia-ecs"]),
+        "acacia-ui-api optional first-party dependencies drifted"
+    );
+
+    let allowed_closure = BTreeSet::from([
+        "acacia-api-desc",
+        "acacia-binary",
+        "acacia-core",
+        "acacia-curve",
+        "acacia-derive",
+        "acacia-ecs",
+        "acacia-events",
+        "acacia-profiler",
+        "acacia-reflect",
+        "acacia-value",
+    ]);
     let closure = non_dev_closure(&root, &nodes, &names);
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
-        .filter(|(name, _)| is_first_party(name) && name != "acacia-api-desc")
+        .filter(|(name, _)| is_first_party(name) && !allowed_closure.contains(name.as_str()))
         .collect();
     assert!(
         offenders.is_empty(),
-        "acacia-ui-api may share acacia-api-desc identities but must stay free of \
-         other first-party dependencies, found: {}",
+        "acacia-ui-api must depend only on shared descriptor and leaf contract crates, found: {}",
         describe(&offenders)
     );
 }

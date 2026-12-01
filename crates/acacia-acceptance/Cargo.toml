@@ -774,6 +774,7 @@ acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol", "loader"] 
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["native-play"], optional = true }
+acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-inspection = { path = "../acacia-inspection" }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
@@ -827,7 +828,6 @@ acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", optional = true }
 acacia-ui-input = { path = "../acacia-ui-input", optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
-acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-ui-mount = { path = "../acacia-ui-mount", optional = true }
 acacia-ui-editor = { path = "../acacia-ui-editor", optional = true }
 acacia-ui-authoring = { path = "../acacia-ui-authoring", optional = true }

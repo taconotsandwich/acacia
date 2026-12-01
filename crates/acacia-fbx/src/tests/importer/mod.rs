@@ -3,6 +3,7 @@ use acacia_asset::Importer;
 use acacia_core::AssetId;
 #[cfg(feature = "mesh")]
 use acacia_core::AssetState;
+#[cfg(feature = "mesh")]
 use acacia_loader::{AssetLoader, AssetServer, LoadContext};
 use std::fs;
 use std::path::Path;

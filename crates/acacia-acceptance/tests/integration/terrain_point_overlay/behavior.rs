@@ -7,7 +7,7 @@ impl PointEditor {
         let (canvas, source) = self.control(id);
         type_field(&mut self.app, canvas, &source, value);
         if finish.id == UiEventId::Focus {
-            let mut stream = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
+            let stream = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
             stream.begin_frame();
             assert!(stream.push_ui_action(
                 canvas,

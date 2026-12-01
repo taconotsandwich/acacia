@@ -7,6 +7,7 @@ use acacia_editor::recent::{LauncherProjectAction, LauncherService, RecentProjec
 use acacia_editor_protocol::{EditorHostValue, routes::api};
 
 use super::*;
+use acacia_project::toolchain::PROCESS_LOCAL_STARTUP_ENVIRONMENT;
 
 fn isolated_session(temp: &tempfile::TempDir) -> EditorSession {
     crate::initialize_editor_registry();

@@ -22,17 +22,15 @@ const FORBIDDEN_IDENTIFIERS: [&str; 3] = [
 ];
 
 // `acacia_ufbx::ExternalTexture` is a texture-file reference read out of an FBX
-// or OBJ document -- an unrelated type that happens to share wgpu's name. It is
-// used about twenty times across these three crates, so the exemption is the
-// crate rather than a line per use. None of the three depends on `wgpu`,
-// `acacia-gpu`, or `acacia-rhi`, so no wgpu binding type can be constructed
-// inside them; that dependency fact, not the count, is what makes a crate-wide
+// document -- an unrelated type that happens to share wgpu's name. `acacia-ufbx`
+// does not depend on `wgpu`, `acacia-gpu`, or `acacia-rhi`, so no wgpu binding
+// type can be constructed inside it; that dependency fact makes the crate-wide
 // exemption safe. Only the `ExternalTexture*` family is excused here -- the
 // unambiguously wgpu and WGSL spellings below stay forbidden everywhere.
 //
 // A ratchet like .config/source-caps.tsv: a crate that stops using the name must
 // lose its entry, or the gate fails. Keep sorted.
-const UNRELATED_CRATES: [&str; 3] = ["crates/acacia-fbx/", "crates/acacia-obj/", "crates/acacia-ufbx/"];
+const UNRELATED_CRATES: [&str; 1] = ["crates/acacia-ufbx/"];
 
 pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {

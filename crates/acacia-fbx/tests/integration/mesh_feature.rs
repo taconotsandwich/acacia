@@ -109,9 +109,9 @@ fn skinned_skeleton_skin_and_clips() {
     .unwrap();
     assert_eq!(skin.influences.len(), 4);
     let solo = &skin.influences[0];
-    assert!((solo.weights[0] - 1.0).abs() < EPS);
+    assert!((solo.weights()[0] - 1.0).abs() < EPS);
     let shared = &skin.influences[2];
-    assert_eq!([shared.joints[0], shared.joints[1]], [0, 1]);
-    assert!((shared.weights[0] - 0.5).abs() < EPS);
-    assert!((shared.weights[1] - 0.5).abs() < EPS);
+    assert_eq!([shared.joints()[0], shared.joints()[1]], [0, 1]);
+    assert!((shared.weights()[0] - 0.5).abs() < EPS);
+    assert!((shared.weights()[1] - 0.5).abs() < EPS);
 }

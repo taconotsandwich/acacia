@@ -7,12 +7,12 @@ use acacia_shader_groups::{ShaderGroup, ShaderRegistry};
 pub const SHADER_GROUPS: &[ShaderGroup] = &[ShaderGroup {
     name: "acacia-water",
     requires: &[&["acacia-water"]],
-    sets: acacia_water::shader_registry::VARIANT_SETS,
+    sets: acacia_water::shader_registry::variant_sets(),
 }];
 
 pub fn register(registry: &mut ShaderRegistry) {
     registry
         .registries
-        .push(("acacia-water", acacia_water::shader_registry::VARIANT_SETS));
+        .push(("acacia-water", acacia_water::shader_registry::variant_sets()));
     registry.groups.extend_from_slice(SHADER_GROUPS);
 }
