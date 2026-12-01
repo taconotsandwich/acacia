@@ -15,9 +15,9 @@ internal static class Tilemap3DValues
     internal static PropertyValue Get(NodeRef node, string name) => Inspector.GetValue(node, Component, new(name));
     internal static void Set(NodeRef node, string name, PropertyValue value) => Inspector.SetValue(node, Component, new(name), value);
     internal static Vector3 Vector(NodeRef node, string prefix) => new(
-        (float)Get(node, prefix + "X").DoubleValue,
-        (float)Get(node, prefix + "Y").DoubleValue,
-        (float)Get(node, prefix + "Z").DoubleValue);
+        (float)Get(node, prefix + "X").FloatValue,
+        (float)Get(node, prefix + "Y").FloatValue,
+        (float)Get(node, prefix + "Z").FloatValue);
     internal static Tilemap3DTile[] Tiles(AssetId id) => JsonSerializer.Deserialize<Tilemap3DTile[]>(
         EditorApi.Invoke<string>(EditorRoutes.ASSETS_TILESET3D_GET_TILES, EditorApi.Arg("id", id)), Json)!;
 

@@ -10,12 +10,9 @@ const ROOM: &str = "acacia.audio.AudioRoom";
 const SURFACE: &str = "acacia.audio.AudioSurface";
 
 fn holding(component: &str, path: &str, reference: &str) -> Attached {
-    let value = PropertyValue::String {
-        value: reference.to_owned(),
-    };
     Attached {
         component: component.to_owned(),
-        fields: fields([(path, value)]),
+        fields: fields([(path, PropertyValue::string(reference))]),
     }
 }
 

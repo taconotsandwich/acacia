@@ -165,8 +165,11 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("path", "volume".into()),
     );
     assert!(value.is_success());
-    assert_eq!(string_field(value.value.as_ref().unwrap(), "kind"), "Double");
-    assert_eq!(f64_field(value.value.as_ref().unwrap(), "doubleValue"), 1.0);
+    assert_eq!(string_field(value.value.as_ref().unwrap(), "kind"), "Value");
+    assert_eq!(
+        f64_field(object_field_value(value.value.as_ref().unwrap(), "value"), "float"),
+        1.0
+    );
 
     let target_value = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.GetValue")
@@ -224,7 +227,10 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("path", "gain".into())
             .with_argument(
                 "value",
-                object([("kind", "Double".into()), ("doubleValue", EditorHostValue::F64(0.5))]),
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("float", EditorHostValue::F64(0.5))])),
+                ]),
             ),
     );
     assert!(edited.is_success());
@@ -234,7 +240,13 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into()),
     );
-    assert_eq!(f64_field(edited_value.value.as_ref().unwrap(), "doubleValue"), 0.5);
+    assert_eq!(
+        f64_field(
+            object_field_value(edited_value.value.as_ref().unwrap(), "value"),
+            "float"
+        ),
+        0.5
+    );
 
     let reset = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.ResetComponent")
@@ -248,7 +260,13 @@ fn host_routes_typed_inspector_schema_values_and_component_lifecycle() {
             .with_argument("componentType", emitter_ref.clone())
             .with_argument("path", "gain".into()),
     );
-    assert_eq!(f64_field(reset_value.value.as_ref().unwrap(), "doubleValue"), 0.75);
+    assert_eq!(
+        f64_field(
+            object_field_value(reset_value.value.as_ref().unwrap(), "value"),
+            "float"
+        ),
+        0.75
+    );
 
     let context = host.dispatch(
         EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.Inspect")

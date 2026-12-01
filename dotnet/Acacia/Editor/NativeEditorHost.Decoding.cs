@@ -176,24 +176,10 @@ internal static partial class NativeEditorHostWire
         return kind switch
         {
             PropertyValueKind.Null => PropertyValue.Null,
-            PropertyValueKind.Bool => PropertyValue.Bool(RequiredBool(fields, "boolValue")),
-            PropertyValueKind.Int64 => PropertyValue.Int(RequiredI64(fields, "int64Value")),
-            PropertyValueKind.Double => PropertyValue.Float(RequiredFiniteF64(fields, "doubleValue")),
-            PropertyValueKind.String => PropertyValue.String(OptionalString(fields, "textValue") ?? string.Empty),
-            PropertyValueKind.Vector2 => PropertyValue.Vector2(
-                Vector2Value(RequiredValue(fields, "vector2Value"), "vector2Value")),
-            PropertyValueKind.Vector3 => PropertyValue.Vector3(
-                Vector3Value(RequiredValue(fields, "vector3Value"), "vector3Value")),
-            PropertyValueKind.Vector4 => PropertyValue.Vector4(
-                Vector4Value(RequiredValue(fields, "vector4Value"), "vector4Value")),
-            PropertyValueKind.Quaternion => PropertyValue.Quaternion(
-                QuaternionValue(RequiredValue(fields, "quaternionValue"), "quaternionValue")),
-            PropertyValueKind.Color => PropertyValue.Color(
-                ColorValue(RequiredValue(fields, "colorValue"), "colorValue")),
-            PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
-            PropertyValueKind.Asset => PropertyValue.Asset(
-                PropertyAssetReference(RequiredString(fields, "assetValue")),
+            PropertyValueKind.Value => DecodeValue(
+                RequiredValue(fields, "value"),
                 OptionalString(fields, "typeName")),
+            PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
             PropertyValueKind.Enum => PropertyValue.Enum(
                 OptionalString(fields, "textValue") ?? string.Empty,
                 OptionalString(fields, "typeName") ?? string.Empty),
@@ -206,6 +192,47 @@ internal static partial class NativeEditorHostWire
                     StringComparer.Ordinal)),
             _ => throw new InvalidOperationException($"unsupported property value kind '{kind}'"),
         };
+    }
+
+    private static PropertyValue DecodeValue(EditorHostWireValue value, string? typeName)
+    {
+        var fields = value.AsObject();
+        if (fields.Count != 1)
+        {
+            throw new InvalidOperationException("property value object must contain a single shape entry");
+        }
+        var entry = fields.First();
+        return entry.Key switch
+        {
+            "bool" => PropertyValue.Bool(entry.Value.AsBool()),
+            "int" => PropertyValue.Int(entry.Value.AsI64()),
+            "float" => PropertyValue.Float(FiniteF64(entry.Value, "float")),
+            "vec2" => PropertyValue.Vector2(Vector2Value(entry.Value, "vec2")),
+            "vec3" => PropertyValue.Vector3(Vector3Value(entry.Value, "vec3")),
+            "vec4" => PropertyValue.Vector4(Vector4Value(entry.Value, "vec4")),
+            "quat" => PropertyValue.Quaternion(QuaternionValue(entry.Value, "quat")),
+            "color" => PropertyValue.Color(ColorValue(entry.Value, "color")),
+            "length" => DecodeLengthValue(entry.Value),
+            "asset" => PropertyValue.Asset(PropertyAssetReference(entry.Value.AsString()), typeName),
+            "id" => PropertyValue.Id(entry.Value.AsU64()),
+            "string" => PropertyValue.String(entry.Value.AsString()),
+            "list" => PropertyValue.List(
+                entry.Value.AsList().Select(item => DecodeValue(item, null)).ToArray()),
+            _ => throw new InvalidOperationException($"unsupported property value shape '{entry.Key}'"),
+        };
+    }
+
+    private static PropertyValue DecodeLengthValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        double amount = RequiredFiniteF64(fields, "value");
+        string unit = RequiredString(fields, "unit") switch
+        {
+            "px" => "px",
+            "percent" => "percent",
+            var other => throw new InvalidOperationException($"unsupported length unit '{other}'"),
+        };
+        return PropertyValue.Length(amount, unit);
     }
 
     private static ComponentSchema ComponentSchemaValue(EditorHostWireValue value)
@@ -311,11 +338,22 @@ internal static partial class NativeEditorHostWire
         return DataValueReader.NormalizeRotation(new Quaternion(values[0], values[1], values[2], values[3]), name);
     }
 
-    // A colour is three or four channels everywhere; alpha defaults to 1.
     private static Color ColorValue(EditorHostWireValue value, string name)
     {
-        var values = FiniteF32List(value, name, 3, 4);
-        return new Color(values[0], values[1], values[2], values.Length == 4 ? values[3] : 1f);
+        var fields = value.AsObject();
+        return new Color(
+            FiniteF32(RequiredValue(fields, "r"), name),
+            FiniteF32(RequiredValue(fields, "g"), name),
+            FiniteF32(RequiredValue(fields, "b"), name),
+            FiniteF32(RequiredValue(fields, "a"), name));
+    }
+
+    private static double FiniteF64(EditorHostWireValue value, string name)
+    {
+        double number = value.AsF64();
+        return double.IsFinite(number)
+            ? number
+            : throw new InvalidOperationException($"field '{name}' must be a finite number");
     }
 
     private static float[] FiniteF32List(EditorHostWireValue value, string name, int least, int most)
@@ -573,7 +611,10 @@ internal static partial class NativeEditorHostWire
             ? EntityValue(value, entities)
             : null;
 
-    private static AssetId PropertyAssetReference(string value) => value.Length == 0 ? AssetId.Empty : AssetId.Parse(value);
+    private static AssetId PropertyAssetReference(string value) =>
+        value.Length == 0 || (Guid.TryParse(value, out var guid) && guid == Guid.Empty)
+            ? AssetId.Empty
+            : AssetId.Parse(value);
 
     private static NodeRef NodeValue(EditorHostWireValue value) => new(value.AsString());
 

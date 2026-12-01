@@ -60,8 +60,14 @@ fn typed_inspector_edits_in_play_reach_the_frame_the_game_view_shows() {
             .with_argument(
                 "value",
                 EditorHostValue::Object(std::collections::BTreeMap::from([
-                    ("kind".to_string(), "Double".into()),
-                    ("doubleValue".to_string(), EditorHostValue::F64(2.0)),
+                    ("kind".to_string(), "Value".into()),
+                    (
+                        "value".to_string(),
+                        EditorHostValue::Object(std::collections::BTreeMap::from([(
+                            "float".to_string(),
+                            EditorHostValue::F64(2.0),
+                        )])),
+                    ),
                 ])),
             ),
     );

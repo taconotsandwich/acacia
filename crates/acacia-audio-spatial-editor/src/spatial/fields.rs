@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_editor_rs::PropertyValue;
+use acacia_editor_rs::{PropertyValue, value::Value};
 use glam::{Quat, Vec3, Vec4};
 
 use super::handle::FieldValue;
@@ -33,51 +33,43 @@ impl Fields {
     }
 
     pub(crate) fn scalar(&self, path: &str) -> f32 {
-        match self.0.get(path) {
-            Some(PropertyValue::Double { value }) => *value as f32,
-            Some(PropertyValue::Int64 { value }) => *value as f32,
+        match self.0.get(path).and_then(PropertyValue::as_value) {
+            Some(Value::Float(value)) => *value as f32,
+            Some(Value::Int(value)) => *value as f32,
             _ => 0.0,
         }
     }
 
     pub(crate) fn flag(&self, path: &str) -> bool {
-        matches!(self.0.get(path), Some(PropertyValue::Bool { value: true }))
+        self.0.get(path).and_then(PropertyValue::as_bool) == Some(true)
     }
 
     pub(crate) fn text(&self, path: &str) -> &str {
-        match self.0.get(path) {
-            Some(PropertyValue::String { value } | PropertyValue::Enum { value, .. }) => value,
-            _ => "",
-        }
+        self.0.get(path).and_then(PropertyValue::as_str).unwrap_or("")
     }
 
     pub(crate) fn vector(&self, path: &str) -> Vec3 {
-        match self.0.get(path) {
-            Some(PropertyValue::Vector3 { value }) => Vec3::from_array(value.map(|v| v as f32)),
-            _ => Vec3::ZERO,
-        }
+        self.0.get(path).and_then(PropertyValue::as_vec3).unwrap_or(Vec3::ZERO)
     }
 
     /// The vectors of the list at `path`; none for a field that is no list.
     pub(crate) fn vectors(&self, path: &str) -> Vec<Vec3> {
-        let Some(PropertyValue::Array { items }) = self.0.get(path) else {
+        let Some(items) = self.0.get(path).and_then(PropertyValue::as_items) else {
             return Vec::new();
         };
-        let vector = |item: &PropertyValue| match item {
-            PropertyValue::Vector3 { value } => Vec3::from_array(value.map(|v| v as f32)),
-            _ => Vec3::ZERO,
-        };
-        items.iter().map(vector).collect()
+        items.iter().map(|item| item.as_vec3().unwrap_or(Vec3::ZERO)).collect()
     }
 
     /// The unit rotation at `path`; none for a field without a length.
     pub(crate) fn quaternion(&self, path: &str) -> Quat {
-        match self.0.get(path) {
-            Some(PropertyValue::Quaternion { value }) => Vec4::from_array(value.map(|v| v as f32))
-                .try_normalize()
-                .map_or(Quat::IDENTITY, Quat::from_vec4),
-            _ => Quat::IDENTITY,
-        }
+        self.0
+            .get(path)
+            .and_then(PropertyValue::as_quat)
+            .map_or(Quat::IDENTITY, |q| {
+                Vec4::from_array(q.to_array())
+                    .try_normalize()
+                    .map_or(Quat::IDENTITY, Quat::from_vec4)
+            })
     }
 }
 

@@ -146,8 +146,7 @@ pub(crate) fn set_value(node: &str, component: &str, path: &str, value: FieldVal
 
 /// Write one text field, as one undo step.
 pub(crate) fn set_text(node: &str, component: &str, path: &str, text: &str) -> Result<(), String> {
-    let value = PropertyValue::String { value: text.to_owned() };
-    write(node, component, path, value)
+    write(node, component, path, PropertyValue::string(text))
 }
 
 fn write(node: &str, component: &str, path: &str, value: PropertyValue) -> Result<(), String> {

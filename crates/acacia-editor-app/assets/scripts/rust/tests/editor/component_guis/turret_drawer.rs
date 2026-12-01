@@ -1,11 +1,14 @@
-use acacia_editor_rs::{custom_field_drawer, FieldDrawer, FieldHandle, EditorGui, PropertyValue, ui::{UiEventId, UiEventPhase}};
+use acacia_editor_rs::{
+    EditorGui, FieldDrawer, FieldHandle, PropertyValue, custom_field_drawer,
+    ui::{UiEventId, UiEventPhase},
+};
 
 #[derive(Default)]
 struct RangeSlider;
 #[custom_field_drawer("script://GameAssembly/Game.RangeSliderAttribute")]
 impl FieldDrawer for RangeSlider {
     fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
-        if field.path() != "Count" || !field.has_argument("min") || field.get_value()? != (PropertyValue::Int64 { value: 0 }) {
+        if field.path() != "Count" || !field.has_argument("min") || field.get_value()? != PropertyValue::int(0) {
             return Err("The drawer did not receive its field and arguments".into());
         }
         let min = field.argument::<i32>("min")?;
@@ -13,10 +16,14 @@ impl FieldDrawer for RangeSlider {
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", move |_, gui, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                field.set_value(PropertyValue::Int64 { value: min.into() })?;
-                if field.get_value()? != (PropertyValue::Int64 { value: min.into() }) { return Err("The drawer field value did not change".into()); }
+                field.set_value(PropertyValue::int(min.into()))?;
+                if field.get_value()? != PropertyValue::int(min.into()) {
+                    return Err("The drawer field value did not change".into());
+                }
                 let presentation = gui.presentation()?;
-                if let Some(status) = presentation.find_element("turret-status")? { presentation.set_text(status, "fired")?; }
+                if let Some(status) = presentation.find_element("turret-status")? {
+                    presentation.set_text(status, "fired")?;
+                }
             }
             Ok(())
         })

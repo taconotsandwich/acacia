@@ -23,10 +23,10 @@ internal static class ShapePointValues
     private static ShapePoint ReadPoint(PropertyValue value)
     {
         var fields = value.Fields ?? throw new InvalidOperationException("A terrain point must be a table.");
-        Vector2 Vector(string name) => new((float)fields[name + "X"].DoubleValue, (float)fields[name + "Y"].DoubleValue);
+        Vector2 Vector(string name) => new((float)fields[name + "X"].FloatValue, (float)fields[name + "Y"].FloatValue);
         var point = new ShapePoint(Vector("Position"), Vector("LeftTangent"), Vector("RightTangent"),
             DataValueReader.ParseEnum<ShapeTangentMode>(fields["Mode"].TextValue!, "Mode"),
-            (float)fields["Height"].DoubleValue, checked((int)fields["SpriteVariant"].Int64Value),
+            (float)fields["Height"].FloatValue, checked((int)fields["SpriteVariant"].IntValue),
             fields["Corner"].BoolValue);
         _ = point.ToNative();
         return point;

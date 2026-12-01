@@ -77,7 +77,7 @@ public sealed partial class EditorApiSurfaceTests
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetComponentSchemas"] =
             InspectorSchemaListJson();
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.GetValue"] =
-            PropertyValueJson("Double", "doubleValue", "0.75");
+            PropertyValueJson("float", "0.75");
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.Inspect"] =
             InspectorContextJson();
         transport.ResponsesByApi["Acacia.Editor.Inspection.Inspector.SetValue"] = HostSuccessNull();
@@ -91,15 +91,17 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(new PropertyPath("gain"), schemas[0].Properties[0].Path);
 
             var value = Inspector.GetValue(default, component, new PropertyPath("gain"));
-            Assert.Equal(PropertyValueKind.Double, value.Kind);
-            Assert.Equal(0.75, value.DoubleValue);
+            Assert.Equal(PropertyValueKind.Value, value.Kind);
+            Assert.Equal(ValueShape.Float, value.Shape);
+            Assert.Equal(0.75, value.FloatValue);
 
             Inspector.SetValue(default, component, new PropertyPath("gain"), PropertyValue.Float(0.5));
 
             var context = Inspector.Inspect(default(NodeRef));
             Assert.Single(context.Nodes);
             Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
-            Assert.Equal(PropertyValueKind.Double, context.Components[0].Properties[0].Value.Kind);
+            Assert.Equal(PropertyValueKind.Value, context.Components[0].Properties[0].Value.Kind);
+            Assert.Equal(ValueShape.Float, context.Components[0].Properties[0].Value.Shape);
         }
 
         var setRequest = Assert.Single(
@@ -119,7 +121,7 @@ public sealed partial class EditorApiSurfaceTests
                 .GetProperty("path")
                 .GetString());
         Assert.Equal(
-            "Double",
+            "Value",
             arguments
                 .GetProperty("value")
                 .GetProperty("kind")
@@ -128,7 +130,8 @@ public sealed partial class EditorApiSurfaceTests
             0.5,
             arguments
                 .GetProperty("value")
-                .GetProperty("doubleValue")
+                .GetProperty("value")
+                .GetProperty("float")
                 .GetDouble());
     }
 
@@ -146,7 +149,7 @@ public sealed partial class EditorApiSurfaceTests
                   {
                     "kind": "Table",
                     "fields": {
-                      "PositionX": { "kind": "Double", "doubleValue": 1.5 },
+                      "PositionX": { "kind": "Value", "value": { "float": 1.5 } },
                       "Mode": { "kind": "Enum", "textValue": "Broken" }
                     }
                   }
@@ -175,7 +178,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(PropertyValueKind.Array, value.Kind);
             var point = Assert.Single(value.Items!);
             Assert.Equal(PropertyValueKind.Table, point.Kind);
-            Assert.Equal(1.5, point.Fields!["PositionX"].DoubleValue);
+            Assert.Equal(1.5, point.Fields!["PositionX"].FloatValue);
             Assert.Equal("Broken", point.Fields["Mode"].TextValue);
 
             Inspector.SetValue(default, component, new PropertyPath("Points"), points);
@@ -191,8 +194,8 @@ public sealed partial class EditorApiSurfaceTests
         var sentPoint = Assert.Single(sent.GetProperty("items").EnumerateArray());
         Assert.Equal("Table", sentPoint.GetProperty("kind").GetString());
         var sentFields = sentPoint.GetProperty("fields");
-        Assert.Equal(2.0, sentFields.GetProperty("PositionX").GetProperty("doubleValue").GetDouble());
-        Assert.False(sentFields.GetProperty("Corner").GetProperty("boolValue").GetBoolean());
+        Assert.Equal(2.0, sentFields.GetProperty("PositionX").GetProperty("value").GetProperty("float").GetDouble());
+        Assert.False(sentFields.GetProperty("Corner").GetProperty("value").GetProperty("bool").GetBoolean());
     }
 
     [Fact]

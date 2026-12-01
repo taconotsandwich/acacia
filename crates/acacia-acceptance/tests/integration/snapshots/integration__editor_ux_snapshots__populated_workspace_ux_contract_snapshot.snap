@@ -54,8 +54,10 @@ expression: value
                 "typeName": "bool"
               },
               "value": {
-                "boolValue": true,
-                "kind": "Bool"
+                "kind": "Value",
+                "value": {
+                  "bool": true
+                }
               }
             },
             {
@@ -111,8 +113,10 @@ expression: value
                 "typeName": "f32"
               },
               "value": {
-                "doubleValue": 0.42,
-                "kind": "Double"
+                "kind": "Value",
+                "value": {
+                  "float": 0.42
+                }
               }
             },
             {
@@ -133,12 +137,14 @@ expression: value
                 "typeName": "Vector3"
               },
               "value": {
-                "kind": "Vector3",
-                "vector3Value": [
-                  0.0,
-                  1.0,
-                  0.0
-                ]
+                "kind": "Value",
+                "value": {
+                  "vec3": [
+                    0.0,
+                    1.0,
+                    0.0
+                  ]
+                }
               }
             },
             {
@@ -181,9 +187,11 @@ expression: value
                 "typeName": "acacia.asset.Texture"
               },
               "value": {
-                "assetValue": "",
-                "kind": "Asset",
-                "typeName": "acacia.asset.Texture"
+                "kind": "Value",
+                "typeName": "acacia.asset.Texture",
+                "value": {
+                  "asset": "$UUID1"
+                }
               }
             }
           ],
@@ -298,7 +306,7 @@ expression: value
         }
       ],
       "nodes": [
-        "$UUID1"
+        "$UUID2"
       ],
       "scripts": []
     }
@@ -312,7 +320,7 @@ expression: value
       "areScriptsDirty": false,
       "assets": [
         {
-          "id": "$UUID2",
+          "id": "$UUID3",
           "labels": [
             "dogfood",
             "ui"
@@ -364,12 +372,12 @@ expression: value
         },
         {
           "level": "Info",
-          "message": "Set labels for asset $UUID2",
+          "message": "Set labels for asset $UUID3",
           "source": "command"
         },
         {
           "level": "Info",
-          "message": "Updated labels for asset $UUID2",
+          "message": "Updated labels for asset $UUID3",
           "source": "assets"
         }
       ],
@@ -386,7 +394,7 @@ expression: value
           "group": "Node",
           "isScript": false,
           "name": "Id",
-          "value": "$UUID1"
+          "value": "$UUID2"
         },
         {
           "arrayIndex": -1,
@@ -398,7 +406,7 @@ expression: value
           "group": "Node",
           "isScript": false,
           "name": "Parent",
-          "value": "$UUID3"
+          "value": "$UUID4"
         },
         {
           "arrayIndex": -1,
@@ -527,7 +535,7 @@ expression: value
       ],
       "inspectorLocked": false,
       "inspectorSelectionCount": 1,
-      "inspectorTargetId": "$UUID1",
+      "inspectorTargetId": "$UUID2",
       "inspectorTargetType": "node",
       "isAssetRegistryDirty": true,
       "isProjectDirty": true,
@@ -539,7 +547,7 @@ expression: value
           "children": [],
           "isActive": true,
           "name": "Root",
-          "node": "$UUID3",
+          "node": "$UUID4",
           "parent": null,
           "siblingIndex": 0
         },
@@ -547,24 +555,24 @@ expression: value
           "children": [],
           "isActive": true,
           "name": "Camera",
-          "node": "$UUID4",
-          "parent": "$UUID3",
+          "node": "$UUID5",
+          "parent": "$UUID4",
           "siblingIndex": 0
         },
         {
           "children": [],
           "isActive": true,
           "name": "Directional Light",
-          "node": "$UUID5",
-          "parent": "$UUID3",
+          "node": "$UUID6",
+          "parent": "$UUID4",
           "siblingIndex": 0
         },
         {
           "children": [],
           "isActive": true,
           "name": "Editor Dogfood Actor",
-          "node": "$UUID1",
-          "parent": "$UUID3",
+          "node": "$UUID2",
+          "parent": "$UUID4",
           "siblingIndex": 1
         }
       ],
@@ -572,12 +580,12 @@ expression: value
       "projectPath": "$PROJECT",
       "redoLabel": "",
       "selectedAssetId": "",
-      "selectedNodeId": "$UUID1",
+      "selectedNodeId": "$UUID2",
       "selectedNodeName": "Editor Dogfood Actor",
       "selectedNodePosition": "1, 2, 3",
       "selectedNodeRotation": "0, 0, 0, 1",
       "selectedNodeScale": "1, 1, 1",
-      "undoLabel": "Set labels for asset $UUID2",
+      "undoLabel": "Set labels for asset $UUID3",
       "viewportStatus": "Edited Editor Dogfood Actor UxActor."
     }
   }

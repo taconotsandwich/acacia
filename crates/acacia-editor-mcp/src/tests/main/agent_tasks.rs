@@ -103,7 +103,7 @@ async fn brightness(client: &mut McpClient, node: &str) -> f64 {
     )
     .await
     .unwrap();
-    value["doubleValue"]
+    value["value"]["float"]
         .as_f64()
         .unwrap_or_else(|| panic!("brightness is not a number: {value}"))
 }
@@ -165,7 +165,7 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
         api::INSPECTION_INSPECTOR_SET_VALUE,
         json!({
             "node": lamp, "componentType": LAMP, "path": "brightness",
-            "value": { "kind": "Double", "doubleValue": 0.25 }
+            "value": { "kind": "Value", "value": { "float": 0.25 } }
         }),
     )
     .await
@@ -258,7 +258,7 @@ async fn an_agents_failed_calls_leave_the_world_as_it_was() {
             api::INSPECTION_INSPECTOR_SET_VALUE,
             json!({
                 "node": lamp, "componentType": LAMP, "path": "brightness",
-                "value": { "kind": "Double", "doubleValue": "bright" }
+                "value": { "kind": "Value", "value": { "float": "bright" } }
             })
         )
         .await

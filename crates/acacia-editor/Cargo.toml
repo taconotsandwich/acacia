@@ -25,6 +25,7 @@ acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
+acacia-value = { path = "../acacia-value" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }

@@ -1,11 +1,14 @@
 use std::collections::BTreeMap;
 
 use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType};
-use acacia_node::SerializedReferenceTable;
-
-use crate::host::{object_bool_field, object_f64_field, object_i64_field, object_string_field};
-use crate::state::{EditorStateError, format_component_json, format_component_value, parse_component_field_value};
+use acacia_core::{AssetId, Color};
 use acacia_editor_protocol::EditorHostValue;
+use acacia_node::SerializedReferenceTable;
+use acacia_value::Value;
+use glam::{Quat, Vec2, Vec3, Vec4};
+
+use crate::host::object_string_field;
+use crate::state::{EditorStateError, format_component_json, format_component_value, parse_component_field_value};
 
 pub(in crate::host::routes::inspection) fn property_value_for_field(
     ty: &FieldType,
@@ -25,56 +28,27 @@ fn property_value_from_toml(
     refs: Option<&SerializedReferenceTable>,
 ) -> EditorHostValue {
     match ty {
-        FieldType::Bool => property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into()),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_scalar_value(
-            "Int64",
-            "int64Value",
-            EditorHostValue::I64(value.as_integer().unwrap_or(0)),
-        ),
-        FieldType::F32 | FieldType::F64 => property_scalar_value(
-            "Double",
-            "doubleValue",
-            EditorHostValue::F64(toml_number(value).unwrap_or(0.0)),
-        ),
-        FieldType::String => property_text_value("String", value.as_str().unwrap_or_default()),
-        FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", toml_number_list(value, 2)),
-        FieldType::Vec3 => property_vector_value("Vector3", "vector3Value", toml_number_list(value, 3)),
-        FieldType::Vec4 => property_vector_value("Vector4", "vector4Value", toml_number_list(value, 4)),
-        FieldType::Quat => property_vector_value(
-            "Quaternion",
-            "quaternionValue",
-            Some(toml_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
-        ),
-        FieldType::Color => property_vector_value(
-            "Color",
-            "colorValue",
-            Some(toml_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
-        ),
-        FieldType::Enum { .. } => property_text_value("Enum", &format_component_value(ty, value)),
-        FieldType::AssetRef { asset_type } => {
-            let mut fields = property_value_fields("Asset");
-            fields.insert(
-                "assetValue".to_string(),
-                asset_reference_text(value.as_str().unwrap_or_default())
-                    .to_string()
-                    .into(),
-            );
-            fields.insert(
-                "typeName".to_string(),
-                asset_type
-                    .as_ref()
-                    .map(|asset_type| asset_type.key.as_str().to_string().into())
-                    .unwrap_or(EditorHostValue::Null),
-            );
-            EditorHostValue::Object(fields)
+        FieldType::Bool => property_canonical_value(Value::Bool(value.as_bool().unwrap_or(false)), None),
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
+            property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None)
         }
-        FieldType::EntityRef => property_scalar_value(
-            "Node",
-            "nodeValue",
-            value.as_str().unwrap_or_default().to_string().into(),
+        FieldType::F32 | FieldType::F64 => {
+            property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None)
+        }
+        FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
+        FieldType::Vec2 => property_canonical_value(Value::Vec2(toml_vec2(value).unwrap_or(Vec2::ZERO)), None),
+        FieldType::Vec3 => property_canonical_value(Value::Vec3(toml_vec3(value).unwrap_or(Vec3::ZERO)), None),
+        FieldType::Vec4 => property_canonical_value(Value::Vec4(toml_vec4(value).unwrap_or(Vec4::ZERO)), None),
+        FieldType::Quat => property_canonical_value(Value::Quat(toml_quat(value).unwrap_or(Quat::IDENTITY)), None),
+        FieldType::Color => property_canonical_value(Value::Color(toml_color(value).unwrap_or(Color::BLACK)), None),
+        FieldType::Enum { .. } => property_enum_value(&format_component_value(ty, value)),
+        FieldType::AssetRef { asset_type } => property_canonical_value(
+            Value::Asset(parse_asset_reference(value.as_str().unwrap_or_default())),
+            asset_type.as_ref().map(|asset_type| asset_type.key.as_str()),
         ),
+        FieldType::EntityRef => property_node_value(value.as_str().unwrap_or_default(), None),
         FieldType::ComponentRef { component_type } => {
-            property_component_ref_value(value.as_str().unwrap_or_default(), component_type.key.as_str())
+            property_node_value(value.as_str().unwrap_or_default(), Some(component_type.key.as_str()))
         }
         FieldType::Reference { contract } => {
             let reference_id = value
@@ -113,64 +87,39 @@ fn property_value_from_toml(
 
 fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> EditorHostValue {
     match ty {
-        FieldType::Bool => property_scalar_value("Bool", "boolValue", value.as_bool().unwrap_or(false).into()),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_scalar_value(
-            "Int64",
-            "int64Value",
-            EditorHostValue::I64(
+        FieldType::Bool => property_canonical_value(Value::Bool(value.as_bool().unwrap_or(false)), None),
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_canonical_value(
+            Value::Int(
                 value
                     .as_i64()
                     .unwrap_or_else(|| value.as_u64().and_then(|value| i64::try_from(value).ok()).unwrap_or(0)),
             ),
+            None,
         ),
-        FieldType::F32 | FieldType::F64 => property_scalar_value(
-            "Double",
-            "doubleValue",
-            EditorHostValue::F64(value.as_f64().unwrap_or(0.0)),
+        FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(value.as_f64().unwrap_or(0.0)), None),
+        FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
+        FieldType::Vec2 => property_canonical_value(Value::Vec2(json_vec2(value).unwrap_or(Vec2::ZERO)), None),
+        FieldType::Vec3 => property_canonical_value(Value::Vec3(json_vec3(value).unwrap_or(Vec3::ZERO)), None),
+        FieldType::Vec4 => property_canonical_value(Value::Vec4(json_vec4(value).unwrap_or(Vec4::ZERO)), None),
+        FieldType::Quat => property_canonical_value(Value::Quat(json_quat(value).unwrap_or(Quat::IDENTITY)), None),
+        FieldType::Color => property_canonical_value(Value::Color(json_color(value).unwrap_or(Color::BLACK)), None),
+        FieldType::Enum { .. } => property_enum_value(&format_component_json(ty, value)),
+        FieldType::AssetRef { asset_type } => property_canonical_value(
+            Value::Asset(parse_asset_reference(value.as_str().unwrap_or_default())),
+            asset_type.as_ref().map(|asset_type| asset_type.key.as_str()),
         ),
-        FieldType::String => property_text_value("String", value.as_str().unwrap_or_default()),
-        FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", json_number_list(value, 2)),
-        FieldType::Vec3 => property_vector_value("Vector3", "vector3Value", json_number_list(value, 3)),
-        FieldType::Vec4 => property_vector_value("Vector4", "vector4Value", json_number_list(value, 4)),
-        FieldType::Quat => property_vector_value(
-            "Quaternion",
-            "quaternionValue",
-            Some(json_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
-        ),
-        FieldType::Color => property_vector_value(
-            "Color",
-            "colorValue",
-            Some(json_number_list(value, 4).unwrap_or_else(|| vec![0.0, 0.0, 0.0, 1.0])),
-        ),
-        FieldType::Enum { .. } => property_text_value("Enum", &format_component_json(ty, value)),
-        FieldType::AssetRef { asset_type } => {
-            let mut fields = property_value_fields("Asset");
-            fields.insert(
-                "assetValue".to_string(),
-                asset_reference_text(value.as_str().unwrap_or_default())
-                    .to_string()
-                    .into(),
-            );
-            fields.insert(
-                "typeName".to_string(),
-                asset_type
-                    .as_ref()
-                    .map(|asset_type| asset_type.key.as_str().to_string().into())
-                    .unwrap_or(EditorHostValue::Null),
-            );
-            EditorHostValue::Object(fields)
-        }
-        FieldType::EntityRef => property_scalar_value(
-            "Node",
-            "nodeValue",
-            value.as_str().unwrap_or_default().to_string().into(),
-        ),
+        FieldType::EntityRef => property_node_value(value.as_str().unwrap_or_default(), None),
         FieldType::ComponentRef { component_type } => {
-            property_component_ref_value(value.as_str().unwrap_or_default(), component_type.key.as_str())
+            property_node_value(value.as_str().unwrap_or_default(), Some(component_type.key.as_str()))
         }
-        FieldType::Reference { contract } => {
-            property_reference_value(value.as_u64().unwrap_or(0), None, &contract.declared_type)
-        }
+        FieldType::Reference { contract } => property_reference_value(
+            value
+                .as_u64()
+                .or_else(|| value.as_i64().and_then(|value| u64::try_from(value).ok()))
+                .unwrap_or(0),
+            None,
+            &contract.declared_type,
+        ),
         FieldType::Array { element } => property_array_value(
             value
                 .as_array()
@@ -192,34 +141,26 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
 
 fn property_default_value(ty: &FieldType) -> EditorHostValue {
     match ty {
-        FieldType::Bool => property_scalar_value("Bool", "boolValue", false.into()),
+        FieldType::Bool => property_canonical_value(Value::Bool(false), None),
         FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            property_scalar_value("Int64", "int64Value", EditorHostValue::I64(0))
+            property_canonical_value(Value::Int(0), None)
         }
-        FieldType::F32 | FieldType::F64 => property_scalar_value("Double", "doubleValue", EditorHostValue::F64(0.0)),
-        FieldType::String => property_text_value("String", ""),
-        FieldType::Vec2 => property_vector_value("Vector2", "vector2Value", Some(vec![0.0, 0.0])),
-        FieldType::Vec3 => property_vector_value("Vector3", "vector3Value", Some(vec![0.0, 0.0, 0.0])),
-        FieldType::Vec4 => property_vector_value("Vector4", "vector4Value", Some(vec![0.0, 0.0, 0.0, 0.0])),
-        FieldType::Quat => property_vector_value("Quaternion", "quaternionValue", Some(vec![0.0, 0.0, 0.0, 1.0])),
-        FieldType::Color => property_vector_value("Color", "colorValue", Some(vec![0.0, 0.0, 0.0, 1.0])),
+        FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(0.0), None),
+        FieldType::Vec2 => property_canonical_value(Value::Vec2(Vec2::ZERO), None),
+        FieldType::Vec3 => property_canonical_value(Value::Vec3(Vec3::ZERO), None),
+        FieldType::Vec4 => property_canonical_value(Value::Vec4(Vec4::ZERO), None),
+        FieldType::Quat => property_canonical_value(Value::Quat(Quat::IDENTITY), None),
+        FieldType::Color => property_canonical_value(Value::Color(Color::BLACK), None),
+        FieldType::String => property_canonical_value(Value::String(String::new()), None),
         FieldType::Enum { variants, .. } => {
-            property_text_value("Enum", variants.first().map(String::as_str).unwrap_or_default())
+            property_enum_value(variants.first().map(String::as_str).unwrap_or_default())
         }
-        FieldType::AssetRef { asset_type } => {
-            let mut fields = property_value_fields("Asset");
-            fields.insert("assetValue".to_string(), String::new().into());
-            fields.insert(
-                "typeName".to_string(),
-                asset_type
-                    .as_ref()
-                    .map(|asset_type| asset_type.key.as_str().to_string().into())
-                    .unwrap_or(EditorHostValue::Null),
-            );
-            EditorHostValue::Object(fields)
-        }
-        FieldType::EntityRef => property_scalar_value("Node", "nodeValue", String::new().into()),
-        FieldType::ComponentRef { component_type } => property_component_ref_value("", component_type.key.as_str()),
+        FieldType::AssetRef { asset_type } => property_canonical_value(
+            Value::Asset(AssetId::NIL),
+            asset_type.as_ref().map(|asset_type| asset_type.key.as_str()),
+        ),
+        FieldType::EntityRef => property_node_value("", None),
+        FieldType::ComponentRef { component_type } => property_node_value("", Some(component_type.key.as_str())),
         FieldType::Reference { contract } => property_reference_value(0, None, &contract.declared_type),
         FieldType::Array { .. } => property_array_value(Vec::new()),
         FieldType::Table { fields } => property_table_value(fields, |field| {
@@ -227,6 +168,55 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         }),
         FieldType::Bytes | FieldType::Custom { .. } => property_null_value(),
     }
+}
+
+fn f32_list(values: &[f32]) -> EditorHostValue {
+    EditorHostValue::List(values.iter().map(|v| EditorHostValue::F64(f64::from(*v))).collect())
+}
+
+fn encode_canonical_value(value: &Value) -> EditorHostValue {
+    let (key, payload) = match value {
+        Value::Bool(v) => ("bool", EditorHostValue::Bool(*v)),
+        Value::Int(v) => ("int", EditorHostValue::I64(*v)),
+        Value::Float(v) => ("float", EditorHostValue::F64(*v)),
+        Value::Vec2(v) => ("vec2", f32_list(&v.to_array())),
+        Value::Vec3(v) => ("vec3", f32_list(&v.to_array())),
+        Value::Vec4(v) => ("vec4", f32_list(&v.to_array())),
+        Value::Quat(q) => ("quat", f32_list(&q.to_array())),
+        Value::Color(c) => (
+            "color",
+            EditorHostValue::Object(BTreeMap::from([
+                ("r".to_string(), EditorHostValue::F64(f64::from(c.r))),
+                ("g".to_string(), EditorHostValue::F64(f64::from(c.g))),
+                ("b".to_string(), EditorHostValue::F64(f64::from(c.b))),
+                ("a".to_string(), EditorHostValue::F64(f64::from(c.a))),
+            ])),
+        ),
+        Value::Length(l) => (
+            "length",
+            EditorHostValue::Object(BTreeMap::from([
+                ("value".to_string(), EditorHostValue::F64(f64::from(l.value))),
+                ("unit".to_string(), EditorHostValue::String(l.unit.as_str().to_string())),
+            ])),
+        ),
+        Value::Asset(id) => ("asset", EditorHostValue::String(id.to_string())),
+        Value::Id(id) => ("id", EditorHostValue::U64(*id)),
+        Value::String(text) => ("string", EditorHostValue::String(text.clone())),
+        Value::List(items) => (
+            "list",
+            EditorHostValue::List(items.iter().map(encode_canonical_value).collect()),
+        ),
+    };
+    EditorHostValue::Object(BTreeMap::from([(key.to_string(), payload)]))
+}
+
+fn property_canonical_value(value: Value, type_name: Option<&str>) -> EditorHostValue {
+    let mut fields = property_value_fields("Value");
+    fields.insert("value".to_string(), encode_canonical_value(&value));
+    if let Some(type_name) = type_name {
+        fields.insert("typeName".to_string(), type_name.to_string().into());
+    }
+    EditorHostValue::Object(fields)
 }
 
 fn property_value_fields(kind: &'static str) -> BTreeMap<String, EditorHostValue> {
@@ -255,22 +245,18 @@ fn property_table_value(
     EditorHostValue::Object(value)
 }
 
-fn property_scalar_value(kind: &'static str, field: &'static str, value: EditorHostValue) -> EditorHostValue {
-    let mut fields = property_value_fields(kind);
-    fields.insert(field.to_string(), value);
-    EditorHostValue::Object(fields)
-}
-
-fn property_text_value(kind: &'static str, value: &str) -> EditorHostValue {
-    let mut fields = property_value_fields(kind);
+fn property_enum_value(value: &str) -> EditorHostValue {
+    let mut fields = property_value_fields("Enum");
     fields.insert("textValue".to_string(), value.to_string().into());
     EditorHostValue::Object(fields)
 }
 
-fn property_component_ref_value(value: &str, component_type: &str) -> EditorHostValue {
+fn property_node_value(value: &str, type_name: Option<&str>) -> EditorHostValue {
     let mut fields = property_value_fields("Node");
     fields.insert("nodeValue".to_string(), value.to_string().into());
-    fields.insert("typeName".to_string(), component_type.to_string().into());
+    if let Some(type_name) = type_name {
+        fields.insert("typeName".to_string(), type_name.to_string().into());
+    }
     EditorHostValue::Object(fields)
 }
 
@@ -311,21 +297,8 @@ pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
     Ok((type_id != 0).then_some(type_id))
 }
 
-fn asset_reference_text(value: &str) -> &str {
-    if value
-        .parse::<acacia_core::AssetId>()
-        .is_ok_and(|id| id == acacia_core::AssetId::NIL)
-    {
-        ""
-    } else {
-        value
-    }
-}
-
-fn property_vector_value(kind: &'static str, field: &'static str, values: Option<Vec<f64>>) -> EditorHostValue {
-    let mut fields = property_value_fields(kind);
-    fields.insert(field.to_string(), f64_values(values.unwrap_or_default()));
-    EditorHostValue::Object(fields)
+fn parse_asset_reference(value: &str) -> AssetId {
+    value.parse::<AssetId>().unwrap_or(AssetId::NIL)
 }
 
 fn toml_number(value: &acacia_binary::Value) -> Option<f64> {
@@ -336,23 +309,78 @@ fn toml_number(value: &acacia_binary::Value) -> Option<f64> {
     }
 }
 
-fn toml_number_list(value: &acacia_binary::Value, expected_len: usize) -> Option<Vec<f64>> {
+fn toml_number_list(value: &acacia_binary::Value, least: usize, most: usize) -> Option<Vec<f32>> {
     let acacia_binary::Value::Array(values) = value else {
         return None;
     };
-    let numbers = values.iter().map(toml_number).collect::<Option<Vec<_>>>()?;
-    (numbers.len() == expected_len).then_some(numbers)
+    if !(least..=most).contains(&values.len()) {
+        return None;
+    }
+    values.iter().map(toml_number).map(|n| n.map(|v| v as f32)).collect()
 }
 
-fn json_number_list(value: &serde_json::Value, expected_len: usize) -> Option<Vec<f64>> {
+fn json_number_list(value: &serde_json::Value, least: usize, most: usize) -> Option<Vec<f32>> {
     let serde_json::Value::Array(values) = value else {
         return None;
     };
-    let numbers = values
+    if !(least..=most).contains(&values.len()) {
+        return None;
+    }
+    values
         .iter()
         .map(serde_json::Value::as_f64)
-        .collect::<Option<Vec<_>>>()?;
-    (numbers.len() == expected_len).then_some(numbers)
+        .map(|n| n.map(|v| v as f32))
+        .collect()
+}
+
+fn toml_vec2(value: &acacia_binary::Value) -> Option<Vec2> {
+    let v = toml_number_list(value, 2, 2)?;
+    Some(Vec2::new(v[0], v[1]))
+}
+
+fn toml_vec3(value: &acacia_binary::Value) -> Option<Vec3> {
+    let v = toml_number_list(value, 3, 3)?;
+    Some(Vec3::new(v[0], v[1], v[2]))
+}
+
+fn toml_vec4(value: &acacia_binary::Value) -> Option<Vec4> {
+    let v = toml_number_list(value, 4, 4)?;
+    Some(Vec4::new(v[0], v[1], v[2], v[3]))
+}
+
+fn toml_quat(value: &acacia_binary::Value) -> Option<Quat> {
+    let v = toml_number_list(value, 4, 4)?;
+    Some(Quat::from_xyzw(v[0], v[1], v[2], v[3]))
+}
+
+fn toml_color(value: &acacia_binary::Value) -> Option<Color> {
+    let v = toml_number_list(value, 3, 4)?;
+    Some(Color::new(v[0], v[1], v[2], *v.get(3).unwrap_or(&1.0)))
+}
+
+fn json_vec2(value: &serde_json::Value) -> Option<Vec2> {
+    let v = json_number_list(value, 2, 2)?;
+    Some(Vec2::new(v[0], v[1]))
+}
+
+fn json_vec3(value: &serde_json::Value) -> Option<Vec3> {
+    let v = json_number_list(value, 3, 3)?;
+    Some(Vec3::new(v[0], v[1], v[2]))
+}
+
+fn json_vec4(value: &serde_json::Value) -> Option<Vec4> {
+    let v = json_number_list(value, 4, 4)?;
+    Some(Vec4::new(v[0], v[1], v[2], v[3]))
+}
+
+fn json_quat(value: &serde_json::Value) -> Option<Quat> {
+    let v = json_number_list(value, 4, 4)?;
+    Some(Quat::from_xyzw(v[0], v[1], v[2], v[3]))
+}
+
+fn json_color(value: &serde_json::Value) -> Option<Color> {
+    let v = json_number_list(value, 3, 4)?;
+    Some(Color::new(v[0], v[1], v[2], *v.get(3).unwrap_or(&1.0)))
 }
 
 pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
@@ -369,26 +397,15 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
                 .ok_or_else(|| "Property value object requires field 'kind'.".to_string())?;
             match kind.as_str() {
                 "Null" => Ok(String::new()),
-                "Bool" => object_bool_field(fields, "boolValue")
-                    .map(|value| value.to_string())
-                    .ok_or_else(|| "Bool property value requires 'boolValue'.".to_string()),
-                "Int64" => object_i64_field(fields, "int64Value")
-                    .map(|value| value.to_string())
-                    .ok_or_else(|| "Int64 property value requires 'int64Value'.".to_string()),
-                "Double" => object_f64_field(fields, "doubleValue")
-                    .map(|value| value.to_string())
-                    .ok_or_else(|| "Double property value requires 'doubleValue'.".to_string()),
-                "String" | "Enum" => object_string_field(fields, "textValue")
-                    .ok_or_else(|| format!("{kind} property value requires 'textValue'.")),
-                "Vector2" => vector_edit_string(fields, "vector2Value", 2),
-                "Vector3" => vector_edit_string(fields, "vector3Value", 3),
-                "Vector4" => vector_edit_string(fields, "vector4Value", 4),
-                "Quaternion" => vector_edit_string(fields, "quaternionValue", 4),
-                "Color" => vector_edit_string(fields, "colorValue", 4),
+                "Value" => canonical_value_to_edit_string(
+                    fields
+                        .get("value")
+                        .ok_or_else(|| "Value property value requires 'value'.".to_string())?,
+                ),
+                "Enum" => object_string_field(fields, "textValue")
+                    .ok_or_else(|| "Enum property value requires 'textValue'.".to_string()),
                 "Node" => object_string_field(fields, "nodeValue")
                     .ok_or_else(|| "Node property value requires 'nodeValue'.".to_string()),
-                "Asset" => object_string_field(fields, "assetValue")
-                    .ok_or_else(|| "Asset property value requires 'assetValue'.".to_string()),
                 "Reference" => Err(
                     "Reference field edits require a RID/reference-table operation and are not supported yet."
                         .to_string(),
@@ -400,33 +417,31 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
     }
 }
 
-fn vector_edit_string(
-    fields: &BTreeMap<String, EditorHostValue>,
-    name: &str,
-    expected_len: usize,
-) -> Result<String, String> {
-    let Some(EditorHostValue::List(values)) = fields.get(name) else {
-        return Err(format!("Vector property value requires '{name}'."));
-    };
-    if values.len() != expected_len {
-        return Err(format!(
-            "Vector property value '{name}' requires {expected_len} numbers."
-        ));
+fn canonical_value_to_edit_string(raw: &EditorHostValue) -> Result<String, String> {
+    let json = serde_json::to_value(raw).map_err(|err| format!("Invalid property value payload: {err}"))?;
+    let parsed: Value = serde_json::from_value(json).map_err(|err| format!("Invalid property value payload: {err}"))?;
+    if !parsed.is_finite() {
+        return Err("Property value numbers must be finite.".to_string());
     }
-    values
-        .iter()
-        .map(|value| {
-            value
-                .as_f64()
-                .map(|value| value.to_string())
-                .ok_or_else(|| format!("Vector property value '{name}' contains a non-number."))
-        })
-        .collect::<Result<Vec<_>, _>>()
-        .map(|values| values.join(" "))
-}
-
-fn f64_values(values: Vec<f64>) -> EditorHostValue {
-    EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
+    match parsed {
+        Value::Bool(value) => Ok(value.to_string()),
+        Value::Int(value) => Ok(value.to_string()),
+        Value::Float(value) => Ok(value.to_string()),
+        Value::Vec2(v) => Ok(format!("{} {}", v.x, v.y)),
+        Value::Vec3(v) => Ok(format!("{} {} {}", v.x, v.y, v.z)),
+        Value::Vec4(v) => Ok(format!("{} {} {} {}", v.x, v.y, v.z, v.w)),
+        Value::Quat(q) => Ok(format!("{} {} {} {}", q.x, q.y, q.z, q.w)),
+        Value::Color(c) => Ok(format!("{} {} {} {}", c.r, c.g, c.b, c.a)),
+        Value::Length(length) => Ok(length.value.to_string()),
+        Value::Asset(id) => Ok(if id == AssetId::NIL {
+            String::new()
+        } else {
+            id.to_string()
+        }),
+        Value::Id(id) => Ok(id.to_string()),
+        Value::String(text) => Ok(text),
+        Value::List(_) => Err("List property values require an Array property value.".to_string()),
+    }
 }
 
 /// Whether a property value carries structure (an array or a table), which

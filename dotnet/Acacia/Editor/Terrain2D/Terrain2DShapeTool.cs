@@ -86,7 +86,7 @@ public sealed partial class Terrain2DShapeTool : EditorTool
             return;
         points = ShapePointValues.Read(target);
         open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
-        detail = checked((int)ShapePointValues.Get(target, "SplineDetail").Int64Value);
+        detail = checked((int)ShapePointValues.Get(target, "SplineDetail").IntValue);
         var transform = EditorApi.Invoke<NodePose2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D,
             EditorApi.Arg("node", target), EditorApi.Arg("worldSpace", true));
         localToWorld = Matrix3x2.CreateScale(transform.Scale) *

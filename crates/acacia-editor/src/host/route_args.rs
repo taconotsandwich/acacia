@@ -172,14 +172,6 @@ pub(crate) fn object_bool_field(fields: &BTreeMap<String, EditorHostValue>, name
     fields.get(name).and_then(EditorHostValue::as_bool)
 }
 
-pub(crate) fn object_i64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<i64> {
-    fields.get(name).and_then(EditorHostValue::as_i64)
-}
-
-pub(crate) fn object_f64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<f64> {
-    fields.get(name).and_then(EditorHostValue::as_f64)
-}
-
 pub(crate) fn object_field(value: &EditorHostValue) -> Option<&BTreeMap<String, EditorHostValue>> {
     match value {
         EditorHostValue::Object(fields) => Some(fields),
