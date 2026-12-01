@@ -27,8 +27,8 @@ public class FfiBoundaryBenchmarks
             Bits = 0x0000000100001000UL + (sampleSeed & 0x0fffUL),
         };
         _transform.Position.X = 1f + (sampleSeed & 0xffUL) / 256f;
-        Profiler.FfiMetricsEnabled = false;
-        Profiler.ResetFfiMetrics();
+        FfiCallProfiler.SetEnabled(false);
+        FfiCallProfiler.Reset();
         TransformFrameCache.Discard();
     }
 
@@ -47,12 +47,12 @@ public class FfiBoundaryBenchmarks
     }
 
     [Benchmark(Description = "scripting-cs.profiler.record-and-capture")]
-    public IReadOnlyList<FfiCallMetric> EnabledProfilerRecordAndCapture()
+    public int EnabledProfilerRecordAndCapture()
     {
-        Profiler.FfiMetricsEnabled = true;
+        FfiCallProfiler.SetEnabled(true);
         long start = FfiCallProfiler.GetTimestamp();
         FfiCallProfiler.Record(_profileCategory, FfiCallMode.SnapshotRead, "bench_call", start);
-        return Profiler.CaptureFfiMetrics(reset: true);
+        return FfiCallProfiler.Capture(reset: true).Count;
     }
 
     [Benchmark(Description = "scripting-cs.transform-cache.queue-and-read")]

@@ -1,130 +1,134 @@
+use std::time::Duration;
+
 use super::*;
-use crate::data::PhaseTimings;
+use crate::config::ProfilerTarget;
+use crate::data::{CounterRecord, GaugeRecord, GpuPassTiming, PhaseTimings, ProfilerFrame, SpanRecord, SystemTiming};
 
 #[test]
 fn snapshot_serialization_roundtrip() {
     let snapshot = ProfilerSnapshot {
+        target: ProfilerTarget::EditorViewport,
         summaries: vec![
-            FrameSummary {
-                frame_number: 0,
-                total_us: 16000.0,
-            },
-            FrameSummary {
+            ProfilerFrameSummary {
                 frame_number: 1,
-                total_us: 17000.0,
+                total_us: 1000.0,
+            },
+            ProfilerFrameSummary {
+                frame_number: 2,
+                total_us: 2000.0,
             },
         ],
-        selected_detail: Some(FrameDetail {
-            frame_number: 1,
-            total_us: 17000.0,
-            phases: PhaseTimings {
-                early_update: dur_us(100.0),
-                fixed_update: dur_us(200.0),
-                update: dur_us(5000.0),
-                late_update: dur_us(300.0),
-                pre_render: dur_us(1000.0),
-                render: dur_us(10000.0),
-                post_render: dur_us(400.0),
-                fixed_update_iterations: 0,
-            },
-            systems: vec![SystemTiming {
-                name: "movement".to_string(),
-                phase: "Update".to_string(),
-                duration_us: 150.0,
-                thread_index: 0,
-            }],
+        selected_frame: Some(ProfilerFrame {
+            frame_number: 2,
+            total_us: 2000.0,
+            dropped_spans: 0,
+            phases: PhaseTimings::default(),
+            systems: vec![],
             spans: vec![],
+            counters: vec![CounterRecord {
+                name: "entities".to_string(),
+                value: 12,
+            }],
+            gauges: vec![GaugeRecord {
+                name: "fps".to_string(),
+                value: 60.0,
+            }],
             gpu_passes: vec![],
         }),
     };
 
-    let json = serde_json::to_string_pretty(&snapshot).unwrap();
+    let json = serde_json::to_string(&snapshot).unwrap();
     let deserialized: ProfilerSnapshot = serde_json::from_str(&json).unwrap();
-    assert_eq!(deserialized.summaries.len(), 2);
-    assert!(deserialized.selected_detail.is_some());
-    let detail = deserialized.selected_detail.unwrap();
-    assert_eq!(detail.systems.len(), 1);
-    assert_eq!(detail.systems[0].name, "movement");
+    assert_eq!(deserialized, snapshot);
 }
 
 #[test]
 fn snapshot_insta() {
     let snapshot = ProfilerSnapshot {
+        target: ProfilerTarget::EditorViewport,
         summaries: vec![
-            FrameSummary {
+            ProfilerFrameSummary {
                 frame_number: 100,
                 total_us: 16666.0,
             },
-            FrameSummary {
+            ProfilerFrameSummary {
                 frame_number: 101,
                 total_us: 15500.0,
             },
-            FrameSummary {
+            ProfilerFrameSummary {
                 frame_number: 102,
                 total_us: 18200.0,
             },
         ],
-        selected_detail: Some(FrameDetail {
+        selected_frame: Some(ProfilerFrame {
             frame_number: 101,
             total_us: 15500.0,
+            dropped_spans: 0,
             phases: PhaseTimings {
-                early_update: dur_us(50.0),
-                fixed_update: dur_us(3000.0),
-                update: dur_us(4000.0),
-                late_update: dur_us(200.0),
-                pre_render: dur_us(800.0),
-                render: dur_us(7000.0),
-                post_render: dur_us(450.0),
+                early_update: Duration::from_micros(50),
+                fixed_update: Duration::from_micros(3000),
+                update: Duration::from_micros(4000),
+                late_update: Duration::from_micros(200),
+                pre_render: Duration::from_micros(800),
+                render: Duration::from_micros(7000),
+                post_render: Duration::from_micros(450),
                 fixed_update_iterations: 0,
             },
             systems: vec![
                 SystemTiming {
-                    name: "physics_step".to_string(),
-                    phase: "FixedUpdate".to_string(),
+                    name: "physics_step".into(),
+                    phase: "FixedUpdate".into(),
+                    start_us: 50.0,
                     duration_us: 2800.0,
                     thread_index: 0,
+                    exclusive: true,
                 },
                 SystemTiming {
-                    name: "movement".to_string(),
-                    phase: "Update".to_string(),
+                    name: "movement".into(),
+                    phase: "Update".into(),
+                    start_us: 3050.0,
                     duration_us: 1500.0,
                     thread_index: 0,
+                    exclusive: false,
                 },
                 SystemTiming {
-                    name: "animation".to_string(),
-                    phase: "Update".to_string(),
+                    name: "animation".into(),
+                    phase: "Update".into(),
+                    start_us: 4550.0,
                     duration_us: 2000.0,
                     thread_index: 0,
+                    exclusive: false,
                 },
             ],
             spans: vec![
                 SpanRecord {
-                    name: "ai_tick".to_string(),
+                    name: "ai_tick".into(),
                     start_us: 100.0,
                     duration_us: 900.0,
                     depth: 0,
                     thread_id: 0,
                 },
                 SpanRecord {
-                    name: "pathfind".to_string(),
+                    name: "pathfind".into(),
                     start_us: 150.0,
                     duration_us: 400.0,
                     depth: 1,
                     thread_id: 0,
                 },
             ],
+            counters: vec![],
+            gauges: vec![],
             gpu_passes: vec![
                 GpuPassTiming {
-                    name: "shadow_pass".to_string(),
+                    name: "shadow_pass".into(),
                     duration_us: 1200.0,
                 },
                 GpuPassTiming {
-                    name: "main_pass".to_string(),
+                    name: "main_pass".into(),
                     duration_us: 5000.0,
                 },
             ],
         }),
     };
-
     insta::assert_json_snapshot!(snapshot);
 }

@@ -35,36 +35,48 @@ public class DebugProfilerApiValidationTests
     }
 
     [Fact]
-    public void Profiler_RejectsInvalidScopeNamesBeforeNativeCall()
+    public void Profiler_RejectsInvalidScopeAndMetricNamesBeforeNativeCall()
     {
         Assert.Throws<ArgumentNullException>(() => Profiler.BeginScope(null!));
         Assert.Throws<ArgumentException>(() => Profiler.BeginScope(""));
         Assert.Throws<ArgumentException>(() => new ProfilerScope(" "));
+        Assert.Throws<ArgumentException>(() => Profiler.Scope(" "));
+        Assert.Throws<ArgumentNullException>(() => Profiler.Counter(null!, 1));
+        Assert.Throws<ArgumentException>(() => Profiler.Counter("", 1));
+        Assert.Throws<ArgumentNullException>(() => Profiler.Gauge(null!, 1.0));
+        Assert.Throws<ArgumentException>(() => Profiler.Gauge(" ", 1.0));
+    }
+
+    [Fact]
+    public void Profiler_DefaultScopeDisposeDoesNotThrow()
+    {
+        ProfilerScope scope = default;
+        scope.Dispose();
     }
 
     [Fact]
     public void FfiMetrics_AreExplicitlyEnabledAndResettable()
     {
-        Profiler.FfiMetricsEnabled = false;
-        Profiler.ResetFfiMetrics();
+        FfiCallProfiler.SetEnabled(false);
+        FfiCallProfiler.Reset();
 
         FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "disabled_call", FfiCallProfiler.GetTimestamp());
-        Assert.Empty(Profiler.CaptureFfiMetrics());
+        Assert.Empty(FfiCallProfiler.Capture());
 
-        Profiler.FfiMetricsEnabled = true;
+        FfiCallProfiler.SetEnabled(true);
         long start = FfiCallProfiler.GetTimestamp();
         FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", start);
         FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", start);
 
-        var metrics = Profiler.CaptureFfiMetrics();
+        var metrics = FfiCallProfiler.Capture();
         var metric = Assert.Single(metrics);
         Assert.Equal("Transform", metric.Group);
         Assert.Equal(FfiCallMode.SnapshotRead, metric.Mode);
         Assert.Equal("acacia_entity_get_transform_3d", metric.Name);
         Assert.Equal(2UL, metric.Count);
 
-        Assert.Single(Profiler.CaptureFfiMetrics(reset: true));
-        Assert.Empty(Profiler.CaptureFfiMetrics());
-        Profiler.FfiMetricsEnabled = false;
+        Assert.Single(FfiCallProfiler.Capture(reset: true));
+        Assert.Empty(FfiCallProfiler.Capture());
+        FfiCallProfiler.SetEnabled(false);
     }
 }

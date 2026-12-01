@@ -88,7 +88,10 @@ pub use schedule::{
     PhaseExecutor, Schedule, ScheduleNodeKey, SystemConfig, SystemSet,
 };
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
-pub use schedule::{FrameTimingData, SystemTimingEntry, enable_profiling, take_frame_timings};
+pub use schedule::{
+    FrameTimingData, ProfilingDetailLevel, SystemTimingEntry, enable_profiling, set_profiling_detail,
+    take_frame_timings,
+};
 pub use system::param::{ActiveQuery, AllQuery, EventReader, EventWriter, Query, Res, ResMut};
 pub use system::{FunctionSystem, IntoSystem, System, SystemParam};
 pub mod layers;

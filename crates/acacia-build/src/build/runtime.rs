@@ -288,6 +288,9 @@ pub(super) fn build_features_cargo_features(
         // matcher stack (regex-automata + regex-syntax) from release
         // binaries; those boot with a plain info-level subscriber.
         list.push("env-filter".to_string());
+        // Engine and script profiler instrumentation. Dev-only: release games
+        // compile with `--no-default-features` and never link acacia-profiler.
+        list.push("profiler".to_string());
     }
     if release {
         // Static release log ceiling: tracing keeps the least verbose

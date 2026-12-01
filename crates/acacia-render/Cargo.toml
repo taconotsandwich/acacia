@@ -22,7 +22,7 @@ immediate = []
 # on the calling thread, which is what a game with a handful of passes does
 # anyway; on, independent passes record concurrently through `rayon`.
 parallel = ["dep:rayon"]
-profiler = ["dep:acacia-profiler"]
+profiler = ["dep:acacia-profiler", "acacia-app/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
 profiler-tracy = ["profiler", "acacia-profiler/profiler-tracy", "acacia-app/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-gpu", "profiler-tracy", "acacia-profiler/profiler-tracy-gpu", "acacia-app/profiler-tracy-gpu"]

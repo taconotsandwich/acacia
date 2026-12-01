@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Wake, Waker};
 use std::time::Instant;
 
-use acacia_profiler::{FrameSummary, ProfilerSnapshot};
+use acacia_profiler::{ProfilerFrameSummary, ProfilerSnapshot, ProfilerTarget};
 
 use super::*;
 use crate::play_builds::PlayBuildPrompt;
@@ -186,13 +186,14 @@ fn a_window_close_prompt_wakes_the_frontend_and_survives_a_parked_frame() {
 fn profiler_update(newest: u64) -> ProfilerPanelUpdate {
     ProfilerPanelUpdate {
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: (0..=newest)
-                .map(|frame_number| FrameSummary {
+                .map(|frame_number| ProfilerFrameSummary {
                     frame_number,
                     total_us: 1_000.0,
                 })
                 .collect(),
-            selected_detail: None,
+            selected_frame: None,
         },
         follow_live: true,
         enabled: true,

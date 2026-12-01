@@ -106,7 +106,7 @@ impl Profiler {
         flag(commands, document, "profiler-enabled", enabled);
         flag(commands, document, "profiler-live", view.follow_live);
         let snapshot = data.frame.as_ref().map(|frame| &frame.snapshot);
-        let detail = snapshot.and_then(|snapshot| snapshot.selected_detail.as_ref());
+        let detail = snapshot.and_then(|snapshot| snapshot.selected_frame.as_ref());
         let status = detail
             .map(rows::profiler_status)
             .unwrap_or_else(|| "No frames captured".into());

@@ -94,6 +94,9 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
         None,
     );
 
+    #[cfg(feature = "profiler")]
+    emit_pipeline_statistics_gauges(&pipelines, world);
+
     world.insert_resource(gpu);
     world.insert_resource(pool);
     world.insert_resource(buffer_pool);
@@ -106,4 +109,84 @@ pub(crate) fn graph(graph: &mut RenderGraph, world: &mut World) -> Result<(), St
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "the GPU frame was not submitted".to_string())?;
     Ok(())
+}
+
+#[cfg(feature = "profiler")]
+fn emit_pipeline_statistics_gauges(pipelines: &PipelineCache, world: &World) {
+    let is_detailed = world
+        .get_resource::<acacia_app::ProfilerConfigRes>()
+        .is_some_and(|config| {
+            config.0.enabled && config.0.detail_level == acacia_profiler::ProfilerDetailLevel::Detailed
+        });
+    if !is_detailed {
+        return;
+    }
+    let stats = pipelines.statistics();
+    acacia_profiler::scope::gauge_static("gpu.pso_render_builds", stats.render_builds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_compute_builds", stats.compute_builds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_hits", stats.hits as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_draw_misses", stats.draw_misses as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_draw_stall_ns", stats.draw_stall_nanoseconds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_compile_ns", stats.compile_nanoseconds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_queued", stats.queued as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_pending_lookups", stats.pending_lookups as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_shader_builds", stats.shader_builds as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_shader_hits", stats.shader_hits as f64);
+    acacia_profiler::scope::gauge_static("gpu.pso_live_shader_modules", stats.live_shader_modules as f64);
+}
+
+#[cfg(all(test, feature = "profiler"))]
+mod tests {
+    use super::*;
+    use acacia_app::ProfilerConfigRes;
+    use acacia_profiler::{ProfilerConfig, ProfilerDetailLevel};
+
+    static PROFILER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    struct ScopeEnabledGuard {
+        _lock: std::sync::MutexGuard<'static, ()>,
+        prev: bool,
+    }
+
+    impl ScopeEnabledGuard {
+        fn enable() -> Self {
+            let lock = PROFILER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let prev = acacia_profiler::scope::is_enabled();
+            acacia_profiler::scope::reset_thread_state();
+            acacia_profiler::scope::set_enabled(true);
+            Self { _lock: lock, prev }
+        }
+    }
+
+    impl Drop for ScopeEnabledGuard {
+        fn drop(&mut self) {
+            acacia_profiler::scope::reset_thread_state();
+            acacia_profiler::scope::set_enabled(self.prev);
+        }
+    }
+
+    #[test]
+    fn emits_pso_gauges_only_when_detailed_profiling_is_active() {
+        let _guard = ScopeEnabledGuard::enable();
+        let pipelines = PipelineCache::new();
+        let mut world = World::new();
+
+        emit_pipeline_statistics_gauges(&pipelines, &world);
+        assert!(acacia_profiler::scope::take_gauges().is_empty());
+
+        world.insert_resource(ProfilerConfigRes(ProfilerConfig {
+            enabled: true,
+            detail_level: ProfilerDetailLevel::Standard,
+            ..ProfilerConfig::default()
+        }));
+        emit_pipeline_statistics_gauges(&pipelines, &world);
+        assert!(acacia_profiler::scope::take_gauges().is_empty());
+
+        world.resource_mut::<ProfilerConfigRes>().0.detail_level = ProfilerDetailLevel::Detailed;
+        emit_pipeline_statistics_gauges(&pipelines, &world);
+        let gauges = acacia_profiler::scope::take_gauges();
+        assert!(gauges.iter().any(|g| g.name == "gpu.pso_hits"));
+        assert!(gauges.iter().any(|g| g.name == "gpu.pso_render_builds"));
+        assert!(gauges.iter().any(|g| g.name == "gpu.pso_live_shader_modules"));
+    }
 }

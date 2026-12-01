@@ -6,7 +6,8 @@ use acacia_editor_ui::{
     profiler::EditorProfiler,
 };
 use acacia_profiler::{
-    FrameDetail, FrameSummary, GpuPassTiming, PhaseTimings, ProfilerSnapshot, SpanRecord, SystemTiming,
+    GpuPassTiming, PhaseTimings, ProfilerFrame, ProfilerFrameSummary, ProfilerSnapshot, ProfilerTarget, SpanRecord,
+    SystemTiming,
 };
 
 #[test]
@@ -19,19 +20,23 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
-            summaries: vec![FrameSummary {
+            target: ProfilerTarget::EditorViewport,
+            summaries: vec![ProfilerFrameSummary {
                 frame_number: frame,
                 total_us: 20_000.0,
             }],
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: frame,
                 total_us: 20_000.0,
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems: vec![SystemTiming {
                     name: "render".into(),
                     phase: "Render".into(),
+                    start_us: 0.0,
                     duration_us: 1_000.0,
                     thread_index: 0,
+                    exclusive: false,
                 }],
                 spans: vec![SpanRecord {
                     name: "nested work".into(),
@@ -40,6 +45,8 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
                     duration_us: 10.0,
                     thread_id: 0,
                 }],
+                counters: vec![],
+                gauges: vec![],
                 gpu_passes: vec![],
             }),
         },
@@ -115,13 +122,14 @@ fn a_profiler_update_republishes_only_the_profiler_panel() {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: (0..3)
-                .map(|frame_number| FrameSummary {
+                .map(|frame_number| ProfilerFrameSummary {
                     frame_number,
                     total_us: 1_000.0,
                 })
                 .collect(),
-            selected_detail: None,
+            selected_frame: None,
         },
     });
     run_until_idle(&mut app);
@@ -160,16 +168,17 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
     show(&mut app, "profiler");
     // Any four frames in a row hold one of each length, so the tallest is
     // always 4 ms and a frame's bar keeps its height while it is shown.
-    let summary = |frame: u64| FrameSummary {
+    let summary = |frame: u64| ProfilerFrameSummary {
         frame_number: frame,
         total_us: 1_000.0 * (frame % 4 + 1) as f64,
     };
-    let update = |summaries: Vec<FrameSummary>, detail: Option<FrameDetail>| ProfilerPanelUpdate {
+    let update = |summaries: Vec<ProfilerFrameSummary>, detail: Option<ProfilerFrame>| ProfilerPanelUpdate {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries,
-            selected_detail: detail,
+            selected_frame: detail,
         },
     };
     for end in 4..=13 {
@@ -196,12 +205,15 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
     };
     app.world.resource_mut::<EditorProfiler>().receive(update(
         (8..12).map(summary).collect(),
-        Some(FrameDetail {
+        Some(ProfilerFrame {
             frame_number: 11,
             total_us: 6_000.0,
+            dropped_spans: 0,
             phases,
             systems: vec![],
             spans: vec![],
+            counters: vec![],
+            gauges: vec![],
             gpu_passes: vec![],
         }),
     ));
@@ -226,7 +238,7 @@ fn streamed_frames_keep_their_bars_and_phases_fill_their_share() {
 fn frames_stand_at_their_heights_on_the_update_they_arrive() {
     let (mut app, thread, canvas) = service_fixture();
     show(&mut app, "profiler");
-    let summary = |frame: u64| FrameSummary {
+    let summary = |frame: u64| ProfilerFrameSummary {
         frame_number: frame,
         total_us: 1_000.0 * (frame % 5 + 1) as f64,
     };
@@ -235,8 +247,9 @@ fn frames_stand_at_their_heights_on_the_update_they_arrive() {
             enabled: true,
             follow_live: true,
             snapshot: ProfilerSnapshot {
+                target: ProfilerTarget::EditorViewport,
                 summaries: (0..end).map(summary).collect(),
-                selected_detail: None,
+                selected_frame: None,
             },
         });
         app.update();
@@ -277,13 +290,14 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: (0..240)
-                .map(|frame| FrameSummary {
+                .map(|frame| ProfilerFrameSummary {
                     frame_number: frame,
                     total_us: 10_000.0,
                 })
                 .collect(),
-            selected_detail: None,
+            selected_frame: None,
         },
     });
     run_until_idle(&mut app);
@@ -316,16 +330,20 @@ fn detail_columns_grow_from_their_least_widths() {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
-            summaries: vec![FrameSummary {
+            target: ProfilerTarget::EditorViewport,
+            summaries: vec![ProfilerFrameSummary {
                 frame_number: 3,
                 total_us: 1_000.0,
             }],
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: 3,
                 total_us: 1_000.0,
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems: vec![],
                 spans: vec![],
+                counters: vec![],
+                gauges: vec![],
                 gpu_passes: vec![GpuPassTiming {
                     name: "main".into(),
                     duration_us: 100.0,
@@ -350,23 +368,29 @@ fn a_long_duration_shows_whole_from_its_right_edge() {
     let system = |name: &str, duration_us: f64| SystemTiming {
         name: name.into(),
         phase: "Render".into(),
+        start_us: 0.0,
         duration_us,
         thread_index: 0,
+        exclusive: false,
     };
     app.world.resource_mut::<EditorProfiler>().receive(ProfilerPanelUpdate {
         enabled: true,
         follow_live: true,
         snapshot: ProfilerSnapshot {
-            summaries: vec![FrameSummary {
+            target: ProfilerTarget::EditorViewport,
+            summaries: vec![ProfilerFrameSummary {
                 frame_number: 5,
                 total_us: 40_000.0,
             }],
-            selected_detail: Some(FrameDetail {
+            selected_frame: Some(ProfilerFrame {
                 frame_number: 5,
                 total_us: 40_000.0,
+                dropped_spans: 0,
                 phases: PhaseTimings::default(),
                 systems: vec![system("render", 35_510.0), system("cull", 1_000.0)],
                 spans: vec![],
+                counters: vec![],
+                gauges: vec![],
                 gpu_passes: vec![],
             }),
         },

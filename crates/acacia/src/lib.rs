@@ -24,6 +24,7 @@ pub use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease, EaseDirection,
 pub use acacia_ecs as ecs;
 pub use acacia_loader as loader;
 pub use acacia_node as node;
+pub mod profiler;
 pub use acacia_value as value;
 
 /// Math primitives: glam's linear-algebra types, canonical geometry bounds, and [`Uuid`].

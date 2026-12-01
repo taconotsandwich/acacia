@@ -12,3 +12,23 @@ name = "acacia_profiler_end_scope"
 returns = "StatusCode"
 params = []
 doc = "End the most recent profiling scope on this thread."
+
+[[functions]]
+name = "acacia_profiler_counter"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "u32" },
+    { name = "delta", type = "i64" },
+]
+doc = "Add a signed delta to a named profiling counter for the current frame."
+
+[[functions]]
+name = "acacia_profiler_gauge"
+returns = "StatusCode"
+params = [
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "u32" },
+    { name = "value", type = "f64" },
+]
+doc = "Set a named profiling gauge to a finite floating-point sample for the current frame."

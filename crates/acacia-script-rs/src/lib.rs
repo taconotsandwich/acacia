@@ -89,6 +89,7 @@ pub mod lifecycle;
 pub mod mask;
 pub mod methods;
 pub mod parallel;
+pub mod profiler;
 pub mod reference;
 pub mod registry;
 #[cfg(feature = "std")]
@@ -213,6 +214,7 @@ pub use manifest_json::{
 };
 pub use mask::{Callback, combine};
 pub use parallel::{DeclaredScriptNode, install_declared_script_nodes};
+pub use profiler::{Profiler, ProfilerScope};
 pub use reference::NodeRef;
 pub use registry::records::{
     AccessList, AccessName, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,

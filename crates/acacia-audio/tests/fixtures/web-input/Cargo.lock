@@ -698,15 +698,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-profiler"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "web-time",
-]
-
-[[package]]
 name = "acacia-reflect"
 version = "0.1.0"
 dependencies = [
@@ -774,7 +765,6 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-paths",
- "acacia-profiler",
  "acacia-script-fields",
  "acacia-script-time",
  "acacia-scripting-core",

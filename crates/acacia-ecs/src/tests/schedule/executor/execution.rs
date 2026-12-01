@@ -319,30 +319,81 @@ fn profiled_run_keeps_worker_systems_parallel() {
     assert!(timings.iter().all(|timing| timing.thread != 0));
 }
 
-// Spans that worker systems record reach the schedule thread, where the
-// frame's profiler drains them.
+// Spans, counters, and gauges that worker systems record reach the schedule
+// thread, where the frame's profiler drains them.
 #[cfg(all(feature = "parallel", feature = "profiler"))]
 #[test]
 fn profiled_worker_spans_reach_the_schedule_thread() {
+    let prev = acacia_profiler::scope::is_enabled();
+    acacia_profiler::scope::reset_thread_state();
+    acacia_profiler::scope::set_enabled(true);
+
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
     for _ in 0..2 {
         executor.add_system(Box::new(
             (|| {
                 let _span = acacia_profiler::scope::ScopeGuard::new("worker-span");
+                acacia_profiler::scope::counter_static("worker-counter", 3);
+                acacia_profiler::scope::gauge_static("worker-gauge", 9.0);
             })
             .into_system(),
         ));
     }
     executor.initialize(&mut world);
-    drop(acacia_profiler::scope::take_spans());
+    drop(acacia_profiler::scope::take_thread_samples());
     acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
 
     let timings = executor.run_profiled(&mut world);
 
-    let spans = acacia_profiler::scope::take_spans();
+    let samples = acacia_profiler::scope::take_thread_samples();
+    acacia_profiler::scope::reset_thread_state();
+    acacia_profiler::scope::set_enabled(prev);
+
     assert!(timings.iter().all(|timing| timing.thread != 0));
-    assert_eq!(spans.iter().filter(|span| span.name == "worker-span").count(), 2);
+    assert_eq!(
+        samples.spans.iter().filter(|span| span.name == "worker-span").count(),
+        2
+    );
+    assert!(samples.counters.contains(&acacia_profiler::CounterRecord {
+        name: "worker-counter".to_string(),
+        value: 6,
+    }));
+    assert!(samples.gauges.contains(&acacia_profiler::GaugeRecord {
+        name: "worker-gauge".to_string(),
+        value: 9.0,
+    }));
+}
+
+#[cfg(feature = "std")]
+#[test]
+fn schedule_respects_profiling_detail_levels_and_records_start_us() {
+    use crate::{Phase, ProfilingDetailLevel, Schedule, enable_profiling, set_profiling_detail, take_frame_timings};
+
+    enable_profiling(true);
+    let mut world = World::new();
+    let mut schedule = Schedule::new();
+    schedule.add_system(Phase::EarlyUpdate, || {
+        std::thread::sleep(core::time::Duration::from_micros(50));
+    });
+    schedule.add_system(Phase::Update, || {
+        std::thread::sleep(core::time::Duration::from_micros(50));
+    });
+
+    set_profiling_detail(ProfilingDetailLevel::Minimal);
+    schedule.run_once(&mut world);
+    let minimal = take_frame_timings().expect("minimal frame records phase timings");
+    assert!(minimal.phase_us[0] > 0.0);
+    assert!(minimal.system_timings.is_empty());
+
+    set_profiling_detail(ProfilingDetailLevel::Standard);
+    schedule.run_once(&mut world);
+    let standard = take_frame_timings().expect("standard frame records system timings");
+    assert_eq!(standard.system_timings.len(), 2);
+    assert!(standard.system_timings[1].start_us >= standard.system_timings[0].start_us);
+
+    set_profiling_detail(ProfilingDetailLevel::Detailed);
+    enable_profiling(false);
 }
 
 // Exercises the nested-pool branch inside the threaded `run`, which only

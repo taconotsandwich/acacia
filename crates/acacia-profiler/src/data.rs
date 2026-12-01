@@ -24,8 +24,8 @@ mod duration_us_serde {
     }
 }
 
-/// Timing data for all phases in a single frame.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// Breakdown of frame time across the 7 ECS phases.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PhaseTimings {
     #[serde(rename = "earlyUpdateUs", with = "duration_us_serde")]
     pub early_update: Duration,
@@ -63,7 +63,7 @@ impl PhaseTimings {
             + self.post_render
     }
 
-    /// Iterate over (phase_name, duration_us) pairs.
+    /// Iterate over `(phase_name, duration_us)` pairs in execution order.
     pub fn iter(&self) -> impl Iterator<Item = (&'static str, f64)> + use<> {
         [
             ("EarlyUpdate", self.early_update.as_secs_f64() * 1_000_000.0),
@@ -78,20 +78,26 @@ impl PhaseTimings {
     }
 }
 
-/// Timing for a single ECS system within a phase.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Timing for a single ECS system within a frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemTiming {
     pub name: String,
     pub phase: String,
+    /// Frame-relative start offset in microseconds.
+    #[serde(default)]
+    pub start_us: f64,
     pub duration_us: f64,
     /// Index of the thread this system ran on.
     #[serde(default)]
     pub thread_index: usize,
+    /// Whether this system ran exclusively with mutable world access.
+    #[serde(default)]
+    pub exclusive: bool,
 }
 
-/// A custom profiling span (from `scope!()` macro or `begin()`/`end()`).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A custom profiling span (from `ScopeGuard` or `begin()`/`end()`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpanRecord {
     pub name: String,
@@ -101,33 +107,45 @@ pub struct SpanRecord {
     pub thread_id: u64,
 }
 
+/// Aggregated signed delta counter emitted within a frame.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CounterRecord {
+    pub name: String,
+    pub value: i64,
+}
+
+/// Last-write-wins finite floating-point gauge sample within a frame.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GaugeRecord {
+    pub name: String,
+    pub value: f64,
+}
+
 /// GPU render pass timing from timestamp queries.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GpuPassTiming {
     pub name: String,
     pub duration_us: f64,
 }
 
-/// GPU pipeline statistics for a single render pass.
-#[cfg(feature = "profiler-gpu")]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PipelineStatistics {
-    pub vertex_shader_invocations: u64,
-    pub fragment_shader_invocations: u64,
-    pub compute_shader_invocations: u64,
-}
-
 /// Complete profiling data for a single frame.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FrameRecord {
+pub struct ProfilerFrame {
     pub frame_number: u64,
     pub total_us: f64,
+    #[serde(default)]
+    pub dropped_spans: u32,
     pub phases: PhaseTimings,
     pub systems: Vec<SystemTiming>,
     pub spans: Vec<SpanRecord>,
+    #[serde(default)]
+    pub counters: Vec<CounterRecord>,
+    #[serde(default)]
+    pub gauges: Vec<GaugeRecord>,
     pub gpu_passes: Vec<GpuPassTiming>,
 }
 

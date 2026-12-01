@@ -144,7 +144,7 @@ impl ProfilerView {
             newest: update.snapshot.summaries.last().map(|summary| summary.frame_number),
             detail: update
                 .snapshot
-                .selected_detail
+                .selected_frame
                 .as_ref()
                 .map(|detail| detail.frame_number),
         }

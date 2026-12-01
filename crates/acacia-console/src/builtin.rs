@@ -12,7 +12,6 @@ pub fn register_builtin_commands(registry: &mut CommandRegistry) {
     register_spawn(registry);
     register_destroy(registry);
     register_exec(registry);
-    register_profiler_overlay(registry);
     register_render_wireframe(registry);
     register_physics_debug(registry);
 
@@ -28,7 +27,6 @@ pub fn register_builtin_commands(registry: &mut CommandRegistry) {
         "Enable physics debug visualization",
         ConsoleVarType::Bool(false),
     );
-    registry.register_var("profiler.overlay", "Show profiler overlay", ConsoleVarType::Bool(false));
 }
 
 fn register_help(registry: &mut CommandRegistry) {
@@ -51,7 +49,6 @@ fn register_help(registry: &mut CommandRegistry) {
                     "  destroy <entity>       - Destroy an entity",
                     "  exec <file>            - Execute commands from a file",
                     "  quit                   - Quit the application",
-                    "  profiler.overlay       - Toggle profiler overlay",
                     "  render.wireframe       - Toggle wireframe mode",
                     "  physics.debug          - Toggle physics debug vis",
                     "  time.scale <float>     - Set time scale (alias for 'set time.scale')",
@@ -200,12 +197,6 @@ fn register_exec(registry: &mut CommandRegistry) {
         // File execution is handled by the caller, which
         // reads the file and executes each line via execute_with_world.
         CommandResult::Ok(Some(format!("[exec:{}]", args[0])))
-    });
-}
-
-fn register_profiler_overlay(registry: &mut CommandRegistry) {
-    registry.register("profiler.overlay", "Toggle profiler overlay", |_args| {
-        CommandResult::Ok(Some("[toggle:profiler.overlay]".to_string()))
     });
 }
 

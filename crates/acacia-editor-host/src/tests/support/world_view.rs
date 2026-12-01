@@ -5,7 +5,7 @@ use acacia_editor::play::{PlayUiCanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::{NodeData, NodeFile};
-use acacia_profiler::ProfilerSnapshot;
+use acacia_profiler::{ProfilerSnapshot, ProfilerTarget};
 use glam::Vec3;
 
 use crate::viewport_contract::{
@@ -233,8 +233,9 @@ impl WorldView for TestWorldView {
 
     fn profiler_snapshot(&self, _selected: Option<u64>) -> ProfilerSnapshot {
         ProfilerSnapshot {
+            target: ProfilerTarget::EditorViewport,
             summaries: Vec::new(),
-            selected_detail: None,
+            selected_frame: None,
         }
     }
 
