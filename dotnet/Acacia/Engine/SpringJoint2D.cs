@@ -8,21 +8,21 @@ public sealed class SpringJoint2D : Joint2D
     /// <summary>The spring stiffness coefficient.</summary>
     public float Stiffness
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.Stiffness; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.Stiffness = value; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().Stiffness;
+        set => UpdateJoint((ref FfiJoint2D data) => data.Stiffness = value);
     }
 
     /// <summary>The spring damping coefficient.</summary>
     public float Damping
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.Damping; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.Damping = value; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().Damping;
+        set => UpdateJoint((ref FfiJoint2D data) => data.Damping = value);
     }
 
     /// <summary>The target rest distance of the spring.</summary>
     public float TargetDistance
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.MinLimit; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.MinLimit = value; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MinLimit;
+        set => UpdateJoint((ref FfiJoint2D data) => data.MinLimit = value);
     }
 }

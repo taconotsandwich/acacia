@@ -304,15 +304,14 @@ public sealed class AcaciaScriptList<T> : IList<T>, IReadOnlyList<T>, IList, ISc
 
     void ICollection.CopyTo(System.Array array, int index)
     {
+        int count = Count;
+        ScriptCollectionComparer.ValidateNonGenericCopyTo(array, index, count);
         if (array is T[] typed)
         {
             CopyTo(typed, index);
             return;
         }
 
-        if (array is null)
-            throw new ArgumentNullException(nameof(array));
-        int count = Count;
         for (int i = 0; i < count; i++)
             array.SetValue(GetAt(i), index + i);
     }

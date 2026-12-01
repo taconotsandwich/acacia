@@ -81,23 +81,38 @@ public static class Events
 
         foreach (var weakScript in scripts)
         {
-            if (!weakScript.TryGetTarget(out var script) || !script.Enabled)
-                continue;
-
-            if (script is not IHandle<T> handler)
-                continue;
-
-            AcaciaScript? previous = AcaciaScript.Current;
-            AcaciaScript.Current = script;
-            try
+            if (weakScript.TryGetTarget(out var script))
             {
-                foreach (var value in events)
-                    handler.Handle(value);
+                RunAsScript<IHandle<T>, IReadOnlyList<T>>(
+                    script,
+                    events,
+                    static (handler, list) =>
+                    {
+                        foreach (var value in list)
+                            handler.Handle(value);
+                    });
             }
-            finally
-            {
-                AcaciaScript.Current = previous;
-            }
+        }
+    }
+
+    internal static void RunAsScript<THandler, TState>(
+        AcaciaScript script,
+        TState state,
+        Action<THandler, TState> action)
+        where THandler : class
+    {
+        if (!script.Enabled || script is not THandler handler)
+            return;
+
+        AcaciaScript? previous = AcaciaScript.Current;
+        AcaciaScript.Current = script;
+        try
+        {
+            action(handler, state);
+        }
+        finally
+        {
+            AcaciaScript.Current = previous;
         }
     }
 

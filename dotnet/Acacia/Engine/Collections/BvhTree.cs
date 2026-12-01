@@ -15,16 +15,12 @@ namespace Acacia.Engine.Collections;
 /// </typeparam>
 public sealed class BvhTree<T> : IDisposable where T : unmanaged
 {
-    private ulong _handle;
-    private readonly bool _ownsHandle;
+    private readonly NativeCollectionHandle _handle;
 
-    private BvhTree(ulong handle, bool ownsHandle)
-    {
-        if (handle == 0)
-            throw new ArgumentException("Handle must not be zero.", nameof(handle));
-        _handle = handle;
-        _ownsHandle = ownsHandle;
-    }
+    private BvhTree(ulong handle, bool ownsHandle) =>
+        _handle = new NativeCollectionHandle(
+            handle,
+            ownsHandle ? static h => NativeMethods.acacia_collections_bvh_tree_dispose(h) : null);
 
     internal static BvhTree<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
@@ -70,34 +66,34 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
 
     /// <summary>Insert an element with its bounding box. Triggers a BVH rebuild.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
-    public BvhHandle Insert(Aabb3D aabb, T value)
-    {
-        ThrowIfDisposed();
-        unsafe
+    public BvhHandle Insert(Aabb3D aabb, T value) =>
+        _handle.WithHandle(nameof(BvhTree<T>), raw =>
         {
-            FfiBvhHandle ffi;
-            byte ok = NativeMethods.acacia_collections_bvh_tree_insert(
-                _handle,
-                aabb.AsFfi(),
-                ValueMarshal.PackValue(value),
-                (IntPtr)(&ffi));
-            if (ok == 0)
-                throw new InvalidOperationException("BvhTree.Insert failed in native code.");
-            return new BvhHandle(ffi.Index, ffi.Generation);
-        }
-    }
+            unsafe
+            {
+                FfiBvhHandle ffi;
+                byte ok = NativeMethods.acacia_collections_bvh_tree_insert(
+                    raw,
+                    aabb.AsFfi(),
+                    ValueMarshal.PackValue(value),
+                    (IntPtr)(&ffi));
+                if (ok == 0)
+                    throw new InvalidOperationException("BvhTree.Insert failed in native code.");
+                return new BvhHandle(ffi.Index, ffi.Generation);
+            }
+        });
 
     /// <summary>Remove an element by handle. Triggers a BVH rebuild. Returns <c>false</c> for stale handles.</summary>
-    public bool Remove(BvhHandle handle)
-    {
-        ThrowIfDisposed();
-        unsafe
+    public bool Remove(BvhHandle handle) =>
+        _handle.WithHandle(nameof(BvhTree<T>), raw =>
         {
-            ulong outValue;
-            var ffi = new FfiBvhHandle { Index = handle.Index, Generation = handle.Generation };
-            return NativeMethods.acacia_collections_bvh_tree_remove(_handle, ffi, (IntPtr)(&outValue)) != 0;
-        }
-    }
+            unsafe
+            {
+                ulong outValue;
+                var ffi = new FfiBvhHandle { Index = handle.Index, Generation = handle.Generation };
+                return NativeMethods.acacia_collections_bvh_tree_remove(raw, ffi, (IntPtr)(&outValue)) != 0;
+            }
+        });
 
     /// <summary>
     /// Find elements whose AABBs overlap <paramref name="query"/>. Writes up to
@@ -105,22 +101,14 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     /// </summary>
     public int QueryAabb(Aabb3D query, Span<T> results)
     {
-        ThrowIfDisposed();
-        if (results.IsEmpty) return 0;
-
-        unsafe
-        {
-            FfiAabb3D ffiQuery = query.AsFfi();
-            int len = results.Length;
-            Span<ulong> scratch = len <= 64 ? stackalloc ulong[len] : new ulong[len];
-            fixed (ulong* p = scratch)
-            {
-                int written = NativeMethods.acacia_collections_bvh_tree_query_aabb(
-                    _handle, ffiQuery, (IntPtr)p, len);
-                ValueMarshal.UnpackInto(scratch[..written], results[..written]);
-                return written;
-            }
-        }
+        FfiAabb3D ffiQuery = query.AsFfi();
+        return ValueMarshal.QueryIds(
+            _handle,
+            nameof(BvhTree<T>),
+            in ffiQuery,
+            results,
+            static (ulong raw, in FfiAabb3D box, IntPtr p, int len) =>
+                NativeMethods.acacia_collections_bvh_tree_query_aabb(raw, box, p, len));
     }
 
     /// <summary>
@@ -129,79 +117,48 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     /// </summary>
     public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, Span<RayHit<T>> results)
     {
-        ThrowIfDisposed();
-        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
-        RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
-        maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
-        if (results.IsEmpty) return 0;
-
-        unsafe
+        ulong raw = _handle.Acquire(nameof(BvhTree<T>), out bool retained);
+        try
         {
-            Vec3 ffiOrigin = new() { X = origin.X, Y = origin.Y, Z = origin.Z };
-            Vec3 ffiDir = new() { X = direction.X, Y = direction.Y, Z = direction.Z };
-            int cap = results.Length;
-            Span<FfiRayHit> scratch = cap <= 32 ? stackalloc FfiRayHit[cap] : new FfiRayHit[cap];
-            fixed (FfiRayHit* p = scratch)
+            RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
+            RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
+            maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
+            if (results.IsEmpty) return 0;
+
+            unsafe
             {
-                int written = NativeMethods.acacia_collections_bvh_tree_raycast(
-                    _handle, ffiOrigin, ffiDir, maxDistance, (IntPtr)p, cap);
-                for (int i = 0; i < written; i++)
-                    results[i] = new RayHit<T>(ValueMarshal.UnpackValue<T>(scratch[i].Value), scratch[i].Distance);
-                return written;
+                Vec3 ffiOrigin = new() { X = origin.X, Y = origin.Y, Z = origin.Z };
+                Vec3 ffiDir = new() { X = direction.X, Y = direction.Y, Z = direction.Z };
+                int cap = results.Length;
+                Span<FfiRayHit> scratch = cap <= 32 ? stackalloc FfiRayHit[cap] : new FfiRayHit[cap];
+                fixed (FfiRayHit* p = scratch)
+                {
+                    int written = NativeMethods.acacia_collections_bvh_tree_raycast(
+                        raw, ffiOrigin, ffiDir, maxDistance, (IntPtr)p, cap);
+                    for (int i = 0; i < written; i++)
+                        results[i] = new RayHit<T>(ValueMarshal.UnpackValue<T>(scratch[i].Value), scratch[i].Distance);
+                    return written;
+                }
             }
+        }
+        finally
+        {
+            if (retained) _handle.DangerousRelease();
         }
     }
 
     /// <summary>Rebuild the BVH from the current live element set.</summary>
-    public void Rebuild()
-    {
-        ThrowIfDisposed();
-        NativeMethods.acacia_collections_bvh_tree_rebuild(_handle);
-    }
+    public void Rebuild() =>
+        _handle.WithHandle(nameof(BvhTree<T>), static raw => NativeMethods.acacia_collections_bvh_tree_rebuild(raw));
 
     /// <summary>Remove all elements.</summary>
-    public void Clear()
-    {
-        ThrowIfDisposed();
-        NativeMethods.acacia_collections_bvh_tree_clear(_handle);
-    }
+    public void Clear() =>
+        _handle.WithHandle(nameof(BvhTree<T>), static raw => NativeMethods.acacia_collections_bvh_tree_clear(raw));
 
     /// <summary>Number of elements currently stored.</summary>
-    public int Count
-    {
-        get
-        {
-            ThrowIfDisposed();
-            return NativeMethods.acacia_collections_bvh_tree_len(_handle);
-        }
-    }
+    public int Count =>
+        _handle.WithHandle(nameof(BvhTree<T>), static raw => NativeMethods.acacia_collections_bvh_tree_len(raw));
 
     /// <summary>Release the native handle.</summary>
-    public void Dispose()
-    {
-        if (_handle != 0)
-        {
-            if (_ownsHandle)
-                NativeMethods.acacia_collections_bvh_tree_dispose(_handle);
-            _handle = 0;
-        }
-        GC.SuppressFinalize(this);
-    }
-
-    ~BvhTree()
-    {
-        if (_handle != 0)
-        {
-            if (_ownsHandle)
-                NativeMethods.acacia_collections_bvh_tree_dispose(_handle);
-            _handle = 0;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void ThrowIfDisposed()
-    {
-        if (_handle == 0)
-            throw new ObjectDisposedException(nameof(BvhTree<T>));
-    }
+    public void Dispose() => _handle.Dispose();
 }

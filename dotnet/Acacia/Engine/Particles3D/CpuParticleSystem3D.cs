@@ -1,4 +1,3 @@
-using System.Buffers;
 using Acacia.Engine.Particles;
 
 namespace Acacia.Engine.Particles3D;
@@ -36,21 +35,8 @@ public sealed class CpuParticleSystem3D : ParticleSystem3D
     /// How many were copied: the smaller of <see cref="ParticleSystem3D.ParticleCount"/> and the
     /// destination's length.
     /// </returns>
-    public int GetParticles(Span<Particle3D> destination)
-    {
-        FfiParticle[] buffer = ArrayPool<FfiParticle>.Shared.Rent(destination.Length);
-        try
-        {
-            int copied = Native.GetParticles(buffer.AsSpan(0, destination.Length));
-            for (int i = 0; i < copied; i++)
-                destination[i] = Particle3D.FromFfi(buffer[i]);
-            return copied;
-        }
-        finally
-        {
-            ArrayPool<FfiParticle>.Shared.Return(buffer);
-        }
-    }
+    public int GetParticles(Span<Particle3D> destination) =>
+        Native.GetParticles(destination, static (in FfiParticle particle) => Particle3D.FromFfi(in particle));
 
     /// <summary>Replace the live particles with <paramref name="particles"/> (world space).</summary>
     /// <returns>
@@ -62,18 +48,6 @@ public sealed class CpuParticleSystem3D : ParticleSystem3D
     /// Particles that stay alive keep their random seeds, so per-particle
     /// random values do not change.
     /// </remarks>
-    public int SetParticles(ReadOnlySpan<Particle3D> particles)
-    {
-        FfiParticle[] buffer = ArrayPool<FfiParticle>.Shared.Rent(particles.Length);
-        try
-        {
-            for (int i = 0; i < particles.Length; i++)
-                buffer[i] = particles[i].ToFfi();
-            return Native.SetParticles(buffer.AsSpan(0, particles.Length));
-        }
-        finally
-        {
-            ArrayPool<FfiParticle>.Shared.Return(buffer);
-        }
-    }
+    public int SetParticles(ReadOnlySpan<Particle3D> particles) =>
+        Native.SetParticles(particles, static (in Particle3D particle) => particle.ToFfi());
 }

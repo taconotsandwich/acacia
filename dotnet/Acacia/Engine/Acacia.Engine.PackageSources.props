@@ -248,6 +248,7 @@
     <Compile Include="Enablement/Zone2D.g.cs" />
     <Compile Include="Zone3D.cs" />
     <Compile Include="Enablement/Zone3D.g.cs" />
+    <Compile Include="ZoneInterop.cs" />
     <Compile Include="ZoneLayerMask.cs" />
     <Compile Include="ZoneProfile.cs" />
   </ItemGroup>
@@ -464,6 +465,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))))">
     <Compile Include="Cameras/CameraChannel.cs" />
+    <Compile Include="Cameras/CameraCore.cs" />
     <Compile Include="Cameras/CinemachineGuards.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">

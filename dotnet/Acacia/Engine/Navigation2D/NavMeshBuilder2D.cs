@@ -71,7 +71,9 @@ public sealed class NavMeshBuilder2D : IDisposable
     public void AddSources(EntityRef root)
     {
         ThrowIfDisposed();
-        RequireStatus(NativeMethods.acacia_nav2d_builder_add_sources(_handle, root.Inner), nameof(AddSources));
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav2d_builder_add_sources(_handle, root.Inner),
+            $"NavMeshBuilder2D.{nameof(AddSources)} failed");
     }
 
     public void Bake(int agentTypeId, NavMeshBakeSettings2D settings)
@@ -80,7 +82,9 @@ public sealed class NavMeshBuilder2D : IDisposable
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         if (settings.MaxVertsPerPoly < 3)
             throw new ArgumentOutOfRangeException(nameof(settings), "MaxVertsPerPoly must be at least 3.");
-        RequireStatus(NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agent), nameof(Bake));
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agent),
+            $"NavMeshBuilder2D.{nameof(Bake)} failed");
     }
 
     public void Clear()
@@ -130,12 +134,6 @@ public sealed class NavMeshBuilder2D : IDisposable
     {
         if (!NavigationGuards.ReadBoolByte(result, operation))
             throw new InvalidOperationException(NativeErrors.Describe($"NavMeshBuilder2D.{operation} failed"));
-    }
-
-    private static void RequireStatus(StatusCode status, string operation)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe($"NavMeshBuilder2D.{operation} failed", status));
     }
 }
 

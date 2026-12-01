@@ -18,20 +18,8 @@ internal static class InputGuards
             throw new ArgumentException($"{name} must not be empty.", name);
     }
 
-    internal static void RequireFinite(Quaternion value, string name)
-    {
-        if (!float.IsFinite(value.X) ||
-            !float.IsFinite(value.Y) ||
-            !float.IsFinite(value.Z) ||
-            !float.IsFinite(value.W))
-        {
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite components.");
-        }
-
-        float lengthSquared = value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W;
-        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must not be the zero quaternion.");
-    }
+    internal static void RequireFinite(Quaternion value, string name) =>
+        RuntimeReferenceGuards.RequireFinite(value, name);
 
     internal static void RequireButtonFloat(float value, string name)
     {

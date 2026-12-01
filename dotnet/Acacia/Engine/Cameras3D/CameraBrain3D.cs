@@ -65,21 +65,27 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// </summary>
     public Camera3D? TargetCamera;
 
-    private readonly CameraBlend3D _blend = new();
-    private ulong _activeEntityIndex;
-    private bool _hasActive;
+    private readonly CameraBrainResolver<Candidate, CameraState3D> _resolver;
+
+    public CameraBrain3D()
+    {
+        _resolver = new(
+            new CameraBlend3D().Core,
+            ReadAndValidateCandidate,
+            () => (DefaultBlendDuration, DefaultBlendEase, ChannelMask));
+    }
 
     /// <summary>The entity index of the currently live VCam, or 0 when none is live.</summary>
-    public ulong ActiveVCam => _hasActive ? _activeEntityIndex : 0UL;
+    public ulong ActiveVCam => _resolver.ActiveVCam;
 
     /// <summary>True while the brain is blending between two VCams.</summary>
-    public bool IsBlending => _blend.IsBlending;
+    public bool IsBlending => _resolver.IsBlending;
 
     /// <summary>Normalized blend progress in [0, 1]; 1 when settled.</summary>
-    public float BlendProgress => _blend.Progress;
+    public float BlendProgress => _resolver.BlendProgress;
 
     /// <summary>The most recently resolved output state.</summary>
-    public CameraState3D OutputState => _blend.Output;
+    public CameraState3D OutputState => _resolver.OutputState;
 
     /// <summary>
     /// Pure resolution core. Selects the winning candidate (highest priority, then
@@ -91,58 +97,21 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// throws — this is the documented no-VCams no-op.
     /// </para>
     /// </summary>
-    public CameraState3D Resolve(IReadOnlyList<Candidate> candidates, float dt)
-    {
-        CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
-        ArgumentNullException.ThrowIfNull(candidates);
+    public CameraState3D Resolve(IReadOnlyList<Candidate> candidates, float dt) =>
+        _resolver.Resolve(candidates, dt);
 
-        if (candidates.Count == 0)
-        {
-            _hasActive = false;
-            // Hold the current output; advancing keeps any in-flight blend coherent
-            // but, with no new target, simply settles on the last target.
-            return _blend.Advance(dt);
-        }
-
-        CinemachineGuards.RequireBlendDuration(DefaultBlendDuration, nameof(DefaultBlendDuration));
-        CinemachineGuards.RequireEase(DefaultBlendEase, nameof(DefaultBlendEase));
-        CinemachineGuards.RequireCameraChannel(ChannelMask, nameof(ChannelMask));
-
-        Candidate winner = candidates[0];
-        ValidateCandidate(winner, 0);
-        for (int i = 1; i < candidates.Count; i++)
-        {
-            Candidate c = candidates[i];
-            ValidateCandidate(c, i);
-            if (c.Priority > winner.Priority ||
-                (c.Priority == winner.Priority && c.EntityIndex < winner.EntityIndex))
-            {
-                winner = c;
-            }
-        }
-
-        // A blend should only begin when the LIVE VCam's IDENTITY changes. If the same
-        // VCam stays live and merely moves, retarget the blend (continuation) so a
-        // continuously-moving live VCam settles and tracks instead of restarting the
-        // blend — and resetting its elapsed time — every frame.
-        bool sameLiveVCam = _hasActive && winner.EntityIndex == _activeEntityIndex;
-
-        _activeEntityIndex = winner.EntityIndex;
-        _hasActive = true;
-
-        if (sameLiveVCam)
-            _blend.Retarget(winner.State);
-        else
-            _blend.SetTarget(winner.State, DefaultBlendDuration, DefaultBlendEase);
-
-        return _blend.Advance(dt);
-    }
-
-    private static void ValidateCandidate(in Candidate candidate, int index)
+    private static CameraState3D ReadAndValidateCandidate(
+        in Candidate candidate,
+        int index,
+        out int priority,
+        out ulong entityIndex)
     {
         string name = $"{nameof(candidate)}[{index}]";
         CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
         CinemachineGuards.RequireCameraState3D(candidate.State, $"{name}.{nameof(Candidate.State)}");
+        priority = candidate.Priority;
+        entityIndex = candidate.EntityIndex;
+        return candidate.State;
     }
 
     /// <summary>
@@ -222,10 +191,6 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
     /// least one bit — i.e. the vcam's channel is listened to by this brain. Pure and
     /// allocation-free so it is unit-testable without a running world.
     /// </summary>
-    internal static bool ChannelMatches(CameraChannel output, CameraChannel mask)
-    {
-        CinemachineGuards.RequireCameraChannel(output, nameof(output));
-        CinemachineGuards.RequireCameraChannel(mask, nameof(mask));
-        return (output & mask) != 0;
-    }
+    internal static bool ChannelMatches(CameraChannel output, CameraChannel mask) =>
+        CameraBrainCore.ChannelMatches(output, mask);
 }

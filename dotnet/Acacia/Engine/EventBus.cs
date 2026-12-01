@@ -90,25 +90,8 @@ internal static class EventBus<T>
         }
     }
 
-    private static void DispatchTo(AcaciaScript script, T value)
-    {
-        if (!script.Enabled)
-            return;
-
-        if (script is not IHandle<T> handler)
-            return;
-
-        AcaciaScript? previous = AcaciaScript.Current;
-        AcaciaScript.Current = script;
-        try
-        {
-            handler.Handle(value);
-        }
-        finally
-        {
-            AcaciaScript.Current = previous;
-        }
-    }
+    private static void DispatchTo(AcaciaScript script, T value) =>
+        Events.RunAsScript<IHandle<T>, T>(script, value, static (handler, item) => handler.Handle(item));
 
     internal static void Clear()
     {

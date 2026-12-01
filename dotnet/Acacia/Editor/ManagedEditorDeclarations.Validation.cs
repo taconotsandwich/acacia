@@ -11,8 +11,8 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private EditorHostResponse RegisterPreviewProvider(EditorHostRequest request)
     {
-        var providerType = RequiredArgument<Type>(request, "providerType");
-        var factory = RequiredArgument<Delegate>(request, "factory");
+        var providerType = request.RequiredArgument<Type>("providerType");
+        var factory = request.RequiredArgument<Delegate>("factory");
         if (!typeof(AssetPreviewProvider).IsAssignableFrom(providerType))
         {
             return EditorHostResponse.Failure(
@@ -277,24 +277,8 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
     }
 
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (!request.Arguments.TryGetValue(name, out var value))
-        {
-            throw new ArgumentException($"Editor host route '{request.Api}' requires argument '{name}'.");
-        }
-
-        if (value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
-    }
-
     private static string RequiredString(EditorHostRequest request, string name) =>
-        RequiredArgument<string>(request, name);
+        request.RequiredArgument<string>(name);
 
     private static EditorHostResponse Duplicate(string kind, string id) =>
         EditorHostResponse.Failure(

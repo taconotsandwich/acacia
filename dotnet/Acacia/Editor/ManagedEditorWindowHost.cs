@@ -5,7 +5,6 @@ namespace Acacia.Editor;
 
 internal sealed partial class ManagedEditorWindowHost
 {
-    private static long nextInstance;
     private static long nextCloseRequest;
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> openWindows = new(StringComparer.Ordinal);
@@ -30,7 +29,7 @@ internal sealed partial class ManagedEditorWindowHost
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(GetRegisteredWindows()),
                 EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN => OpenType(request, createNew: false),
                 EditorRoutes.WINDOWS_EDITOR_WINDOWS_OPEN_NEW => OpenType(request, createNew: true),
-                EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND => EditorHostResponse.Success(Find(RequiredArgument<Type>(request, "windowType"))),
+                EditorRoutes.WINDOWS_EDITOR_WINDOWS_TRY_FIND => EditorHostResponse.Success(Find(request.RequiredArgument<Type>("windowType"))),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE => CloseInstance(request),
                 EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT => Repaint(request),
@@ -96,30 +95,11 @@ internal sealed partial class ManagedEditorWindowHost
         {
             if (!openWindows.TryGetValue(id, out var open))
                 continue;
-            try
-            {
-                if (open.Canvas != canvas)
-                {
-                    open.Canvas = canvas;
-                    open.Cursor = null;
-                    open.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
-                }
-                var actions = EditorActionReads.Unread(
-                    open.Gui.Presentation.ReadActions,
-                    open.Cursor,
-                    failure => EditorReports.Error($"Acacia editor window '{id}': {failure}"));
-                open.Cursor = actions.NextCursor;
-                foreach (var action in actions.Events)
-                {
-                    if (!openWindows.TryGetValue(id, out var current) || !ReferenceEquals(current, open))
-                        break;
-                    open.Gui.Dispatch(action);
-                }
-            }
-            catch (Exception error)
-            {
-                EditorReports.Error($"Acacia editor window '{id}' presentation failed: {error}");
-            }
+            open.Session.PresentAndDispatch(
+                canvas,
+                $"Acacia editor window '{id}'",
+                $"Acacia editor window '{id}' presentation failed",
+                () => openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open));
         }
     }
 
@@ -137,9 +117,9 @@ internal sealed partial class ManagedEditorWindowHost
 
     private EditorHostResponse Register(EditorHostRequest request)
     {
-        var windowType = RequiredArgument<Type>(request, "windowType");
-        var descriptor = RequiredArgument<EditorWindowDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Func<EditorWindow>>(request, "factory");
+        var windowType = request.RequiredArgument<Type>("windowType");
+        var descriptor = request.RequiredArgument<EditorWindowDescriptor>("descriptor");
+        var factory = request.RequiredArgument<Func<EditorWindow>>("factory");
         if (!typeof(EditorWindow).IsAssignableFrom(windowType))
         {
             return EditorHostResponse.Failure(
@@ -286,7 +266,7 @@ internal sealed partial class ManagedEditorWindowHost
 
     private EditorHostResponse OpenType(EditorHostRequest request, bool createNew)
     {
-        var type = RequiredArgument<Type>(request, "windowType");
+        var type = request.RequiredArgument<Type>("windowType");
         var existing = Find(type);
         if (!createNew && existing is not null)
             return EditorHostResponse.Success(RecordInitializationOpen(existing));
@@ -341,7 +321,7 @@ internal sealed partial class ManagedEditorWindowHost
 
     private EditorHostResponse CloseInstance(EditorHostRequest request)
     {
-        var window = RequiredArgument<EditorWindow>(request, "window");
+        var window = request.RequiredArgument<EditorWindow>("window");
         var id = openWindows.FirstOrDefault(entry => ReferenceEquals(entry.Value.Window, window)).Key;
         if (id is not null)
             RequestClose(id);
@@ -350,7 +330,7 @@ internal sealed partial class ManagedEditorWindowHost
 
     private EditorHostResponse Repaint(EditorHostRequest request)
     {
-        var window = RequiredArgument<EditorWindow>(request, "window");
+        var window = request.RequiredArgument<EditorWindow>("window");
         foreach (var open in openWindows.Values)
         {
             if (ReferenceEquals(open.Window, window))
@@ -361,7 +341,7 @@ internal sealed partial class ManagedEditorWindowHost
 
     private EditorHostResponse Close(EditorHostRequest request)
     {
-        var id = RequiredArgument<string>(request, "id");
+        var id = request.RequiredArgument<string>("id");
         RequestClose(id);
         return EditorHostResponse.Success();
     }
@@ -457,22 +437,6 @@ internal sealed partial class ManagedEditorWindowHost
             $"Editor window factory for '{registration.Descriptor.Id}' returned {value?.GetType().FullName ?? "null"}.");
     }
 
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (!request.Arguments.TryGetValue(name, out var value))
-        {
-            throw new ArgumentException($"Editor host route '{request.Api}' requires argument '{name}'.");
-        }
-
-        if (value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
-    }
-
     private sealed class OpenWindowState(string declarationId, EditorWindow window, bool hasUpdate)
     {
         public bool Enabled { get; set; }
@@ -481,15 +445,10 @@ internal sealed partial class ManagedEditorWindowHost
         public double? NextUpdate { get; set; }
         public bool Visible { get; set; }
         public string DeclarationId { get; } = declarationId;
-        public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
-        public ulong Canvas { get; set; }
-
-        /// <summary>Where the window stopped reading its canvas's actions; null before its first read.</summary>
-        public UiActionCursor? Cursor { get; set; }
+        public EditorSurfaceSession Session { get; } = new(new EditorGui(window.Repaint));
+        public ulong Instance => Session.Instance;
         public EditorWindow Window { get; } = window;
-
-        public EditorGui Gui { get; } = new(window.Repaint);
-
+        public EditorGui Gui => Session.Gui;
         public ulong Repaints { get; set; }
     }
 

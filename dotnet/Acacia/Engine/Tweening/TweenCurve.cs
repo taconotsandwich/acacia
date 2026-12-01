@@ -65,10 +65,9 @@ public sealed class TweenCurve : IDisposable
     public void Dispose() => _lease.Dispose();
 }
 
-internal sealed class TweenCurveLease : SafeHandle
+internal sealed class TweenCurveLease : NativeTweenHandle
 {
-    internal TweenCurveLease(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
-    public override bool IsInvalid => handle == IntPtr.Zero;
+    internal TweenCurveLease(IntPtr pointer) : base(pointer) { }
     protected override bool ReleaseHandle() => NativeMethods.acacia_tween_curve_release(handle) == StatusCode.Ok;
 
     internal unsafe float Evaluate(float time)
@@ -76,7 +75,7 @@ internal sealed class TweenCurveLease : SafeHandle
         bool retained = false;
         try
         {
-            DangerousAddRef(ref retained);
+            Acquire(out retained);
             float value = 0;
             TweenLease.Check(NativeMethods.acacia_tween_curve_evaluate(DangerousGetHandle(), time, (IntPtr)(&value)));
             return value;

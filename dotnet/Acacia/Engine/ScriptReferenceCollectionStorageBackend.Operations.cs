@@ -5,44 +5,6 @@ namespace Acacia.Engine;
 internal sealed partial class ScriptReferenceCollectionStorageBackend {
 
     internal void ReplaceWholeDictionary<TKey, TValue>(
-        string fieldName,
-        Dictionary<TKey, TValue>? values,
-        ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-    {
-        ParsedDictionary current = ParseDictionary(fieldName, keyCodec, valueCodec);
-        if (values is null)
-        {
-            ReplaceWithNull(fieldName, current.Payload);
-            return;
-        }
-        ScriptCollectionComparer.RequireSupported(values.Comparer, nameof(values));
-        var replacement = new List<DictionaryValue<TKey, TValue>>(values.Count);
-        foreach ((TKey key, TValue value) in values)
-        {
-            byte[] encodedKey = EncodeDictionaryKey(keyCodec, key);
-            replacement.Add(new DictionaryValue<TKey, TValue>(key, value, encodedKey));
-        }
-        replacement.Sort(static (left, right) =>
-            left.EncodedKey.AsSpan().SequenceCompareTo(right.EncodedKey));
-        for (int left = 0; left < replacement.Count; left++)
-        {
-            for (int right = left + 1; right < replacement.Count; right++)
-            {
-                if (keyCodec.WireEquals(
-                        replacement[left].EncodedKey,
-                        replacement[right].EncodedKey))
-                {
-                    throw new InvalidOperationException(
-                        $"Dictionary field '{fieldName}' contains duplicate serialized keys.");
-                }
-            }
-        }
-        ReplaceDictionary(fieldName, current.Payload, replacement, keyCodec, valueCodec);
-    }
-
-    internal void ReplaceWholeDictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         Dictionary<TKey, TValue>? values,
@@ -83,21 +45,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             }
         }
         ReplaceDictionary(fieldId, fieldName, current.Payload, replacement, keyCodec, valueCodec);
-    }
-
-    internal void ReplaceWholeSet<T>(
-        string fieldName,
-        HashSet<T>? values,
-        ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence current = ParseSet(fieldName, codec);
-        if (values is null)
-        {
-            ReplaceWithNull(fieldName, current.Payload);
-            return;
-        }
-        ScriptCollectionComparer.RequireSupported(values.Comparer, nameof(values));
-        ReplaceSet(fieldName, current.Payload, values.ToArray(), codec);
     }
 
     internal void ReplaceWholeSet<T>(

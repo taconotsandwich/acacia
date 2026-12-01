@@ -12,14 +12,14 @@ public sealed class RevoluteJoint2D : Joint2D
     /// <summary>The minimum angle limit in radians. Setting also enables limits.</summary>
     public float MinAngle
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.MinLimit; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.MinLimit = value; data.HasLimits = 1; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MinLimit;
+        set => UpdateJoint((ref FfiJoint2D data) => { data.MinLimit = value; data.HasLimits = 1; });
     }
 
     /// <summary>The maximum angle limit in radians. Setting also enables limits.</summary>
     public float MaxAngle
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.MaxLimit; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.MaxLimit = value; data.HasLimits = 1; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MaxLimit;
+        set => UpdateJoint((ref FfiJoint2D data) => { data.MaxLimit = value; data.HasLimits = 1; });
     }
 }

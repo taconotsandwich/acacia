@@ -14,16 +14,12 @@ namespace Acacia.Engine.Collections;
 /// </typeparam>
 public sealed class KdTree<T> : IDisposable where T : unmanaged
 {
-    private ulong _handle;
-    private readonly bool _ownsHandle;
+    private readonly NativeCollectionHandle _handle;
 
-    private KdTree(ulong handle, bool ownsHandle)
-    {
-        if (handle == 0)
-            throw new ArgumentException("Handle must not be zero.", nameof(handle));
-        _handle = handle;
-        _ownsHandle = ownsHandle;
-    }
+    private KdTree(ulong handle, bool ownsHandle) =>
+        _handle = new NativeCollectionHandle(
+            handle,
+            ownsHandle ? static h => NativeMethods.acacia_collections_kd_tree_dispose(h) : null);
 
     internal static KdTree<T> WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
@@ -73,23 +69,23 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     }
 
     /// <summary>Find the single nearest point to <paramref name="query"/>. Returns <c>null</c> when the tree is empty.</summary>
-    public NearestResult<T>? Nearest(Vector3 query)
-    {
-        ThrowIfDisposed();
-        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
-        unsafe
+    public NearestResult<T>? Nearest(Vector3 query) =>
+        _handle.WithHandle(nameof(KdTree<T>), raw =>
         {
-            Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
-            FfiNearestResult ffi;
-            byte ok = NativeMethods.acacia_collections_kd_tree_nearest(_handle, ffiQuery, (IntPtr)(&ffi));
-            if (ok == 0) return null;
+            RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+            unsafe
+            {
+                Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+                FfiNearestResult ffi;
+                byte ok = NativeMethods.acacia_collections_kd_tree_nearest(raw, ffiQuery, (IntPtr)(&ffi));
+                if (ok == 0) return (NearestResult<T>?)null;
 
-            return new NearestResult<T>(
-                ValueMarshal.UnpackValue<T>(ffi.Value),
-                new Vector3(ffi.Position.X, ffi.Position.Y, ffi.Position.Z),
-                ffi.DistanceSq);
-        }
-    }
+                return new NearestResult<T>(
+                    ValueMarshal.UnpackValue<T>(ffi.Value),
+                    new Vector3(ffi.Position.X, ffi.Position.Y, ffi.Position.Z),
+                    ffi.DistanceSq);
+            }
+        });
 
     /// <summary>
     /// Find the <paramref name="k"/> nearest points to <paramref name="query"/>, ordered by ascending
@@ -97,24 +93,31 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     /// </summary>
     public int KNearest(Vector3 query, int k, Span<NearestResult<T>> results)
     {
-        ThrowIfDisposed();
-        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
-        if (k < 0)
-            throw new ArgumentOutOfRangeException(nameof(k), k, $"{nameof(k)} must be non-negative.");
-        if (k == 0 || results.IsEmpty) return 0;
-
-        unsafe
+        ulong raw = _handle.Acquire(nameof(KdTree<T>), out bool retained);
+        try
         {
-            Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
-            int cap = Math.Min(k, results.Length);
-            Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
-            fixed (FfiNearestResult* p = scratch)
+            RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+            if (k < 0)
+                throw new ArgumentOutOfRangeException(nameof(k), k, $"{nameof(k)} must be non-negative.");
+            if (k == 0 || results.IsEmpty) return 0;
+
+            unsafe
             {
-                int written = NativeMethods.acacia_collections_kd_tree_k_nearest(
-                    _handle, ffiQuery, k, (IntPtr)p, cap);
-                UnpackResults(scratch[..written], results[..written]);
-                return written;
+                Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+                int cap = Math.Min(k, results.Length);
+                Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
+                fixed (FfiNearestResult* p = scratch)
+                {
+                    int written = NativeMethods.acacia_collections_kd_tree_k_nearest(
+                        raw, ffiQuery, k, (IntPtr)p, cap);
+                    UnpackResults(scratch[..written], results[..written]);
+                    return written;
+                }
             }
+        }
+        finally
+        {
+            if (retained) _handle.DangerousRelease();
         }
     }
 
@@ -124,64 +127,39 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     /// </summary>
     public int WithinRadius(Vector3 query, float radius, Span<NearestResult<T>> results)
     {
-        ThrowIfDisposed();
-        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
-        radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
-        if (results.IsEmpty) return 0;
-
-        unsafe
+        ulong raw = _handle.Acquire(nameof(KdTree<T>), out bool retained);
+        try
         {
-            Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
-            int cap = results.Length;
-            Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
-            fixed (FfiNearestResult* p = scratch)
+            RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+            radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
+            if (results.IsEmpty) return 0;
+
+            unsafe
             {
-                int written = NativeMethods.acacia_collections_kd_tree_within_radius(
-                    _handle, ffiQuery, radius, (IntPtr)p, cap);
-                UnpackResults(scratch[..written], results[..written]);
-                return written;
+                Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
+                int cap = results.Length;
+                Span<FfiNearestResult> scratch = cap <= 32 ? stackalloc FfiNearestResult[cap] : new FfiNearestResult[cap];
+                fixed (FfiNearestResult* p = scratch)
+                {
+                    int written = NativeMethods.acacia_collections_kd_tree_within_radius(
+                        raw, ffiQuery, radius, (IntPtr)p, cap);
+                    UnpackResults(scratch[..written], results[..written]);
+                    return written;
+                }
             }
+        }
+        finally
+        {
+            if (retained) _handle.DangerousRelease();
         }
     }
 
     /// <summary>Number of points in the tree.</summary>
-    public int Count
-    {
-        get
-        {
-            ThrowIfDisposed();
-            return NativeMethods.acacia_collections_kd_tree_len(_handle);
-        }
-    }
+    public int Count =>
+        _handle.WithHandle(nameof(KdTree<T>), static raw => NativeMethods.acacia_collections_kd_tree_len(raw));
 
     /// <summary>Release the native handle.</summary>
-    public void Dispose()
-    {
-        if (_handle != 0)
-        {
-            if (_ownsHandle)
-                NativeMethods.acacia_collections_kd_tree_dispose(_handle);
-            _handle = 0;
-        }
-        GC.SuppressFinalize(this);
-    }
-
-    ~KdTree()
-    {
-        if (_handle != 0)
-        {
-            if (_ownsHandle)
-                NativeMethods.acacia_collections_kd_tree_dispose(_handle);
-            _handle = 0;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void ThrowIfDisposed()
-    {
-        if (_handle == 0)
-            throw new ObjectDisposedException(nameof(KdTree<T>));
-    }
+    public void Dispose() => _handle.Dispose();
 
     private static void UnpackResults(ReadOnlySpan<FfiNearestResult> source, Span<NearestResult<T>> destination)
     {

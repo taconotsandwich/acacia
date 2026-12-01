@@ -23,8 +23,7 @@ namespace Acacia.Engine.Cameras3D;
 [Icon(EditorIcons.Camera)]
 public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
 {
-    private static readonly List<VirtualCamera3D> s_all = new();
-    private static readonly object s_lock = new();
+    private static readonly VirtualCameraRegistry<VirtualCamera3D> s_registry = new();
 
     // -- Identity --
 
@@ -53,7 +52,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// this each frame to gather blend candidates. Exposed read-only; membership is
     /// managed by the lifecycle callbacks.
     /// </summary>
-    public static IReadOnlyList<VirtualCamera3D> All => s_all;
+    public static IReadOnlyList<VirtualCamera3D> All => s_registry.All;
 
     /// <summary>
     /// A stable per-entity sort key used to break priority ties (lower wins,
@@ -71,48 +70,15 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     }
 
     /// <inheritdoc/>
-    public void OnEnable()
-    {
-        lock (s_lock)
-        {
-            if (!s_all.Contains(this))
-                s_all.Add(this);
-        }
-    }
+    public void OnEnable() => s_registry.Register(this);
 
     /// <inheritdoc/>
-    public void OnDisable()
-    {
-        Deregister();
-    }
+    public void OnDisable() => s_registry.Deregister(this);
 
     /// <inheritdoc/>
-    public void OnDestroy()
-    {
-        // A VCam can be destroyed while still enabled (OnDisable is not guaranteed to
-        // run first), so deregister here too to avoid leaking a stale entry in All.
-        Deregister();
-    }
+    public void OnDestroy() => s_registry.Deregister(this);
 
-    /// <summary>
-    /// Remove this VCam from the process-wide registry. Idempotent: removing when
-    /// already absent is safe and a no-op.
-    /// </summary>
-    private void Deregister()
-    {
-        lock (s_lock)
-        {
-            s_all.Remove(this);
-        }
-    }
-
-    internal static void ResetForPlayExit()
-    {
-        lock (s_lock)
-        {
-            s_all.Clear();
-        }
-    }
+    internal static void ResetForPlayExit() => s_registry.Reset();
 
     /// <summary>
     /// Compute this VCam's camera state as a passthrough of the entity's world pose

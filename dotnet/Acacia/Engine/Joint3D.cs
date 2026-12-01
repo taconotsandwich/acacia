@@ -99,19 +99,25 @@ public abstract partial class Joint3D : Component3D
         }
     }
 
-    private unsafe FfiJoint ReadJoint()
-    {
-        FfiJoint data;
-        PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)),
-            "Failed to read Joint3D");
-        return data;
-    }
+    private protected void UpdateJoint(PhysicsGuards.NativeStructUpdate<FfiJoint> update) =>
+        PhysicsGuards.UpdateNativeStruct(
+            Entity.Inner,
+            NativeMethods.acacia_joint_get,
+            NativeMethods.acacia_joint_set,
+            "Failed to read Joint3D",
+            "Failed to write Joint3D",
+            update);
 
-    private unsafe void WriteJoint(FfiJoint data)
-    {
-        PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)),
+    private protected FfiJoint ReadJoint() =>
+        PhysicsGuards.ReadNativeStruct<FfiJoint>(
+            Entity.Inner,
+            NativeMethods.acacia_joint_get,
+            "Failed to read Joint3D");
+
+    private protected void WriteJoint(FfiJoint data) =>
+        PhysicsGuards.WriteNativeStruct(
+            Entity.Inner,
+            in data,
+            NativeMethods.acacia_joint_set,
             "Failed to write Joint3D");
-    }
 }

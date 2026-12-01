@@ -14,9 +14,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ReplaceSet(fieldId, fieldName, set.Payload, Array.Empty<T>(), codec);
     }
 
-    private ParsedSequence ParseSequence<T>(string fieldName, ScriptCollectionCodec<T> codec)
-        => ParseSequencePayload(ReadPayload(fieldName), fieldName, codec);
-
     private ParsedSequence ParseSequence<T>(
         uint fieldId,
         string fieldName,
@@ -25,14 +22,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             ReadPayload(fieldId, fieldName, codec.RequiresReferenceContext),
             fieldName,
             codec);
-
-    private ParsedSequence ParseSet<T>(string fieldName, ScriptCollectionCodec<T> codec)
-    {
-        ParsedSequence set = ParseSequencePayload(ReadPayload(fieldName), fieldName, codec);
-        if (!set.IsNull)
-            RejectDuplicateElements(set.Elements, codec, fieldName, "set elements");
-        return set;
-    }
 
     private ParsedSequence ParseSet<T>(
         uint fieldId,
@@ -151,13 +140,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
     }
 
     private ParsedDictionary ParseDictionary<TKey, TValue>(
-        string fieldName,
-        ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-        => ParseDictionary(fieldName, keyCodec, valueCodec, ReadPayload(fieldName));
-
-    private ParsedDictionary ParseDictionary<TKey, TValue>(
         uint fieldId,
         string fieldName,
         ScriptCollectionCodec<TKey> keyCodec,
@@ -195,13 +177,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         offset = checked(offset + length);
         return result;
     }
-
-    private T Decode<T>(
-        ScriptCollectionCodec<T> codec,
-        byte[] bytes,
-        string fieldName,
-        ReferenceFieldRole role)
-        => Decode(codec, bytes, fieldId: 0, wireOffset: 0, fieldName, role);
 
     private T Decode<T>(
         ScriptCollectionCodec<T> codec,
@@ -370,18 +345,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
         ReferenceFieldRole.DynamicValue => ScriptResolvedReferenceRole.DynamicValue,
         _ => throw new ArgumentOutOfRangeException(nameof(role)),
     };
-
-    private T[] DecodeSequence<T>(
-        ParsedSequence sequence,
-        ScriptCollectionCodec<T> codec,
-        string fieldName,
-        ReferenceFieldRole role)
-    {
-        var values = new T[sequence.Count];
-        for (int index = 0; index < values.Length; index++)
-            values[index] = Decode(codec, sequence.Elements[index], fieldName, role);
-        return values;
-    }
 
     private T[] DecodeSequence<T>(
         ParsedSequence sequence,

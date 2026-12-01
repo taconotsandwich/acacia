@@ -29,7 +29,7 @@ public static class NavigationWorld3D
                     uint required;
                     fixed (uint* ptr = buffer)
                     {
-                        ThrowIfFailed(
+                        NavigationGuards.ThrowIfFailed(
                             NativeMethods.acacia_nav3d_debug_loaded_agent_types(
                                 (IntPtr)ptr,
                                 capacity,
@@ -109,56 +109,22 @@ public static class NavigationWorld3D
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
-        unsafe
-        {
-            var ffiStart = ToVec3(start);
-            var ffiGoal = ToVec3(goal);
-
-            // Grow the buffer until it fits the path. Doubling keeps the
-            // amortised cost O(N) and handles the common case (small paths)
-            // in a single native call.
-            uint capacity = 64;
-            while (capacity > 0)
-            {
-                var buffer = new Vec3[capacity];
-                uint count = 0;
-                byte isComplete = 0;
-                float totalLength = 0f;
-                int written;
-                fixed (Vec3* ptr = buffer)
-                {
-                    written = NativeMethods.acacia_nav3d_find_path(
-                        ffiStart,
-                        ffiGoal,
-                        agent,
-                        (IntPtr)ptr,
-                        capacity,
-                        (IntPtr)(&count),
-                        (IntPtr)(&isComplete),
-                        (IntPtr)(&totalLength));
-                }
-                if (written == NavigationGuards.TruncatedCode)
-                {
-                    capacity = GrowCapacity(capacity);
-                    continue;
-                }
-                if (written < 0)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe($"NavigationWorld3D.FindPath failed (rc={written})"));
-                if (count == 0)
-                    return NavPath3D.Empty;
-
-                var waypoints = new Vector3[written];
-                for (int i = 0; i < written; i++)
-                    waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
-                NavigationGuards.RequireNonNegative(totalLength, nameof(FindPath));
-                return new NavPath3D(
-                    waypoints,
-                    NavigationGuards.ReadBoolByte(isComplete, nameof(FindPath)),
-                    totalLength);
-            }
-            return NavPath3D.Empty;
-        }
+        Vec3 ffiStart = ToVec3(start);
+        Vec3 ffiGoal = ToVec3(goal);
+        return NavigationGuards.ReadPath<Vec3, NavPath3D>(
+            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav3d_find_path(
+                ffiStart,
+                ffiGoal,
+                agent,
+                ptr,
+                cap,
+                count,
+                complete,
+                totalLen),
+            NavPath3D.Empty,
+            ToPath3D,
+            "NavigationWorld3D.FindPath failed",
+            nameof(FindPath));
     }
 
     /// <summary>
@@ -178,36 +144,12 @@ public static class NavigationWorld3D
             ToVec3(start),
             ToVec3(goal),
             agent);
-        if (handle == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Asynchronous nav path request failed"));
-
-        var tcs = new TaskCompletionSource<NavPath3D>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var pending = new PendingContinuation(
-            predicate: () =>
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    NativeMethods.acacia_nav3d_path_handle_destroy(handle);
-                    tcs.TrySetCanceled(cancellationToken);
-                    return true;
-                }
-                return NavigationGuards.ReadBoolByte(
-                    NativeMethods.acacia_nav3d_path_handle_is_complete(handle),
-                    nameof(NativeMethods.acacia_nav3d_path_handle_is_complete));
-            },
-            entityBits: 0,
-            ct: cancellationToken);
-        pending.Register(() =>
-        {
-            if (tcs.Task.IsCompleted)
-                return;
-            NavPath3D path = TakePathFromHandle(handle);
-            NativeMethods.acacia_nav3d_path_handle_destroy(handle);
-            tcs.TrySetResult(path);
-        });
-        ContinuationScheduler.Add(pending);
-        return tcs.Task;
+        return NavigationGuards.FindPathAsync(
+            handle,
+            static h => NativeMethods.acacia_nav3d_path_handle_is_complete(h),
+            TakePathFromHandle,
+            static h => NativeMethods.acacia_nav3d_path_handle_destroy(h),
+            cancellationToken);
     }
 
     /// <summary>
@@ -286,65 +228,29 @@ public static class NavigationWorld3D
         }
     }
 
-    private static uint GrowCapacity(uint capacity)
-    {
-        if (capacity > uint.MaxValue / 2)
-            throw new InvalidOperationException("Nav path capacity exceeded uint range.");
-        return capacity * 2;
-    }
+    private static NavPath3D TakePathFromHandle(ulong handle) =>
+        NavigationGuards.ReadPath<Vec3, NavPath3D>(
+            (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav3d_path_handle_try_take(
+                handle,
+                ptr,
+                cap,
+                count,
+                complete,
+                totalLen),
+            NavPath3D.Empty,
+            ToPath3D,
+            "NavigationWorld3D async path read failed",
+            nameof(TakePathFromHandle));
 
-    private static unsafe NavPath3D TakePathFromHandle(ulong handle)
+    internal static NavPath3D ToPath3D(Vec3[] buffer, int written, bool isComplete, float totalLength)
     {
-        // The native registry keeps the result available for repeated
-        // try_take calls until the handle is destroyed, so we can grow.
-        uint capacity = 64;
-        while (capacity > 0)
-        {
-            var buffer = new Vec3[capacity];
-            uint count = 0;
-            byte isComplete = 0;
-            float totalLength = 0f;
-            int written;
-            fixed (Vec3* ptr = buffer)
-            {
-                written = NativeMethods.acacia_nav3d_path_handle_try_take(
-                    handle,
-                    (IntPtr)ptr,
-                    capacity,
-                    (IntPtr)(&count),
-                    (IntPtr)(&isComplete),
-                    (IntPtr)(&totalLength));
-            }
-            if (written == NavigationGuards.TruncatedCode)
-            {
-                capacity = GrowCapacity(capacity);
-                continue;
-            }
-            if (written < 0)
-                throw new InvalidOperationException(
-                    NativeErrors.Describe($"NavigationWorld3D async path read failed (rc={written})"));
-            if (count == 0)
-                return NavPath3D.Empty;
-
-            var waypoints = new Vector3[written];
-            for (int i = 0; i < written; i++)
-                waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
-            NavigationGuards.RequireNonNegative(totalLength, nameof(TakePathFromHandle));
-            return new NavPath3D(
-                waypoints,
-                NavigationGuards.ReadBoolByte(isComplete, nameof(TakePathFromHandle)),
-                totalLength);
-        }
-        return NavPath3D.Empty;
+        var waypoints = new Vector3[written];
+        for (int i = 0; i < written; i++)
+            waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
+        return new NavPath3D(waypoints, isComplete, totalLength);
     }
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
 
     private static NavMeshHit3D ToNavMeshHit(FfiNavMeshHit3D hit) =>
         new(

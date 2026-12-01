@@ -8,7 +8,7 @@ public sealed class RopeJoint3D : Joint3D
     /// <summary>The maximum distance between the two anchor points.</summary>
     public float MaxDistance
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return data.MaxLimit; } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.MaxLimit = value; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MaxLimit;
+        set => UpdateJoint((ref FfiJoint data) => data.MaxLimit = value);
     }
 }

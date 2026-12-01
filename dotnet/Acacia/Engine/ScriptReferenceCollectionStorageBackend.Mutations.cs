@@ -48,16 +48,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
     }
 
     private void ReplaceSequence<T>(
-        string fieldName,
-        byte[] expected,
-        IReadOnlyList<T> values,
-        ScriptCollectionCodec<T> codec)
-        => ApplyMutation(
-            fieldName,
-            expected,
-            writer => WriteSequence(writer, values, codec));
-
-    private void ReplaceSequence<T>(
         uint fieldId,
         string fieldName,
         byte[] expected,
@@ -69,34 +59,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             expected,
             codec.RequiresReferenceContext,
             writer => WriteSequence(writer, values, codec));
-
-    private void ReplaceSet<T>(
-        string fieldName,
-        byte[] expected,
-        IReadOnlyList<T> values,
-        ScriptCollectionCodec<T> codec)
-    {
-        if (!codec.RequiresReferenceContext)
-        {
-            T[] sorted = values.ToArray();
-            Array.Sort(sorted, (left, right) =>
-                codec.Encode(left).AsSpan().SequenceCompareTo(codec.Encode(right)));
-            var encoded = new byte[sorted.Length][];
-            for (int index = 0; index < sorted.Length; index++)
-                encoded[index] = codec.Encode(sorted[index]);
-            RejectDuplicateElements(encoded, codec, fieldName, "replacement set elements");
-            values = sorted;
-            ApplyMutation(
-                fieldName,
-                expected,
-                writer => WriteSequence(writer, values, codec));
-            return;
-        }
-        ApplyMutation(
-            fieldName,
-            expected,
-            writer => WriteCanonicalReferenceSet(writer, values, codec, fieldName));
-    }
 
     private void ReplaceSet<T>(
         uint fieldId,
@@ -130,26 +92,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             writeReplacement: writer =>
                 WriteCanonicalReferenceSet(writer, values, codec, fieldName));
     }
-
-    private void ReplaceDictionary<TKey, TValue>(
-        string fieldName,
-        byte[] expected,
-        IReadOnlyList<DictionaryValue<TKey, TValue>> values,
-        ScriptCollectionCodec<TKey> keyCodec,
-        ScriptCollectionCodec<TValue> valueCodec)
-        where TKey : notnull
-        => ApplyMutation(
-            fieldName,
-            expected,
-            writer =>
-            {
-                WriteCount(writer, values.Count);
-                foreach (DictionaryValue<TKey, TValue> entry in values)
-                {
-                    keyCodec.WriteDetachedValue(writer, entry.Key);
-                    valueCodec.WriteDetachedValue(writer, entry.Value);
-                }
-            });
 
     private void ReplaceDictionary<TKey, TValue>(
         uint fieldId,
@@ -208,9 +150,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
     private static void WriteCount(AcaciaReferenceValueWriter writer, int count)
         => writer.WriteUnmanaged(count, ScriptReferenceWireEncoding.FixedTagI32);
 
-    private void ReplaceWithNull(string fieldName, byte[] expected)
-        => ApplyMutation(fieldName, expected, writer => WriteCount(writer, -1));
-
     private void ReplaceWithNull(
         uint fieldId,
         string fieldName,
@@ -222,15 +161,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
             expected,
             requiresReferenceContext,
             writer => WriteCount(writer, -1));
-
-    private void ApplyMutation(
-        string fieldName,
-        byte[] expected,
-        Action<AcaciaReferenceValueWriter> writeReplacement)
-    {
-        throw new InvalidOperationException(
-            $"Serialized field '{fieldName}' is missing its deterministic field ID.");
-    }
 
     private void ApplyMutation(
         uint fieldId,
@@ -289,14 +219,6 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend {
                 $"A reference collection can only be mutated on an attached reference object; its current state is {attachment.State}.");
         }
         return (attachment.EntityBits, attachment.TableOwnerId);
-    }
-
-    private byte[] ReadPayload(string fieldName)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(fieldName);
-        RequireThread();
-        throw new InvalidOperationException(
-            $"Collection field '{fieldName}' is missing its deterministic field ID.");
     }
 
     private byte[] ReadPayload(

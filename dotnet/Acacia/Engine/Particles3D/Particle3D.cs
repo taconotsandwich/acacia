@@ -48,28 +48,16 @@ public struct Particle3D
         AngularVelocity = particle.AngularVelocity,
     };
 
-    internal readonly FfiParticle ToFfi()
-    {
-        RuntimeReferenceGuards.RequireFinite(Position, nameof(Position));
-        RuntimeReferenceGuards.RequireFinite(Velocity, nameof(Velocity));
-        RuntimeReferenceGuards.RequireFinite(Color, nameof(Color));
-        RuntimeReferenceGuards.RequireNonNegative(Age, nameof(Age));
-        RuntimeReferenceGuards.RequireNonNegative(Lifetime, nameof(Lifetime));
-        RuntimeReferenceGuards.RequireNonNegative(Size, nameof(Size));
-        RuntimeReferenceGuards.RequireFinite(Rotation, nameof(Rotation));
-        RuntimeReferenceGuards.RequireFinite(AngularVelocity, nameof(AngularVelocity));
-        return new FfiParticle
-        {
-            Position = new Vec3 { X = Position.X, Y = Position.Y, Z = Position.Z },
-            Velocity = new Vec3 { X = Velocity.X, Y = Velocity.Y, Z = Velocity.Z },
-            Color = new FfiColor { R = Color.X, G = Color.Y, B = Color.Z, A = Color.W },
-            Age = Age,
-            Lifetime = Lifetime,
-            Size = Size,
-            Rotation = Rotation,
-            AngularVelocity = AngularVelocity,
-        };
-    }
+    internal readonly FfiParticle ToFfi() =>
+        EmitFlags.PackParticle(
+            Position,
+            Velocity,
+            Color,
+            Age,
+            Lifetime,
+            Size,
+            Rotation,
+            AngularVelocity);
 }
 
 /// <summary>
@@ -114,32 +102,14 @@ public readonly struct ParticleEmitParams3D
     /// </summary>
     public bool ApplyShapeToPosition { get; init; }
 
-    internal FfiParticleEmitParams ToFfi()
-    {
-        var data = new FfiParticleEmitParams { Color = new FfiColor { R = 1f, G = 1f, B = 1f, A = 1f } };
-        uint flags = 0;
-        if (Position is Vector3 position)
-        {
-            RuntimeReferenceGuards.RequireFinite(position, nameof(Position));
-            data.Position = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
-            flags |= EmitFlags.Position;
-        }
-        if (Velocity is Vector3 velocity)
-        {
-            RuntimeReferenceGuards.RequireFinite(velocity, nameof(Velocity));
-            data.Velocity = new Vec3 { X = velocity.X, Y = velocity.Y, Z = velocity.Z };
-            flags |= EmitFlags.Velocity;
-        }
-        EmitFlags.Scalars(Lifetime, Size, Rotation, AngularVelocity, ref data, ref flags);
-        if (Color is Vector4 color)
-        {
-            RuntimeReferenceGuards.RequireFinite(color, nameof(Color));
-            data.Color = new FfiColor { R = color.X, G = color.Y, B = color.Z, A = color.W };
-            flags |= EmitFlags.Color;
-        }
-        if (ApplyShapeToPosition)
-            flags |= EmitFlags.ApplyShape;
-        data.Flags = flags;
-        return data;
-    }
+    internal FfiParticleEmitParams ToFfi() =>
+        EmitFlags.PackEmitParams(
+            Position,
+            Velocity,
+            Lifetime,
+            Size,
+            Rotation,
+            AngularVelocity,
+            Color,
+            ApplyShapeToPosition);
 }

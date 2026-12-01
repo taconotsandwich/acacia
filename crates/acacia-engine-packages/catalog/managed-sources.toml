@@ -265,6 +265,7 @@ files = [
   "Enablement/Zone2D.g.cs",
   "Zone3D.cs",
   "Enablement/Zone3D.g.cs",
+  "ZoneInterop.cs",
   "ZoneLayerMask.cs",
   "ZoneProfile.cs",
 ]
@@ -514,6 +515,7 @@ files = [
 requirements = [["acacia-cameras"]]
 files = [
   "Cameras/CameraChannel.cs",
+  "Cameras/CameraCore.cs",
   "Cameras/CinemachineGuards.cs",
 ]
 

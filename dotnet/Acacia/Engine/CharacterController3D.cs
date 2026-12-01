@@ -23,56 +23,30 @@ public sealed partial class CharacterController3D : Component3D
 
     /// <summary>Whether the character is currently standing on ground.</summary>
     [HideInInspector]
-    public bool IsGrounded
-    {
-        get
-        {
-            unsafe
-            {
-                byte val;
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_character_controller3d_get_is_grounded(Entity.Inner, (nint)(&val)),
-                    "Failed to read CharacterController3D.IsGrounded");
-                return PhysicsGuards.ReadBoolByte(val, nameof(IsGrounded));
-            }
-        }
-    }
+    public bool IsGrounded =>
+        PhysicsGuards.ReadNativeBool(
+            Entity.Inner,
+            NativeMethods.acacia_character_controller3d_get_is_grounded,
+            "Failed to read CharacterController3D.IsGrounded",
+            nameof(IsGrounded));
 
     /// <summary>The normal of the ground surface the character is standing on.</summary>
     [HideInInspector]
-    public Vector3 GroundNormal
-    {
-        get
-        {
-            unsafe
-            {
-                Vec3 v;
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_character_controller3d_get_ground_normal(Entity.Inner, (nint)(&v)),
-                    "Failed to read CharacterController3D.GroundNormal");
-                var normal = new Vector3(v.X, v.Y, v.Z);
-                return PhysicsGuards.RequireFinite(normal, nameof(GroundNormal));
-            }
-        }
-    }
+    public Vector3 GroundNormal =>
+        PhysicsGuards.ReadNativeVector3(
+            Entity.Inner,
+            NativeMethods.acacia_character_controller3d_get_ground_normal,
+            "Failed to read CharacterController3D.GroundNormal",
+            nameof(GroundNormal));
 
     /// <summary>The displacement of the character from the last move resolution.</summary>
     [HideInInspector]
-    public Vector3 Velocity
-    {
-        get
-        {
-            unsafe
-            {
-                Vec3 v;
-                PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_character_controller3d_get_velocity(Entity.Inner, (nint)(&v)),
-                    "Failed to read CharacterController3D.Velocity");
-                var velocity = new Vector3(v.X, v.Y, v.Z);
-                return PhysicsGuards.RequireFinite(velocity, nameof(Velocity));
-            }
-        }
-    }
+    public Vector3 Velocity =>
+        PhysicsGuards.ReadNativeVector3(
+            Entity.Inner,
+            NativeMethods.acacia_character_controller3d_get_velocity,
+            "Failed to read CharacterController3D.Velocity",
+            nameof(Velocity));
 
     /// <summary>How close the character can get to colliders before being pushed back.</summary>
     [Range(0.001f, 0.1f)]

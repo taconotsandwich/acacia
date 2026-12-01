@@ -51,6 +51,7 @@ public readonly struct TweenEase
     public unsafe float Evaluate(float normalizedTime)
     {
         if (!float.IsFinite(normalizedTime)) throw TweenErrors.Create(TweenError.InvalidTime, nameof(normalizedTime));
+        if (_kind is null) return EaseEvaluator.Evaluate(_builtIn, normalizedTime);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer)) Write(writer);
         float value = 0;

@@ -12,7 +12,7 @@ public sealed class DistanceJoint2D : Joint2D
     /// <summary>Maximum allowed distance between the two anchor points.</summary>
     public float MaxDistance
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.MaxLimit; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.MaxLimit = value; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => ReadJoint().MaxLimit;
+        set => UpdateJoint((ref FfiJoint2D data) => data.MaxLimit = value);
     }
 }

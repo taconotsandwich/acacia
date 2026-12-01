@@ -42,10 +42,22 @@ public readonly record struct TweenSnapshot(TweenId Id, TweenPlaybackState State
     }
 }
 
-internal sealed class TweenLease : SafeHandle
+internal abstract class NativeTweenHandle : SafeHandle
 {
-    internal TweenLease(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
-    public override bool IsInvalid => handle == IntPtr.Zero;
+    protected NativeTweenHandle(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
+
+    public sealed override bool IsInvalid => handle == IntPtr.Zero;
+
+    protected void Acquire(out bool retained)
+    {
+        retained = false;
+        DangerousAddRef(ref retained);
+    }
+}
+
+internal sealed class TweenLease : NativeTweenHandle
+{
+    internal TweenLease(IntPtr pointer) : base(pointer) { }
     protected override bool ReleaseHandle() => NativeMethods.acacia_tween_lease_release(handle) == StatusCode.Ok;
 
     internal unsafe FfiTweenSnapshot Read()
@@ -53,7 +65,7 @@ internal sealed class TweenLease : SafeHandle
         bool retained = false;
         try
         {
-            DangerousAddRef(ref retained);
+            Acquire(out retained);
             FfiTweenSnapshot snapshot = default;
             Check(NativeMethods.acacia_tween_lease_snapshot(DangerousGetHandle(), (IntPtr)(&snapshot)));
             return snapshot;
@@ -66,7 +78,7 @@ internal sealed class TweenLease : SafeHandle
         bool retained = false;
         try
         {
-            DangerousAddRef(ref retained);
+            Acquire(out retained);
             Check(NativeMethods.acacia_tween_lease_control(DangerousGetHandle(), operation));
         }
         finally { if (retained) DangerousRelease(); }
@@ -77,7 +89,7 @@ internal sealed class TweenLease : SafeHandle
         bool retained = false;
         try
         {
-            DangerousAddRef(ref retained);
+            Acquire(out retained);
             byte applied = 0;
             Check(NativeMethods.acacia_tween_lease_observe(DangerousGetHandle(), kind, (IntPtr)(&applied)));
             return applied != 0;
@@ -90,7 +102,7 @@ internal sealed class TweenLease : SafeHandle
         bool retained = false;
         try
         {
-            DangerousAddRef(ref retained);
+            Acquire(out retained);
             Check(NativeMethods.acacia_tween_lease_wait(DangerousGetHandle(), callback, context));
         }
         finally { if (retained) DangerousRelease(); }

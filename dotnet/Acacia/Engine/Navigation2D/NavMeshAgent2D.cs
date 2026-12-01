@@ -100,11 +100,15 @@ public sealed partial class NavMeshAgent2D : Component2D
     public bool AutoBraking { get; set; } = true;
 
     [HideInInspector]
-    public Vector2 Velocity => ReadVector(NativeMethods.acacia_nav_agent2d_get_velocity, nameof(Velocity));
+    public Vector2 Velocity => NavigationGuards.ReadVec2(
+        NativeMethods.acacia_nav_agent2d_get_velocity,
+        Entity.Inner,
+        nameof(Velocity));
 
     [HideInInspector]
-    public Vector2 DesiredVelocity => ReadVector(
+    public Vector2 DesiredVelocity => NavigationGuards.ReadVec2(
         NativeMethods.acacia_nav_agent2d_get_desired_velocity,
+        Entity.Inner,
         nameof(DesiredVelocity));
 
     [HideInInspector]
@@ -123,22 +127,11 @@ public sealed partial class NavMeshAgent2D : Component2D
         nameof(HasReachedDestination));
 
     [HideInInspector]
-    public Vector2 Destination
-    {
-        get
-        {
-            unsafe
-            {
-                Vec2 d;
-                byte ok = NativeMethods.acacia_nav_agent2d_get_destination(Entity.Inner, (IntPtr)(&d));
-                if (!NavigationGuards.ReadBoolByte(ok, nameof(Destination)))
-                    throw new InvalidOperationException("NavMeshAgent2D destination is not set.");
-                var destination = new Vector2(d.X, d.Y);
-                NavigationGuards.RequireFinite(destination, nameof(Destination));
-                return destination;
-            }
-        }
-    }
+    public Vector2 Destination => NavigationGuards.ReadVec2(
+        NativeMethods.acacia_nav_agent2d_get_destination,
+        Entity.Inner,
+        nameof(Destination),
+        "NavMeshAgent2D destination is not set.");
 
     [HideInInspector]
     public float RemainingDistance
@@ -152,56 +145,18 @@ public sealed partial class NavMeshAgent2D : Component2D
     }
 
     [HideInInspector]
-    public NavPath2D Path
-    {
-        get
-        {
-            unsafe
-            {
-                uint capacity = 64;
-                while (capacity > 0)
-                {
-                    var ffiBuf = new Vec2[capacity];
-                    uint count = 0;
-                    byte isComplete = 0;
-                    float totalLength = 0f;
-                    int written;
-                    fixed (Vec2* ptr = ffiBuf)
-                    {
-                        written = NativeMethods.acacia_nav_agent2d_get_path(
-                            Entity.Inner,
-                            (IntPtr)ptr,
-                            capacity,
-                            (IntPtr)(&count),
-                            (IntPtr)(&isComplete),
-                            (IntPtr)(&totalLength));
-                    }
-                    if (written == NavigationGuards.TruncatedCode)
-                    {
-                        if (capacity > uint.MaxValue / 2)
-                            throw new InvalidOperationException("NavMeshAgent2D path capacity exceeded uint range.");
-                        capacity *= 2;
-                        continue;
-                    }
-                    if (written < 0)
-                        throw new InvalidOperationException(
-                            NativeErrors.Describe($"NavMeshAgent2D path read failed (rc={written})"));
-                    if (count == 0)
-                        return NavPath2D.Empty;
-
-                    var waypoints = new Vector2[written];
-                    for (int i = 0; i < written; i++)
-                        waypoints[i] = new Vector2(ffiBuf[i].X, ffiBuf[i].Y);
-                    NavigationGuards.RequireNonNegative(totalLength, nameof(Path));
-                    return new NavPath2D(
-                        waypoints,
-                        NavigationGuards.ReadBoolByte(isComplete, nameof(Path)),
-                        totalLength);
-                }
-                throw new InvalidOperationException("NavMeshAgent2D path capacity exceeded uint range.");
-            }
-        }
-    }
+    public NavPath2D Path => NavigationGuards.ReadPath<Vec2, NavPath2D>(
+        (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav_agent2d_get_path(
+            Entity.Inner,
+            ptr,
+            cap,
+            count,
+            complete,
+            totalLen),
+        NavPath2D.Empty,
+        NavigationWorld2D.ToPath2D,
+        "NavMeshAgent2D path read failed",
+        nameof(Path));
 
     public bool SetDestination(Vector2 target)
     {
@@ -213,7 +168,7 @@ public sealed partial class NavMeshAgent2D : Component2D
     }
 
     public void ResetPath() =>
-        ThrowIfFailed(
+        NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_agent2d_reset_path(Entity.Inner),
             "NavMeshAgent2D path reset failed");
 
@@ -221,7 +176,7 @@ public sealed partial class NavMeshAgent2D : Component2D
     {
         NavigationGuards.RequireFinite(position, nameof(position));
         var ffi = new Vec2 { X = position.X, Y = position.Y };
-        ThrowIfFailed(
+        NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_agent2d_warp(Entity.Inner, ffi),
             "NavMeshAgent2D warp failed");
     }
@@ -230,27 +185,8 @@ public sealed partial class NavMeshAgent2D : Component2D
     {
         NavigationGuards.RequireFinite(offset, nameof(offset));
         var ffi = new Vec2 { X = offset.X, Y = offset.Y };
-        ThrowIfFailed(
+        NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav_agent2d_move(Entity.Inner, ffi),
             "NavMeshAgent2D move failed");
-    }
-
-    private unsafe Vector2 ReadVector(Func<Entity, IntPtr, byte> query, string name)
-    {
-        Vec2 v;
-        byte ok = query(Entity.Inner, (IntPtr)(&v));
-        if (NavigationGuards.ReadBoolByte(ok, name))
-        {
-            var value = new Vector2(v.X, v.Y);
-            NavigationGuards.RequireFinite(value, name);
-            return value;
-        }
-        throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
-    }
-
-    private static void ThrowIfFailed(StatusCode status, string message)
-    {
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

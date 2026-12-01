@@ -11,8 +11,6 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorOverlayHost
 {
-    private static long nextInstance;
-
     private readonly SortedDictionary<string, OverlayRegistration> registrations = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, List<LiveOverlay>> viewports = new(StringComparer.Ordinal);
 
@@ -168,30 +166,11 @@ internal sealed class ManagedEditorOverlayHost
                 var entry = Find(viewport, id);
                 if (entry is null)
                     continue;
-                try
-                {
-                    if (entry.Canvas != canvas)
-                    {
-                        entry.Canvas = canvas;
-                        entry.Cursor = null;
-                        entry.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
-                    }
-                    var actions = EditorActionReads.Unread(
-                        entry.Gui.Presentation.ReadActions,
-                        entry.Cursor,
-                        failure => EditorReports.Error($"Acacia editor overlay '{id}' in viewport '{viewport}': {failure}"));
-                    entry.Cursor = actions.NextCursor;
-                    foreach (var action in actions.Events)
-                    {
-                        if (!ReferenceEquals(Find(viewport, id), entry))
-                            break;
-                        entry.Gui.Dispatch(action);
-                    }
-                }
-                catch (Exception error)
-                {
-                    EditorReports.Error($"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}': {error}");
-                }
+                entry.Session.PresentAndDispatch(
+                    canvas,
+                    $"Acacia editor overlay '{id}' in viewport '{viewport}'",
+                    $"Acacia editor overlay '{id}' presentation failed in viewport '{viewport}'",
+                    () => ReferenceEquals(Find(viewport, id), entry));
             }
         }
     }
@@ -201,9 +180,9 @@ internal sealed class ManagedEditorOverlayHost
 
     private EditorHostResponse Register(EditorHostRequest request)
     {
-        var overlayType = RequiredArgument<Type>(request, "overlayType");
-        var descriptor = RequiredArgument<EditorOverlayDescriptor>(request, "descriptor");
-        var factory = RequiredArgument<Func<EditorOverlay>>(request, "factory");
+        var overlayType = request.RequiredArgument<Type>("overlayType");
+        var descriptor = request.RequiredArgument<EditorOverlayDescriptor>("descriptor");
+        var factory = request.RequiredArgument<Func<EditorOverlay>>("factory");
         if (!typeof(EditorOverlay).IsAssignableFrom(overlayType))
         {
             return EditorHostResponse.Failure(
@@ -224,22 +203,6 @@ internal sealed class ManagedEditorOverlayHost
         return EditorHostResponse.Success();
     }
 
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (!request.Arguments.TryGetValue(name, out var value))
-        {
-            throw new ArgumentException($"Editor host route '{request.Api}' requires argument '{name}'.");
-        }
-
-        if (value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' expected argument '{name}' to be {typeof(T).FullName}.");
-    }
-
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);
 
     private sealed class LiveOverlay
@@ -248,17 +211,14 @@ internal sealed class ManagedEditorOverlayHost
         {
             Id = id;
             Overlay = overlay;
-            Gui = new EditorGui(() => Repaints++);
+            Session = new EditorSurfaceSession(new EditorGui(() => Repaints++));
         }
 
         public string Id { get; }
         public EditorOverlay Overlay { get; }
-        public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
-        public EditorGui Gui { get; }
-        public ulong Canvas { get; set; }
-
-        /// <summary>Where the overlay stopped reading its canvas's actions; null before its first read.</summary>
-        public UiActionCursor? Cursor { get; set; }
+        public EditorSurfaceSession Session { get; }
+        public ulong Instance => Session.Instance;
+        public EditorGui Gui => Session.Gui;
         public ulong Repaints { get; private set; }
     }
 }

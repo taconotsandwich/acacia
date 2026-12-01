@@ -144,8 +144,8 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
 
     private static (EditorEventKind Kind, Delegate Handler) Subscription(EditorHostRequest request)
     {
-        var kind = RequiredArgument<EditorEventKind>(request, "kind");
-        var handler = RequiredArgument<Delegate>(request, "handler");
+        var kind = request.RequiredArgument<EditorEventKind>("kind");
+        var handler = request.RequiredArgument<Delegate>("handler");
         var expected = kind switch
         {
             EditorEventKind.PlayModeChanged => typeof(Action<PlayModeState>),
@@ -204,17 +204,6 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
 
     private static IReadOnlyList<NodeRef> Nodes(JsonElement array) =>
         array.EnumerateArray().Select(node => new NodeRef(node.GetString() ?? string.Empty)).ToArray();
-
-    private static T RequiredArgument<T>(EditorHostRequest request, string name)
-    {
-        if (request.Arguments.TryGetValue(name, out var value) && value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{request.Api}' requires argument '{name}' of type {typeof(T).FullName}.");
-    }
 
     /// <summary>
     /// Reads an enum in a diagnostic payload by the serializer rule: a declared member

@@ -83,4 +83,64 @@ internal static class ParticleEventDispatcher
     internal static Node? NodeOf(Entity entity) => entity.Bits == 0 ? null : Node.TryFromEntity(entity);
 
     internal static Vector3 ToVector3(Vec3 value) => new(value.X, value.Y, value.Z);
+
+    internal static Vector2 ToVector2(Vec3 value) => new(value.X, value.Y);
+
+    internal delegate T CreateDeathEvent<out T>(Node? emitter, Vec3 position, Vec3 velocity, float lifetime);
+
+    internal delegate T CreateCollisionEvent<out T>(Node? emitter, Vec3 position, Vec3 normal, Node? collidedNode);
+
+    internal static void DispatchDeaths<T>(
+        ReadOnlySpan<FfiParticleDeathEvent> events,
+        byte expectedDimension,
+        CreateDeathEvent<T> create)
+    {
+        for (int i = 0; i < events.Length; i++)
+        {
+            ref readonly FfiParticleDeathEvent native = ref events[i];
+            RequireDimension(native.Dimension, expectedDimension);
+            Vector3 position = ToVector3(native.Position);
+            Vector3 velocity = ToVector3(native.Velocity);
+            RuntimeReferenceGuards.RequireFinite(position, "Position");
+            RuntimeReferenceGuards.RequireFinite(velocity, "Velocity");
+            RuntimeReferenceGuards.RequireFinite(native.Lifetime, "Lifetime");
+            if (native.Lifetime < 0f)
+                throw new InvalidOperationException("Particle death event lifetime must be non-negative.");
+            Events.Send(create(NodeOf(native.Emitter), native.Position, native.Velocity, native.Lifetime));
+        }
+    }
+
+    internal static void DispatchCollisions<T>(
+        ReadOnlySpan<FfiParticleCollisionEvent> events,
+        byte expectedDimension,
+        CreateCollisionEvent<T> create)
+    {
+        for (int i = 0; i < events.Length; i++)
+        {
+            ref readonly FfiParticleCollisionEvent native = ref events[i];
+            RequireDimension(native.Dimension, expectedDimension);
+            Vector3 position = ToVector3(native.Position);
+            Vector3 normal = ToVector3(native.Normal);
+            RuntimeReferenceGuards.RequireFinite(position, "Position");
+            RuntimeReferenceGuards.RequireFinite(normal, "Normal");
+            Events.Send(create(
+                NodeOf(native.Emitter),
+                native.Position,
+                native.Normal,
+                NodeOf(native.CollidedEntity)));
+        }
+    }
+
+    internal static void DispatchFinished<T>(
+        ReadOnlySpan<FfiParticleSystemFinishedEvent> events,
+        byte expectedDimension,
+        Func<Node?, T> create)
+    {
+        for (int i = 0; i < events.Length; i++)
+        {
+            ref readonly FfiParticleSystemFinishedEvent native = ref events[i];
+            RequireDimension(native.Dimension, expectedDimension);
+            Events.Send(create(NodeOf(native.Emitter)));
+        }
+    }
 }
