@@ -1,15 +1,14 @@
 //! The state group page: its states, the snapshots they hold and the table of
 //! fades between them.
 
-use std::collections::HashMap;
-
 use acacia_audio::AudioStateGroup;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, host};
+use acacia_audio_session_editor::document::{
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action, host,
+};
 
 use super::state_group::{
     parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition, plan_rename_state,
@@ -73,12 +72,12 @@ fn snapshot_reference(typed: &str) -> Result<String, String> {
 
 #[derive(Default)]
 struct StateGroupPanel {
-    typed: HashMap<String, String>,
+    inputs: FormInputs,
 }
 
 impl StateGroupPanel {
     fn typed(&self, id: &str) -> &str {
-        self.typed.get(id).map_or("", |value| value.trim())
+        self.inputs.typed(id)
     }
 
     /// The labelled text a command leaves the document with.
@@ -141,23 +140,20 @@ impl AudioPanel for StateGroupPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(value) = action_text(&action)? {
-            self.typed.insert(id, value);
-            return Ok(());
-        }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        let planned = self.plan(host.document.text(), &id);
-        match planned {
-            Ok((label, text)) => {
-                host.document.set_text(text);
-                host.document.save(&label)?;
-            }
-            Err(message) => host.document.report(Diagnostic::error(None, message)),
-        }
-        self.present(host)
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for StateGroupPanel {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+        self.inputs.insert(id.to_owned(), value);
+        Ok(false)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        let (label, text) = self.plan(host.document.text(), id)?;
+        host.document.set_text(text);
+        host.document.save(&label)?;
+        Ok(())
     }
 }

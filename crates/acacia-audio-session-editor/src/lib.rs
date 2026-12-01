@@ -1,3 +1,6 @@
+mod mailbox;
+pub use mailbox::Mailbox;
+
 #[cfg(feature = "shell")]
 pub mod catalog;
 #[cfg(feature = "shell")]

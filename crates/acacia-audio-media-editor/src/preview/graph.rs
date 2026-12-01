@@ -13,16 +13,14 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState, Fade,
-    GraphReplacementState, PlayOptions, SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
-    switch_audio_output_mode,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState, Fade, GraphReplacementState, PlayOptions,
+    SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
 };
-use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
 use acacia_graph::{GraphCompileFailure, GraphDocument};
 
-use acacia_audio_session_editor::output::{PreviewOutput, codec_of, preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, load_clip_into_bank, preview_output};
 
 const BANK: &str = "graph-audition";
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -169,24 +167,8 @@ impl AuditionEngine {
 
     fn load_clip(&self, key: &str, file: &Path) -> Result<Arc<AudioClip>, String> {
         let state = self.app.world.resource::<AudioState>();
-        let banks = state.banks();
-        banks
-            .load_clip(
-                self.bank,
-                key,
-                StreamSource::Path(Arc::from(file)),
-                AudioBankLoadOptions {
-                    codec: codec_of(file)?,
-                    load_type: AudioClipLoadType::Streaming,
-                    max_frames: SCAN_FRAMES,
-                },
-            )
-            .map_err(|error| format!("{}: {error}", file.display()))?;
-        banks
-            .asset::<AudioClip>(self.bank, key)
-            .map_err(|error| error.to_string())?
-            .get()
-            .ok_or_else(|| format!("{} holds no sound.", file.display()))
+        load_clip_into_bank(&state, self.bank, key, file, AudioClipLoadType::Streaming, SCAN_FRAMES)
+            .map_err(|error| format!("{}: {error}", file.display()))
     }
 
     /// Run the engine's frame, at the pace of a device when it has none.

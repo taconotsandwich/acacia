@@ -1,17 +1,14 @@
 //! The routing page: the bus tree, sends, sidechains and VCAs of the mixer's
 //! settings, what is wrong with them, and the commands that change them.
 
-use std::collections::HashMap;
-
 use acacia_audio::{AudioEventDefinition, SnapshotData};
 use acacia_audio_mixer::config::SidechainConfig;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, action_text, host,
+    AudioPanel, DocumentSession, FieldEdit, FormAudioPanel, FormInputs, PanelHost, form_action, host,
 };
 
 use super::plans::plan_remove_bus;
@@ -80,7 +77,7 @@ audio_panel! {
 
 #[derive(Default)]
 struct RoutingPanel {
-    typed: HashMap<String, String>,
+    inputs: FormInputs,
     check: String,
     removal: String,
 }
@@ -113,33 +110,29 @@ impl AudioPanel for RoutingPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(value) = action_text(&action)? {
-            self.typed.insert(id.clone(), value);
-            self.check = self.check_of(host.document.text(), &id);
-            return self.present(host);
-        }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        if let Err(message) = self.command(host.document, &id) {
-            host.document.report(Diagnostic::error(None, message));
-        }
-        self.present(host)
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for RoutingPanel {
+    fn form_input(&mut self, host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+        self.inputs.insert(id.to_owned(), value);
+        self.check = self.check_of(host.document.text(), id);
+        Ok(true)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        self.command(host.document, id)
     }
 }
 
 impl RoutingPanel {
     fn typed(&self, id: &str) -> &str {
-        self.typed.get(id).map_or("", |value| value.trim())
+        self.inputs.typed(id)
     }
 
     fn number(&self, id: &str, what: &str, blank: f32) -> Result<f32, String> {
-        match self.typed(id) {
-            "" => Ok(blank),
-            value => value.parse().map_err(|_| format!("'{value}' is not a {what}.")),
-        }
+        self.inputs.parse_or(id, blank, &format!("a {what}"))
     }
 
     fn send_index(&self) -> Result<usize, String> {

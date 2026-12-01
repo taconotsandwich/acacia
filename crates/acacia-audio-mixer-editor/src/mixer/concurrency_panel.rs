@@ -1,15 +1,14 @@
 //! The concurrency page: the groups the mixer declares, and what conflicts in them
 //! or with the project's events.
 
-use std::collections::HashMap;
-
 use acacia_audio::ConcurrencySettings;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::project_events;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
+use acacia_audio_session_editor::document::{
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action,
+};
 
 use super::concurrency::{
     group_problems, group_settings, groups_text, parse_ducking_mode, parse_rule, parse_steal_shape, plan_remove_group,
@@ -55,12 +54,12 @@ audio_panel! {
 
 #[derive(Default)]
 struct ConcurrencyPanel {
-    typed: HashMap<String, String>,
+    inputs: FormInputs,
 }
 
 impl ConcurrencyPanel {
     fn typed(&self, id: &str) -> &str {
-        self.typed.get(id).map_or("", |value| value.trim())
+        self.inputs.typed(id)
     }
 
     fn name(&self) -> Result<&str, String> {
@@ -72,11 +71,7 @@ impl ConcurrencyPanel {
 
     /// Parse the field `id` over `value`. A field left blank keeps what it holds.
     fn overlay<T: std::str::FromStr>(&self, id: &str, value: &mut T) -> Result<(), String> {
-        let text = self.typed(id);
-        if !text.is_empty() {
-            *value = text.parse().map_err(|_| format!("'{text}' is not a valid value."))?;
-        }
-        Ok(())
+        self.inputs.overlay_parse(id, value)
     }
 
     /// The group's settings with what is typed over them. A field left blank keeps
@@ -138,18 +133,17 @@ impl AudioPanel for ConcurrencyPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(value) = action_text(&action)? {
-            self.typed.insert(id, value);
-            return Ok(());
-        }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        if let Err(message) = self.command(host.document, &id) {
-            host.document.report(Diagnostic::error(None, message));
-        }
-        self.present(host)
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for ConcurrencyPanel {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+        self.inputs.insert(id.to_owned(), value);
+        Ok(false)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        self.command(host.document, id)
     }
 }

@@ -13,15 +13,14 @@ use std::time::Instant;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType,
-    AudioConfig, AudioMixer, AudioPcmFormat, AudioState, BusId, PlayOptions,
+    AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip, AudioClipLoadType, AudioConfig, AudioMixer,
+    AudioPcmFormat, AudioState, BusId, PlayOptions,
 };
-use acacia_audio_codec::stream::source::StreamSource;
 
 use super::take::{FinishedTake, discard};
 use crate::media::worker::{Rig, Worker};
 use acacia_audio_session_editor::catalog::load_mixer;
-use acacia_audio_session_editor::output::{PreviewOutput, codec_of};
+use acacia_audio_session_editor::output::{PreviewOutput, load_single_clip};
 
 const GAME_HAS_OUTPUT: &str = "Recording waits while the game plays.";
 const GAME_STARTED: &str = "The game started, so the recording stopped.";
@@ -111,27 +110,8 @@ fn config_of(mixer: &str) -> Result<AudioConfig, String> {
 }
 
 fn load_clip(state: &AudioState, file: &Path) -> Result<AudioClip, String> {
-    let refused = |error: String| format!("Clip {}: {error}", file.display());
-    let codec = codec_of(file).map_err(refused)?;
-    let banks = state.banks();
-    let bank = banks.create(BANK).map_err(|error| refused(error.to_string()))?;
-    banks
-        .load_clip(
-            bank,
-            CLIP,
-            StreamSource::Path(Arc::from(file)),
-            AudioBankLoadOptions {
-                codec,
-                load_type: AudioClipLoadType::Buffer,
-                max_frames: MOST_CLIP_FRAMES,
-            },
-        )
-        .map_err(|error| refused(error.to_string()))?;
-    let clip = banks
-        .asset::<AudioClip>(bank, CLIP)
-        .map_err(|error| refused(error.to_string()))?
-        .get()
-        .ok_or_else(|| refused("it loaded but holds no sound".to_owned()))?;
+    let clip = load_single_clip(state, BANK, CLIP, file, AudioClipLoadType::Buffer, MOST_CLIP_FRAMES)
+        .map_err(|error| format!("Clip {}: {error}", file.display()))?;
     Ok((*clip).clone())
 }
 

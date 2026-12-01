@@ -1194,6 +1194,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-audio-codec",
  "acacia-audio-device",
  "acacia-benchmark-support",
  "acacia-binary",

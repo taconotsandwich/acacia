@@ -15,15 +15,14 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents,
-    AudioNotice, AudioState, EventState, Fade, Quantization,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice,
+    AudioState, EventState, Fade, Quantization,
 };
-use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 
 use acacia_audio_session_editor::document::MIXER_SETTINGS_PATH;
-use acacia_audio_session_editor::output::{PreviewOutput, codec_of, preview_output};
+use acacia_audio_session_editor::output::{PreviewOutput, load_single_clip, preview_output};
 
 use super::references::referenced_asset;
 
@@ -68,28 +67,16 @@ impl AuditionState {
 }
 
 fn load_clip(app: &App, file: &Path) -> Result<AudioClip, String> {
-    let codec = codec_of(file)?;
     let state = app.world.resource::<AudioState>();
-    let banks = state.banks();
-    let bank = banks.create("audition").map_err(|error| error.to_string())?;
-    banks
-        .load_clip(
-            bank,
-            "clip",
-            StreamSource::Path(Arc::from(file)),
-            AudioBankLoadOptions {
-                codec,
-                load_type: AudioClipLoadType::Streaming,
-                max_frames: SCAN_FRAMES,
-            },
-        )
-        .map_err(|error| error.to_string())?;
-    banks
-        .asset::<AudioClip>(bank, "clip")
-        .map_err(|error| error.to_string())?
-        .get()
-        .map(|clip| AudioClip::clone(&clip))
-        .ok_or_else(|| "The bound clip loaded but holds no sound.".to_owned())
+    let clip = load_single_clip(
+        &state,
+        "audition",
+        "clip",
+        file,
+        AudioClipLoadType::Streaming,
+        SCAN_FRAMES,
+    )?;
+    Ok(AudioClip::clone(&clip))
 }
 
 /// One audition's engine and event, on whatever thread runs it.

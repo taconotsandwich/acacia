@@ -2,15 +2,15 @@
 //! does to the game.
 
 use acacia_audio_mixer::event::automation::MASTER_BUS;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use acacia_audio::HdrConfig;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
+use acacia_audio_session_editor::document::{
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action,
+};
 
 use super::console::MixSource;
 use super::console_panel::page_source;
@@ -55,7 +55,7 @@ audio_panel! {
 
 #[derive(Default)]
 struct HdrPanel {
-    typed: HashMap<String, String>,
+    inputs: FormInputs,
     view: String,
     live: String,
     source: Option<Rc<dyn MixSource>>,
@@ -63,7 +63,7 @@ struct HdrPanel {
 
 impl HdrPanel {
     fn typed(&self, id: &str) -> &str {
-        self.typed.get(id).map_or("", |value| value.trim())
+        self.inputs.typed(id)
     }
 
     fn bus(&self) -> &str {
@@ -74,15 +74,7 @@ impl HdrPanel {
     }
 
     fn overlay(&self, id: &str, value: &mut f32) -> Result<(), String> {
-        let text = self.typed(id);
-        if !text.is_empty() {
-            *value = text
-                .parse()
-                .ok()
-                .filter(|number: &f32| number.is_finite())
-                .ok_or_else(|| format!("'{text}' is not a number."))?;
-        }
-        Ok(())
+        self.inputs.overlay_f32(id, value)
     }
 
     /// The bus's window with what is typed over it. A field left blank keeps
@@ -142,18 +134,17 @@ impl AudioPanel for HdrPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(value) = action_text(&action)? {
-            self.typed.insert(id, value);
-            return Ok(());
-        }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        if let Err(message) = self.command(host.document, &id) {
-            host.document.report(Diagnostic::error(None, message));
-        }
-        self.present(host)
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for HdrPanel {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+        self.inputs.insert(id.to_owned(), value);
+        Ok(false)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        self.command(host.document, id)
     }
 }

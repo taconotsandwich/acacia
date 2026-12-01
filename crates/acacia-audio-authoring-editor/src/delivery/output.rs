@@ -3,17 +3,13 @@
 //! settings, so they undo like the mixer's edits and the engine is what checks
 //! them.
 
-use std::collections::BTreeMap;
-use std::str::FromStr;
-
 use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{MIXER_DATA_TYPE, load_mixer};
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, FormAudioPanel, FormInputs, PanelHost, form_action};
 
 use engine::check_rows;
 use plans::{
@@ -91,8 +87,7 @@ audio_panel! {
 
 #[derive(Default)]
 struct OutputPanel {
-    /// What each input holds, by its id.
-    inputs: BTreeMap<String, String>,
+    inputs: FormInputs,
 }
 
 impl AudioPanel for OutputPanel {
@@ -107,19 +102,18 @@ impl AudioPanel for OutputPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
-        if let Some(text) = action_text(&action)? {
-            self.inputs.insert(id, text);
-            return Ok(());
-        }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
-            return Ok(());
-        }
-        host.document.clear_diagnostics();
-        if let Err(message) = self.command(host, &id) {
-            host.document.report(Diagnostic::error(None, message));
-        }
-        self.present(host)
+        form_action(self, host, action)
+    }
+}
+
+impl FormAudioPanel for OutputPanel {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+        self.inputs.insert(id.to_owned(), value);
+        Ok(false)
+    }
+
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+        self.command(host, id)
     }
 }
 
@@ -130,7 +124,7 @@ impl OutputPanel {
             SECONDARY_SET => plan_secondary(&config, self.secondary_row()?)?,
             SECONDARY_REMOVE => plan_remove_secondary(&config, self.input(SECONDARY_NAME))?,
             ORDER_SET => {
-                let order = self.number(ORDER, AmbisonicOrder::default().0, "an order")?;
+                let order = self.inputs.parse_or(ORDER, AmbisonicOrder::default().0, "an order")?;
                 plan_order(AmbisonicOrder(order))?
             }
             OBJECTS_SET => plan_objects(&config, self.objects_row()?)?,
@@ -144,16 +138,7 @@ impl OutputPanel {
     }
 
     fn input(&self, id: &str) -> &str {
-        self.inputs.get(id).map_or("", |text| text.trim())
-    }
-
-    /// The number in an input, or `blank` when the input is empty.
-    fn number<T: FromStr>(&self, id: &str, blank: T, what: &str) -> Result<T, String> {
-        let text = self.input(id);
-        if text.is_empty() {
-            return Ok(blank);
-        }
-        text.parse().map_err(|_| format!("'{text}' is not {what}."))
+        self.inputs.typed(id)
     }
 
     fn secondary_row(&self) -> Result<SecondaryOutputRow, String> {
@@ -162,7 +147,7 @@ impl OutputPanel {
             bus: self.input(SECONDARY_BUS).to_owned(),
             device: self.input(SECONDARY_DEVICE).to_owned(),
             backend: self.input(SECONDARY_BACKEND).to_owned(),
-            volume_db: self.number(SECONDARY_VOLUME, 0.0, "a volume in dB")?,
+            volume_db: self.inputs.parse_or(SECONDARY_VOLUME, 0.0, "a volume in dB")?,
         })
     }
 
@@ -174,7 +159,7 @@ impl OutputPanel {
         };
         Ok(AudioObjectConfig {
             bus: self.input(OBJECTS_BUS).to_owned(),
-            max_objects: self.number(OBJECTS_MAX, 0, "a number of objects")?,
+            max_objects: self.inputs.parse_or(OBJECTS_MAX, 0, "a number of objects")?,
             fallback,
         })
     }
@@ -188,13 +173,13 @@ impl OutputPanel {
         let blank = EnvelopeOptions::default();
         Ok(HapticBusRow {
             bus: self.input(HAPTIC_BUS).to_owned(),
-            device: self.number(HAPTIC_DEVICE, 0, "a device number")?,
-            low_gain: self.number(HAPTIC_LOW, 1.0, "a gain")?,
-            high_gain: self.number(HAPTIC_HIGH, 1.0, "a gain")?,
+            device: self.inputs.parse_or(HAPTIC_DEVICE, 0, "a device number")?,
+            low_gain: self.inputs.parse_or(HAPTIC_LOW, 1.0, "a gain")?,
+            high_gain: self.inputs.parse_or(HAPTIC_HIGH, 1.0, "a gain")?,
             envelope: EnvelopeOptions {
-                attack_ms: self.number(HAPTIC_ATTACK, blank.attack_ms, "a time in ms")?,
-                release_ms: self.number(HAPTIC_RELEASE, blank.release_ms, "a time in ms")?,
-                hop_size: self.number(HAPTIC_HOP, blank.hop_size, "a number of frames")?,
+                attack_ms: self.inputs.parse_or(HAPTIC_ATTACK, blank.attack_ms, "a time in ms")?,
+                release_ms: self.inputs.parse_or(HAPTIC_RELEASE, blank.release_ms, "a time in ms")?,
+                hop_size: self.inputs.parse_or(HAPTIC_HOP, blank.hop_size, "a number of frames")?,
                 mode,
             },
         })
