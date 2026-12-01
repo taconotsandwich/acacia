@@ -11,6 +11,7 @@ public sealed partial class WeaverTests
     {
         var pins = typeof(global::Acacia.Weaver.Weaver).Assembly
             .GetTypes()
+            .Where(type => !IsCoverageTrackerType(type))
             .SelectMany(type => type.GetFields(
                 BindingFlags.Public |
                 BindingFlags.NonPublic |
@@ -44,6 +45,12 @@ public sealed partial class WeaverTests
                 $"managed type pin '{pin.Key}' from {fields} did not resolve in Acacia.Engine");
         }
     }
+
+    // Under `just coverage`, coverlet adds its tracker type to the weaver
+    // assembly. That type is not the weaver's, and coverlet emits one of its
+    // string constants without a value, so reflection cannot read it.
+    private static bool IsCoverageTrackerType(Type type) =>
+        string.Equals(type.Namespace, "Coverlet.Core.Instrumentation.Tracker", StringComparison.Ordinal);
 
     private static bool IsEngineTypeName(string value)
     {

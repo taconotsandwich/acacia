@@ -10,8 +10,8 @@
       <DataCollector friendlyName="XPlat Code Coverage">
         <Configuration>
           <Format>cobertura</Format>
-          <!-- Don't measure the test assemblies or generated source. -->
-          <Exclude>[*.Tests]*,[*]*.Generated.*</Exclude>
+          <!-- Don't measure the test assemblies, their fixtures or generated source. -->
+          <Exclude>[*.Tests]*,[TestFixtures]*,[*]*.Generated.*</Exclude>
           <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
           <SkipAutoProps>true</SkipAutoProps>
         </Configuration>
